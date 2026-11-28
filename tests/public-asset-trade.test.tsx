@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client';
 import {afterEach, expect, it, vi} from 'vitest';
 import {PublicAssetTradeHost} from '../src/public-explorer/PublicAssetTradeHost';
 import {PublicAssetTradePortal, type PublicTradeAccount} from '../src/features/market/PublicAssetTradePortal';
-import {beginPublicAssetTrade, closePublicAssetTrade} from '../src/receiz/public-asset-trade';
+import {beginPublicAssetTrade, closePublicAssetTrade, readPublicAssetTrade} from '../src/receiz/public-asset-trade';
 import type {OpenIdentity} from '../src/receiz/native-identity';
 import type {MarketTradeOutcome} from '../src/receiz/market-trade';
 import {retainPublicPurchase} from '../src/receiz/public-purchase-checkpoint';
@@ -220,4 +220,34 @@ it('keeps the approved purchase reference when another tab advances the current 
   await act(async()=>button(dialog,'Check trade outcome').click());
   expect(dialog.textContent).toContain('Purchase complete');expect(dialog.textContent).toContain('$25.00');expect(api.execute).toHaveBeenCalledOnce();
  }finally{act(()=>root.unmount());}
+});
+
+
+it.each(['buy','sell'] as const)('opens a currency profile handoff directly in its %s sheet', async side => {
+ const {PublicAssetPage}=await import('../src/public-explorer/PublicAssetPage');
+ const id='profile:artist:currency', assetId='a'.repeat(64), path=assetPagePath(id);
+ const item={
+  id, assetId, title:'Spotlight', summary:'', category:'proof', pulse:null,
+  sourceUrl:null, verifyUrl:null, originalUrl:null, originalDigest:null, sealedAt:null,
+  ownerUsername:null, ownerDisplayName:null, ownerProfileUrl:null, priceUsd:0.03, changePct:null,
+  chart:[], authority:'projection-only', canTrade:false,
+  nativeAsset:{id:assetId, issuanceSourceSha256:'b'.repeat(64), headSourceSha256:'b'.repeat(64),
+   publicCertificateSha256:'c'.repeat(64), currency:{symbol:'SPT', priceUsdCentsPerUnit:'3', supplyMicro:'1000000'}},
+ } as const;
+ const host=document.createElement('div'),root=createRoot(host);
+ history.replaceState({returnPath:'/explore/'},'',path+'?trade='+side);
+ const fetcher=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('Offline'));
+ try {
+  await act(async()=>root.render(<PublicAssetPage item={{...item,chart:[]}}/>));
+  expect(readPublicAssetTrade()).toMatchObject({itemId:id,title:'Spotlight',side});
+  expect(location.pathname).toBe(path);
+  expect(location.search).toBe('');
+  expect(history.state).toEqual({returnPath:'/explore/'});
+  await act(async()=>closePublicAssetTrade());
+  await act(async()=>root.render(<PublicAssetPage item={{...item,chart:[]}}/>));
+  expect(readPublicAssetTrade()).toBeNull();
+ } finally {
+  await act(async()=>root.unmount());
+  fetcher.mockRestore();
+ }
 });

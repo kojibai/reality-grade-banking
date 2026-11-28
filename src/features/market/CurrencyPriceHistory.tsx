@@ -8,11 +8,12 @@ import type { PublicCurrencyActivity } from '../../receiz/currency-ledger-view';
 import { formatPlacementDuration } from '../../receiz/native-service-placement';
 import { spotlightTrafficHistory } from './spotlight-traffic-history';
 
-export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = false, discoverTraffic = false}: {
+export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = false, discoverTraffic = false, hideHeadline = false}: {
   assetId: string;
   symbol: string;
   opening?: {priceUsdCentsPerUnit:string; at:string|null};
-  openLedger?: boolean;
+  openLedger?: boolean | 'held';
+  hideHeadline?: boolean;
   discoverTraffic?: boolean;
 }) {
   const format = useContext(PublicDocumentFormatContext);
@@ -42,7 +43,7 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
       if (!active) return;
       const held = await ledger.readHeldPublicLedger();
       if (held && active) await ledger.publicLedgerDisplayRows(held,[]);
-      if (active && navigator.onLine !== false && !heldCurrencyPriceHistory(assetId,symbol).length) {
+      if (active && openLedger === true && navigator.onLine !== false && !heldCurrencyPriceHistory(assetId,symbol).length) {
         const current = await ledger.synchronizePublicLedger();
         if (current && active && !heldCurrencyPriceHistory(assetId,symbol).length)
           await ledger.publicLedgerDisplayRows(current,[]);
@@ -69,7 +70,7 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
   const count = (value:number) => value.toLocaleString(format?.locale);
   const pointDate = (at:string) => chartDateLabel(Date.parse(at),period,displayedRange,showTraffic?{locale:format?.locale??'en-US',timeZone:'UTC'}:format??undefined);
   return <section aria-label={`${symbol} purchase price`}>
-    {latest&&<div className="asset-price public-asset-price">
+    {latest&&!hideHeadline&&<div className="asset-price public-asset-price">
       <strong className="asset-price-amount">{formatMoney(latest)}</strong>
       <span>Purchase price per {symbol}</span>
     </div>}

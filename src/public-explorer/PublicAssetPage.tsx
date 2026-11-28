@@ -1,5 +1,5 @@
 import {InlineOpening} from '../components/InlineOpening';
-import {lazy,Suspense,useLayoutEffect,useState} from 'react';
+import {lazy,Suspense,useEffect,useLayoutEffect,useState} from 'react';
 import {ArrowLeft,ChevronDown} from 'lucide-react';
 import type {PublicMarketItem} from '../receiz/public-market';
 import {AssetPageLinks} from '../components/AssetPageLinks';
@@ -19,5 +19,14 @@ export function PublicAssetPage({item,returnPath='/explore/'}:{item:PublicMarket
  const [depth,setDepth]=useState(false);
  const destination=assetReturnDestination(typeof history==='undefined'?null:history.state,returnPath);
  useLayoutEffect(()=>{retainPublicAsset(item);},[item.id,item.title,item.summary,item.assetId,item.mediaKind,item.sourceUrl,item.playback?.url,item.playback?.mimeType,item.hasPbiSignature,item.pbiReceiptHash]);
+ useEffect(()=>{
+  if(!item.nativeAsset?.currency)return;
+  const url=new URL(location.href),side=url.searchParams.get('trade');
+  if(side!=='buy'&&side!=='sell')return;
+  url.searchParams.delete('trade');
+  history.replaceState(history.state,'',url);
+  retainPublicAsset(item);
+  beginPublicAssetTrade({itemId:item.id,title:item.title,side});
+ },[item]);
  return <article className="public-asset-page"><nav className="public-asset-top" aria-label="Asset navigation"><a href={destination.path}><ArrowLeft size={15}/>{destination.label}</a><AssetPageLinks item={item} standalone/></nav><div className="public-asset-category">{marketContentLabel(item)} · Public original</div><PublicAssetDetail item={item} standalone onTrade={side=>beginPublicAssetTrade({itemId:item.id,side,title:item.title})}/>{item.nativeAsset?.currency?.issuerControls&&<button className="secondary-button" onClick={()=>beginPublicCurrencyGovernance({currencyAssetId:item.nativeAsset!.id,title:item.title})}>Currency governance</button>}<details className="public-asset-evidence" onToggle={event=>setDepth(event.currentTarget.open)}><summary>History &amp; original evidence<ChevronDown size={17}/></summary>{depth&&<Suspense fallback={<p className="body-copy small-copy"><InlineOpening label="Preparing the evidence reader"/></p>}><AssetEvidence item={item}/></Suspense>}</details><nav className="public-asset-bottom" aria-label="Understand this asset"><a href="/learn/ownership/">Ownership</a><a href="/learn/how-value-works/">Valuation method</a><a href="/learn/asset-rights-and-backing/">Rights &amp; backing</a></nav><PublicAssetTradeHost/></article>;
 }

@@ -20,7 +20,6 @@ import {beginPublicAssetTrade} from '../receiz/public-asset-trade';
 import {OriginalEngagementContext,useOriginalEngagement} from '../receiz/usePublicEngagement';
 import {observeOriginalImpression,publicOriginalEngagement,trackPublicEngagement} from '../receiz/public-engagement';
 import {ProfileValuePeek} from './ProfileValuePeek';
-import {Sheet} from '../components/Sheet';
 import {formatMoney} from '../core/money';
 import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../receiz/currency-ledger-view';
 const preferences=new Map<string,{columns:1|2;filter:MarketContentFilter;query:string;count:number}>();
@@ -31,17 +30,9 @@ function ProfileCurrencyValue({item,active,open,onOpen,onClose}:{item:PublicMark
   const latest=heldCurrencyPriceHistory(asset.id,currency.symbol).at(-1);
   return latest&&(!item.sealedAt||Date.parse(latest.at)>=Date.parse(item.sealedAt))?latest.usdCents:currency.priceUsdCentsPerUnit;
  },()=>currency.priceUsdCentsPerUnit);
- const quote=`${formatMoney(price)} / ${currency.symbol}`;
  return <>
-  <button type="button" className="profile-asset-price" aria-label={`Market price for ${item.title}, ${quote}`} onClick={onOpen}>{quote}</button>
-  {open&&<Sheet title="Market price" onClose={onClose} active={active}>
-   <div className="profile-value-peek">
-    <h3>{item.title}</h3>
-    <a className="profile-peek-link" href={assetPagePath(item.id)} onClick={()=>{retainPublicAsset(item);onClose();}}>View currency<ArrowUpRight size={13}/></a>
-    <strong>{quote}</strong>
-    <details><summary>Proof details</summary><AssetProofBack item={item}/></details>
-   </div>
-  </Sheet>}
+  <button type="button" className="profile-asset-price" aria-label={'View price history for '+item.title} onClick={onOpen}>{formatMoney(price)}</button>
+  {open&&<ProfileValuePeek item={item} active={active} onClose={onClose} currencyPrice={price}/>}
  </>;
 }
 // Square grid slots reserve their geometry for native lazy covers. Natural-height
