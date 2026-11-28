@@ -1,4 +1,4 @@
-import {inspectPlacementAction,type PlacementAction} from './native-service-placement';
+import {inspectPlacementAction,placementRequestMaximumHold,type PlacementAction} from './native-service-placement';
 import {nativeCurrencyLaunch,inspectNativeCurrencyPolicy,inspectNativeCurrencyManagement,type NativeCurrencyManagement,nativeCurrencyFields,type NativeCurrencyPolicy,type NativeCurrencyState} from '../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import {parseImportedProofSourceReference,type ImportedProofSourceReference} from '../../native/receiz/app/lib/profile/showcase/importedSourceReference';
 import {inspectNativeAssetBacking,inspectNativeAssetFundingComponents,type NativeAssetFundingComponent} from './native-asset-backing';
@@ -66,8 +66,16 @@ export function inspectNativeAssetReview(input:unknown):NativeAssetReview{
   if(t.assetDigest!==null||t.quantityMicro!==nativeAssetSupplyMicro(request.definition.units)||t.debitUsdCents!==launch.seedUsdCents
     ||(pooledIssue?t.debitPhiMicro==='0':t.debitPhiMicro!=='0')||t.creditUsdCents!=='0'||t.creditPhiMicro!=='0')throw Error('BANK_ASSET_REVIEW_INVALID');
  }
- if(request.kind==='book-currency-service'&&request.placement.kind==='reserve-service-placement'&&t.quantityMicro!==request.placement.terms.quantityMicro)throw Error('BANK_ASSET_REVIEW_INVALID');
- if((request.kind==='book-currency-service'||request.kind==='send-ownership'||request.kind==='manage-currency'||request.kind==='issue-currency-note'||request.kind==='redeem-currency-note')&&['debitUsdCents','debitPhiMicro','creditUsdCents','creditPhiMicro'].some(k=>t[k]!=='0'))throw Error('BANK_ASSET_REVIEW_INVALID');
+ const placement=request.kind==='book-currency-service'?request.placement:undefined;
+ if(placement?.kind==='fund-service-request'){
+  if(t.quantityMicro!==placement.quantityMicro||t.debitUsdCents!==placementRequestMaximumHold(placement)
+    ||t.debitPhiMicro==='0'||t.creditUsdCents!=='0'||t.creditPhiMicro!=='0')throw Error('BANK_ASSET_REVIEW_INVALID');
+ }else if(placement?.kind==='cancel-service-request'||placement?.kind==='reserve-service-placement'&&placement.fundedRequestId){
+  if(t.debitUsdCents!=='0'||t.debitPhiMicro!=='0'||t.creditPhiMicro==='0'&&(t.creditUsdCents!=='0'||placement.kind==='cancel-service-request'))
+    throw Error('BANK_ASSET_REVIEW_INVALID');
+ }else if((placement||request.kind==='send-ownership'||request.kind==='manage-currency'||request.kind==='issue-currency-note'||request.kind==='redeem-currency-note')
+   &&['debitUsdCents','debitPhiMicro','creditUsdCents','creditPhiMicro'].some(k=>t[k]!=='0'))throw Error('BANK_ASSET_REVIEW_INVALID');
+ if(placement?.kind==='reserve-service-placement'&&t.quantityMicro!==placement.terms.quantityMicro)throw Error('BANK_ASSET_REVIEW_INVALID');
  if(request.kind==='buy-currency'&&(t.debitUsdCents==='0'||t.debitPhiMicro==='0'||t.creditUsdCents!=='0'||t.creditPhiMicro!=='0'))throw Error('BANK_ASSET_REVIEW_INVALID');
  if((request.kind==='buy-shares'||request.kind==='exchange')&&(request.rail==='reserve'&&t.debitUsdCents==='0'||t.debitPhiMicro==='0'||t.creditUsdCents!=='0'||t.creditPhiMicro!=='0'||request.kind==='exchange'&&BigInt(t.debitUsdCents as string)>BigInt(request.amountUsdCents)))throw Error('BANK_ASSET_REVIEW_INVALID');
  if(['sell-share','redeem-asset'].includes(request.kind)&&(t.debitUsdCents!=='0'||t.debitPhiMicro!=='0'||t.creditPhiMicro==='0'))throw Error('BANK_ASSET_REVIEW_INVALID');

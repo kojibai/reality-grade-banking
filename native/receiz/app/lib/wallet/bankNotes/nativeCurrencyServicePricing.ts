@@ -10,7 +10,7 @@ export type NativeCurrencyPlacementDuration = Readonly<{
 }>;
 
 export type NativeCurrencyServicePricingTerms = Readonly<{
-  pricingBasis?: 'paid-bookings';
+  pricingBasis?: 'paid-bookings' | 'funded-booking-requests';
   automaticIssuance?: true;
   placementDuration?: NativeCurrencyPlacementDuration;
   unitsPerPlacement: string;
@@ -22,6 +22,10 @@ export type NativeCurrencyServicePricingTerms = Readonly<{
   maximumAgeKai: string;
   venues: readonly Readonly<{ id: string; observerReceizId: string; dailyEligibleViewsLimit: string }>[];
 }>;
+
+export function isNativeCurrencyTimeMarketPricing(pricingBasis: unknown): pricingBasis is NonNullable<NativeCurrencyServicePricingTerms['pricingBasis']> {
+  return pricingBasis === 'paid-bookings' || pricingBasis === 'funded-booking-requests';
+}
 
 const fail = (): never => { throw Error('BANK_NATIVE_CURRENCY_SERVICE_TERMS_INVALID'); };
 
@@ -62,7 +66,8 @@ export function inspectNativeCurrencyServicePricingTerms(input: unknown): Native
   ]);
   if (automaticIssuance && value.automaticIssuance !== true) return fail();
   const duration = hasDuration ? inspectPlacementDuration(value.placementDuration) : undefined;
-  if (hasPricingBasis && (value.pricingBasis !== 'paid-bookings' || !automaticIssuance || !duration || duration.live)) return fail();
+  const pricingBasis = hasPricingBasis ? value.pricingBasis : undefined;
+  if (hasPricingBasis && (!isNativeCurrencyTimeMarketPricing(pricingBasis) || !automaticIssuance || !duration || duration.live)) return fail();
   if (!Array.isArray(value.venues) || !value.venues.length || value.venues.length > 32) return fail();
   const venues = value.venues.map(entry => {
     const venue = exact(entry, ['id', 'observerReceizId', 'dailyEligibleViewsLimit']);
@@ -82,7 +87,7 @@ export function inspectNativeCurrencyServicePricingTerms(input: unknown): Native
   return Object.freeze({
     ...(automaticIssuance ? { automaticIssuance: true as const } : {}),
     ...(duration ? { placementDuration: duration } : {}),
-    ...(hasPricingBasis ? { pricingBasis: 'paid-bookings' as const } : {}),
+    ...(isNativeCurrencyTimeMarketPricing(pricingBasis) ? { pricingBasis } : {}),
     unitsPerPlacement: positive(value.unitsPerPlacement), viewsPerPlacement: positive(value.viewsPerPlacement),
     capacityBasisPoints, bookingWindowDays, benchmarkUsdCentsPerThousandImpressions: positive(value.benchmarkUsdCentsPerThousandImpressions),
     windowLengthKai, maximumAgeKai, venues: Object.freeze(venues),

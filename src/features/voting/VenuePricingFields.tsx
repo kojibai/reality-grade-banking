@@ -1,4 +1,4 @@
-import type { NativeCurrencyServicePricingTerms } from '../../../native/receiz/app/lib/wallet/bankNotes/nativeCurrencyServicePricing';
+import { isNativeCurrencyTimeMarketPricing, type NativeCurrencyServicePricingTerms } from '../../../native/receiz/app/lib/wallet/bankNotes/nativeCurrencyServicePricing';
 
 const emptyLiveDuration = { referenceImpressions: '', minimumPulsesPerUnit: '', maximumPulsesPerUnit: '' };
 const liveDurationFields = [
@@ -30,35 +30,41 @@ export function VenuePricingFields({ value, onChange }: {
 }) {
   const duration = value.placementDuration;
   const live = duration?.live;
-  const paidBookings = value.pricingBasis === 'paid-bookings';
+  const timeMarket = isNativeCurrencyTimeMarketPricing(value.pricingBasis);
+  const pricingDescription = value.pricingBasis === 'funded-booking-requests'
+    ? 'Released placement time backs new units. Verified funded booking requests inform the quote. CPM is a comparison metric.'
+    : value.pricingBasis === 'paid-bookings'
+      ? 'Released placement time backs new units. Verified paid starts move the quote from the charter’s minimum price. CPM is a comparison metric.'
+      : 'Each approved observer supplies a signed observation. New purchases require a current quote.';
   return <fieldset className="gov-box gov-form">
     <legend>Venue pricing</legend>
     <label>What sets price and supply
-      <select value={paidBookings ? 'paid-bookings' : 'audience'} onChange={event => {
-        const {pricingBasis, ...terms} = value;
-        onChange(event.currentTarget.value === 'paid-bookings' ? {...terms, pricingBasis: 'paid-bookings',
+      <select value={value.pricingBasis ?? 'audience'} onChange={event => {
+        const {pricingBasis: _, ...terms} = value;
+        const pricingBasis = event.currentTarget.value;
+        onChange(isNativeCurrencyTimeMarketPricing(pricingBasis) ? {...terms, pricingBasis,
           automaticIssuance: true, placementDuration: {pulsesPerUnit: duration?.pulsesPerUnit || '165'}} : terms);
       }}>
         <option value="audience">Audience and booking demand</option>
         <option value="paid-bookings">Released time and paid bookings</option>
+        <option value="funded-booking-requests">Released time and funded booking requests</option>
       </select>
     </label>
-    <p>{paidBookings ? 'Released placement time backs new units. Verified paid starts move the quote from the charter’s minimum price. CPM is a comparison metric.'
-      : 'Each approved observer supplies a signed observation. New purchases require a current quote.'}</p>
-    {!paidBookings && <label className="gov-check"><input type="checkbox" checked={value.automaticIssuance===true}
+    <p>{pricingDescription}</p>
+    {!timeMarket && <label className="gov-check"><input type="checkbox" checked={value.automaticIssuance===true}
       onChange={() => {
         const {automaticIssuance,...terms}=value;
         onChange(automaticIssuance ? terms : { ...terms, automaticIssuance:true });
       }} />Issue new credits into Market when verified capacity is available</label>}
     <div className="gov-fields">
-      {numericFields.filter(([key]) => !paidBookings || !['unitsPerPlacement','viewsPerPlacement','capacityBasisPoints'].includes(key)).map(([key, label]) => <label key={key}>{paidBookings && key === 'benchmarkUsdCentsPerThousandImpressions' ? 'Reference CPM (USD cents per thousand)' : label}
+      {numericFields.filter(([key]) => !timeMarket || !['unitsPerPlacement','viewsPerPlacement','capacityBasisPoints'].includes(key)).map(([key, label]) => <label key={key}>{timeMarket && key === 'benchmarkUsdCentsPerThousandImpressions' ? 'Reference CPM (USD cents per thousand)' : label}
         <input required value={value[key]} inputMode="numeric" pattern="[1-9][0-9]*" maxLength={19}
           onChange={event => onChange({ ...value, [key]: event.target.value })} />
       </label>)}
     </div>
     <fieldset className="gov-box gov-form">
       <legend>Placement duration</legend>
-      {!paidBookings && <label>How credits book time
+      {!timeMarket && <label>How credits book time
         <select value={live ? 'live' : duration ? 'fixed' : 'slots'} onChange={event => {
           const mode = event.currentTarget.value;
           const { placementDuration, ...terms } = value;

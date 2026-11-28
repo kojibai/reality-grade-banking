@@ -8378,7 +8378,7 @@
     {
       "path": "receiz/app/lib/wallet/bankNotes/nativeCurrencyServicePricing.ts",
       "mode": 420,
-      "sha256": "41fb27a21cf3a4c9bf312a47d78f07d71c7e595234378034c2dd8b644a5f27ea"
+      "sha256": "09d978dd5543ab914f5b4c930059476143229343d0dfd3c04c2b8b3c34ed94fe"
     },
     {
       "path": "receiz/app/lib/wallet/bankNotes/nativeAssetHolding.ts",

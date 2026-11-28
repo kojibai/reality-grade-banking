@@ -171,3 +171,38 @@ it('authors fixed and live placement durations in the existing venue terms',asyn
     expect(change).toEqual(emptyVenuePricingTerms);
   } finally { await act(async()=>root.unmount()); }
 });
+
+it('authors a separate funded booking request basis with fixed released time',async()=>{
+  const host=document.createElement('div'),root=createRoot(host);
+  const initial={...emptyVenuePricingTerms,placementDuration:{pulsesPerUnit:'2000',live:{
+    referenceImpressions:'5000',minimumPulsesPerUnit:'500',maximumPulsesPerUnit:'4000',
+  }},venues:[{id:'bankeiz-discover',observerReceizId:'observer.receiz.id',dailyEligibleViewsLimit:'1000'}]};
+  let change:typeof emptyVenuePricingTerms=initial;
+  function Editor() {
+    const [value,setValue]=useState<typeof emptyVenuePricingTerms>(initial);
+    return <VenuePricingFields value={value} onChange={next=>{change=next;setValue(next);}}/>;
+  }
+  try {
+    await act(async()=>root.render(<Editor/>));
+    const select=host.querySelector('select')!;
+    await act(async()=>choose(select,'paid-bookings'));
+    expect(inspectNativeCurrencyServicePricingTerms(change)).toMatchObject({
+      pricingBasis:'paid-bookings',automaticIssuance:true,placementDuration:{pulsesPerUnit:'2000'},
+    });
+    expect(change.placementDuration).toEqual({pulsesPerUnit:'2000'});
+    await act(async()=>choose(select,'funded-booking-requests'));
+    expect(inspectNativeCurrencyServicePricingTerms(change)).toMatchObject({
+      pricingBasis:'funded-booking-requests',automaticIssuance:true,placementDuration:{pulsesPerUnit:'2000'},
+    });
+    const {automaticIssuance,placementDuration,...basisTerms}=change;
+    for(const terms of [
+      {...basisTerms,placementDuration},
+      {...basisTerms,automaticIssuance},
+      {...change,placementDuration:initial.placementDuration},
+      {...change,pricingBasis:'requests'},
+    ])expect(()=>inspectNativeCurrencyServicePricingTerms(terms)).toThrow('BANK_NATIVE_CURRENCY_SERVICE_TERMS_INVALID');
+    expect(host.querySelectorAll('select')).toHaveLength(1);
+    await act(async()=>choose(select,'audience'));
+    expect(inspectNativeCurrencyServicePricingTerms(change)).not.toHaveProperty('pricingBasis');
+  } finally { await act(async()=>root.unmount()); }
+});

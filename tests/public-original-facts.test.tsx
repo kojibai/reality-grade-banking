@@ -84,3 +84,15 @@ it('omits the unresolved creator on an older thin collection row while retaining
  expect(displayedCreator(item)).toBeUndefined();
  expect(item.ownerUsername).toBe('tash');
 });
+
+it('opens placement booking for currencies with signed adaptive supply',()=>{
+ const originalItem=parsePublicMarket({ok:true,transport:{publicOriginals:[raw(thin())]}}).items[0];
+ const item={...originalItem,nativeAsset:{id:'a'.repeat(64),issuanceSourceSha256:'b'.repeat(64),
+  headSourceSha256:'c'.repeat(64),publicCertificateSha256:'d'.repeat(64),currency:{symbol:'SPT',supplyMicro:'1000000',
+  priceUsdCentsPerUnit:'3',preset:'currency' as const,issuerControls:true as const,adaptiveSupply:true as const}}};
+ const host=document.createElement('div');
+ host.innerHTML=renderToStaticMarkup(<PublicAssetDetail item={item} currencyManagement={{
+  accountUid:'buyer',identity:{} as import('../src/receiz/native-identity').OpenIdentity,onRefresh(){},
+ }} />);
+ expect([...host.querySelectorAll('summary')].some(summary=>summary.textContent==='Book a placement')).toBe(true);
+});

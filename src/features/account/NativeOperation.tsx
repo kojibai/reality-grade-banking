@@ -72,6 +72,10 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
   </section>;
   if (review) {
     const t = review.terms, request = review.request, rail = 'rail' in request ? request.rail : null;
+    const placement = request.kind === 'book-currency-service' ? request.placement : null;
+    const fundingPlacement = placement?.kind === 'fund-service-request';
+    const refundingPlacement = placement?.kind === 'cancel-service-request'
+      || placement?.kind === 'reserve-service-placement' && Boolean(placement.fundedRequestId);
     const issuePolicy = request.kind === 'issue-currency' ? request.policy : null;
     const creatorUnits = issuePolicy?.kind === 'constant-product-pool' ? issuePolicy.creatorQuantityMicro : '0';
     return <section className="native-operation-review"><h1 className="sheet-hero" ref={issuePolicy ? currencyReviewHeading : undefined} tabIndex={issuePolicy ? -1 : undefined}>Review {title.toLowerCase()}.</h1>
@@ -98,13 +102,13 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
         {request.kind==='fund-asset'&&<div><span>Asset</span><strong>{request.definition.name}</strong></div>}
         {rail && !(request.kind==='sell-share'&&request.buyer==='currency-pool') && <div><span>Account</span><strong>{rail === 'reserve' ? 'Reserve' : 'Settlement'}</strong></div>}
         {t.recipient && <div><span>Recipient</span><strong>{t.recipient}</strong></div>}
-        {t.debitUsdCents !== '0' && <div><span>{issuePolicy?.kind==='constant-product-pool'?'Starting liquidity from your Wallet':'You pay'}</span><strong>{formatMoney(t.debitUsdCents)}</strong></div>}
-        {t.debitPhiMicro !== '0' && <div><span>Exact value</span><strong>{formatUnits(t.debitPhiMicro)} Φ</strong></div>}
-        {t.creditUsdCents !== '0' && <div><span>You receive</span><strong>{formatMoney(t.creditUsdCents)}</strong></div>}
-        {t.creditPhiMicro !== '0' && <div><span>Exact received value</span><strong>{formatUnits(t.creditPhiMicro)} Φ</strong></div>}
+        {t.debitUsdCents !== '0' && <div><span>{fundingPlacement?'Maximum balance hold':issuePolicy?.kind==='constant-product-pool'?'Starting liquidity from your Wallet':'You pay'}</span><strong>{formatMoney(t.debitUsdCents)}</strong></div>}
+        {t.debitPhiMicro !== '0' && <div><span>{fundingPlacement?'Exact hold':'Exact value'}</span><strong>{formatUnits(t.debitPhiMicro)} Φ</strong></div>}
+        {t.creditUsdCents !== '0' && <div><span>{refundingPlacement?'Balance returned':'You receive'}</span><strong>{formatMoney(t.creditUsdCents)}</strong></div>}
+        {t.creditPhiMicro !== '0' && <div><span>{refundingPlacement?'Exact return':'Exact received value'}</span><strong>{formatUnits(t.creditPhiMicro)} Φ</strong></div>}
         {!currencySummary && t.quantityMicro !== '0' && <div><span>{request.kind === 'send-ownership' || request.kind === 'sell-share' ? 'Ownership' : request.kind === 'issue-currency' ? 'Supply cap' : request.kind === 'buy-currency' ? 'Currency units' : 'Asset units'}</span><strong>{formatUnits(t.quantityMicro)}{request.kind === 'send-ownership' && ownership ? ' ' + ownership.symbol : ''}</strong></div>}
         <div><span>Fee</span><strong>{formatMoney(t.feeUsdCents)}</strong></div>
-        {t.debitUsdCents !== '0' && <div><span>Total debit</span><strong>{formatMoney((BigInt(t.debitUsdCents) + BigInt(t.feeUsdCents)).toString())}</strong></div>}
+        {t.debitUsdCents !== '0' && !fundingPlacement && <div><span>Total debit</span><strong>{formatMoney((BigInt(t.debitUsdCents) + BigInt(t.feeUsdCents)).toString())}</strong></div>}
       </div>
       <details className="transaction-proof-details"><summary>Transaction proof</summary>{(t.fundingComponents||t.payoutComponents)&&<div className="detail-list">{(t.fundingComponents??t.payoutComponents)?.map(part=><div key={part.rail}><span>{part.rail==='reserve'?'Reserve':'Settlement'}</span><strong>{formatMoney(part.amountUsdCents)} · {formatUnits(part.amountPhiMicro)} Φ</strong></div>)}</div>}{t.assetDigest && <p className="proof-coordinate">Asset: {t.assetDigest}</p>}<p className="proof-coordinate">Review: {review.confirmationDigest}</p><p className="small-copy">Terms expire at ☤µKAI {t.expiresAtKaiUPulse}.</p></details>
       <label className="consent-option"><input type="checkbox" checked={approved} disabled={busy} onChange={event => setApproved(event.target.checked)} /><span>I approve this exact transaction and its displayed terms.</span></label>

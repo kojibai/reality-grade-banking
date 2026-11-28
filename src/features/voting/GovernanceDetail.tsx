@@ -19,6 +19,7 @@ import {ballotRegister,charterRatification,governanceTitle,ofKind,observedSeats}
 import {GovernanceFileList} from './GovernanceFiles';
 
 import {GovernanceTime,votingTimeLeft} from './GovernanceTime';
+import {isNativeCurrencyTimeMarketPricing} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeCurrencyServicePricing';
 
 const HolderVote = lazy(() => import('./HolderVote').then(module => ({default:module.HolderVote})));
 
@@ -39,10 +40,12 @@ export function GovernanceFacts({terms,practice=false,member=(id)=>id}:{terms:Go
       if(scope)facts.push(['Currency',scope.assetId],['Purchase price range (USD cents)',scope.maximumPriceUsdCents
         ?scope.minimumPriceUsdCents+'–'+scope.maximumPriceUsdCents:scope.minimumPriceUsdCents+' minimum'],
         ['Votes can change new sales',scope.allowSalesPause?'Yes':'No']);
+      const pricingBasis=scope?.servicePricing?.pricingBasis;
       if(scope?.servicePricing)facts.push(
-        ['Pricing',scope.servicePricing.pricingBasis==='paid-bookings'?'Verified paid bookings':'Verified venue observations'],
+        ['Pricing',pricingBasis==='funded-booking-requests'?'Verified funded booking requests'
+          :pricingBasis==='paid-bookings'?'Verified paid bookings':'Verified venue observations'],
         ['Reference CPM (USD cents per thousand)',scope.servicePricing.benchmarkUsdCentsPerThousandImpressions],
-        ...(scope.servicePricing.pricingBasis==='paid-bookings'
+        ...(isNativeCurrencyTimeMarketPricing(pricingBasis)
           ? [['Kai pulses per unit',scope.servicePricing.placementDuration?.pulsesPerUnit??'']] as [string,string][]
           : [['Credit cost per placement',scope.servicePricing.unitsPerPlacement],
             ['Visibility budget per placement',scope.servicePricing.viewsPerPlacement],
