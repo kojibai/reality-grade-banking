@@ -201,7 +201,7 @@ export function GovernanceComposer({currency,founding,member,identity,mode,owner
   }
   return <form className="gov-form" onSubmit={event=>void submit(event)}>
     <button type="button" className="gov-link" onClick={()=>step===2?setStep(1):onCancel()}><ArrowLeft size={16}/>Back</button>
-    <h2>{mode==='proposal'?'Create proposal':step===1?'Found an organization':'Set the charter rules'}</h2>
+    <h2>{mode==='proposal'?'Create proposal':step===1?(currency?'Create a currency charter':'Found an organization'):'Set the charter rules'}</h2>
     {mode==='proposal'&&<><label>Governing charter<select required value={charter?.digest??''} onChange={e=>{setOffice('');setSelected([]);setNewPrice('');setError('');onCharter(e.target.value);}}><option value="">Choose a charter</option>{charters.map(c=><option key={c.digest} value={c.digest}>{c.document.terms.rules.name}</option>)}</select></label>
       {!charters.length&&!currency&&<div><p>You can propose in a ratified charter that lists you as a voting member.</p><button type="button" onClick={onFound}>Create charter</button></div>}</>}
     {step===1&&(mode==='charter'||charter)&&<>

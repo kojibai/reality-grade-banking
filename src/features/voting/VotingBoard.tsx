@@ -349,19 +349,30 @@ export function VotingBoard({currency,inCurrencyIssuance,profile,initialDigest,i
   }
   const registeredCharter = chosen?.document.terms.kind === 'charter'
     && chosen.document.terms.rules.execution?.rule === 'registered-roll-closure-v1';
-  return <div className="voting-board" aria-label="Voting">
+  const createCharter = !publicProfile&&!currency?.charterDigest
+    ? <button type="button" disabled={busy||entryBusy} className="gov-primary" onClick={()=>start('charter')}><BookOpen size={16} aria-hidden="true"/>Create charter</button>
+    : null;
+  return <div className={embedded?'voting-board voting-board--currency':'voting-board'} aria-label={embedded?'Currency voting':'Voting'}>
     {screen==='list'&&<>
-      <GovernanceHeading mark={!profile&&!embedded} eyebrow={profile&&!publicProfile?(publicId?'@'+publicId:undefined):profile?.name} title={embedded?'Community governance':profile&&!publicProfile?profile.name:publicProfile?'Public voting record':actor?'Voting dashboard':'Public voting'}>
-        {!publicProfile&&!currency?.charterDigest&&<button disabled={busy||entryBusy} className="gov-primary" onClick={()=>start('charter')}><BookOpen size={16}/>Create charter</button>}
-      </GovernanceHeading>
-      <div className="gov-account-bar">
+      {embedded ? <header className="gov-currency-header">
+        <div>
+          <h2>{currency?.charterDigest?'Currency charter':viewRows.length?'Charters and votes':'Set the rules for voting'}</h2>
+          {viewRows.length===0&&<p>{currency?.charterDigest
+            ? 'The linked charter will appear when its records are available.'
+            : 'Define who can vote and which currency terms they can change. Founders ratify the charter before you link it.'}</p>}
+        </div>
+        {createCharter}
+      </header> : <GovernanceHeading mark={!profile} eyebrow={profile&&!publicProfile?(publicId?'@'+publicId:undefined):profile?.name} title={profile&&!publicProfile?profile.name:publicProfile?'Public voting record':actor?'Voting dashboard':'Public voting'}>
+        {createCharter}
+      </GovernanceHeading>}
+      {(!embedded||!actor)&&<div className="gov-account-bar">
       {!profile&&!actor&&entry}
       {actor&&!embedded&&<div className="gov-scope"><button aria-pressed={!personal} onClick={()=>setPersonal(false)}>Network</button><button aria-pressed={personal} onClick={()=>setPersonal(true)}>My activity</button></div>}
       {!profile&&actor&&publicId&&<span className="gov-session-name">@{publicId}</span>}
       {!profile&&!accountIdentity&&actor&&<button className="gov-icon gov-logout" type="button" aria-label="Log out of voting" title="Log out of voting" disabled={busy||entryBusy} onClick={closeVotingSession}><LogOut size={18} strokeWidth={1.6}/></button>}
-      </div>
+      </div>}
       {!embedded&&!publicProfile&&(initialDraft||isFoundingSigner(identity?.binding))&&<div className="gov-actions">{(initialDraft?[initialDraft]:['Receiz','Bankeiz'] as const).map(name=><button type="button" key={name} disabled={busy||entryBusy} onClick={()=>openFounding(name)}>Review {name} founding draft</button>)}</div>}
-      <GovernanceRegister member={member} key={String(personal)+String(publicProfile)} personal={personal||publicProfile} initialActivity={personal&&!profile} rows={viewRows} network={embedded?viewRows:rows} go={go} path={r=>!embedded&&publicDigests.has(r.digest)?governancePath(r.document.terms.kind,r.digest):null}/>
+      {(!embedded||viewRows.length>0)&&<GovernanceRegister member={member} key={String(personal)+String(publicProfile)} personal={personal||publicProfile} initialActivity={personal&&!profile} currency={embedded} rows={viewRows} network={embedded?viewRows:rows} go={go} path={r=>!embedded&&publicDigests.has(r.digest)?governancePath(r.document.terms.kind,r.digest):null}/>}
       <div className="gov-actions gov-tools" role="group" aria-label="Governance records"><button className="gov-link" aria-label="Open governance Original" onClick={()=>fileInput.current?.click()}><Upload size={16} aria-hidden="true"/>Open Original</button><button className="gov-link" disabled={syncing} aria-busy={syncing} onClick={()=>void refreshByRequest()}><RefreshCw size={16} aria-hidden="true"/>Refresh records</button></div>
       {actor&&identity&&!embedded&&<details><summary>My Receiz ID</summary>{publicId&&<p>@{publicId}</p>}<div className="gov-proof-owner"><small>Proof owner ID</small><code>{actor}</code></div><button onClick={()=>saveIdentityRecord(identity)}><Download size={15}/>Save Identity Record</button></details>}
       {!embedded&&outbox.length>0&&<section><h3>Held on this device</h3>{outbox.map(item=><button className="gov-row" key={item.digest} onClick={()=>void run(async()=>{if(!identity)return;if(item.applicationProposal&&publicDigests.has(item.digest)){go(item.applicationProposal);return;}const o=await reopenPendingGovernance(identity,item);check(identity);setSaved(o);setPrivateSources(prev=>[...prev.filter(r=>r.digest!==o.digest),o]);setScreen('saved');})}><strong>{item.title}</strong><small>{item.applicationProposal&&publicDigests.has(item.digest)?'Open currency decision delivery':'Open Original and delivery'}</small></button>)}</section>}

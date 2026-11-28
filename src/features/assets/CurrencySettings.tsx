@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { ChevronDown, ScrollText } from 'lucide-react';
 import { AmountInput } from '../../components/AmountInput';
 import { InlineOpening } from '../../components/InlineOpening';
 import { formatMoney } from '../../core/money';
@@ -8,6 +9,7 @@ import type { OpenIdentity } from '../../receiz/native-identity';
 import { nativeCurrencyPrice } from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import { NativeOperation } from '../account/NativeOperation';
 import { CurrencyCharterLink, type CurrencySettingsHead } from './CurrencyCharterLink';
+import './currency-settings.css';
 
 const VotingBoard = lazy(() => import('../voting/VotingBoard').then(module => ({ default: module.VotingBoard })));
 
@@ -70,11 +72,17 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
       <span>Pause new sales</span>
     </label>
   </NativeOperation>}
-  {(issuer||charter)&&<details className="transaction-proof-details" open={communityOpen} onToggle={event=>setCommunityOpen(event.currentTarget.open)}>
-    <summary>Community governance</summary>
-    {communityOpen&&<>
-      {charter?<p className="body-copy">{pooled ? 'Voting members can pause or resume sales under the charter.' : 'Voting members can change price and sales under the charter.'}</p>
-        :<p className="body-copy">Create a charter for this currency. Once the founders ratify it, you can give its members control of the terms it covers.</p>}
+  {(issuer||charter)&&<details className="currency-governance" open={communityOpen} onToggle={event=>setCommunityOpen(event.currentTarget.open)}>
+    <summary>
+      <span className="currency-governance-icon"><ScrollText size={21} aria-hidden="true"/></span>
+      <span className="currency-governance-heading">
+        <strong>Community governance</strong>
+        {charter&&<small>Charter linked</small>}
+      </span>
+      <ChevronDown className="currency-governance-chevron" size={18} aria-hidden="true"/>
+    </summary>
+    {communityOpen&&<div className="currency-governance-body">
+      {charter&&<p className="currency-governance-note">{pooled ? 'Voting members can pause or resume sales under the charter.' : 'Voting members can change price and sales under the charter.'}</p>}
       {issuer&&!charter&&<CurrencyCharterLink identity={identity} assetId={assetId} digest={head.digest}
         onRefresh={onRefresh} onLinked={setHead} />}
       <Suspense fallback={<InlineOpening label="Opening community governance" />}>
@@ -88,7 +96,7 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
           },
         }}/>
       </Suspense>
-    </>}
+    </div>}
   </details>}
   {!issuer&&!charter&&<p className="body-copy">{pooled ? 'The pool sets prices and the issuer controls new sales.' : 'The issuer sets this currency’s price and sales terms.'}</p>}
   </>;

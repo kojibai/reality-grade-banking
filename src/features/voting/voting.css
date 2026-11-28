@@ -182,3 +182,40 @@
 .gov-voting-period>strong{font-size:14px;color:var(--gov-ink)}
 
 .gov-record-heading>.gov-time{grid-column:1/-1}
+
+.gov-currency-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.gov-currency-header h2 {
+  margin: 0;
+  font: 650 clamp(19px, 5cqw, 24px)/1.2 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.025em;
+}
+.gov-currency-header p { margin: 7px 0 0; max-width: 44ch; font-size: 14px; }
+.voting-board--currency .gov-currency-header .gov-primary {
+  flex: none;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--bank-action, #3356c3);
+  border-color: transparent;
+  color: var(--bank-action-text, #fff);
+}
+.voting-board--currency .gov-tools {
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--gov-rule);
+}
+@container (max-width: 400px) {
+  .gov-currency-header { display: grid; }
+  .voting-board--currency .gov-currency-header .gov-primary { justify-self: start; }
+}
+.voting-board--currency .gov-form { gap: 16px; }
+.voting-board--currency .gov-form h2 {
+  font: 650 clamp(23px, 5cqw, 29px)/1.15 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.03em;
+}
+.voting-board--currency .gov-form :is(input:not([type=checkbox]), select, textarea) { border-radius: 12px; }

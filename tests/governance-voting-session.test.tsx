@@ -88,3 +88,21 @@ it('labels a published signer only through their matching public account, even w
     expect(host.textContent).toBe('@jvywaix82jqbwcxffq');expect(request).toHaveBeenCalledTimes(1);
   }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });
+
+it('opens the currency charter composer from one scoped setup action',async()=>{
+  const host=document.createElement('div'),root=createRoot(host);
+  document.body.append(host);
+  const currency={assetId:'a'.repeat(64),priceUsdCentsPerUnit:'25',salesPaused:false};
+  try{
+    await act(async()=>root.render(<VotingBoard currency={currency} accountIdentity={identity} activeWorkspace={false}/>));
+    expect(host.querySelector('.gov-currency-header h2')?.textContent).toBe('Set the rules for voting');
+    expect(host.querySelector('.gov-hero, .gov-overview, .gov-account-bar, .gov-tabs')).toBeNull();
+    const action=[...host.querySelectorAll('button')].find(button=>button.textContent==='Create charter');
+    expect(action).toBeTruthy();
+    await act(async()=>action!.click());
+    expect(host.querySelector('.gov-form h2')?.textContent).toBe('Create a currency charter');
+    expect(host.querySelector('.gov-form input[required]')).toBeTruthy();
+    await act(async()=>host.querySelector<HTMLButtonElement>('.gov-form button')!.click());
+    expect(host.querySelector('.gov-currency-header h2')?.textContent).toBe('Set the rules for voting');
+  }finally{await act(async()=>root.unmount());host.remove();}
+});

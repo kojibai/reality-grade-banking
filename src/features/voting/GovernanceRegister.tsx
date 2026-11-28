@@ -19,7 +19,7 @@ function matches(row:GovernanceRow,tab:Tab){
   return ({charter:'Charters',ballot:'Ballots',mandate:'Mandates',candidacy:'Candidates',challenge:'Challenges',ratification:'Ratifications',closure:'Closures',registration:'Registrations'} as const)[t.kind]===tab;
 }
 export const governanceExamplePath='/vote/?example=harbor-tool-library';
-export function GovernanceRegister({rows,network,go,path,member,children,personal=false,initialActivity=personal}:{rows:readonly GovernanceRow[];network:readonly GovernanceRow[];go:(digest:string)=>void;path:(row:GovernanceRow)=>string|null;member?:(id:string)=>string;children?:ReactNode;personal?:boolean;initialActivity?:boolean}){
+export function GovernanceRegister({rows,network,go,path,member,children,personal=false,initialActivity=personal,currency=false}:{rows:readonly GovernanceRow[];network:readonly GovernanceRow[];go:(digest:string)=>void;path:(row:GovernanceRow)=>string|null;member?:(id:string)=>string;children?:ReactNode;personal?:boolean;initialActivity?:boolean;currency?:boolean}){
   const [activityView,setActivityView]=useState(initialActivity),[tab,setTab]=useState<Tab|'All records'>('All records'),[query,setQuery]=useState(''),[limit,setLimit]=useState(24);
   const {byId,ballots,activity}=useMemo(()=>{
     const byId=new Map(network.map(r=>[r.digest,r])),ballots=new Map<string,number>(),activity=new Map<string,{proposals:number;polls:number}>();
@@ -37,8 +37,8 @@ export function GovernanceRegister({rows,network,go,path,member,children,persona
   const filtered=needle?selected.filter(r=>[governanceTitle(r),parentTitle(r),member?.(r.document.author),r.document.author,r.digest,...('charter' in r.document.terms?[r.document.terms.charter]:[])].some(v=>v?.toLowerCase().includes(needle))):selected;
   const counts=rows.reduce((n,r)=>{const t=r.document.terms;if(t.kind==='proposal'&&t.decision==='Poll')n.poll++;else if(t.kind==='charter'||t.kind==='ballot'||t.kind==='proposal')n[t.kind]++;return n;},{charter:0,proposal:0,poll:0,ballot:0});
   return <>
-    <div className="gov-overview" aria-label="Records in this view">{(['charter','proposal','poll','ballot'] as const).map(k=><span key={k}><b>{counts[k]}</b> {k}{counts[k]===1?'':'s'}</span>)}{children}</div>
-    <div className="gov-register-nav"><nav className="gov-tabs" aria-label="Public voting data">{['Charters',personal?'Account activity':'Network activity'].map((name,i)=><button key={name} aria-current={activityView===Boolean(i)?'page':undefined} onClick={()=>{setActivityView(Boolean(i));setLimit(24);setQuery('');}}>{name}</button>)}</nav>
+    <div className="gov-overview" aria-label="Records in this view">{(['charter','proposal','poll','ballot'] as const).filter(k=>!currency||counts[k]>0).map(k=><span key={k}><b>{counts[k]}</b> {k}{counts[k]===1?'':'s'}</span>)}{children}</div>
+    <div className="gov-register-nav"><nav className="gov-tabs" aria-label={currency?'Currency voting records':'Public voting data'}>{['Charters',currency?'Activity':personal?'Account activity':'Network activity'].map((name,i)=><button key={name} aria-current={activityView===Boolean(i)?'page':undefined} onClick={()=>{setActivityView(Boolean(i));setLimit(24);setQuery('');}}>{name}</button>)}</nav>
     {rows.length>0&&<label className="gov-search"><Search size={15}/><input aria-label="Find a record" type="search" value={query} onChange={e=>{setQuery(e.target.value);setLimit(24);}} placeholder={activityView?'Find a record':'Find a charter'}/></label>}</div>
     {activityView&&rows.length>0&&<label className="gov-filter"><select aria-label="Record type" value={tab} onChange={e=>{setTab(e.target.value as typeof tab);setLimit(24);}}>{['All records',...tabs].map(k=><option key={k}>{k}</option>)}</select></label>}
     {filtered.slice(0,limit).map(r=>{const t=r.document.terms,url=path(r),name=member?.(r.document.author)??r.document.author;
