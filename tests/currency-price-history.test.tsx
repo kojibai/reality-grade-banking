@@ -9,6 +9,28 @@ const ledger=vi.hoisted(()=>({readHeldPublicLedger:vi.fn(async()=>null),publicLe
  synchronizePublicLedger:vi.fn(async()=>null)}));
 vi.mock('../src/receiz/public-ledger-continuity',()=>ledger);
 
+it('advances the price timeline after the last signed observation without adding trades',async()=>{
+ vi.useFakeTimers({toFake:['Date','performance','setTimeout','clearTimeout']});
+ vi.setSystemTime(new Date('2026-11-28T23:00:00Z'));
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(async()=>root.render(<CurrencyPriceHistory assetId={'e'.repeat(64)} symbol="TICK"
+    opening={{priceUsdCentsPerUnit:'3',at:'2026-11-28T22:00:00Z'}}/>));
+  const graph=host.querySelector('svg')!;
+  const before=Number(graph.getAttribute('data-range-end'));
+  expect(before).toBeGreaterThan(Date.parse('2026-11-28T22:00:00Z'));
+  await act(async()=>vi.advanceTimersByTimeAsync(12000));
+  expect(Number(graph.getAttribute('data-range-end'))).toBeGreaterThan(before);
+  expect(graph.getAttribute('aria-label')).toContain('from 0.03 to 0.03');
+  expect(host.querySelector('table')).toBeNull();
+ }finally{
+  await act(async()=>root.unmount());
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+ }
+});
+
 it('renders a held currency immediately and follows the shared signed ledger without a request',async()=>{
  const assetId='a'.repeat(64), at='2026-01-01T00:00:00.000Z', later='2026-01-02T00:00:00.000Z';
  const network=vi.fn(async()=>{throw Error('EXTRA_NETWORK_REQUEST');});

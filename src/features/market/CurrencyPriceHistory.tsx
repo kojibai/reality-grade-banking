@@ -1,5 +1,7 @@
 import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Periods, ValueChart, type ChartPeriod } from '../../components/ValueChart';
+import { useKaiKlok } from '../../components/useKaiKlok';
+import { epochMsFromPulse } from '../../../native/receiz/app/utils/kai_pulse';
 import { chartDateLabel, chartPeriodBounds, chartPeriodPoints } from '../../core/chart-history';
 import { formatMoney, formatUnits } from '../../core/money';
 import { PublicDocumentFormatContext } from '../../core/public-document-format';
@@ -7,6 +9,39 @@ import { emptyCurrencyPriceHistory, emptyCurrencyTrades, heldCurrencyPriceHistor
 import type { PublicCurrencyActivity } from '../../receiz/currency-ledger-view';
 import { formatPlacementDuration } from '../../receiz/native-service-placement';
 import { spotlightTrafficHistory } from './spotlight-traffic-history';
+
+function CurrencyPriceTimeline({points, period, setPeriod, symbol}: {
+  points: readonly {at:string;usdCents:string}[];
+  period: ChartPeriod;
+  setPeriod(period: ChartPeriod): void;
+  symbol: string;
+}) {
+  const format = useContext(PublicDocumentFormatContext);
+  const { pulse } = useKaiKlok(true, 0);
+  const last = points.at(-1)!;
+  const end = Number(epochMsFromPulse(pulse));
+  // The last signed quote remains in effect while time advances. This point
+  // belongs to the display only and never enters the Ledger or trade tape.
+  const carried = end > Date.parse(last.at) ? {...last, at:new Date(end).toISOString()} : null;
+  const timeline = carried ? [...points, carried] : points;
+  const visible = chartPeriodPoints(timeline, period), range = chartPeriodBounds(timeline, period);
+  const previous = range && visible[0] && timeline[timeline.indexOf(visible[0])-1];
+  const graph = previous && range ? [{...previous, at:new Date(range.start).toISOString()}, ...visible] : visible;
+  const date = (at:string) => chartDateLabel(Date.parse(at), period, range, format ?? undefined);
+  const liveTime = carried && new Date(end).toLocaleString(format?.locale, {
+    month:'short', day:'numeric', hour:'numeric', minute:'2-digit', second:'2-digit',
+    ...(format && {timeZone:format.timeZone}),
+  });
+  return <>
+    <ValueChart key="price" values={graph.map(point=>Number(point.usdCents)/100)}
+      times={graph.map(point=>Date.parse(point.at))} timeRange={range} interpolation="step"
+      label={`${symbol} purchase price in US dollars`}
+      tooltip={index=>({value:formatMoney(graph[index].usdCents),label:graph[index]===carried?`Last verified price · ${date(graph[index].at)}`:date(graph[index].at)})}/>
+    <Periods value={period} onChange={setPeriod}/>
+    {range&&<div className="chart-date-range"><span>{date(new Date(range.start).toISOString())}</span>
+      <time dateTime={new Date(range.end).toISOString()}>{liveTime ?? date(new Date(range.end).toISOString())}</time></div>}
+  </>;
+}
 
 export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = false, discoverTraffic = false, hideHeadline = false}: {
   assetId: string;
@@ -60,13 +95,11 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
   const latest = points.at(-1)?.usdCents ?? opening?.priceUsdCentsPerUnit;
   const pulsesPerUnit = recorded.at(-1)?.pulsesPerUnit;
   if (!latest && !discoverTraffic) return null;
-  const visible = chartPeriodPoints(points,period), range = chartPeriodBounds(points,period);
-  const previous = range && visible[0] && points[points.indexOf(visible[0])-1];
-  const graph = previous && range ? [{...previous,at:new Date(range.start).toISOString()},...visible] : visible;
   const showVolume = metric === 'volume' && volume.points.length > 0;
   const showTraffic = metric === 'traffic' && discoverTraffic;
+  const showPrice = !showVolume && !showTraffic && points.length > 0;
   const traffic = showTraffic ? chartPeriodPoints(spotlightTrafficHistory,period) : [];
-  const displayedRange = showTraffic ? chartPeriodBounds(spotlightTrafficHistory,period) : showVolume ? volume.range : range;
+  const displayedRange = showTraffic ? chartPeriodBounds(spotlightTrafficHistory,period) : showVolume ? volume.range : undefined;
   const count = (value:number) => value.toLocaleString(format?.locale);
   const pointDate = (at:string) => chartDateLabel(Date.parse(at),period,displayedRange,showTraffic?{locale:format?.locale??'en-US',timeZone:'UTC'}:format??undefined);
   return <section aria-label={`${symbol} purchase price`}>
@@ -90,11 +123,8 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
         times={volume.points.map(point=>Date.parse(point.at))} timeRange={displayedRange} interpolation="step" color="green"
         label={`${symbol} cumulative volume`}
         tooltip={index=>({value:`${formatUnits(volume.points[index].unitsMicro)} ${symbol} traded`,label:pointDate(volume.points[index].at)})}/>
-      :graph.length>0?<ValueChart key="price" values={graph.map(point=>Number(point.usdCents)/100)}
-        times={graph.map(point=>Date.parse(point.at))} timeRange={range} interpolation="step"
-        label={`${symbol} purchase price in US dollars`}
-        tooltip={index=>({value:formatMoney(graph[index].usdCents),label:pointDate(graph[index].at)})}/>:null}
-      <Periods value={period} onChange={setPeriod}/>
+      :showPrice?<CurrencyPriceTimeline points={points} symbol={symbol} period={period} setPeriod={setPeriod}/>:null}
+      {!showPrice&&<Periods value={period} onChange={setPeriod}/>}
       {displayedRange&&<div className="chart-date-range"><span>{pointDate(new Date(displayedRange.start).toISOString())}</span>
         <span>{pointDate(new Date(displayedRange.end).toISOString())}</span></div>}
     </div>}
