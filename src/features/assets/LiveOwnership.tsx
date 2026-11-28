@@ -16,17 +16,18 @@ type OwnershipProps = {
   initialDigest?: string;
   nativeAssetId?: string;
   publicCurrency?: PublicCurrencyTerms;
+  assetName?: string;
   marketItems?: readonly PublicMarketItem[];
   showcase?: PublicMarketItem[];
   onRefresh(): void;
 };
 
-export function LiveOwnership({ identity, mode = 'send', initialDigest = '', nativeAssetId, publicCurrency, marketItems, showcase, onRefresh }: OwnershipProps) {
+export function LiveOwnership({ identity, mode = 'send', initialDigest = '', nativeAssetId, publicCurrency, assetName, marketItems, showcase, onRefresh }: OwnershipProps) {
   if (mode === 'send') return <SendHeldOwnership key={JSON.stringify([identity.binding?.artifactSha256, initialDigest])} identity={identity} initialDigest={initialDigest} marketItems={marketItems} showcase={showcase} onRefresh={onRefresh} />;
-  return <TradeOwnership identity={identity} mode={mode} initialDigest={initialDigest} nativeAssetId={nativeAssetId} publicCurrency={publicCurrency} onRefresh={onRefresh} />;
+  return <TradeOwnership identity={identity} mode={mode} initialDigest={initialDigest} nativeAssetId={nativeAssetId} publicCurrency={publicCurrency} assetName={assetName} onRefresh={onRefresh} />;
 }
 
-function TradeOwnership({ identity, mode, initialDigest, nativeAssetId, publicCurrency, onRefresh }: Omit<OwnershipProps, 'mode'> & { mode: 'sell' | 'buy' | 'redeem' }) {
+function TradeOwnership({ identity, mode, initialDigest, nativeAssetId, publicCurrency, assetName, onRefresh }: Omit<OwnershipProps, 'mode'> & { mode: 'sell' | 'buy' | 'redeem' }) {
   const { sources: held } = useHeldAssetSources(identity);
   const heldCurrency=held.find(source=>source.nativeAsset?.currency&&source.nativeAsset.assetId===nativeAssetId);
   const heldInstrument = heldCurrency?.nativeAsset;
@@ -54,7 +55,7 @@ function TradeOwnership({ identity, mode, initialDigest, nativeAssetId, publicCu
     if (mode === 'sell') return { kind: 'sell-share', ...(nativeAssetId?{assetId:nativeAssetId}:{assetDigest:selectedDigest}), quantityMicro, rail, buyer };
     return { kind: 'buy-shares', ...(nativeAssetId?{assetId:nativeAssetId}:{assetDigest:selectedDigest}), quantityMicro, rail };
   };
-  return <NativeOperation identity={identity} input={input} inputKey={JSON.stringify([mode, assetDigest, sources.find(source=>source.digest===assetDigest||source.nativeAsset?.assetId===(nativeAssetId??assetDigest))?.executionDigest, quantity, rail, buyer, currency, increment.toString()])} title={title} confirmLabel={{ sell: 'Confirm sale', buy: 'Confirm purchase', redeem: 'Confirm redemption' }[mode]} onRefresh={onRefresh} ownership={heldCurrency&&currency?{title:heldCurrency.title,symbol:currency.symbol}:undefined}>
+  return <NativeOperation identity={identity} input={input} inputKey={JSON.stringify([mode, assetDigest, sources.find(source=>source.digest===assetDigest||source.nativeAsset?.assetId===(nativeAssetId??assetDigest))?.executionDigest, quantity, rail, buyer, currency, increment.toString()])} title={title} currencyPurchaseName={mode === 'buy' && currency ? assetName ?? heldCurrency?.title : undefined} confirmLabel={{ sell: 'Confirm sale', buy: 'Confirm purchase', redeem: 'Confirm redemption' }[mode]} onRefresh={onRefresh} ownership={heldCurrency&&currency?{title:heldCurrency.title,symbol:currency.symbol}:undefined}>
     <h1 className="sheet-hero">{{ sell: 'Unlock what you need.', buy: 'Make it yours.', redeem: 'Redeem your asset.' }[mode]}</h1>
     <p className="body-copy">{currency ? currency.poolPricing ? 'The pool prices your whole-unit trade. Review the exact quote before approving.' : mode==='sell'?
     'Return units for their share of the currency pool. Review the exact proceeds before selling.':wholeUnits

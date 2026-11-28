@@ -69,3 +69,30 @@ it('lets an unconfirmed trade be closed without submitting another and shows a c
  const nonce='10000000-0000-4000-8000-000000000002',api={status:async()=>({status:'unknown',clientNonce:nonce}),stop:vi.fn(async()=>({status:'not-sent',clientNonce:nonce,reason:'market_trade_canceled'})),resolve:vi.fn(),execute:vi.fn()},host=document.createElement('div'),root=createRoot(host);
  try{await act(async()=>root.render(<LiveMarketTrade identity={{marketTrade:async()=>api} as unknown as OpenIdentity} marketItemId="asset:one" side="buy" onRefresh={()=>{}}/>));const cancel=[...host.querySelectorAll('button')].find(b=>b.textContent==='Cancel unconfirmed trade');expect(cancel).toBeDefined();await act(async()=>cancel!.click());expect(api.stop).toHaveBeenCalledWith(true,nonce);expect(host.textContent).toContain('Trade canceled.');expect(host.textContent).toContain('Review another trade');expect(api.execute).not.toHaveBeenCalled();}finally{act(()=>root.unmount());}
 });
+
+it.each([
+ ['BANK_NATIVE_ASSET_CURRENCY_SOLD_OUT', 'Spotlight is sold out.'],
+ ['BANK_NATIVE_ASSET_INSUFFICIENT_UNITS', 'There are too few units available for this trade. Enter a smaller quantity.'],
+])('shows the precise currency stock state at Review for %s', async (error, message) => {
+ const { ReceizHttpError } = await import('@receiz/sdk');
+ const { retainPublicAsset } = await import('../src/receiz/public-asset-page');
+ const { MarketTradeFlow } = await import('../src/features/market/MarketTradeFlow');
+ const assetId = 'a'.repeat(64), itemId = 'asset:' + assetId;
+ retainPublicAsset({ id: itemId, assetId, title: 'Spotlight', summary: '', category: 'proof', chart: [],
+  sourceUrl: null, verifyUrl: null, originalUrl: null, originalDigest: null, pulse: null, sealedAt: null,
+  ownerUsername: null, ownerDisplayName: null, ownerProfileUrl: null, priceUsd: 0.06, changePct: null,
+  authority: 'projection-only', canTrade: false, nativeAsset: { id: assetId, issuanceSourceSha256: 'b'.repeat(64), headSourceSha256: 'c'.repeat(64),
+   publicCertificateSha256: 'd'.repeat(64), currency: { symbol: 'SPT', supplyMicro: '1000000', priceUsdCentsPerUnit: '6' } },
+ });
+ const prepare = vi.fn().mockRejectedValue(new ReceizHttpError(409, { error }));
+ const execute = vi.fn();
+ const identity = { listDeposits: async () => [], operations: async () => ({ prepare, execute, discard: vi.fn() }) } as unknown as OpenIdentity;
+ const host = document.createElement('div'), root = createRoot(host);
+ try {
+  await act(async () => root.render(<MarketTradeFlow intent={{ itemId, side: 'buy', title: 'Spotlight' }} identity={identity} wallet={null} onRefresh={() => {}} />));
+  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === 'Review purchase')!.click());
+  expect(prepare).toHaveBeenCalledExactlyOnceWith({ kind: 'buy-currency', assetId, quantityMicro: '1000000' });
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(message);
+  expect(execute).not.toHaveBeenCalled();
+ } finally { act(() => root.unmount()); }
+});
