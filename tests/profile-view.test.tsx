@@ -4,9 +4,39 @@ import {act} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {ProfileCollection} from '../src/public-explorer/ProfileCollection';
 import {parsePublicProfile} from '../src/receiz/public-profile';
+import {retainCurrencyPriceHistory} from '../src/receiz/currency-ledger-view';
 import {profileFixture} from './fixtures/public-profile';
 vi.mock('../src/features/media/ProofMedia',async importOriginal=>({...await importOriginal<typeof import('../src/features/media/ProofMedia')>(),ProofMedia:()=> <div data-reader>Existing media reader</div>}));
 let root:Root;let element:HTMLDivElement;afterEach(async()=>{if(root)await act(()=>root.unmount());element?.remove();});
+it('displays the carried currency quote on reopen and advances with the held verified price tape',async()=>{
+ const profile=parsePublicProfile(profileFixture(),'alexmorgan');
+ profile.userId='currency-quote-owner';
+ profile.nextCursor=null;
+ const original=profile.items[0],assetId='a'.repeat(64),sealedAt='2026-11-20T12:00:00.000Z';
+ profile.items=[original,{...original,id:'currency',title:'Spotlight Credit',sealedAt,priceUsd:1024,changePct:50,
+  nativeAsset:{id:assetId,issuanceSourceSha256:'b'.repeat(64),headSourceSha256:'b'.repeat(64),publicCertificateSha256:'c'.repeat(64),
+   currency:{symbol:'SPT',priceUsdCentsPerUnit:'3',supplyMicro:'1000000'}}}];
+ const fetcher=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('Offline'));
+ element=document.createElement('div');document.body.append(element);root=createRoot(element);
+ const render=()=>root.render(<ProfileCollection profile={profile} items={profile.items} active/>);
+ try{
+  await act(render);
+  const currencyPrice=()=>element.querySelector<HTMLButtonElement>('[aria-label^="Market price for Spotlight Credit"]')!;
+  expect(currencyPrice().textContent).toBe('$0.03 / SPT');
+  expect(element.querySelector('[aria-label="View price history for Authored title"]')).not.toBeNull();
+  expect(currencyPrice().parentElement?.textContent).not.toContain('50%');
+  await act(()=>currencyPrice().click());
+  expect(element.querySelector('dialog details summary')?.textContent).toBe('Proof details');
+  expect(element.querySelector('dialog details')?.textContent).toContain(original.pulse);
+  await act(()=>retainCurrencyPriceHistory({id:'profile-currency-ledger',history:['issue','quote'],artifact:'latest'},
+   new Map([[assetId+':SPT',[{at:'2026-11-21T12:00:00.000Z',usdCents:'7',kaiUPulse:'15300001000000'}]]])));
+  expect(currencyPrice().textContent).toBe('$0.07 / SPT');
+  await act(()=>root.render(null));
+  await act(render);
+  expect(currencyPrice().textContent).toBe('$0.07 / SPT');
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{fetcher.mockRestore();}
+});
 it('changes collection columns without fetching and opens media in place',async()=>{
  element=document.createElement('div');document.body.append(element);root=createRoot(element);const fetcher=vi.spyOn(globalThis,'fetch');
  const profile=parsePublicProfile(profileFixture(),'alexmorgan');

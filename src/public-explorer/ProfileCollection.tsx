@@ -3,7 +3,7 @@ import {InlineOpening} from '../components/InlineOpening';
 import {AssetObject} from '../features/media/AssetObject';
 import {AssetProofBack} from '../features/media/AssetProofBack';
 import {PublicImageDialog} from '../features/media/ProofMedia';
-import {useContext,useEffect,useMemo,useState,useRef} from 'react';
+import {useContext,useEffect,useMemo,useState,useRef,useSyncExternalStore} from 'react';
 import {PublicDocumentFormatContext} from '../core/public-document-format';
 import {ArrowDownRight,ArrowUpRight,BookOpen,FileText,Grid2X2,GalleryVerticalEnd,Image,Music2,Play,Plus,RectangleHorizontal,Search,Video} from 'lucide-react';
 import type {PublicProfile} from '../receiz/public-profile';
@@ -20,7 +20,30 @@ import {beginPublicAssetTrade} from '../receiz/public-asset-trade';
 import {OriginalEngagementContext,useOriginalEngagement} from '../receiz/usePublicEngagement';
 import {observeOriginalImpression,publicOriginalEngagement,trackPublicEngagement} from '../receiz/public-engagement';
 import {ProfileValuePeek} from './ProfileValuePeek';
+import {Sheet} from '../components/Sheet';
+import {formatMoney} from '../core/money';
+import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../receiz/currency-ledger-view';
 const preferences=new Map<string,{columns:1|2;filter:MarketContentFilter;query:string;count:number}>();
+
+function ProfileCurrencyValue({item,active,open,onOpen,onClose}:{item:PublicMarketItem;active:boolean;open:boolean;onOpen():void;onClose():void}){
+ const asset=item.nativeAsset!,currency=asset.currency!;
+ const price=useSyncExternalStore(subscribeCurrencyPriceHistory,()=>{
+  const latest=heldCurrencyPriceHistory(asset.id,currency.symbol).at(-1);
+  return latest&&(!item.sealedAt||Date.parse(latest.at)>=Date.parse(item.sealedAt))?latest.usdCents:currency.priceUsdCentsPerUnit;
+ },()=>currency.priceUsdCentsPerUnit);
+ const quote=`${formatMoney(price)} / ${currency.symbol}`;
+ return <>
+  <button type="button" className="profile-asset-price" aria-label={`Market price for ${item.title}, ${quote}`} onClick={onOpen}>{quote}</button>
+  {open&&<Sheet title="Market price" onClose={onClose} active={active}>
+   <div className="profile-value-peek">
+    <h3>{item.title}</h3>
+    <a className="profile-peek-link" href={assetPagePath(item.id)} onClick={()=>{retainPublicAsset(item);onClose();}}>View currency<ArrowUpRight size={13}/></a>
+    <strong>{quote}</strong>
+    <details><summary>Proof details</summary><AssetProofBack item={item}/></details>
+   </div>
+  </Sheet>}
+ </>;
+}
 // Square grid slots reserve their geometry for native lazy covers. Natural-height
 // single-column images retain eager loading so unloaded rows do not collapse.
 export function ProfileCollection({profile,items,active,onMore,onCreate,busy=false}:{profile:PublicProfile;items:PublicMarketItem[];active:boolean;onMore?:()=>void;onCreate?:()=>void;busy?:boolean}){
@@ -52,7 +75,12 @@ export function ProfileCollection({profile,items,active,onMore,onCreate,busy=fal
   const hasSource=!!item.originalUrl&&!!item.originalDigest,mediaOpen=opened===item.id,Icon=item.mediaKind==='audio'?Music2:item.mediaKind==='epub'?BookOpen:item.mediaKind==='video'?Video:item.mediaKind==='image'?Image:FileText;
   return <article key={item.id} className={'profile-asset'+(mediaOpen?' is-experiencing':'')}>
    {mediaOpen&&item.mediaKind==='moment'&&active?<div ref={mediaRoot} className="profile-inline-media"><AssetObject front={<MomentCard item={item}/>} renderBack={()=> <AssetProofBack item={item}/>}/><button type="button" className="text-button" onClick={()=>setOpened(null)}>Close moment</button></div>:item.mediaKind==='moment'?<button type="button" className="profile-asset-cover is-moment" aria-label={'Experience '+item.title} onClick={()=>open(item)}><MomentCard item={item} compact={columns===2}/></button>:mediaOpen&&hasSource&&active?<div ref={mediaRoot} className="profile-inline-media"><OriginalEngagementContext.Provider value={engagement}><ProofMedia carriedText={item.carriedText} key={item.id} title={item.title} source={{kind:'public',url:item.originalUrl!,digest:item.originalDigest!,postUrl:item.readingUrl??item.verifyUrl??undefined,hasLongForm:item.hasLongForm}} publicBook={item.book} allowMediaDownload={item.mediaKind!=='epub'} publicDocument={item.documentUrl?{url:item.documentUrl,assetId:item.assetId}:null} publicAudio={item.mediaKind==='audio'&&item.playback?{...item.playback,assetId:item.assetId}:null} publicVideo={item.mediaKind==='video'&&item.playback?{...item.playback,assetId:item.assetId}:null} playVideoOnOpen artworkUrl={item.artworkUrl} publicImageUrl={publicAssetImagePreviewUrl(item)} autoOpen/></OriginalEngagementContext.Provider><button type="button" className="text-button" onClick={()=>setOpened(null)}>Close media</button></div>:<button className={'profile-asset-cover'+(item.documentUrl?' is-document':'')} type="button" aria-label={'Experience '+item.title} disabled={!hasSource&&!item.artworkUrl} onClick={()=>open(item)}>{item.documentUrl&&publicDocumentReaderUrl(item.documentUrl,item.assetId)?<ProofPdfPreview url={publicDocumentReaderUrl(item.documentUrl,item.assetId)!} title={item.title}/>:item.artworkUrl?<PublicObjectArtwork item={item} artworkUrl={item.artworkUrl}>{url=><img src={url??undefined} alt={item.title+' artwork'} loading={columns===1||index<2?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer" crossOrigin={url?.includes('/api/proof-material/packages/')?'anonymous':undefined}/>}</PublicObjectArtwork>:<span className="profile-asset-cover-fallback"><Icon size={30} strokeWidth={1}/><span>{item.title}</span></span>}{hasSource&&<span className="profile-asset-experience">{item.mediaKind==='audio'||item.mediaKind==='video'?<Play size={17}/>:<BookOpen size={17}/>}</span>}</button>}
-   <div className="profile-asset-caption"><a href={assetPagePath(item.id)} onClick={()=>retainPublicAsset(item)}>{item.title}</a><span>{marketContentLabel(item)}</span><button className="profile-asset-price" aria-label={'View price history for '+item.title} onClick={()=>setPriceId(item.id)}>{formatPublicPrice(item.priceUsd)}</button>{item.changePct!==null&&<span className={item.changePct>=0?'positive':'negative'} title="Change over the past day, or since creation for a newer asset">{item.changePct>0?<ArrowUpRight size={13}/>:item.changePct<0?<ArrowDownRight size={13}/>:null}{item.changePct>0?'+':''}{percent.format(item.changePct)}%</span>}</div>
+   <div className="profile-asset-caption"><a href={assetPagePath(item.id)} onClick={()=>retainPublicAsset(item)}>{item.title}</a><span>{marketContentLabel(item)}</span>
+    {item.nativeAsset?.currency?<ProfileCurrencyValue item={item} active={active} open={priceId===item.id} onOpen={()=>setPriceId(item.id)} onClose={()=>setPriceId(null)}/>:<>
+     <button className="profile-asset-price" aria-label={'View price history for '+item.title} onClick={()=>setPriceId(item.id)}>{formatPublicPrice(item.priceUsd)}</button>
+     {item.changePct!==null&&<span className={item.changePct>=0?'positive':'negative'} title="Change over the past day, or since creation for a newer asset">{item.changePct>0?<ArrowUpRight size={13}/>:item.changePct<0?<ArrowDownRight size={13}/>:null}{item.changePct>0?'+':''}{percent.format(item.changePct)}%</span>}
+    </>}
+   </div>
   </article>;
- })}</div>{!shown.length&&<p className="profile-empty">{items.length?'No matching assets.':'Public assets appear here when published.'}</p>}<div ref={feed.tail} aria-hidden="true"/>{feed.remaining&&<button className="secondary-button profile-load-more" disabled={busy&&feed.count>=shown.length} onClick={feed.loadMore}>{<>More assets{busy&&feed.count>=shown.length&&<InlineOpening compact label="Preparing more assets"/>}</>}</button>}{preview?.artworkUrl&&active&&<PublicImageDialog item={preview} title={preview.title} url={preview.artworkUrl} onClose={()=>setPreview(null)}/ >}{priceItem&&<ProfileValuePeek item={priceItem} onClose={()=>setPriceId(null)} active={active}/>}</section>;
+ })}</div>{!shown.length&&<p className="profile-empty">{items.length?'No matching assets.':'Public assets appear here when published.'}</p>}<div ref={feed.tail} aria-hidden="true"/>{feed.remaining&&<button className="secondary-button profile-load-more" disabled={busy&&feed.count>=shown.length} onClick={feed.loadMore}>{<>More assets{busy&&feed.count>=shown.length&&<InlineOpening compact label="Preparing more assets"/>}</>}</button>}{preview?.artworkUrl&&active&&<PublicImageDialog item={preview} title={preview.title} url={preview.artworkUrl} onClose={()=>setPreview(null)}/ >}{priceItem&&!priceItem.nativeAsset?.currency&&<ProfileValuePeek item={priceItem} onClose={()=>setPriceId(null)} active={active}/>}</section>;
 }
