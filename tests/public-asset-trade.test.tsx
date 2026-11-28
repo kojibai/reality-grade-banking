@@ -239,7 +239,7 @@ it.each(['buy','sell'] as const)('opens a currency profile handoff directly in i
  const fetcher=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('Offline'));
  try {
   await act(async()=>root.render(<PublicAssetPage item={{...item,chart:[]}}/>));
-  expect(readPublicAssetTrade()).toMatchObject({itemId:id,title:'Spotlight',side});
+  expect(readPublicAssetTrade()).toMatchObject({itemId:id,title:'Spotlight',side,fromCurrencyLink:true});
   expect(location.pathname).toBe(path);
   expect(location.search).toBe('');
   expect(history.state).toEqual({returnPath:'/explore/'});
@@ -250,4 +250,15 @@ it.each(['buy','sell'] as const)('opens a currency profile handoff directly in i
   await act(async()=>root.unmount());
   fetcher.mockRestore();
  }
+});
+
+
+it('opens the existing account entrance for a currency trade link without creating an account',async()=>{
+ const {account}=fixture(false),host=document.createElement('div'),root=createRoot(host);
+ try {
+  await act(async()=>root.render(<><PublicAssetTradeHost/><PublicAssetTradePortal account={{...account,identity:null}}/></>));
+  await act(async()=>{beginPublicAssetTrade({itemId:'profile:artist:currency',side:'buy',title:'Spotlight',fromCurrencyLink:true});});
+  expect(account.create).not.toHaveBeenCalled();
+  expect(host.querySelector('dialog .identity-entrance')).not.toBeNull();
+ } finally {await act(async()=>root.unmount());}
 });

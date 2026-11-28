@@ -1,5 +1,5 @@
 import {afterPublicNavigationReady} from '../core/public-document-entry.js';
-export interface PublicAssetTradeIntent {certificateToken?:string;certificateAction?:'manage';itemId: string; side: 'buy' | 'sell'; title: string; initialBudget?: string; resumeSessionId?: string; resumeTradeReview?: boolean;}
+export interface PublicAssetTradeIntent {certificateToken?:string;certificateAction?:'manage';itemId: string; side: 'buy' | 'sell'; title: string; initialBudget?: string; resumeSessionId?: string; resumeTradeReview?: boolean; fromCurrencyLink?: true;}
 type PublicCurrencyGovernanceIntent = {title: string; currencyAssetId: string; certificateAction?: never};
 export type PublicAssetTradeRequest = (PublicAssetTradeIntent | PublicCurrencyGovernanceIntent) & {id: number; pathname: string; slot: HTMLElement | null; connected: boolean;}
 let current: PublicAssetTradeRequest | null = null, sequence = 0;

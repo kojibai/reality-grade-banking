@@ -12,7 +12,7 @@ export type PublicTradeAccount = Pick<ReturnType<typeof useNativeAccount>, 'iden
 
 const CurrencySettings=lazy(()=>import('../assets/CurrencySettings').then(module=>({default:module.CurrencySettings})));
 function PublicAssetTradeFlow({request, account}: {request: PublicAssetTradeRequest; account: PublicTradeAccount}) {
-  const side='side'in request?request.side:undefined;
+  const directBuy='side'in request&&request.side==='buy'&&!request.fromCurrencyLink;
   const [budget,setBudget]=useState('initialBudget'in request?request.initialBudget??'':'');
   const requestedAccount=useRef(false);
   useLayoutEffect(() => connectPublicAssetTrade(request.id), [request.id]);
@@ -20,10 +20,10 @@ function PublicAssetTradeFlow({request, account}: {request: PublicAssetTradeRequ
     // Buy is the entry intent. Finish restoring existing custody first; an
     // absent account may then use the same ordinary creation path in place.
     // A restore error must never be treated as permission to replace an ID.
-    if(side!=='buy'||account.identity||account.opening||account.busy||account.error||requestedAccount.current)return;
+    if(!directBuy||account.identity||account.opening||account.busy||account.error||requestedAccount.current)return;
     requestedAccount.current=true;void account.create(true);
-  },[side,account.identity,account.opening,account.busy,account.error,account.create]);
-  if(!account.identity&&side==='buy'&&!account.error)return <div className="public-purchase-opening">
+  },[directBuy,account.identity,account.opening,account.busy,account.error,account.create]);
+  if(!account.identity&&directBuy&&!account.error)return <div className="public-purchase-opening">
     <h1 className="sheet-hero">Buy ownership.</h1>
     <AmountInput label="Purchase amount" value={budget} onChange={setBudget} dollars/>
     <BuyAmountPresets value={budget} onChange={setBudget}/>
