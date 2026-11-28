@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { LiveReceive } from '../src/features/account/LivePayments';
+import { LiveReceive, LiveSend } from '../src/features/account/LivePayments';
 import { openCurrencyNoteFile } from '../src/receiz/currency-notes';
 import { microPulsesSinceGenesis } from '../native/receiz/app/utils/kai_pulse';
 import { inspectNativeCurrency, matchesNativeCurrencySupply } from '../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
@@ -356,11 +356,42 @@ it.each(['currency','service-credit','coupon','rewards'] as const)('keeps fracti
  } finally {await act(async()=>root.unmount());}
 });
 
-it('sends whole currency units from the held source while preserving the Market share picker',async()=>{
- const host=document.createElement('div'),root=createRoot(host),assetId='a'.repeat(64),head='b'.repeat(64);
- const held:HeldDeposit={digest:'c'.repeat(64),executionDigest:head,filename:'field.receizbundle',title:'Field credit',kind:'proof',status:'held-proof',bytes:new Uint8Array([1]),pulse:'100',
+function heldCurrency():HeldDeposit {
+ const assetId='a'.repeat(64),head='b'.repeat(64);
+ return {digest:'c'.repeat(64),executionDigest:head,filename:'field.receizbundle',title:'Field credit',kind:'proof',status:'held-proof',bytes:new Uint8Array([1]),pulse:'100',
   nativeAsset:{assetId,quantityMicro:'2000000',lockedQuantityMicro:'0',supplyMicro:'10000000',symbol:'FIELD',backingRail:'reserve',backingUsdCents:'0',backingPhiMicro:'0',status:'active',sourceKaiUPulse:'100000000',issuedAtKaiUPulse:'100000000',
    currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'25'},availableQuantityMicro:'8000000',liquidityReserveUsdCents:'50',liquidityReservePhiMicro:'200000',liquiditySettlementPhiMicro:'0'}}};
+}
+
+it('opens Send currencies from the held inventory and reviews a transfer without reading the portfolio',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
+ let sources: HeldDeposit[] = [{...held,nativeAsset:{...held.nativeAsset!,quantityMicro:'0'}}];
+ const readHeldDeposits=vi.fn(async()=>sources),listDeposits=vi.fn(),pendingOwnershipShare=vi.fn();
+ const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>sources,readHeldDeposits,listDeposits,
+  pendingOwnershipShare,knownMarketPortfolio:()=>({positions:[{id:'position',marketItemId:'asset:held',title:'Held Market share',shareQuantityMicro:'1000000'}]}),ownershipShares:vi.fn()} as unknown as OpenIdentity;
+ const sendType=(name:string)=>[...host.querySelectorAll<HTMLButtonElement>('[aria-label="Send type"] button')]
+  .find(button=>button.textContent===name);
+ try{
+  await act(async()=>root.render(<LiveSend identity={identity} wallet={null} onClose={()=>{}}/>));
+  expect(sendType('Currencies')).toBeUndefined();
+  sources=[held];
+  await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+  expect(sendType('Currencies')?.getAttribute('aria-pressed')).toBe('false');
+  await act(async()=>sendType('Currencies')!.click());
+  expect(sendType('Currencies')?.getAttribute('aria-pressed')).toBe('true');
+  expect(host.textContent).toContain('2 FIELD available');
+  expect(host.textContent).not.toContain('Held Market share');
+  expect(pendingOwnershipShare).not.toHaveBeenCalled();
+  await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.includes('Field credit'))!.click());
+  await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetDigest:held.executionDigest,quantityMicro:'1000000',recipient:'@receiver'});
+  expect(readHeldDeposits).toHaveBeenCalledTimes(2);
+  expect(listDeposits).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());}
+});
+
+it('sends whole currency units from the held source while preserving the Market share picker',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency(),head=held.executionDigest;
  const marketPortfolio=vi.fn();
  const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>[held],listDeposits:async()=>[held],
   knownMarketPortfolio:()=>({positions:[{id:'position',marketItemId:'asset:held',title:'Held Market share',shareQuantityMicro:'1000000'}]}),marketPortfolio,ownershipShares:vi.fn()} as unknown as OpenIdentity;

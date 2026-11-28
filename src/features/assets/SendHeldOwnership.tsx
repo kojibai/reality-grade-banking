@@ -14,7 +14,7 @@ import type { PublicMarketItem } from '../../receiz/public-market';
 import { RecipientInput } from '../account/RecipientInput';
 import { NativeOperation } from '../account/NativeOperation';
 import {useHeldOriginalPieces} from './useHeldOriginalPieces';
-import { useHeldAssetSources } from './useHeldAssetSources';
+import { useHeldAssetSources, type HeldAssetView } from './useHeldAssetSources';
 import { CurrencySend } from './CurrencySend';
 import './ownership-send.css';
 
@@ -28,25 +28,35 @@ function isSendableHolding(source: HeldDeposit): source is SendableHolding {
     && source.nativeAsset.quantityMicro !== '0';
 }
 
+export function hasSendableCurrency(sources: readonly HeldDeposit[]) {
+  return sources.some(source => isSendableHolding(source) && Boolean(source.nativeAsset.currency));
+}
+
 const pageSize = 24;
 const SendOriginal = lazy(() => import('./SendOriginal').then(module => ({default: module.SendOriginal})));
 const categories = {shares: 'Shares', currencies: 'Currencies', originals: 'Originals'} as const;
 type Category = keyof typeof categories;
 const SendMarketShares = lazy(() => import('./SendMarketShares').then(module => ({default:module.SendMarketShares})));
 const emptyItems: PublicMarketItem[] = [];
+const absentPortfolio = () => null;
+const ignorePortfolio = () => () => {};
 const originalDigestPattern = /^[a-f0-9]{64}$/u;
 
-export function SendHeldOwnership({ identity, initialDigest, marketItems = emptyItems, showcase = emptyItems, onRefresh }: {
+export function SendHeldOwnership({ identity, initialDigest, marketItems = emptyItems, showcase = emptyItems, onRefresh, holdingType, heldView }: {
   identity: OpenIdentity;
   initialDigest: string;
   marketItems?: readonly PublicMarketItem[];
   showcase?: PublicMarketItem[];
+  holdingType?: 'currency' | 'ownership';
+  heldView?: HeldAssetView;
   onRefresh(): void;
 }) {
-  const { sources, busy, error } = useHeldAssetSources(identity, true, 0, identity.readHeldDeposits);
-  const retainedPieces = useHeldOriginalPieces(identity, true, true);
-  const canSendOriginals = Boolean(identity.originalPieces);
-  const accountUid = identity.walletReceivingAddress?.() ?? identity.knownWallet?.()?.wallet.userId;
+  const currencyOnly = holdingType === 'currency';
+  const observed = useHeldAssetSources(identity, !heldView, 0, identity.readHeldDeposits);
+  const { sources, busy, error } = heldView ?? observed;
+  const retainedPieces = useHeldOriginalPieces(identity, !currencyOnly, true);
+  const canSendOriginals = !currencyOnly && Boolean(identity.originalPieces);
+  const accountUid = currencyOnly ? undefined : identity.walletReceivingAddress?.() ?? identity.knownWallet?.()?.wallet.userId;
   const {heldPieces, originals, showcaseOriginals} = useMemo(() => {
     const heldPieces = retainedPieces.filter(piece => piece.ownedBytes > 0);
     const knownDigests = new Set(retainedPieces.map(piece => piece.originalSha256));
@@ -63,23 +73,27 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     }) : [];
     return {heldPieces, originals, showcaseOriginals};
   }, [accountUid, canSendOriginals, retainedPieces, showcase, sources]);
-  const openPortfolio = useSyncExternalStore(subscribeOpenPortfolio, readOpenPortfolio, () => null);
-  const portfolio = openPortfolio && openPortfolio.owner === identity.binding?.artifactSha256 ? openPortfolio.portfolio : identity.knownMarketPortfolio?.();
+  const openPortfolio = useSyncExternalStore(currencyOnly ? ignorePortfolio : subscribeOpenPortfolio,
+    currencyOnly ? absentPortfolio : readOpenPortfolio, absentPortfolio);
+  const portfolio = currencyOnly ? null : openPortfolio && openPortfolio.owner === identity.binding?.artifactSha256
+    ? openPortfolio.portfolio : identity.knownMarketPortfolio?.();
   const [marketShare, setMarketShare] = useState<MarketPosition | null>(null);
   const [recoverShare, setRecoverShare] = useState(false), [pendingShare, setPendingShare] = useState(false);
   const [currencySelection, setCurrencySelection] = useState<SendableHolding | null>(null);
   useEffect(() => {
-    if (!identity.pendingOwnershipShare) return;
+    if (currencyOnly || !identity.pendingOwnershipShare) return;
     let current = true;
     void identity.pendingOwnershipShare().then(pending => { if (current) setPendingShare(pending); }).catch(() => {});
     return () => { current = false; };
-  }, [identity, marketShare, recoverShare]);
+  }, [currencyOnly, identity, marketShare, recoverShare]);
   const [selectedId, setSelectedId] = useState(initialDigest), [search, setSearch] = useState('');
   const [limit, setLimit] = useState(pageSize), [quantity, setQuantity] = useState('1');
   const [recipient, setRecipient] = useState(''), [recipientUid, setRecipientUid] = useState('');
   const [category, setCategory] = useState<Category | null>(null);
   const [pinned, setPinned] = useState<{source?:HeldDeposit; showcase?:PublicMarketItem; piece?:(typeof heldPieces)[number]} | null>(null);
-  const positions = useMemo(() => sources.filter(isSendableHolding), [sources]);
+  const positions = useMemo(() => sources.filter((source): source is SendableHolding =>
+    isSendableHolding(source) && (!holdingType || Boolean(source.nativeAsset.currency) === currencyOnly)),
+    [currencyOnly, holdingType, sources]);
   const selected = selectedId ? positions.find(source => source.nativeAsset.assetId === selectedId || source.digest === selectedId) : undefined;
   const selectedOriginal = pinned?.source ?? (selectedId ? originals.find(source => source.digest === selectedId) : undefined);
   const selectedShowcase = pinned?.showcase ?? (selectedId ? showcaseOriginals.find(item => item.originalDigest?.toLowerCase() === selectedId) : undefined);
@@ -172,7 +186,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   const available = positions.length + marketPositions.length + originals.length + heldPieces.length + showcaseOriginals.length;
 
   return <section>
-    <h1 className="sheet-hero">Send ownership.</h1>
+    <h1 className="sheet-hero">{currencyOnly ? 'Send currencies.' : 'Send ownership.'}</h1>
     {pendingShare && <button type="button" className="text-button" onClick={() => setRecoverShare(true)}>Resume share transfer</button>}
     {available > 0 && <>
       {offered.length > 1 && <div className="segmented ownership-send-types" aria-label="Holding type" role="group">
@@ -216,6 +230,6 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
       {!matchCount && <p role="status" className="body-copy">No holdings match your search.</p>}
       {matchCount > limit && <button type="button" className="text-button" onClick={() => setLimit(value => value + pageSize)}>Show more holdings</button>}
     </>}
-    {!available && <p role="status" className="body-copy">{busy ? 'Opening your holdings…' : error || 'You have no asset units available to send.'}</p>}
+    {!available && <p role="status" className="body-copy">{busy ? 'Opening your holdings…' : error || (currencyOnly ? 'You have no currency units available to send.' : 'You have no asset units available to send.')}</p>}
   </section>;
 }
