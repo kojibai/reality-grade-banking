@@ -20,7 +20,7 @@
   border-radius: 18px;
   background: radial-gradient(ellipse at 8% 0%, #769cde21, transparent 68%), var(--bank-surface-raised, #fff);
 }
-.currency-preview-label { min-width: 0; overflow-wrap: anywhere; }
+.currency-preview-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .currency-preview-label small {
   display: block;
   color: var(--bank-text-muted, #596b83);
@@ -40,13 +40,38 @@
 .currency-creation-identity { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 .currency-creation-hint { color: var(--bank-text-muted, #596b83); margin: 7px 0 0; }
 .currency-creation textarea { resize: vertical; }
-.currency-creation-artwork { display: flex; flex-wrap: wrap; gap: 0 8px; }
-.currency-creation-artwork .back-link { position: relative; min-height: 44px; margin: 0; }
-.currency-creation-artwork button { min-width: 32px; justify-content: center; }
+.currency-creation-artwork { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 10px; }
+.currency-artwork-picker, .currency-artwork-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 10px;
+  color: var(--bank-link, #244dcb);
+}
+.currency-artwork-picker {
+  position: relative;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--bank-line, #d8e1ec);
+  background: var(--bank-field, #f7f9fc);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.currency-artwork-picker svg { flex: none; }
+.currency-artwork-picker:has(input:focus-visible) { outline: 2px solid var(--bank-link, #2554c7); outline-offset: 2px; }
+.currency-artwork-picker input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.currency-artwork-remove { min-width: 44px; padding: 0; color: var(--bank-text-secondary, #5c6b7e); }
+.currency-preview-label .currency-artwork-filename {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .currency-creation > form > .primary-button { margin-top: 18px; }
-.currency-artwork-picker { cursor: pointer; }
-.currency-artwork-picker:focus-within { outline: 2px solid var(--bank-link, #2554c7); outline-offset: 3px; border-radius: 4px; }
-.currency-artwork-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .currency-creation-panel {
   border: 1px solid var(--bank-line-subtle, #dce2eb);
   border-radius: 16px;

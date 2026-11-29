@@ -36,7 +36,7 @@
 .currency-governance-chevron { flex: none; }
 .currency-governance[open] .currency-governance-chevron { rotate: 180deg; }
 .currency-governance-body {
-  padding: clamp(14px, 4vw, 22px) 16px 16px;
+  padding: clamp(14px, 4vw, 22px);
   border-top: 1px solid var(--bank-line, #d8e1ec);
 }
 .currency-governance-note {
@@ -45,3 +45,63 @@
   font-size: 14px;
   line-height: 1.5;
 }
+
+.currency-governance .currency-governance-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--bank-positive, #237458);
+  font-size: 12px;
+  font-weight: 600;
+}
+.currency-charter-link {
+  min-width: 0;
+  margin-block: 0 20px;
+}
+.currency-creation-charter .currency-charter-link { margin-top: 18px; }
+.currency-charter-link .currency-charter-field { margin: 0 0 14px; }
+.currency-charter-field > .currency-charter-select {
+  position: relative;
+  margin: 0;
+}
+.currency-charter-select select {
+  appearance: none;
+  min-height: 48px;
+  border-radius: 12px;
+  padding-inline-end: 40px;
+  background: var(--bank-surface-raised, #fff);
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.currency-charter-select select:focus-visible {
+  outline: 2px solid var(--bank-info-line, #809df0);
+  outline-offset: 2px;
+}
+.currency-charter-select svg {
+  position: absolute;
+  inset-inline-end: 13px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--bank-text-secondary, #5c6b7e);
+  pointer-events: none;
+}
+.currency-charter-terms {
+  margin: 0;
+  color: var(--bank-text-secondary, #5c6b7e);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.currency-charter-terms strong { color: var(--bank-text, #172b45); }
+.currency-charter-link > .note-box {
+  padding: 10px 0 0;
+  margin-top: 12px;
+  border-radius: 0;
+  border-top: 1px solid var(--bank-line, #d8e1ec);
+  background: transparent;
+  color: var(--bank-text-secondary, #5c6b7e);
+}
+.currency-charter-link > .note-box p { margin: 0; }
+.currency-charter-link > .note-box svg { color: var(--bank-link, #244dcb); }
+.currency-charter-link > .primary-button { margin-top: 14px; }
+.currency-charter-link .native-operation-review .sheet-hero { font-size: clamp(21px, 4.8vw, 26px); }

@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { NativeOperation } from '../account/NativeOperation';
 import { retainRatifiedCurrencyCharter } from '../../receiz/currency-governance';
 import { governanceRows, heldGovernanceOriginal, subscribeGovernance, type GovernanceRow } from '../../receiz/governance-directory';
@@ -6,6 +7,7 @@ import { charterRatification, ofKind } from '../../receiz/governance-view';
 import { verifyNativeAssetSource } from '../../receiz/native-asset';
 import type { OpenIdentity } from '../../receiz/native-identity';
 import type { NativeCurrencyState } from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
+import './currency-settings.css';
 
 export type CurrencySettingsHead = { digest: string; currency: NativeCurrencyState };
 
@@ -30,14 +32,23 @@ export function CurrencyCharterLink({ identity, assetId, digest, inIssuance, onR
     ? <p className="body-copy">Linking opens when all named founders publish their ratification.</p>
     : null;
 
-  return <section aria-label="Link community charter">
-    {(!inIssuance || choices.length > 1) && <label>Ratified charter
-      <select value={choice?.digest ?? ''} onChange={event => setSelected(event.currentTarget.value)}>
-        <option value="">Choose a charter</option>
-        {choices.map(row => <option key={row.digest} value={row.digest}>{row.document.terms.rules.name}</option>)}
-      </select>
+  const charterTerms = choice && <p className="currency-charter-terms">
+    <strong>{choice.document.terms.rules.name}</strong> gives the community control of these settings through signed votes. Linking is permanent.
+  </p>;
+
+  return <section className="currency-charter-link" aria-label="Link community charter">
+    {(!inIssuance || choices.length > 1) && <label className="form-field currency-charter-field">
+      <span>Ratified charter</span>
+      <span className="currency-charter-select">
+        <select value={choice?.digest ?? ''} onChange={event => setSelected(event.currentTarget.value)}>
+          <option value="">Choose a charter</option>
+          {choices.map(row => <option key={row.digest} value={row.digest}>{row.document.terms.rules.name}</option>)}
+        </select>
+        <ChevronDown size={17} aria-hidden="true" />
+      </span>
     </label>}
-    {choice && <NativeOperation identity={identity} title="Link community charter" confirmLabel="Link charter"
+    {choice && <NativeOperation identity={identity} title="Charter link" confirmLabel="Link charter"
+      reviewDetails={charterTerms}
       inputKey={JSON.stringify([digest, choice.digest])} onRefresh={onRefresh}
       input={async () => ({
         kind: 'manage-currency', assetDigest: digest,
@@ -58,7 +69,7 @@ export function CurrencyCharterLink({ identity, assetId, digest, inIssuance, onR
           setMessage('Open the recorded transaction proof to confirm the community charter link.');
         }
       }}>
-      <p className="body-copy"><strong>{choice.document.terms.rules.name}</strong> gives the community control of these settings through signed votes. Linking is permanent.</p>
+      {charterTerms}
     </NativeOperation>}
     {message && <p role="status">{message}</p>}
   </section>;

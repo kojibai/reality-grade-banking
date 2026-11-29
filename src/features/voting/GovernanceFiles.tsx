@@ -1,5 +1,5 @@
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
-import {BookOpen,Download,FilePlus2,X} from 'lucide-react';
+import {lazy,Suspense,useEffect,useRef,useState,type ComponentProps,type ReactNode} from 'react';
+import {BookOpen,Download,FilePlus2,FileText,ImagePlus,Upload,X} from 'lucide-react';
 import type {GovernanceAttachment} from '../../receiz/governance-documents';
 
 import type {OpenIdentity} from '../../receiz/native-identity';
@@ -18,7 +18,27 @@ export async function prepareCharterLogo(source:File|HTMLImageElement){
   });
 }
 
-export function CharterLogoPicker({logo,change,busy}:{logo:string;change:(value:string)=>void;busy:(value:boolean)=>void}){
+export function GovernanceUpload({ label, action, icon, filename, input }: {
+  label: string;
+  action?: string;
+  icon?: ReactNode;
+  filename?: string;
+  input: Omit<ComponentProps<'input'>, 'type'>;
+}) {
+  return <label className="gov-upload">
+    {action && <span className="gov-upload-label">{label}</span>}
+    <span className="gov-upload-target">
+      <span className="gov-upload-icon">{icon ?? <Upload size={17} aria-hidden="true" />}</span>
+      <span className="gov-upload-detail">
+        <span className="gov-upload-action" aria-hidden="true">{action ?? label}</span>
+        {filename && <span className="gov-upload-filename">{filename}</span>}
+      </span>
+      <input {...input} type="file" aria-label={label} />
+    </span>
+  </label>;
+}
+
+export function CharterLogoPicker({logo,change,busy,preparing}:{logo:string;change:(value:string)=>void;busy:(value:boolean)=>void;preparing:boolean}){
   const [error,setError]=useState(''),ticket=useRef(0);
   async function select(file:File){
     const current=++ticket.current;busy(true);setError('');
@@ -28,7 +48,21 @@ export function CharterLogoPicker({logo,change,busy}:{logo:string;change:(value:
     }catch(e){if(current===ticket.current)setError(e instanceof Error?e.message:'Choose another image.');}
     finally{if(current===ticket.current)busy(false);}
   }
-  return <div className="gov-files"><label>Charter logo<input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void select(file);}}/></label>{logo&&<div><img className="gov-logo" src={logo} alt="Charter logo"/><button type="button" onClick={()=>{ticket.current++;busy(false);change('');}}>Remove logo</button></div>}{error&&<p role="alert">{error}</p>}</div>;
+  return <div className="gov-files">
+    <div className="gov-logo-picker">
+      <GovernanceUpload label="Charter logo" action={logo ? 'Replace image' : 'Choose image'}
+        icon={logo ? <img src={logo} alt="Charter logo" /> : <ImagePlus size={19} aria-hidden="true" />}
+        input={{accept:'image/*',onChange:event=>{
+          const file=event.currentTarget.files?.[0];
+          event.currentTarget.value='';
+          if(file)void select(file);
+        }}} />
+      {logo&&<button className="gov-file-remove" type="button" aria-label="Remove logo" title="Remove logo"
+        onClick={()=>{ticket.current++;busy(false);change('');}}><X size={17} aria-hidden="true" /></button>}
+    </div>
+    {preparing&&<small className="gov-file-hint" role="status">Preparing image…</small>}
+    {error&&<p className="gov-error" role="alert">{error}</p>}
+  </div>;
 }
 
 export function GovernanceFilePicker({files,change,disabled,identity,attach,onEditing}:{files:File[];change:(files:File[])=>void;disabled:boolean;identity:OpenIdentity;attach:(file:GovernanceAttachment)=>void;onEditing:(value:boolean)=>void}){
@@ -36,10 +70,20 @@ export function GovernanceFilePicker({files,change,disabled,identity,attach,onEd
   function editor(value:boolean){setWriting(value);onEditing(value);}
   if(writing)return <Suspense fallback={<p role="status">Opening document editor…</p>}><DocumentAuthor identity={identity} onClose={()=>editor(false)} onAttach={file=>{attach(file);editor(false);}}/></Suspense>;
   return <fieldset className="gov-box gov-files" disabled={disabled}><legend>Supporting documents</legend>
-    <button type="button" onClick={()=>editor(true)}><FilePlus2 size={16}/>Create document</button>
-    <label>Add files<input type="file" multiple onChange={e=>{change([...files,...Array.from(e.target.files??[])]);e.target.value='';}}/></label>
-    <small>Files become public when you publish this Original.</small>
-    {files.map((file,i)=><div key={i}><span>{file.name}</span><button type="button" aria-label={'Remove '+file.name} onClick={()=>change(files.filter((_,j)=>i!==j))}><X size={16}/></button></div>)}
+    <div className="gov-document-pickers">
+      <GovernanceUpload label="Add files" input={{multiple:true,onChange:event=>{
+        change([...files,...Array.from(event.currentTarget.files??[])]);
+        event.currentTarget.value='';
+      }}} />
+      <button type="button" onClick={()=>editor(true)}><FilePlus2 size={17} aria-hidden="true" />Create document</button>
+    </div>
+    <small className="gov-file-hint">Files become public when you publish this Original.</small>
+    {files.length>0&&<ul className="gov-selected-files">{files.map((file,i)=><li key={i}>
+      <FileText size={17} aria-hidden="true" />
+      <span>{file.name}</span>
+      <button className="gov-file-remove" type="button" aria-label={'Remove '+file.name}
+        onClick={()=>change(files.filter((_,j)=>i!==j))}><X size={17} aria-hidden="true" /></button>
+    </li>)}</ul>}
   </fieldset>;
 }
 

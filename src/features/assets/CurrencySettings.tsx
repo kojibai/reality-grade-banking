@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ChevronDown, ScrollText } from 'lucide-react';
+import { Check, ChevronDown, ScrollText } from 'lucide-react';
 import { AmountInput } from '../../components/AmountInput';
 import { InlineOpening } from '../../components/InlineOpening';
 import { formatMoney } from '../../core/money';
@@ -77,7 +77,7 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
       <span className="currency-governance-icon"><ScrollText size={21} aria-hidden="true"/></span>
       <span className="currency-governance-heading">
         <strong>Community governance</strong>
-        {charter&&<small>Charter linked</small>}
+        {charter&&<small className="currency-governance-status"><Check size={13} aria-hidden="true" />Charter linked</small>}
       </span>
       <ChevronDown className="currency-governance-chevron" size={18} aria-hidden="true"/>
     </summary>

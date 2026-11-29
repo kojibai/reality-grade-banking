@@ -6,7 +6,7 @@ import {CharterExecutionFields,PaymentFacts} from './CharterExecutionFields';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {charterTemplates, proposalDraft, proposalTemplates, ruleLabels, scopedRepresentation} from './governance-templates';
 import type {FoundingDraft} from './founding/prepare';
-import {CharterLogoPicker,prepareCharterLogo} from './GovernanceFiles';
+import {CharterLogoPicker,GovernanceUpload,prepareCharterLogo} from './GovernanceFiles';
 import {CharterOffices} from './CharterOffices';
 import type {GovernanceRow} from '../../receiz/governance-directory';
 import type {CurrencyVotingContext} from './VotingBoard';
@@ -223,7 +223,7 @@ export function GovernanceComposer({currency,founding,member,identity,mode,owner
         </div>}
       <label>{mode==='charter'?'Organization name':'Proposal title'}<input required maxLength={mode==='charter'?120:160} value={mode==='charter'?organization:title} onChange={e=>mode==='charter'?setOrganization(e.target.value):editProposal({title:e.target.value})}/></label>
       <label>{mode==='charter'?'Purpose and scope':'What should members decide?'}<textarea required rows={4} maxLength={4000} value={mode==='charter'?rules.purpose:body} onChange={e=>mode==='charter'?editRules({purpose:e.target.value}):editProposal({text:e.target.value})}/></label>
-      {mode==='charter'?<><CharterLogoPicker logo={logo} change={setLogo} busy={setLogoBusy}/><p>Founding member <strong>{member?.(owner)??owner}</strong></p><label>Additional founders <small>One Receiz owner ID per line. Each founder ratifies the charter.</small><textarea value={founders} onChange={e=>setFounders(e.target.value)}/></label>
+      {mode==='charter'?<><CharterLogoPicker logo={logo} change={setLogo} busy={setLogoBusy} preparing={logoBusy}/><p>Founding member <strong>{member?.(owner)??owner}</strong></p><label>Additional founders <small>One Receiz owner ID per line. Each founder ratifies the charter.</small><textarea value={founders} onChange={e=>setFounders(e.target.value)}/></label>
         {!currency&&<label className="gov-check"><input type="checkbox" checked={openRoll} onChange={e=>setOpenRoll(e.target.checked)}/>Open participation for advisory votes</label>}
         {!openRoll&&!holderVoting&&<label className="gov-check"><input type="checkbox" checked={separate} onChange={e=>setSeparate(e.target.checked)}/>Choose a separate voting membership</label>}
         {!openRoll&&!holderVoting&&separate&&<label>Voting members <small>One Receiz owner ID per line. Only these members may propose and vote.</small><textarea required value={electorate} onChange={e=>setElectorate(e.target.value)}/></label>}</>:<>
@@ -262,12 +262,16 @@ export function GovernanceComposer({currency,founding,member,identity,mode,owner
           </div>:founderCustody?<div className="gov-stack">
             <label>Custodian public key ID <small>Use a key admitted to your Receiz account.</small><input required pattern="[a-f0-9]{64}" value={founderKeyId} onChange={e=>setFounderKey(e.target.value)}/></label>
             <p className="small-copy">Bankeiz creates and keeps the starting register when you review the charter. You can also use an existing register.</p>
-            <label>Use an existing starting register Original<input type="file" disabled={building} onChange={e=>setFounderRegisterOriginal(e.target.files?.[0]??null)}/></label>
+            <GovernanceUpload label="Use an existing starting register Original"
+              action={founderRegisterOriginal ? 'Replace file' : 'Choose file'} filename={founderRegisterOriginal?.name}
+              input={{disabled:building,onChange:event=>setFounderRegisterOriginal(event.currentTarget.files?.[0]??null)}} />
             {(founderRegisterOriginal||createdFounderRegister)&&<button type="button" disabled={building} onClick={()=>void saveFounderRegister()}>Save register Original</button>}
           </div>:<>
             <label>Custodian Receiz ID<input required value={custodian} onChange={e=>setCustodian(e.target.value)}/></label>
             <label>Custodian public key ID<input required pattern="[a-f0-9]{64}" value={custodianKey} onChange={e=>setCustodianKey(e.target.value)}/></label>
-            <label>Custodian register Original<input type="file" required onChange={e=>setRegisterOriginal(e.target.files?.[0]??null)}/></label>
+            <GovernanceUpload label="Custodian register Original"
+              action={registerOriginal ? 'Replace file' : 'Choose file'} filename={registerOriginal?.name}
+              input={{required:true,onChange:event=>setRegisterOriginal(event.currentTarget.files?.[0]??null)}} />
           </>}
           <label>Registration period (days)<input type="number" value={registrationDays} required min={1} max={90} onChange={e=>setRegistrationDays(Number(e.target.value))}/></label>
           <label>Roll review period (days)<input type="number" value={rollReviewDays} required min={1} max={90} onChange={e=>setRollReviewDays(Number(e.target.value))}/></label>

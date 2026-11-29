@@ -136,7 +136,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
       <small>{currencyPresets[preset].label}{symbol && <> · {symbol}</>}</small>
       <strong>{name.trim() || 'Your currency'}</strong>
       {editable && <div className="currency-creation-artwork">
-        <label className="back-link currency-artwork-picker"><ImagePlus size={17} aria-hidden="true" />
+        <label className="currency-artwork-picker"><ImagePlus size={17} aria-hidden="true" />
           <span>{artwork ? 'Replace artwork' : 'Add artwork'}</span>
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => {
             const file = event.target.files?.[0];
@@ -144,7 +144,8 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
             event.target.value = '';
           }} />
         </label>
-        {artwork && <button type="button" className="back-link" aria-label="Remove artwork" title="Remove artwork" onClick={() => setArtwork(null)}><X size={17} aria-hidden="true" /></button>}
+        {artwork && <button type="button" className="currency-artwork-remove" aria-label="Remove artwork" title="Remove artwork" onClick={() => setArtwork(null)}><X size={17} aria-hidden="true" /></button>}
+        {artwork && <small className="currency-artwork-filename" title={artwork.name}>{artwork.name}</small>}
       </div>}
     </div>
   </section>;
