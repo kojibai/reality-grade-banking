@@ -10,9 +10,11 @@ export interface BankExecutionStatus {
   state: 'prepared' | 'unknown' | 'committed' | 'zero-write';
   hasRecovery: boolean;
 }
+export type BankRecoveryOutcome = BankExecutionResult | import('./native-payment').NativePaymentResult | import('./native-asset').NativeAssetResult;
 export interface BankExecutionRecovery {
   status(): Promise<BankExecutionStatus | null>;
-  resolve(approved?: boolean): Promise<BankExecutionResult | import('./native-payment').NativePaymentResult | import('./native-asset').NativeAssetResult | null>;
+  resolve(approved?: boolean, operationId?: string): Promise<BankRecoveryOutcome | null>;
+  subscribe?(listener: (operationId: string, outcome: BankRecoveryOutcome) => void): () => void;
   exportRecovery(): Promise<{ bytes: Uint8Array; filename: string }>;
 }
 
@@ -43,10 +45,12 @@ export function createBankExecutionRecovery(input: {
     if (value.state === 'committed') await reopen(value);
     return { operationId: value.operationId, operationKind: value.plan.operationKind, planDigest: value.plan.exactPlanDigest, state: value.state, hasRecovery: value.state === 'committed' && !!value.recovery };
   }
-  async function resolve(approved = false) {
+  async function resolve(approved = false, operationId?: string) {
     return input.lock(async () => {
       input.assertOpen();
-      if (!await input.store.load()) return null;
+      const saved=await input.store.load();
+      if (!saved) return null;
+      if(operationId!==undefined&&saved.operationId!==operationId)throw Error('BANK_EXECUTION_RECOVERY_SOURCE_MISMATCH');
       // Retained terminal results reopen without acquiring or expanding a
       // network grant. Any actual lookup uses the connected SDK response.
       const sdk = await loadReceiz();

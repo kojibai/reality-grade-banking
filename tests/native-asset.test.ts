@@ -28,7 +28,8 @@ it('retains the exact approved intent before submission and uses only read-only 
  const review=await api.prepare({kind:'fund-asset',rail:'reserve',amountUsdCents:'100',definition:{name:'Funded unit',symbol:'UNIT',units:'1',description:'Funded units.',linkedProofDigest:null}});
  expect(state).toBeNull();await expect(api.execute(review,'wrong')).rejects.toThrow();
  expect((await api.execute(review,review.confirmationDigest)).status).toBe('unknown');
- expect((await api.recovery.resolve(true))?.status).toBe('unknown');
+ await expect(api.recovery.resolve(true,'different-attempt')).rejects.toThrow('RECOVERY_SOURCE_MISMATCH');
+ expect(await api.resumeUnknown()).toMatchObject({operationId:review.request.requestId,outcome:{status:'unknown'}});
  expect(calls).toEqual(['prepare','execute','recover'].map(s=>`/api/connect/bank/assets/${s}?applicationId=${BANK_APPLICATION_ID}`));
  await expect(api.prepare({kind:'fund-asset',rail:'reserve',amountUsdCents:'100',definition:{name:'Funded unit',symbol:'UNIT',units:'1',description:'Funded units.',linkedProofDigest:null}})).rejects.toThrow('PENDING');
  await expect(api.recovery.exportRecovery()).rejects.toThrow();

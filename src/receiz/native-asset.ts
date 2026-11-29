@@ -29,7 +29,7 @@ export async function verifyNativeAssetSource(input:unknown,expectedReview?:Nati
  else if(p.status!=='zero-write')fail('FINANCIAL_SOURCE_INVALID');
  return {packet:structuredClone(p),receipt};
 }
-export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCommitted?():void;assertOpen():void;assertNoOtherPending?():Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;write(value:NativeAssetState,expected:unknown):Promise<void>};sign(challengeB64Url:string):Promise<ReceizIdentityLoginProof>;request(path:string,body:Record<string,unknown>,readOnly?:boolean):Promise<unknown>}){
+export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCommitted?():void;onUnconfirmed?():void;assertOpen():void;assertNoOtherPending?():Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;write(value:NativeAssetState,expected:unknown):Promise<void>};sign(challengeB64Url:string):Promise<ReceizIdentityLoginProof>;request(path:string,body:Record<string,unknown>,readOnly?:boolean):Promise<unknown>}){
  const path=(s:string,applicationId=BANK_APPLICATION_ID)=>`/api/connect/bank/assets/${s}?applicationId=${applicationId}`;
  const held=new WeakMap<BankOperationReview,NativeAssetPrepared>();
  async function state(){input.assertOpen();const v=await input.store.read() as NativeAssetState|null;input.assertOpen();if(v&&(v.schema!=='bank.native-assets.v1'||!Array.isArray(v.history)||v.history.length>1000||!v.current||!['unknown','committed','zero-write'].includes(v.current.state)))fail('CHECKPOINT_INVALID');if(v){for(const c of [...v.history,v.current]){if(!['unknown','committed','zero-write'].includes(c.state)||c.state!=='unknown'&&c.source?.status!==c.state)fail('CHECKPOINT_INVALID');const r=preparedReview(c.prepared);if(!isBankNativeApplicationId(r.request.applicationId)||r.keyId!==input.keyId||r.request.actorReceizId!==input.ownerReceizId||c.consentProof?.keyId!==input.keyId||c.consentProof.challengeB64Url!==nativeAssetChallenge(r))fail('CHECKPOINT_INVALID');}}return v;}
@@ -40,9 +40,16 @@ export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCo
   if(c!==value.current)fail('CHECKPOINT_INVALID');const p=c.prepared;input.assertOpen();const raw=await input.request(path('recover',p.request.applicationId),{nonce:p.request.requestId,planDigest:p.planDigest,ticket:p.ticket},true);input.assertOpen();
   if((raw as {status?:unknown})?.status==='unknown')return unknown(c);return committed(value,raw);
  }
- async function resolve(approved=false):Promise<NativeAssetResult|null>{return input.lock(async()=>{const value=await state();if(!value)return null;if(value.current.state==='unknown'&&!approved)fail('RECOVERY_CONSENT_REQUIRED');return resolveCheckpoint(value,value.current);});}
+ async function resolve(approved=false,operationId?:string):Promise<NativeAssetResult|null>{return input.lock(async()=>{const value=await state();if(!value)return null;if(operationId!==undefined&&value.current.prepared.request.requestId!==operationId)fail('RECOVERY_SOURCE_MISMATCH');if(value.current.state==='unknown'&&!approved)fail('RECOVERY_CONSENT_REQUIRED');return resolveCheckpoint(value,value.current);});}
  const recovery:BankExecutionRecovery={status:async()=>{const s=await state();if(!s)return null;if(s.current.state!=='unknown')await verifyNativeAssetSource(s.current.source,preparedReview(s.current.prepared));return{operationId:s.current.prepared.request.requestId,operationKind:'asset.execution',planDigest:s.current.prepared.planDigest,state:s.current.state,hasRecovery:s.current.state==='committed'};},resolve,exportRecovery:async()=>{const value=await state();if(!value||value.current.state!=='committed')fail('COMMITTED_RECOVERY_REQUIRED');const {packet}=await verifyNativeAssetSource(value.current.source,preparedReview(value.current.prepared));input.assertOpen();return{bytes:new TextEncoder().encode(JSON.stringify(packet)),filename:`asset-${value.current.prepared.planDigest}.receiz-asset.json`};}};
  return Object.freeze({recovery,
+  /** Resume only the already-approved operation's exact result lookup. */
+  async resumeUnknown(){return input.lock(async()=>{
+   const value=await state();if(!value||value.current.state!=='unknown')return null;
+   const {request,terms}=value.current.prepared;
+   const outcome=await resolveCheckpoint(value,value.current).catch(()=>{input.assertOpen();return unknown(value.current);});
+   return {operationId:request.requestId,expiresAtKaiUPulse:terms.expiresAtKaiUPulse,outcome};
+  });},
   /** A nonce absent from validated local custody was never submitted: execute
    * durably saves its checkpoint before issuing the request. This local fact is
    * distinct from a financial zero-write certificate. Existing checkpoints
@@ -63,8 +70,10 @@ export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCo
    const consentProof=await input.sign(p.challengeB64Url);input.assertOpen();if(consentProof.keyId!==input.keyId||consentProof.challengeB64Url!==p.challengeB64Url)fail('CONSENT_INVALID');
    const value:NativeAssetState={schema:'bank.native-assets.v1',current:{prepared:p,consentProof,state:'unknown'},history:previous?[...previous.history,previous.current]:[]};if(value.history.length>1000)fail('CAPACITY');
    await input.store.write(value,previous);held.delete(review);input.assertOpen();
-   let raw:unknown;try{raw=await input.request(path('execute'),{...p,consentProof});}catch{return unknown(value.current);}input.assertOpen();
-   try{return await committed(value,raw);}catch{return unknown(value.current);}
+   let raw:unknown;
+   try{raw=await input.request(path('execute'),{...p,consentProof});}catch{input.onUnconfirmed?.();return unknown(value.current);}
+   input.assertOpen();
+   try{return await committed(value,raw);}catch{input.onUnconfirmed?.();return unknown(value.current);}
   });},
   discard(review:BankOperationReview){held.delete(review);},
  });

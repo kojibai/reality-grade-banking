@@ -48,12 +48,14 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
     estimatedUsdCents: reviewUnitPrice && reviewUnitPrice !== '0'
       ? shareCapitalizationUsdCents(reviewUnitPrice, review.terms.quantityMicro) : undefined,
   } : null;
+  const submittedSummary = useRef<typeof currencySummary>(null);
   const execute = async () => {
     if (!review || !approved || running.current || !api.current) return;
     const ticket = generation.current; running.current = true; setBusy(true); setError('');setFailure(null);
     try {
       const next = await api.current.execute(review, review.confirmationDigest);if(ticket===generation.current)await onResult?.(next);
       if (ticket === generation.current) {
+        submittedSummary.current = currencySummary;
         setResult(next); setReview(null); held.current = null;
         if (next.status === 'committed') {
           if (currencySummary) currencyTransfer?.onCommitted({...currencySummary,retentionWarning:next.retentionWarning});
@@ -67,7 +69,14 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
     {result.status === 'committed' && <div className="status-icon success"><Check size={30} /></div>}
     <h1 className="sheet-hero">{result.status === 'committed' ? committedTitle ?? 'Transaction complete.' : result.status === 'zero-write' ? 'Transaction not completed.' : 'Confirming your transaction.'}</h1>
     <p className="body-copy">{result.status === 'committed' ? 'The accepted transaction proof is saved on this device. Your account is refreshing from its source.' : result.status === 'zero-write' ? 'The native service confirmed that this transaction made no changes. Review new terms to try again.' : 'Keep this transaction’s reference. Check its recorded outcome before starting another; your original request is preserved.'}</p>
-    {result.retentionWarning && <p className="body-copy small-copy" role="status">{result.retentionWarning}</p>}{identity && <BankExecutionRecoveryPanel identity={identity} onRefresh={onRefresh} />}
+    {result.retentionWarning && <p className="body-copy small-copy" role="status">{result.retentionWarning}</p>}{identity && <BankExecutionRecoveryPanel identity={identity} onRefresh={onRefresh} open={result.status==='unknown'}
+      operationId={result.status==='unknown'?result.operationId:undefined}
+      onResolved={result.status==='unknown'?next=>{
+        setResult(next);
+        if(next.status==='committed'&&submittedSummary.current)currencyTransfer?.onCommitted({...submittedSummary.current});
+        const ticket=generation.current;
+        void Promise.resolve().then(()=>onResult?.(next)).catch(cause=>{if(ticket===generation.current)report(cause,'Submission');});
+      }:undefined} />}
     {result.status === 'zero-write' && <button className="secondary-button" onClick={() => setResult(null)}>Review again</button>}
   </section>;
   if (review) {
@@ -117,5 +126,5 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
       {error && <><p className="error-message" role="status">{error}</p>{diagnostics}</>}
     </section>;
   }
-  return <><fieldset className="native-operation-fields" disabled={busy}>{children}</fieldset>{!currencyTransfer && <div className="note-box"><ShieldCheck size={18} /><p>Review verifies the available terms. Your final approval authorizes the transaction.</p></div>}<button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Verifying transaction…' : `Review ${title.toLowerCase()}`}<ArrowRight size={17} /></button>{error && <><p className="error-message" role="status">{error}</p>{diagnostics}{identity && error.startsWith('Approve the required') && <BankConnection identity={identity} onRefresh={onRefresh} />}</>}</>;
+  return <><fieldset className="native-operation-fields" disabled={busy}>{children}</fieldset>{!currencyTransfer && <div className="note-box"><ShieldCheck size={18} /><p>Review verifies the available terms. Your final approval authorizes the transaction.</p></div>}<button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Verifying transaction…' : `Review ${title.toLowerCase()}`}<ArrowRight size={17} /></button>{error && <><p className="error-message" role="status">{error}</p>{diagnostics}{identity && failure?.code==='BANK_EXECUTION_PENDING' && <BankExecutionRecoveryPanel identity={identity} open onRefresh={onRefresh} onResolved={()=>{setError('');setFailure(null);}}/>}{identity && error.startsWith('Approve the required') && <BankConnection identity={identity} onRefresh={onRefresh} />}</>}</>;
 }

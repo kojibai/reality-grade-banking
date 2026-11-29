@@ -96,3 +96,22 @@ it.each([
   expect(execute).not.toHaveBeenCalled();
  } finally { act(() => root.unmount()); }
 });
+
+
+it('resolves the saved currency attempt from share review and keeps the entered budget',async()=>{
+ const summary={operationId:'pending-currency-trade',operationKind:'asset.execution',planDigest:'a'.repeat(64),state:'unknown',hasRecovery:false};
+ const api={status:async()=>null,prepare:vi.fn(async()=>{throw Error('BANK_EXECUTION_PENDING');}),execute:vi.fn()};
+ const resolve=vi.fn(async()=>({status:'zero-write',reasonCode:'EXPIRED'}));
+ const identity={marketTrade:async()=>api,executionRecovery:()=>({status:async()=>summary,resolve})} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host),button=(name:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent===name)!;
+ try{
+  await act(async()=>root.render(<LiveMarketTrade identity={identity} marketItemId="asset:one" side="buy" onRefresh={()=>{}}/>));
+  await act(async()=>button('$1,000').click());
+  await act(async()=>button('Review trade').click());
+  expect(host.querySelector('details.identity-import')?.hasAttribute('open')).toBe(true);
+  await act(async()=>button('Check outcome').click());
+  expect(resolve).toHaveBeenCalledExactlyOnceWith(true,summary.operationId);
+  expect(api.prepare).toHaveBeenCalledOnce();expect(api.execute).not.toHaveBeenCalled();
+  expect(host.querySelector('input')?.value).toBe('1000');expect(host.textContent).not.toContain('BANK_EXECUTION_PENDING');
+ }finally{act(()=>root.unmount());}
+});

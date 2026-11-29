@@ -2906,9 +2906,42 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     request:async(path,body,readOnly)=>{const applicationId=readOnly?new URL(path,'https://receiz.com').searchParams.get('applicationId'):BANK_APPLICATION_ID;if(!isBankNativeApplicationId(applicationId))throw Error('BANK_PAYMENT_APPLICATION_MISMATCH');const connected=await connectClient(readOnly?BANK_RECOVERY_SCOPES:BANK_NATIVE_SCOPES,readOnly?BANK_RECOVERY_CONSENT:BANK_NATIVE_CONSENT,applicationId);if(lifetime.signal.aborted)throw Error('BANK_EXECUTION_IDENTITY_CLOSED');return connected.request(path,{method:'POST',body});},
     lock:async operation=>{if(!navigator.locks)throw Error('BANK_EXECUTION_DEVICE_LOCK_REQUIRED');return navigator.locks.request(`receiz-bank-execution:${binding.artifactSha256}`,{signal:lifetime.signal},operation);},
   })).catch(error=>{nativePaymentsPromise=undefined;throw error;});
+  const assetRecoveryListeners = new Set<(operationId: string, outcome: import('./bank-execution-recovery').BankRecoveryOutcome) => void>();
+  let assetRecoveryPending: Promise<void> | undefined, assetRecoveryRetry: ReturnType<typeof setTimeout> | undefined;
+  function resumeHeldAssetExecution() {
+    if (lifetime.signal.aborted || navigator.onLine === false || assetRecoveryPending) return;
+    const work = (async () => {
+      const saved = await loadNativeAssetState(binding);
+      noteOpen();
+      if ((saved as {current?:{state?:unknown}} | null)?.current?.state !== 'unknown') return;
+      const startedAt = BigInt(sdk.receizKaiNow().uPulse);
+      const result = await (await nativeAssets()).resumeUnknown();
+      noteOpen();
+      if (!result) return;
+      if (result.outcome.status !== 'unknown') {
+        clearTimeout(assetRecoveryRetry);
+        assetRecoveryRetry = undefined;
+        for (const listener of assetRecoveryListeners) listener(result.operationId, result.outcome);
+        return;
+      }
+      // An unused nonce can be fenced after its signed terms expire. Retry
+      // that exact ticket once at expiry, with no network work for other users.
+      const expiry = BigInt(result.expiresAtKaiUPulse), now = BigInt(sdk.receizKaiNow().uPulse);
+      if (!assetRecoveryRetry && expiry > startedAt) {
+        const milliseconds = Number(epochMsFromPulse((expiry + 999_999n) / 1_000_000n) - epochMsFromPulse(now / 1_000_000n));
+        assetRecoveryRetry = setTimeout(() => {
+          assetRecoveryRetry = undefined;
+          resumeHeldAssetExecution();
+        }, Math.max(0, milliseconds));
+      }
+    })().catch(() => {});
+    assetRecoveryPending = work;
+    void work.finally(() => { if (assetRecoveryPending === work) assetRecoveryPending = undefined; });
+  }
   let nativeAssetsPromise: Promise<ReturnType<typeof import('./native-asset').createNativeAssets>> | undefined;
   const nativeAssets = () => nativeAssetsPromise ??= import('./native-asset').then(({createNativeAssets})=>createNativeAssets({
     onCommitted:()=>{heldSourceView.invalidate();scheduleNativeHoldingsRefresh(true);},
+    onUnconfirmed:()=>{if(typeof window!=='undefined')queueMicrotask(resumeHeldAssetExecution);},
     ownerReceizId:binding.artifactOwnerReceizId,keyId:binding.keyId,
     assertNoOtherPending,
     assertOpen:()=>{if(lifetime.signal.aborted)throw Error('BANK_EXECUTION_IDENTITY_CLOSED');},
@@ -2946,7 +2979,12 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     if(payments)return(await nativePayments()).recovery;
     return legacyExecutionRecovery;
   };
-  const executionRecovery: ReturnType<typeof createBankExecutionRecovery>={status:async()=> (await selectedRecovery()).status(),resolve:async approved=>(await selectedRecovery()).resolve(approved),exportRecovery:async()=>(await selectedRecovery()).exportRecovery()};
+  const executionRecovery: ReturnType<typeof createBankExecutionRecovery>={
+    status:async()=> (await selectedRecovery()).status(),
+    resolve:async (approved,operationId)=>(await selectedRecovery()).resolve(approved,operationId),
+    exportRecovery:async()=>(await selectedRecovery()).exportRecovery(),
+    subscribe:listener=>{assetRecoveryListeners.add(listener);return()=>{assetRecoveryListeners.delete(listener);};},
+  };
   let proofLibraryPromise: Promise<import('./proof-library').ProofLibrary> | undefined;
   const proofLibrary = () => proofLibraryPromise ??= import('./proof-library').then(({ createProofLibrary }) => createProofLibrary({
     binding, sealRecordExport, assertOpen: () => { if (lifetime.signal.aborted) throw Error('PROOF_IDENTITY_CLOSED'); },
@@ -3316,6 +3354,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     queueMicrotask(resumeHeldFundedWallet);
     const resumeHeldWalletPayments=()=>{
       if(navigator.onLine===false)return;
+      resumeHeldAssetExecution();
       void loadDeferredWalletSends(binding).then(async held=>{
         if(Array.isArray(held)&&held.some(row=>row?.status==='pending'))await (await deferredWalletSend()).resume();
       }).catch(()=>{});
@@ -3328,6 +3367,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     document.addEventListener('visibilitychange',()=>{
       if(document.visibilityState==='visible')resumeHeldWalletPayments();
     },{signal:lifetime.signal});
+    lifetime.signal.addEventListener('abort',()=>clearTimeout(assetRecoveryRetry),{once:true});
     queueMicrotask(resumeHeldWalletPayments);
   }
   const openedIdentity:OpenIdentity = { pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };
