@@ -29,12 +29,12 @@ export async function verifyNativeAssetSource(input:unknown,expectedReview?:Nati
  else if(p.status!=='zero-write')fail('FINANCIAL_SOURCE_INVALID');
  return {packet:structuredClone(p),receipt};
 }
-export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCommitted?():void;onUnconfirmed?():void;assertOpen():void;assertNoOtherPending?():Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;write(value:NativeAssetState,expected:unknown):Promise<void>};sign(challengeB64Url:string):Promise<ReceizIdentityLoginProof>;request(path:string,body:Record<string,unknown>,readOnly?:boolean):Promise<unknown>}){
+export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCommitted?(connected:boolean):void;onUnconfirmed?():void;assertOpen():void;assertNoOtherPending?():Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;write(value:NativeAssetState,expected:unknown):Promise<void>};sign(challengeB64Url:string):Promise<ReceizIdentityLoginProof>;request(path:string,body:Record<string,unknown>,readOnly?:boolean):Promise<unknown>}){
  const path=(s:string,applicationId=BANK_APPLICATION_ID)=>`/api/connect/bank/assets/${s}?applicationId=${applicationId}`;
  const held=new WeakMap<BankOperationReview,NativeAssetPrepared>();
  async function state(){input.assertOpen();const v=await input.store.read() as NativeAssetState|null;input.assertOpen();if(v&&(v.schema!=='bank.native-assets.v1'||!Array.isArray(v.history)||v.history.length>1000||!v.current||!['unknown','committed','zero-write'].includes(v.current.state)))fail('CHECKPOINT_INVALID');if(v){for(const c of [...v.history,v.current]){if(!['unknown','committed','zero-write'].includes(c.state)||c.state!=='unknown'&&c.source?.status!==c.state)fail('CHECKPOINT_INVALID');const r=preparedReview(c.prepared);if(!isBankNativeApplicationId(r.request.applicationId)||r.keyId!==input.keyId||r.request.actorReceizId!==input.ownerReceizId||c.consentProof?.keyId!==input.keyId||c.consentProof.challengeB64Url!==nativeAssetChallenge(r))fail('CHECKPOINT_INVALID');}}return v;}
  const unknown=(c:Checkpoint):NativeAssetResult=>({status:'unknown',operationId:c.prepared.request.requestId});
- async function committed(value:NativeAssetState,raw:unknown):Promise<NativeAssetResult>{const {packet}=await verifyNativeAssetSource(raw,preparedReview(value.current.prepared));input.assertOpen();await input.store.write({...value,current:{...value.current,state:packet.status,source:packet}},value);input.assertOpen();if(packet.status==='committed')input.onCommitted?.();return packet.status==='committed'?{status:'committed',nativeAssetSource:packet}:{status:'zero-write',reasonCode:'EXPIRED'};}
+ async function committed(value:NativeAssetState,raw:unknown):Promise<NativeAssetResult>{const {packet,receipt}=await verifyNativeAssetSource(raw,preparedReview(value.current.prepared));input.assertOpen();await input.store.write({...value,current:{...value.current,state:packet.status,source:packet}},value);input.assertOpen();if(receipt.schema==='receiz.bank.native-asset-receipt.v1')input.onCommitted?.(value.current.prepared.ticket.startsWith('cc1.'));return packet.status==='committed'?{status:'committed',nativeAssetSource:packet}:{status:'zero-write',reasonCode:'EXPIRED'};}
  async function resolveCheckpoint(value:NativeAssetState,c:Checkpoint):Promise<NativeAssetResult>{
   if(c.state!=='unknown'){const {packet}=await verifyNativeAssetSource(c.source,preparedReview(c.prepared));input.assertOpen();return packet.status==='committed'?{status:'committed',nativeAssetSource:packet}:{status:'zero-write',reasonCode:'EXPIRED'};}
   if(c!==value.current)fail('CHECKPOINT_INVALID');const p=c.prepared;input.assertOpen();const raw=await input.request(path('recover',p.request.applicationId),{nonce:p.request.requestId,planDigest:p.planDigest,ticket:p.ticket},true);input.assertOpen();
@@ -43,6 +43,19 @@ export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCo
  async function resolve(approved=false,operationId?:string):Promise<NativeAssetResult|null>{return input.lock(async()=>{const value=await state();if(!value)return null;if(operationId!==undefined&&value.current.prepared.request.requestId!==operationId)fail('RECOVERY_SOURCE_MISMATCH');if(value.current.state==='unknown'&&!approved)fail('RECOVERY_CONSENT_REQUIRED');return resolveCheckpoint(value,value.current);});}
  const recovery:BankExecutionRecovery={status:async()=>{const s=await state();if(!s)return null;if(s.current.state!=='unknown')await verifyNativeAssetSource(s.current.source,preparedReview(s.current.prepared));return{operationId:s.current.prepared.request.requestId,operationKind:'asset.execution',planDigest:s.current.prepared.planDigest,state:s.current.state,hasRecovery:s.current.state==='committed'};},resolve,exportRecovery:async()=>{const value=await state();if(!value||value.current.state!=='committed')fail('COMMITTED_RECOVERY_REQUIRED');const {packet}=await verifyNativeAssetSource(value.current.source,preparedReview(value.current.prepared));input.assertOpen();return{bytes:new TextEncoder().encode(JSON.stringify(packet)),filename:`asset-${value.current.prepared.planDigest}.receiz-asset.json`};}};
  return Object.freeze({recovery,
+  async readConnectedCurrencyReceipts():Promise<readonly NativeAssetReceipt[]> {
+   const saved=await state();
+   const latest=new Map<string,NativeAssetReceipt>();
+   for(const checkpoint of saved?[...saved.history,saved.current]:[]){
+    if(checkpoint.state!=='committed'||!checkpoint.prepared.ticket.startsWith('cc1.'))continue;
+    const {receipt}=await verifyNativeAssetSource(checkpoint.source,preparedReview(checkpoint.prepared));
+    input.assertOpen();
+    if(receipt.schema!=='receiz.bank.native-asset-receipt.v1'||!receipt.assetAfter.currency)continue;
+    const prior=latest.get(receipt.assetAfter.id);
+    if(!prior||BigInt(receipt.kaiUPulse)>=BigInt(prior.kaiUPulse))latest.set(receipt.assetAfter.id,receipt);
+   }
+   return [...latest.values()];
+  },
   /** Resume only the already-approved operation's exact result lookup. */
   async resumeUnknown(){return input.lock(async()=>{
    const value=await state();if(!value||value.current.state!=='unknown')return null;

@@ -35,7 +35,7 @@ export type CurrencyManagementContext={identity:import('../../receiz/native-iden
 const CurrencySettings=lazy(()=>import('../assets/CurrencySettings').then(module=>({default:module.CurrencySettings})));
 const CurrencyPlacement=lazy(()=>import('./CurrencyPlacement').then(module=>({default:module.CurrencyPlacement})));
 
-export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=false,currencyManagement,onCurrencyGovernance }: { item: PublicMarketItem;currencyManagement?:CurrencyManagementContext; onTrade?: (mode: 'buy' | 'sell', digest: string) => void;readOnly?:boolean;standalone?:boolean;onCurrencyGovernance?:(artwork:HTMLImageElement|null)=>void }) {
+export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=false,currencyManagement,onCurrencyGovernance,currencyHolding }: { item: PublicMarketItem;currencyManagement?:CurrencyManagementContext;currencyHolding?:import('react').ReactNode; onTrade?: (mode: 'buy' | 'sell', digest: string) => void;readOnly?:boolean;standalone?:boolean;onCurrencyGovernance?:(artwork:HTMLImageElement|null)=>void }) {
   const [placementOpen,setPlacementOpen]=useState(false);
   const currencyArtwork=useRef<HTMLImageElement>(null);
   const mediaRoot=useRef<HTMLElement>(null);
@@ -74,29 +74,32 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
   const creatorUsername=/^receiz_[a-z0-9]{17}$/.test(carriedCreatorUsername)?'':carriedCreatorUsername;
   const creatorName=creator?.displayName?.trim()&&creator.displayName!==carriedCreatorUsername?creator.displayName.trim():!carriedCreatorUsername?creator?.userId?.trim():undefined;
   const object=<OriginalEngagementContext.Provider value={engagement}><AssetObject rootRef={mediaRoot} key={item.id} label={item.title} front={media??(collectibleArtwork?<PublicCollectibleArtwork item={item} eager/>:item.mediaKind==='moment'?<div className="public-collectible-moment"><MomentCard item={item}/></div>:<div className="public-collectible-face"><span>{marketContentLabel(item)}</span><h2>{item.title}</h2><p>{item.summary}</p><code>{item.assetId}</code><small>Public source presentation</small></div>)} renderBack={()=> <AssetProofBack item={item}/>}/></OriginalEngagementContext.Provider>;
+  const placementAction=!readOnly&&currency?.adaptiveSupply&&currencyManagement?.accountUid&&<details className="transaction-proof-details" onToggle={event=>setPlacementOpen(event.currentTarget.open)}>
+      <summary>Book a placement</summary>
+      {placementOpen&&<Suspense fallback={<p role="status">Opening placements…</p>}><CurrencyPlacement key={item.nativeAsset!.id}
+        assetId={item.nativeAsset!.id} identity={currencyManagement.identity} symbol={currency.symbol} onRefresh={currencyManagement.onRefresh}/></Suspense>}
+    </details>;
+  const settingsAction=canOpenCurrencySettings&&currencyManagement?.accountUid&&<details className="transaction-proof-details" onToggle={event=>setSettingsOpen(event.currentTarget.open)}>
+      <summary>{currencyManagement.accountUid===ownerUid?'Manage currency':'Currency governance'}</summary>
+      {settingsOpen&&<Suspense fallback={<p role="status">Opening currency settings…</p>}><CurrencySettings
+        identity={currencyManagement.identity} accountUid={currencyManagement.accountUid} assetId={item.nativeAsset!.id}
+        onRefresh={currencyManagement.onRefresh} charterArtwork={currencyArtwork.current} /></Suspense>}
+    </details>;
+  const currencyMarket=currency&&<CurrencyMarketDetails assetId={item.nativeAsset!.id} currency={currency} sealedAt={item.sealedAt}
+    openLedger={!readOnly} discoverTraffic={currency.symbol==='SPT'&&currency.adaptiveSupply===true}/>;
   return <><div className="asset-detail-heading"><PublicObjectArtwork item={item} artworkUrl={item.artworkUrl} imageRef={currencyArtwork}/><div><h1>{item.title}</h1><p>{currency?`${currency.symbol} · ${currencyPresets[currency.preset ?? "currency"].label}`:standalone?'Source. Ownership. Continuity.':'Public source'}</p></div></div>
     {publicImageOpen&&publicImage&&<PublicImageDialog item={item} title={item.title} url={publicImage} onClose={()=>setPublicImageOpen(false)}/>}
     {standalone&&owner&&profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)&&<a className="asset-profile-byline" href={profilePagePath(profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername))}><PublicOwnerAvatar item={admission?item:carried??item} src={ownerAvatar} name={item.ownerDisplayName??owner} eager/><span>Owner<span>@{profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)}</span></span><ExternalLink size={13}/></a>}
     {!standalone&&<AssetPageLinks item={item}/>}
     {standalone&&<div className="public-asset-media">{object}</div>}
-    {currency?<CurrencyMarketDetails assetId={item.nativeAsset!.id} currency={currency} sealedAt={item.sealedAt}
-      openLedger={!readOnly} discoverTraffic={currency.symbol==='SPT'&&currency.adaptiveSupply===true}/>:<>
+    {currency ? (currencyHolding ? <>{currencyHolding}{placementAction}{settingsAction}{currencyMarket}</> : currencyMarket) : <>
     <div className="asset-price public-asset-price"><strong className="asset-price-amount" style={{fontSize:`min(35px, calc((100cqw - 92px) / ${Math.max(1,headline.length*.55)}))`}}>{headline}</strong><span>{showCap?'Market cap':'Market Value'}</span></div>
     {!periods&&item.changePct !== null && <div className={`price-change ${item.changePct >= 0 ? 'positive' : 'negative'}`}>{item.changePct > 0 ? '+' : ''}{item.changePct}%</div>}
     <PublicAssetChart periods={periods} fallback={item.chart} item={item} inventory={item.category==='sports'?undefined:inventory} metric={metric} onMetricChange={setMetric}/><ShareInventory item={item} priceUsd={price}/>
     </>}
     {!readOnly&&<div className="dual-actions"><button className="primary-button" disabled={!canReviewTrade} onClick={() => { retainPublicAsset(item);onTrade?.('buy', item.id); }}>{currency?`Buy ${currency.symbol}`:'Buy ownership'}</button><button className="secondary-button" disabled={!canReviewTrade} onClick={() => { retainPublicAsset(item);onTrade?.('sell', item.id); }}>{currency?`Sell ${currency.symbol}`:'Take cash'}</button></div>}
-    {!readOnly&&currency?.adaptiveSupply&&currencyManagement?.accountUid&&<details className="transaction-proof-details" onToggle={event=>setPlacementOpen(event.currentTarget.open)}>
-      <summary>Book a placement</summary>
-      {placementOpen&&<Suspense fallback={<p role="status">Opening placements…</p>}><CurrencyPlacement key={item.nativeAsset!.id}
-        assetId={item.nativeAsset!.id} identity={currencyManagement.identity} symbol={currency.symbol} onRefresh={currencyManagement.onRefresh}/></Suspense>}
-    </details>}
-    {canOpenCurrencySettings&&currencyManagement?.accountUid&&<details className="transaction-proof-details" onToggle={event=>setSettingsOpen(event.currentTarget.open)}>
-      <summary>{currencyManagement.accountUid===ownerUid?'Manage currency':'Currency governance'}</summary>
-      {settingsOpen&&<Suspense fallback={<p role="status">Opening currency settings…</p>}><CurrencySettings
-        identity={currencyManagement.identity} accountUid={currencyManagement.accountUid} assetId={item.nativeAsset!.id}
-        onRefresh={currencyManagement.onRefresh} charterArtwork={currencyArtwork.current} /></Suspense>}
-    </details>}
+    {!currencyHolding&&placementAction}
+    {!currencyHolding&&settingsAction}
     {!currency&&<OpenInvestment item={item}/>}
     {!readOnly&&<details className="transaction-proof-details asset-trade-terms"><summary>{currency?'Currency terms':'Ownership & payment'}</summary><p className="body-copy small-copy">{currency?currency.poolPricing?'Buy and sell quotes depend on the funds and units in the pool. Review the exact quote before trading.':currency.issuerControls?'The supply cap is fixed. The issuer or its ratified charter controls purchase terms. Review the current terms before buying.':'The purchase price and supply cap are fixed. Purchases use your available balance and fund the pool. Sell-back returns the units for a share of that pool.':'Inspect the Original for what is included and any use or delivery terms. Your approved trade records the ownership units bought or sold. A completed sale credits the seller’s proceeds to their account; the source and ownership history stay connected.'}</p></details>}
     {!standalone&&object}

@@ -131,9 +131,10 @@ export function LiveSend({ identity, active = true, onRefresh = () => {}, initia
   const choices = <>
     {identity && mode === 'value' && <button type="button" className="text-button note-action" onClick={() => setNoteMode('create')}>Create note</button>}
     <div className={`segmented${mode === 'value' ? '' : ' send-ownership-mode'}${showCurrencies ? ' ownership-send-types' : ''}`}
+      style={showCurrencies ? {whiteSpace:'nowrap'} : undefined}
       role="group" aria-label="Send type">
-      <button type="button" className={mode === 'value' ? 'active' : ''} aria-pressed={mode === 'value'} onClick={() => setMode('value')}>Send money</button>
-      <button type="button" className={mode === 'asset' ? 'active' : ''} aria-pressed={mode === 'asset'} onClick={() => setMode('asset')}>Send ownership</button>
+      <button type="button" className={mode === 'value' ? 'active' : ''} aria-pressed={mode === 'value'} onClick={() => setMode('value')}>{showCurrencies ? 'Money' : 'Send money'}</button>
+      <button type="button" className={mode === 'asset' ? 'active' : ''} aria-pressed={mode === 'asset'} onClick={() => setMode('asset')}>{showCurrencies ? 'Ownership' : 'Send ownership'}</button>
       {showCurrencies && <button type="button" className={mode === 'currency' ? 'active' : ''} aria-pressed={mode === 'currency'} onClick={() => setMode('currency')}>Currencies</button>}
     </div>
   </>;

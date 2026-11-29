@@ -1,6 +1,5 @@
-import {nativeCurrencyPrice} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import {InlineOpening} from '../../components/InlineOpening';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, FileCheck2, Package, ShieldCheck } from 'lucide-react';
 import type { OpenIdentity } from '../../receiz/native-identity';
 import type { HeldDeposit } from '../../receiz/deposit-source';
@@ -10,19 +9,17 @@ import {hasObservedAssetPublicationSignature,readAdmittedAssetSignatureHash} fro
 import { PublicAssetDetail } from '../market/PublicAssetDetail';
 import { PublicObjectRow } from '../market/PublicObjectRow';
 import { AssetsRowArtwork } from './AssetsRowArtwork';
-import { CurrencyMark } from '../../components/CurrencyMark';
 import {OriginalSigning} from './OriginalSigning';
 import {ProofMedia} from '../media/ProofMedia';
 import { Sheet } from '../../components/Sheet';
 import {Investments} from './Investments';
+import {CurrencyAssets} from './CurrencyAssets';
 import type {MarketPortfolio} from '../../receiz/market-portfolio';
 import type {InvestmentHistory} from '../../receiz/market-projection/investment-history';
 import { LiveOwnership } from './LiveOwnership';
 import {useHeldOriginalPieces} from './useHeldOriginalPieces';
 import { useHeldAssetSources } from './useHeldAssetSources';
 import {formatUnits,formatMoney} from '../../core/money';
-import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
-import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
 import { CustodyDelivery } from '../deposit/CustodyDelivery';
 import {projectHeldCollectibles} from '../../receiz/collectibles';
 import {CollectiblesIcon} from '../collectibles/CollectiblesIcon';
@@ -40,19 +37,9 @@ function useOpenedAssetSignatureRetry(identity:OpenIdentity,active:boolean,diges
 }
 const IssueCurrencyNote=lazy(()=>import('../notes/CurrencyNotes').then(module=>({default:module.IssueCurrencyNote})));
 
-function CurrencyHoldingBalance({asset}: {asset:NonNullable<HeldDeposit['nativeAsset']>}) {
-  const heldPrice = asset.currency ? nativeCurrencyPrice(asset.currency) : undefined;
-  const price = useSyncExternalStore(subscribeCurrencyPriceHistory, () => {
-    const latest = heldCurrencyPriceHistory(asset.assetId,asset.symbol).at(-1);
-    return latest && BigInt(latest.kaiUPulse) > BigInt(asset.sourceKaiUPulse) ? latest.usdCents : heldPrice;
-  }, () => heldPrice);
-  const units = `${formatUnits(asset.quantityMicro)} ${asset.symbol}`;
-  return <span title={price ? `At ${formatMoney(price)} per ${asset.symbol}` : undefined}>
-    {units}{price && ` · ${formatMoney(shareCapitalizationUsdCents(price,asset.quantityMicro))}`}
-  </span>;
-}
+const ignoreAssetRefresh=()=>{};
 
-export function LiveAssets({ identity, active, revision, showcase = [], showcaseBusy = false, investments, investmentHistory=null,marketItems=[],historyItems=marketItems,pulse=0,onOpen,source }: { source?:ReturnType<typeof useHeldAssetSources>; identity: OpenIdentity; active: boolean; revision: number; showcase?: PublicMarketItem[]; showcaseBusy?: boolean; investments?:{data:MarketPortfolio|null;busy:boolean;error:boolean};investmentHistory?:InvestmentHistory|null;marketItems?:PublicMarketItem[];historyItems?:PublicMarketItem[];pulse?:number; onOpen: (action: UIAction) => void }) {
+export function LiveAssets({ identity, active, revision, showcase = [], showcaseBusy = false, investments, investmentHistory=null,marketItems=[],historyItems=marketItems,pulse=0,onOpen,onRefresh=ignoreAssetRefresh,accountUid=identity.walletReceivingAddress?.()??null,source }: { source?:ReturnType<typeof useHeldAssetSources>; identity: OpenIdentity; active: boolean; revision: number; showcase?: PublicMarketItem[]; showcaseBusy?: boolean; investments?:{data:MarketPortfolio|null;busy:boolean;error:boolean};investmentHistory?:InvestmentHistory|null;marketItems?:PublicMarketItem[];historyItems?:PublicMarketItem[];pulse?:number; accountUid?:string|null; onRefresh?:()=>void; onOpen: (action: UIAction) => void }) {
   const [selectedId,setSelectedId]=useState<string|null>(null),[shown, setShown] = useState(50);
   const [collectionOpen,setCollectionOpen]=useState(false);
   const heldPieces=useHeldOriginalPieces(identity,active);
@@ -63,26 +50,15 @@ export function LiveAssets({ identity, active, revision, showcase = [], showcase
   useEffect(() => { if (!active || !sentinel.current || shown >= showcase.length || typeof IntersectionObserver === 'undefined') return; const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) setShown(count => Math.min(showcase.length, count + 50)); }, { rootMargin: '600px 0px' }); observer.observe(sentinel.current); return () => observer.disconnect(); }, [active, shown, showcase.length]);
   const heldSource = useHeldAssetSources(identity, active&&!source, revision);
   const { sources, error, busy } = source??heldSource;
-  const {pending,proofs,currencies,heldByDigest}=useMemo(()=>({
+  const {pending,proofs,heldByDigest}=useMemo(()=>({
     pending:sources.filter(source=>source.kind==='intake'),
     proofs:sources.filter(source=>source.kind==='proof'&&!source.nativeAsset?.currency),
-    currencies:sources.filter(source=>source.kind==='proof'&&source.nativeAsset?.currency),
     heldByDigest:new Map(sources.map(source=>[source.digest,source])),
   }),[sources]);
   const {showcaseByDigest,objectCount}=useMemo(()=>({
     showcaseByDigest:new Map(showcase.map(item=>[item.originalDigest,item])),
     objectCount:sources.length+showcase.reduce((count,item)=>count+Number(!item.originalDigest||!heldByDigest.has(item.originalDigest)),0),
   }),[showcase,heldByDigest,sources.length]);
-  const currencyListings = useMemo(() => {
-    const byAssetId = new Map<string, PublicMarketItem>();
-    for (const item of marketItems) {
-      if (item.nativeAsset?.currency) byAssetId.set(item.nativeAsset.id, item);
-    }
-    for (const item of showcase) {
-      if (item.nativeAsset?.currency && !byAssetId.has(item.nativeAsset.id)) byAssetId.set(item.nativeAsset.id, item);
-    }
-    return byAssetId;
-  }, [marketItems, showcase]);
   let selectedDigest=selected?.originalDigest??null;
   if(selectedDigest&&selected?.hasPbiSignature){
     // A locally verified signature can already appear in this catalog while
@@ -92,22 +68,10 @@ export function LiveAssets({ identity, active, revision, showcase = [], showcase
     if(!accountUid||!heldSignature||heldSignature!==selected.pbiReceiptHash||hasObservedAssetPublicationSignature(identityDigest,accountUid,selectedDigest,heldSignature))selectedDigest=null;
   }
   useOpenedAssetSignatureRetry(identity,active,selectedDigest,selectedDigest?heldByDigest.get(selectedDigest):undefined,selectedDigest?selected?.originalUrl:null);
-  return <section><h1>Your assets</h1><p className="page-subtitle">Hold it. Move ownership. Unlock value.</p><Investments identity={identity} portfolio={investments?.data??null} busy={investments?.busy} error={investments?.error} items={marketItems} historyItems={historyItems} history={investmentHistory} active={active} pulse={pulse} onTrade={(side,marketItemId)=>onOpen({kind:'market-trade',marketItemId,side})}/>{collection&&collection.cards.length>0&&<button className="collection-entry" onClick={()=>setCollectionOpen(true)}><CollectiblesIcon size={22}/><strong>Collectibles</strong><small>{collection.cards.length.toLocaleString()}</small><ChevronRight size={16}/></button>}<div className="assets-summary"><ShieldCheck size={23} /><div><span>Your objects</span><strong>{objectCount.toLocaleString()} {objectCount === 1 ? 'object' : 'objects'}</strong></div></div>{pending.length > 0 && <section><div className="section-heading"><h2>Deposits</h2></div><div className="rows-surface">{pending.map(source => <button className="asset-row" key={source.digest} onClick={() => onOpen({ kind: 'pending', depositId: source.digest })}><span className="asset-mark"><Package size={23} /></span><span className="row-copy"><strong>{source.title}</strong><span>{source.delivery ? 'Awaiting verified receipt' : 'Awaiting custody instructions'}</span></span><ChevronRight size={19} /></button>)}</div></section>}
-    {currencies.length > 0 && <section aria-labelledby="held-currencies-heading">
-      <div className="section-heading"><h2 id="held-currencies-heading">Currencies</h2></div>
-      <div className="rows-surface">{currencies.map((source, index) => {
-        const asset = source.nativeAsset!;
-        const ownListing = showcaseByDigest.get(source.digest);
-        const item = ownListing?.nativeAsset?.id === asset.assetId ? ownListing : currencyListings.get(asset.assetId);
-        return <button className="asset-row" key={asset.assetId} onClick={() => onOpen({ kind: 'asset', assetId: asset.assetId })}>
-          {item?.nativeAsset?.currency?.symbol === asset.symbol
-            ? <AssetsRowArtwork item={item} initiallyNear={index < 8} />
-            : <CurrencyMark symbol={asset.symbol} />}
-          <span className="row-copy"><strong>{source.title}</strong><CurrencyHoldingBalance asset={asset}/></span>
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>;
-      })}</div>
-    </section>}
+  return <section><h1>Your assets</h1><p className="page-subtitle">Hold it. Move ownership. Unlock value.</p><Investments identity={identity} portfolio={investments?.data??null} busy={investments?.busy} error={investments?.error} items={marketItems} historyItems={historyItems} history={investmentHistory} active={active} pulse={pulse} onTrade={(side,marketItemId)=>onOpen({kind:'market-trade',marketItemId,side})}/>
+    <CurrencyAssets identity={identity} accountUid={accountUid} active={active} sources={sources} showcase={showcase}
+      marketItems={marketItems} onOpen={onOpen} onRefresh={onRefresh}/>
+    {collection&&collection.cards.length>0&&<button className="collection-entry" onClick={()=>setCollectionOpen(true)}><CollectiblesIcon size={22}/><strong>Collectibles</strong><small>{collection.cards.length.toLocaleString()}</small><ChevronRight size={16}/></button>}<div className="assets-summary"><ShieldCheck size={23} /><div><span>Your objects</span><strong>{objectCount.toLocaleString()} {objectCount === 1 ? 'object' : 'objects'}</strong></div></div>{pending.length > 0 && <section><div className="section-heading"><h2>Deposits</h2></div><div className="rows-surface">{pending.map(source => <button className="asset-row" key={source.digest} onClick={() => onOpen({ kind: 'pending', depositId: source.digest })}><span className="asset-mark"><Package size={23} /></span><span className="row-copy"><strong>{source.title}</strong><span>{source.delivery ? 'Awaiting verified receipt' : 'Awaiting custody instructions'}</span></span><ChevronRight size={19} /></button>)}</div></section>}
     {heldPieces.length>0&&<section aria-labelledby="held-original-pieces">
       <div className="section-heading"><h2 id="held-original-pieces">Original pieces</h2></div>
       <div className="rows-surface">{heldPieces.map(piece=><button key={piece.proofDigest} className="asset-row" onClick={()=>setSelectedPiece(piece)}>

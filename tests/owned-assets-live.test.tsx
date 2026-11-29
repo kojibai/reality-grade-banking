@@ -69,12 +69,61 @@ it('shows the issuer artwork, units and newest held value without another source
   await act(async()=>render([{...position,nativeAsset:{...asset,sourceKaiUPulse:'2000103',
    currency:{...asset.currency!,policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'150'}}}}]));
   expect(balance()?.textContent).toBe('12 FIELD · $18.00');
-  await act(async()=>balance()?.closest('button')?.click());
-  expect(onOpen).toHaveBeenCalledWith({kind:'asset',assetId});
   expect(listDeposits).not.toHaveBeenCalled();
   expect(network).not.toHaveBeenCalled();
+  await act(async()=>balance()?.closest('button')?.click());
+  expect(host.querySelector('dialog h1')?.textContent).toBe('Field credits');
+  expect(host.querySelector('dialog .holding-panel')?.textContent).toContain('12 FIELD · $18.00');
+  expect(onOpen).not.toHaveBeenCalled();
  } finally {
   await act(async()=>root.unmount());
   vi.unstubAllGlobals();
+ }
+});
+
+it('puts connected currency receipts and issuer controls below Investments without treating a receipt as transfer authority', async () => {
+ const assetId='7'.repeat(64), issuedId='8'.repeat(64), accountUid='fixture-account';
+ const base=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'spotlight',receizId:'spotlight',title:'Spotlight Credit',ownerUsername:'other'}]}}).items[0];
+ const listing={...base,nativeAsset:{id:assetId,issuanceSourceSha256:'a'.repeat(64),headSourceSha256:'b'.repeat(64),
+   publicCertificateSha256:'c'.repeat(64),currency:{symbol:'SPT',priceUsdCentsPerUnit:'3',supplyMicro:'1000000',
+     adaptiveSupply:true as const,issuerControls:true as const}}};
+ const issued={...listing,id:'issuer-credit',title:'Issued currency',admittedOwnerUserId:accountUid,
+   nativeAsset:{...listing.nativeAsset,id:issuedId,currency:{...listing.nativeAsset.currency,symbol:'ISS'}}};
+ const receipt={kaiUPulse:'2000400',review:{request:{kind:'buy-currency'}},assetAfter:{id:assetId,status:'active',ownerQuantityMicro:'1000000',
+   currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'3'}}}} as unknown as import('../src/receiz/native-asset-protocol').NativeAssetReceipt;
+ const listDeposits=vi.fn(async()=>[]);
+ const read=vi.fn(async()=>[receipt]);
+ const identity={binding:{keyId:'fixture-key'},listDeposits,connectedCurrencyReceipts:{known:()=>null,read}} as unknown as OpenIdentity;
+ const host=document.createElement('div'), root=createRoot(host), onOpen=vi.fn();
+ const network=vi.fn();
+ vi.stubGlobal('fetch',network);
+ document.body.append(host);
+ const source={sources:[],busy:false,error:''};
+ const render=(active:boolean)=>root.render(<LiveAssets identity={identity} accountUid={accountUid} active={active} revision={0}
+   source={source} showcase={[issued]} marketItems={[listing,issued]} onOpen={onOpen}/>);
+ const currencySection=()=>host.querySelector('#held-currencies-heading')?.closest('section');
+ const row=(title:string)=>Array.from(currencySection()?.querySelectorAll<HTMLButtonElement>('.asset-row')??[])
+   .find(button=>button.querySelector('strong')?.textContent===title);
+ try {
+   await act(async()=>render(false));
+   expect(read).not.toHaveBeenCalled();
+   await act(async()=>render(true));
+   expect(row('Spotlight Credit')?.textContent).toContain('1 SPT · $0.03 · Last confirmed');
+   expect(row('Issued currency')?.textContent).toContain('Issued by you');
+   expect(currencySection()?.previousElementSibling?.getAttribute('aria-label')).toBe('Investments');
+   expect(listDeposits).not.toHaveBeenCalled();
+   expect(network).not.toHaveBeenCalled();
+   await act(async()=>row('Spotlight Credit')?.click());
+   const summaries=()=>Array.from(host.querySelectorAll('dialog summary'),summary=>summary.textContent);
+   expect(summaries()).toContain('Book a placement');
+   expect(summaries()).toContain('Currency governance');
+   expect(host.querySelector('dialog .holding-panel')?.textContent).not.toContain('Send currency');
+   await act(async()=>Array.from(host.querySelectorAll<HTMLButtonElement>('dialog button')).find(button=>button.getAttribute('aria-label')==='Close')?.click());
+   await act(async()=>row('Issued currency')?.click());
+   expect(summaries()).toContain('Manage currency');
+ } finally {
+   await act(async()=>root.unmount());
+   host.remove();
+   vi.unstubAllGlobals();
  }
 });

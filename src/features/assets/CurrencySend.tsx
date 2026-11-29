@@ -20,7 +20,7 @@ import { CurrencyTransferAmount, type CurrencyTransferDetails } from './Currency
 import './currency-send.css';
 
 const IssueCurrencyNote = lazy(() => import('../notes/CurrencyNotes').then(module => ({default:module.IssueCurrencyNote})));
-type CurrencyHolding = HeldDeposit & { executionDigest: string; nativeAsset: NonNullable<HeldDeposit['nativeAsset']> };
+export type CurrencyHolding = HeldDeposit & { executionDigest: string; nativeAsset: NonNullable<HeldDeposit['nativeAsset']> };
 type Entry = 'units' | 'usd';
 
 function exactCurrencyQuantity(value: string, entry: Entry, unitPrice: string, increment: bigint) {
