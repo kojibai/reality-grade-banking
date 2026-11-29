@@ -233,7 +233,10 @@
     try { return root?.querySelector('#' + CSS.escape(decodeURIComponent(location.hash.slice(1)))); } catch { return null; }
   };
   const render = async (restoring = false) => {
-    const path = pathname(location.pathname), page = pageAt(path), learn = Boolean(page && !page.runtime);
+    const path = pathname(location.pathname);
+    // Proofs shares the Ledger runtime and can lack its own navigation entry.
+    const page = pageAt(path) || (restoring && path === '/ledger/proofs/' && runtimeRoots.has('ledger') ? pages['/ledger/'] : undefined);
+    const learn = Boolean(page && !page.runtime);
     let focusPublic = false, destination;
     if (!page && path !== '/') return;
     // A synthetic destination has no truthful first frame. Keep the existing
@@ -269,7 +272,11 @@
         focusPublic = changed || returning;
         if (changed) window.dispatchEvent(new Event('receiz-learn:page'));
       }
-      restoreHead(page.head); styles(false);
+      // Saved Ledger documents omit the receipt head from navigation. Their
+      // Ledger head already carries the ReceiptView stylesheet.
+      const ledgerReceiptHead = page.runtime === 'receipt' && !page.head && history.state?.bankReceipt && runtimeRoots.has('ledger')
+        ? pages['/ledger/']?.head : '';
+      restoreHead(page.head || ledgerReceiptHead || ''); styles(false);
     } else {
       hide(publicRoot);
       const opening = bankLoaded ? null : ensureBankRuntime();

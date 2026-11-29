@@ -51,3 +51,44 @@ it('routes an unvisited digest verifier through the existing loader before chang
   await Promise.resolve();await Promise.resolve();expect(load).toHaveBeenCalledExactlyOnceWith('/learn/discover.js');expect(event.defaultPrevented).toBe(true);expect(open).toHaveBeenCalledOnce();expect(open.mock.calls[0][0].pathname).toBe('/verify/'+('e'.repeat(64))+'/');expect(open.mock.calls[0][0].hash).toBe('#inspect');expect(location.pathname).toBe('/explore/');expect(document.title).toBe('Held Explore');expect(document.querySelector('#root input')).toBe(bankInput);expect(document.getElementById('public-verify-root')).toBeNull();}
  finally{registration.mockRestore();scroll.mockRestore();document.body.replaceChildren();}
 });
+
+it.each(['/ledger/','/ledger/proofs/'])('keeps receipt styles carried by %s through opening and history navigation', entry=>{
+ const ledgerHead='<style data-public-page-style="ledger">.transaction-receipt{border-radius:22px}</style>';
+ const receiptHead=head('Receipt','/receipt/')+'<style data-public-page-style="receipt">.transaction-receipt{border-radius:22px}</style>';
+ const source={...nav,pages:{...nav.pages,'/ledger/':{...nav.pages['/ledger/'],head:head('Ledger','/ledger/')+ledgerHead},'/receipt/':{...page('receipt','Receipt','/receipt/'),head:receiptHead}}};
+ const html='<script id="receiz-navigation" type="application/json">'+JSON.stringify(source)+'</script>';
+ const prepared=alignPreparedPublicNavigation(html,entry,'Held Ledger');
+ history.replaceState({},'',entry);
+ document.head.innerHTML=head('Ledger',entry)+ledgerHead;
+ document.body.innerHTML='<div data-public-runtime="ledger">Held Ledger</div><div data-public-runtime="receipt" hidden><article class="transaction-receipt">Held receipt</article></div>'+prepared;
+ document.body.dataset.bankSurface='ledger';
+ const scroll=vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+ const load=vi.fn(async()=>({}));
+ const handlers=new Map<string,EventListenerOrEventListenerObject>(),add=window.addEventListener.bind(window);
+ const registration=vi.spyOn(window,'addEventListener').mockImplementation((type,listener,options)=>{
+  if(type==='bankeiz:receipt'||type==='popstate')handlers.set(type,listener);else add(type,listener,options);
+ });
+ const emit=(event:Event)=>{
+  const listener=handlers.get(event.type)!;
+  if(typeof listener==='function')listener.call(window,event);else listener.handleEvent(event);
+ };
+ const handler='// All public guides'+readFileSync('public/learn/learn.js','utf8').split('// All public guides')[1];
+ try{
+  const marker=document.getElementById('receiz-navigation')!;
+  expect(JSON.parse(marker.textContent!).pages['/receipt/'].head).toBe('');
+  new Function('window','document','location','history','scrollTo','Event','URL','navigationImport',handler.replace(/\bimport\(/g,'navigationImport('))(window,document,location,history,scroll,Event,URL,load);
+  registration.mockRestore();
+  const stylesheet=document.querySelector('style[data-public-page-style]');
+  history.pushState({bankReceipt:true},'','/receipt/#record');
+  emit(new Event('bankeiz:receipt'));
+  expect(document.querySelector('style[data-public-page-style]')).toBe(stylesheet);
+  expect(document.querySelector('[data-public-runtime="receipt"][hidden]')).toBeNull();
+  for(const [path,state] of [[entry,{}],['/receipt/#record',{bankReceipt:true}]] as const){
+   history.replaceState(state,'',path);
+   emit(new PopStateEvent('popstate'));
+   expect(document.querySelector('style[data-public-page-style]')).toBe(stylesheet);
+   expect(document.body.dataset.bankSurface).toBe(path===entry?'ledger':'receipt');
+  }
+  expect(load).not.toHaveBeenCalled();
+ }finally{registration.mockRestore();scroll.mockRestore();document.head.replaceChildren();document.body.replaceChildren();}
+});
