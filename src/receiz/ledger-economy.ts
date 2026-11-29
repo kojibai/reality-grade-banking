@@ -1,4 +1,5 @@
-import {ledgerCurrencyListing} from './ledger-currency';
+import {currencyLedgerKey,ledgerCurrencyListing} from './ledger-currency';
+import {readPublicCurrencyActivity} from './currency-ledger-view';
 import {chartChange} from '../core/chart-history';
 import {ledgerShareCertificate,isCertificateMovement,certificateShareValue} from './ledger-share-certificate';
 import {ledgerPaymentReference} from './ledger-payment-records';
@@ -22,6 +23,9 @@ export function indexLedgerRelations(records:readonly PublicRecord[]):RelationIn
  const put=(key:string,record:PublicRecord)=>{const rows=index.get(key);if(rows)rows.push(record);else index.set(key,[record]);};
  for(const record of records){
   for(const key of references(record))put(`object:${key}`,record);
+  const listing=ledgerCurrencyListing(record),currency=readPublicCurrencyActivity(record.details?.currency);
+  if(listing)put(currencyLedgerKey(listing.asset.id,listing.currency.symbol),record);
+  else if(currency)put(currencyLedgerKey(currency.assetId,currency.symbol),record);
   if(record.evidence.transferId)put(`transfer:${record.evidence.transferId}`,record);
   const payment=ledgerPaymentReference(record);if(payment&&payment!==record.evidence.transferId)put(`transfer:${payment}`,record);
   if(record.evidence.entryHash)put(`entry:${record.evidence.entryHash}`,record);
@@ -37,10 +41,14 @@ export function ledgerRelatedRecords(record:PublicRecord,index:RelationIndex){
  if(record.evidence.transferId)add(`transfer:${record.evidence.transferId}`,'Same transfer reference');
  const payment=ledgerPaymentReference(record);if(payment&&payment!==record.evidence.transferId)add(`transfer:${payment}`,'Same transfer reference');
  for(const key of references(record))add(`object:${key}`,'Same object reference');
+ const listing=ledgerCurrencyListing(record),currency=readPublicCurrencyActivity(record.details?.currency);
+ if(listing)add(currencyLedgerKey(listing.asset.id,listing.currency.symbol),'Same currency');
+ else if(currency)add(currencyLedgerKey(currency.assetId,currency.symbol),'Same currency');
  return [...related.values()];
 }
 const valueRow=ledgerValueRow;
 export function ledgerCurrentAssetValue(record:PublicRecord,index:LedgerValueIndex|null,evaluationPulse?:number):LedgerValueDisplay|null {
+ if(readPublicCurrencyActivity(record.details?.currency)||ledgerCurrencyListing(record))return null;
  if(isCertificateMovement(record.kind)){
   const facts=ledgerShareCertificate(record);if(!facts)return null;
   const unit=ledgerCurrentAssetValue({...record,kind:'market-asset',source:'proofs',sourceId:record.valueOperands?.proofValuation?.marketItemId??facts.marketItemId??record.sourceId},index,evaluationPulse);
@@ -84,7 +92,7 @@ function calculateLedgerValuationContext(record:PublicRecord,index:LedgerValueIn
  return {...common,...(ledgerShareCertificate(record)?{shareQuantityMicro:ledgerShareCertificate(record)!.shareQuantityMicro,shareValueFormula:'floor(unit USD cents × moved shares in micro-units / 1,000,000)'}:{}),evaluationPulse:value.basis==='intrinsic-model'&&value.pulse?value.pulse:String(index.evaluationPulse??index.source.serverPulse),seed:Object.fromEntries(Object.entries(seed).filter(([,v])=>v!==null&&v!==undefined)) as LedgerFields,intrinsicFunction:'@receiz/sdk/valuation.computeIntrinsicUnsigned',quoteFunction:'canonical-market-issuance.quotePhiForUsd',quote:{referenceUsd:100,currentStreakDays:0,lifetimeUsdSoFar:0,plannedHoldBeats:0},policy:JSON.parse(JSON.stringify(DEFAULT_ISSUANCE_POLICY)) as LedgerFields,rounding:'Math.round(valuePhi × usdPerPhi × 100)'};
 }
 export function ledgerValuationContext(record:PublicRecord,index:LedgerValueIndex|null,value?:LedgerValueDisplay):LedgerFields|null{
- if(ledgerCurrencyListing(record))return null;
+ if(readPublicCurrencyActivity(record.details?.currency)||ledgerCurrencyListing(record))return null;
  const transfer=/transfer|send|payment_sent|payment_received/i.test(record.kind);
  if(transfer&&index?.valuationTraces.has(record))return index.valuationTraces.get(record)??null;
  const resolved=value??ledgerValueForRecord(record,index),recorded=transfer||(record.source!=='proofs'&&record.kind!=='market-asset');

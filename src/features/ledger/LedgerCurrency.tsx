@@ -2,19 +2,26 @@ import { useSyncExternalStore } from 'react';
 import { CurrencyMark } from '../../components/CurrencyMark';
 import { formatMoney, formatUnits } from '../../core/money';
 import { retainedDiscoveredPublicCatalog, subscribeAssetPublicationAdmissions } from '../../receiz/asset-publication-adoption';
+import {ledgerRelatedCurrencyArtwork} from '../../receiz/ledger-currency';
+import type {PublicRecord} from '../../receiz/public-network';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {usePublicObjectArtwork} from '../media/usePublicObjectArtwork';
 import type { PublicCurrencyActivity } from '../../receiz/currency-ledger-view';
 import { CurrencyPriceHistory } from '../market/CurrencyPriceHistory';
 
-export function LedgerCurrencyArtwork({ currency, item }: {currency: PublicCurrencyActivity; item?:PublicMarketItem}) {
+export function LedgerCurrencyArtwork({currency,item,relations}:{
+  currency:PublicCurrencyActivity;item?:PublicMarketItem;relations?:ReadonlyMap<string,readonly PublicRecord[]>;
+}){
+  const held=item??ledgerRelatedCurrencyArtwork(currency,relations);
   const catalog = useSyncExternalStore(subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,()=>null);
-  const listing = item ?? catalog?.items.find(entry=>entry.nativeAsset?.id===currency.assetId && entry.nativeAsset.currency?.symbol===currency.symbol);
+  const listing = held ?? catalog?.items.find(entry=>entry.nativeAsset?.id===currency.assetId && entry.nativeAsset.currency?.symbol===currency.symbol);
   const artwork=usePublicObjectArtwork(listing?.artworkUrl,listing);
   return <CurrencyMark symbol={currency.symbol} artwork={artwork} eager={false}/>;
 }
 
-export function LedgerCurrencyAmount({currency,className}:{currency:PublicCurrencyActivity;className:string}){
+export function LedgerCurrencyAmount({currency,className,kind}:{currency:PublicCurrencyActivity;className:string;kind:string}){
+  if(kind==='asset.send-ownership'&&currency.quantityMicro)
+    return <strong className={className}>{formatUnits(currency.quantityMicro)} {currency.symbol}</strong>;
   const title=currency.tradeUsdCents===undefined?`Purchase price per ${currency.symbol} at this event`:undefined;
   return <strong className={className} title={title}>{formatMoney(currency.tradeUsdCents??currency.priceUsdCentsPerUnit)}</strong>;
 }

@@ -6,6 +6,9 @@ import {ShareInventory} from '../features/market/ShareInventory';
 import {profileUsernameLabel} from '../receiz/account-name';
 import {AssetProofBack} from '../features/media/AssetProofBack';
 import {assetPagePath, retainPublicAsset} from '../receiz/public-asset-page';
+import {currencyLedgerKey} from '../receiz/ledger-currency';
+import {readPublicCurrencyActivity} from '../receiz/currency-ledger-view';
+import {LedgerCurrencyAmount} from '../features/ledger/LedgerCurrency';
 import {indexLedgerRelations} from '../receiz/ledger-economy';
 import {ledgerRecordTitle} from '../receiz/ledger-payment-records';
 import {formatPublicPrice,type PublicMarketItem} from '../receiz/public-market';
@@ -25,6 +28,10 @@ function assetHistory(item:PublicMarketItem, records:readonly PublicRecord[]) {
   const ids = new Set([item.id, item.assetId, ...(item.nativeAsset?[item.nativeAsset.id]:[]), ...(item.sealedCopies ?? []).map(copy => copy.collectibleId)]);
   for (const id of ids) {
     for (const row of index.get('object:'+id) ?? []) linked.set(row.id, row);
+  }
+  const asset=item.nativeAsset,currency=asset?.currency;
+  if(currency)for(const row of index.get(currencyLedgerKey(asset.id,currency.symbol))??[]){
+    if(row.source!=='proofs')linked.set(row.id,row);
   }
   return [...linked.values()].sort((a,b) => (Date.parse(b.time ?? '') || 0) - (Date.parse(a.time ?? '') || 0));
 }
@@ -63,10 +70,10 @@ export function AssetInspection({item,records}:{item:PublicMarketItem;records:re
     <AssetProofBack item={item}/>
     <h4>Linked ledger records ({linked.length.toLocaleString('en-US')})</h4>
     {!linked.length && <p>No public ledger records in this view reference this asset.</p>}
-    {linked.slice(0,limit).map(row=><a className="obs-row" key={row.id} href={ledgerLink(row)}>
+    {linked.slice(0,limit).map(row=>{const activity=readPublicCurrencyActivity(row.details?.currency);return <a className="obs-row" key={row.id} href={ledgerLink(row)}>
       <time>{row.time ? date.format(Date.parse(row.time))+' UTC' : 'Undated'}</time>
-      <strong>{ledgerRecordTitle(row)}</strong><span>{row.amountUsdCents == null ? row.source : formatMoney(row.amountUsdCents)}</span><ChevronRight size={15}/>
-    </a>)}
+      <strong>{ledgerRecordTitle(row)}</strong><span>{activity?<LedgerCurrencyAmount currency={activity} kind={row.kind} className=""/>:row.amountUsdCents == null ? row.source : formatMoney(row.amountUsdCents)}</span><ChevronRight size={15}/>
+    </a>;})}
     {linked.length > limit && <button type="button" className="obs-more" onClick={()=>setLimit(n=>n+24)}>More records</button>}
   </section>;
 }

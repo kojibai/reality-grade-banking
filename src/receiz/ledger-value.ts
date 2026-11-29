@@ -1,4 +1,5 @@
 import {ledgerCurrencyListing} from './ledger-currency';
+import {readPublicCurrencyActivity} from './currency-ledger-view';
 import {readLedgerShareCertificate,ledgerShareCertificate,certificateShareValue,isCertificateMovement} from './ledger-share-certificate';
 import {publicSigilValuationMetadata} from './market-projection/source';
 import { computeIntrinsicUnsigned } from '@receiz/sdk/valuation';
@@ -184,6 +185,9 @@ function calculateLedgerValue(record: PublicRecord, index: LedgerValueIndex | nu
   const operands = readLedgerValueOperands(record.valueOperands), transfer = /transfer|send|payment_sent|payment_received/i.test(record.kind);
   const card = /(?:card|proof|original)[._-]transfer/i.test(record.kind);
   const eventPulse = record.pulse ?? (record.kaiUpulse ? String(BigInt(record.kaiUpulse) / 1_000_000n) : null);
+  const currency=readPublicCurrencyActivity(record.details?.currency);
+  if(currency?.tradeUsdCents!==undefined)return {amountUsdCents:currency.tradeUsdCents,basis:'payment',pulse:eventPulse,considerationUsdCents:null};
+  if(currency&&record.amountUsdCents===null)return {amountUsdCents:currency.priceUsdCentsPerUnit,basis:'source-value',pulse:null,considerationUsdCents:null};
   if(isCertificateMovement(record.kind)){
    const certificate=ledgerShareCertificate(record),seed=certificate?ledgerProofValueSeed(record,index):null;
    const cents=seed&&eventPulse&&(!record.kaiUpulse||BigInt(record.kaiUpulse)/1000000n===BigInt(eventPulse))?valueAtPulse(seed,Number(eventPulse)):null;
