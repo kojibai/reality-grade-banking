@@ -48,11 +48,16 @@ export function observeCatalog(catalog:PublicMarketCatalog,audience?:Observatory
       const prior=heldPrices?.get(item.id);
       const matches=samePricedOriginal(item,prior);
       const carriedInventory=matches?compatibleShareInventory(item,prior?.shareInventory):undefined;
-      const currentInventory=compatibleShareInventory(item,item.shareInventory);
-      const shareInventory=carriedInventory===currentInventory?currentInventory:mergeShareInventory(carriedInventory,currentInventory??null);
-      const priceUsd=item.priceUsd??(matches?prior?.priceUsd??null:null);
       const index=catalogIndexes.get(item.id);
       const quoteIndex=index!==undefined&&samePricedOriginal(item,catalog.items[index])?index:undefined;
+      const quote=quoteIndex===undefined?undefined:catalog.items[quoteIndex];
+      // A retained profile can carry complete membership before the matching
+      // Market quote arrives. Reuse the already selected quote for that Original.
+      const profileInventory=compatibleShareInventory(item,item.shareInventory);
+      const retainedInventory=carriedInventory===profileInventory?profileInventory:mergeShareInventory(carriedInventory,profileInventory??null);
+      const quotedInventory=quote?.shareInventory===item.shareInventory?profileInventory:compatibleShareInventory(item,quote?.shareInventory);
+      const shareInventory=retainedInventory===quotedInventory?quotedInventory:mergeShareInventory(retainedInventory,quotedInventory??null);
+      const priceUsd=quote?.priceUsd??item.priceUsd??(matches?prior?.priceUsd??null:null);
       return {...item,priceUsd,shareInventory,quoteIndex};
     });
     const {items,listed}=publicCapitalizationAssets({...catalog,items:priced},{requirePrice:false});

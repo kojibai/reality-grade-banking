@@ -9,7 +9,7 @@ import type {PublicRecord} from '../src/receiz/public-network';
 import {walletActivity} from '../src/observatory/wallet';
 import {parsePublicMarket} from '../src/receiz/public-market';
 import {parsePublicNetworkPage} from '../src/receiz/public-network';
-import {selectHeldPublicProfile} from '../src/receiz/public-profile';
+import {forgetPublicProfile,retainPublicProfile,selectHeldPublicProfile} from '../src/receiz/public-profile';
 import * as profileArtwork from '../src/receiz/profile-artwork';
 import archive from '../src/observatory/audience-observations.json';
 describe('Observatory directory, audience and wallet coverage',()=>{
@@ -76,6 +76,20 @@ describe('Observatory directory, audience and wallet coverage',()=>{
     expect(observeCatalog(pricedCatalog([priced('existing',priceUsd),priced('added',3)]),undefined,held).profiles[0].capitalization).toBe('1500');
     expect(observeCatalog(catalog([added]),undefined,held).profiles[0].capitalization).toBeNull();
     expect(observeCatalog(catalog([row('existing','d'.repeat(64))]),undefined,held).profiles[0].capitalization).toBeNull();
+
+    // An independently retained public profile has complete membership and
+    // may predate the exact inventory from the live Market observation.
+    const profile={...selectHeldPublicProfile(ownerUsername,thin,{artwork:false})!};
+    retainPublicProfile(profile);
+    try{
+      const live=pricedCatalog([priced('existing',priceUsd),priced('added',3)]);
+      expect(selectHeldPublicProfile(ownerUsername,live,{artwork:false})?.items).toBe(profile.items);
+      expect(observeCatalog(live,undefined,held).profiles[0]).toMatchObject({capitalization:'1500',stats:{originals:2}});
+      expect(renderRankings(live,held,23)).toContain('<td>$46.00</td>');
+      const incompatible={...live,items:live.items.map(item=>item.id==='added'?{...item,originalDigest:'f'.repeat(64)}:item)};
+      expect(observeCatalog(incompatible,undefined,held).profiles[0]).toMatchObject({capitalization:'1200',capitalizationPartial:true});
+      expect(selectHeldPublicProfile(ownerUsername,live,{artwork:false})?.items.find(item=>item.id==='added')?.shareInventory).toBeUndefined();
+    }finally{forgetPublicProfile(ownerUsername);}
   });
   it('covers the full span of dated observations and excludes undated entries',()=>{
     const series=growthSeries(['2025-02-01',null,'2025-02-01','2026-11-12']);
