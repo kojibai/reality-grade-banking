@@ -38,3 +38,14 @@ export function assetPageSeed(id:string):PublicMarketItem|null{
  const previous=retainedPublicAsset(id);if(previous)return previous;
  try{const value=JSON.parse(document.getElementById('public-asset-seed')?.textContent??'null');if(value?.id!==id||value.authority!=='projection-only'||value.canTrade!==false||typeof value.assetId!=='string'||typeof value.title!=='string'||!Array.isArray(value.chart))return null;retainPublicAsset(value);return value;}catch{return null;}
 }
+
+export const spotlightGovernance = Object.freeze({
+  assetId: 'c43488ba7629fd6c2343598325dcb0ccd9c0e0919ced9d4c554c8c1e3db43649',
+  charter: '6be22d1ac5253f8137725d0e003c5c469df27be7e36dd65bdb07b8b805d03897',
+  listing: 'profile:bjklock:imported-801fc61c88d88ff936f96a94d543a2b2d91eba11b780331a6532342e1b56331e',
+});
+
+export function currencyGovernancePath(assetId:string){
+  return assetId===spotlightGovernance.assetId ? '/vote/charters/'+spotlightGovernance.charter+'/'
+    : '/vote/?currency='+encodeURIComponent(assetId);
+}

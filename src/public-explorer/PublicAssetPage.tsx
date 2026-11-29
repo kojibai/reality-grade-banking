@@ -10,8 +10,7 @@ import './asset-page.css';
 // reader remains lazy. A cached reader must not depend on disabled Bank CSS.
 import '../features/ledger/ledger-inspector.css';
 import '../styles/source-links.css';
-import {currencyGovernancePath} from '../receiz/governance-links';
-import {retainPublicAsset} from '../receiz/public-asset-page';
+import {currencyGovernancePath,retainPublicAsset} from '../receiz/public-asset-page';
 import {beginPublicAssetTrade,beginPublicCurrencyGovernance} from '../receiz/public-asset-trade';
 import {PublicAssetTradeHost} from './PublicAssetTradeHost';
 import {assetReturnDestination} from '../core/asset-return';

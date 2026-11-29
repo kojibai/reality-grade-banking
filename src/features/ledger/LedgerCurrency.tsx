@@ -16,7 +16,7 @@ export function LedgerCurrencyArtwork({currency,item,relations}:{
   const catalog = useSyncExternalStore(subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,()=>null);
   const listing = held ?? catalog?.items.find(entry=>entry.nativeAsset?.id===currency.assetId && entry.nativeAsset.currency?.symbol===currency.symbol);
   const artwork=usePublicObjectArtwork(listing?.artworkUrl,listing);
-  return <CurrencyMark symbol={currency.symbol} artwork={artwork} eager={false}/>;
+  return <CurrencyMark symbol={currency.symbol} artwork={artwork} size={40} eager={false}/>;
 }
 
 export function LedgerCurrencyAmount({currency,className,kind}:{currency:PublicCurrencyActivity;className:string;kind:string}){
