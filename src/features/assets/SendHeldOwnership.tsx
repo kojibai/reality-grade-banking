@@ -15,7 +15,8 @@ import { RecipientInput } from '../account/RecipientInput';
 import { NativeOperation } from '../account/NativeOperation';
 import {useHeldOriginalPieces} from './useHeldOriginalPieces';
 import { useHeldAssetSources, type HeldAssetView } from './useHeldAssetSources';
-import { CurrencySend } from './CurrencySend';
+import { useHeldCurrencyReceipts } from './useHeldCurrencyReceipts';
+import { CurrencySend, type CurrencySendSource } from './CurrencySend';
 import './ownership-send.css';
 
 type SendableHolding = HeldDeposit & {
@@ -72,7 +73,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     ? openPortfolio.portfolio : identity.knownMarketPortfolio?.();
   const [marketShare, setMarketShare] = useState<MarketPosition | null>(null);
   const [recoverShare, setRecoverShare] = useState(false), [pendingShare, setPendingShare] = useState(false);
-  const [currencySelection, setCurrencySelection] = useState<SendableHolding | null>(null);
+  const [currencySelection, setCurrencySelection] = useState<CurrencySendSource | null>(null);
   useEffect(() => {
     if (!identity.pendingOwnershipShare) return;
     let current = true;
@@ -85,15 +86,41 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   const [category, setCategory] = useState<Category | null>(null);
   const [pinned, setPinned] = useState<{source?:HeldDeposit; showcase?:PublicMarketItem; piece?:(typeof heldPieces)[number]} | null>(null);
   const positions = useMemo(() => sources.filter(isSendableHolding), [sources]);
-  const selected = selectedId ? positions.find(source => source.nativeAsset.assetId === selectedId || source.digest === selectedId) : undefined;
+  const receipts = useHeldCurrencyReceipts(identity, category === 'currencies' || Boolean(initialDigest));
+  const currencies = useMemo(() => {
+    const entries = new Map<string, {id:string; symbol:string; quantity:string; source:CurrencySendSource}>();
+    const held = new Map(sources.filter(source => source.nativeAsset?.currency).map(source => [source.nativeAsset!.assetId,source]));
+    for (const source of held.values()) {
+      if (!isSendableHolding(source)) continue;
+      const {assetId,symbol,quantityMicro} = source.nativeAsset;
+      entries.set(assetId,{id:assetId,symbol,quantity:quantityMicro,source});
+    }
+    for (const receipt of receipts) {
+      const asset = receipt.assetAfter, prior = held.get(asset.id);
+      if (!asset.currency || prior && BigInt(prior.nativeAsset!.sourceKaiUPulse) >= BigInt(receipt.kaiUPulse)) continue;
+      entries.delete(asset.id);
+      if (asset.status !== 'active' || asset.ownerQuantityMicro === '0') continue;
+      const matches = (item:PublicMarketItem) => item.nativeAsset?.id === asset.id && Boolean(item.nativeAsset.currency);
+      const listing = marketItems.find(matches) ?? showcase.find(matches);
+      const definition = receipt.review.request.kind === 'issue-currency' ? receipt.review.request.definition : undefined;
+      const symbol = listing?.nativeAsset?.currency?.symbol ?? prior?.nativeAsset?.symbol ?? definition?.symbol;
+      if (!symbol) continue;
+      entries.set(asset.id,{id:asset.id,symbol,quantity:asset.ownerQuantityMicro,
+        source:{receipt,symbol,title:listing?.title ?? prior?.title ?? definition?.name ?? symbol}});
+    }
+    return entries;
+  },[marketItems,receipts,showcase,sources]);
+  const selected = selectedId ? positions.find(source => !source.nativeAsset.currency
+    && (source.nativeAsset.assetId === selectedId || source.digest === selectedId)) : undefined;
   const selectedOriginal = pinned?.source ?? (selectedId ? originals.find(source => source.digest === selectedId) : undefined);
   const selectedShowcase = pinned?.showcase ?? (selectedId ? showcaseOriginals.find(item => item.originalDigest?.toLowerCase() === selectedId) : undefined);
   const selectedPiece = pinned ? pinned.piece : selectedId
     ? heldPieces.find(source => source.proofDigest === selectedId || source.originalSha256 === selectedId) : undefined;
-  const selectedCurrency = selected?.nativeAsset.currency ? selected : null;
+  const selectedCurrencyRow = selectedId ? currencies.get(selectedId) ?? [...currencies.values()].find(row =>
+    'nativeAsset' in row.source && row.source.digest === selectedId) : undefined;
+  const selectedCurrency = selectedCurrencyRow?.source ?? null;
   useEffect(() => {
-    if (selectedCurrency) setCurrencySelection(current =>
-      current?.nativeAsset.assetId === selectedCurrency.nativeAsset.assetId ? current : selectedCurrency);
+    if (selectedCurrency) setCurrencySelection(selectedCurrency);
   }, [selectedCurrency]);
 
   function currencyListing(assetId: string, symbol: string) {
@@ -117,9 +144,12 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   </>;
 
   const currency = selectedCurrency ?? currencySelection;
-  if (currency) return <CurrencySend key={currency.nativeAsset.assetId} identity={identity} holding={selectedCurrency}
-    selected={currency} listing={currencyListing(currency.nativeAsset.assetId, currency.nativeAsset.symbol)}
-    onBack={() => {setSelectedId('');setCurrencySelection(null);setCategory('currencies');}} onRefresh={onRefresh}/>;
+  if (currency) {
+    const id = 'receipt' in currency ? currency.receipt.assetAfter.id : currency.nativeAsset.assetId;
+    const symbol = 'receipt' in currency ? currency.symbol : currency.nativeAsset.symbol;
+    return <CurrencySend key={id} identity={identity} holding={selectedCurrency} selected={currency} listing={currencyListing(id,symbol)}
+      onBack={() => {setSelectedId('');setCurrencySelection(null);setCategory('currencies');}} onRefresh={onRefresh}/>;
+  }
 
   if (selected) {
     const { nativeAsset, executionDigest, title } = selected;
@@ -161,13 +191,14 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   const availableByCategory = {
     shares: marketPositions.length > 0 || positions.some(source => !source.nativeAsset.currency),
     originals: Boolean(originals.length || heldPieces.length || showcaseOriginals.length),
-    currencies: positions.some(source => source.nativeAsset.currency),
+    currencies: currencies.size > 0,
   };
   const offered = (Object.keys(categories) as Category[]).filter(value => showAllCategories || availableByCategory[value]);
   const visibleCategory = category && offered.includes(category) ? category : offered[0];
-  const matching = visibleCategory === 'originals' ? [] : positions.filter(source =>
-    Boolean(source.nativeAsset.currency) === (visibleCategory === 'currencies')
+  const matching = visibleCategory !== 'shares' ? [] : positions.filter(source => !source.nativeAsset.currency
     && (!query || [source.title, source.nativeAsset.symbol, source.nativeAsset.assetId].some(value => value.toLowerCase().includes(query))));
+  const matchingCurrencies = visibleCategory !== 'currencies' ? [] : [...currencies.values()].filter(({id,symbol,source}) =>
+    !query || [id,symbol,source.title].some(value => value.toLowerCase().includes(query)));
   const matchingMarket = visibleCategory !== 'shares' ? [] : query
     ? marketPositions.filter(position => [position.title, position.marketItemId].some(value => value.toLowerCase().includes(query))) : marketPositions;
   const matchingOriginals = visibleCategory !== 'originals' ? [] : [
@@ -175,7 +206,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     ...showcaseOriginals.map(item => ({id: item.originalDigest!.toLowerCase(), title: item.title, showcase: item})),
     ...heldPieces.map(piece => ({id: piece.proofDigest, title: piece.filename, piece})),
   ].filter(original => !query || original.title.toLowerCase().includes(query) || original.id.toLowerCase().includes(query));
-  const matchCount = matching.length + matchingMarket.length + matchingOriginals.length;
+  const matchCount = matching.length + matchingCurrencies.length + matchingMarket.length + matchingOriginals.length;
   const available = visibleCategory && availableByCategory[visibleCategory];
 
   return <section>
@@ -191,19 +222,27 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
       <label className="search-field ownership-send-search"><Search size={17} aria-hidden="true" /><input
         type="search" aria-label="Search holdings" placeholder="Search holdings" value={search}
         onChange={event => { setSearch(event.target.value); setLimit(pageSize); }} /></label>
-      <div className="rows-surface">{matching.slice(0, limit).map((source,index) => {
-        const { assetId, quantityMicro, symbol, currency } = source.nativeAsset;
-        const listing = currency ? currencyListing(assetId, symbol) : undefined;
+      <div className="rows-surface">{matchingCurrencies.slice(0,limit).map(({id,symbol,quantity,source},index) => {
+        const listing = currencyListing(id,symbol);
+        return <button key={id} type="button" className="asset-row" onClick={() => {
+          setSelectedId(id);
+          setCurrencySelection(source);
+        }}>
+          {listing ? <AssetsRowArtwork item={listing} initiallyNear={index < 8}/> : <CurrencyMark symbol={symbol}/>}
+          <span className="row-copy"><strong>{source.title}</strong>
+            <span>{formatUnits(quantity)} {symbol}{'receipt' in source ? ' · Last confirmed' : ' available'}</span>
+          </span>
+          <ChevronRight size={17} aria-hidden="true"/>
+        </button>;
+      })}{matching.slice(0, limit).map(source => {
+        const { assetId, quantityMicro, symbol } = source.nativeAsset;
         return <button key={assetId} type="button" className="asset-row" onClick={() => {
           setSelectedId(assetId);
-          if (currency) setCurrencySelection(source);
           setRecipient('');
           setRecipientUid('');
           setQuantity(BigInt(quantityMicro) < 1_000_000n ? formatUnits(quantityMicro) : '1');
         }}>
-          {listing ? <AssetsRowArtwork item={listing} initiallyNear={index < 8}/>
-            : currency ? <CurrencyMark symbol={symbol}/>
-            : <span className="asset-mark"><Layers size={20} aria-hidden="true"/></span>}
+          <span className="asset-mark"><Layers size={20} aria-hidden="true"/></span>
           <span className="row-copy"><strong>{source.title}</strong><span>{formatUnits(quantityMicro)} {symbol} available</span></span>
           <ChevronRight size={17} aria-hidden="true" />
         </button>;

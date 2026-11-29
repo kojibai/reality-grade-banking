@@ -8,6 +8,7 @@ import { nativeCurrencyPrice, nativeCurrencyQuantityIncrement } from '../../../n
 import { bankOperationDollars } from '../../receiz/bank-operations';
 import { heldCurrencyPriceHistory, subscribeCurrencyPriceHistory } from '../../receiz/currency-ledger-view';
 import { currencyPresets } from '../../receiz/currency-presets';
+import type { NativeAssetReceipt } from '../../receiz/native-asset-protocol';
 import type { HeldDeposit } from '../../receiz/deposit-source';
 import type { OpenIdentity } from '../../receiz/native-identity';
 import type { PublicMarketItem } from '../../receiz/public-market';
@@ -21,6 +22,8 @@ import './currency-send.css';
 
 const IssueCurrencyNote = lazy(() => import('../notes/CurrencyNotes').then(module => ({default:module.IssueCurrencyNote})));
 export type CurrencyHolding = HeldDeposit & { executionDigest: string; nativeAsset: NonNullable<HeldDeposit['nativeAsset']> };
+export type CurrencyReceiptHolding = {receipt: NativeAssetReceipt; title: string; symbol: string};
+export type CurrencySendSource = CurrencyHolding | CurrencyReceiptHolding;
 type Entry = 'units' | 'usd';
 
 function exactCurrencyQuantity(value: string, entry: Entry, unitPrice: string, increment: bigint) {
@@ -40,8 +43,8 @@ function editableDollars(cents: string) {
 
 export function CurrencySend({identity, holding, selected, listing, onBack, onRefresh, sheetNavigation = false}: {
   identity: OpenIdentity;
-  holding: CurrencyHolding | null;
-  selected: CurrencyHolding;
+  holding: CurrencySendSource | null;
+  selected: CurrencySendSource;
   listing?: PublicMarketItem;
   sheetNavigation?: boolean;
   onBack(): void;
@@ -55,14 +58,24 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
   const [receipt, setReceipt] = useState<CurrencyTransferDetails | null>(null);
   const [failedArtwork, setFailedArtwork] = useState<string | null>(null);
   const artwork = usePublicObjectArtwork(listing?.artworkUrl, listing);
-  const {nativeAsset: asset, title} = holding ?? selected;
+  const source = holding ?? selected;
+  const {title} = source;
+  const fromReceipt = 'receipt' in source;
+  const asset = fromReceipt ? source.receipt.assetAfter : source.nativeAsset;
+  const assetId = fromReceipt ? source.receipt.assetAfter.id : source.nativeAsset.assetId;
+  const head = fromReceipt ? source.receipt.assetAfter.sourceSha256 : source.executionDigest;
+  const kai = fromReceipt ? source.receipt.kaiUPulse : source.nativeAsset.sourceKaiUPulse;
+  const committed = fromReceipt ? '0' : source.nativeAsset.lockedQuantityMicro;
   const currency = asset.currency!;
-  const symbol = asset.symbol;
+  const symbol = fromReceipt ? source.symbol : source.nativeAsset.symbol;
+  const availableUnits = !holding ? '0' : 'receipt' in holding
+    ? holding.receipt.assetAfter.ownerQuantityMicro : holding.nativeAsset.quantityMicro;
+  const noteHolding = holding && 'nativeAsset' in holding && holding.nativeAsset.custody !== 'connected-wallet' ? holding : null;
   const preset = currencyPresets[currency.policy.preset ?? 'currency'].label;
   const heldPrice = nativeCurrencyPrice(currency);
   const price = useSyncExternalStore(subscribeCurrencyPriceHistory, () => {
-    const latest = heldCurrencyPriceHistory(asset.assetId, symbol).at(-1);
-    return latest && BigInt(latest.kaiUPulse) > BigInt(asset.sourceKaiUPulse) ? latest.usdCents : heldPrice;
+    const latest = heldCurrencyPriceHistory(assetId, symbol).at(-1);
+    return latest && BigInt(latest.kaiUPulse) > BigInt(kai) ? latest.usdCents : heldPrice;
   }, () => heldPrice);
   const increment = nativeCurrencyQuantityIncrement(currency.policy);
   const wholeUnits = increment === SCALE;
@@ -71,7 +84,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
   const estimate = quantityMicro && units !== 0n && price !== '0'
     ? shareCapitalizationUsdCents(price, quantityMicro) : undefined;
   const roundsDown = entry === 'usd' && estimate !== undefined && estimate !== bankOperationDollars(value);
-  const available = holding ? formatUnits(holding.nativeAsset.quantityMicro) : '0';
+  const available = formatUnits(availableUnits);
 
   function switchEntry(next: Entry) {
     if (next === entry) return;
@@ -101,10 +114,10 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
     <button type="button" className="secondary-button" onClick={onBack}>Send another</button>
   </section>;
 
-  if (holding && note) return <>
+  if (noteHolding && note) return <>
     <button type="button" className="back-link" onClick={() => showNote(false)}>Back to send</button>
     <Suspense fallback={<InlineOpening label="Opening currency note"/>}>
-      <IssueCurrencyNote identity={identity} asset={holding} onRefresh={onRefresh}/>
+      <IssueCurrencyNote identity={identity} asset={noteHolding} onRefresh={onRefresh}/>
     </Suspense>
   </>;
 
@@ -113,7 +126,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
     {identityBlock}
     <NativeOperation identity={identity} title="Currency transfer" confirmLabel="Send currency" onRefresh={onRefresh}
       ownership={{title,symbol}} currencyTransfer={{unitPriceUsdCents:price,onCommitted:setReceipt}}
-      inputKey={JSON.stringify([holding?.executionDigest, entry, value, recipient, recipientUid])}
+      inputKey={JSON.stringify([holding ? head : null, entry, value, recipient, recipientUid])}
       input={() => {
         if (!holding) throw Error('This currency is no longer available in your holdings.');
         if (entry === 'usd' && units === 0n) {
@@ -123,14 +136,14 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
         if (!quantityMicro || units === 0n) throw Error(entry === 'units'
           ? wholeUnits?'Enter a positive whole number of units.':'Enter units in increments of 0.001.'
           : 'Enter a valid amount in USD.');
-        if (BigInt(quantityMicro) > BigInt(holding.nativeAsset.quantityMicro)) throw Error('Enter a quantity within your available units.');
-        const source = holding.nativeAsset.custody === 'connected-wallet'
-          ? {assetId:holding.nativeAsset.assetId} : {assetDigest:holding.executionDigest};
-        return {kind:'send-ownership',...source,quantityMicro,recipient:recipientUid || recipient};
+        if (BigInt(quantityMicro) > BigInt(availableUnits)) throw Error('Enter a quantity within your available units.');
+        const coordinate = 'receipt' in holding || holding.nativeAsset.custody === 'connected-wallet'
+          ? {assetId} : {assetDigest:holding.executionDigest};
+        return {kind:'send-ownership',...coordinate,quantityMicro,recipient:recipientUid || recipient};
       }}>
       <div className="currency-send-amount">
         <div className="currency-send-amount-top">
-          <span>{available} {symbol} available</span>
+          <span>{available} {symbol}{fromReceipt ? ' · Last confirmed' : ' available'}</span>
           <div className="currency-send-denomination" role="group" aria-label="Enter amount in">
             <button type="button" aria-pressed={entry === 'units'} onClick={() => switchEntry('units')}>{symbol}</button>
             <button type="button" aria-pressed={entry === 'usd'} disabled={price === '0'} onClick={() => switchEntry('usd')}>USD</button>
@@ -141,19 +154,19 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
             value={value} onChange={setValue} suffix={entry === 'units' ? symbol : undefined}
             dollars={entry === 'usd'} inputMode={entry === 'units' && wholeUnits ? 'numeric' : 'decimal'}/>
           <button type="button" className="secondary-button" onClick={() => setValue(entry === 'units' ? available
-            : editableDollars(shareCapitalizationUsdCents(price, holding?.nativeAsset.quantityMicro ?? '0')))}>All</button>
+            : editableDollars(shareCapitalizationUsdCents(price, availableUnits)))}>All</button>
         </div>
         {entry === 'usd' && quantityMicro && <p className="currency-send-equivalent" role="status">
           {units === 0n ? `One ${symbol} is ${formatMoney(price)}` : `You send ${formatUnits(quantityMicro)} ${symbol}`}
         </p>}
         {estimate !== undefined && <p className="currency-send-estimate">Estimated market value {formatMoney(estimate)}</p>}
         {roundsDown && <p className="small-copy body-copy">Rounded down to {wholeUnits?'whole':'0.001'} {symbol} units.</p>}
-        {asset.lockedQuantityMicro !== '0' && <p className="small-copy body-copy">{formatUnits(asset.lockedQuantityMicro)} {symbol} committed to offers</p>}
+        {committed !== '0' && <p className="small-copy body-copy">{formatUnits(committed)} {symbol} committed to offers</p>}
       </div>
       <RecipientInput identity={identity} value={recipient} placeholder="Receiz ID or public username"
         onChange={next => {setRecipient(next);setRecipientUid('');}}
         onSelect={person => {setRecipient(person.username);setRecipientUid(person.userId);}}/>
-      {holding && holding.nativeAsset.custody !== 'connected-wallet' && identity.currencyNotes && <button type="button" className="text-button" onClick={() => showNote(true)}>Create currency note</button>}
+      {noteHolding && identity.currencyNotes && <button type="button" className="text-button" onClick={() => showNote(true)}>Create currency note</button>}
     </NativeOperation>
   </section>;
 }

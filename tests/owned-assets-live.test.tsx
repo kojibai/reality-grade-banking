@@ -81,7 +81,7 @@ it('shows the issuer artwork, units and newest held value without another source
  }
 });
 
-it('puts connected currency receipts and issuer controls below Investments without treating a receipt as transfer authority', async () => {
+it('puts connected currency receipts and issuer controls below Investments and opens Wallet review from the signed purchase', async () => {
  const assetId='7'.repeat(64), issuedId='8'.repeat(64), accountUid='fixture-account';
  const base=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'spotlight',receizId:'spotlight',title:'Spotlight Credit',ownerUsername:'other'}]}}).items[0];
  const listing={...base,nativeAsset:{id:assetId,issuanceSourceSha256:'a'.repeat(64),headSourceSha256:'b'.repeat(64),
@@ -130,16 +130,16 @@ it('puts connected currency receipts and issuer controls below Investments witho
    const dialog=host.querySelector('dialog');
    expect(button('Book Discover placement')).toBeDefined();
    expect(summaries()).toContain('Currency governance');
-   expect(button('Send currency')).toBeUndefined();
-   expect(currencyGovernance).not.toHaveBeenCalled();
-   await act(async()=>render(true,[position]));
    expect(button('Send currency')).toBeDefined();
+   expect(currencyGovernance).not.toHaveBeenCalled();
    await act(async()=>{button('Send currency')!.click();await vi.dynamicImportSettled();});
    expect(host.querySelector('dialog')).toBe(dialog);
    expect(host.querySelector('[aria-label="Whole units to send"]')).not.toBeNull();
    expect(host.querySelector('input[role="combobox"]')).not.toBeNull();
+   expect(host.querySelector('.currency-send-amount-top')?.textContent).toContain('1 SPT · Last confirmed');
    expect(currencyGovernance).not.toHaveBeenCalled();
    await act(async()=>button('Go back')!.click());
+   await act(async()=>render(true,[position]));
    await act(async()=>{button('Book Discover placement')!.click();await vi.dynamicImportSettled();});
    expect(host.querySelector('dialog')).toBe(dialog);
    expect(host.querySelector('[aria-label="Placement booking"]')?.textContent).toContain('Public Original');

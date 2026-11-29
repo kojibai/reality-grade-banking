@@ -15,6 +15,7 @@ import type { OpenIdentity } from '../src/receiz/native-identity';
 import * as nativeAsset from '../src/receiz/native-asset';
 import type { BankOperationResult, BankOperationInput } from '../src/receiz/bank-operations';
 import type { AssetComposerDraft } from '../src/receiz/asset-composer';
+import type { PublicMarketItem } from '../src/receiz/public-market';
 import type { HeldDeposit } from '../src/receiz/deposit-source';
 import { publicNativeAssetBinding } from '../src/receiz/native-asset-public-binding';
 import * as governanceDirectory from '../src/receiz/governance-directory';
@@ -405,6 +406,35 @@ it.each(['native','connected'] as const)('reviews a %s currency transfer from he
   expect(review.input?.()).toEqual({kind:'send-ownership',...coordinate,quantityMicro:'1000000',recipient:'@receiver'});
   expect(readHeldDeposits).toHaveBeenCalledTimes(2);
   expect(listDeposits).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());}
+});
+
+it('starts Wallet review from a retained connected purchase until a newer verified holding arrives', async()=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency(),asset=held.nativeAsset!;
+ const receipt={kaiUPulse:'100000001',review:{request:{kind:'buy-currency'}},
+   assetAfter:{id:asset.assetId,sourceSha256:held.executionDigest,status:'active',ownerQuantityMicro:'1000000',currency:asset.currency}};
+ const listing={id:'field',title:'Field credit',nativeAsset:{id:asset.assetId,currency:{symbol:'FIELD'}}} as PublicMarketItem;
+ let sources:HeldDeposit[]=[];
+ const listDeposits=vi.fn(),readHeldDeposits=vi.fn(async()=>sources),read=vi.fn(async()=>[receipt]);
+ const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>sources,readHeldDeposits,listDeposits,
+   connectedCurrencyReceipts:{known:()=>null,read}} as unknown as OpenIdentity;
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.includes(label))!.click());
+ try{
+  await act(async()=>root.render(<LiveSend identity={identity} wallet={null} marketItems={[listing]} onClose={()=>{}}/>));
+  await click('Send ownership');
+  expect(read).not.toHaveBeenCalled();
+  await click('Currencies');
+  expect(host.textContent).toContain('1 FIELD · Last confirmed');
+  await click('Field credit');
+  await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'1000000',recipient:'@receiver'});
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(listDeposits).not.toHaveBeenCalled();
+  sources=[{...held,nativeAsset:{...asset,custody:'connected-wallet',sourceKaiUPulse:'100000002',quantityMicro:'0'}}];
+  await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+  expect(()=>review.input?.()).toThrow('This currency is no longer available in your holdings.');
+  await click('All holdings');
+  expect(host.textContent).toContain('You have no currency units available to send.');
  }finally{await act(async()=>root.unmount());}
 });
 

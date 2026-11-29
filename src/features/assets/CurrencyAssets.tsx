@@ -1,4 +1,4 @@
-import {lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore} from 'react';
+import {lazy, Suspense, useMemo, useState, useSyncExternalStore} from 'react';
 import {CalendarDays, ChevronRight, Send} from 'lucide-react';
 import {nativeCurrencyPrice} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import {CurrencyMark} from '../../components/CurrencyMark';
@@ -14,11 +14,11 @@ import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {PublicAssetDetail} from '../market/PublicAssetDetail';
 import {AssetsRowArtwork} from './AssetsRowArtwork';
-import type {CurrencyHolding} from './CurrencySend';
+import {useHeldCurrencyReceipts} from './useHeldCurrencyReceipts';
+import type {CurrencySendSource} from './CurrencySend';
 
 const CurrencySend = lazy(() => import('./CurrencySend').then(module => ({default:module.CurrencySend})));
 const CurrencyPlacement = lazy(() => import('../market/CurrencyPlacement').then(module => ({default:module.CurrencyPlacement})));
-const noReceipts: readonly NativeAssetReceipt[] = [];
 type Balance = {quantity: string; kai: string; price: string; lastConfirmed?: boolean};
 type CurrencyRow = {
   id: string;
@@ -26,32 +26,12 @@ type CurrencyRow = {
   symbol: string;
   balance?: Balance;
   holding?: HeldDeposit;
+  receipt?: NativeAssetReceipt;
   listing?: PublicMarketItem;
   issued: boolean;
 };
 
-function useCurrencyReceipts(identity: OpenIdentity, active: boolean) {
-  const source = identity.connectedCurrencyReceipts;
-  const [view,setView] = useState(() => ({source, receipts: source?.known() ?? noReceipts}));
-  useEffect(() => {
-    if (!active || !source) return;
-    let open = true;
-    const read = () => {
-      void source.read().then(receipts => {
-        if (open) setView(previous => previous.source === source && previous.receipts === receipts ? previous : {source, receipts});
-      }).catch(() => {});
-    };
-    read();
-    addEventListener('bankeiz:currency-receipts', read);
-    return () => {
-      open = false;
-      removeEventListener('bankeiz:currency-receipts', read);
-    };
-  }, [active, source]);
-  return view.source === source ? view.receipts : source?.known() ?? noReceipts;
-}
-
-function CurrencyBalance({row}: {row:CurrencyRow}) {
+function CurrencyBalance({row,showStatus = true}: {row:CurrencyRow;showStatus?:boolean}) {
   const {balance, id, symbol} = row;
   const heldPrice = balance?.price ?? row.listing?.nativeAsset?.currency?.priceUsdCentsPerUnit;
   const price = useSyncExternalStore(subscribeCurrencyPriceHistory, () => {
@@ -60,7 +40,7 @@ function CurrencyBalance({row}: {row:CurrencyRow}) {
   }, () => heldPrice);
   if (!balance) return <span>{row.issued ? 'Issued by you' : symbol}{price && ` · ${formatMoney(price)} per ${symbol}`}</span>;
   return <span title={price ? `At ${formatMoney(price)} per ${symbol}` : undefined}>
-    {formatUnits(balance.quantity)} {symbol}{price && ` · ${formatMoney(shareCapitalizationUsdCents(price,balance.quantity))}`}{balance.lastConfirmed && ' · Last confirmed'}
+    {formatUnits(balance.quantity)} {symbol}{price && ` · ${formatMoney(shareCapitalizationUsdCents(price,balance.quantity))}`}{showStatus && balance.lastConfirmed && ' · Last confirmed'}
   </span>;
 }
 
@@ -74,9 +54,9 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
   onOpen(action: UIAction): void;
   onRefresh(): void;
 }) {
-  const receipts = useCurrencyReceipts(identity, active);
+  const receipts = useHeldCurrencyReceipts(identity, active);
   const [selection,setSelection] = useState<{owner: OpenIdentity; id: string; symbol: string} & (
-    {action?: undefined} | {action:'book'} | {action:'send'; holding:CurrencyHolding; listing?:PublicMarketItem}
+    {action?: undefined} | {action:'book'} | {action:'send'; holding:CurrencySendSource; listing?:PublicMarketItem}
   )>();
   const rows = useMemo(() => {
     const listings = new Map<string,PublicMarketItem>();
@@ -110,13 +90,13 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
       if (previous?.balance && BigInt(previous.balance.kai) >= BigInt(receipt.kaiUPulse)) continue;
       const request = receipt.review.request;
       const definition = request.kind === 'issue-currency' ? request.definition : undefined;
-      const symbol = listing?.nativeAsset?.currency?.symbol ?? definition?.symbol;
+      const symbol = listing?.nativeAsset?.currency?.symbol ?? previous?.symbol ?? definition?.symbol;
       if (!symbol || (!previous?.issued && !definition && (asset.status !== 'active' || asset.ownerQuantityMicro === '0'))) {
         rows.delete(asset.id);
         continue;
       }
-      rows.set(asset.id,{id:asset.id, title:listing?.title ?? definition?.name ?? symbol, symbol, listing,
-        issued:previous?.issued === true || !!definition,
+      rows.set(asset.id,{id:asset.id, title:listing?.title ?? previous?.title ?? definition?.name ?? symbol, symbol, listing,
+        issued:previous?.issued === true || !!definition, receipt,
         balance:{quantity:asset.ownerQuantityMicro, kai:receipt.kaiUPulse, price:nativeCurrencyPrice(asset.currency), lastConfirmed:true}});
     }
     for (const [id,row] of rows) {
@@ -129,19 +109,25 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
   const selected = open && rows.get(open.id);
   if (!rows.size && !open?.action) return null;
   const selectedHolding = selected?.holding;
-  const sendable = selectedHolding?.executionDigest && selectedHolding.nativeAsset?.currency
+  const selectedReceipt = selected?.receipt;
+  const sendable: CurrencySendSource | null = selected && selectedReceipt?.assetAfter.status === 'active'
+    && selectedReceipt.assetAfter.ownerQuantityMicro !== '0'
+    ? {receipt:selectedReceipt,title:selected.title,symbol:selected.symbol}
+    : selectedHolding?.executionDigest && selectedHolding.nativeAsset?.currency
     && selectedHolding.nativeAsset.status === 'active' && selectedHolding.nativeAsset.quantityMicro !== '0'
     ? {...selectedHolding, executionDigest:selectedHolding.executionDigest, nativeAsset:selectedHolding.nativeAsset} : null;
   const canBook = accountUid && identity.currencyGovernance && (selectedHolding?.nativeAsset?.currency?.adaptiveSupply
-    || selected?.listing?.nativeAsset?.currency?.adaptiveSupply);
+    || selectedReceipt?.assetAfter.currency?.adaptiveSupply || selected?.listing?.nativeAsset?.currency?.adaptiveSupply);
   const openCurrency = (row:CurrencyRow) => setSelection({owner:identity,id:row.id,symbol:row.symbol});
   const returnToCurrency = () => selected ? openCurrency(selected) : setSelection(undefined);
   const bookingLabel = open?.symbol === 'SPT' ? 'Book Discover placement' : 'Book placement';
 
   const holdingPanel = selected && <div className="holding-panel">
     {selected.balance && <span>Your balance</span>}
-    <strong><CurrencyBalance row={selected}/></strong>
-    {selected.balance && selected.issued && <p>Issued by you</p>}
+    <strong><CurrencyBalance row={selected} showStatus={false}/></strong>
+    {selected.balance && (selected.balance.lastConfirmed || selected.issued) && <p>
+      {selected.balance.lastConfirmed && 'Last confirmed'}{selected.balance.lastConfirmed && selected.issued && ' · '}{selected.issued && 'Issued by you'}
+    </p>}
     {(sendable || canBook) && <div className={canBook && sendable ? "dual-actions" : undefined} style={{marginBlockStart:14}}>
       {canBook && <button type="button" className="primary-button" onClick={() =>
         setSelection({owner:identity,id:selected.id,symbol:selected.symbol,action:'book'})}>
