@@ -22,7 +22,7 @@ export type BankOperationInput =
   | { kind: 'exchange'; rail: BankRail; amountUsdCents: string; assetDigest: string }
   | { kind: 'issue-currency-note'; assetDigest: string; quantityMicro: string; claimCommitment: string; recipient: string | null; artworkSha256: string | null }
   | { kind: 'redeem-currency-note'; assetId: string; quantityMicro: string; claimSecret: string }
-  | { kind: 'send-ownership'; assetDigest: string; quantityMicro: string; recipient: string }
+  | ({assetDigest:string}|{assetId:string}) & { kind: 'send-ownership'; quantityMicro: string; recipient: string }
   | ({assetDigest:string}|{assetId:string}) & { kind: 'sell-share'; quantityMicro: string; rail: BankRail; buyer: 'bank' | 'market' | 'currency-pool' }
   | ({assetDigest:string}|{assetId:string}) & { kind: 'buy-shares'; quantityMicro: string; rail: BankRail }
   | { kind: 'redeem-asset'; assetDigest: string }
@@ -62,7 +62,7 @@ function inputRequest(value: BankOperationInput): BankOperationInput {
     'issue-currency-note': ['assetDigest','quantityMicro','claimCommitment','recipient','artworkSha256'],
     'redeem-currency-note': ['assetId','quantityMicro','claimSecret'],
     'send-value': ['rail', 'amountUsdCents', 'recipient'], exchange: ['rail', 'amountUsdCents', 'assetDigest'],
-    'send-ownership': ['assetDigest', 'quantityMicro', 'recipient'], 'sell-share': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'rail', 'buyer'],
+    'send-ownership': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'recipient'], 'sell-share': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'rail', 'buyer'],
     'buy-shares': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'rail'], 'redeem-asset': ['assetDigest'], 'fund-asset': ['definition', Object.hasOwn(r,'fundingRule')?'fundingRule':'rail', 'amountUsdCents',...(Object.hasOwn(r,'authoredSource')?['authoredSource']:[])],
   };
   if (typeof r.kind !== 'string' || !Object.hasOwn(fields, r.kind)) fail();

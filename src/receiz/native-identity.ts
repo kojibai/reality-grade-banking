@@ -1759,7 +1759,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   let nativeHoldingsReadAt=0,nativeHoldingsRefresh:Promise<void>|null=null,nativeHoldingsDirty=false;
   async function refreshNativeHoldings(){
     const current=await connectClient(BANK_READ_SCOPES,BANK_READ_CONSENT);if(lifetime.signal.aborted)return;
-    const wire=await current.request(`/api/connect/bank/assets/portfolio?applicationId=${BANK_APPLICATION_ID}`,{method:'POST',body:{}}) as {schema?:unknown;sources?:unknown};
+    const wire=await current.request(`/api/connect/bank/assets/portfolio?applicationId=${BANK_APPLICATION_ID}`,{method:'POST',body:{connectedCurrencies:true}}) as {schema?:unknown;sources?:unknown};
     if(!wire||Object.keys(wire).sort().join('|')!=='schema|sources'||wire.schema!=='receiz.bank.native-asset-portfolio.v1'||!Array.isArray(wire.sources)||wire.sources.length>1000)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
     const verified:HeldDeposit[]=[];let bytesTotal=0;
     const {openNativeAssetHolding}=await import('./native-asset-holding');
@@ -1769,8 +1769,18 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       const held=await openNativeAssetHolding(exact,p.filename,binding);if(held.deposit.digest!==p.artifactSha256)throw Error('BANK_ASSET_PORTFOLIO_INVALID');verified.push(held.deposit);
     }
     if(lifetime.signal.aborted)return;
+    const knownConnected=new Map((heldSourceView.known()??[]).filter(source=>source.nativeAsset?.custody==='connected-wallet')
+      .map(source=>[source.nativeAsset!.assetId,source]));
+    const incoming=verified.filter(source=>{
+      const asset=source.nativeAsset;
+      if(asset?.custody!=='connected-wallet')return true;
+      const position=knownConnected.get(asset.assetId);
+      return !position||position.executionDigest!==source.executionDigest
+        ||position.nativeAsset!.quantityMicro!==asset.quantityMicro||position.nativeAsset!.status!==asset.status;
+    });
+    if(!incoming.length)return;
     const prior=await loadDepositSources(binding),known=new Set(await Promise.all(prior.map(s=>sdk.sha256ReceizBytes(s.bytes))));let changed=false;
-    for(const source of verified){if(lifetime.signal.aborted)return;if(!known.has(source.digest)){await saveDepositSource(binding,source.bytes,source.filename,source.digest);changed=true;}}
+    for(const source of incoming){if(lifetime.signal.aborted)return;if(!known.has(source.digest)){await saveDepositSource(binding,source.bytes,source.filename,source.digest);changed=true;}}
     if(changed&&!lifetime.signal.aborted)dispatchEvent(new Event('bankeiz:asset-sources'));
   }
   function scheduleNativeHoldingsRefresh(force=false){
@@ -2945,10 +2955,9 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       if(connected){
         connectedCurrencyReceipts.invalidate();
         globalThis.dispatchEvent?.(new Event('bankeiz:currency-receipts'));
-      } else {
-        heldSourceView.invalidate();
-        scheduleNativeHoldingsRefresh(true);
       }
+      heldSourceView.invalidate();
+      scheduleNativeHoldingsRefresh(true);
     },
     onUnconfirmed:()=>{if(typeof window!=='undefined')queueMicrotask(resumeHeldAssetExecution);},
     ownerReceizId:binding.artifactOwnerReceizId,keyId:binding.keyId,

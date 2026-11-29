@@ -123,7 +123,9 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
           ? wholeUnits?'Enter a positive whole number of units.':'Enter units in increments of 0.001.'
           : 'Enter a valid amount in USD.');
         if (BigInt(quantityMicro) > BigInt(holding.nativeAsset.quantityMicro)) throw Error('Enter a quantity within your available units.');
-        return {kind:'send-ownership',assetDigest:holding.executionDigest,quantityMicro,recipient:recipientUid || recipient};
+        const source = holding.nativeAsset.custody === 'connected-wallet'
+          ? {assetId:holding.nativeAsset.assetId} : {assetDigest:holding.executionDigest};
+        return {kind:'send-ownership',...source,quantityMicro,recipient:recipientUid || recipient};
       }}>
       <div className="currency-send-amount">
         <div className="currency-send-amount-top">
@@ -150,7 +152,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
       <RecipientInput identity={identity} value={recipient} placeholder="Receiz ID or public username"
         onChange={next => {setRecipient(next);setRecipientUid('');}}
         onSelect={person => {setRecipient(person.username);setRecipientUid(person.userId);}}/>
-      {holding && identity.currencyNotes && <button type="button" className="text-button" onClick={() => showNote(true)}>Create currency note</button>}
+      {holding && holding.nativeAsset.custody !== 'connected-wallet' && identity.currencyNotes && <button type="button" className="text-button" onClick={() => showNote(true)}>Create currency note</button>}
     </NativeOperation>
   </section>;
 }

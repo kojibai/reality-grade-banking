@@ -13,3 +13,10 @@ it('does not accept unsealed position metadata as a held native asset',async()=>
 });
 
 it('does not let a later-issued certificate for an older accepted source replace a newer position',()=>{const current=held('b','2');const delayed=held('a','3');delayed.nativeAsset!.sourceKaiUPulse='1';expect(selectNativeAssetHoldings([current,delayed])).toEqual([current]);});
+
+it('retains a connected zero-position successor so an older purchase receipt cannot reopen it',()=>{
+ const heldEarlier=held('a','1','1000000'),paidAway=held('b','2','0');
+ paidAway.nativeAsset!.custody='connected-wallet';
+ heldEarlier.nativeAsset!.custody='connected-wallet';
+ expect(selectNativeAssetHoldings([paidAway,heldEarlier])).toEqual([paidAway]);
+});

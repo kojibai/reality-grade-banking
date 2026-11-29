@@ -116,6 +116,10 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
         issued:previous?.issued === true || !!definition,
         balance:{quantity:asset.ownerQuantityMicro, kai:receipt.kaiUPulse, price:nativeCurrencyPrice(asset.currency), lastConfirmed:true}});
     }
+    for (const [id,row] of rows) {
+      if (!row.issued && row.holding?.nativeAsset?.custody === 'connected-wallet'
+        && (row.balance?.quantity === '0' || row.holding.nativeAsset.status !== 'active')) rows.delete(id);
+    }
     return rows;
   }, [accountUid, marketItems, receipts, showcase, sources]);
   const open = selection?.owner === identity ? selection : undefined;

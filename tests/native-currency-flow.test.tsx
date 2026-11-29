@@ -374,8 +374,9 @@ function heldCurrency():HeldDeposit {
    currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'25'},availableQuantityMicro:'8000000',liquidityReserveUsdCents:'50',liquidityReservePhiMicro:'200000',liquiditySettlementPhiMicro:'0'}}};
 }
 
-it('opens Send currencies from the held inventory and reviews a transfer without reading the portfolio',async()=>{
+it.each(['native','connected'] as const)('reviews a %s currency transfer from held inventory without reading the portfolio',async custody=>{
  const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
+ if(custody==='connected')held.nativeAsset!.custody='connected-wallet';
  let sources: HeldDeposit[] = [{...held,nativeAsset:{...held.nativeAsset!,quantityMicro:'0'}}];
  const readHeldDeposits=vi.fn(async()=>sources),listDeposits=vi.fn(),pendingOwnershipShare=vi.fn();
  const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>sources,readHeldDeposits,listDeposits,
@@ -395,7 +396,8 @@ it('opens Send currencies from the held inventory and reviews a transfer without
   expect(pendingOwnershipShare).not.toHaveBeenCalled();
   await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.includes('Field credit'))!.click());
   await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
-  expect(review.input?.()).toEqual({kind:'send-ownership',assetDigest:held.executionDigest,quantityMicro:'1000000',recipient:'@receiver'});
+  const coordinate=custody==='connected'?{assetId:held.nativeAsset!.assetId}:{assetDigest:held.executionDigest};
+  expect(review.input?.()).toEqual({kind:'send-ownership',...coordinate,quantityMicro:'1000000',recipient:'@receiver'});
   expect(readHeldDeposits).toHaveBeenCalledTimes(2);
   expect(listDeposits).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());}
