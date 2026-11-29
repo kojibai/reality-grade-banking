@@ -4,6 +4,7 @@ import type {CurrencyVotingContext} from './VotingBoard';
 import {GovernanceCertification} from './GovernanceCertification';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {PaymentFacts} from './CharterExecutionFields';
+import {charterArtwork} from './charter-artwork';
 import {GovernanceLink} from './GovernanceLink';
 import {verifyGovernanceTally} from '../../receiz/governance-evidence';
 import {GovernanceProof} from './GovernanceProof';
@@ -94,6 +95,7 @@ export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,row
     finally{setChecking(false);}
   }
   const terms=row.document.terms,charter=ofKind(rows,'charter').find(item=>item.digest===(terms.kind==='charter'?row.digest:terms.charter)),ratified=charter?charterRatification(charter,rows):null;
+  const artwork=charterArtwork(row);
   const authorized=Boolean(actor&&charter&&charterAdmitsMember(charter.document.terms.rules,actor)),proposal=ofKind([row],'proposal')[0];
   const registered=charter?.document.terms.rules.execution?.rule==='registered-roll-closure-v1';
   const register=proposal&&charter&&!registered?ballotRegister(proposal,charter,rows):null;
@@ -122,7 +124,7 @@ export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,row
   return <section className="gov-stack">
     <button className="gov-link" onClick={back}><ArrowLeft size={16}/>Back</button>
     <div className="gov-record-heading"><small className="gov-kicker">{terms.kind}</small><div className="gov-detail-title"><h2>{terms.kind==='ballot'?member(terms.choice):governanceTitle(row)}</h2>{(published||example)&&<GovernanceLink row={row} path={example?.path(row)}/>}</div><small className="gov-meta">By {member(row.document.author)}</small><GovernanceTime pulse={row.pulse} label={proposal?'Proposed':'Sealed'}/></div>
-    {terms.kind==='charter'&&<>{terms.logo&&charterTab!=='Charter rules'&&<img className="gov-logo" src={terms.logo} alt="Charter logo"/>}<p>{terms.rules.purpose}</p><nav className="gov-tabs" aria-label="Charter sections">{(['Decisions','People','Charter rules'] as const).map(name=><button key={name} aria-current={charterTab===name?'page':undefined} onClick={()=>setCharterTab(name)}>{name}</button>)}</nav></>}
+    {terms.kind==='charter'&&<>{artwork&&charterTab!=='Charter rules'&&<img className="gov-logo" src={artwork} alt={terms.logo?'Charter logo':'Currency artwork'}/>}<p>{terms.rules.purpose}</p><nav className="gov-tabs" aria-label="Charter sections">{(['Decisions','People','Charter rules'] as const).map(name=><button key={name} aria-current={charterTab===name?'page':undefined} onClick={()=>setCharterTab(name)}>{name}</button>)}</nav></>}
     {terms.kind==='charter'&&practicePanel?.(charterTab)}
     {terms.kind==='charter'&&charterTab==='Decisions'&&<section className="gov-charter-decisions">
       {compose&&ratified?.complete&&(authorized||registered&&actor||!actor&&allowEntry)&&<button className="gov-primary" onClick={()=>compose(row.digest)}>Create proposal</button>}

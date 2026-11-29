@@ -2,6 +2,7 @@ import {useMemo,useState,type ReactNode} from 'react';
 import {Search} from 'lucide-react';
 import {BankMark} from '../../components/BankMark';
 import type {GovernanceRow} from '../../receiz/governance-directory';
+import {charterArtwork} from './charter-artwork';
 import {GovernanceTime} from './GovernanceTime';
 import {governanceTitle} from '../../receiz/governance-view';
 
@@ -42,10 +43,10 @@ export function GovernanceRegister({rows,network,go,path,member,children,persona
     {rows.length>0&&<label className="gov-search"><Search size={15}/><input aria-label="Find a record" type="search" value={query} onChange={e=>{setQuery(e.target.value);setLimit(24);}} placeholder={activityView?'Find a record':'Find a charter'}/></label>}</div>
     {activityView&&rows.length>0&&<label className="gov-filter"><select aria-label="Record type" value={tab} onChange={e=>{setTab(e.target.value as typeof tab);setLimit(24);}}>{['All records',...tabs].map(k=><option key={k}>{k}</option>)}</select></label>}
     {filtered.slice(0,limit).map(r=>{const t=r.document.terms,url=path(r),name=member?.(r.document.author)??r.document.author;
-      const count=activity.get(r.digest),qty=(n:number,label:string)=>n+' '+label+(n===1?'':'s');
+      const artwork=charterArtwork(r),count=activity.get(r.digest),qty=(n:number,label:string)=>n+' '+label+(n===1?'':'s');
       return <div className="gov-list-item" key={r.digest}><button className="gov-row" onClick={()=>go(r.digest)}>
         {(activityView||t.kind!=='charter')&&<span className="gov-meta">{t.kind==='proposal'?t.decision:t.kind} {parentTitle(r)&&<>· {parentTitle(r)}</>}</span>}
-        <span className="gov-row-title">{t.kind==='charter'&&t.logo&&<img className="gov-logo" alt="" src={t.logo}/>}<strong>{t.kind==='ballot'?(member?.(t.choice)??t.choice):governanceTitle(r)}</strong></span>
+        <span className="gov-row-title">{artwork&&<img className="gov-logo" alt="" src={artwork}/>}<strong>{t.kind==='ballot'?(member?.(t.choice)??t.choice):governanceTitle(r)}</strong></span>
         {t.kind==='charter'&&<span className="gov-purpose">{t.rules.purpose}</span>}
         <small>{t.kind==='charter'?qty(count?.proposals??0,'proposal')+' · '+qty(count?.polls??0,'poll'):t.kind==='proposal'?qty(ballots.get(r.digest)??0,'ballot Original'):name}{!url?' · Held locally':''}</small>
         <GovernanceTime pulse={r.pulse}/>

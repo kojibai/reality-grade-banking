@@ -34,6 +34,33 @@ it('starts with charters, opens charter-specific decisions and keeps other recor
    await click('Charter rules');expect(host.textContent).toContain('Founding ratification');
  }finally{await act(async()=>root.unmount());}
 });
+it('shows the held currency artwork on Spotlight’s existing charter without a request',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),fetcher=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('Offline'));
+ const existing:typeof charter={
+  ...charter,digest:'6be22d1ac5253f8137725d0e003c5c469df27be7e36dd65bdb07b8b805d03897',
+  document:{...charter.document,terms:{kind:'charter',rules:{
+   ...charter.document.terms.rules,name:'Spotlight Community Charter',
+   execution:{rule:'unanimous-evidence-closure-v1',custodian:charter.document.author,registerProofObjectId:'1'.repeat(64),registerGenesisHead:'2'.repeat(64),treasury:null,
+    currency:{assetId:'c43488ba7629fd6c2343598325dcb0ccd9c0e0919ced9d4c554c8c1e3db43649',minimumPriceUsdCents:'3',allowSalesPause:true}},
+  }}},
+ };
+ const logo='data:image/png;base64,YQ==';
+ const next={...existing,digest:'3'.repeat(64),document:{...existing.document,terms:{...existing.document.terms,logo}}};
+ const unbound={...existing,digest:'4'.repeat(64)};
+ const records=[existing,next,unbound];
+ try{
+  await act(async()=>root.render(<GovernanceRegister rows={records} network={records} go={()=>{}} path={()=>'/vote/'}/>));
+  const [spotlight,custom,other]=host.querySelectorAll('.gov-row-title');
+  expect(spotlight.querySelector('img')?.getAttribute('src')).toMatch(/^data:image\/webp;base64,/u);
+  expect(custom.querySelector('img')?.getAttribute('src')).toBe(logo);
+  expect(other.querySelector('img')).toBeNull();
+  expect(existing.document.terms.logo).toBeUndefined();
+  await act(async()=>root.render(<GovernanceDetail published row={existing} rows={records} actor={null} go={()=>{}} back={()=>{}} review={()=>{}} compose={()=>{}} download={()=>{}}/>));
+  expect(host.querySelector('img[alt="Currency artwork"]')?.getAttribute('src')).toMatch(/^data:image\/webp;base64,/u);
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{fetcher.mockRestore();await act(async()=>root.unmount());}
+});
+
 it('keeps an unsigned directory addition from another charter or a nonmember out of the closure manifest',()=>{
  const ballots=ofKind(rows,'ballot').filter(r=>r.document.terms.proposal===poll.digest);
  const ballot=ballots[0],late={...ballot,digest:'aa'.repeat(32),pulse:'999999999999999'};
