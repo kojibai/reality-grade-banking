@@ -54,7 +54,7 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
   onOpen(action: UIAction): void;
   onRefresh(): void;
 }) {
-  const receipts = useHeldCurrencyReceipts(identity, active);
+  const {receipts} = useHeldCurrencyReceipts(identity, active);
   const [selection,setSelection] = useState<{owner: OpenIdentity; id: string; symbol: string} & (
     {action?: undefined} | {action:'book'} | {action:'send'; holding:CurrencySendSource; listing?:PublicMarketItem}
   )>();

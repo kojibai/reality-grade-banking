@@ -38,13 +38,14 @@ const emptyItems: PublicMarketItem[] = [];
 const absentPortfolio = () => null;
 const originalDigestPattern = /^[a-f0-9]{64}$/u;
 
-export function SendHeldOwnership({ identity, initialDigest, marketItems = emptyItems, showcase = emptyItems, onRefresh, showAllCategories = false, heldView }: {
+export function SendHeldOwnership({ identity, initialDigest, marketItems = emptyItems, showcase = emptyItems, onRefresh, showAllCategories = false, heldView, active = true }: {
   identity: OpenIdentity;
   initialDigest: string;
   marketItems?: readonly PublicMarketItem[];
   showcase?: PublicMarketItem[];
   showAllCategories?: boolean;
   heldView?: HeldAssetView;
+  active?: boolean;
   onRefresh(): void;
 }) {
   const observed = useHeldAssetSources(identity, !heldView, 0, identity.readHeldDeposits);
@@ -86,7 +87,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   const [category, setCategory] = useState<Category | null>(null);
   const [pinned, setPinned] = useState<{source?:HeldDeposit; showcase?:PublicMarketItem; piece?:(typeof heldPieces)[number]} | null>(null);
   const positions = useMemo(() => sources.filter(isSendableHolding), [sources]);
-  const receipts = useHeldCurrencyReceipts(identity, category === 'currencies' || Boolean(initialDigest));
+  const {receipts, ready: receiptsReady} = useHeldCurrencyReceipts(identity, active && (category === 'currencies' || Boolean(initialDigest)));
   const currencies = useMemo(() => {
     const entries = new Map<string, {id:string; symbol:string; quantity:string; source:CurrencySendSource}>();
     const held = new Map(sources.filter(source => source.nativeAsset?.currency).map(source => [source.nativeAsset!.assetId,source]));
@@ -110,6 +111,20 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     }
     return entries;
   },[marketItems,receipts,showcase,sources]);
+  const refreshCurrencies = identity.refreshHeldCurrencyPositions;
+  const checkCurrencyHoldings = active && category === 'currencies' && currencies.size === 0 && !!refreshCurrencies;
+  const [currencyCheck, setCurrencyCheck] = useState<'checking' | 'ready' | 'unavailable'>('checking');
+  useEffect(() => {
+    if (!checkCurrencyHoldings || !refreshCurrencies || busy || !receiptsReady) return;
+    let current = true;
+    setCurrencyCheck('checking');
+    void refreshCurrencies().then(() => {
+      if (current) setCurrencyCheck('ready');
+    }, () => {
+      if (current) setCurrencyCheck('unavailable');
+    });
+    return () => { current = false; };
+  }, [busy, checkCurrencyHoldings, receiptsReady, refreshCurrencies]);
   const selected = selectedId ? positions.find(source => !source.nativeAsset.currency
     && (source.nativeAsset.assetId === selectedId || source.digest === selectedId)) : undefined;
   const selectedOriginal = pinned?.source ?? (selectedId ? originals.find(source => source.digest === selectedId) : undefined);
@@ -208,6 +223,11 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   ].filter(original => !query || original.title.toLowerCase().includes(query) || original.id.toLowerCase().includes(query));
   const matchCount = matching.length + matchingCurrencies.length + matchingMarket.length + matchingOriginals.length;
   const available = visibleCategory && availableByCategory[visibleCategory];
+  const emptyCurrencies = checkCurrencyHoldings && currencyCheck === 'checking'
+    ? 'Checking your Wallet for available currencies…'
+    : checkCurrencyHoldings && currencyCheck === 'unavailable'
+      ? 'Your currency holdings could not be checked.'
+      : 'You have no currency units available to send.';
 
   return <section>
     <h1 className="sheet-hero">{visibleCategory === 'currencies' ? 'Send currency.' : 'Send ownership.'}</h1>
@@ -262,6 +282,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
       {!matchCount && <p role="status" className="body-copy">No holdings match your search.</p>}
       {matchCount > limit && <button type="button" className="text-button" onClick={() => setLimit(value => value + pageSize)}>Show more holdings</button>}
     </>}
-    {!available && <p role="status" className="body-copy">{busy ? 'Opening your holdings…' : error || (visibleCategory === 'currencies' ? 'You have no currency units available to send.' : 'You have no asset units available to send.')}</p>}
+    {!available && <p role="status" className="body-copy">{busy ? 'Opening your holdings…' : error || (visibleCategory === 'currencies'
+      ? emptyCurrencies : 'You have no asset units available to send.')}</p>}
   </section>;
 }

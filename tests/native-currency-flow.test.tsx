@@ -375,13 +375,15 @@ function heldCurrency():HeldDeposit {
    currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'25'},availableQuantityMicro:'8000000',liquidityReserveUsdCents:'50',liquidityReservePhiMicro:'200000',liquiditySettlementPhiMicro:'0'}}};
 }
 
-it.each(['native','connected'] as const)('reviews a %s currency transfer from held inventory without reading the portfolio',async custody=>{
+it.each(['native','connected'] as const)('reviews a %s currency transfer after Send refreshes the Wallet for an empty held inventory',async custody=>{
  const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
  if(custody==='connected')held.nativeAsset!.custody='connected-wallet';
  let sources: HeldDeposit[] = [{...held,nativeAsset:{...held.nativeAsset!,quantityMicro:'0'}}];
  const readHeldDeposits=vi.fn(async()=>sources),listDeposits=vi.fn(),pendingOwnershipShare=vi.fn(async()=>false);
+ let finishCheck:()=>void=()=>{};
+ const refreshHeldCurrencyPositions=vi.fn(()=>new Promise<void>(resolve=>{finishCheck=resolve;}));
  const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>sources,readHeldDeposits,listDeposits,
-  pendingOwnershipShare,knownMarketPortfolio:()=>({positions:[{id:'position',marketItemId:'asset:held',title:'Held Market share',shareQuantityMicro:'1000000'}]}),ownershipShares:vi.fn()} as unknown as OpenIdentity;
+  refreshHeldCurrencyPositions,pendingOwnershipShare,knownMarketPortfolio:()=>({positions:[{id:'position',marketItemId:'asset:held',title:'Held Market share',shareQuantityMicro:'1000000'}]}),ownershipShares:vi.fn()} as unknown as OpenIdentity;
  const sendType=(name:string,group='Send type')=>[...host.querySelectorAll<HTMLButtonElement>(`[aria-label="${group}"] button`)]
   .find(button=>button.textContent===name);
  try{
@@ -391,12 +393,14 @@ it.each(['native','connected'] as const)('reviews a %s currency transfer from he
   expect(Array.from(host.querySelectorAll('[aria-label="Holding type"] button'),button=>button.textContent))
     .toEqual(['Shares','Originals','Currencies']);
   expect(host.textContent).toContain('Held Market share');
+  expect(refreshHeldCurrencyPositions).not.toHaveBeenCalled();
   const currencyTab=sendType('Currencies','Holding type')!;
   await act(async()=>currencyTab.click());
   expect(currencyTab.getAttribute('aria-pressed')).toBe('true');
-  expect(host.textContent).toContain('You have no currency units available to send.');
+  expect(host.textContent).toContain('Checking your Wallet for available currencies…');
+  expect(refreshHeldCurrencyPositions).toHaveBeenCalledOnce();
   sources=[held];
-  await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+  await act(async()=>{dispatchEvent(new Event('bankeiz:asset-sources'));finishCheck();});
   expect(host.textContent).toContain('2 FIELD available');
   expect(host.textContent).not.toContain('Held Market share');
   expect(pendingOwnershipShare).toHaveBeenCalledTimes(1);

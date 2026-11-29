@@ -7,7 +7,8 @@ const ports=vi.hoisted(()=>({native:null as any}));
 // Only the browser runtime loader is supplied. This is the actual canonical
 // imported Source verifier with the fixture's ephemeral trusted test root.
 vi.mock('../src/receiz/ledger-offline-proof',()=>({loadOfflineProofVerifier:async()=>({readArtifact:async(bytes:Uint8Array,filename:string)=>{
- const source=await ports.native.openImportedProofSource(new File([new Uint8Array(bytes)],filename));
+ const custody=ports.native.createImportedProofSourceCustody();
+ const source=await ports.native.openImportedProofSource(new File([new Uint8Array(bytes)],filename),{resolveSourceBlock:custody.resolveBlock,nestedColdSpool:custody.createColdSpool});
  return{report:{schema:'bankeiz.offline-proof-inspection.v1',sdk:'129.0.0',artifactSha256:source.descriptor.artifactSha256,payloadSha256:source.projection.payloadSha256,verification:source.verification},payload:{bytes:new Uint8Array(await source.sourcePayload.arrayBuffer()),filename:source.projection.payloadFilename,mimeType:source.sourcePayload.type,sha256:source.projection.payloadSha256}};
 }})}));
 vi.mock('../src/receiz/asset-publication-runtime',()=>({loadAssetPublicationRuntime:async()=>({...ports.native.connectedComposer,createImportedProofSourceCustody:ports.native.createImportedProofSourceCustody})}));
@@ -56,3 +57,33 @@ it('cold shared media reuses the oldest exact Source after 33 genuine creations 
  await expect(reopened.openProofMedia({kind:'public',url:oldest.originalUrl,digest:oldestReference.artifactSha256})).rejects.toThrow('IMPORTED_SOURCE_CUSTODY_SEGMENT_INVALID');
  expect(forbidden).not.toHaveBeenCalled();
 },180000);
+
+it('cold opens an audio Original and its exact cover from local proof custody with transport unavailable',async()=>{
+ const fixture=await conformanceOfflineFixture({composer:true,account:true}),runtime=fixture.runtime;
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ const forbidden=vi.fn(async()=>{throw Error('HELD_AUDIO_REQUESTED_NETWORK');});
+ vi.stubGlobal('fetch',forbidden);
+ const identity=await runtime.createReceizArtifactAdmissionEngine()(await runtime.verifyReceizArtifact(new File([new Uint8Array(fixture.identity.bytes)],'identity.png')),{profile:'identity',identityPassphrase:fixture.identity.phrase});
+ const owner=(await runtime.readReceizIdentityPublicBinding(identity)).artifactOwnerReceizId;
+ const cover=new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQmcAAAAASUVORK5CYII=','base64'));
+ const audio=new Uint8Array(Buffer.from('524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000','hex'));
+ const custody=runtime.createImportedProofSourceCustody();
+ const content=await runtime.composer.prepareConnectedComposerContent({
+  ownerReceizId:owner,assertCurrent(){},writeBlock:custody.writeBlock,
+  draft:{kind:'audio',title:'A held song',description:'One verified cover and audio track',longForm:'',files:[
+   {id:'audio',role:'primary',file:new File([audio],'song.wav',{type:'audio/wav'})},
+   {id:'cover',role:'cover',file:new File([cover],'cover.png',{type:'image/png'})},
+  ]},
+ });
+ const sealDocument=await runtime.createBankNativeNoteSealer({enrollment:await fixture.store.load(),resources:fixture.resources});
+ const prepared=await runtime.composer.sealConnectedComposerContent({content,sealDocument,assertCurrent(){},writeBlock:custody.writeBlock});
+ const bytes=new Uint8Array(await prepared.artifact.arrayBuffer());
+ ports.native=await fixture.reloadRuntime();vi.resetModules();
+ const {openProofMedia}=await import('../src/receiz/proof-media');
+ const opened=await openProofMedia({kind:'held',bytes,filename:prepared.artifact.name,digest:prepared.reference.artifactSha256});
+ expect(opened.files[0]).toMatchObject({kind:'audio',bytes:audio});
+ const artwork=await opened.readArtwork?.();
+ expect(artwork?.type).toBe('image/png');
+ expect(new Uint8Array(await artwork!.arrayBuffer())).toEqual(cover);
+ expect(forbidden).not.toHaveBeenCalled();
+},90000);

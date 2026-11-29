@@ -4,6 +4,9 @@ import{act}from'react';import{createRoot}from'react-dom/client';import{afterEach
 const {open,readPublic,retained}=vi.hoisted(()=>({open:vi.fn(),readPublic:vi.fn(),retained:vi.fn()}));vi.mock('../src/receiz/proof-media',()=>({openProofMedia:open,retainedPublicMedia:retained}));
 vi.mock('../src/receiz/proof-reading',()=>({readPublicProofReading:readPublic,retainedPublicReading:()=>null}));
 import{ProofMedia}from'../src/features/media/ProofMedia';
+import{PublicAssetDetail}from'../src/features/market/PublicAssetDetail';
+import{parsePublicMarket}from'../src/receiz/public-market';
+import type{HeldDeposit}from'../src/receiz/deposit-source';
 import{Sheet}from'../src/components/Sheet';
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 const source={kind:'held' as const,digest:'a'.repeat(64),filename:'source.receiz',bytes:new Uint8Array([1])};
@@ -38,6 +41,45 @@ it('keeps passive audio metadata out of document loading while Play remains imme
   await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="Play audio"]')!.click());expect(play).toHaveBeenCalledOnce();expect(play.mock.instances[0]).toBe(audio);
   audio.currentTime=12;ready.mockReturnValue('complete');act(()=>window.dispatchEvent(new Event('load')));
   expect(audio.preload).toBe('metadata');expect(host.querySelector('audio')).toBe(audio);expect(audio.currentTime).toBe(12);expect(reload).not.toHaveBeenCalled();expect(play).toHaveBeenCalledOnce();expect(open).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());}
+});
+it('keeps held audio playable before its exact local cover opens',async()=>{
+ const fetcher=vi.spyOn(globalThis,'fetch');
+ const audioFile={kind:'audio',filename:'Song.mp3',mimeType:'audio/mpeg',bytes:new Uint8Array([1,2,3]),payloadDigest:'b'.repeat(64)};
+ let resolveArtwork:(cover:Blob)=>void=()=>{};
+ const readArtwork=vi.fn(()=>new Promise<Blob>(resolve=>{resolveArtwork=resolve;}));
+ open.mockResolvedValue({artifactDigest:source.digest,files:[audioFile],readArtwork});
+ vi.spyOn(URL,'createObjectURL').mockImplementation(blob=>blob instanceof Blob&&blob.type==='image/png'?'blob:held-cover':'blob:held-audio');
+ const revoke=vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});
+ const host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(async()=>root.render(<ProofMedia source={source} title="Held song" autoOpen/>));
+  const audio=host.querySelector('audio');
+  expect(audio?.getAttribute('src')).toBe('blob:held-audio');
+  expect(readArtwork).toHaveBeenCalledOnce();
+  await act(async()=>resolveArtwork(new Blob([new Uint8Array([1])],{type:'image/png'})));
+  expect(host.querySelector('.proof-audio-artwork img')?.getAttribute('src')).toBe('blob:held-cover');
+  expect(host.querySelector('audio')).toBe(audio);
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());}
+ expect(revoke).toHaveBeenCalledWith('blob:held-cover');
+});
+it('opens the exact held preview in the owner’s Showcase while the public stream is unavailable',async()=>{
+ const fetcher=vi.spyOn(globalThis,'fetch');
+ const reference={schema:'receiz.imported-proof-source.v1',artifactSha256:source.digest,byteLength:1,filename:source.filename,mimeType:'application/vnd.receiz.bundle+json',bytes:{kind:'bytes',byteLength:1,contentByteLength:1,height:0,sha256:source.digest}};
+ const original='/api/profile/showcase/imported-source?'+new URLSearchParams({reference:JSON.stringify(reference)});
+ const stream=original+'&file=preview';
+ const [item]=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'profile:artist:imported-song',receizId:'imported-song',title:'Held song',ownerUsername:'artist',profileOriginal:{mediaKind:'audio',media:{kind:'audio',originalDownloadSrc:original,originalDownloadSha256Hex:source.digest,gateAudioPlayback:false,playbackSrc:stream,playbackMime:'audio/mpeg'}}}]}}).items;
+ expect(item?.playback?.url).toBe('https://receiz.com'+stream);
+ const held:HeldDeposit={...source,kind:'proof',status:'held-proof',title:'Held song',pulse:'10',composerOriginal:true};
+ open.mockResolvedValue({artifactDigest:source.digest,files:[{kind:'audio',filename:'Song.mp3',mimeType:'audio/mpeg',bytes:new Uint8Array([1]),payloadDigest:'b'.repeat(64)}]});
+ vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:exact-preview');
+ const host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(async()=>root.render(<PublicAssetDetail item={item!} readOnly heldAudio={held}/>));
+  expect(host.querySelector('audio')?.getAttribute('src')).toBe('blob:exact-preview');
+  expect(open).toHaveBeenCalledExactlyOnceWith(source,expect.any(AbortSignal));
+  expect(fetcher).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());}
 });
 it('mounts native public range video immediately without downloading or verifying the complete movie first',async()=>{

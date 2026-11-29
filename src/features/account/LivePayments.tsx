@@ -135,7 +135,7 @@ export function LiveSend({ identity, active = true, onRefresh = () => {}, initia
   </>;
   if (mode === 'asset' && identity) return <>{choices}
     <SendHeldOwnership key={identity.binding?.artifactSha256} identity={identity} initialDigest=""
-      showAllCategories heldView={identity.readHeldDeposits ? heldView : undefined}
+      showAllCategories active={active} heldView={identity.readHeldDeposits ? heldView : undefined}
       marketItems={marketItems} showcase={showcase} onRefresh={onRefresh}/>
   </>;
   const request=()=>({amountUsdCents:bankOperationDollars(amount),recipient:recipientCoordinate,note:sendNote});

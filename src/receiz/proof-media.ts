@@ -18,7 +18,7 @@ export type BookBlock={kind:'paragraph'|'heading'|'quote'|'image';text:string;pa
 export type BookChapter={title:string;text:string;blocks?:BookBlock[]};
 export type MediaFile={kind:MediaKind;filename:string;mimeType:string;bytes:Uint8Array;payloadDigest:string;memberPath?:string;text?:string;details?:MomentMetadata;chapters?:BookChapter[];book?:{title:string;author:string|null;images:{path:string;mimeType:string;bytes:Uint8Array}[]}};
 export type ProofMediaSource={kind:'held';bytes:Uint8Array;filename:string;digest:string;related?:readonly {digest:string;bytes:Uint8Array;filename:string}[]}|{kind:'public';url:string;digest:string;postUrl?:string;hasLongForm?:boolean};
-export type OpenedProofMedia={artifactDigest:string;files:MediaFile[];linkedArtifactDigest?:string;readText?:(signal?:AbortSignal)=>Promise<ProofReading>};
+export type OpenedProofMedia={artifactDigest:string;files:MediaFile[];linkedArtifactDigest?:string;readArtwork?:()=>Promise<Blob>;readText?:(signal?:AbortSignal)=>Promise<ProofReading>};
 const publicMedia=new Map<string,OpenedProofMedia>();
 type PublicMediaPreparation={controller:AbortController;work:Promise<OpenedProofMedia>;readers:number;done:boolean};
 const publicMediaPreparations=new Map<string,PublicMediaPreparation>();
@@ -54,6 +54,11 @@ async function readBasicMediaPayload(payload:ReceizVerifiedPayload,json?:ReturnT
  return [file];
 }
 export type ComposerMediaContext={ownerReceizId:string;resolveFile(file:ComposerAssetFile):Promise<Uint8Array>};
+async function readVerifiedComposerFile(file:ComposerAssetFile,composer:ComposerMediaContext){
+ const bytes=await composer.resolveFile(file),{sha256ReceizBytes}=await import('@receiz/sdk');
+ if(bytes.length!==file.size||await sha256ReceizBytes(bytes)!==file.sha256)throw Error('The original file does not match its sealed source.');
+ return bytes;
+}
 async function readPayload(payload:ReceizVerifiedPayload,json:ReturnType<typeof readMediaJson>,composer?:ComposerMediaContext,authored?:ComposerAssetContent):Promise<MediaFile[]>{
  if(!payload.bytes.length||payload.bytes.length>originalReadLimit(payload.bytes,MAX,payload.mimeType))throw Error('This media exceeds the supported reader capacity.');
  if(json){
@@ -62,7 +67,7 @@ async function readPayload(payload:ReceizVerifiedPayload,json:ReturnType<typeof 
    if(!composer)throw Error('The original files are not available in this view.');
    const content=authored??readComposerAssetContent(value,composer.ownerReceizId),files:MediaFile[]=[];
    const primary=content.files.find(file=>file.role==='primary');
-   if(primary){const bytes=await composer.resolveFile(primary),{sha256ReceizBytes}=await import('@receiz/sdk');if(bytes.length!==primary.size||await sha256ReceizBytes(bytes)!==primary.sha256)throw Error('The original file does not match its sealed source.');files.push(...await readBasicMediaPayload({bytes,filename:primary.name,mimeType:primary.mime,sha256:primary.sha256},undefined,readComposerCapacity().maxPrimaryBytes[content.kind]??MAX));}
+   if(primary){const bytes=await readVerifiedComposerFile(primary,composer);files.push(...await readBasicMediaPayload({bytes,filename:primary.name,mimeType:primary.mime,sha256:primary.sha256},undefined,readComposerCapacity().maxPrimaryBytes[content.kind]??MAX));}
    if(content.longForm&&(!authored||!primary)){const {sha256ReceizBytes}=await import('@receiz/sdk'),bytes=new TextEncoder().encode(content.title+'\n\n'+content.longForm);files.push(...await readBasicMediaPayload({bytes,sha256:await sha256ReceizBytes(bytes),filename:'Long-form text.txt',mimeType:'text/plain'}));}
    return files;
   }
@@ -188,5 +193,7 @@ async function openOriginalMedia(source:ProofMediaSource,signal?:AbortSignal):Pr
    sha256:await sha256ReceizBytes(new TextEncoder().encode(authored.longForm)),artifactDigest:source.digest}));
   const result=await carriedReading;signal?.throwIfAborted();return result;
  }:source.kind==='public'&&source.hasLongForm&&source.postUrl?(signal?:AbortSignal)=>readPublicProofReading(source.postUrl!,source.digest,signal):undefined;
- return {artifactDigest:source.digest,files,...(readText?{readText}:{})};
+ const cover=source.kind==='held'&&authored?.kind==='audio'?authored.files.find(file=>file.role==='cover'&&image.has(file.mime)):undefined;
+ const readArtwork=cover&&composer?async()=>new Blob([new Uint8Array(await readVerifiedComposerFile(cover,composer))],{type:cover.mime}):undefined;
+ return {artifactDigest:source.digest,files,...(readText?{readText}:{}),...(readArtwork?{readArtwork}:{})};
 }

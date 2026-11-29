@@ -119,6 +119,11 @@ export function readAssetSignatureCheckpoint(value:unknown,ownerReceizId:string,
   return source?.pbiReceiptHash?{pbiReceiptHash:source.pbiReceiptHash,delivered:!unfinishedSignature(source)}:null;
  }catch{return null;}
 }
+export function readUnconfirmedAssetPublication(value:unknown,ownerReceizId:string,sourceDigest:string):AssetPublicationDelivery|null{
+ const source=selectedSource(readAssetPublicationState(value,ownerReceizId),sourceDigest);
+ if(!source||source.status==='published')return null;
+ return source.receipt?projectReceipt(source.receipt):{status:source.status};
+}
 function readReceipt(value:unknown):AssetPublicationReceipt{
  const receipt=value as AssetPublicationReceipt;
  if(!receipt)throw Error('BANK_ASSET_PUBLICATION_RECEIPT_INVALID');
