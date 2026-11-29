@@ -8,3 +8,5 @@
 
 /* Readable text entry avoids automatic focus magnification; page zoom stays available. */
 @media(pointer:coarse){.public-copy-select select{font-size:16px}}
+
+.public-currency-voting{display:inline-flex;align-items:center;gap:5px;margin-inline-start:14px;color:var(--bank-link);text-transform:none;letter-spacing:normal}

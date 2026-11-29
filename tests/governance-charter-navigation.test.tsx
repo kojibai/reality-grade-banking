@@ -5,6 +5,8 @@ import {createRoot} from 'react-dom/client';
 import {GovernanceRegister} from '../src/features/voting/GovernanceRegister';
 import {GovernanceDetail} from '../src/features/voting/GovernanceDetail';
 import {rows} from '../src/features/voting/example/collection';
+import {currencyGovernancePath,governanceCurrencyLocation,spotlightGovernance} from '../src/receiz/governance-links';
+import {retainedPublicCurrencyAsset} from '../src/receiz/public-asset-page';
 import {proposalEvidence} from '../src/receiz/governance-closure';
 import {ofKind} from '../src/receiz/governance-view';
 import {CurrencyDecisionApplication} from '../src/features/voting/CurrencyDecisionApplication';
@@ -57,6 +59,19 @@ it('shows the held currency artwork on Spotlight’s existing charter without a 
   expect(existing.document.terms.logo).toBeUndefined();
   await act(async()=>root.render(<GovernanceDetail published row={existing} rows={records} actor={null} go={()=>{}} back={()=>{}} review={()=>{}} compose={()=>{}} download={()=>{}}/>));
   expect(host.querySelector('img[alt="Currency artwork"]')?.getAttribute('src')).toMatch(/^data:image\/webp;base64,/u);
+  await act(async()=>[...host.querySelectorAll<HTMLButtonElement>('nav button')].find(button=>button.textContent==='Currency')!.click());
+  const currency=host.querySelector<HTMLElement>('[aria-label="Currency details"]')!;
+  expect(currency.querySelector('h3')?.textContent).toBe('Spotlight Credit');
+  expect(currency.textContent).toContain('$0.03');
+  expect(currency.textContent).toContain('0.001 SPT');
+  expect(currency.querySelector('.currency-mark img')?.getAttribute('src')).toMatch(/^data:image\/webp;base64,/);
+  expect(currency.querySelector('a')?.getAttribute('href')).toBe('/asset/'+encodeURIComponent(spotlightGovernance.listing)+'/');
+  const pageLink=currency.querySelector<HTMLAnchorElement>('a')!;
+  await act(async()=>{const click=new MouseEvent('click',{bubbles:true,cancelable:true});click.preventDefault();pageLink.dispatchEvent(click);});
+  expect(retainedPublicCurrencyAsset(spotlightGovernance.assetId)?.title).toBe('Spotlight Credit');
+  expect(currencyGovernancePath(spotlightGovernance.assetId)).toBe('/vote/charters/'+existing.digest+'/');
+  const otherId='f'.repeat(64);
+  expect(governanceCurrencyLocation(new URL(currencyGovernancePath(otherId),'https://bankeiz.com'))).toBe(otherId);
   expect(fetcher).not.toHaveBeenCalled();
  }finally{fetcher.mockRestore();await act(async()=>root.unmount());}
 });

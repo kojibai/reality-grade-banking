@@ -219,3 +219,16 @@
   letter-spacing: -.03em;
 }
 .voting-board--currency .gov-form :is(input:not([type=checkbox]), select, textarea) { border-radius: 12px; }
+
+.gov-currency-market{display:grid;gap:16px}
+.gov-currency-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gov-currency-title>.currency-mark{width:44px;height:44px}
+.gov-currency-title>div{flex:1;min-width:140px}
+.gov-currency-title h3{margin:0 0 3px}
+.gov-currency-title span,.gov-currency-rules dt{color:var(--gov-muted)}
+.gov-currency-title .gov-link{padding:6px 0}
+.gov-currency-market .asset-price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gov-currency-market .asset-price-amount{font-size:clamp(1.7rem,5vw,2.4rem);font-variant-numeric:tabular-nums}
+.gov-currency-rules{display:grid;gap:10px;margin:0;padding-top:12px;border-top:1px solid var(--gov-rule)}
+.gov-currency-rules>div{display:flex;justify-content:space-between;gap:12px}
+.gov-currency-rules dd{margin:0;text-align:right;font-weight:600}

@@ -6,6 +6,7 @@ import type {OpenIdentity} from '../../receiz/native-identity';
 import {PaymentFacts} from './CharterExecutionFields';
 import {charterArtwork} from './charter-artwork';
 import {GovernanceLink} from './GovernanceLink';
+import {CharterCurrency} from './CharterCurrency';
 import {verifyGovernanceTally} from '../../receiz/governance-evidence';
 import {GovernanceProof} from './GovernanceProof';
 import type {GovernanceOriginal} from '../../receiz/governance-documents';
@@ -85,7 +86,7 @@ type ExampleRecord={member:(owner:string)=>string;path:(row:GovernanceRow)=>stri
 type Props={currencyDeliveryRows?:readonly GovernanceRow[];onCurrencyApplied?:CurrencyVotingContext['onApplied'];memberName?:(owner:string)=>string;practicePanel?:(panel:'People'|'Charter rules'|'Decisions'|'Proposal')=>ReactNode;allowEntry?:boolean;identity?:OpenIdentity|null;example?:ExampleRecord;published:boolean;read?:(digest:string)=>Promise<GovernanceOriginal>;row:GovernanceRow;rows:readonly GovernanceRow[];actor:string|null;go:(digest:string)=>void;back:()=>void;review:(terms:GovernanceTerms)=>void;compose?:(charter:string)=>void;download:(row:GovernanceRow)=>void};
 export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,rows,actor,go,back,review,compose,download,read,published,example,memberName,practicePanel,identity=null,allowEntry=false}:Props){
   const [choice,setChoice]=useState(''),[text,setText]=useState(''),[delegate,setDelegate]=useState(''),[scope,setScope]=useState(''),[expiry,setExpiry]=useState(''),[officeName,setOfficeName]=useState(''),[statement,setStatement]=useState('');
-  const [charterTab,setCharterTab]=useState<'Decisions'|'People'|'Charter rules'>('Decisions');
+  const [charterTab,setCharterTab]=useState<'Decisions'|'People'|'Charter rules'|'Currency'>('Decisions');
   const [audit,setAudit]=useState<{at:readonly GovernanceRow[];message:string}|null>(null),[checking,setChecking]=useState(false);
   async function verifyTally(){
     if(!read)return;setChecking(true);setAudit(null);
@@ -96,6 +97,8 @@ export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,row
   }
   const terms=row.document.terms,charter=ofKind(rows,'charter').find(item=>item.digest===(terms.kind==='charter'?row.digest:terms.charter)),ratified=charter?charterRatification(charter,rows):null;
   const artwork=charterArtwork(row);
+  const currencyScope=terms.kind==='charter'&&!example ? terms.rules.execution?.currency : undefined;
+  const currentTab=charterTab==='Currency'&&!currencyScope?'Decisions':charterTab;
   const authorized=Boolean(actor&&charter&&charterAdmitsMember(charter.document.terms.rules,actor)),proposal=ofKind([row],'proposal')[0];
   const registered=charter?.document.terms.rules.execution?.rule==='registered-roll-closure-v1';
   const register=proposal&&charter&&!registered?ballotRegister(proposal,charter,rows):null;
@@ -124,26 +127,27 @@ export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,row
   return <section className="gov-stack">
     <button className="gov-link" onClick={back}><ArrowLeft size={16}/>Back</button>
     <div className="gov-record-heading"><small className="gov-kicker">{terms.kind}</small><div className="gov-detail-title"><h2>{terms.kind==='ballot'?member(terms.choice):governanceTitle(row)}</h2>{(published||example)&&<GovernanceLink row={row} path={example?.path(row)}/>}</div><small className="gov-meta">By {member(row.document.author)}</small><GovernanceTime pulse={row.pulse} label={proposal?'Proposed':'Sealed'}/></div>
-    {terms.kind==='charter'&&<>{artwork&&charterTab!=='Charter rules'&&<img className="gov-logo" src={artwork} alt={terms.logo?'Charter logo':'Currency artwork'}/>}<p>{terms.rules.purpose}</p><nav className="gov-tabs" aria-label="Charter sections">{(['Decisions','People','Charter rules'] as const).map(name=><button key={name} aria-current={charterTab===name?'page':undefined} onClick={()=>setCharterTab(name)}>{name}</button>)}</nav></>}
-    {terms.kind==='charter'&&practicePanel?.(charterTab)}
-    {terms.kind==='charter'&&charterTab==='Decisions'&&<section className="gov-charter-decisions">
+    {terms.kind==='charter'&&<>{artwork&&currentTab!=='Charter rules'&&currentTab!=='Currency'&&<img className="gov-logo" src={artwork} alt={terms.logo?'Charter logo':'Currency artwork'}/>}<p>{terms.rules.purpose}</p><nav className="gov-tabs" aria-label="Charter sections">{(['Decisions','People','Charter rules',...(currencyScope?['Currency'] as const:[])] as const).map(name=><button key={name} aria-current={currentTab===name?'page':undefined} onClick={()=>setCharterTab(name)}>{name}</button>)}</nav></>}
+    {terms.kind==='charter'&&currentTab!=='Currency'&&practicePanel?.(currentTab)}
+    {currentTab==='Currency'&&currencyScope&&<CharterCurrency scope={currencyScope} charterDigest={row.digest} artwork={artwork}/>}
+    {terms.kind==='charter'&&currentTab==='Decisions'&&<section className="gov-charter-decisions">
       {compose&&ratified?.complete&&(authorized||registered&&actor||!actor&&allowEntry)&&<button className="gov-primary" onClick={()=>compose(row.digest)}>Create proposal</button>}
       {(['Proposals','Polls'] as const).map(group=>{const list=decisions.filter(r=>(r.document.terms.decision==='Poll')===(group==='Polls'));return <section key={group}><div className="gov-section-heading"><h3>{group}</h3><small>{list.length}</small></div>
         {list.length?list.map(item=><div className="gov-list-item" key={item.digest}><button className="gov-row" onClick={()=>go(item.digest)}><span className="gov-meta">{item.document.terms.decision}</span><strong>{governanceTitle(item)}</strong><GovernanceTime pulse={item.pulse} label="Proposed"/></button></div>):<p>No {group.toLowerCase()} held for this charter.</p>}</section>;})}
     </section>}
-    {terms.kind==='charter'&&(charterTab==='Charter rules'||!ratified?.complete&&charterTab==='Decisions')&&charter&&ratified&&<section className="gov-box"><h3>Founding ratification</h3><p>{ratified.signed.size} of {charter.document.terms.rules.founders.length} named founders have ratified this exact Original.</p>
+    {terms.kind==='charter'&&(currentTab==='Charter rules'||!ratified?.complete&&currentTab==='Decisions')&&charter&&ratified&&<section className="gov-box"><h3>Founding ratification</h3><p>{ratified.signed.size} of {charter.document.terms.rules.founders.length} named founders have ratified this exact Original.</p>
       {founder&&!ratified.signed.has(actor!)&&<button className="gov-primary" onClick={()=>review({kind:'ratification',charter:row.digest})}><FileCheck2/>Review ratification</button>}
       {ratified.approvals.map(recordLink)}
     </section>}
-    {terms.kind==='charter'&&charterTab==='People'&&<><section><h3>Voting members</h3>{registered?<p>Each proposal has its own accepted voter roll.</p>:<>{terms.rules.participation&&<p>Anyone with a Receiz identity may participate.</p>}<ul className="gov-members">{charterElectorate(terms.rules).map(id=><li key={id}>{member(id)}</li>)}</ul></>}</section>
+    {terms.kind==='charter'&&currentTab==='People'&&<><section><h3>Voting members</h3>{registered?<p>Each proposal has its own accepted voter roll.</p>:<>{terms.rules.participation&&<p>Anyone with a Receiz identity may participate.</p>}<ul className="gov-members">{charterElectorate(terms.rules).map(id=><li key={id}>{member(id)}</li>)}</ul></>}</section>
       <section><h3>Offices</h3>{offices.length?offices.map(o=><div key={o.name}><strong>{o.name}</strong><p>{o.seats} {o.seats===1?'seat':'seats'} · {o.selection} · {o.term}</p></div>):<p>This charter has no offices.</p>}</section>
       {ofKind(related,'mandate').length>0&&<section><h3>Public mandates</h3>{ofKind(related,'mandate').map(recordLink)}</section>}
       {ofKind(related,'candidacy').length>0&&<section><h3>Candidate statements</h3>{ofKind(related,'candidacy').map(recordLink)}</section>}
     </>}
-    {terms.kind==='charter'&&charterTab==='People'&&actor&&ratified?.complete&&candidateOffices.length>0&&<details><summary>Stand for an office</summary><form className="gov-form" onSubmit={e=>{e.preventDefault();review({kind:'candidacy',charter:row.digest,office:officeName,statement:statement.trim()});}}>
+    {terms.kind==='charter'&&currentTab==='People'&&actor&&ratified?.complete&&candidateOffices.length>0&&<details><summary>Stand for an office</summary><form className="gov-form" onSubmit={e=>{e.preventDefault();review({kind:'candidacy',charter:row.digest,office:officeName,statement:statement.trim()});}}>
       <label>Office<select required value={officeName} onChange={e=>setOfficeName(e.target.value)}><option value="">Choose an office</option>{candidateOffices.map(o=><option key={o.name}>{o.name}</option>)}</select></label>
       <label>Your public candidate statement<textarea required maxLength={4000} value={statement} onChange={e=>setStatement(e.target.value)}/></label><button>Review candidacy</button></form></details>}
-    {terms.kind==='charter'?(charterTab==='Charter rules'&&<GovernanceFacts member={member} terms={terms}/>):
+    {terms.kind==='charter'?(currentTab==='Charter rules'&&<GovernanceFacts member={member} terms={terms}/>):
       terms.kind==='proposal'?<><ProposalText text={terms.text}/><details><summary>Proposal terms</summary><GovernanceFacts member={member} terms={terms}/></details></>:<GovernanceFacts member={member} terms={terms}/>}
     {(terms.kind==='ballot'||terms.kind==='registration')&&<div className="gov-actions"><button onClick={()=>go(terms.proposal)}>Open proposal</button>{terms.kind==='ballot'&&terms.previous&&<button onClick={()=>go(terms.previous!)}>Previous ballot</button>}</div>}
     {charter&&terms.kind!=='charter'&&<button className="gov-link" onClick={()=>go(charter.digest)}>Read governing charter · {charter.document.terms.rules.name}</button>}
@@ -176,10 +180,10 @@ export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,row
     {proposal&&practicePanel?.('Proposal')}
     {proposal&&ofKind(related,'challenge').length>0&&<section><h3>Challenges</h3>{ofKind(related,'challenge').map(recordLink)}</section>}
     {terms.kind==='proposal'&&actor&&!registered&&<details><summary>Challenge this decision</summary><form className="gov-form" onSubmit={e=>{e.preventDefault();review({kind:'challenge',charter:terms.charter,proposal:row.digest,text:text.trim()});}}><label>Public evidence and requested remedy<textarea required maxLength={4000} value={text} onChange={e=>setText(e.target.value)}/></label><button>Review challenge</button></form></details>}
-    {terms.kind==='charter'&&charterTab==='People'&&terms.rules.allowMandates&&authorized&&ratified?.complete&&<details><summary>Manage representation</summary><form className="gov-form" onSubmit={e=>{e.preventDefault();review({kind:'mandate',charter:row.digest,delegate:delegate||null,scope:scope.trim(),untilKaiPulse:expiry,previous:mandateHeads[0]?.digest??null});}}>
+    {terms.kind==='charter'&&currentTab==='People'&&terms.rules.allowMandates&&authorized&&ratified?.complete&&<details><summary>Manage representation</summary><form className="gov-form" onSubmit={e=>{e.preventDefault();review({kind:'mandate',charter:row.digest,delegate:delegate||null,scope:scope.trim(),untilKaiPulse:expiry,previous:mandateHeads[0]?.digest??null});}}>
       <label>Representative{terms.rules.participation?<input value={delegate} placeholder="Receiz owner ID" onChange={e=>setDelegate(e.target.value.trim())}/>:<select value={delegate} onChange={e=>setDelegate(e.target.value)}><option value="">Revoke this scope</option>{charterElectorate(terms.rules).filter(id=>id!==actor).map(id=><option key={id} value={id}>{member(id)}</option>)}</select>}</label><label>Decision scope<select required value={scope} onChange={e=>setScope(e.target.value)}><option value="">Choose a scope</option>{['Policy','Poll','Treasury','Election','Amendment'].map(v=><option key={v} value={v}>{member(v)}</option>)}</select></label><small>A mandate applies to proposals opened after it is issued. A direct ballot overrides representation.</small>
       <label>Expiry in Kai pulses<input required pattern="[1-9][0-9]{0,24}" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label><button disabled={mandateHeads.length>1||(!delegate&&!mandateHeads.length)}>Review mandate</button></form></details>}
-    {(terms.kind!=='charter'||charterTab==='Charter rules')&&(example?<section className="gov-box"><h3>Example Original</h3><p>Issued under the example’s test root. Each download contains the complete sealed record.</p><dl className="gov-facts"><div><dt>Signing owner</dt><dd>{member(row.document.author)}</dd></div><div><dt>Original SHA-256</dt><dd className="gov-proof-id">{row.digest}</dd></div></dl>{example.file(row.digest)&&<a href={example.file(row.digest)!} download={'governance-'+terms.kind+'.receized.json'}>Download example Original</a>}</section>:read&&<GovernanceProof {...{row,rows,go,download,read}}/>)}
+    {(terms.kind!=='charter'||currentTab==='Charter rules')&&(example?<section className="gov-box"><h3>Example Original</h3><p>Issued under the example’s test root. Each download contains the complete sealed record.</p><dl className="gov-facts"><div><dt>Signing owner</dt><dd>{member(row.document.author)}</dd></div><div><dt>Original SHA-256</dt><dd className="gov-proof-id">{row.digest}</dd></div></dl>{example.file(row.digest)&&<a href={example.file(row.digest)!} download={'governance-'+terms.kind+'.receized.json'}>Download example Original</a>}</section>:read&&<GovernanceProof {...{row,rows,go,download,read}}/>)}
     {history.length>0&&<details><summary>Public history ({history.length})</summary>{history.map(recordLink)}</details>}
   </section>;
 }

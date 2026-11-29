@@ -1,6 +1,6 @@
 import {InlineOpening} from '../components/InlineOpening';
 import {lazy,Suspense,useEffect,useLayoutEffect,useState} from 'react';
-import {ArrowLeft,ChevronDown} from 'lucide-react';
+import {ArrowLeft,ArrowUpRight,ChevronDown} from 'lucide-react';
 import type {PublicMarketItem} from '../receiz/public-market';
 import {AssetPageLinks} from '../components/AssetPageLinks';
 import {PublicAssetDetail} from '../features/market/PublicAssetDetail';
@@ -10,6 +10,7 @@ import './asset-page.css';
 // reader remains lazy. A cached reader must not depend on disabled Bank CSS.
 import '../features/ledger/ledger-inspector.css';
 import '../styles/source-links.css';
+import {currencyGovernancePath} from '../receiz/governance-links';
 import {retainPublicAsset} from '../receiz/public-asset-page';
 import {beginPublicAssetTrade,beginPublicCurrencyGovernance} from '../receiz/public-asset-trade';
 import {PublicAssetTradeHost} from './PublicAssetTradeHost';
@@ -28,5 +29,6 @@ export function PublicAssetPage({item,returnPath='/explore/'}:{item:PublicMarket
   retainPublicAsset(item);
   beginPublicAssetTrade({itemId:item.id,title:item.title,side,fromCurrencyLink:true});
  },[item]);
- return <article className="public-asset-page"><nav className="public-asset-top" aria-label="Asset navigation"><a href={destination.path}><ArrowLeft size={15}/>{destination.label}</a><AssetPageLinks item={item} standalone/></nav><div className="public-asset-category">{marketContentLabel(item)} · Public original</div><PublicAssetDetail item={item} standalone onTrade={side=>beginPublicAssetTrade({itemId:item.id,side,title:item.title})} onCurrencyGovernance={item.nativeAsset?.currency?.issuerControls?charterArtwork=>beginPublicCurrencyGovernance({currencyAssetId:item.nativeAsset!.id,title:item.title,charterArtwork}):undefined}/><details className="public-asset-evidence" onToggle={event=>setDepth(event.currentTarget.open)}><summary>History &amp; original evidence<ChevronDown size={17}/></summary>{depth&&<Suspense fallback={<p className="body-copy small-copy"><InlineOpening label="Preparing the evidence reader"/></p>}><AssetEvidence item={item}/></Suspense>}</details><nav className="public-asset-bottom" aria-label="Understand this asset"><a href="/learn/ownership/">Ownership</a><a href="/learn/how-value-works/">Valuation method</a><a href="/learn/asset-rights-and-backing/">Rights &amp; backing</a></nav><PublicAssetTradeHost/></article>;
+ return <article className="public-asset-page"><nav className="public-asset-top" aria-label="Asset navigation"><a href={destination.path}><ArrowLeft size={15}/>{destination.label}</a><AssetPageLinks item={item} standalone/></nav><div className="public-asset-category">{marketContentLabel(item)} · Public original{item.nativeAsset?.currency&&
+   <a className="public-currency-voting" href={currencyGovernancePath(item.nativeAsset.id)}>Public voting <ArrowUpRight size={14}/></a>}</div><PublicAssetDetail item={item} standalone onTrade={side=>beginPublicAssetTrade({itemId:item.id,side,title:item.title})} onCurrencyGovernance={item.nativeAsset?.currency?.issuerControls?charterArtwork=>beginPublicCurrencyGovernance({currencyAssetId:item.nativeAsset!.id,title:item.title,charterArtwork}):undefined}/><details className="public-asset-evidence" onToggle={event=>setDepth(event.currentTarget.open)}><summary>History &amp; original evidence<ChevronDown size={17}/></summary>{depth&&<Suspense fallback={<p className="body-copy small-copy"><InlineOpening label="Preparing the evidence reader"/></p>}><AssetEvidence item={item}/></Suspense>}</details><nav className="public-asset-bottom" aria-label="Understand this asset"><a href="/learn/ownership/">Ownership</a><a href="/learn/how-value-works/">Valuation method</a><a href="/learn/asset-rights-and-backing/">Rights &amp; backing</a></nav><PublicAssetTradeHost/></article>;
 }

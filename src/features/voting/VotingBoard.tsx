@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useMemo,useState,useSyncExternalStore} from
 import {BookOpen,Download,FileCheck2,LogOut,RefreshCw,Upload} from 'lucide-react';
 import {reviewClosure} from '../../receiz/governance-closure';
 import {followGovernanceAdditions,notifyGovernancePublication} from '../../receiz/governance-live';
-import {governanceLocation,governancePath} from '../../receiz/governance-links';
+import {governanceCurrencyLocation,governanceLocation,governancePath} from '../../receiz/governance-links';
 import {GovernanceRegister,GovernanceHeading} from './GovernanceRegister';
 import {saveIdentityRecord} from '../../checkout/CheckoutIdentity';
 import {MeetingIdentity} from '../meeting/MeetingIdentity';
@@ -56,6 +56,7 @@ export function VotingBoard({currency,inCurrencyIssuance,profile,initialDigest,i
   const [founding,setFounding]=useState<FoundingDraft|null>(null),[editionSource,setEditionSource]=useState('');
   const previouslyAccountBound=useRef(Boolean(accountIdentity));
   const linkedRecord=useRef(initialDigest??null);
+  const [currencyFilter,setCurrencyFilter]=useState(()=>typeof location==='undefined'?null:governanceCurrencyLocation(new URL(location.href)));
   const pendingFounding=useRef<FoundingOrganization|null>(null);
   const trail=useRef<string[]>([]);
   const session=useRef<ReturnType<typeof checkoutIdentitySession>|null>(null),fileInput=useRef<HTMLInputElement>(null),active=useRef(true),acting=useRef(false),currentIdentity=useRef(identity);
@@ -89,10 +90,14 @@ export function VotingBoard({currency,inCurrencyIssuance,profile,initialDigest,i
       return rows.filter(row=>row.document.terms.kind==='charter'?related.has(row.digest):related.has(row.document.terms.charter));
     }
     if(profile&&publicProfile)return publicRows.filter(r=>governanceRowOnProfile(r,profile));
+    if(!profile&&currencyFilter){
+      const ids=new Set(ofKind(publicRows,'charter').filter(r=>r.document.terms.rules.execution?.currency?.assetId===currencyFilter).map(r=>r.digest));
+      return publicRows.filter(r=>r.document.terms.kind==='charter'?ids.has(r.digest):ids.has(r.document.terms.charter));
+    }
     const personalProfile=profile??(uid?{uid,username:accountUsername}:null);
     if(personal)return rows.filter(r=>r.document.author===actor||Boolean(personalProfile&&governanceRowOnProfile(r,personalProfile)));
     return publicRows;
-  },[publicRows,rows,publicProfile,personal,actor,profile,uid,accountUsername,currency]);
+  },[publicRows,rows,publicProfile,personal,actor,profile,uid,accountUsername,currency,currencyFilter]);
   const exact=(digest:string)=>{const local=privateSources.find(o=>o.digest===digest);return local?Promise.resolve(local):heldGovernanceOriginal(digest);};
   const check=(who:OpenIdentity|null)=>{if(!active.current||currentIdentity.current!==who)throw Error('The open identity changed.');};
   const setOwner=useCallback((who:OpenIdentity|null)=>{currentIdentity.current=who;setIdentity(who);setFiles([]);setAttachments([]);setWriting(false);setFounding(null);setEditionSource('');setTerms(null);setScreen(prev=>prev==='detail'?prev:'list');setPrivateSources([]);setSaved(null);setOutbox([]);setPreparedName(null);},[]);
@@ -179,7 +184,8 @@ export function VotingBoard({currency,inCurrencyIssuance,profile,initialDigest,i
     if(profile||embedded)return;
     function navigate(){
       if(!/^\/vote(?:\/|$)/.test(location.pathname))return;
-      const id=governanceLocation(new URL(location.href));
+      const url=new URL(location.href),id=governanceLocation(url);
+      setCurrencyFilter(governanceCurrencyLocation(url));
       if(id===linkedRecord.current)return;
       linkedRecord.current=id;if(!id)document.title='Public voting · Bankeiz';trail.current=[];select(id??'');setScreen(id?'detail':'list');setError('');
     }
@@ -349,7 +355,7 @@ export function VotingBoard({currency,inCurrencyIssuance,profile,initialDigest,i
   }
   const registeredCharter = chosen?.document.terms.kind === 'charter'
     && chosen.document.terms.rules.execution?.rule === 'registered-roll-closure-v1';
-  const createCharter = !publicProfile&&!currency?.charterDigest
+  const createCharter = !publicProfile&&!currency?.charterDigest&&!currencyFilter
     ? <button type="button" disabled={busy||entryBusy} className="gov-primary" onClick={()=>start('charter')}><BookOpen size={16} aria-hidden="true"/>Create charter</button>
     : null;
   return <div className={embedded?'voting-board voting-board--currency':'voting-board'} aria-label={embedded?'Currency voting':'Voting'}>
@@ -362,12 +368,12 @@ export function VotingBoard({currency,inCurrencyIssuance,profile,initialDigest,i
             : 'Define who can vote and which currency terms they can change. Founders ratify the charter before you link it.'}</p>}
         </div>
         {createCharter}
-      </header> : <GovernanceHeading mark={!profile} eyebrow={profile&&!publicProfile?(publicId?'@'+publicId:undefined):profile?.name} title={profile&&!publicProfile?profile.name:publicProfile?'Public voting record':actor?'Voting dashboard':'Public voting'}>
-        {createCharter}
+      </header> : <GovernanceHeading mark={!profile} eyebrow={profile&&!publicProfile?(publicId?'@'+publicId:undefined):profile?.name} title={profile&&!publicProfile?profile.name:publicProfile?'Public voting record':currencyFilter?'Currency voting':actor?'Voting dashboard':'Public voting'}>
+        {currencyFilter?<a className="gov-link" href="/vote/">All charters</a>:createCharter}
       </GovernanceHeading>}
       {(!embedded||!actor)&&<div className="gov-account-bar">
       {!profile&&!actor&&entry}
-      {actor&&!embedded&&<div className="gov-scope"><button aria-pressed={!personal} onClick={()=>setPersonal(false)}>Network</button><button aria-pressed={personal} onClick={()=>setPersonal(true)}>My activity</button></div>}
+      {actor&&!embedded&&!currencyFilter&&<div className="gov-scope"><button aria-pressed={!personal} onClick={()=>setPersonal(false)}>Network</button><button aria-pressed={personal} onClick={()=>setPersonal(true)}>My activity</button></div>}
       {!profile&&actor&&publicId&&<span className="gov-session-name">@{publicId}</span>}
       {!profile&&!accountIdentity&&actor&&<button className="gov-icon gov-logout" type="button" aria-label="Log out of voting" title="Log out of voting" disabled={busy||entryBusy} onClick={closeVotingSession}><LogOut size={18} strokeWidth={1.6}/></button>}
       </div>}
