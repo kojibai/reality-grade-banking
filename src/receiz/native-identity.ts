@@ -267,7 +267,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   const restoringLedger = restoreLedger();
   if (!knownWallet) await restoringLedger;
 
-  const heldFetch: typeof fetch = (input, init) => nativeFetch(input, { ...init, signal: AbortSignal.any([lifetime.signal, ...(init?.signal ? [init.signal] : []), AbortSignal.timeout(nativeRequestTimeout(input))]) });
+  const heldFetch: typeof fetch = (input, init) => nativeFetch(input, { ...init, signal: AbortSignal.any([lifetime.signal, ...(init?.signal ? [init.signal] : []), AbortSignal.timeout(nativeRequestTimeout(input,init?.method))]) });
   const unsigned = sdk.createReceizClient({ applicationId: BANK_APPLICATION_ID, baseUrl: 'https://receiz.com', fetchImpl: heldFetch });
   let sealingResources: { wasm: Uint8Array; zkey: Uint8Array } | undefined;
   async function ownedSealer() {
