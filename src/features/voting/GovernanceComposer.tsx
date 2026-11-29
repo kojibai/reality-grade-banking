@@ -6,7 +6,7 @@ import {CharterExecutionFields,PaymentFacts} from './CharterExecutionFields';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {charterTemplates, proposalDraft, proposalTemplates, ruleLabels, scopedRepresentation} from './governance-templates';
 import type {FoundingDraft} from './founding/prepare';
-import {CharterLogoPicker} from './GovernanceFiles';
+import {CharterLogoPicker,prepareCharterLogo} from './GovernanceFiles';
 import {CharterOffices} from './CharterOffices';
 import type {GovernanceRow} from '../../receiz/governance-directory';
 import type {CurrencyVotingContext} from './VotingBoard';
@@ -19,7 +19,18 @@ import type {GovernanceExecutionRegister} from '../../receiz/governance-executio
 
 type Props={currency?:CurrencyVotingContext;founding?:FoundingDraft|null;member?:(id:string)=>string;identity?:OpenIdentity;mode:'charter'|'proposal';owner:string;rows:readonly GovernanceRow[];charter?:Row<'charter'>;charters:readonly Row<'charter'>[];onCharter:(id:string)=>void;onFound:()=>void;onReview:(terms:GovernanceTerms)=>void;onCancel:()=>void};
 export function GovernanceComposer({currency,founding,member,identity,mode,owner,charter,charters,onCharter,onFound,rows,onReview,onCancel}:Props){
-  const [logo,setLogo]=useState(founding?.logo??''),[logoBusy,setLogoBusy]=useState(false);
+  const [logoOverride,setLogo]=useState<string>(),[logoBusy,setLogoBusy]=useState(false);
+  const [currencyLogo,setCurrencyLogo]=useState('');
+  const charterArtwork=mode==='charter'&&!founding?currency?.charterArtwork:null;
+  const logo=logoOverride??founding?.logo??currencyLogo;
+  useEffect(()=>{
+    if(!charterArtwork)return;
+    let active=true;
+    void prepareCharterLogo(charterArtwork).then(value=>{
+      if(active)setCurrencyLogo(value);
+    }).catch(()=>{/* The charter can still use a manually chosen logo. */});
+    return ()=>{active=false;};
+  },[charterArtwork]);
   const [step,setStep]=useState(1),[organization,setOrganization]=useState<string>(founding?.name??''),[founders,setFounders]=useState('');
   const templates=founding?{...charterTemplates,[founding.name]:founding.rules}:charterTemplates;
   const [template,setTemplate]=useState<string>(founding?.name??'Member association');

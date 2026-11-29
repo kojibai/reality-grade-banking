@@ -34,7 +34,7 @@ function PublicAssetTradeFlow({request, account}: {request: PublicAssetTradeRequ
   if('currencyAssetId'in request){
     const uid=account.wallet?.userId??account.identity.walletReceivingAddress?.()??'';
     return <Suspense fallback={<p className="body-copy" role="status">Opening currency governance…</p>}>
-      <CurrencySettings identity={account.identity} accountUid={uid} assetId={request.currencyAssetId} communityInitiallyOpen onRefresh={()=>{void account.refresh();}} />
+      <CurrencySettings identity={account.identity} accountUid={uid} assetId={request.currencyAssetId} charterArtwork={request.charterArtwork} communityInitiallyOpen onRefresh={()=>{void account.refresh();}} />
     </Suspense>;
   }
   if(request.certificateAction==='manage'&&request.certificateToken)return <CertificateManager identity={account.identity} initialToken={request.certificateToken} embedded onClose={()=>closePublicAssetTrade(request.id)} onRefresh={()=>{void account.refresh();}}/>;

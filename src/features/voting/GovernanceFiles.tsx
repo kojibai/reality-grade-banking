@@ -7,14 +7,23 @@ import {useDocumentUrl,saveDocumentFile} from '../messages/documents/DocumentTer
 const DocumentAuthor=lazy(()=>import('./GovernanceDocumentAuthor').then(m=>({default:m.GovernanceDocumentAuthor})));
 const PdfReader=lazy(()=>import('../media/ProofPdfReader'));
 
+export async function prepareCharterLogo(source:File|HTMLImageElement){
+  const {prepareProfileImage}=await import('../../receiz/profile-image');
+  const image=await prepareProfileImage(source,'logo');
+  return new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=()=>reject(Error('The logo could not be read.'));
+    reader.readAsDataURL(image);
+  });
+}
+
 export function CharterLogoPicker({logo,change,busy}:{logo:string;change:(value:string)=>void;busy:(value:boolean)=>void}){
   const [error,setError]=useState(''),ticket=useRef(0);
   async function select(file:File){
     const current=++ticket.current;busy(true);setError('');
     try{
-      const {prepareProfileImage}=await import('../../receiz/profile-image');
-      const image=await prepareProfileImage(file,'logo'),reader=new FileReader();
-      const value=await new Promise<string>((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(Error('The logo could not be read.'));reader.readAsDataURL(image);});
+      const value=await prepareCharterLogo(file);
       if(current===ticket.current)change(value);
     }catch(e){if(current===ticket.current)setError(e instanceof Error?e.message:'Choose another image.');}
     finally{if(current===ticket.current)busy(false);}

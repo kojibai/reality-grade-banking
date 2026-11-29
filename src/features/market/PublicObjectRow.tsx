@@ -1,4 +1,4 @@
-import {useContext,useEffect,useRef,useState,type ReactNode} from 'react';
+import {useContext,useEffect,useRef,useState,type ReactNode,type Ref} from 'react';
 import {PublicDocumentFormatContext} from '../../core/public-document-format';
 import {ArrowDownRight,ArrowUpRight} from 'lucide-react';
 import {AssetMark} from '../../components/AssetMark';
@@ -13,11 +13,11 @@ import {observeOriginalImpression,publicOriginalEngagement} from '../../receiz/p
 import {usePublicObjectArtwork} from '../media/usePublicObjectArtwork';
 import './market.css';
 const percent=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
-export function PublicObjectArtwork({artworkUrl,item,eager=true,children}:{artworkUrl:PublicMarketItem['artworkUrl'];item?:PublicMarketItem;eager?:boolean;children?:(url:string|null|undefined)=>ReactNode}){
+export function PublicObjectArtwork({artworkUrl,item,eager=true,children,imageRef}:{artworkUrl:PublicMarketItem['artworkUrl'];item?:PublicMarketItem;eager?:boolean;imageRef?:Ref<HTMLImageElement>;children?:(url:string|null|undefined)=>ReactNode}){
  const [failedArtwork,setFailedArtwork]=useState<string|null>(null),safeArtwork=usePublicObjectArtwork(artworkUrl,item),artwork=safeArtwork!==failedArtwork?safeArtwork:null;
  if(children)return children(artwork);
  const currency=item?.nativeAsset?.currency;
- if(currency)return <CurrencyMark symbol={currency.symbol} artwork={artwork} eager={eager} onArtworkError={()=>setFailedArtwork(artwork??null)}/>;
+ if(currency)return <CurrencyMark symbol={currency.symbol} artwork={artwork} eager={eager} imageRef={imageRef} onArtworkError={()=>setFailedArtwork(artwork??null)}/>;
  const document=item?.mediaKind==='pdf'&&item.documentUrl&&(!artwork||new URL(artwork).pathname==='/api/receiz/download')?publicDocumentReaderUrl(item.documentUrl,item.assetId):null;
  if(document&&item)return <span className="asset-mark market-object-document"><ProofPdfPreview key={document+':'+item.originalDigest} url={document} title={item.title} cacheKey={'market:'+item.id+':'+(item.originalDigest??document)}/></span>;
  return artwork||artwork===undefined&&!!artworkUrl?<span className="asset-mark market-object-artwork"><img src={artwork??undefined} alt="" loading={eager?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer" crossOrigin={artwork?.includes('/api/proof-material/packages/')?'anonymous':undefined} onError={()=>setFailedArtwork(artwork??null)}/></span>:item?.mediaKind==='moment'?<span className="asset-mark market-object-moment"><MomentCard item={item} thumbnail/></span>:<AssetMark kind="proof"/>;

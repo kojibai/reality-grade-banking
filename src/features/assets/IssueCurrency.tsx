@@ -109,7 +109,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
         name: receipt.review.request.definition.name, code: receipt.review.request.definition.symbol,
         accountUid: currency.issuerAccountId,
         digest: sourceSha256,
-        currency: { assetId: id, priceUsdCentsPerUnit: nativeCurrencyPrice(currency), ...(currency.policy.kind === 'constant-product-pool' ? { poolPricing: true } : {}), salesPaused: currency.salesPaused === true },
+        currency: { assetId: id, charterArtwork: artwork, priceUsdCentsPerUnit: nativeCurrencyPrice(currency), ...(currency.policy.kind === 'constant-product-pool' ? { poolPricing: true } : {}), salesPaused: currency.salesPaused === true },
       });
     } catch {
       setGovernanceError('Could not open the signed issuance terms. You can open Currency settings from your currency in Market.');

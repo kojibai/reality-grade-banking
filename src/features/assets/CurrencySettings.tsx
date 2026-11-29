@@ -14,8 +14,8 @@ import './currency-settings.css';
 const VotingBoard = lazy(() => import('../voting/VotingBoard').then(module => ({ default: module.VotingBoard })));
 
 
-export function CurrencySettings({ identity, accountUid, assetId, onRefresh, communityInitiallyOpen = false }: {
-  identity: OpenIdentity; accountUid: string; assetId: string; onRefresh(): void; communityInitiallyOpen?: boolean;
+export function CurrencySettings({ identity, accountUid, assetId, onRefresh, communityInitiallyOpen = false, charterArtwork }: {
+  identity: OpenIdentity; accountUid: string; assetId: string; onRefresh(): void; communityInitiallyOpen?: boolean; charterArtwork?: HTMLImageElement | null;
 }) {
   const [head, setHead] = useState<CurrencySettingsHead | null>(null);
   const [price, setPrice] = useState('');
@@ -87,7 +87,7 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
         onRefresh={onRefresh} onLinked={setHead} />}
       <Suspense fallback={<InlineOpening label="Opening community governance" />}>
         <VotingBoard accountIdentity={identity} accountUid={accountUid} currency={{
-          assetId, charterDigest:charter, settingsHead:head.currency.governanceSettingsHead,
+          assetId, charterArtwork, charterDigest:charter, settingsHead:head.currency.governanceSettingsHead,
           priceUsdCentsPerUnit:currentPrice, ...(pooled?{poolPricing:true}:{}), salesPaused:head.currency.salesPaused===true,
           onApplied:asset=>{
             if(asset.currency?.governanceCharterSha256===charter&&asset.currency){

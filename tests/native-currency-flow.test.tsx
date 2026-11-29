@@ -20,6 +20,7 @@ import { publicNativeAssetBinding } from '../src/receiz/native-asset-public-bind
 import * as governanceDirectory from '../src/receiz/governance-directory';
 import * as currencyGovernance from '../src/receiz/currency-governance';
 import { governanceSchema } from '../src/receiz/governance-documents';
+import * as profileImage from '../src/receiz/profile-image';
 import { charterTemplates } from '../src/features/voting/governance-templates';
 
 const review=vi.hoisted(()=>({input:undefined as (()=>BankOperationInput|Promise<BankOperationInput>)|undefined,operations:undefined as (()=>Promise<unknown>)|undefined,onResult:undefined as ((result:BankOperationResult)=>void|Promise<void>)|undefined}));
@@ -193,6 +194,8 @@ it.each(['later','founder','managed'] as const)('opens the issued currency chart
  const receipt={schema:'receiz.bank.native-asset-receipt.v1',review:{request:{kind:'issue-currency',actorReceizId:issuer,definition:{name:'Field credit',symbol:'FIELD'}}},
   assetAfter:{id,sourceSha256:'b'.repeat(64),currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'25',issuerControls:true},issuerAccountId:'00000000-0000-4000-8000-000000000001'}}};
  const verifier=vi.spyOn(nativeAsset,'verifyNativeAssetSource').mockResolvedValue({packet,receipt} as unknown as Awaited<ReturnType<typeof nativeAsset.verifyNativeAssetSource>>);
+ const artwork=new File(['currency artwork'],'field.png',{type:'image/png'});
+ const prepareImage=vi.spyOn(profileImage,'prepareProfileImage').mockResolvedValue(new File(['charter artwork'],'profile.webp',{type:'image/webp'}));
  const load=vi.spyOn(globalThis,'fetch').mockRejectedValue(new Error('Public governance reads unavailable'));
  let rows:readonly governanceDirectory.GovernanceRow[]=[];
  const listeners=new Set<()=>void>();
@@ -209,6 +212,9 @@ it.each(['later','founder','managed'] as const)('opens the issued currency chart
   await act(async()=>root.render(<CreateAsset identity={identity} onClose={()=>{}} onRefresh={()=>{}}/>));
   await click('Issue a currency');
   await act(async()=>{enter(host,'Name','Field credit');enter(host,'Currency code','FIELD');});
+  const picker=host.querySelector<HTMLInputElement>('.currency-creation input[type=file]')!;
+  Object.defineProperty(picker,'files',{value:[artwork]});
+  await act(async()=>picker.dispatchEvent(new Event('change',{bubbles:true})));
   await click('Set currency terms');
   await act(async()=>host.querySelector<HTMLInputElement>('input[value=managed]')!.click());
   if(setUpDuringIssuance) {
@@ -224,6 +230,11 @@ it.each(['later','founder','managed'] as const)('opens the issued currency chart
   expect(readPublicAsset).not.toHaveBeenCalled();
   expect(host.textContent).toContain('Field credit · FIELD');
   if(!setUpDuringIssuance) await click('Create charter');
+  await vi.waitFor(async()=>{
+   await act(async()=>{});
+   expect(host.querySelector('img[alt="Charter logo"]')?.getAttribute('src')).toBe('data:image/webp;base64,Y2hhcnRlciBhcnR3b3Jr');
+  });
+  expect(prepareImage).toHaveBeenCalledExactlyOnceWith(artwork,'logo');
   expect(host.textContent).toContain('Choose a separate voting membership');
   await act(async()=>enter(host,'Organization name','Field credit members'));
   await click('Continue');
@@ -285,7 +296,7 @@ it.each(['later','founder','managed'] as const)('opens the issued currency chart
   }
  } finally {
   await act(async()=>root.unmount());host.remove();
-  for(const spy of [verifier,load,readRows,subscribe,retain])spy.mockRestore();
+  for(const spy of [verifier,load,readRows,subscribe,retain,prepareImage])spy.mockRestore();
  }
 });
 

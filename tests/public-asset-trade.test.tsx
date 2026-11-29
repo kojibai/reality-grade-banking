@@ -253,6 +253,35 @@ it.each(['buy','sell'] as const)('opens a currency profile handoff directly in i
 });
 
 
+it('hands the already-rendered currency image to charter creation without another request',async()=>{
+ const {PublicAssetPage}=await import('../src/public-explorer/PublicAssetPage');
+ const id='profile:artist:currency',assetId='a'.repeat(64);
+ const item={
+  id,assetId,title:'Spotlight',summary:'',category:'proof',pulse:null,
+  sourceUrl:null,verifyUrl:null,originalUrl:null,originalDigest:null,sealedAt:null,
+  ownerUsername:null,ownerDisplayName:null,ownerProfileUrl:null,priceUsd:0.03,changePct:null,
+  chart:[],authority:'projection-only',canTrade:false,artworkUrl:'https://receiz.com/images/spotlight.png',
+  nativeAsset:{id:assetId,issuanceSourceSha256:'b'.repeat(64),headSourceSha256:'b'.repeat(64),
+   publicCertificateSha256:'c'.repeat(64),currency:{symbol:'SPT',priceUsdCentsPerUnit:'3',supplyMicro:'1000000',issuerControls:true}},
+ } as const;
+ const host=document.createElement('div'),root=createRoot(host);
+ history.replaceState(null,'',assetPagePath(id));
+ const fetcher=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('Offline'));
+ try{
+  await act(async()=>root.render(<PublicAssetPage item={{...item,chart:[]}}/>));
+  const art=host.querySelector<HTMLImageElement>('.asset-detail-heading .currency-mark img');
+  expect(art?.getAttribute('src')).toBe(item.artworkUrl);
+  fetcher.mockClear();
+  await act(async()=>button(host,'Currency governance').click());
+  const intent=readPublicAssetTrade();
+  expect(intent).toMatchObject({currencyAssetId:assetId,title:'Spotlight'});
+  expect(intent&&'currencyAssetId' in intent&&intent.charterArtwork).toBe(art);
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{
+  await act(async()=>root.unmount());fetcher.mockRestore();
+ }
+});
+
 it('opens the existing account entrance for a currency trade link without creating an account',async()=>{
  const {account}=fixture(false),host=document.createElement('div'),root=createRoot(host);
  try {
