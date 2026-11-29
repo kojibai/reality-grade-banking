@@ -38,11 +38,12 @@ function editableDollars(cents: string) {
   return (BigInt(cents) / 100n).toString() + '.' + (BigInt(cents) % 100n).toString().padStart(2, '0');
 }
 
-export function CurrencySend({identity, holding, selected, listing, onBack, onRefresh}: {
+export function CurrencySend({identity, holding, selected, listing, onBack, onRefresh, sheetNavigation = false}: {
   identity: OpenIdentity;
   holding: CurrencyHolding | null;
   selected: CurrencyHolding;
   listing?: PublicMarketItem;
+  sheetNavigation?: boolean;
   onBack(): void;
   onRefresh(): void;
 }) {
@@ -108,7 +109,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
   </>;
 
   return <section className="currency-send">
-    <button type="button" className="back-link" onClick={onBack}>All holdings</button>
+    {!sheetNavigation && <button type="button" className="back-link" onClick={onBack}>All holdings</button>}
     {identityBlock}
     <NativeOperation identity={identity} title="Currency transfer" confirmLabel="Send currency" onRefresh={onRefresh}
       ownership={{title,symbol}} currencyTransfer={{unitPriceUsdCents:price,onCommitted:setReceipt}}

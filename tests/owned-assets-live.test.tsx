@@ -93,14 +93,24 @@ it('puts connected currency receipts and issuer controls below Investments witho
    currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'3'}}}} as unknown as import('../src/receiz/native-asset-protocol').NativeAssetReceipt;
  const listDeposits=vi.fn(async()=>[]);
  const read=vi.fn(async()=>[receipt]);
- const identity={binding:{keyId:'fixture-key'},listDeposits,connectedCurrencyReceipts:{known:()=>null,read}} as unknown as OpenIdentity;
+ const schema='receiz.bank.currency-placement-schedule.v1';
+ const slot={venueId:'bankeiz-discover',startKaiUPulse:'18500000000000',endKaiUPulse:'18501000000000',
+   quantityMicro:'1000000',pulsesPerUnit:'1000',quantityIncrementMicro:'1000000'};
+ const currencyGovernance=vi.fn(async()=>({schema,assetId,assetDigest:'b'.repeat(64),
+   originals:[{id:'44444444-4444-4444-8444-444444444444',title:'Public Original'}],slots:[slot],bookings:[]}));
+ const identity={binding:{keyId:'fixture-key'},listDeposits,currencyGovernance,connectedCurrencyReceipts:{known:()=>null,read}} as unknown as OpenIdentity;
  const host=document.createElement('div'), root=createRoot(host), onOpen=vi.fn();
  const network=vi.fn();
  vi.stubGlobal('fetch',network);
  document.body.append(host);
- const source={sources:[],busy:false,error:''};
- const render=(active:boolean)=>root.render(<LiveAssets identity={identity} accountUid={accountUid} active={active} revision={0}
-   source={source} showcase={[issued]} marketItems={[listing,issued]} onOpen={onOpen}/>);
+ const position:HeldDeposit={title:'Spotlight Credit',digest:'c'.repeat(64),executionDigest:'b'.repeat(64),
+   filename:'spotlight.receizbundle',status:'held-proof',kind:'proof',bytes:new Uint8Array([1]),pulse:'2',
+   nativeAsset:{assetId,symbol:'SPT',custody:'connected-wallet',status:'active',quantityMicro:'1000000',lockedQuantityMicro:'0',
+     backingRail:'reserve',backingUsdCents:'0',backingPhiMicro:'0',supplyMicro:'1000000',sourceKaiUPulse:'2000400',issuedAtKaiUPulse:'1000000',
+     currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'3'},adaptiveSupply:true,availableQuantityMicro:'0',
+       liquidityReserveUsdCents:'3',liquidityReservePhiMicro:'0',liquiditySettlementPhiMicro:'0'}}};
+ const render=(active:boolean,sources:HeldDeposit[]=[])=>root.render(<LiveAssets identity={identity} accountUid={accountUid} active={active} revision={0}
+   source={{sources,busy:false,error:''}} showcase={[issued]} marketItems={[listing,issued]} onOpen={onOpen}/>);
  const currencySection=()=>host.querySelector('#held-currencies-heading')?.closest('section');
  const row=(title:string)=>Array.from(currencySection()?.querySelectorAll<HTMLButtonElement>('.asset-row')??[])
    .find(button=>button.querySelector('strong')?.textContent===title);
@@ -115,10 +125,38 @@ it('puts connected currency receipts and issuer controls below Investments witho
    expect(network).not.toHaveBeenCalled();
    await act(async()=>row('Spotlight Credit')?.click());
    const summaries=()=>Array.from(host.querySelectorAll('dialog summary'),summary=>summary.textContent);
-   expect(summaries()).toContain('Book a placement');
+   const button=(name:string)=>Array.from(host.querySelectorAll<HTMLButtonElement>('dialog button'))
+     .find(candidate=>candidate.textContent?.trim()===name||candidate.getAttribute('aria-label')===name);
+   const dialog=host.querySelector('dialog');
+   expect(button('Book Discover placement')).toBeDefined();
    expect(summaries()).toContain('Currency governance');
-   expect(host.querySelector('dialog .holding-panel')?.textContent).not.toContain('Send currency');
-   await act(async()=>Array.from(host.querySelectorAll<HTMLButtonElement>('dialog button')).find(button=>button.getAttribute('aria-label')==='Close')?.click());
+   expect(button('Send currency')).toBeUndefined();
+   expect(currencyGovernance).not.toHaveBeenCalled();
+   await act(async()=>render(true,[position]));
+   expect(button('Send currency')).toBeDefined();
+   await act(async()=>{button('Send currency')!.click();await vi.dynamicImportSettled();});
+   expect(host.querySelector('dialog')).toBe(dialog);
+   expect(host.querySelector('[aria-label="Whole units to send"]')).not.toBeNull();
+   expect(host.querySelector('input[role="combobox"]')).not.toBeNull();
+   expect(currencyGovernance).not.toHaveBeenCalled();
+   await act(async()=>button('Go back')!.click());
+   await act(async()=>{button('Book Discover placement')!.click();await vi.dynamicImportSettled();});
+   expect(host.querySelector('dialog')).toBe(dialog);
+   expect(host.querySelector('[aria-label="Placement booking"]')?.textContent).toContain('Public Original');
+   expect(host.querySelector('[aria-label="Available placement"]')?.textContent).toContain('Discover');
+   expect(currencyGovernance).toHaveBeenCalledExactlyOnceWith({schema,action:'list',assetId});
+   expect(listDeposits).not.toHaveBeenCalled();
+   // The existing chart can hydrate the public ledger once, including while
+   // the user is in the action panel. Switching panels adds no fetches.
+   expect(network.mock.calls.length).toBeLessThanOrEqual(1);
+   for (const [path] of network.mock.calls) expect(path).toBe('/api/bank/ledger-proof');
+   await act(async()=>button('Go back')!.click());
+   currencyGovernance.mockRejectedValueOnce(Error('Unavailable'));
+   await act(async()=>button('Book Discover placement')!.click());
+   expect(host.querySelector('dialog')?.textContent).toContain('Placement availability is unavailable.');
+   await act(async()=>button('Go back')!.click());
+   expect(button('Send currency')).toBeDefined();
+   await act(async()=>button('Close')!.click());
    await act(async()=>row('Issued currency')?.click());
    expect(summaries()).toContain('Manage currency');
  } finally {

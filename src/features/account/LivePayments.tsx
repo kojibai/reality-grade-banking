@@ -13,7 +13,7 @@ import { verifyPaymentTag, type BankNfcConstructor } from '../../receiz/payment-
 import { OfflineNotes } from '../notes/OfflineNotes';
 import { WalletSendOperation } from './WalletSendOperation';
 import type { PublicMarketItem } from '../../receiz/public-market';
-import { hasSendableCurrency, SendHeldOwnership } from '../assets/SendHeldOwnership';
+import { SendHeldOwnership } from '../assets/SendHeldOwnership';
 import { useHeldAssetSources } from '../assets/useHeldAssetSources';
 import { bankOperationDollars } from '../../receiz/bank-operations';
 import { PaymentScanner } from './PaymentScanner';
@@ -85,12 +85,11 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
 export function LiveSend({ identity, active = true, onRefresh = () => {}, initialRequest, initialRecipient, initialMemo='', initialNearbyGuide, marketItems, showcase, onClose: _onClose }: { identity?: OpenIdentity; active?: boolean; onRefresh?: () => void; wallet: SharedWallet | null; marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; initialRequest?: PaymentRequest | null;initialMemo?:string; initialNearbyGuide?:{amount?:string}; initialRecipient?: {userId:string;username:string;displayName?:string}; onClose: () => void }) {
   const offline=useSyncExternalStore(subscribeConnection,deviceOffline,()=>false);
   const heldView = useHeldAssetSources(identity, active, 0, identity?.readHeldDeposits ?? null);
-  const hasCurrencies = useMemo(() => hasSendableCurrency(heldView.sources), [heldView.sources]);
   const [nearby,setNearby]=useState(!!initialRequest?.nearbyRecipient),[keepOffline,setKeepOffline]=useState(false);
   const [fundedReview,setFundedReview]=useState<{identity:OpenIdentity;review:FundedWalletReview}>();
   const [noteMode, setNoteMode] = useState<'create'|'deposit'|null>(null);
   const [nearbyGuide,setNearbyGuide]=useState(!!initialNearbyGuide);
-  const [recipient, setRecipient] = useState(initialRequest?.recipient ?? initialRecipient?.username ?? ''), [amount, setAmount] = useState(initialNearbyGuide?.amount ?? initialRequest?.amount ?? ''), [mode, setMode] = useState<'value' | 'asset' | 'currency'>('value'), [sendNote,setSendNote]=useState(initialMemo);
+  const [recipient, setRecipient] = useState(initialRequest?.recipient ?? initialRecipient?.username ?? ''), [amount, setAmount] = useState(initialNearbyGuide?.amount ?? initialRequest?.amount ?? ''), [mode, setMode] = useState<'value' | 'asset'>('value'), [sendNote,setSendNote]=useState(initialMemo);
   // The displayed handle is presentation. A chat handoff keeps its selected
   // account ID for review even if that handle is renamed or reassigned.
   const [selectedRecipient,setSelectedRecipient]=useState(initialRequest?undefined:initialRecipient);
@@ -127,20 +126,16 @@ export function LiveSend({ identity, active = true, onRefresh = () => {}, initia
     setSendNote('');
   }
   if (noteMode && identity) return <OfflineNotes identity={identity} mode={noteMode} onBack={() => setNoteMode(null)} backLabel="Back to payment" onRefresh={onRefresh} onUseSendNearby={identity.nearbyWalletReceive?useSendNearby:undefined} />;
-  const showCurrencies = Boolean(identity) && (hasCurrencies || mode === 'currency');
   const choices = <>
     {identity && mode === 'value' && <button type="button" className="text-button note-action" onClick={() => setNoteMode('create')}>Create note</button>}
-    <div className={`segmented${mode === 'value' ? '' : ' send-ownership-mode'}${showCurrencies ? ' ownership-send-types' : ''}`}
-      style={showCurrencies ? {whiteSpace:'nowrap'} : undefined}
-      role="group" aria-label="Send type">
-      <button type="button" className={mode === 'value' ? 'active' : ''} aria-pressed={mode === 'value'} onClick={() => setMode('value')}>{showCurrencies ? 'Money' : 'Send money'}</button>
-      <button type="button" className={mode === 'asset' ? 'active' : ''} aria-pressed={mode === 'asset'} onClick={() => setMode('asset')}>{showCurrencies ? 'Ownership' : 'Send ownership'}</button>
-      {showCurrencies && <button type="button" className={mode === 'currency' ? 'active' : ''} aria-pressed={mode === 'currency'} onClick={() => setMode('currency')}>Currencies</button>}
+    <div className={`segmented${mode === 'value' ? '' : ' send-ownership-mode'}`} role="group" aria-label="Send type">
+      <button type="button" className={mode === 'value' ? 'active' : ''} aria-pressed={mode === 'value'} onClick={() => setMode('value')}>Send money</button>
+      <button type="button" className={mode === 'asset' ? 'active' : ''} aria-pressed={mode === 'asset'} onClick={() => setMode('asset')}>Send ownership</button>
     </div>
   </>;
-  if (mode !== 'value' && identity) return <>{choices}
-    <SendHeldOwnership key={JSON.stringify([identity.binding?.artifactSha256, mode])} identity={identity} initialDigest=""
-      holdingType={mode === 'currency' ? 'currency' : 'ownership'} heldView={mode === 'currency' || identity.readHeldDeposits ? heldView : undefined}
+  if (mode === 'asset' && identity) return <>{choices}
+    <SendHeldOwnership key={identity.binding?.artifactSha256} identity={identity} initialDigest=""
+      showAllCategories heldView={identity.readHeldDeposits ? heldView : undefined}
       marketItems={marketItems} showcase={showcase} onRefresh={onRefresh}/>
   </>;
   const request=()=>({amountUsdCents:bankOperationDollars(amount),recipient:recipientCoordinate,note:sendNote});

@@ -378,22 +378,27 @@ it.each(['native','connected'] as const)('reviews a %s currency transfer from he
  const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
  if(custody==='connected')held.nativeAsset!.custody='connected-wallet';
  let sources: HeldDeposit[] = [{...held,nativeAsset:{...held.nativeAsset!,quantityMicro:'0'}}];
- const readHeldDeposits=vi.fn(async()=>sources),listDeposits=vi.fn(),pendingOwnershipShare=vi.fn();
+ const readHeldDeposits=vi.fn(async()=>sources),listDeposits=vi.fn(),pendingOwnershipShare=vi.fn(async()=>false);
  const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>sources,readHeldDeposits,listDeposits,
   pendingOwnershipShare,knownMarketPortfolio:()=>({positions:[{id:'position',marketItemId:'asset:held',title:'Held Market share',shareQuantityMicro:'1000000'}]}),ownershipShares:vi.fn()} as unknown as OpenIdentity;
- const sendType=(name:string)=>[...host.querySelectorAll<HTMLButtonElement>('[aria-label="Send type"] button')]
+ const sendType=(name:string,group='Send type')=>[...host.querySelectorAll<HTMLButtonElement>(`[aria-label="${group}"] button`)]
   .find(button=>button.textContent===name);
  try{
   await act(async()=>root.render(<LiveSend identity={identity} wallet={null} onClose={()=>{}}/>));
   expect(sendType('Currencies')).toBeUndefined();
+  await act(async()=>sendType('Send ownership')!.click());
+  expect(Array.from(host.querySelectorAll('[aria-label="Holding type"] button'),button=>button.textContent))
+    .toEqual(['Shares','Originals','Currencies']);
+  expect(host.textContent).toContain('Held Market share');
+  const currencyTab=sendType('Currencies','Holding type')!;
+  await act(async()=>currencyTab.click());
+  expect(currencyTab.getAttribute('aria-pressed')).toBe('true');
+  expect(host.textContent).toContain('You have no currency units available to send.');
   sources=[held];
   await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
-  expect(sendType('Currencies')?.getAttribute('aria-pressed')).toBe('false');
-  await act(async()=>sendType('Currencies')!.click());
-  expect(sendType('Currencies')?.getAttribute('aria-pressed')).toBe('true');
   expect(host.textContent).toContain('2 FIELD available');
   expect(host.textContent).not.toContain('Held Market share');
-  expect(pendingOwnershipShare).not.toHaveBeenCalled();
+  expect(pendingOwnershipShare).toHaveBeenCalledTimes(1);
   await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.includes('Field credit'))!.click());
   await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
   const coordinate=custody==='connected'?{assetId:held.nativeAsset!.assetId}:{assetDigest:held.executionDigest};
