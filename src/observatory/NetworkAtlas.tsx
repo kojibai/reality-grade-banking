@@ -2,6 +2,7 @@ import {Fragment,memo,useMemo,useState} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {Pager} from './Pager';
 import {formatMoney} from '../core/money';
+import {CurrencyMarketPrice} from '../features/market/CurrencyMarketPrice';
 import {marketContentLabel} from '../receiz/market-categories';
 import {assetPagePath,retainPublicAsset} from '../receiz/public-asset-page';
 import type {PublicRecord} from '../receiz/public-network';
@@ -24,6 +25,7 @@ const monthLabel=new Intl.DateTimeFormat('en-US',{year:'numeric',month:'long',ti
 const show=(value:number|null)=>value===null?'—':number.format(value);
 const hours=(seconds:number|null)=>seconds===null?'—':number.format(seconds/3600);
 const pageSize=8;
+const directoryType=(item:PublicMarketCatalog['items'][number])=>item.nativeAsset?.currency?'Currencies':marketContentLabel(item);
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 type Overview=ReturnType<typeof observeCatalog>;
 const rankLabels={followers:'Followers',following:'Following',signedOriginals:'Signed Originals',views:'Original views',plays:'Stream plays',seconds:'Witnessed hours',originals:'Public Originals',completion:'Completion rate',capitalization:'Collection capitalization'};
@@ -70,10 +72,10 @@ export const NetworkAtlas=memo(function NetworkAtlas({active,catalog,directoryAs
     }).sort((a,b)=>compare(a.amount,b.amount))
       .map(({profile,cap})=>({profile,cap}));
   },[rank,rankedByStats,directoryAssets]);
-  const types=useMemo(()=>[...new Set(catalog?.items.map(marketContentLabel))].sort(),[catalog]);
+  const types=useMemo(()=>[...new Set(catalog?.items.map(directoryType))].sort(),[catalog]);
   const assets=useMemo(()=>{
     const search=query.trim().replace(/^@/,'').toLowerCase();
-    const rows=directoryAssets.filter(item=>(filter==='All'||marketContentLabel(item)===filter)&&(!search||[item.title,item.assetId,item.id,item.ownerUsername].some(value=>value?.toLowerCase().includes(search))));
+    const rows=directoryAssets.filter(item=>(filter==='All'||directoryType(item)===filter)&&(!search||[item.title,item.assetId,item.id,item.ownerUsername].some(value=>value?.toLowerCase().includes(search))));
     return rows.sort((a,b)=>order==='value'?(b.priceUsd??-1)-(a.priceUsd??-1)||a.id.localeCompare(b.id):(Date.parse(b.sealedAt??'')||0)-(Date.parse(a.sealedAt??'')||0)||a.id.localeCompare(b.id));
   },[directoryAssets,filter,query,order]);
   const [inspected,setInspected]=useState<string|null>(null);
@@ -110,7 +112,7 @@ export const NetworkAtlas=memo(function NetworkAtlas({active,catalog,directoryAs
       <div className="obs-page-options"><label>Profiles per page <select value={profileSize} onChange={e=>{setProfileSize(Number(e.target.value));setProfilePage(0);}}>{[8,25,50,100].map(n=><option key={n}>{n}</option>)}</select></label><Pager count={rankedByStats.length} page={pp} onPage={setProfilePage} size={profileSize}/></div></section>
     <section id="obs-assets"><div className="obs-section-head"><div><p className="obs-label">Public inventory</p><h2>Asset directory</h2></div><div className="obs-asset-links"><a href="#obs-collectibles">Collectible activity</a><a href="/explore/">Explore <ArrowUpRight/></a></div></div>
       <div className="obs-filters"><input type="search" value={query} aria-label="Search public assets" placeholder="Search title, owner or asset ID" onChange={e=>{setQuery(e.target.value);setAssetPage(0);}}/><label>Type <select value={filter} onChange={e=>{setFilter(e.target.value);setAssetPage(0);}}><option>All</option>{types.map(type=><option key={type}>{type}</option>)}</select></label><label>Order <select value={order} onChange={e=>{setOrder(e.target.value);setAssetPage(0);}}><option value="recent">Latest seal</option><option value="value">Highest price</option></select></label></div>
-      <div className="obs-table-scroll" tabIndex={0} aria-label="Scrollable asset directory"><table><thead><tr>{['Asset','Type','Owner','Seal date (UTC)','Public price','History'].map(s=><th key={s} scope="col">{s}</th>)}</tr></thead><tbody>{assets.slice(ap*pageSize,(ap+1)*pageSize).map(item=><Fragment key={item.id}><tr><th scope="row"><a href={assetPagePath(item.id)} onClick={()=>retainPublicAsset(item)}>{item.title}</a></th><td>{marketContentLabel(item)}</td><td>{item.ownerUsername&&profileUsername(item.ownerUsername)?<a href={profilePagePath(item.ownerUsername)}>@{item.ownerUsername}</a>:'—'}</td><td>{Number.isFinite(Date.parse(item.sealedAt??''))?date.format(Date.parse(item.sealedAt!)):'—'}</td><td>{item.priceUsd===null?'—':usd.format(item.priceUsd)}</td><td><button className="obs-link-button" aria-label={'Inspect history for '+item.title} aria-expanded={inspected===item.id} aria-controls={inspected===item.id?'obs-asset-details':undefined} onClick={()=>setInspected(inspected===item.id?null:item.id)}>{inspected===item.id?'Close':'Inspect'}</button></td></tr>
+      <div className="obs-table-scroll" tabIndex={0} aria-label="Scrollable asset directory"><table><thead><tr>{['Asset','Type','Owner','Seal date (UTC)','Public price','History'].map(s=><th key={s} scope="col">{s}</th>)}</tr></thead><tbody>{assets.slice(ap*pageSize,(ap+1)*pageSize).map(item=><Fragment key={item.id}><tr><th scope="row"><a href={assetPagePath(item.id)} onClick={()=>retainPublicAsset(item)}>{item.title}</a></th><td>{marketContentLabel(item)}</td><td>{item.ownerUsername&&profileUsername(item.ownerUsername)?<a href={profilePagePath(item.ownerUsername)}>@{item.ownerUsername}</a>:'—'}</td><td>{Number.isFinite(Date.parse(item.sealedAt??''))?date.format(Date.parse(item.sealedAt!)):'—'}</td><td>{item.nativeAsset?.currency?<CurrencyMarketPrice assetId={item.nativeAsset.id} currency={item.nativeAsset.currency} sealedAt={item.sealedAt}/>:item.priceUsd===null?'—':usd.format(item.priceUsd)}</td><td><button className="obs-link-button" aria-label={'Inspect history for '+item.title} aria-expanded={inspected===item.id} aria-controls={inspected===item.id?'obs-asset-details':undefined} onClick={()=>setInspected(inspected===item.id?null:item.id)}>{inspected===item.id?'Close':'Inspect'}</button></td></tr>
         {inspected===item.id&&<tr id="obs-asset-details"><td colSpan={6}><AssetInspection item={item} records={records}/></td></tr>}</Fragment>)}</tbody></table></div>
       <Pager count={assets.length} page={ap} onPage={setAssetPage}/>
     </section>

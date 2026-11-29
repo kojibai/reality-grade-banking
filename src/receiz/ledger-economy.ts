@@ -1,3 +1,4 @@
+import {ledgerCurrencyListing} from './ledger-currency';
 import {chartChange} from '../core/chart-history';
 import {ledgerShareCertificate,isCertificateMovement,certificateShareValue} from './ledger-share-certificate';
 import {ledgerPaymentReference} from './ledger-payment-records';
@@ -83,6 +84,7 @@ function calculateLedgerValuationContext(record:PublicRecord,index:LedgerValueIn
  return {...common,...(ledgerShareCertificate(record)?{shareQuantityMicro:ledgerShareCertificate(record)!.shareQuantityMicro,shareValueFormula:'floor(unit USD cents × moved shares in micro-units / 1,000,000)'}:{}),evaluationPulse:value.basis==='intrinsic-model'&&value.pulse?value.pulse:String(index.evaluationPulse??index.source.serverPulse),seed:Object.fromEntries(Object.entries(seed).filter(([,v])=>v!==null&&v!==undefined)) as LedgerFields,intrinsicFunction:'@receiz/sdk/valuation.computeIntrinsicUnsigned',quoteFunction:'canonical-market-issuance.quotePhiForUsd',quote:{referenceUsd:100,currentStreakDays:0,lifetimeUsdSoFar:0,plannedHoldBeats:0},policy:JSON.parse(JSON.stringify(DEFAULT_ISSUANCE_POLICY)) as LedgerFields,rounding:'Math.round(valuePhi × usdPerPhi × 100)'};
 }
 export function ledgerValuationContext(record:PublicRecord,index:LedgerValueIndex|null,value?:LedgerValueDisplay):LedgerFields|null{
+ if(ledgerCurrencyListing(record))return null;
  const transfer=/transfer|send|payment_sent|payment_received/i.test(record.kind);
  if(transfer&&index?.valuationTraces.has(record))return index.valuationTraces.get(record)??null;
  const resolved=value??ledgerValueForRecord(record,index),recorded=transfer||(record.source!=='proofs'&&record.kind!=='market-asset');

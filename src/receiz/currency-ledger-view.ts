@@ -34,6 +34,10 @@ export function subscribeCurrencyPriceHistory(listener:()=>void) {
 }
 export const heldCurrencyPriceHistory = (assetId:string,symbol:string)=>prices.get(assetId+':'+symbol) ?? empty;
 export const emptyCurrencyPriceHistory = ()=>empty;
+export function heldCurrencyQuote(assetId:string,symbol:string,carriedCents:string,carriedAt?:string|null):string{
+ const latest=heldCurrencyPriceHistory(assetId,symbol).at(-1);
+ return latest&&(!carriedAt||Date.parse(latest.at)>=Date.parse(carriedAt))?latest.usdCents:carriedCents;
+}
 export const heldCurrencyTrades = (assetId:string,symbol:string)=>trades.get(assetId+':'+symbol) ?? emptyTrades;
 export const emptyCurrencyTrades = ()=>emptyTrades;
 

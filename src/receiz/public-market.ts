@@ -217,7 +217,7 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
     const materialOriginal = typeof material.sealedArtifactSha256Hex === 'string' && material.sealedArtifactSha256Hex.toLowerCase() === digest?.toLowerCase() ? publicMaterialOriginalUrl(material.originalArtifactSrc) ?? publicMaterialOriginalUrl(material.proofObjectUrl) : null;
     const verifyUrl=safeReceizPublicUrl(source.verifyHref,'proof'),readingTz=profile.readingTzMinutesEast??media.receiptTzMinutesEast;
     let readingUrl=verifyUrl;if(readingUrl&&typeof readingTz==='number'&&Number.isInteger(readingTz)&&readingTz>=-840&&readingTz<=840){const coordinate=new URL(readingUrl);coordinate.searchParams.set('tz',String(readingTz));readingUrl=coordinate.href;}
-    const sealedAt = text(source.createdAt, 64);
+    const sealedAt = text(source.createdAt, 64), nativeAsset=publicNativeAssetBinding(profile.nativeAsset);
     const book=publicBookSource(source),publicUsername = text(source.ownerUsername, 64);
     const ownerUsername = publicUsername && /^[a-zA-Z0-9_-]{1,64}$/.test(publicUsername) ? publicUsername : null;
     const ownerUserId=text(source.ownerUserId,64),ownerCreatedAt=text(source.ownerCreatedAt,64),rawOwnerName=text(source.ownerDisplayName,128);
@@ -227,7 +227,7 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
       sourceUrl: safeReceizPublicUrl(source.canonicalHref, 'source'), verifyUrl,readingUrl,
       ...(originalOffer?{originalOffer}:{}),
       originalUrl: importedOriginal ?? (carriesSource ? null : materialOriginal ?? safeReceizPublicUrl(media.originalDownloadSrc, 'original')), originalDigest: digest && /^[a-f0-9]{64}$/i.test(digest) ? digest.toLowerCase() : null,
-      ...(publicNativeAssetBinding(profile.nativeAsset)?{nativeAsset:publicNativeAssetBinding(profile.nativeAsset)}:{}),
+      ...(nativeAsset?{nativeAsset}:{}),
       ...(publicCarriedText(profile.longForm)?{carriedText:publicCarriedText(profile.longForm)}:{}),
       hasLongForm:typeof profile.hasLongForm==='boolean'?profile.hasLongForm:Object.hasOwn(profile,'longForm')?Boolean(profile.longForm):undefined,
       mediaKind:publicMediaKind(profile.mediaKind??media.kind??(profile.media===null?null:undefined)),
@@ -242,7 +242,7 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
       ownerUsername,...(typeof source.ownerReceivingUsername==='string'&&ownerUsername&&publicProfileUsername(ownerUsername,source.ownerReceivingUsername)===source.ownerReceivingUsername?{ownerReceivingUsername:source.ownerReceivingUsername}:{}), ownerDisplayName, ownerProfileUrl: ownerUsername ? `https://receiz.com/${encodeURIComponent(ownerUsername)}` : null,
       ...(source.ownerAvatarUrl!==undefined?{ownerAvatarUrl:profileAvatarUrl(source.ownerAvatarUrl)}:{}),
       ...(ownerUserId&&ownerUsername&&ownerCreatedAt&&Number.isFinite(Date.parse(ownerCreatedAt))?{ownerIdentity:{userId:ownerUserId,username:ownerUsername,createdAt:ownerCreatedAt}}:{}),
-      priceUsd: nonnegative(source.valueUsd), changePct: null, chart: [], authority: 'projection-only', canTrade: false });
+      priceUsd: nativeAsset?.currency?Number(nativeAsset.currency.priceUsdCentsPerUnit)/100:nonnegative(source.valueUsd), changePct: null, chart: [], authority: 'projection-only', canTrade: false });
   }
   const publicProfileHeadRefusals=readPublicProfileHeadRefusals(transport.publicProfileHeads),refusedOwners=new Set(publicProfileHeadRefusals.map(head=>head.profile.userId)),publicProfileHeads=readPublicProfileHeads(transport.publicProfileHeads).filter(head=>!refusedOwners.has(String(head.profile.userId))),headRevision=text(transport.publicProfileHeadsRevision,64),selection=readPublicMarketSelection(meta.selection);
   const catalog: PublicMarketCatalog = { ...(publicProfileHeads.length?{publicProfileHeads}:{}),...(publicProfileHeadRefusals.length?{publicProfileHeadRefusals}:{}),...(headRevision&&/^[a-f0-9]{64}$/.test(headRevision)?{publicProfileHeadsRevision:headRevision}:{}),items, complete: meta.version === 1 && meta.scope === 'whole-market-visible-showcase' && meta.source === 'canonical-complete' && meta.isComplete === true && meta.itemCount === items.length,
@@ -261,9 +261,11 @@ export function readPublicProofPresentation(input:unknown):PublicMarketItem|null
  const item=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:value.id,receizId:value.assetId,title:value.title,summary:value.summary,canonicalHref:value.sourceUrl,verifyHref:value.verifyUrl,pulse:value.pulse,createdAt:value.sealedAt,valueUsd:value.priceUsd,livePulseSeed:value.livePulseSeed,ownerUsername:value.ownerUsername,ownerDisplayName:value.ownerDisplayName,...(value.ownerAvatarUrl!==undefined?{ownerAvatarUrl:value.ownerAvatarUrl}:{}),ownerUserId:owner.userId,ownerCreatedAt:owner.createdAt,profileOriginal:profile}]}}).items[0];
  if(!item||item.originalDigest!==value.originalDigest||item.pulse!==value.pulse)return null;
  const reading=safeReceizPublicUrl(value.readingUrl,'proof');if(reading&&item.verifyUrl&&new URL(reading).pathname===new URL(item.verifyUrl).pathname)item.readingUrl=reading;
- const inventory=readPublicShareInventory(value.shareInventory,item);if(inventory)item.shareInventory=inventory;
- if(Array.isArray(value.chart)&&value.chart.length<=256&&value.chart.every(point=>typeof point==='number'&&Number.isFinite(point)&&point>=0))item.chart=[...value.chart];
- if(typeof value.changePct==='number'&&Number.isFinite(value.changePct)&&Math.abs(value.changePct)<=1e6)item.changePct=value.changePct;
+ if(!item.nativeAsset?.currency){
+  const inventory=readPublicShareInventory(value.shareInventory,item);if(inventory)item.shareInventory=inventory;
+  if(Array.isArray(value.chart)&&value.chart.length<=256&&value.chart.every(point=>typeof point==='number'&&Number.isFinite(point)&&point>=0))item.chart=[...value.chart];
+  if(typeof value.changePct==='number'&&Number.isFinite(value.changePct)&&Math.abs(value.changePct)<=1e6)item.changePct=value.changePct;
+ }
  // Reuse this exact curated display result through inspection/receipt passes.
  // Only this module's immutable result qualifies; a claimed digest does not.
  const freeze=(value:object)=>{for(const child of Object.values(value))if(child&&typeof child==='object'&&!Object.isFrozen(child))freeze(child);Object.freeze(value);};freeze(item);publicProofPresentations.add(item);return item;
@@ -314,7 +316,7 @@ export function mergePublicQuotes(catalog: PublicMarketCatalog, snapshot: unknow
   for (const raw of data.liveMarkets) { const quote = record(raw), id = text(quote.itemId, 256); if (id && quote.visibility === 'public') quotes.set(id, quote); }
   if(!quotes.size)return catalog;
   return { ...catalog, items: catalog.items.map(item => {
-    const quote = quotes.get(item.id); if (!quote) return item;
+    const quote = quotes.get(item.id); if (!quote || item.nativeAsset?.currency) return item;
     // The public snapshot chart is in Phi; convert only with its own display basis.
     const basis = nonnegative(quote.quoteUsdPerPhi);
     const chart = Array.isArray(quote.chart) ? quote.chart.slice(-256).map(point => nonnegative(record(point).value)).filter((v): v is number => v !== null).map(value => basis ? value * basis : value).filter(Number.isFinite) : [];

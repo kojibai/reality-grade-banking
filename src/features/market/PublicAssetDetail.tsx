@@ -1,6 +1,5 @@
 import {currencyPresets} from '../../receiz/currency-presets';
-import {CurrencySalesDates} from '../assets/CurrencySalesDates';
-import {CurrencyPriceHistory} from './CurrencyPriceHistory';
+import {CurrencyMarketDetails} from './CurrencyMarketDetails';
 import {publicOriginalCheckoutUrl} from '../../receiz/public-original-purchase';
 import {OriginalPurchase} from './OriginalPurchase';
 import {PublicDocumentFormatContext,PublicDocumentPulseContext} from '../../core/public-document-format';
@@ -10,7 +9,7 @@ import {lazy, Suspense, useContext,useEffect,useRef,useState,useSyncExternalStor
 import { ExternalLink, FileCheck2 } from 'lucide-react';
 import {PublicObjectArtwork} from './PublicObjectRow';
 import {OpenInvestment} from '../assets/OpenInvestment';
-import {formatMoney,formatUnits} from '../../core/money';
+import {formatMoney} from '../../core/money';
 import {compatibleShareInventory,marketCapitalizationQuantity,shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
 import {ShareInventory} from './ShareInventory';
 import {PublicAssetChart} from './PublicAssetChart';
@@ -80,13 +79,8 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
     {standalone&&owner&&profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)&&<a className="asset-profile-byline" href={profilePagePath(profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername))}><PublicOwnerAvatar item={admission?item:carried??item} src={ownerAvatar} name={item.ownerDisplayName??owner} eager/><span>Owner<span>@{profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)}</span></span><ExternalLink size={13}/></a>}
     {!standalone&&<AssetPageLinks item={item}/>}
     {standalone&&<div className="public-asset-media">{object}</div>}
-    {currency?<><CurrencyPriceHistory key={item.nativeAsset!.id} assetId={item.nativeAsset!.id} symbol={currency.symbol} openLedger={!readOnly}
-      discoverTraffic={currency.symbol==='SPT'&&currency.adaptiveSupply===true}
-      opening={{priceUsdCentsPerUnit:currency.priceUsdCentsPerUnit,at:item.sealedAt}}/><div className="detail-list">
-      <div><span>{currency.adaptiveSupply?'Current supply':'Supply cap'}</span><strong>{formatUnits(currency.supplyMicro)} {currency.symbol}</strong></div>
-      {currency.poolPricing&&<div><span>Pricing</span><strong>Market pool</strong></div>}
-      <CurrencySalesDates window={currency.salesWindow} />
-    </div></>:<>
+    {currency?<CurrencyMarketDetails assetId={item.nativeAsset!.id} currency={currency} sealedAt={item.sealedAt}
+      openLedger={!readOnly} discoverTraffic={currency.symbol==='SPT'&&currency.adaptiveSupply===true}/>:<>
     <div className="asset-price public-asset-price"><strong className="asset-price-amount" style={{fontSize:`min(35px, calc((100cqw - 92px) / ${Math.max(1,headline.length*.55)}))`}}>{headline}</strong><span>{showCap?'Market cap':'Market Value'}</span></div>
     {!periods&&item.changePct !== null && <div className={`price-change ${item.changePct >= 0 ? 'positive' : 'negative'}`}>{item.changePct > 0 ? '+' : ''}{item.changePct}%</div>}
     <PublicAssetChart periods={periods} fallback={item.chart} item={item} inventory={item.category==='sports'?undefined:inventory} metric={metric} onMetricChange={setMetric}/><ShareInventory item={item} priceUsd={price}/>

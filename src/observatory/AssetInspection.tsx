@@ -1,6 +1,7 @@
 import {useMemo, useState} from 'react';
 import {ArrowUpRight, ChevronRight} from 'lucide-react';
 import {formatMoney} from '../core/money';
+import {CurrencyMarketDetails} from '../features/market/CurrencyMarketDetails';
 import {ShareInventory} from '../features/market/ShareInventory';
 import {profileUsernameLabel} from '../receiz/account-name';
 import {AssetProofBack} from '../features/media/AssetProofBack';
@@ -21,7 +22,7 @@ function assetHistory(item:PublicMarketItem, records:readonly PublicRecord[]) {
     relations.set(records, index);
   }
   const linked = new Map<string, PublicRecord>();
-  const ids = new Set([item.id, item.assetId, ...(item.sealedCopies ?? []).map(copy => copy.collectibleId)]);
+  const ids = new Set([item.id, item.assetId, ...(item.nativeAsset?[item.nativeAsset.id]:[]), ...(item.sealedCopies ?? []).map(copy => copy.collectibleId)]);
   for (const id of ids) {
     for (const row of index.get('object:'+id) ?? []) linked.set(row.id, row);
   }
@@ -34,10 +35,10 @@ export function AssetInspection({item,records}:{item:PublicMarketItem;records:re
   const [showInputs,setShowInputs] = useState(false);
   const multipleOwners = item.category==='sports' && (item.circulationCount??0)>1;
   const owner = profileUsernameLabel(item.ownerUsername,item.ownerReceivingUsername);
-  const provenance = item.sourceProvenance;
+  const provenance = item.sourceProvenance,currency=item.nativeAsset?.currency;
   const facts = [
-    ['Public price', formatPublicPrice(item.priceUsd)],
-    ['Price change', item.changePct == null ? null : item.changePct+'%'],
+    ['Public price', currency?null:formatPublicPrice(item.priceUsd)],
+    ['Price change', currency||item.changePct == null ? null : item.changePct+'%'],
     ['Collectible capitalization', item.capitalizationUsdCents!=null ? formatMoney(item.capitalizationUsdCents) : null],
     ['Circulating collectibles', item.circulationCount?.toLocaleString('en-US')],
     ['Priced collectibles', item.pricedCount?.toLocaleString('en-US')],
@@ -54,8 +55,8 @@ export function AssetInspection({item,records}:{item:PublicMarketItem;records:re
     <header className="obs-section-head"><h3>{item.title}</h3><a href={assetPagePath(item.id)} onClick={()=>retainPublicAsset(item)}>Open asset <ArrowUpRight size={15}/></a></header>
     {item.summary && <p>{item.summary}</p>}
     <dl>{facts.map(([label,value]) => value ? <div key={String(label)}><dt>{label}</dt><dd>{value}</dd></div> : null)}</dl>
-    <ShareInventory item={item}/>
-    {(item.livePulseSeed||item.sportsValuation||item.shareInventory||item.chart.length>0)&&<details onToggle={event=>setShowInputs(event.currentTarget.open)}>
+    {currency?<CurrencyMarketDetails assetId={item.nativeAsset!.id} currency={currency} sealedAt={item.sealedAt}/>:<ShareInventory item={item}/>}
+    {!currency&&(item.livePulseSeed||item.sportsValuation||item.shareInventory||item.chart.length>0)&&<details onToggle={event=>setShowInputs(event.currentTarget.open)}>
       <summary>Valuation inputs and history</summary>
       {showInputs&&<pre>{JSON.stringify({quoteUsd:item.priceUsd,valuationPulse:item.localValuationPulse,proofValuation:item.livePulseSeed,collectibleValuation:item.sportsValuation,shareInventory:item.shareInventory,priceHistory:item.chart,issuances:item.sealedBirths,collectibles:item.sealedCopies},null,2)}</pre>}
     </details>}

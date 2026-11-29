@@ -1,3 +1,4 @@
+import {heldCurrencyQuote} from '../currency-ledger-view';
 import type {PublicMarketPricingCatalog} from './pricing-inputs';
 import type {MarketCapSource} from './source';
 import {publicAssetPulseSeed} from './asset';
@@ -10,6 +11,11 @@ export function publicCatalogAtPulse<T extends PublicMarketPricingCatalog|null>(
  let quoteMove:number|undefined;
  return {...catalog,items:catalog.items.map(item=>{
   if(selectedItemId!==undefined&&selectedItemId!==null&&item.id!==selectedItemId)return item;
+  const asset=item.nativeAsset,currency=asset?.currency;
+  if(currency){
+   const priceUsd=Number(heldCurrencyQuote(asset.id,currency.symbol,currency.priceUsdCentsPerUnit))/100;
+   return priceUsd===item.priceUsd&&item.changePct===null?item:{...item,priceUsd,changePct:null};
+  }
   try{
    const priced=(priceUsd:number)=>({...item,priceUsd,changePct:item.priceUsd!==null&&item.priceUsd>0?Number(((priceUsd/item.priceUsd-1)*100).toFixed(2)):null,localValuationPulse:pulse});
    const seed=publicAssetPulseSeed(item,source);

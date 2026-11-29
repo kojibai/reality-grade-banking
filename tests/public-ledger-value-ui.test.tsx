@@ -9,6 +9,7 @@ import {parseMarketCapSource} from '../src/receiz/market-projection/source';
 import {indexLedgerValues,ledgerValueForRecord} from '../src/receiz/ledger-value';
 import {ledgerCurrentAssetValue,ledgerValuationContext} from '../src/receiz/ledger-economy';
 import {receiptLink,readReceiptLink} from '../src/receiz/ledger-receipts';
+import {retainCurrencyPriceHistory} from '../src/receiz/currency-ledger-view';
 import {ledgerAssetPeriods} from '../src/receiz/ledger-asset-history';
 const held=vi.hoisted(()=>({ledger:{} as Record<string,unknown>,values:null as unknown}));
 vi.mock('../src/receiz/usePublicNetwork',()=>({usePublicNetwork:()=>held.ledger}));
@@ -92,4 +93,37 @@ it('selects the requested public record when returning to an already mounted Led
   act(()=>{history.pushState(null,'','/ledger/#record=wallet%3Atarget-27');dispatchEvent(new Event('receiz-bank:surface'));});
   expect(host.querySelectorAll('.public-ledger-row')).toHaveLength(1);expect(host.querySelector('.public-ledger-row')?.classList.contains('is-open')).toBe(true);expect(host.querySelector('.ledger-inspector')?.textContent).toContain('target-27');expect(fetch).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());history.replaceState(null,'','/');vi.unstubAllGlobals();}
+});
+
+it('moves currency Originals into Currencies and shows the held artwork, quote and market history',async()=>{
+ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});held.values=null;
+ const assetId='a'.repeat(64),artwork='https://receiz.com/images/unit.png';
+ const records=parsePublicNetworkPage('proofs',{ok:true,transport:{publicOriginals:[
+  {id:'unit-proof',receizId:assetId,title:'Field Currency',createdAt:'2026-11-01T00:00:00.000Z',pulse:'14000000',valueUsd:725,
+   profileOriginal:{media:{kind:'image',src:artwork},nativeAsset:{id:assetId,issuanceSourceSha256:'b'.repeat(64),headSourceSha256:'c'.repeat(64),publicCertificateSha256:'d'.repeat(64),
+    currency:{symbol:'UNIT',supplyMicro:'2000000',priceUsdCentsPerUnit:'27',preset:'rewards'}}}},
+  {id:'ordinary-proof',receizId:'ordinary',title:'An Original',valueUsd:40},
+ ]}}).records;
+ held.ledger={records,sources:Object.fromEntries(PUBLIC_SOURCES.map(source=>[source,{status:'live',complete:true,busy:false,cursor:null,error:null}])),bootstrap:false,capturedAt:null,refresh:()=>{},loadMore:()=>{}};
+ const fetch=vi.fn();vi.stubGlobal('fetch',fetch);const host=document.createElement('div'),root=createRoot(host);
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.trim()===label)!.click());
+ try{
+  await act(async()=>root.render(<PublicLedgerApp/>));
+  await click('Proofs');
+  expect([...host.querySelectorAll('.public-ledger-event strong')].map(node=>node.textContent)).toEqual(['An Original']);
+  await click('Currencies');
+  const row=host.querySelector('.public-ledger-row')!;
+  expect(row.textContent).toContain('Field Currency');
+  expect(row.querySelector('.currency-mark img')?.getAttribute('src')).toBe(artwork);
+  expect(row.querySelector('.public-ledger-amount')?.textContent).toBe('$0.27');
+  await act(async()=>retainCurrencyPriceHistory({id:'currency-ui',history:['issued','repriced'],artifact:'repriced'},new Map([
+   [assetId+':UNIT',[{at:'2026-11-02T00:00:00.000Z',usdCents:'31',kaiUPulse:'14001000000000'}]],
+  ])));
+  expect(row.querySelector('.public-ledger-amount')?.textContent).toBe('$0.31');
+  await act(async()=>row.querySelector<HTMLButtonElement>('.public-ledger-amount-toggle')!.click());
+  expect(row.querySelector('[aria-label="UNIT purchase price"]')?.textContent).toContain('$0.31');
+  expect(row.querySelector('.ledger-inspector')?.textContent).toContain('Supply cap2 UNIT');
+  expect(row.querySelector('.ledger-asset-chart')).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });

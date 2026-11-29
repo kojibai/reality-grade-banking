@@ -1,3 +1,4 @@
+import {ledgerCurrencyListing} from './ledger-currency';
 import {readLedgerShareCertificate,ledgerShareCertificate,certificateShareValue,isCertificateMovement} from './ledger-share-certificate';
 import {publicSigilValuationMetadata} from './market-projection/source';
 import { computeIntrinsicUnsigned } from '@receiz/sdk/valuation';
@@ -178,6 +179,8 @@ function valueAtPulse(seed: MarketPulseSeed, pulse: number): string | null {
   return quote.usdPerPhi > 0 ? ledgerUsdCents(phi * quote.usdPerPhi) ?? null : null;
 }
 function calculateLedgerValue(record: PublicRecord, index: LedgerValueIndex | null): LedgerValueDisplay {
+  const listing=ledgerCurrencyListing(record);
+  if(listing)return {amountUsdCents:listing.currency.priceUsdCentsPerUnit,basis:'source-value',pulse:null,considerationUsdCents:null};
   const operands = readLedgerValueOperands(record.valueOperands), transfer = /transfer|send|payment_sent|payment_received/i.test(record.kind);
   const card = /(?:card|proof|original)[._-]transfer/i.test(record.kind);
   const eventPulse = record.pulse ?? (record.kaiUpulse ? String(BigInt(record.kaiUpulse) / 1_000_000n) : null);

@@ -1,16 +1,22 @@
 import { useSyncExternalStore } from 'react';
 import { CurrencyMark } from '../../components/CurrencyMark';
 import { formatMoney, formatUnits } from '../../core/money';
-import { retainedAssetPublicationArtwork, retainedDiscoveredPublicCatalog, subscribeAssetPublicationAdmissions } from '../../receiz/asset-publication-adoption';
+import { retainedDiscoveredPublicCatalog, subscribeAssetPublicationAdmissions } from '../../receiz/asset-publication-adoption';
+import type {PublicMarketItem} from '../../receiz/public-market';
+import {usePublicObjectArtwork} from '../media/usePublicObjectArtwork';
 import type { PublicCurrencyActivity } from '../../receiz/currency-ledger-view';
 import { CurrencyPriceHistory } from '../market/CurrencyPriceHistory';
 
-export function LedgerCurrencyArtwork({ currency }: {currency: PublicCurrencyActivity}) {
+export function LedgerCurrencyArtwork({ currency, item }: {currency: PublicCurrencyActivity; item?:PublicMarketItem}) {
   const catalog = useSyncExternalStore(subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,()=>null);
-  const listing = catalog?.items.find(item=>item.nativeAsset?.id===currency.assetId && item.nativeAsset.currency?.symbol===currency.symbol);
-  const artwork = listing?.originalDigest
-    ? retainedAssetPublicationArtwork(listing.originalDigest,listing.ownerUsername??undefined) : null;
-  return <CurrencyMark symbol={currency.symbol} artwork={artwork} />;
+  const listing = item ?? catalog?.items.find(entry=>entry.nativeAsset?.id===currency.assetId && entry.nativeAsset.currency?.symbol===currency.symbol);
+  const artwork=usePublicObjectArtwork(listing?.artworkUrl,listing);
+  return <CurrencyMark symbol={currency.symbol} artwork={artwork} eager={false}/>;
+}
+
+export function LedgerCurrencyAmount({currency,className}:{currency:PublicCurrencyActivity;className:string}){
+  const title=currency.tradeUsdCents===undefined?`Purchase price per ${currency.symbol} at this event`:undefined;
+  return <strong className={className} title={title}>{formatMoney(currency.tradeUsdCents??currency.priceUsdCentsPerUnit)}</strong>;
 }
 
 export function LedgerCurrencyDetails({ currency, at, kind }: {currency: PublicCurrencyActivity; at:string|null; kind:string}) {

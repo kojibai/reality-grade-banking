@@ -3,7 +3,7 @@ import {InlineOpening} from '../components/InlineOpening';
 import {AssetObject} from '../features/media/AssetObject';
 import {AssetProofBack} from '../features/media/AssetProofBack';
 import {PublicImageDialog} from '../features/media/ProofMedia';
-import {useContext,useEffect,useMemo,useState,useRef,useSyncExternalStore} from 'react';
+import {useContext,useEffect,useMemo,useState,useRef} from 'react';
 import {PublicDocumentFormatContext} from '../core/public-document-format';
 import {ArrowDownRight,ArrowUpRight,BookOpen,FileText,Grid2X2,GalleryVerticalEnd,Image,Music2,Play,Plus,RectangleHorizontal,Search,Video} from 'lucide-react';
 import type {PublicProfile} from '../receiz/public-profile';
@@ -21,15 +21,12 @@ import {OriginalEngagementContext,useOriginalEngagement} from '../receiz/usePubl
 import {observeOriginalImpression,publicOriginalEngagement,trackPublicEngagement} from '../receiz/public-engagement';
 import {ProfileValuePeek} from './ProfileValuePeek';
 import {formatMoney} from '../core/money';
-import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../receiz/currency-ledger-view';
+import {useCurrencyQuote} from '../features/market/CurrencyMarketPrice';
 const preferences=new Map<string,{columns:1|2;filter:MarketContentFilter;query:string;count:number}>();
 
 function ProfileCurrencyValue({item,active,open,onOpen,onClose}:{item:PublicMarketItem;active:boolean;open:boolean;onOpen():void;onClose():void}){
  const asset=item.nativeAsset!,currency=asset.currency!;
- const price=useSyncExternalStore(subscribeCurrencyPriceHistory,()=>{
-  const latest=heldCurrencyPriceHistory(asset.id,currency.symbol).at(-1);
-  return latest&&(!item.sealedAt||Date.parse(latest.at)>=Date.parse(item.sealedAt))?latest.usdCents:currency.priceUsdCentsPerUnit;
- },()=>currency.priceUsdCentsPerUnit);
+ const price=useCurrencyQuote({assetId:asset.id,currency,sealedAt:item.sealedAt});
  return <>
   <button type="button" className="profile-asset-price" aria-label={'View price history for '+item.title} onClick={onOpen}>{formatMoney(price)}</button>
   {open&&<ProfileValuePeek item={item} active={active} onClose={onClose} currencyPrice={price}/>}
