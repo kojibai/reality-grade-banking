@@ -64,6 +64,14 @@ describe('Observatory directory, audience and wallet coverage',()=>{
     expect(renderRankings(thin,held,23)).toContain('title="Share pricing is incomplete">—</td>');
     expect(renderRankings(thin,held,23)).not.toContain('$23.00');
     expect(renderRankings(catalog([existing]),held,23)).toMatch(/<td>\$23\.00<\/td>/);
+    const currency=catalog([existing,{...row('currency','d'.repeat(64)),title:'Placement credit',profileOriginal:{
+      media:{originalDownloadSha256Hex:'d'.repeat(64)},pbiReceiptHash:undefined,
+      nativeAsset:{id:'e'.repeat(64),issuanceSourceSha256:'f'.repeat(64),headSourceSha256:'1'.repeat(64),
+        publicCertificateSha256:'2'.repeat(64),currency:{symbol:'SPT',supplyMicro:'1000000',priceUsdCentsPerUnit:'3'}},
+    } as ReturnType<typeof row>['profileOriginal']}]);
+    expect(currency.items.find(item=>item.assetId==='currency')?.nativeAsset?.currency?.symbol).toBe('SPT');
+    expect(observeCatalog(currency,undefined,held).profiles[0]).toMatchObject({capitalization:'1200',stats:{originals:2}});
+    expect(renderRankings(currency,held,23)).toMatch(/<td>\$23\.00<\/td>/);
     expect(renderRankings(pricedCatalog([priced('existing',priceUsd),priced('added',3)]),held,23)).toMatch(/<td>\$46\.00<\/td>/);
     expect(observeCatalog(pricedCatalog([priced('existing',priceUsd),priced('added',3)]),undefined,held).profiles[0].capitalization).toBe('1500');
     expect(observeCatalog(catalog([added]),undefined,held).profiles[0].capitalization).toBeNull();

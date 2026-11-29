@@ -42,7 +42,9 @@ export function observeCatalog(catalog:PublicMarketCatalog,audience?:Observatory
   const catalogIndexes=new Map(catalog.items.map((item,index)=>[item.id,index]));
   const capitalization=(profile:PublicProfile)=>{
     if(!profile.items.length)return {capitalization:null};
-    const priced=profile.items.map(item=>{
+    // Currency units have their own market price and supply. They do not
+    // require an Original share inventory to complete the collection cap.
+    const priced=profile.items.filter(item=>!item.nativeAsset?.currency).map(item=>{
       const prior=heldPrices?.get(item.id);
       const matches=samePricedOriginal(item,prior);
       const carriedInventory=matches?compatibleShareInventory(item,prior?.shareInventory):undefined;
