@@ -32,3 +32,5 @@
 
 .public-ledger-header .ledger-discover-link{justify-content:center;width:42px;height:42px;flex:none;border-radius:50%;color:var(--bank-link,#244b9e)}
 .public-ledger-header .ledger-discover-link:hover,.public-ledger-header .ledger-discover-link:focus-visible{background:var(--bank-info-surface,#eaf0fb)}
+
+.public-ledger-event > .currency-mark, .public-ledger-record-detail .ledger-inspector-heading > .currency-mark{width:40px;height:40px}
