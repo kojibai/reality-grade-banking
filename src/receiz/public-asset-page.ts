@@ -1,22 +1,39 @@
 import {afterPublicNavigationReady} from '../core/public-document-entry.js';
 import type {PublicMarketItem} from './public-market';
+import {compatibleShareInventory,mergeShareInventory} from './market-share-inventory.js';
 import {publicAssetEmbed,publicAssetMediaMetadata} from './public-asset-embed.js';
-const held=new Map<string,PublicMarketItem>();
+const held=new Map<string,{item:PublicMarketItem}>();
 export function assetPagePath(id:string){return `/asset/${encodeURIComponent(id)}/`;}
 export function assetPageId(path:string):string|null{
  const match=/^\/asset\/([^/]+)\/?$/.exec(path);if(!match)return null;
  try{const id=decodeURIComponent(match[1]);return id.length>0&&id.length<=256&&!/[\x00-\x1f\x7f]/.test(id)?id:null;}catch{return null;}
 }
 /** Public display only. Retaining a selected row opens no reader or account. */
-export function retainPublicAsset(item:PublicMarketItem){held.delete(item.id);held.set(item.id,item);if(held.size>48)held.delete(held.keys().next().value!);if(typeof dispatchEvent==='function')afterPublicNavigationReady(()=>{if(held.get(item.id)===item)dispatchEvent(new CustomEvent('bankeiz:asset-metadata',{detail:{id:item.id,title:item.title,description:(item.summary||'Inspect this asset, its media, ownership, valuation and original evidence.').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,300),media:publicAssetMediaMetadata(publicAssetEmbed(item)),oembed:'https://bankeiz.com/oembed?url='+encodeURIComponent('https://bankeiz.com'+assetPagePath(item.id))}}));});}
-export function retainedPublicAsset(id:string){return held.get(id)??null;}
+export function retainPublicAsset(item:PublicMarketItem){
+ const entry={item:carryAssetInventory(item,retainedPublicAsset(item.id),item)};
+ held.delete(item.id);held.set(item.id,entry);if(held.size>48)held.delete(held.keys().next().value!);if(typeof dispatchEvent==='function')afterPublicNavigationReady(()=>{if(held.get(item.id)===entry)dispatchEvent(new CustomEvent('bankeiz:asset-metadata',{detail:{id:item.id,title:item.title,description:(item.summary||'Inspect this asset, its media, ownership, valuation and original evidence.').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,300),media:publicAssetMediaMetadata(publicAssetEmbed(item)),oembed:'https://bankeiz.com/oembed?url='+encodeURIComponent('https://bankeiz.com'+assetPagePath(item.id))}}));});}
+export function retainedPublicAsset(id:string){return held.get(id)?.item??null;}
+/** Quantity updates reuse the retained asset without republishing page metadata. */
+export function retainPublicAssetShares(item:PublicMarketItem){
+ const entry=held.get(item.id);
+ if(entry)entry.item=carryAssetInventory(entry.item,entry.item,item);
+}
 export function retainedPublicCurrencyAsset(assetId:string){
- for(const item of held.values())if(item.nativeAsset?.id===assetId&&item.nativeAsset.currency)return item;
+ for(const {item} of held.values())if(item.nativeAsset?.id===assetId&&item.nativeAsset.currency)return item;
  return null;
 }
 /** Keep the carried asset visible while a selected catalog supplies a signed
  * projection of the same exact Original. Quote freshness is independent. */
 export function selectPublicAsset(previous:PublicMarketItem|null|undefined,observed:PublicMarketItem|null|undefined,live:boolean):PublicMarketItem|null{
+ const selected=selectPublicAssetPresentation(previous,observed,live);
+ return selected?carryAssetInventory(selected,previous,observed):null;
+}
+function carryAssetInventory(selected:PublicMarketItem,previous:PublicMarketItem|null|undefined,observed:PublicMarketItem|null|undefined){
+ if(!previous||!observed||previous.id!==observed.id||previous.assetId!==observed.assetId||previous.originalDigest!==observed.originalDigest||previous.shareInventory===observed.shareInventory)return selected;
+ const shareInventory=mergeShareInventory(compatibleShareInventory(selected,previous.shareInventory),compatibleShareInventory(selected,observed.shareInventory)??null);
+ return shareInventory===selected.shareInventory?selected:{...selected,shareInventory};
+}
+function selectPublicAssetPresentation(previous:PublicMarketItem|null|undefined,observed:PublicMarketItem|null|undefined,live:boolean):PublicMarketItem|null{
  if(previous&&observed&&previous.category==='proof'&&observed.category==='proof'
   &&previous.id===observed.id&&previous.assetId===observed.assetId&&previous.originalDigest&&previous.originalDigest===observed.originalDigest
   &&previous.ownerUsername&&previous.ownerUsername===observed.ownerUsername){

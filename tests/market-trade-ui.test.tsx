@@ -115,3 +115,28 @@ it('resolves the saved currency attempt from share review and keeps the entered 
   expect(host.querySelector('input')?.value).toBe('1000');expect(host.textContent).not.toContain('BANK_EXECUTION_PENDING');
  }finally{act(()=>root.unmount());}
 });
+
+it('shows a neutral quote status and keeps the buy review available after a 503',async()=>{
+ const review={digest:'buy',title:'An Original',body:{side:'buy',amountUsd:'100.00'},observation:{preview:{shareQuantityMicro:'1000000',settlementUsdCents:'10000'}}};
+ const prepare=vi.fn().mockRejectedValueOnce(Object.assign(Error('service unavailable'),{status:503})).mockResolvedValueOnce(review);
+ const api={status:async()=>null,prepare,execute:vi.fn(),discard:vi.fn()};
+ const identity={marketTrade:async()=>api} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host);
+ const button=(name:string)=>[...host.querySelectorAll('button')].find(value=>value.textContent===name)!;
+ try{
+  await act(async()=>root.render(<LiveMarketTrade identity={identity} marketItemId="asset:one" side="buy" initialBudget="100" onRefresh={()=>{}}/>));
+  await act(async()=>button('Review trade').click());
+  const notice=host.querySelector('.market-trade-condition[role="status"]');
+  expect(notice?.textContent).toContain('Quote temporarily unavailable');
+  expect(notice?.textContent).toContain('No trade was submitted.');
+  expect(host.querySelector('.error-message')).toBeNull();
+  expect(button('Review trade').disabled).toBe(false);
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(prepare).toHaveBeenLastCalledWith({marketItemId:'asset:one',side:'buy',amountUsdCents:'10000'});
+  await act(async()=>button('Review trade').click());
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('.market-trade-condition')).toBeNull();
+  expect(button('Confirm purchase').disabled).toBe(true);
+  expect(api.execute).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());}
+});

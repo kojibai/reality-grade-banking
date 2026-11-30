@@ -10,7 +10,7 @@ import './asset-page.css';
 // reader remains lazy. A cached reader must not depend on disabled Bank CSS.
 import '../features/ledger/ledger-inspector.css';
 import '../styles/source-links.css';
-import {currencyGovernancePath,retainPublicAsset} from '../receiz/public-asset-page';
+import {currencyGovernancePath,retainPublicAsset,retainPublicAssetShares} from '../receiz/public-asset-page';
 import {beginPublicAssetTrade,beginPublicCurrencyGovernance} from '../receiz/public-asset-trade';
 import {PublicAssetTradeHost} from './PublicAssetTradeHost';
 import {assetReturnDestination} from '../core/asset-return';
@@ -19,6 +19,7 @@ export function PublicAssetPage({item,returnPath='/explore/'}:{item:PublicMarket
  const [depth,setDepth]=useState(false);
  const destination=assetReturnDestination(typeof history==='undefined'?null:history.state,returnPath);
  useLayoutEffect(()=>{retainPublicAsset(item);},[item.id,item.title,item.summary,item.assetId,item.mediaKind,item.sourceUrl,item.playback?.url,item.playback?.mimeType,item.hasPbiSignature,item.pbiReceiptHash]);
+ useLayoutEffect(()=>{retainPublicAssetShares(item);},[item.id,item.assetId,item.originalDigest,item.shareInventory?.observedAtKaiUPulse]);
  useEffect(()=>{
   if(!item.nativeAsset?.currency||!location.search)return;
   const url=new URL(location.href),side=url.searchParams.get('trade');

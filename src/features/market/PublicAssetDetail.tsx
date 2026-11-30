@@ -5,7 +5,7 @@ import {OriginalPurchase} from './OriginalPurchase';
 import {PublicDocumentFormatContext,PublicDocumentPulseContext} from '../../core/public-document-format';
 import {profileUsernameLabel} from '../../receiz/account-name';
 import {retainPublicAsset} from '../../receiz/public-asset-page';
-import {lazy, Suspense, useContext,useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {lazy, Suspense, useContext,useEffect,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
 import { ExternalLink, FileCheck2 } from 'lucide-react';
 import {PublicObjectArtwork} from './PublicObjectRow';
 import {OpenInvestment} from '../assets/OpenInvestment';
@@ -29,7 +29,14 @@ import {AccountProfileLink} from '../../components/AccountProfileLink';
 import {PublicOwnerAvatar} from '../../public-explorer/PublicOwnerAvatar';
 import {PublicCollectibleArtwork} from '../collectibles/PublicCollectibleArtwork';
 import {OriginalEngagementContext,useOriginalEngagement} from '../../receiz/usePublicEngagement';
-import {admittedAssetPublicationItem} from '../../receiz/asset-publication-adoption';
+import {admittedAssetPublicationItem,assetShareLaunchPending,subscribeAssetPublicationAdmissions} from '../../receiz/asset-publication-adoption';
+import {InlineOpening} from '../../components/InlineOpening';
+
+const preparingBuyStyle:CSSProperties={
+ display:'flex',alignItems:'center',justifyContent:'center',gap:3,paddingInline:6,opacity:1,
+ background:'var(--bank-surface-subtle,#edf2f8)',color:'var(--bank-text-secondary,#596e88)',
+ boxShadow:'inset 0 0 0 1px var(--bank-line-subtle,#dce5f1)',
+};
 import type {HeldDeposit} from '../../receiz/deposit-source';
 
 export type CurrencyManagementContext={identity:import('../../receiz/native-identity').OpenIdentity;accountUid:string|null;onRefresh():void};
@@ -59,6 +66,7 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
   const [settingsOpen,setSettingsOpen]=useState(false);
   const canOpenCurrencySettings=!!(currency?.issuerControls&&currencyManagement?.accountUid);
   const canReviewTrade=!!onTrade&&!item.id.startsWith('sports:');
+  const preparingShares=useSyncExternalStore(subscribeAssetPublicationAdmissions,()=>canReviewTrade&&!readOnly&&assetShareLaunchPending(item),()=>false);
   const details=!item.sealedCopies?.length&&publicDetails?.source===item.sourceUrl?publicDetails.details:item;
   const multipleCopies=item.category==='sports'&&(item.circulationCount??1)>1;
   const periods=usePublicAssetPeriods(item,!currency),[metric,setMetric]=useState<'value'|'cap'>('value');
@@ -100,7 +108,7 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
     {!periods&&item.changePct !== null && <div className={`price-change ${item.changePct >= 0 ? 'positive' : 'negative'}`}>{item.changePct > 0 ? '+' : ''}{item.changePct}%</div>}
     <PublicAssetChart periods={periods} fallback={item.chart} item={item} inventory={item.category==='sports'?undefined:inventory} metric={metric} onMetricChange={setMetric}/><ShareInventory item={item} priceUsd={price}/>
     </>}
-    {!readOnly&&<div className="dual-actions"><button className="primary-button" disabled={!canReviewTrade} onClick={() => { retainPublicAsset(item);onTrade?.('buy', item.id); }}>{currency?`Buy ${currency.symbol}`:'Buy ownership'}</button><button className="secondary-button" disabled={!canReviewTrade} onClick={() => { retainPublicAsset(item);onTrade?.('sell', item.id); }}>{currency?`Sell ${currency.symbol}`:'Take cash'}</button></div>}
+    {!readOnly&&<div className="dual-actions"><button className="primary-button" style={preparingShares?preparingBuyStyle:undefined} disabled={!canReviewTrade||preparingShares} aria-busy={preparingShares||undefined} onClick={() => { retainPublicAsset(item);onTrade?.('buy', item.id); }}>{preparingShares?<><span>Shares are preparing</span><span aria-hidden="true"><InlineOpening compact/></span></>:currency?`Buy ${currency.symbol}`:'Buy ownership'}</button><button className="secondary-button" disabled={!canReviewTrade} onClick={() => { retainPublicAsset(item);onTrade?.('sell', item.id); }}>{currency?`Sell ${currency.symbol}`:'Take cash'}</button></div>}
     {!currencyHolding&&placementAction}
     {!currencyHolding&&settingsAction}
     {!currency&&<OpenInvestment item={item}/>}

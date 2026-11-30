@@ -49,6 +49,17 @@ function retainObservedShares(item:PublicMarketItem,entry:Addition,observed:Publ
 }
 /** Navigate the exact admitted Original; this display selector grants no trade authority. */
 export function admittedAssetPublicationItem(sourceDigest:string,username:string,accountUid?:string):PublicMarketItem|null{restore();const entry=additions.get(sourceDigest);return entry?.username===username&&!(entry.marketSeen&&entry.profileSeen)&&(accountUid===undefined||entry.owner.accountUid===accountUid)?displayItem(entry):null;}
+/** Only the exact local launch can be pending. Its accepted publication or
+ * exact public observation releases Buy ahead of optional chart and inventory. */
+export function assetShareLaunchPending(item:PublicMarketItem):boolean{
+ if(item.category!=='proof'||item.nativeAsset||!item.admittedOwnerUserId||!item.originalDigest)return false;
+ restore();
+ const entry=additions.get(item.originalDigest);
+ return !!entry&&matches(item,entry)&&item.ownerUsername===entry.username&&item.admittedOwnerUserId===entry.owner.accountUid
+  &&(!item.ownerIdentity||item.ownerIdentity.userId===entry.owner.accountUid)
+  &&!entry.sourceReceipt&&!entry.sourceSeen&&!entry.marketSeen&&!entry.profileSeen&&entry.receipt?.status!=='rejected'
+  &&!compatibleShareInventory(item,item.shareInventory);
+}
 /** Delivery acknowledgment updates this display without rereading the account. */
 export function admittedAssetPublicationDelivery(sourceDigest:string,username:string):import('./asset-publication').AssetPublicationDelivery|null{restore();const entry=additions.get(sourceDigest);if(entry?.username!==username)return null;const receipt=entry.sourceReceipt??entry.receipt;if(receipt?.status==='published')return {...projectAssetPublicationReceipt(receipt)};if(entry.sourceSeen||entry.marketSeen||entry.profileSeen)return {status:'published'};return receipt?{status:receipt.status,code:receipt.code}:null;}
 /** Current signature delivery only. An earlier accepted Source receipt cannot
@@ -120,14 +131,29 @@ function matches(item:PublicMarketItem,entry:Addition){return item.id===entry.it
 function drop(digest:string){additions.delete(digest);}
 /** Called only with a parsed membership response, before display/quote merges.
  * Cloning a displayed item cannot acknowledge remote publication. */
-export function acceptDiscoveredPublicAssets(catalog:PublicMarketCatalog):void{restore();let changed=false;for(const entry of additions.values())if(catalog.items.some(item=>matches(item,entry)&&matchesSignature(item,entry)&&(!entry.item.hasPbiSignature||item.ownerUsername===entry.username&&item.ownerIdentity?.userId===entry.owner.accountUid))&&!entry.marketSeen){entry.marketSeen=true;entry.sourceSeen=true;if(entry.item.hasPbiSignature&&hex(entry.item.pbiReceiptHash))entry.signatureDeliveryHash=entry.item.pbiReceiptHash;changed=true;}if(changed){save();for(const listener of listeners)listener();}}
+export function acceptDiscoveredPublicAssets(catalog:PublicMarketCatalog):void{
+ restore();let changed=false;
+ for(const entry of additions.values()){
+  if(entry.marketSeen&&entry.sourceSeen)continue;
+  const observed=catalog.items.find(item=>matches(item,entry)&&(!entry.item.hasPbiSignature||item.ownerUsername===entry.username&&item.ownerIdentity?.userId===entry.owner.accountUid));
+  if(!observed)continue;
+  // The original can trade with a later authorship append still in delivery.
+  if(!entry.sourceSeen){entry.sourceSeen=true;changed=true;}
+  if(!entry.marketSeen&&matchesSignature(observed,entry)){
+   entry.marketSeen=true;
+   if(entry.item.hasPbiSignature&&hex(entry.item.pbiReceiptHash))entry.signatureDeliveryHash=entry.item.pbiReceiptHash;
+   changed=true;
+  }
+ }
+ if(changed){save();for(const listener of listeners)listener();}
+}
 export function acceptDiscoveredProfileAssets(profile:PublicProfile):void{
  restore();let changed=false;
  for(const entry of additions.values()){
-  if(entry.username!==profile.username||entry.owner.accountUid!==profile.userId)continue;
+  if(entry.username!==profile.username||entry.owner.accountUid!==profile.userId||entry.profileSeen&&entry.sourceSeen)continue;
   const observed=profile.items.find(item=>matches(item,entry));if(!observed)continue;
-  if(!matchesSignature(observed,entry))continue;
-  if(!entry.profileSeen){entry.profileSeen=true;entry.sourceSeen=true;if(entry.item.hasPbiSignature&&hex(entry.item.pbiReceiptHash))entry.signatureDeliveryHash=entry.item.pbiReceiptHash;changed=true;}
+  if(!entry.sourceSeen){entry.sourceSeen=true;changed=true;}
+  if(!entry.profileSeen&&matchesSignature(observed,entry)){entry.profileSeen=true;changed=true;}
  }
  if(changed){save();for(const listener of listeners)listener();}
 }
