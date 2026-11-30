@@ -222,13 +222,23 @@ it('keeps already-carried shares and capitalization when signing the same discov
  expect(adoption.mergeAdmittedProfileAssets({...profile,userId:'another-owner',items:discovered.items}).items[0]).toBe(discovered.items[0]);
 });
 
-it('keeps observation-only signature completion headless even when display retention carries a Showcase digest',()=>{
- const digest=reference.artifactSha256,hash='e'.repeat(64);
+it.each(['market','profile'] as const)('retains exact observation-only signature completion from %s through cold reopen',async surface=>{
+ const digest=reference.artifactSha256,hash='e'.repeat(64),key='bankeiz-admitted-public-assets-v1';
  adoption.retainAssetPublicationAdmission({...admission,original:{...original,hasPbiSignature:true,pbiReceiptHash:hash}},owner);
  adoption.acknowledgeAssetPublication(digest,{status:'pending',code:'PUBLIC_DELIVERY_PENDING'},hash);
  const catalog=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'profile:artist:imported-new',receizId:'imported-new',title:original.assetTitle,ownerUsername:'artist',ownerUserId:owner.accountUid,ownerCreatedAt:'2026-01-01T00:00:00Z',profileOriginal:{...original,hasPbiSignature:true,pbiReceiptHash:hash}}]}});
- adoption.acceptDiscoveredPublicAssets(catalog);
+ if(surface==='market')adoption.acceptDiscoveredPublicAssets(catalog);
+ else adoption.acceptDiscoveredProfileAssets({...profile,items:catalog.items});
  expect(adoption.admittedAssetPublicationSignatureDelivery(digest,'artist')).toEqual({status:'published'});
+ const saved=localStorage.getItem(key)!;
+ adoption.forgetAssetPublicationAdmissions();
+ localStorage.setItem(key,saved);
+ vi.resetModules();
+ const reopened=await import('../src/receiz/asset-publication-adoption');
+ try{
+  expect(reopened.admittedAssetPublicationSignatureDelivery(digest,'artist')).toEqual({status:'published'});
+  expect(reopened.pendingAssetPublicationSignatures(owner.identityDigest,owner.accountUid,'artist')).toEqual([]);
+ }finally{reopened.forgetAssetPublicationAdmissions();}
 });
 
 it.each(['market','profile'] as const)('completes pending Source delivery only for the exact Original observed in %s, without inventing a Showcase head',surface=>{

@@ -153,7 +153,11 @@ export function acceptDiscoveredProfileAssets(profile:PublicProfile):void{
   if(entry.username!==profile.username||entry.owner.accountUid!==profile.userId||entry.profileSeen&&entry.sourceSeen)continue;
   const observed=profile.items.find(item=>matches(item,entry));if(!observed)continue;
   if(!entry.sourceSeen){entry.sourceSeen=true;changed=true;}
-  if(!entry.profileSeen&&matchesSignature(observed,entry)){entry.profileSeen=true;changed=true;}
+  if(!entry.profileSeen&&matchesSignature(observed,entry)){
+   entry.profileSeen=true;
+   if(entry.item.hasPbiSignature&&hex(entry.item.pbiReceiptHash))entry.signatureDeliveryHash=entry.item.pbiReceiptHash;
+   changed=true;
+  }
  }
  if(changed){save();for(const listener of listeners)listener();}
 }
