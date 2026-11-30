@@ -23,6 +23,34 @@ function input(gzip=false){const rows=[member('old','Existing proof'),member(tar
 beforeEach(()=>{vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);});
 afterEach(()=>{document.body.innerHTML='';vi.restoreAllMocks();vi.unstubAllGlobals();});
 describe('prepared public Ledger',()=>{
+ it('recovers the existing Spotlight actions on a renderer renewal with no new action or source read',async()=>{
+  const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('NO_NETWORK'));
+  const base=input(),value=JSON.parse(base.material);
+  const assetId='c43488ba7629fd6c2343598325dcb0ccd9c0e0919ced9d4c554c8c1e3db43649';
+  const [bought,issued,unrelated]=parsePublicNetworkPage('actions',{ok:true,actions:[
+   {id:'e84c8acc-9c15-4c45-9ba6-e4cbd341715c',seq:51734,actionKind:'asset.buy-currency',kaiUpulse:'15388868412376',
+    entryHash:'a15f98ad21c6a26139072ad4b81aa0bafaaa56c91fb7e6ea51cba56ebc4b7dc6',assetId},
+   {id:'f474a51f-e35f-4d36-8756-0e756dc7f0e0',seq:51569,actionKind:'asset.issue-currency',kaiUpulse:'15385290111429',
+    entryHash:'10a98f983e79f3592ecdfd57dcd54411f9b113ee933e068435b2882d8044827a',assetId},
+   {id:'unrelated',seq:51568,actionKind:'asset.issue-currency',kaiUpulse:'15385290111428',
+    entryHash:'a'.repeat(64),assetId},
+  ]}).records;
+  value.ledgerCache.records.push(bought,issued,unrelated);
+  const material=JSON.stringify(value);
+  document.body.innerHTML=await renderPreparedDependentDocument({...base,path:'ledger',material,generation:createHash('sha256').update(material).digest('hex')});
+  const seed=(await readPublicLedgerDocumentSeed())!;
+  const rows=seed.snapshot.records.filter(row=>row.source==='actions');
+  expect(rows.map(row=>row.id)).toEqual([bought.id,issued.id,unrelated.id]);
+  const currency={assetId,symbol:'SPT',quantityMicro:'1000000',priceUsdCentsPerUnit:'3'};
+  expect(rows[0].details?.currency).toEqual({...currency,tradeUsdCents:'3'});
+  expect(rows[1].details?.currency).toEqual(currency);
+  expect(rows[2].details?.currency).toBeUndefined();
+  expect(rows.map(row=>row.evidence)).toEqual([bought.evidence,issued.evidence,unrelated.evidence]);
+  const packet=JSON.parse(document.getElementById('public-ledger-document-seed')!.textContent!).snapshotGzip[0];
+  const financial=JSON.parse(gunzipSync(Buffer.from(packet.gzipB64u,'base64url')).toString('utf8'));
+  expect(financial.capturedAt).toBe(value.ledgerCache.capturedAt);
+  expect(fetch).not.toHaveBeenCalled();
+ });
  it('carries the selected Market history into Analytics first paint and reuses it on hydration',async()=>{
   const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('NO_NETWORK'));
   const base=input(),shipped=shippedMarketHistory(),history={...shipped,summary:{...shipped.summary,marketAssetsPriced:1,cardsInCirculation:9999}};

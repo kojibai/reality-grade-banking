@@ -1,3 +1,4 @@
+import {retainHeldLedgerCurrency} from './held-ledger-currency.js';
 import {readFile} from 'node:fs/promises';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {mergePublicRecords,parsePublicNetworkPage,type PublicRecord,type PublicSource} from '../src/receiz/public-network.js';
@@ -81,14 +82,15 @@ const recoverableCurrencyKinds=new Set(['asset.issue-currency','asset.buy-curren
  * and its accepted prefix available for the prepared document. */
 async function restoreCurrencyDetails(records:PublicRecord[],read:NonNullable<Input['read']>,onPage:()=>void){
  const missing=new Map<string,{record:PublicRecord;sequence:bigint}>();
+ const recovered=new Map<string,PublicRecord>();
  for(const record of records){
+  const held=retainHeldLedgerCurrency(record);
+  if(held!==record){recovered.set(record.id,held);continue;}
   if(!recoverableCurrencyKinds.has(record.kind)||record.details?.currency||typeof record.details?.assetId!=='string'
    ||! /^[a-f0-9]{64}$/.test(record.details.assetId)||! /^[a-f0-9]{64}$/.test(record.evidence.entryHash??''))continue;
   const sequence=digits(record.details.seq);
   if(sequence&&sequence!=='0')missing.set(record.id,{record,sequence:BigInt(sequence)});
  }
- if(!missing.size)return records;
- const recovered=new Map<string,PublicRecord>();
  const ordered=[...missing.entries()].sort(([,left],[,right])=>left.sequence>right.sequence?-1:left.sequence<right.sequence?1:0);
  for(const [id,{sequence}] of ordered){
   if(!missing.has(id))continue;

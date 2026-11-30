@@ -1,3 +1,4 @@
+import {retainHeldLedgerCurrency} from './held-ledger-currency';
 import {networkCollectibleSealTimes} from '../src/observatory/circulation-history';
 import {mergePublicSports} from '../src/receiz/public-sports';
 import {prepareSelectedPublicReferenceCatalog} from './public-reference-state';
@@ -37,7 +38,7 @@ function packed(snapshot:PublicNetworkCache):PublicLedgerCompressedSnapshot{cons
 function publicSnapshot(input:unknown):PublicNetworkCache{
  const value=parsePublicNetworkCache(input);
  if(value.records.some(row=>row.origin!==undefined))throw Error('PUBLIC_LEDGER_CACHE_PRIVATE_SOURCE');
- return {...value,records:value.records.map(row=>({id:row.id,sourceId:row.sourceId,source:row.source,kind:row.kind,title:row.title,detail:row.detail,time:row.time,actor:row.actor,amountUsdCents:row.amountUsdCents,kaiUpulse:row.kaiUpulse,pulse:row.pulse,sourceUrl:row.sourceUrl,sender:typeof row.sender==='string'?row.sender.slice(0,128):null,recipient:typeof row.recipient==='string'?row.recipient.slice(0,128):null,evidence:row.evidence,valueOperands:row.valueOperands,details:row.details,authority:'public-source-projection' as const}))};
+ return {...value,records:value.records.map(row=>({id:row.id,sourceId:row.sourceId,source:row.source,kind:row.kind,title:row.title,detail:row.detail,time:row.time,actor:row.actor,amountUsdCents:row.amountUsdCents,kaiUpulse:row.kaiUpulse,pulse:row.pulse,sourceUrl:row.sourceUrl,sender:typeof row.sender==='string'?row.sender.slice(0,128):null,recipient:typeof row.recipient==='string'?row.recipient.slice(0,128):null,evidence:row.evidence,valueOperands:row.valueOperands,details:retainHeldLedgerCurrency(row).details,authority:'public-source-projection' as const}))};
 }
 function retainedLedger(input:Record<string,unknown>):PublicNetworkCache{
  if(input.preparedLedger&&typeof input.preparedLedger==='object'){input=input.preparedLedger as Record<string,unknown>;if(input.schema!=='bank.public-ledger.preparation.v1'||input.financialOnly!==true)throw Error('PUBLIC_LEDGER_PREPARED_HISTORY_REQUIRED');}
