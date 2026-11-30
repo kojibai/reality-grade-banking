@@ -29,9 +29,10 @@ import {AccountProfileLink} from '../../components/AccountProfileLink';
 import {PublicOwnerAvatar} from '../../public-explorer/PublicOwnerAvatar';
 import {PublicCollectibleArtwork} from '../collectibles/PublicCollectibleArtwork';
 import {OriginalEngagementContext,useOriginalEngagement} from '../../receiz/usePublicEngagement';
-import {admittedAssetPublicationItem,assetShareLaunchPending,subscribeAssetPublicationAdmissions} from '../../receiz/asset-publication-adoption';
+import {admittedAssetPublicationItem,assetShareLaunchPending,subscribeAssetShareLaunch} from '../../receiz/asset-publication-adoption';
 import {InlineOpening} from '../../components/InlineOpening';
 
+const noShareLaunchSubscription=()=>()=>{};
 const preparingBuyStyle:CSSProperties={
  display:'flex',alignItems:'center',justifyContent:'center',gap:3,paddingInline:6,opacity:1,
  background:'var(--bank-surface-subtle,#edf2f8)',color:'var(--bank-text-secondary,#596e88)',
@@ -66,7 +67,8 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
   const [settingsOpen,setSettingsOpen]=useState(false);
   const canOpenCurrencySettings=!!(currency?.issuerControls&&currencyManagement?.accountUid);
   const canReviewTrade=!!onTrade&&!item.id.startsWith('sports:');
-  const preparingShares=useSyncExternalStore(subscribeAssetPublicationAdmissions,()=>canReviewTrade&&!readOnly&&assetShareLaunchPending(item),()=>false);
+  const canHavePendingLaunch=canReviewTrade&&!readOnly&&item.category==='proof'&&!item.nativeAsset&&!!item.admittedOwnerUserId;
+  const preparingShares=useSyncExternalStore(canHavePendingLaunch?subscribeAssetShareLaunch:noShareLaunchSubscription,()=>canHavePendingLaunch&&assetShareLaunchPending(item),()=>false);
   const details=!item.sealedCopies?.length&&publicDetails?.source===item.sourceUrl?publicDetails.details:item;
   const multipleCopies=item.category==='sports'&&(item.circulationCount??1)>1;
   const periods=usePublicAssetPeriods(item,!currency),[metric,setMetric]=useState<'value'|'cap'>('value');

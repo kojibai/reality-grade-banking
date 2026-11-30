@@ -16,6 +16,13 @@ const deliveryListeners=new Set<(attempt:AssetPublicationAttempt)=>void>();
 const deliveryKey=(ownerReceizId:string,sourceDigest:string)=>JSON.stringify([ownerReceizId,sourceDigest]);
 /** Display-only lifecycle of the existing attempt; observing never starts a delivery. */
 export const isAssetPublicationDeliveryActive=(ownerReceizId:string,sourceDigest:string)=>deliveries.has(deliveryKey(ownerReceizId,sourceDigest));
+/** A display observation of the existing first Source delivery. */
+export function isAssetSourcePublicationPending(sourceDigest:string):boolean{
+ for(const {state} of deliveries.values()){
+  if(state.sourceDigest===sourceDigest&&state.status==='pending')return true;
+ }
+ return false;
+}
 /** Only an actual running attempt has timing. Reading held or restored state
  * never starts a clock or manufactures a new measurement. */
 export const assetPublicationDeliveryTiming=(ownerReceizId:string,sourceDigest:string)=>deliveryTimings.get(deliveryKey(ownerReceizId,sourceDigest));

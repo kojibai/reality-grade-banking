@@ -4,7 +4,7 @@ import {retainedPublicProfile,retainPublicProfile,type PublicProfile} from './pu
 import {safeImportedSourceUrl} from './imported-source-url.js';
 import {readAccountAppearance} from './account-appearance.js';
 import {mergeShareInventory,compatibleShareInventory} from './market-share-inventory.js';
-import {projectAssetPublicationReceipt,type AssetPublicationReceipt} from './asset-publication.js';
+import {isAssetSourcePublicationPending,projectAssetPublicationReceipt,subscribeAssetPublicationDeliveries,type AssetPublicationReceipt} from './asset-publication.js';
 import type {ConnectedAssetLocalAdmission} from './asset-publication-runtime';
 import {jcsCanonicalize} from '../../native/receiz/app/utils/jcs.js';
 type Owner=Readonly<{identityDigest:string;accountUid:string;isCurrent?():boolean;artwork?:Blob}>;
@@ -49,10 +49,16 @@ function retainObservedShares(item:PublicMarketItem,entry:Addition,observed:Publ
 }
 /** Navigate the exact admitted Original; this display selector grants no trade authority. */
 export function admittedAssetPublicationItem(sourceDigest:string,username:string,accountUid?:string):PublicMarketItem|null{restore();const entry=additions.get(sourceDigest);return entry?.username===username&&!(entry.marketSeen&&entry.profileSeen)&&(accountUid===undefined||entry.owner.accountUid===accountUid)?displayItem(entry):null;}
-/** Only the exact local launch can be pending. Its accepted publication or
- * exact public observation releases Buy ahead of optional chart and inventory. */
+/** Observe the running first Source delivery and its existing acknowledgments. */
+export function subscribeAssetShareLaunch(listener:()=>void){
+ const stopDelivery=subscribeAssetPublicationDeliveries(listener);
+ const stopAdmission=subscribeAssetPublicationAdmissions(listener);
+ return ()=>{stopDelivery();stopAdmission();};
+}
+/** A held or signed Original alone is not evidence of an unfinished launch. */
 export function assetShareLaunchPending(item:PublicMarketItem):boolean{
- if(item.category!=='proof'||item.nativeAsset||!item.admittedOwnerUserId||!item.originalDigest)return false;
+ if(item.category!=='proof'||item.nativeAsset||!item.admittedOwnerUserId||!item.originalDigest
+  ||!isAssetSourcePublicationPending(item.originalDigest))return false;
  restore();
  const entry=additions.get(item.originalDigest);
  return !!entry&&matches(item,entry)&&item.ownerUsername===entry.username&&item.admittedOwnerUserId===entry.owner.accountUid
