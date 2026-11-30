@@ -97,3 +97,36 @@ it('qualifies captured and previous hashed Actions through a concurrent append a
  await expect(preparePublicLedgerDisplay({retainedGzipB64u,currentHeads,read:feed(hash(9))})).rejects.toThrow('PUBLIC_LEDGER_HEAD_PENDING');
  await expect(preparePublicLedgerDisplay({previous:correct,currentHeads:{...correct.heads,actions:{...correct.heads.actions,entryHash:hash(8)}},read:normal})).rejects.toThrow('PUBLIC_LEDGER_HEAD_PENDING');
 });
+
+it('repairs known currency entries behind the normal action head using one exact action page',async()=>{
+ const assetId=hash(200),unit={assetId,symbol:'CRED',priceUsdCentsPerUnit:'3',quantityMicro:'1000000'};
+ const issue={...preparedAction(1),kind:'asset.issue-currency',details:{seq:1,assetId}};
+ const buy={...preparedAction(2),kind:'asset.buy-currency',details:{seq:2,assetId}};
+ const selected={...retained,records:[issue,buy,preparedAction(3),record('wallet','wallet-old')]};
+ const normal=reader();
+ const offline=vi.fn(async(source:string,cursor?:string)=>{
+  if(source!=='actions')return normal(source,cursor);
+  if(cursor)throw Error('Historical action page unavailable');
+  return {ok:true,actions:[action(4),action(3)],nextCursor:'earlier',rollup:{count:4,lastSeq:4}};
+ });
+ const read=vi.fn(async(source:string,cursor?:string)=>{
+  if(source!=='actions'||!cursor)return offline(source,cursor);
+  expect(cursor).toBe('3');
+  return {ok:true,actions:[
+   {...action(2),kind:buy.kind,assetId,currency:{...unit,tradeUsdCents:'3'}},
+   {...action(1),kind:issue.kind,assetId,currency:unit},
+  ],nextCursor:null};
+ });
+ const retainedGzipB64u=gzipSync(JSON.stringify(selected)).toString('base64url');
+ const prepare=(feed:typeof read)=>preparePublicLedgerDisplay({retainedGzipB64u,read:feed});
+ const open=(result:Awaited<ReturnType<typeof prepare>>)=>parsePublicNetworkCache(JSON.parse(gunzipSync(Buffer.from(result.ledgerCacheGzipB64u,'base64url')).toString())).records;
+ const result=await prepare(read),records=open(result);
+ expect(read.mock.calls.filter(([source])=>source==='actions')).toEqual([['actions',undefined],['actions','3']]);
+ expect(records.filter(row=>row.source==='actions')).toHaveLength(4);
+ expect(records.find(row=>row.id===issue.id)?.details?.currency).toEqual(unit);
+ expect(records.find(row=>row.id===buy.id)?.details?.currency).toEqual({...unit,tradeUsdCents:'3'});
+ expect(result.diagnostics.historicalRowsRemoved).toBe(0);
+ const unavailable=await prepare(offline);
+ expect(open(unavailable).some(row=>row.id==='actions:act-4')).toBe(true);
+ expect(open(unavailable).find(row=>row.id===buy.id)?.details?.currency).toBeUndefined();
+});

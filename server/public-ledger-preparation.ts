@@ -4,6 +4,7 @@ import {mergePublicRecords,parsePublicNetworkPage,type PublicRecord,type PublicS
 import {parsePublicNetworkCache,type PublicNetworkCache} from '../src/receiz/public-network-cache.js';
 import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire.js';
 import {readSharedPublicSource} from './public-network.js';
+import {readPublicCurrencyActivity,retainLedgerCurrencyActivity} from '../src/receiz/currency-ledger-view.js';
 
 import {isPublicLedgerHeads,sameActionHead,sameWalletHead,type PublicLedgerHeads} from './public-ledger-heads.js';
 export type {PublicLedgerHeads} from './public-ledger-heads.js';
@@ -74,6 +75,38 @@ async function archivedActionBridge(readArchive:()=>Promise<string>,held:Map<str
  };
 }
 function bounded(value:unknown,limit=MAX_RAW):void{if(Buffer.byteLength(JSON.stringify(value))>limit)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');}
+const recoverableCurrencyKinds=new Set(['asset.issue-currency','asset.buy-currency','asset.sell-currency','asset.manage-currency']);
+/** Repair an already selected event from its recorded Action sequence. One
+ * page may cover several missing events. A failed read leaves the new head
+ * and its accepted prefix available for the prepared document. */
+async function restoreCurrencyDetails(records:PublicRecord[],read:NonNullable<Input['read']>,onPage:()=>void){
+ const missing=new Map<string,{record:PublicRecord;sequence:bigint}>();
+ for(const record of records){
+  if(!recoverableCurrencyKinds.has(record.kind)||record.details?.currency||typeof record.details?.assetId!=='string'
+   ||! /^[a-f0-9]{64}$/.test(record.details.assetId)||! /^[a-f0-9]{64}$/.test(record.evidence.entryHash??''))continue;
+  const sequence=digits(record.details.seq);
+  if(sequence&&sequence!=='0')missing.set(record.id,{record,sequence:BigInt(sequence)});
+ }
+ if(!missing.size)return records;
+ const recovered=new Map<string,PublicRecord>();
+ const ordered=[...missing.entries()].sort(([,left],[,right])=>left.sequence>right.sequence?-1:left.sequence<right.sequence?1:0);
+ for(const [id,{sequence}] of ordered){
+  if(!missing.has(id))continue;
+  try{
+   const raw=await read('actions',(sequence+1n).toString());bounded(raw);onPage();
+   for(const row of parsePublicNetworkPage('actions',raw).records){
+    const held=missing.get(row.id)?.record;
+    if(!held||row.kind!==held.kind||row.evidence.entryHash!==held.evidence.entryHash)continue;
+    missing.delete(row.id);
+    if(readPublicCurrencyActivity(row.details?.currency)?.assetId!==held.details?.assetId)continue;
+    const selected=retainLedgerCurrencyActivity(row,held);
+    if(selected!==held)recovered.set(held.id,selected);
+   }
+  }catch{break;}
+ }
+ return recovered.size?records.map(record=>recovered.get(record.id)??record):records;
+}
+
 /** Existing already-public financial display only. The shipped archive has
  * no canonical head counters; leave them unknown instead of inventing them. */
 export function prepareHeldPublicLedgerDisplay(encoded:string){
@@ -150,7 +183,7 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
     if(anchors.size)throw Error('PUBLIC_LEDGER_HEAD_PENDING');
     const records=mergePublicRecords(incoming,prior);
     added[source]=records.length-prior.length;
-    return records;
+    return source==='actions'?restoreCurrencyDetails(records,read,()=>{pages.actions++;}):records;
    }
    if(!page.nextCursor||visited.has(page.nextCursor)||page.nextCursor===cursor)throw Error('PUBLIC_LEDGER_PREPARATION_CURSOR');
    visited.add(page.nextCursor);cursor=page.nextCursor;

@@ -18,6 +18,9 @@ retain their actual meaning.
 | --- | --- |
 | Understand the product and open implementation | [Project README](../README.md) |
 | Use an account, payment, Note or asset | [Public guides](https://bankeiz.com/learn/guides/) |
+| Issue, hold, or send a currency | [Asset and currency operating guide](https://docs.bankeiz.com/assets/) · [v10 walkthrough](releases/10.0.0.md) |
+| Follow a currency from its charter to a service | [Voting governance contract](voting-governance-contract.md) · [Spotlight in Discover](https://bankeiz.com/discover/) |
+| Trace a purchase or transfer back to its record | [Ledger inspection](public-ledger-inspection.md) · [Public Ledger](https://bankeiz.com/ledger/) |
 | Understand the present implementation | [Current capabilities and boundaries](current-function-boundaries.md) |
 | Build an independent receiver | [Receiving kit](../institution/README.md) · [receiving standard](../institution/receiving-standard.md) |
 | Inspect the exact formats | [Schema reference](public-sdk-schemas.md) · [published originals](https://bankeiz.com/schemas/) |

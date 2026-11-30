@@ -31,10 +31,21 @@ ordinary account amount; they do not require the user to choose separate kinds
 of money. A dollar reference, an asset valuation and an executed payment each
 retain their actual meaning.
 
-**Bankeiz 10.0.0 · Run your own economy.** Issue and govern a currency,
-manage it alongside your investments, and use supported credits for services
-such as Spotlight placements in Discover. Follow each trade or transfer back
-to its proof. [What changed in 10.0.0](docs/releases/10.0.0.md) ·
+**Bankeiz 10.0.0 · Run your own economy.** An issuer can define a unit, set
+its supply and launch terms, open a market, and give eligible holders a voice
+through a linked charter. A holder can buy it, see it alongside investments,
+send it from Wallet, or use it where the currency's rules provide a service.
+The artwork and terms follow the same currency through Market, governance,
+Assets, and Ledger.
+
+Spotlight Credit puts that into practice. Eligible holders can use it to
+review and book time for a public Original in Discover. The placement has
+its own terms and record, while the Original keeps the work, provenance, and
+history that make it worth discovering. The issuer, holder, and public reader
+each have a direct way to see what happened.
+
+[Full v10 release story](docs/releases/10.0.0.md) ·
+[Asset and currency operating guide](https://docs.bankeiz.com/assets/) ·
 [Qualification and publication](docs/releases/10.0.0-qualification.md)
 
 [Open Bankeiz](https://bankeiz.com/) ·
@@ -97,10 +108,11 @@ on a screenshot or another application's interpretation.
   Take cash actions. Each public asset has its own shareable page. Assets also
   brings together existing Receiz share holdings, current value, cost basis,
   unrealized return and trade history through one account-bound read.
-- **Send what you own.** Transfer Market shares or a whole Original. Choose
-  exact byte ranges under Advanced when you want to send only part of an
-  Original. Holders can see their ranges and reassemble the exact Original from
-  the complete matching set.
+- **Send what you own.** Use Shares, Originals, or Currencies in the same
+  Send sheet. A held currency shows its units and available dollar estimate.
+  Review the exact transfer before approval. For an Original, use Advanced
+  to send exact byte ranges. Holders can see their ranges and reassemble the
+  exact Original from the complete matching set.
 - **Issue a currency.** Launch a currency, service credit, coupon, or reward.
   Decide what to keep and what to offer, fund liquidity where required, and
   link community voting to supported issuer decisions. Holders can see unit and
