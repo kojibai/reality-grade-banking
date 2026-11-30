@@ -1944,11 +1944,11 @@
     },
     {
       "path": "package.json",
-      "sha256": "ebe74dab88a889b4aa318cfd67dc93f37fa7beeb09f18e606ad034d6253970d9"
+      "sha256": "3f0db50b0e9057b6c28fac1456ab28931feba3402172918d53644dda3f752d26"
     },
     {
       "path": "public/native/offline-notes.v129.manifest.json",
-      "sha256": "25a0a2979aa2079111f25888b2e128a1f297ac95534c1138e6a7cd5493ae2869"
+      "sha256": "ad0ec46f479e51312b0ca58ce33f1276fe8e80cf067e42b2fac447aa36156b7c"
     },
     {
       "path": "public/native/offline-notes.v129.mjs",
@@ -2032,7 +2032,7 @@
     },
     {
       "path": "src/receiz/deposit-source.ts",
-      "sha256": "da940769a7ee4ce5b756cb8a190203d70badba962772af3eb0854c024b3595f8"
+      "sha256": "e5412b6afbf892c5a064f7413ff2923a9cd52ff69449f1646374f9f5d7941f89"
     },
     {
       "path": "src/receiz/governance-cursor.ts",
@@ -2060,15 +2060,15 @@
     },
     {
       "path": "src/receiz/native-asset-holding-protocol.ts",
-      "sha256": "6f0378eda372ecaffd3dad57a927a48d08044e861909ca68f14935f3782b3f94"
+      "sha256": "44398a188c2811fc86c01fcdabe79e36da1efcac92a0e8f70a6766148411c318"
     },
     {
       "path": "src/receiz/native-asset-holding.ts",
-      "sha256": "a1bf3dbbc2e0462c3a53951208d2b5514e99fe3114eef6f7efdf335f60fb30c1"
+      "sha256": "6070b807fca6642b53777e37b273d06e1c3962e612483505058acf693bb34679"
     },
     {
       "path": "src/receiz/native-asset-protocol.ts",
-      "sha256": "df529bfb5004d0bfd36bf9a52d68831abfc7775623c59524b621b4cfbdecee12"
+      "sha256": "22b781ea5e178a5ff166e6ebb9e43dd3abe05122b6dab9aaad228ca989571735"
     },
     {
       "path": "src/receiz/native-asset-signature.ts",
@@ -2076,7 +2076,7 @@
     },
     {
       "path": "src/receiz/native-asset.ts",
-      "sha256": "8447cd5e06db635559263314f2d3891dea453d0ab24ae2d6620bf3c0e720c734"
+      "sha256": "f333bbda6b1aaeae502dcaeb4af8913865a5044885297e534053d26ae44f09fc"
     },
     {
       "path": "src/receiz/native-chat-paths.ts",
@@ -2096,15 +2096,15 @@
     },
     {
       "path": "src/receiz/native-payment.ts",
-      "sha256": "c260d378845489f6dc13493baaf03f6d6a9060eb5f20f1d785cc8df78ef12d29"
+      "sha256": "76d8268564049de991ba985bd1c94f0c8edb52e25e896198d03cd75cef69657d"
     },
     {
       "path": "src/receiz/native-service-placement.ts",
-      "sha256": "6163912c68e7523a8e4f86a18acae77e004c4cac2c67a1c29bffb9d62701b1e7"
+      "sha256": "ccaf38dfa026c1414880f44c2f64fe3ac5cccc84258b709fffbbcc7490b4c7d3"
     },
     {
       "path": "src/receiz/native-transport.ts",
-      "sha256": "551e08d809654fa446618ad2f884cbb2183446a6f45a958f2dd53ee5ac6f651f"
+      "sha256": "585f39ac4f50c23d7ea56c6dbbab87909ea8d202c219aeb60bf3953bf374a708"
     },
     {
       "path": "src/receiz/note-artwork.ts",
@@ -2172,7 +2172,7 @@
     },
     {
       "path": "src/receiz/profile-image.ts",
-      "sha256": "8b1d72e979fb0e333ba748eb230f6180bd62fd56b82ab96fae7fabf70606c4f9"
+      "sha256": "ad8e2bcd6398c05c094ca8dd95462fded69f2c97cf7d9769a5c9d7e68214c2e9"
     },
     {
       "path": "src/receiz/proof-capture.ts",
@@ -2212,7 +2212,7 @@
     },
     {
       "path": "src/receiz/vault/assets.ts",
-      "sha256": "57d2cb2884747c1c2e34051dac7c6dc52b800c10f69f55d2b73d68c7acbf81de"
+      "sha256": "0550cef73b8f02119a646f2a29dfd551c94ebbf55d6996719983834aa7dd454c"
     },
     {
       "path": "src/receiz/vault/carrier.ts",
@@ -2285,20 +2285,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "ee205dee7bd3a1d3e1f69606a6dfe1b09a600e4ed8a9d5f88f6a5829110c9934",
-      "bytes": 11413722
+      "sha256": "a59001dd8bc5bd7be57313e06f62c3cf1978a1ca145f9f6a2c7788a72903fbf2",
+      "bytes": 11416798
     },
     "inspector.js.map": {
-      "sha256": "d6cccdb0d50c4885d64d43388b792994ad8dabbc34241ebe2ab23a2953f35e87",
-      "bytes": 30114125
+      "sha256": "753e5e33e74e882ab9778aacebd69e1ecad3784ddb7da9a3f3762ffc80eea468",
+      "bytes": 30123881
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "75e5918bd8bac67dfa69e627abc9e15f0c7bfd214678606ad7b8d2579491352e",
-      "bytes": 11418572
+      "sha256": "c13e651c918087464a0042741d205a44e9ff7c2152e3c4b0658bf1b178cd804b",
+      "bytes": 11421648
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",

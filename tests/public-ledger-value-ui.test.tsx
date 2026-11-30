@@ -4,7 +4,9 @@ import {createRoot} from 'react-dom/client';
 import {readFileSync} from 'node:fs';
 import {expect,it,vi} from 'vitest';
 import {PublicLedgerApp} from '../src/public-ledger/PublicLedgerApp';
-import {parsePublicNetworkPage,PUBLIC_SOURCES} from '../src/receiz/public-network';
+import {mergePublicRecords,parsePublicNetworkPage,PUBLIC_SOURCES} from '../src/receiz/public-network';
+import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
+import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire';
 import {parseMarketCapSource} from '../src/receiz/market-projection/source';
 import {indexLedgerValues,ledgerValueForRecord} from '../src/receiz/ledger-value';
 import {ledgerCurrentAssetValue,ledgerValuationContext} from '../src/receiz/ledger-economy';
@@ -105,10 +107,18 @@ it('moves currency Originals into Currencies and shows the held artwork, quote a
   {id:'ordinary-proof',receizId:'ordinary',title:'An Original',valueUsd:40},
  ]}}).records;
  const trades=parsePublicNetworkPage('actions',{ok:true,actions:[{
-  id:'unit-purchase',kind:'asset.buy-currency',summary:'Field Currency purchase',
+  id:'unit-purchase',kind:'asset.buy-currency',summary:'Field Currency purchase',entryHash:'e'.repeat(64),kaiUpulse:'14001000000000',
   currency:{assetId,symbol:'UNIT',priceUsdCentsPerUnit:'26',quantityMicro:'2000000',tradeUsdCents:'52'},
  }]}).records;
- const records=[...listings,...trades];
+ const thin=parsePublicNetworkPage('actions',{ok:true,actions:[{
+  id:'unit-purchase',actionKind:'asset.buy-currency',summary:'Field Currency purchase',
+  entryHash:'e'.repeat(64),kaiUpulse:'14001000000000',
+ }]}).records;
+ const original=[...listings,...trades];
+ const refreshed=mergePublicRecords(original,thin);
+ const records=parsePublicNetworkCache(publicNetworkCacheWire({records:refreshed,capturedAt:null,coverage:[]})).records;
+ const unrelated={...thin[0],evidence:{entryHash:'f'.repeat(64)}};
+ expect(mergePublicRecords(trades,[unrelated])[0].details?.currency).toBeUndefined();
  held.ledger={records,sources:Object.fromEntries(PUBLIC_SOURCES.map(source=>[source,{status:'live',complete:true,busy:false,cursor:null,error:null}])),bootstrap:false,capturedAt:null,refresh:()=>{},loadMore:()=>{}};
  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);const host=document.createElement('div'),root=createRoot(host);
  const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.trim()===label)!.click());
@@ -117,7 +127,7 @@ it('moves currency Originals into Currencies and shows the held artwork, quote a
   await click('Proofs');
   expect([...host.querySelectorAll('.public-ledger-event strong')].map(node=>node.textContent)).toEqual(['An Original']);
   await click('Currencies');
-  const row=host.querySelector('.public-ledger-row')!;
+  const row=[...host.querySelectorAll('.public-ledger-row')].find(entry=>entry.querySelector('.public-ledger-event strong')?.textContent==='Field Currency')!;
   const trade=[...host.querySelectorAll('.public-ledger-row')].find(entry=>entry.querySelector('.public-ledger-event strong')?.textContent==='Currency bought')!;
   expect(trade.querySelector('.currency-mark img')?.getAttribute('src')).toBe(artwork);
   expect(trade.querySelector('.public-ledger-amount')?.textContent).toBe('$0.52');

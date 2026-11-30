@@ -7,6 +7,7 @@ MCP and AI Skills versions it uses.
 
 | Version | State | Receiz | Release record |
 | --- | --- | --- | --- |
+| 10.0.0 | [Qualification and publication status](10.0.0-qualification.md) | 129.5.0 | [Full release notes](10.0.0.md) · [committed inventory](10.0.0-commit-inventory.json) |
 | 9.0.0 | [Qualification and publication status](9.0.0-qualification.md) | 129.5.0 | [Full release notes](9.0.0.md) · [committed inventory](9.0.0-commit-inventory.json) |
 | 8.0.0 | [Qualification and publication status](8.0.0-qualification.md) | 129.5.0 | [Full release notes](8.0.0.md) · [committed inventory](8.0.0-commit-inventory.json) |
 | 7.0.0 | [Qualification and publication status](7.0.0-qualification.md) | 129.5.0 | [Full release notes](7.0.0.md) · [committed inventory](7.0.0-commit-inventory.json) |

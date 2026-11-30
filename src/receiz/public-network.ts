@@ -6,6 +6,7 @@ import { ledgerUsdCents, readLedgerValueOperands, type LedgerValueOperands } fro
 import {readLedgerDetails,type LedgerFields} from './ledger-inspection';
 import {mergeLedgerCausalProjection} from './ledger-causal-source';
 import {retainLedgerAssetTrade} from './ledger-asset-trade';
+import {retainLedgerCurrencyActivity} from './currency-ledger-view';
 import {assetPublicationFreshnessHint} from './asset-publication-adoption';
 
 export const PUBLIC_SOURCES = ['actions', 'wallet', 'graph', 'proofs'] as const;
@@ -94,7 +95,7 @@ export function mergePublicRecords(known: readonly PublicRecord[], incoming: rea
         if(typeof before==='string'&&after===undefined)merged={...merged,details:{...merged.details,[key]:before}};
       }
     }
-    const retained=retainLedgerFundingContext(previous,merged);
+    const retained=retainLedgerFundingContext(previous,retainLedgerCurrencyActivity(previous,merged));
     if(previous&&sameRecordedValue(previous,retained))continue;
     changed=true;records.set(item.id,retained);
   }

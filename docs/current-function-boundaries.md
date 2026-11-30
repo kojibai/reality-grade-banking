@@ -1,13 +1,13 @@
 # Current Bankeiz capabilities and operating boundaries
 
-Reviewed for Bankeiz 9.0.0 on November 26, 2026. This map describes what the
+Reviewed for Bankeiz 10.0.0 on November 30, 2026. This map describes what the
 implementation supports. The release record separately tracks local tests,
 production deployment, and device-specific financial assessment.
 
 Bankeiz is the live product built on Receiz. Its open implementation also
 includes receiving requirements, independent inspection, matching native
 source and integration materials. Product release publication follows the
-[versioned qualification record](releases/9.0.0-qualification.md).
+[versioned qualification record](releases/10.0.0-qualification.md).
 
 Proof-native cash is the money held and used through the supported account and
 Note contracts. Its source records preserve the funding, ownership and history.
@@ -45,6 +45,7 @@ retain their actual meaning.
 | Asset ownership actions | Standalone Buy ownership/Take cash reuse the existing Receiz Market quote/trade/recovery and account/card-return path | Only supported assets/actions are offered. Actual paid credit and live purchase/sale are assessed separately from synthetic browser fixtures. |
 | Send ownership | Transfer held Market shares directly, or commit a Whole Original or exact byte ranges against one ownership head. The recipient opens the supported transfer and can see their held ranges. | Whole and piece transfers commit while connected. Reconstruction needs the complete matching set of pieces. Market shares track their own units and holdings. |
 | Issued currencies | Issue a currency, service credit, coupon, or rewards unit from Add → An asset. Configure supply, creator allocation, and funded pool pricing where required. View and trade holdings, send units, and link a ratified charter from the currency page. | Supported issuer actions follow the original issuance terms and linked governance. Prices depend on actual market quotes and liquidity. |
+| Currency governance and use | Supported issuance sets a fractional denomination, sale schedule, and recorded governance terms. Open the linked charter from currency details, or use a held currency in the existing Send flow and supported services such as Discover placement. | Exact issued units, holder eligibility, and signed venue and charter terms control the applicable actions. |
 | Currency Notes | Create a redeemable Note from units held in an existing issued currency, with optional custom artwork. Add → Notes and Receive → Deposit a note route the admitted Original to the relevant deposit flow. | Redemption returns the issued units once under the currency Note contract. Ordinary Settlement Notes keep their existing funding and redemption paths. |
 | Investments | Assets displays account-wide Receiz Market share positions before proof objects and Showcase, with exact shares, current value, cost basis, unrealized return, recorded trades and the existing Buy ownership / Take cash review | Connected holdings use the supported portfolio contract and existing `receiz:wallet.read` permission. This private observation is display data, not a balance, ownership admission or trade authority. |
 | Public original creation | Adaptive original/cover/attachment/text composer, optional automatic backing, same-source immediate profile/Market adoption and retained public delivery | [Composer qualification](asset-composer-qualification.md) records effective capacities and headless contract dependencies. Pending delivery is distinguished from anonymous availability; retry does not create or fund another asset. |

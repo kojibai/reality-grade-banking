@@ -104,3 +104,11 @@
 .currency-send-receipt-title svg { color: var(--green); }
 .currency-send-receipt .body-copy { margin-top: 9px; }
 .currency-send-receipt > button { margin-top: 16px; }
+
+.currency-holding-value,.currency-send-held-value {
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+.currency-holding-value {
+  flex-shrink: 0;
+}

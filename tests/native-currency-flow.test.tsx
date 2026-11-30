@@ -18,6 +18,7 @@ import type { AssetComposerDraft } from '../src/receiz/asset-composer';
 import type { PublicMarketItem } from '../src/receiz/public-market';
 import type { HeldDeposit } from '../src/receiz/deposit-source';
 import { publicNativeAssetBinding } from '../src/receiz/native-asset-public-binding';
+import { retainPublicAsset } from '../src/receiz/public-asset-page';
 import * as governanceDirectory from '../src/receiz/governance-directory';
 import * as currencyGovernance from '../src/receiz/currency-governance';
 import { governanceSchema } from '../src/receiz/governance-documents';
@@ -439,6 +440,33 @@ it('starts Wallet review from a retained connected purchase until a newer verifi
   expect(()=>review.input?.()).toThrow('This currency is no longer available in your holdings.');
   await click('All holdings');
   expect(host.textContent).toContain('You have no currency units available to send.');
+ }finally{await act(async()=>root.unmount());}
+});
+
+it('keeps a confirmed currency in Account Send when its selected public listing is already held',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
+ const assetId='f'.repeat(64);
+ const receipt={kaiUPulse:'100000001',review:{request:{kind:'buy-currency'}},
+  assetAfter:{id:assetId,sourceSha256:held.executionDigest,status:'active',ownerQuantityMicro:'1000000',currency:{
+   ...held.nativeAsset!.currency,policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'3'}}}};
+ retainPublicAsset({id:'profile:artist:held-spotlight',title:'Spotlight Credit',summary:'',
+  nativeAsset:{id:assetId,currency:{symbol:'SPT'}}} as PublicMarketItem);
+ const refreshHeldCurrencyPositions=vi.fn(async()=>{}),read=vi.fn(async()=>[receipt]);
+ const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>[],readHeldDeposits:async()=>[],
+  connectedCurrencyReceipts:{known:()=>[receipt],read},refreshHeldCurrencyPositions} as unknown as OpenIdentity;
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent?.includes(label))!.click());
+ try{
+  await act(async()=>root.render(<LiveSend identity={identity} wallet={null} onClose={()=>{}}/>));
+  await click('Send ownership');await click('Currencies');
+  expect(host.textContent).toContain('Spotlight Credit');
+  expect(host.textContent).toContain('1 SPT · Last confirmed');
+  expect(host.querySelector('.currency-holding-value')?.textContent).toBe('$0.03');
+  expect(refreshHeldCurrencyPositions).not.toHaveBeenCalled();
+  await click('Spotlight Credit');
+  expect(host.querySelector('.currency-send-amount-top')?.textContent).toContain('$0.03');
+  await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetId,quantityMicro:'1000000',recipient:'@receiver'});
+  expect(read).toHaveBeenCalledTimes(1);
  }finally{await act(async()=>root.unmount());}
 });
 

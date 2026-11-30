@@ -4,6 +4,26 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
+## 10.0.0 — Run your own economy
+
+[Full release notes](docs/releases/10.0.0.md) ·
+[Qualification](docs/releases/10.0.0-qualification.md) ·
+[Complete committed inventory](docs/releases/10.0.0-commit-inventory.json).
+
+- Set whole or fractional currency units, sale schedules, funded pool pricing,
+  and supported charter and founder custody terms.
+- Hold, send, receive, and trade issued currency through the existing Wallet.
+  Assets shows currencies alongside investments and opens Send or supported
+  use actions directly.
+- Follow currencies in Market, profiles, voting, and Ledger, with their artwork,
+  recorded amounts, price views, and linked charter.
+- Use eligible Spotlight Credit to review a scheduled Discover placement.
+  Issuance and valuation use the signed venue inventory and recorded activity.
+- Keep media, signatures, and exact delivery outcomes together through
+  publication and recovery. Retain confirmed share counts across refreshes.
+- Show share preparation only during the new Original's first publication.
+  The existing quote review resumes on confirmed launch.
+
 ## 9.0.0 — Make your own economy
 
 [Full release notes](docs/releases/9.0.0.md) ·

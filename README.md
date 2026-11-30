@@ -4,7 +4,7 @@
 
 [![Verify reference](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml)
 [![GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2349d8.svg)](LICENSE)
-[![Bankeiz 9.0.0](https://img.shields.io/badge/Bankeiz-9.0.0-2349d8.svg)](docs/releases/9.0.0.md)
+[![Bankeiz 10.0.0](https://img.shields.io/badge/Bankeiz-10.0.0-2349d8.svg)](docs/releases/10.0.0.md)
 [![Receiz v129](https://img.shields.io/badge/Receiz-129.5.0-2349d8.svg)](package.json)
 
 Reality-Grade Banking is an open banking architecture and receiving standard for money
@@ -31,11 +31,11 @@ ordinary account amount; they do not require the user to choose separate kinds
 of money. A dollar reference, an asset valuation and an executed payment each
 retain their actual meaning.
 
-**Bankeiz 9.0.0 · Make your own economy.** Transfer shares, a whole Original,
-or an exact piece of one. Issue a currency, service credit, coupon, or reward.
-Use nearby payments when the internet is down and follow the funding history
-when you need it. [What changed in 9.0.0](docs/releases/9.0.0.md) ·
-[Qualification and publication](docs/releases/9.0.0-qualification.md)
+**Bankeiz 10.0.0 · Run your own economy.** Issue and govern a currency,
+manage it alongside your investments, and use supported credits for services
+such as Spotlight placements in Discover. Follow each trade or transfer back
+to its proof. [What changed in 10.0.0](docs/releases/10.0.0.md) ·
+[Qualification and publication](docs/releases/10.0.0-qualification.md)
 
 [Open Bankeiz](https://bankeiz.com/) ·
 [Explore assets](https://bankeiz.com/explore/) ·
@@ -307,6 +307,12 @@ See the [origin contract](docs/bankeiz-origin-activation.md),
 [qualification requirements](institution/qualification.md).
 
 ## Release evidence
+
+**[Bankeiz 10.0.0 — Run your own economy](docs/releases/10.0.0.md)**
+
+The [committed inventory](docs/releases/10.0.0-commit-inventory.json) covers 81
+implementation commits since v9.0.0. The [qualification record](docs/releases/10.0.0-qualification.md)
+links the checks for the versioned source and deployed build.
 
 **[Bankeiz 9.0.0 — Make your own economy](docs/releases/9.0.0.md)**
 

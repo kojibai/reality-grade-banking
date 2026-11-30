@@ -62,6 +62,7 @@ retain their actual meaning.
 
 ## Product and release evidence
 
+- [Bankeiz 10.0.0 full recap](releases/10.0.0.md) · [qualification](releases/10.0.0-qualification.md)
 - [Bankeiz 9.0.0 full recap](releases/9.0.0.md) · [qualification](releases/9.0.0-qualification.md)
 - [Current implementation queue](implementation/remaining-work.md)
 

@@ -1,0 +1,1822 @@
+{
+  "schema": "bankeiz.release-source-inventory.v1",
+  "scope": "Exact committed changes from the published v9.0.0 tag through the v10 implementation checkpoint. The v10 release commit adds versioning, release notes and final qualification changes.",
+  "baseline": {
+    "tag": "v9.0.0",
+    "commit": "38d3764b999dceb85be2c447d99e8c2e3198f101",
+    "tree": "1b65974b61d67bafaa7fba63ac292cdd8edafd72"
+  },
+  "head": {
+    "commit": "d54c06919d60d2eab3fabcec004ff9b9606a325a",
+    "tree": "2b8e7738e371674d087cdcf6af7aa89e1ca30dbc"
+  },
+  "counts": {
+    "reachableCommits": 81,
+    "netChangedFileRecords": 268
+  },
+  "commitsOldestFirst": [
+    {
+      "sha": "36cc271cd2613a97c6ffbf6266668ae61328d625",
+      "tree": "c19c71dcbb62c0d3c6da6c4c0ad7f74b368cf215",
+      "parents": [
+        "38d3764b999dceb85be2c447d99e8c2e3198f101"
+      ],
+      "authoredAt": "2026-11-26T04:10:18-05:00",
+      "subject": "Align Bankeiz v9 documentation with shipped capabilities"
+    },
+    {
+      "sha": "67d26af4bcaeeb261b3ffeb67af17538893b88b5",
+      "tree": "07402b4a59fa2eb635ef02601e1c60191aa71fe1",
+      "parents": [
+        "36cc271cd2613a97c6ffbf6266668ae61328d625"
+      ],
+      "authoredAt": "2026-11-26T04:25:54-05:00",
+      "subject": "Match Bankeiz operating guides to shipped controls"
+    },
+    {
+      "sha": "27bb975c0abfa31e02d318a38fd799bee98cabc9",
+      "tree": "851a45a9fbcd51d8d5c5f1560428ccc3f5f7313a",
+      "parents": [
+        "67d26af4bcaeeb261b3ffeb67af17538893b88b5"
+      ],
+      "authoredAt": "2026-11-26T04:57:31-05:00",
+      "subject": "Polish currency issuance with crystal coins and stabilize Analytics browser checks"
+    },
+    {
+      "sha": "848a834a6f62f31e9193b6cdce2c2a26bfca198a",
+      "tree": "77da21ef3e1a3e694c49916120b0332dc954d103",
+      "parents": [
+        "27bb975c0abfa31e02d318a38fd799bee98cabc9"
+      ],
+      "authoredAt": "2026-11-26T05:29:36-05:00",
+      "subject": "Remove duplicate startup markup from retained public navigation"
+    },
+    {
+      "sha": "533d2ce61057bed1f6a8770816d935a3c0cd8514",
+      "tree": "daa48f7d1ac663ca2476a42d59461164379f8f44",
+      "parents": [
+        "848a834a6f62f31e9193b6cdce2c2a26bfca198a"
+      ],
+      "authoredAt": "2026-11-26T05:38:32-05:00",
+      "subject": "Use the production navigation setup in Feed and Discovery tests"
+    },
+    {
+      "sha": "8d67b76f14ab3a6f095fe40552ea82a55cb38228",
+      "tree": "7caf04eed817cd2c8291cea58565d79a5b6a6e03",
+      "parents": [
+        "533d2ce61057bed1f6a8770816d935a3c0cd8514"
+      ],
+      "authoredAt": "2026-11-26T09:34:32-05:00",
+      "subject": "Send ownership directly from Bankeiz holdings"
+    },
+    {
+      "sha": "29e7b36827bff749ac6ccbe5b046d5f076a91e5f",
+      "tree": "cf4bbf182941e6304a6af32bfa6f71a19f79f40e",
+      "parents": [
+        "8d67b76f14ab3a6f095fe40552ea82a55cb38228"
+      ],
+      "authoredAt": "2026-11-26T10:12:21-05:00",
+      "subject": "Carry currency identity through Send and receipt"
+    },
+    {
+      "sha": "38caae85d2fb7e4882092e0cddcb565c95a911ba",
+      "tree": "d43d53fd84bf1345fcc4aff2bac5755ece206692",
+      "parents": [
+        "29e7b36827bff749ac6ccbe5b046d5f076a91e5f"
+      ],
+      "authoredAt": "2026-11-26T10:33:55-05:00",
+      "subject": "Show the selected Original percentage before review"
+    },
+    {
+      "sha": "cd28436aefa61b40c74389dc0e22ae55b0ace95c",
+      "tree": "7e52104b174000d50ff093615ba5c14a55f07652",
+      "parents": [
+        "38caae85d2fb7e4882092e0cddcb565c95a911ba"
+      ],
+      "authoredAt": "2026-11-26T11:10:02-05:00",
+      "subject": "Add held currency market analytics and advanced issuance terms"
+    },
+    {
+      "sha": "95e6971e14192661b26b02f89c10da61185946ae",
+      "tree": "02d4e15f53acc9ffbb1ef2ce3b149c135f6997a2",
+      "parents": [
+        "cd28436aefa61b40c74389dc0e22ae55b0ace95c"
+      ],
+      "authoredAt": "2026-11-26T11:19:18-05:00",
+      "subject": "Keep trade filters in one row with buy and sell accents"
+    },
+    {
+      "sha": "2f05738b87385a886712b94ca090d33590cffa7f",
+      "tree": "4827108de8e5dcefc7b3021847eaeb33d62d99c9",
+      "parents": [
+        "95e6971e14192661b26b02f89c10da61185946ae"
+      ],
+      "authoredAt": "2026-11-26T11:35:07-05:00",
+      "subject": "Add signed sales scheduling to currency issuance"
+    },
+    {
+      "sha": "9e3b3d57b101f2b19acad2366f859f3be41d15a2",
+      "tree": "b20ebb59ac824906f5749a3449e6c4adb9ad0d57",
+      "parents": [
+        "2f05738b87385a886712b94ca090d33590cffa7f"
+      ],
+      "authoredAt": "2026-11-26T12:04:00-05:00",
+      "subject": "Expose verified venue pricing and capacity issuance in Bankeiz"
+    },
+    {
+      "sha": "7f55e939482080c679732f8afa3392c8a3bbd8cd",
+      "tree": "37ad8968fe9d03c08c0012dcab5218c63ff7e839",
+      "parents": [
+        "9e3b3d57b101f2b19acad2366f859f3be41d15a2"
+      ],
+      "authoredAt": "2026-11-26T12:35:24-05:00",
+      "subject": "Project Spotlight placements through the held Ledger"
+    },
+    {
+      "sha": "fab49dae31932ed3e02b4ddcf599865b0de219fc",
+      "tree": "37c212735dcf168c016496189181f7fee33dbf31",
+      "parents": [
+        "7f55e939482080c679732f8afa3392c8a3bbd8cd"
+      ],
+      "authoredAt": "2026-11-26T13:20:13-05:00",
+      "subject": "Book Spotlight placements from signed venue inventory"
+    },
+    {
+      "sha": "7da0fa5a4913ca00511c3818928106e97d8c8c64",
+      "tree": "757f22e25c49d054d9becec65fb33b7132eb5071",
+      "parents": [
+        "fab49dae31932ed3e02b4ddcf599865b0de219fc"
+      ],
+      "authoredAt": "2026-11-26T13:20:23-05:00",
+      "subject": "Resume signed currency decisions from the governance outbox"
+    },
+    {
+      "sha": "94fbfe4e3d8e4763a5c331aa6e0520e18f19856e",
+      "tree": "1946490862cb7c1692d32766d5a4df7e685e69c6",
+      "parents": [
+        "7da0fa5a4913ca00511c3818928106e97d8c8c64"
+      ],
+      "authoredAt": "2026-11-26T13:20:41-05:00",
+      "subject": "Measure eligible Discover views after first paint"
+    },
+    {
+      "sha": "eae1fa8b65cd8fc82fde7333f52456b817378d2d",
+      "tree": "f4eae6d840fefec6189c487a44621627405fd68a",
+      "parents": [
+        "94fbfe4e3d8e4763a5c331aa6e0520e18f19856e"
+      ],
+      "authoredAt": "2026-11-26T13:23:12-05:00",
+      "subject": "Preserve exact placement fields after slot validation"
+    },
+    {
+      "sha": "491f02ae543587b71615b773a43d970d0f3d1e9b",
+      "tree": "87416595e250cf5ed2272b36041ec460cc3a8469",
+      "parents": [
+        "eae1fa8b65cd8fc82fde7333f52456b817378d2d"
+      ],
+      "authoredAt": "2026-11-26T13:23:53-05:00",
+      "subject": "Refresh deterministic asset detail previews"
+    },
+    {
+      "sha": "63046dd1b665c8624e8e1b136bab2fb2efceab0c",
+      "tree": "5a31e5334d4db970bc154cc7d041d73f3e82e2f5",
+      "parents": [
+        "491f02ae543587b71615b773a43d970d0f3d1e9b"
+      ],
+      "authoredAt": "2026-11-26T13:32:19-05:00",
+      "subject": "Open Spotlight from the existing public membership update"
+    },
+    {
+      "sha": "2b15a236a4a40bbc4fb52fceef32bf4a4743fb17",
+      "tree": "2819df52e8d0c7dbb06239205178128d281cd793",
+      "parents": [
+        "63046dd1b665c8624e8e1b136bab2fb2efceab0c"
+      ],
+      "authoredAt": "2026-11-26T13:56:20-05:00",
+      "subject": "Seed Spotlight with recorded Discover impressions"
+    },
+    {
+      "sha": "755727eb3ea5f7a4a2caec69ddd7fa28cfe8fc45",
+      "tree": "09488f57ae0213adac2f2a567cc92eed222c8b57",
+      "parents": [
+        "2b15a236a4a40bbc4fb52fceef32bf4a4743fb17"
+      ],
+      "authoredAt": "2026-11-26T13:56:20-05:00",
+      "subject": "Read registered-roll voting Originals in Bankeiz"
+    },
+    {
+      "sha": "a92e30047601bef940139949c05a04fc5f5daf53",
+      "tree": "2083b92a01fdc0d3c1b431005db12e5fe5fef4ff",
+      "parents": [
+        "755727eb3ea5f7a4a2caec69ddd7fa28cfe8fc45"
+      ],
+      "authoredAt": "2026-11-26T15:53:14-05:00",
+      "subject": "Submit currency holder votes through native governance"
+    },
+    {
+      "sha": "69405a38d89785574b20175ab9e8c36c009145b4",
+      "tree": "17642bdb84c56121536d19fc9174421b1f66be51",
+      "parents": [
+        "a92e30047601bef940139949c05a04fc5f5daf53"
+      ],
+      "authoredAt": "2026-11-26T15:53:08-05:00",
+      "subject": "Reuse the confirmed public selection during production builds"
+    },
+    {
+      "sha": "9c6afc4c93392c0362a0fb625b440c1bf5bedbd5",
+      "tree": "4ca98f90381abf0bdaeed65ef5ed81623885dab4",
+      "parents": [
+        "69405a38d89785574b20175ab9e8c36c009145b4"
+      ],
+      "authoredAt": "2026-11-26T16:13:12-05:00",
+      "subject": "Build Bankeiz from its held public catalog"
+    },
+    {
+      "sha": "28136a83d0b87ac4451c0db396d5082148e39389",
+      "tree": "e1923b85b67c61113d70d8bf203c985dcea2527f",
+      "parents": [
+        "9c6afc4c93392c0362a0fb625b440c1bf5bedbd5"
+      ],
+      "authoredAt": "2026-11-26T17:16:32-05:00",
+      "subject": "Review service-credit placement duration and fractional spend"
+    },
+    {
+      "sha": "441969e5ad6457d7ba8b7cfbb112f5802bb82cfe",
+      "tree": "d5badbd8a035c95711a5d54a174bc4e7643e48f2",
+      "parents": [
+        "28136a83d0b87ac4451c0db396d5082148e39389"
+      ],
+      "authoredAt": "2026-11-26T17:21:45-05:00",
+      "subject": "Use signed fractional currency amounts across buying, sending and Notes"
+    },
+    {
+      "sha": "a8c7f24c06a7bd5fe07e50350d0bfa4d584db9a7",
+      "tree": "e1509d1e723c42cd495755da807a0591883bc129",
+      "parents": [
+        "441969e5ad6457d7ba8b7cfbb112f5802bb82cfe"
+      ],
+      "authoredAt": "2026-11-26T17:23:32-05:00",
+      "subject": "Carry held Spotlight schedules into Discover first paint"
+    },
+    {
+      "sha": "7b840a13e34d0be35d36738d8ae3688525d68fe1",
+      "tree": "4ac67892e1f04f8798f30bba96c77771e4861fef",
+      "parents": [
+        "a8c7f24c06a7bd5fe07e50350d0bfa4d584db9a7"
+      ],
+      "authoredAt": "2026-11-26T17:29:58-05:00",
+      "subject": "Rebuild native sealing and Vault verification for fractional service currencies"
+    },
+    {
+      "sha": "0958789e0c49e6d4a666ba816984d76625010339",
+      "tree": "ea1fe76560f63cb140701f398ce7abb6298b1c90",
+      "parents": [
+        "7b840a13e34d0be35d36738d8ae3688525d68fe1"
+      ],
+      "authoredAt": "2026-11-26T17:46:13-05:00",
+      "subject": "Accept Discover traffic through Vercel's request adapter"
+    },
+    {
+      "sha": "87b8afe7f1b5da2a27cb9cd29261b6455c073c38",
+      "tree": "26c45e7a2dfaa85acb1248e00c0d06b3000fd7cb",
+      "parents": [
+        "0958789e0c49e6d4a666ba816984d76625010339"
+      ],
+      "authoredAt": "2026-11-26T18:22:59-05:00",
+      "subject": "Reuse Discover impressions and held ownership work"
+    },
+    {
+      "sha": "e1f1ae66a569ef8ec9ec20bafc360aad4b3e3d0c",
+      "tree": "f213136de7e27acfe7599dd6f34f4b6262a112be",
+      "parents": [
+        "87b8afe7f1b5da2a27cb9cd29261b6455c073c38"
+      ],
+      "authoredAt": "2026-11-26T18:48:32-05:00",
+      "subject": "Exercise the held Spotlight seed in Discover first-paint tests"
+    },
+    {
+      "sha": "50a5cdf417093b8a9cbc19da61ee77965bf16387",
+      "tree": "6ec14f98ba9b729cb9336744e665cfda1d6f32fc",
+      "parents": [
+        "e1f1ae66a569ef8ec9ec20bafc360aad4b3e3d0c"
+      ],
+      "authoredAt": "2026-11-26T20:07:17-05:00",
+      "subject": "Reuse the retained currency draft across reviews"
+    },
+    {
+      "sha": "27b35651d113b3219c4cc0bc7c7a87a2207128cd",
+      "tree": "3874125deaa0baf9a98dadab01319626b89e39f7",
+      "parents": [
+        "50a5cdf417093b8a9cbc19da61ee77965bf16387"
+      ],
+      "authoredAt": "2026-11-26T21:58:29-05:00",
+      "subject": "Offer whole units and thousandths across all currency presets"
+    },
+    {
+      "sha": "503a5ba7be538b5ea0886b23ffcb80bc140a16fd",
+      "tree": "d3ddf66531821c60c4a1758b3cee9b6fcce73fd8",
+      "parents": [
+        "27b35651d113b3219c4cc0bc7c7a87a2207128cd"
+      ],
+      "authoredAt": "2026-11-27T08:59:15-05:00",
+      "subject": "Share native fallback market refresh requests"
+    },
+    {
+      "sha": "d0f6bbd1ddda8fa21ebfce487cf8bf872db6dfbd",
+      "tree": "5be7bae91c86f035eab10833db9499dbcee38408",
+      "parents": [
+        "503a5ba7be538b5ea0886b23ffcb80bc140a16fd"
+      ],
+      "authoredAt": "2026-11-27T08:59:15-05:00",
+      "subject": "Offer founder custody in currency charter setup"
+    },
+    {
+      "sha": "c83388dfbcb815364d3cf9fdf65c31e838431ddd",
+      "tree": "a73143a238cce08f6b34b9b254b8c364f710efdc",
+      "parents": [
+        "d0f6bbd1ddda8fa21ebfce487cf8bf872db6dfbd"
+      ],
+      "authoredAt": "2026-11-27T10:07:45-05:00",
+      "subject": "Complete currency governance during issuance"
+    },
+    {
+      "sha": "2b901656e0161ac2c86f1f1be1a00d1b334c52a6",
+      "tree": "2bdf5a3d1cc4d4e1e99d5c77632e0d42fbbe086a",
+      "parents": [
+        "c83388dfbcb815364d3cf9fdf65c31e838431ddd"
+      ],
+      "authoredAt": "2026-11-27T11:27:22-05:00",
+      "subject": "Create and link a managed currency voting worker during issuance"
+    },
+    {
+      "sha": "1914d4bf141c43ae26f9238b28687f14880d66d6",
+      "tree": "fe1980f4266fccdc3172e559b8f650800a0ea5e6",
+      "parents": [
+        "2b901656e0161ac2c86f1f1be1a00d1b334c52a6"
+      ],
+      "authoredAt": "2026-11-27T11:48:01-05:00",
+      "subject": "Route currency governance through the Bank native gateway"
+    },
+    {
+      "sha": "96bc8e0bbd4e1a73202f5e9a00df45dde141464e",
+      "tree": "266df967208b4b2ec21cdcd0be0f39cde1c3fb83",
+      "parents": [
+        "1914d4bf141c43ae26f9238b28687f14880d66d6"
+      ],
+      "authoredAt": "2026-11-27T20:29:16-05:00",
+      "subject": "Retain issuance artwork in Safari Private"
+    },
+    {
+      "sha": "b716c08bbe1a5cfeeec26ffb96f5b9c6b0f61376",
+      "tree": "4d626affe3cb5f79e227916046aff3c90a5f5616",
+      "parents": [
+        "96bc8e0bbd4e1a73202f5e9a00df45dde141464e"
+      ],
+      "authoredAt": "2026-11-27T21:35:05-05:00",
+      "subject": "Restore public guide navigation and align live Analytics"
+    },
+    {
+      "sha": "62ebf163177f42ccff28bf7c0b051c3ec08726c1",
+      "tree": "bc454f6a7775f82807a8175ad3508feff22ff1dd",
+      "parents": [
+        "b716c08bbe1a5cfeeec26ffb96f5b9c6b0f61376"
+      ],
+      "authoredAt": "2026-11-27T21:59:37-05:00",
+      "subject": "Preserve recorded trades when refreshing the Analytics seed"
+    },
+    {
+      "sha": "17c7e8c9e1e9aae11ef5b681f1deab350288724f",
+      "tree": "c15623c4e18df55ba40fcb3963dedee654122e78",
+      "parents": [
+        "62ebf163177f42ccff28bf7c0b051c3ec08726c1"
+      ],
+      "authoredAt": "2026-11-27T22:08:23-05:00",
+      "subject": "Offer released-time currency pricing in charter setup"
+    },
+    {
+      "sha": "46e9cfd85b6ec7314e78c2e44034236d58a9e857",
+      "tree": "2cb81cd62f11a112233f1696ebc9315214220fa0",
+      "parents": [
+        "17c7e8c9e1e9aae11ef5b681f1deab350288724f"
+      ],
+      "authoredAt": "2026-11-27T22:24:35-05:00",
+      "subject": "Refresh the static Ledger snapshot daily and on production builds"
+    },
+    {
+      "sha": "1c88adf32e4b2683fbbd44b6679f53fd9ba699a8",
+      "tree": "890066914557e4e1ac412064e59ff7c4dd701d8c",
+      "parents": [
+        "46e9cfd85b6ec7314e78c2e44034236d58a9e857"
+      ],
+      "authoredAt": "2026-11-27T23:14:58-05:00",
+      "subject": "Select placement duration by its visible label in the test"
+    },
+    {
+      "sha": "daa512bf68168eeeb1ea6627e6130e74ae902a01",
+      "tree": "5fcd77c6c10ebbeb51366a937638b89d2163fc87",
+      "parents": [
+        "1c88adf32e4b2683fbbd44b6679f53fd9ba699a8"
+      ],
+      "authoredAt": "2026-11-28T10:47:51-05:00",
+      "subject": "Hide the Global Market Cap link on its own page"
+    },
+    {
+      "sha": "bfa3ab980bc6dda29ab2eedf7d8602e87a35eb9b",
+      "tree": "b1014c3e7e9b834c42059eb3ca2619b80b493ab4",
+      "parents": [
+        "daa512bf68168eeeb1ea6627e6130e74ae902a01"
+      ],
+      "authoredAt": "2026-11-28T11:33:45-05:00",
+      "subject": "Deliver the public currency category and retain currency ledger actions"
+    },
+    {
+      "sha": "dc8c20e4c65732b4b329e1f754a7bb83d8327884",
+      "tree": "72a594e7bc649ea1d05db45549ca04476074a0f0",
+      "parents": [
+        "bfa3ab980bc6dda29ab2eedf7d8602e87a35eb9b"
+      ],
+      "authoredAt": "2026-11-28T11:38:13-05:00",
+      "subject": "Resume issued currency delivery and retain the worker register"
+    },
+    {
+      "sha": "421bb9ab78ea57f1b2c09414beaae573041a02e2",
+      "tree": "8052de1b82519e62c20c7da8ca62e1a7c456c9e3",
+      "parents": [
+        "dc8c20e4c65732b4b329e1f754a7bb83d8327884"
+      ],
+      "authoredAt": "2026-11-28T11:53:33-05:00",
+      "subject": "Reopen only the exact saved proof for currency delivery"
+    },
+    {
+      "sha": "a2f4fbdc4d44a86420bfa499c470f08a138d9713",
+      "tree": "45b02aab0f2797618edce037387406988a1b8777",
+      "parents": [
+        "421bb9ab78ea57f1b2c09414beaae573041a02e2"
+      ],
+      "authoredAt": "2026-11-28T12:05:48-05:00",
+      "subject": "Allow the signed public certificate read for backed asset delivery"
+    },
+    {
+      "sha": "0c96930b93ae824bee2ccc060c8aef3b4aacc4a9",
+      "tree": "a37b26fd41cfed6b09eed913ead76dbf74836af7",
+      "parents": [
+        "a2f4fbdc4d44a86420bfa499c470f08a138d9713"
+      ],
+      "authoredAt": "2026-11-28T12:08:46-05:00",
+      "subject": "Keep held currency artwork visible before public delivery"
+    },
+    {
+      "sha": "1eaece61873ceb84f165459cf1ddf26a3b6be110",
+      "tree": "82df2caafa909b0ff2219369f2268b45de9c62b8",
+      "parents": [
+        "0c96930b93ae824bee2ccc060c8aef3b4aacc4a9"
+      ],
+      "authoredAt": "2026-11-28T12:40:47-05:00",
+      "subject": "Verify currency certificates with the native public asset reader"
+    },
+    {
+      "sha": "07a3498fcb54155cfb777787883e6cd2c577c847",
+      "tree": "5b1182405ae7caa9d5b5b085c0d508ba72163779",
+      "parents": [
+        "1eaece61873ceb84f165459cf1ddf26a3b6be110"
+      ],
+      "authoredAt": "2026-11-28T14:26:35-05:00",
+      "subject": "Polish currency governance settings and charter setup"
+    },
+    {
+      "sha": "d64849d01f0ab6ba2e5f5a573ea9bd48aa7ac71b",
+      "tree": "840964920c10a2b2f900b2d6768d2c781bdfbe96",
+      "parents": [
+        "07a3498fcb54155cfb777787883e6cd2c577c847"
+      ],
+      "authoredAt": "2026-11-28T15:38:58-05:00",
+      "subject": "Show the held currency quote on Bankeiz profiles"
+    },
+    {
+      "sha": "47c7756274cdf9c0c11864f219c5bc1698babc70",
+      "tree": "388ffd6f8bd560aba58f21d036834a8b0cebf100",
+      "parents": [
+        "d64849d01f0ab6ba2e5f5a573ea9bd48aa7ac71b"
+      ],
+      "authoredAt": "2026-11-28T16:11:20-05:00",
+      "subject": "Add funded placement requests to currency booking and governance"
+    },
+    {
+      "sha": "bd69223b956557a6f54a5f5389e756098c20dc64",
+      "tree": "3b8638d4551bdff074dbff2bc371e3b69cc2b6af",
+      "parents": [
+        "47c7756274cdf9c0c11864f219c5bc1698babc70"
+      ],
+      "authoredAt": "2026-11-28T16:25:53-05:00",
+      "subject": "Give held currencies a dedicated Send tab"
+    },
+    {
+      "sha": "99aeb1a6393895bad70e7693f43eda5f4b0f82c9",
+      "tree": "66453aa0cf38cd751aabba2d32119efc878f0425",
+      "parents": [
+        "bd69223b956557a6f54a5f5389e756098c20dc64"
+      ],
+      "authoredAt": "2026-11-28T16:39:26-05:00",
+      "subject": "Show when a currency is sold out at purchase review"
+    },
+    {
+      "sha": "30fe179d063e2d7995989f68ac0b1f381e20ad5c",
+      "tree": "3ed00811f29bf97375168cd97250625bb04517bc",
+      "parents": [
+        "99aeb1a6393895bad70e7693f43eda5f4b0f82c9"
+      ],
+      "authoredAt": "2026-11-28T16:45:14-05:00",
+      "subject": "Refresh the Send product preview for the currency tabs"
+    },
+    {
+      "sha": "d1e1df1c551d05536db99f5545b0c91380f5dd28",
+      "tree": "02bc8f950d4f2ccf5c7840d012d3de5d6522a489",
+      "parents": [
+        "30fe179d063e2d7995989f68ac0b1f381e20ad5c"
+      ],
+      "authoredAt": "2026-11-28T17:24:29-05:00",
+      "subject": "Open currency values in the shared Asset value popover"
+    },
+    {
+      "sha": "ca9feeafb9d6b712217ef50bffd23d94b084eb4d",
+      "tree": "623f5b3e3302180852db1711c8d98a0c3606bcc9",
+      "parents": [
+        "d1e1df1c551d05536db99f5545b0c91380f5dd28"
+      ],
+      "authoredAt": "2026-11-28T17:34:23-05:00",
+      "subject": "Keep currency trade links on the existing account entrance"
+    },
+    {
+      "sha": "1bfd9a652706ec519348ef8530eb97dc4a61df5e",
+      "tree": "785f61b806c7c09aad54851472988487f0ff0e4f",
+      "parents": [
+        "ca9feeafb9d6b712217ef50bffd23d94b084eb4d"
+      ],
+      "authoredAt": "2026-11-28T18:57:00-05:00",
+      "subject": "Keep currency price charts advancing at the verified quote"
+    },
+    {
+      "sha": "302759709dc5d945cf8b43e32ce28b0a3d8099e4",
+      "tree": "d06711f070b79b56e0ec3663d3b2d0d071aad548",
+      "parents": [
+        "1bfd9a652706ec519348ef8530eb97dc4a61df5e"
+      ],
+      "authoredAt": "2026-11-28T19:12:22-05:00",
+      "subject": "Reuse held currency artwork in new governance charters"
+    },
+    {
+      "sha": "6648d9e1ff2cba97bdc8453b0b2178914fe924a0",
+      "tree": "c43237e6cfae0752604999f476b60392de4ead3f",
+      "parents": [
+        "302759709dc5d945cf8b43e32ce28b0a3d8099e4"
+      ],
+      "authoredAt": "2026-11-28T19:31:59-05:00",
+      "subject": "Show Spotlight artwork on the published currency charter"
+    },
+    {
+      "sha": "47ca4ee151d2aad2c5a9ab7c7205dc9112c2a406",
+      "tree": "37ac65f480d9b9e9e23d5d458513b8dc79b74a93",
+      "parents": [
+        "6648d9e1ff2cba97bdc8453b0b2178914fe924a0"
+      ],
+      "authoredAt": "2026-11-28T19:43:18-05:00",
+      "subject": "Keep native currency listings and quotes in the Currency market and Ledger"
+    },
+    {
+      "sha": "43000a6b5623a91554a54c824474d7334f154a88",
+      "tree": "46cdaeaed7f30688835d0949067bab39d6f88bec",
+      "parents": [
+        "47ca4ee151d2aad2c5a9ab7c7205dc9112c2a406"
+      ],
+      "authoredAt": "2026-11-28T19:49:13-05:00",
+      "subject": "Carry currency artwork and recorded amounts through Ledger transactions"
+    },
+    {
+      "sha": "93f804382710dfac7709f871090719635d90078e",
+      "tree": "09eb64b3be6e9b5fdb6735170786ab73382babcf",
+      "parents": [
+        "43000a6b5623a91554a54c824474d7334f154a88"
+      ],
+      "authoredAt": "2026-11-28T20:07:36-05:00",
+      "subject": "Size currency artwork in standalone Ledger and receipts"
+    },
+    {
+      "sha": "c2f351b1d2c5566fa69afb8fe16d34298456b866",
+      "tree": "c40e2c050d42ba2fa62d92f3720bc795ab4d73a8",
+      "parents": [
+        "93f804382710dfac7709f871090719635d90078e"
+      ],
+      "authoredAt": "2026-11-28T20:17:23-05:00",
+      "subject": "Connect public currency pages and voting charters"
+    },
+    {
+      "sha": "369db6ee6d66bdc22fe0cbf5a5758fda5506b9c3",
+      "tree": "10c4b8012c2ab924b0fe6f8a24c6dd731378c73e",
+      "parents": [
+        "c2f351b1d2c5566fa69afb8fe16d34298456b866"
+      ],
+      "authoredAt": "2026-11-28T20:34:33-05:00",
+      "subject": "Keep voting off profile startup and size Ledger currency artwork"
+    },
+    {
+      "sha": "6c300ab96673f0248f06753233aad6a45c287554",
+      "tree": "6f4598eda502ee6f098b784acf7e49549480e83a",
+      "parents": [
+        "369db6ee6d66bdc22fe0cbf5a5758fda5506b9c3"
+      ],
+      "authoredAt": "2026-11-28T21:27:05-05:00",
+      "subject": "Keep held receipt styles on first Ledger navigation"
+    },
+    {
+      "sha": "003d7fc562c99e683df4c9b8fe42ccc88128bd05",
+      "tree": "1090f859cf38bb53466aa8943f645e7f514ab6ba",
+      "parents": [
+        "6c300ab96673f0248f06753233aad6a45c287554"
+      ],
+      "authoredAt": "2026-11-29T12:56:33-05:00",
+      "subject": "Recover exact pending asset outcomes in Bankeiz"
+    },
+    {
+      "sha": "1f547541a5304436f9b2384371511e28071b30cc",
+      "tree": "01f2fdb614cb81ec255f5606cb0fe99d0ca0ab80",
+      "parents": [
+        "003d7fc562c99e683df4c9b8fe42ccc88128bd05"
+      ],
+      "authoredAt": "2026-11-29T13:37:23-05:00",
+      "subject": "Put owned currencies beside Bankeiz investments"
+    },
+    {
+      "sha": "38f7e9f2b8c36622f45860b094aac1854a3c4002",
+      "tree": "b93de32aed36cdf35016c8768b6921dca0d505e4",
+      "parents": [
+        "1f547541a5304436f9b2384371511e28071b30cc"
+      ],
+      "authoredAt": "2026-11-29T13:59:06-05:00",
+      "subject": "Use held Wallet positions to send connected currencies"
+    },
+    {
+      "sha": "da6f1827f2e051429b4b2d87df2e3903a3a639b6",
+      "tree": "80e9152893035050923e57ae457458fc2fe28b5a",
+      "parents": [
+        "38f7e9f2b8c36622f45860b094aac1854a3c4002"
+      ],
+      "authoredAt": "2026-11-29T14:42:47-05:00",
+      "subject": "Open currency Send and placement from Bankeiz Assets"
+    },
+    {
+      "sha": "df9ad25deb22f051ab29c5b45d129566164de154",
+      "tree": "3a56b9a2df1b2f64e72f410b5efcaaaf9a3567fa",
+      "parents": [
+        "da6f1827f2e051429b4b2d87df2e3903a3a639b6"
+      ],
+      "authoredAt": "2026-11-29T15:03:24-05:00",
+      "subject": "Open currency transfer review from retained Wallet receipts"
+    },
+    {
+      "sha": "d0c13eda8c56e0e49b1fa7ae1b0be6069182dc06",
+      "tree": "78c5012e8fa83b7e9765d2ac28a6340d952fc2c8",
+      "parents": [
+        "df9ad25deb22f051ab29c5b45d129566164de154"
+      ],
+      "authoredAt": "2026-11-29T16:25:57-05:00",
+      "subject": "Polish charter linking and governance uploads"
+    },
+    {
+      "sha": "45de20974a0050b314f3460d88ddbb3d24b6ecf0",
+      "tree": "4417399d2ddd44187d0c18000f50470b23bf9a83",
+      "parents": [
+        "d0c13eda8c56e0e49b1fa7ae1b0be6069182dc06"
+      ],
+      "authoredAt": "2026-11-29T16:58:08-05:00",
+      "subject": "Restore held audio and currency Send"
+    },
+    {
+      "sha": "62d4f998e9a0d19fd00cc6ad4e370bf9cfbdb245",
+      "tree": "1e013d700c5452b67ae3db29d2f5c71b1d63157a",
+      "parents": [
+        "45de20974a0050b314f3460d88ddbb3d24b6ecf0"
+      ],
+      "authoredAt": "2026-11-29T17:30:57-05:00",
+      "subject": "Keep Original collection caps with listed currencies"
+    },
+    {
+      "sha": "f9a910e0e7b28e8e46abc204079dd68e9cc0f8f3",
+      "tree": "8e563bc903675cffdd9e824296976cdf65978390",
+      "parents": [
+        "62d4f998e9a0d19fd00cc6ad4e370bf9cfbdb245"
+      ],
+      "authoredAt": "2026-11-29T18:12:17-05:00",
+      "subject": "Allow the signed Showcase publication receipt to finish"
+    },
+    {
+      "sha": "d5c2c60ad55832febb7b38ad23815d8d820a44a3",
+      "tree": "8fbab8f95820acb9e0bfa6de34c5737c38395d22",
+      "parents": [
+        "f9a910e0e7b28e8e46abc204079dd68e9cc0f8f3"
+      ],
+      "authoredAt": "2026-11-29T18:58:24-05:00",
+      "subject": "Use verified Market inventory for Analytics collection caps"
+    },
+    {
+      "sha": "7625ece94455b378328406c1b4dcfa0d8e349b31",
+      "tree": "3d4b08fbcf56c47592ed30a28a6fec538d1b5378",
+      "parents": [
+        "d5c2c60ad55832febb7b38ad23815d8d820a44a3"
+      ],
+      "authoredAt": "2026-11-30T12:31:48-05:00",
+      "subject": "Show Bankeiz share launch readiness and retain share counts"
+    },
+    {
+      "sha": "620b592b9eec8a9b25d07a25218611e8d8348d89",
+      "tree": "d4eb8bd3c19acebe93aa704febe3fcb560e56bfa",
+      "parents": [
+        "7625ece94455b378328406c1b4dcfa0d8e349b31"
+      ],
+      "authoredAt": "2026-11-30T12:33:51-05:00",
+      "subject": "Preserve exact Profile signature confirmation during share launch"
+    },
+    {
+      "sha": "d54c06919d60d2eab3fabcec004ff9b9606a325a",
+      "tree": "2b8e7738e371674d087cdcf6af7aa89e1ca30dbc",
+      "parents": [
+        "620b592b9eec8a9b25d07a25218611e8d8348d89"
+      ],
+      "authoredAt": "2026-11-30T12:49:28-05:00",
+      "subject": "Limit share preparation to an active first publication"
+    }
+  ],
+  "netChangedFiles": [
+    {
+      "status": "A",
+      "path": ".github/workflows/refresh-public-ledger.yml"
+    },
+    {
+      "status": "M",
+      "path": "README.md"
+    },
+    {
+      "status": "M",
+      "path": "docs-app/articles/assets.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs-app/articles/money.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs-app/articles/shared.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs/README.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/connected-notes-v129.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/current-function-boundaries.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/held-state-navigation-invariants.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/implementation/remaining-work.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/in-app-payments-verification.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/launch-status.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/live-bank-status.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/native-account-verification.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/native-bank-domain-verification.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/note-continuity-standard.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/releases/9.0.0-qualification.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/releases/9.0.0.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/verification.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/voting-governance-contract.md"
+    },
+    {
+      "status": "M",
+      "path": "native/manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/app/lib/profile/showcase/bankAssetContent.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/app/lib/profile/showcase/importedSourceCustody.client.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/app/lib/wallet/bankNotes/nativeAssetHolding.ts"
+    },
+    {
+      "status": "A",
+      "path": "native/receiz/app/lib/wallet/bankNotes/nativeCurrencyServicePricing.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/vault/app/lib/profile/showcase/bankAssetContent.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/vault/app/lib/wallet/bankNotes/nativeAssetCurrency.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/vault/app/lib/wallet/bankNotes/nativeAssetHolding.ts"
+    },
+    {
+      "status": "M",
+      "path": "package.json"
+    },
+    {
+      "status": "M",
+      "path": "public/learn/discover.js"
+    },
+    {
+      "status": "M",
+      "path": "public/learn/learn.js"
+    },
+    {
+      "status": "M",
+      "path": "public/native/asset-publication.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/asset-publication.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/business-seal.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/business-seal.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/offline-notes.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/vault.v1.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/vault.v1.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/receiz-public-ledger.json.gz.bin"
+    },
+    {
+      "status": "A",
+      "path": "public/social/explore-currencies-8f8bf111af6aa70a.png"
+    },
+    {
+      "status": "M",
+      "path": "public/social/manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/build.json"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/inspector.js"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/inspector.js.map"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/verify.html"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-public-delivery-output.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-public-pages.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-asset-composer-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-observatory-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-public-first-frames.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-public-pages.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/check-spotlight-traffic-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/compact-navigation.d.mts"
+    },
+    {
+      "status": "M",
+      "path": "scripts/compact-navigation.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/discover-page.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/public-ledger-seed-refresh.ts"
+    },
+    {
+      "status": "A",
+      "path": "scripts/refresh-public-ledger-seed.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/seed-public-market.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/vercel-npm.mjs"
+    },
+    {
+      "status": "M",
+      "path": "server/bank-api.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/prepared-dependent-documents.tsx"
+    },
+    {
+      "status": "M",
+      "path": "server/profile-runtime/public-market-render-build.json"
+    },
+    {
+      "status": "M",
+      "path": "server/public-market.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/public-reference-state.ts"
+    },
+    {
+      "status": "A",
+      "path": "server/spotlight-traffic.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/App.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/components/AmountInput.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/components/CurrencyMark.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/components/currency-mark.css"
+    },
+    {
+      "status": "M",
+      "path": "src/content/learning-pages.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/content/meeting-ui.generated.json"
+    },
+    {
+      "status": "M",
+      "path": "src/content/note-continuity.d.mts"
+    },
+    {
+      "status": "M",
+      "path": "src/content/note-continuity.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/content/offline-guides.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/content/product-ui.generated.json"
+    },
+    {
+      "status": "M",
+      "path": "src/content/user-guide.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/BankExecutionRecoveryPanel.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/LiveActions.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/LivePayments.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/NativeOperation.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/RecipientInput.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/AssetStudioPreview.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/AssetsRowArtwork.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/CreateAsset.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/CreatedAssetResult.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/CurrencyAssets.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/CurrencyCharterLink.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/CurrencySalesDates.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/CurrencySend.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/CurrencySettings.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/CurrencyTransferAmount.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/HeldOriginalDelivery.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/IssueCurrency.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/LiveAssets.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/LiveOwnership.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/SendHeldOwnership.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/SendMarketShares.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/SendOriginal.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/currency-send.css"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/currency-settings.css"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/issue-currency.css"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/ownership-send.css"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/useHeldAssetSources.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/useHeldCurrencyReceipts.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/useHeldOriginalPieces.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/Ledger.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/LedgerCurrency.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/LedgerInspector.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/market/CurrencyMarketDetails.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/market/CurrencyMarketPrice.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/market/CurrencyPlacement.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/CurrencyPriceHistory.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/LiveMarketTrade.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/MarketTradeFlow.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/PublicAssetDetail.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/PublicAssetTradePortal.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/PublicObjectRow.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/market.css"
+    },
+    {
+      "status": "A",
+      "path": "src/features/market/spotlight-traffic-history.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/media/ProofMedia.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/notes/CurrencyNotes.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/receipts/ReceiptView.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/vault/LegacyVaultExperience.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/voting/CharterCurrency.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/CharterExecutionFields.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/CurrencyDecisionApplication.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/GovernanceComposer.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/GovernanceDetail.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/GovernanceFiles.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/GovernanceRegister.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/voting/HolderVote.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/voting/VenuePricingFields.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/VotingBoard.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/voting/charter-artwork.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/voting/spotlight-currency.json"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/voting.css"
+    },
+    {
+      "status": "M",
+      "path": "src/observatory/AssetInspection.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/observatory/HeadlineHistory.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/observatory/NetworkAtlas.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/observatory/Observatory.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/observatory/catalog.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/public-discover/Discover.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-discover/main.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/public-discover/spotlight-seed.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/ProfileCollection.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/ProfileValuePeek.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/PublicAssetPage.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/PublicExplorer.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/asset-page.css"
+    },
+    {
+      "status": "M",
+      "path": "src/public-ledger/PublicLedgerApp.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/asset-publication-adoption.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/asset-publication-runtime.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/asset-publication.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/backed-asset-client.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/backed-asset-publication.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/bank-execution-recovery.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/bank-operations.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/currency-governance.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/currency-ledger-view.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/deposit-source.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-closure.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-documents.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-evidence.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-execution.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-links.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-outbox.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-share.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/governance-view.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/identity-vault.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/ledger-currency.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/ledger-economy.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/ledger-payment-records.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/ledger-receipts.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/ledger-value.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/market-portfolio.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/market-projection/catalog-prices.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/market-projection/pricing-inputs.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset-holding-protocol.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset-holding.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset-protocol.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset-public-binding.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/native-asset-public-reader.d.mts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/native-asset-public-reader.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset-public.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-identity.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-payment.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/native-service-placement.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-transport.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/offline-proof-build.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/original-pieces.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/ownership-share-transfer.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/prepared-public-page-path.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/profile-image.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/proof-media.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-asset-page.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-asset-trade.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-engagement.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-ledger-continuity.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-ledger-statement.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-market-held-catalog.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-market.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-material-references.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-network.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/spotlight-placement-view.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/usePublicMarket.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/usePublicNetwork.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/vault/assets.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/vault/market.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/asset-publication-adoption.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/asset-publication-deadline.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/asset-publication-source-custody-artwork.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/asset-publication-source-custody-media.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/backed-asset-client.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/bank-execution-recovery-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/compact-navigation-styles.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/created-asset-result.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/currency-holder-voting.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/currency-placement-duration.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/currency-price-history.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/discover-navigation-metadata.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/discovery-profile-head-first-paint.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/feed-purchase-style-ownership.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/ownership-share-native.json"
+    },
+    {
+      "status": "M",
+      "path": "tests/governance-charter-navigation.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/governance-currency-delivery.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/governance-execution.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/governance-templates.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/governance-voting-session.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/helpers/conformance-offline-sealer.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/instant-public-document-loader.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/instant-public-navigation.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/ledger-receipts.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/market-trade-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-asset-holding.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-asset-public.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-asset.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-assets-selection.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-currency-flow.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/observatory-catalog.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/original-pieces-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/owned-assets-live.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/ownership-share-transfer.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/prepared-public-discovery.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/profile-live-updates.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/profile-view.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/proof-media-view.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-asset-entrance-state.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-asset-trade.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-catalog-live-change.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-delivery-output.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-ledger-continuity.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/public-ledger-seed-refresh.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-ledger-value-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-market-source-outage.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-network-hook.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-original-facts.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-reference-state.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/showcase-signature-replay.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/spotlight-funded-request.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/spotlight-ingress.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/spotlight-placement.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/spotlight-traffic.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/static-explorer-gzip-runtime.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/vault-experience.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/vercel-npm-environment.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "vercel.json"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ import {Resvg} from '@resvg/resvg-js';
 import {togetherPages} from '../src/content/together.mjs';
 import {twinSalesPages} from '../src/content/twin-pages.mjs';
 import {selected,market,profile} from '../tests/browser/regression-fixtures.mjs';
+import {checkMarketSharePresentation} from '../tests/browser/market-share-presentation.mjs';
 
 // Exercise delivered production files with synthetic public responses only.
 // This gate adds no code, requests, timers or instrumentation to the app.
@@ -145,6 +146,7 @@ try{
   }catch(error){await page.screenshot({path:resolve(output,`failure-${width}.png`)}).catch(()=>{});throw error;}
   finally{await context.close();}
  }
+ results.push(...await checkMarketSharePresentation({browser,origin,directory,assetPreviewHtml}));
  // A separate clean browser installs the actual complete PWA distribution.
  // This proves shell availability, not offline spending authority.
  servingOfflineBuild=true;

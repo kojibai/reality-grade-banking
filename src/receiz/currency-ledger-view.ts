@@ -1,3 +1,5 @@
+import type {PublicRecord} from './public-network';
+
 export const publicCurrencyActionKinds = ['asset.issue-currency','asset.buy-currency','asset.sell-currency','asset.send-ownership','asset.manage-currency','asset.govern-currency','asset.quote-currency','asset.reserve-service-placement','asset.cancel-service-placement','asset.expire-service-placement','asset.start-service-placement','asset.complete-service-placement','asset.issue-currency-note','asset.redeem-currency-note'] as const;
 
 export type PublicCurrencyActivity = Readonly<{ assetId:string; symbol:string; priceUsdCentsPerUnit:string; pulsesPerUnit?:string; quantityMicro?:string; tradeUsdCents?:string }>;
@@ -14,6 +16,21 @@ export function readPublicCurrencyActivity(value:unknown):PublicCurrencyActivity
   ||Object.hasOwn(value,'quantityMicro')&&(!uint(value.quantityMicro)||value.quantityMicro==='0')
   ||Object.hasOwn(value,'tradeUsdCents')&&!uint(value.tradeUsdCents))return null;
  return Object.freeze({assetId:value.assetId,symbol:value.symbol,priceUsdCentsPerUnit:value.priceUsdCentsPerUnit,...(typeof value.pulsesPerUnit==='string'?{pulsesPerUnit:value.pulsesPerUnit}:{}),...(typeof value.quantityMicro==='string'?{quantityMicro:value.quantityMicro}:{}),...(typeof value.tradeUsdCents==='string'?{tradeUsdCents:value.tradeUsdCents}:{})});
+}
+
+/** Preserve the recorded currency fields when the public feed returns a thin
+ * projection of the exact same action. A currency quote cannot fill history. */
+export function retainLedgerCurrencyActivity(known:PublicRecord|undefined,incoming:PublicRecord):PublicRecord {
+ if(!known||known.source!=='actions'||incoming.source!==known.source||incoming.authority!=='public-source-projection'
+  ||known.authority!==incoming.authority||incoming.sourceId!==known.sourceId||incoming.kind!==known.kind
+  ||!known.details?.currency||incoming.details?.currency!==undefined)return incoming;
+ const entryHash=known.evidence.entryHash;
+ if(!hex(entryHash)||incoming.evidence.entryHash!==entryHash)return incoming;
+ const conflicts=(before:string|null|undefined,after:string|null|undefined)=>before!=null&&after!=null&&before!==after;
+ if(conflicts(known.kaiUpulse,incoming.kaiUpulse)||conflicts(known.pulse,incoming.pulse)
+  ||conflicts(known.amountUsdCents,incoming.amountUsdCents)||conflicts(known.evidence.prevHash,incoming.evidence.prevHash))return incoming;
+ const currency=readPublicCurrencyActivity(known.details.currency);
+ return currency?{...incoming,details:{...incoming.details,currency}}:incoming;
 }
 
 export type CurrencyPricePoint = Readonly<{at:string;usdCents:string;kaiUPulse:string;pulsesPerUnit?:string}>;

@@ -11,12 +11,13 @@ import type { MarketPosition } from '../../receiz/market-portfolio';
 import { readOpenPortfolio, subscribeOpenPortfolio } from '../../receiz/market-portfolio-presentation';
 import type { HeldDeposit } from '../../receiz/deposit-source';
 import type { PublicMarketItem } from '../../receiz/public-market';
+import { retainedPublicCurrencyAsset } from '../../receiz/public-asset-page';
 import { RecipientInput } from '../account/RecipientInput';
 import { NativeOperation } from '../account/NativeOperation';
 import {useHeldOriginalPieces} from './useHeldOriginalPieces';
 import { useHeldAssetSources, type HeldAssetView } from './useHeldAssetSources';
 import { useHeldCurrencyReceipts } from './useHeldCurrencyReceipts';
-import { CurrencySend, type CurrencySendSource } from './CurrencySend';
+import { CurrencyHoldingValue, CurrencySend, type CurrencySendSource } from './CurrencySend';
 import './ownership-send.css';
 
 type SendableHolding = HeldDeposit & {
@@ -101,8 +102,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
       if (!asset.currency || prior && BigInt(prior.nativeAsset!.sourceKaiUPulse) >= BigInt(receipt.kaiUPulse)) continue;
       entries.delete(asset.id);
       if (asset.status !== 'active' || asset.ownerQuantityMicro === '0') continue;
-      const matches = (item:PublicMarketItem) => item.nativeAsset?.id === asset.id && Boolean(item.nativeAsset.currency);
-      const listing = marketItems.find(matches) ?? showcase.find(matches);
+      const listing = currencyListing(asset.id);
       const definition = receipt.review.request.kind === 'issue-currency' ? receipt.review.request.definition : undefined;
       const symbol = listing?.nativeAsset?.currency?.symbol ?? prior?.nativeAsset?.symbol ?? definition?.symbol;
       if (!symbol) continue;
@@ -138,10 +138,16 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     if (selectedCurrency) setCurrencySelection(selectedCurrency);
   }, [selectedCurrency]);
 
-  function currencyListing(assetId: string, symbol: string) {
-    const matches = (item: PublicMarketItem) => item.nativeAsset?.id === assetId && item.nativeAsset.currency?.symbol === symbol;
+  function currencyListing(assetId: string, symbol?: string) {
+    const matches = (item: PublicMarketItem) => item.nativeAsset?.id === assetId && !!item.nativeAsset.currency
+      && (symbol === undefined || item.nativeAsset.currency.symbol === symbol);
     const market = marketItems.find(matches);
-    return market?.artworkUrl ? market : showcase.find(matches) ?? market;
+    if (market?.artworkUrl) return market;
+    const profile = showcase.find(matches);
+    if (profile?.artworkUrl) return profile;
+    const retained = retainedPublicCurrencyAsset(assetId);
+    const heldListing = retained && matches(retained) ? retained : undefined;
+    return heldListing?.artworkUrl ? heldListing : market ?? profile ?? heldListing;
   }
 
   if (marketShare || recoverShare) return <>
@@ -252,6 +258,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
           <span className="row-copy"><strong>{source.title}</strong>
             <span>{formatUnits(quantity)} {symbol}{'receipt' in source ? ' · Last confirmed' : ' available'}</span>
           </span>
+          <CurrencyHoldingValue source={source}/>
           <ChevronRight size={17} aria-hidden="true"/>
         </button>;
       })}{matching.slice(0, limit).map(source => {

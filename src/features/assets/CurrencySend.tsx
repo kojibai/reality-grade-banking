@@ -26,6 +26,24 @@ export type CurrencyReceiptHolding = {receipt: NativeAssetReceipt; title: string
 export type CurrencySendSource = CurrencyHolding | CurrencyReceiptHolding;
 type Entry = 'units' | 'usd';
 
+function useHeldCurrencyUnitPrice(assetId: string, symbol: string, kai: string, heldPrice: string) {
+  return useSyncExternalStore(subscribeCurrencyPriceHistory, () => {
+    const latest = heldCurrencyPriceHistory(assetId, symbol).at(-1);
+    return latest && BigInt(latest.kaiUPulse) > BigInt(kai) ? latest.usdCents : heldPrice;
+  }, () => heldPrice);
+}
+
+export function CurrencyHoldingValue({source}: {source: CurrencySendSource}) {
+  const held = 'receipt' in source ? source.receipt.assetAfter : source.nativeAsset;
+  const assetId = 'id' in held ? held.id : held.assetId;
+  const quantity = 'ownerQuantityMicro' in held ? held.ownerQuantityMicro : held.quantityMicro;
+  const kai = 'receipt' in source ? source.receipt.kaiUPulse : source.nativeAsset.sourceKaiUPulse;
+  const symbol = 'receipt' in source ? source.symbol : source.nativeAsset.symbol;
+  const price = useHeldCurrencyUnitPrice(assetId,symbol,kai,held.currency ? nativeCurrencyPrice(held.currency) : '0');
+  return price === '0' ? null : <span className="row-value currency-holding-value"
+    title={`At ${formatMoney(price)} per ${symbol}`}>{formatMoney(shareCapitalizationUsdCents(price,quantity))}</span>;
+}
+
 function exactCurrencyQuantity(value: string, entry: Entry, unitPrice: string, increment: bigint) {
   try {
     if (entry === 'units') {
@@ -72,11 +90,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
     ? holding.receipt.assetAfter.ownerQuantityMicro : holding.nativeAsset.quantityMicro;
   const noteHolding = holding && 'nativeAsset' in holding && holding.nativeAsset.custody !== 'connected-wallet' ? holding : null;
   const preset = currencyPresets[currency.policy.preset ?? 'currency'].label;
-  const heldPrice = nativeCurrencyPrice(currency);
-  const price = useSyncExternalStore(subscribeCurrencyPriceHistory, () => {
-    const latest = heldCurrencyPriceHistory(assetId, symbol).at(-1);
-    return latest && BigInt(latest.kaiUPulse) > BigInt(kai) ? latest.usdCents : heldPrice;
-  }, () => heldPrice);
+  const price = useHeldCurrencyUnitPrice(assetId,symbol,kai,nativeCurrencyPrice(currency));
   const increment = nativeCurrencyQuantityIncrement(currency.policy);
   const wholeUnits = increment === SCALE;
   const units = exactCurrencyQuantity(value, entry, price, increment);
@@ -143,7 +157,9 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
       }}>
       <div className="currency-send-amount">
         <div className="currency-send-amount-top">
-          <span>{available} {symbol}{fromReceipt ? ' · Last confirmed' : ' available'}</span>
+          <span>{available} {symbol}{fromReceipt ? ' · Last confirmed' : ' available'}
+            {holding && price !== '0' && <strong className="currency-send-held-value"> · {formatMoney(shareCapitalizationUsdCents(price,availableUnits))}</strong>}
+          </span>
           <div className="currency-send-denomination" role="group" aria-label="Enter amount in">
             <button type="button" aria-pressed={entry === 'units'} onClick={() => switchEntry('units')}>{symbol}</button>
             <button type="button" aria-pressed={entry === 'usd'} disabled={price === '0'} onClick={() => switchEntry('usd')}>USD</button>
