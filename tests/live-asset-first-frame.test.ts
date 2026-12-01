@@ -50,3 +50,28 @@ it('serves the accepted Original in cold HTML after the producer saves it, with 
   expect(()=>renderPreparedAssetFrame({path,material:JSON.stringify({...input,row:{...row,ownerUsername:'another'}})})).toThrow();
   expect(()=>renderPreparedAssetFrame({path,material:JSON.stringify({...input,row:{...row,visibility:'private'}})})).toThrow();
 });
+
+it('uses the held Original to render the full first response while the saved frame is pending',async()=>{
+  const held = JSON.parse(await readFile('public/receiz-public-market.json','utf8'));
+  const row = held.transport.publicOriginals.find((value:{id:string})=>value.id===sourceId);
+  const framePacket = renderPreparedAssetFrame({
+    path:'asset/'+sourceId,
+    material:JSON.stringify({schema:'bank.public-asset.render-material.v1',coordinate:'a'.repeat(64),pulse:15422431,row}),
+  });
+  const {item,frame,content}=JSON.parse(framePacket) as AssetFirstFrame;
+  expect(item?.id).toBe(sourceId);
+  const liveDocument=vi.fn(async()=>({item,document:null}));
+  const catalog=vi.fn(async()=>{throw Error('The exact accepted row already supplies the first frame');});
+  const response=await handleAssetPreview(new Request('https://bankeiz.com'+assetPagePath(sourceId)+'?igsh=example-test'),{
+    document:async()=>({schema:'bank.public-asset.first-frame.v1',item:null,frame,content:'Awaiting a saved frame'}),
+    liveDocument,page:async()=>template,item:catalog,image:async()=>new Uint8Array(),
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  const html=await response.text();
+  expect(html).toContain('data-public-asset-rendered');
+  expect(html).toContain(content);
+  expect(html).not.toContain('Awaiting a saved frame');
+  expect(liveDocument).toHaveBeenCalledExactlyOnceWith(sourceId);
+  expect(catalog).not.toHaveBeenCalled();
+});

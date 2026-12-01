@@ -2,7 +2,13 @@ import {parsePublicMarket} from '../src/receiz/public-market';
 import {publicProfileAssetCoordinate} from '../src/receiz/public-asset-coordinate';
 import type {PreparedPublicPageRenderInput} from './prepared-public-market';
 import type {AssetFirstFrame} from './prepared-asset-frame';
+import type {PublicFirstFrame} from '../src/core/public-document-format';
+import type {PublicMarketItem} from '../src/receiz/public-market';
 import {renderAssetFirstFrame} from './public-first-frames';
+
+export function renderAcceptedAssetFrame(item:PublicMarketItem, frame:PublicFirstFrame):AssetFirstFrame {
+  return {schema:'bank.public-asset.first-frame.v1',item,frame,content:renderAssetFirstFrame(item,frame)};
+}
 
 /** Render only the existing accepted row and its carried quote. */
 export function renderPreparedAssetFrame({path, material}: Pick<PreparedPublicPageRenderInput, 'path' | 'material'>): string {
@@ -35,8 +41,7 @@ export function renderPreparedAssetFrame({path, material}: Pick<PreparedPublicPa
   }
   const {locale, timeZone} = new Intl.DateTimeFormat().resolvedOptions();
   const frame = {locale, timeZone, pulse: input.pulse};
-  const prepared: AssetFirstFrame = {schema: 'bank.public-asset.first-frame.v1', item, frame, content: renderAssetFirstFrame(item, frame)};
   // This packet can also be read by a browser through the document transport.
   // A direct visit must display inert data.
-  return JSON.stringify(prepared).replaceAll('<', '\\u003c');
+  return JSON.stringify(renderAcceptedAssetFrame(item,frame)).replaceAll('<', '\\u003c');
 }

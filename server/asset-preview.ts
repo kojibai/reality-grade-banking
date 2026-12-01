@@ -1,5 +1,7 @@
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import type {AssetFirstFrame} from './prepared-asset-frame';
 import {bankMarkSvg} from '../branding/bank-mark.mjs';
 import type {PublicMarketItem} from '../src/receiz/public-market';
@@ -100,7 +102,18 @@ export async function handleAssetPreview(request:Request,dependencies?:Dependenc
     if(document?.item?.id===id)return {item:document.item,document,selectedLive:false};
     if(deps.liveDocument&&document?.item===null){
       const live=await deps.liveDocument(id);
-      if(live)return {item:live.item,document:live.document??(live.item?null:document),selectedLive:true};
+      if(live){
+        if(live.item&&!live.document){
+          // The exact Original has already arrived. Use the same view as the
+          // saved frame so interactivity attaches without swapping the page.
+          const frame=document.frame,item=live.item;
+          const rendered=await (import(/* @vite-ignore */ pathToFileURL(resolve('server/profile-runtime/prepared-asset-document.mjs')).href) as Promise<typeof import('./prepared-asset-document')>)
+            .then(({renderAcceptedAssetFrame})=>renderAcceptedAssetFrame(item,frame))
+            .catch(()=>null);
+          return {item,document:rendered,selectedLive:true};
+        }
+        return {item:live.item,document:live.document??document,selectedLive:true};
+      }
     }
     const item=await deps.item(id);
     return {item,document:!item&&document?.item===null?document:null,selectedLive:false};
