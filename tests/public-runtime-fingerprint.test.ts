@@ -4,7 +4,7 @@ import{tmpdir}from'node:os';
 import{join,resolve}from'node:path';
 import{execFileSync}from'node:child_process';
 
-it('binds the Analytics document and unlisted generated workers to the renderer fingerprint',async()=>{
+it('binds the Analytics document, asset renderer and unlisted generated workers to the renderer fingerprint',async()=>{
  const root=await mkdtemp(join(tmpdir(),'bank-runtime-fingerprint-')),script=resolve('scripts/build-public-market-render-build.mjs');
  const save=async(path:string,body:string)=>{await mkdir(join(root,path,'..'),{recursive:true});await writeFile(join(root,path),body);};
  try{
@@ -15,9 +15,15 @@ it('binds the Analytics document and unlisted generated workers to the renderer 
   await save('dist/.vite/manifest.json',JSON.stringify({'explore/index.html':{file:'assets/explore-Abcdef12.js'}}));
   await save('dist/assets/explore-Abcdef12.js','export const exact=true;');await save('dist/assets/composite-wallet-worker-Abcdef34.js','worker version one');
   const run=async()=>{execFileSync(process.execPath,[script],{cwd:root,stdio:'pipe'});return JSON.parse(await readFile(join(root,'server/profile-runtime/public-market-render-build.json'),'utf8'));};
+  const assetRenderer='server/profile-runtime/prepared-asset-document.mjs';
+  await save(assetRenderer,'asset renderer version one');
   const initial=await run();
+  await save(assetRenderer,'asset renderer version two');
+  const updatedAsset=await run();
+  expect(updatedAsset.sha256).not.toBe(initial.sha256);
+  expect(updatedAsset.files.some((file:{path:string})=>file.path===assetRenderer)).toBe(true);
   await save(observatory,'<main>Updated Observatory</main>');
-  const before=await run();expect(before.sha256).not.toBe(initial.sha256);
+  const before=await run();expect(before.sha256).not.toBe(updatedAsset.sha256);
   await save('dist/assets/composite-wallet-worker-Abcdef34.js','worker version two');const after=await run();
   expect(after.sha256).not.toBe(before.sha256);expect(after.files.some((file:{path:string})=>file.path==='dist/assets/composite-wallet-worker-Abcdef34.js')).toBe(true);
  }finally{await rm(root,{recursive:true,force:true});}

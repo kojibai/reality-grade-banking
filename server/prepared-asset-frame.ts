@@ -1,6 +1,6 @@
 import type {PublicFirstFrame} from '../src/core/public-document-format';
 import type {PublicMarketItem} from '../src/receiz/public-market';
-import {publicProfileAssetCoordinate} from '../src/receiz/public-asset-coordinate';
+import {publicProfileAssetCoordinate} from '../src/receiz/public-asset-coordinate.js';
 
 export type AssetFirstFrame = {
   schema: 'bank.public-asset.first-frame.v1';
