@@ -23,7 +23,7 @@ export function OriginalPurchase({item,checkout,price,locked}:{item:PublicMarket
  const [openCheckout,setOpenCheckout]=useState<string|null>(null);
  const seller=publicOriginalSourceSeller(item.sourceUrl,item.assetId);
  const opening=<><div className="original-checkout-price"><span>Original price</span><strong>{amount}</strong></div>
-  <p className="original-checkout-status"><InlineOpening compact label="Checking purchase terms"/>Checking purchase terms…</p></>;
+  <p className="original-checkout-status"><InlineOpening compact label="Opening secure checkout"/>Opening secure checkout…</p></>;
  return <><section className={locked?'asset-original-purchase is-locked':'asset-original-purchase'} aria-label="Original purchase">
   {preview&&<div className="asset-original-preview"><span>{item.mediaKind==='audio'?'Audio preview':'Video preview'}</span>{item.mediaKind==='audio'
    ?<audio aria-label={item.title+' audio preview'} src={preview.url} controls preload="none"/>

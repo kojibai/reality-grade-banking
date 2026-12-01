@@ -112,7 +112,7 @@ export function createHostedCheckout(input:HostedCheckoutDependencies){
    if(!checkoutInteger(value.amountUsdCents,true)||!['card','balance','note'].includes(value.method))throw Error('Enter an amount greater than zero.');
    const booking=value.booking===undefined?undefined:readBookingCheckoutContext(value.booking);if((value.checkoutId!==undefined)!==(booking!==undefined)||booking&&(!checkoutUuid(value.checkoutId)||value.checkoutId!==booking.operationId||value.method==='note'))throw Error('BOOKING_CHECKOUT_CONTEXT_INVALID');
    const fixedSale=value.fixedSale?await createFixedSale(value.fixedSale):undefined;
-   if(fixedSale?.originalId&&(value.method!=='balance'||booking||value.counter))throw Error('ORIGINAL_PURCHASE_WALLET_REQUIRED');
+   if(fixedSale?.originalId&&(value.method==='note'||booking||value.counter))throw Error('ORIGINAL_PURCHASE_WALLET_REQUIRED');
    if(fixedSale&&(fixedSale.username!==value.recipient||fixedSale.amountUsdCents!==value.amountUsdCents))throw Error('This checkout has a fixed recipient and total. Open the original payment link.');
    if(booking&&(!fixedSale||fixedSale.saleId!==booking.reservationId))throw Error('BOOKING_CHECKOUT_CONTEXT_INVALID');
    if(!booking&&view.bookingPreparation&&['confirmed-paid','cancelled-paid','cancelled-unpaid'].includes(view.bookingPreparation.review?.phase??'')){
@@ -136,7 +136,8 @@ export function createHostedCheckout(input:HostedCheckoutDependencies){
    let funding={card:value.method==='card'?value.amountUsdCents:'0',balance:'0'};
    const balance=value.method==='balance'?await input.readWallet():null;if(balance)funding=observedProposal(balance,value.amountUsdCents);
    const noteFunding=value.method==='note'?await noteProposal(value.amountUsdCents,view.notes,old?.accountUid):null;if(noteFunding)funding=noteFunding;
-   const w=await api.prepare({recipient:continuing&&!fixedSale?old!.recipient.userId:username,amountUsdCents:value.amountUsdCents,...(fixedSale?{note:fixedSalePaymentNote(fixedSale,nonce)}:{})},{clientNonce:nonce,...(value.method==='card'?{fundingPreference:'card' as const}:{}),cardFundingLimitUsdCents:funding.card,checkoutContext:{checkoutId:nonce,username,...(booking?{booking,bookingOptions:view.bookingPreparation?.options??{}}:{})},...(booking?{booking}:{})});assert();if(balance&&balance.userId!==w.accountUid||noteFunding&&noteFunding.accountUid!==w.accountUid)throw Error('CHECKOUT_RESULT_MISMATCH');
+   const recipientId=fixedSale?.originalId?fixedSale.recipientUserId:continuing&&!fixedSale?old!.recipient.userId:username;
+   const w=await api.prepare({recipient:recipientId,amountUsdCents:value.amountUsdCents,...(fixedSale?{note:fixedSalePaymentNote(fixedSale,nonce)}:{})},{clientNonce:nonce,...(value.method==='card'?{fundingPreference:'card' as const}:{}),cardFundingLimitUsdCents:funding.card,checkoutContext:{checkoutId:nonce,username,...(booking?{booking,bookingOptions:view.bookingPreparation?.options??{}}:{})},...(booking?{booking}:{})});assert();if(balance&&balance.userId!==w.accountUid||noteFunding&&noteFunding.accountUid!==w.accountUid)throw Error('CHECKOUT_RESULT_MISMATCH');
    if(statusRead){const result=await statusRead;if('error'in result){api.discard(w);throw result.error;}if(result.value==='legacy'){api.discard(w);throw Error('Counter checkout is not registered yet. Ask for a new checkout.');}if(result.value==='cancelled'||result.value==='paid'){api.discard(w);throw Error(result.value==='cancelled'?'merchant_counter_closed':'merchant_counter_paid');}}
    if(!w.recipientUserId){api.discard(w);throw Error('CHECKOUT_RESULT_MISMATCH');}
    if(fixedSale&&w.recipientUserId!==fixedSale.recipientUserId){api.discard(w);throw Error('The recipient no longer matches this checkout. Ask for a new payment link.');}

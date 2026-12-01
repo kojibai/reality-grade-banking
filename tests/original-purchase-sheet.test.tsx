@@ -6,6 +6,7 @@ import {OriginalPurchase} from '../src/features/market/OriginalPurchase';
 import type {OpenIdentity} from '../src/receiz/native-identity';
 import type {PublicMarketItem} from '../src/receiz/public-market';
 import type {FixedSaleFields} from '../src/receiz/fixed-checkout';
+import {createHostedCheckout} from '../src/receiz/hosted-checkout';
 import {hostedFixture} from './fixtures/hosted-checkout';
 
 const {identitySession}=vi.hoisted(()=>({identitySession:vi.fn()}));
@@ -91,7 +92,7 @@ it('offers an in-place retry when the selected Original cannot be quoted',async(
   await act(async()=>host.querySelector<HTMLElement>('.asset-original-checkout')!.click());
   await settle(()=>Boolean(host.querySelector('[role="alert"]')?.textContent?.includes('unavailable for purchase')));
   const sheet=host.querySelector('dialog')!;
-  expect(sheet.textContent).not.toMatch(/Opening Original|Checking purchase terms/);
+  expect(sheet.textContent).not.toMatch(/Opening Original|Opening secure checkout/);
   const retry=[...sheet.querySelectorAll('button')].find(button=>button.textContent==='Try again');
   expect(retry).toBeDefined();
   await act(async()=>retry!.click());
@@ -100,6 +101,45 @@ it('offers an in-place retry when the selected Original cannot be quoted',async(
   expect(window.location.href).toBe(location);
   expect(f.transfer).not.toHaveBeenCalled();
  }finally{
+  await act(async()=>root.unmount());
+  host.remove();
+ }
+});
+
+it('opens the card form for a fresh buyer at the fixed price without reading a balance',async()=>{
+ const f=hostedFixture(0,599),readWallet=vi.fn(f.deps.readWallet);
+ const controller=createHostedCheckout({...f.deps,readWallet});
+ const download=vi.fn(async()=>({bytes:new Blob(['exact Original']),filename:'Original.receized.png'}));
+ const anchor=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ const identity={freshAccount:true,hostedCheckout:async()=>controller,originalPurchase:{download,quote:async()=>({
+  paid:false,terms:{schema:'bank.fixed-checkout.v1',saleId:'20000000-0000-4000-8000-000000000001',
+   recipientUserId:'10000000-0000-4000-8000-000000000002',username:'merchant',currency:'usd',
+   amountUsdCents:'599',originalId:assetId,originalSha256:'a'.repeat(64)},
+ })}} as unknown as OpenIdentity;
+ identitySession.mockResolvedValue({open:async()=>identity,import:vi.fn(),close:vi.fn()});
+ const host=document.body.appendChild(document.createElement('div')),root=createRoot(host);
+ const button=(label:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent?.trim()===label);
+ try{
+  await act(async()=>root.render(<OriginalPurchase item={item} checkout={path} price={599} locked={false}/>));
+  await act(async()=>host.querySelector<HTMLButtonElement>('button.asset-original-checkout')!.click());
+  await settle(()=>!!button('Pay by card · $5.99'));
+  expect(f.begin).not.toHaveBeenCalled();
+  await act(async()=>button('Pay by card · $5.99')!.click());
+  await settle(()=>!!host.querySelector('iframe[title="Secure payment"]')||Boolean(host.querySelector('[role="alert"]')));
+  expect(host.querySelector('[role="alert"]')?.textContent).toBeUndefined();
+  expect(host.querySelector('iframe[title="Secure payment"]')).not.toBeNull();
+  expect(f.begin).toHaveBeenCalledTimes(1);
+  expect(readWallet).not.toHaveBeenCalled();
+  expect(f.transfer).not.toHaveBeenCalled();
+  expect(f.state?.current.approval).toMatchObject({method:'card',amountUsdCents:'599',balanceContributionUsdCents:'0'});
+  f.creditCard();
+  await act(async()=>button('Check payment status')!.click());
+  await settle(()=>download.mock.calls.length===1);
+  expect(download).toHaveBeenCalledExactlyOnceWith(assetId,'a'.repeat(64));
+  expect(f.transfer).toHaveBeenCalledTimes(1);
+  expect(anchor).toHaveBeenCalledTimes(1);
+ }finally{
+  anchor.mockRestore();
   await act(async()=>root.unmount());
   host.remove();
  }
