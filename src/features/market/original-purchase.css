@@ -5,9 +5,15 @@
   overflow: hidden;
 }
 .asset-original-checkout {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: inherit;
   display: block;
-  text-decoration: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 .asset-original-checkout:hover .asset-original-purchase-action {
   background: color-mix(in srgb, currentColor 5%, transparent);
@@ -44,4 +50,63 @@
   justify-content: space-between;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line, var(--bank-line-subtle,#dbe3ee));
+}
+
+.original-checkout-heading {
+  margin-bottom: 18px;
+}
+
+.original-checkout-heading h3 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.original-checkout-heading p {
+  margin: 5px 0 0;
+  color: var(--bank-text-secondary);
+  font-size: 14px;
+}
+
+.original-checkout-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px;
+  margin-bottom: 13px;
+  border: 1px solid var(--bank-line-subtle);
+  border-radius: 14px;
+  background: var(--bank-surface-subtle);
+}
+
+.original-checkout-price span,
+.original-checkout-status {
+  color: var(--bank-text-secondary);
+  font-size: 14px;
+}
+
+.original-checkout-price strong {
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.original-checkout-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+}
+
+.original-checkout-sheet .checkout-card--original-sheet {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.original-checkout-sheet .checkout-funding-hint {
+  margin: 0 0 15px;
 }

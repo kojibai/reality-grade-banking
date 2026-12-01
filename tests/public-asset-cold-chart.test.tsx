@@ -70,7 +70,8 @@ it('opens the asset with a carried purchase action in the first frame and keeps 
  const {PublicAssetDetail}=await import('../src/features/market/PublicAssetDetail'),host=document.createElement('div'),root=createRoot(host);
  try{
   await act(async()=>root.render(<PublicAssetDetail item={selected} standalone readOnly/>));
-  expect(host.querySelector('a.asset-original-checkout')?.getAttribute('href')).toBe('/pay/artist/?original='+originalId);
+  expect(host.querySelector('button.asset-original-checkout')?.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(host.querySelector('a.asset-original-checkout')).toBeNull();
   expect(host.querySelector('.asset-original-checkout')?.textContent).toContain('Unlock Original');
   expect(host.querySelector('.asset-original-checkout')?.textContent).toContain('$4.50');
   expect(host.querySelector('.proof-media')).toBeNull();
