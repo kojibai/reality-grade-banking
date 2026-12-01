@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
-import type {PublicFirstFrame} from '../src/core/public-document-format';
+import type {AssetFirstFrame} from './prepared-asset-frame';
 import {bankMarkSvg} from '../branding/bank-mark.mjs';
 import type {PublicMarketItem} from '../src/receiz/public-market';
 import {parsePublicMarket,safeReceizArtworkUrl} from '../src/receiz/public-market';
@@ -13,10 +13,11 @@ import {handleAssetOembed} from './asset-oembed';
 import {assetEmbedPlayer} from './asset-embed-player';
 import {profileAvatarUrl} from '../src/receiz/profile-avatar';
 import {profilePagePath,profileUsername} from '../src/receiz/public-profile';
-import {readPublicOriginal} from './public-profile';
+import {readPublicOriginal,readPublicOriginalPresentation} from './public-profile';
+import {publicProfileAssetCoordinate} from '../src/receiz/public-asset-coordinate';
+import {publicRenderBuild} from './public-render-build';
 import {publicReadingLinks} from './public-reading-links.js';
-type AssetFirstFrame={schema:'bank.public-asset.first-frame.v1';item:PublicMarketItem|null;frame:PublicFirstFrame;content:string};
-type Dependencies={document?:(id:string)=>Promise<AssetFirstFrame|null>;page():Promise<string>;item(id:string):Promise<PublicMarketItem|null>;image(item:PublicMarketItem):Promise<Uint8Array>};
+type Dependencies={document?:(id:string)=>Promise<AssetFirstFrame|null>;liveDocument?:(id:string)=>ReturnType<typeof liveAssetFirstFrame>;page():Promise<string>;item(id:string):Promise<PublicMarketItem|null>;image(item:PublicMarketItem):Promise<Uint8Array>};
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 import {isShareTrackingKey} from './share-tracking.js';
 let catalog:Promise<Map<string,PublicMarketItem>>|undefined;
@@ -30,14 +31,14 @@ export async function assetPreviewItem(id:string,options:{shippedOnly?:boolean}=
 export function createLiveAssetResolver(read:typeof readReceizPublicMarketSource,readOriginal?:typeof readPublicOriginal){
  const cache=new Map<string,{until:number;value:Map<string,PublicMarketItem>}>(),pending=new Map<string,Promise<Map<string,PublicMarketItem>>>();
  return async(id:string):Promise<PublicMarketItem|null>=>{
-  const coordinate=readOriginal?/^profile:([a-z0-9_]{3,24}):([A-Za-z0-9_-]{1,128})$/.exec(id):null;
+  const coordinate=readOriginal?publicProfileAssetCoordinate(id):null;
   const kind=coordinate?id:id.startsWith('sports:')?'sports':'membership',previous=cache.get(kind);
   if(previous&&previous.until>Date.now())return previous.value.get(id)??null;
   let attempt=pending.get(kind);
   if(!attempt){
    attempt=(async()=>{try{
     let items:PublicMarketItem[];
-    if(coordinate){const item=await readOriginal!(coordinate[1],coordinate[2]);if(item&&item.id!==id)throw Error('PROFILE_ORIGINAL_UNAVAILABLE');items=item?[item]:[];}
+    if(coordinate){const item=await readOriginal!(coordinate.username,coordinate.originalId);if(item&&item.id!==id)throw Error('PROFILE_ORIGINAL_UNAVAILABLE');items=item?[item]:[];}
     else{const source=id.startsWith('sports:')?'sports':'membership',input=await read(source);items=source==='membership'?parsePublicMarket(input).items:mergePublicSports({items:[],complete:false,revision:'public-preview',observedAt:null,sourceCount:0},input).items;}
     const value=new Map(items.map(item=>[item.id,item]));cache.set(kind,{until:Date.now()+(coordinate?20_000:60_000),value});while(cache.size>64)cache.delete(cache.keys().next().value!);return value;
    }catch{const value=coordinate?new Map<string,PublicMarketItem>():previous?.value??new Map<string,PublicMarketItem>();cache.set(kind,{until:Date.now()+5_000,value});while(cache.size>64)cache.delete(cache.keys().next().value!);return value;}finally{pending.delete(kind);}})();pending.set(kind,attempt);
@@ -46,6 +47,13 @@ export function createLiveAssetResolver(read:typeof readReceizPublicMarketSource
  };
 }
 const resolveLiveAsset=createLiveAssetResolver(readReceizPublicMarketSource,readPublicOriginal);
+async function liveAssetFirstFrame(id:string){
+ const coordinate=publicProfileAssetCoordinate(id);
+ if(!coordinate)return null;
+ const build=await publicRenderBuild().catch(()=>null);
+ if(!build)return null;
+ return readPublicOriginalPresentation(coordinate.username,coordinate.originalId,build).catch(()=>({item:null,document:null}));
+}
 export function assetPreviewHtml(html:string,id:string,item:PublicMarketItem|null,document?:AssetFirstFrame|null){
  const path=assetPagePath(id),canonical='https://bankeiz.com'+path,title=(item?.title??'Public asset')+' | Bankeiz',description=(item?.summary||'Inspect this asset, its media, ownership, valuation and original evidence.').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,300),image=canonical+'og.png';
  const embed=publicAssetEmbed(item),kind=embed?.kind,discovery=embed?`<link rel="alternate" type="application/json+oembed" href="${escape('https://bankeiz.com/oembed?'+new URLSearchParams({url:canonical,format:'json'}))}" title="${escape(item!.title)}">`:'';
@@ -83,18 +91,22 @@ export async function handleAssetPreview(request:Request,dependencies?:Dependenc
  if(player){headers.set('X-Robots-Tag','noindex, nofollow');headers.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src https://receiz.com; media-src https://receiz.com; frame-ancestors *; base-uri 'none'; form-action 'none'");}
  // HEAD probes neither parse the catalog nor read HTML, load fonts or render PNG.
  if(request.method==='HEAD')return new Response(null,{headers});
- const deps=dependencies??{document:readAssetFirstFrame,page:async()=>(await import('node:fs/promises')).readFile('dist/explore/index.html','utf8'),item:assetPreviewItem,image:async(item:PublicMarketItem)=>(await import('./asset-preview-render')).renderAssetImage(item)};
+ const deps=dependencies??{document:readAssetFirstFrame,liveDocument:liveAssetFirstFrame,page:async()=>(await import('node:fs/promises')).readFile('dist/explore/index.html','utf8'),item:assetPreviewItem,image:async(item:PublicMarketItem)=>(await import('./asset-preview-render')).renderAssetImage(item)};
  try{if(!image&&!player){
   // A share preview and a browser visit use the same public URL and cache key.
   // Serve the prepared page to both so a preview cannot displace its real frame.
   const page=deps.page();
   const selection=deps.document?deps.document(id).then(async document=>{
-    if(document?.item?.id===id)return {item:document.item,document};
+    if(document?.item?.id===id)return {item:document.item,document,selectedLive:false};
+    if(deps.liveDocument&&document?.item===null){
+      const live=await deps.liveDocument(id);
+      if(live)return {item:live.item,document:live.document??(live.item?null:document),selectedLive:true};
+    }
     const item=await deps.item(id);
-    return {item,document:!item&&document?.item===null?document:null};
-  }):deps.item(id).then(item=>({item,document:null}));
-  const [{item,document},html]=await Promise.all([selection,page]);
-  if(!document?.item)headers.set('Cache-Control','no-store');
+    return {item,document:!item&&document?.item===null?document:null,selectedLive:false};
+  }):deps.item(id).then(item=>({item,document:null,selectedLive:false}));
+  const [{item,document,selectedLive},html]=await Promise.all([selection,page]);
+  if(!document?.item||selectedLive)headers.set('Cache-Control','no-store');
   return new Response(assetPreviewHtml(html,id,item,document),{headers});}
 const item=await deps.item(id);if(image)return item?new Response(await deps.image(item) as Uint8Array<ArrayBuffer>,{headers}):new Response(null,{status:404,headers});const body=item?assetEmbedPlayer(item):null;return new Response(body??'This public player is unavailable. Open the asset page to inspect its source.',{status:body?200:404,headers});}
  catch{headers.set('Cache-Control','no-store');return new Response('The public asset preview is temporarily unavailable.',{status:503,headers});}

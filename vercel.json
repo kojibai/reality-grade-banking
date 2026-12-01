@@ -20,7 +20,7 @@
     },
     "api/asset.ts": {
       "maxDuration": 30,
-      "includeFiles": "{dist/explore/index.html,server/asset-runtime/pages/**,public/receiz-public-market.json,public/receiz-public-sports.json,scripts/social/fonts/*.ttf}"
+      "includeFiles": "{dist/explore/index.html,server/asset-runtime/pages/**,server/profile-runtime/public-market-render-build.json,public/receiz-public-market.json,public/receiz-public-sports.json,scripts/social/fonts/*.ttf}"
     },
     "api/profile.ts": {
       "maxDuration": 30,

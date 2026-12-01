@@ -5,6 +5,7 @@ import {profileAvatarUrl} from '../src/receiz/profile-avatar.js';
 import {publicProfileUsername} from '../src/receiz/account-name.js';
 import {legacyReceivingUsername} from '../native/receiz/app/lib/profile/receivingUsername.js';
 import {readPublicProfileAliasOwner} from './profile-alias.js';
+import {decodePreparedAssetFrame} from './prepared-asset-frame.js';
 export class PublicProfileError extends Error {constructor(message:string,public status:number){super(message);}}
 const LIMIT=32*1024*1024;
 async function readBody(response:Response,limit=LIMIT){
@@ -111,17 +112,34 @@ export function createAccountEmailProfileHeaderReader(fetchImpl:typeof fetch=fet
 }
 export const readAccountEmailProfileHeader=createAccountEmailProfileHeaderReader();
 type OriginalReader<T>=(username:string,originalId:string)=>Promise<T|null>;
+function publicOriginalResponse(fetchImpl:typeof fetch,username:string,originalId:string,build?:string){
+ if(!profileUsername(username)||!/^[A-Za-z0-9_-]{1,128}$/.test(originalId))throw new PublicProfileError('PROFILE_ORIGINAL_INVALID',400);
+ const path=`https://receiz.com/api/profile/${username}/originals/${originalId}/verified`;
+ const url=build?path+'?'+new URLSearchParams({bankFrame:build}):path;
+ return fetchImpl(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12_000),headers:{accept:'application/json'}});
+}
 export function createPublicOriginalReader(fetchImpl?:typeof fetch):OriginalReader<ReturnType<typeof parsePublicOriginal>>;
 export function createPublicOriginalReader<T extends ReturnType<typeof parsePublicOriginal>>(fetchImpl:typeof fetch,project:(input:unknown,username:string,originalId:string)=>T):OriginalReader<T>;
 export function createPublicOriginalReader(fetchImpl:typeof fetch=fetch,project:typeof parsePublicOriginal=parsePublicOriginal){
  return async(username:string,originalId:string)=>{
-  if(!profileUsername(username)||!/^[A-Za-z0-9_-]{1,128}$/.test(originalId))throw new PublicProfileError('PROFILE_ORIGINAL_INVALID',400);
-  const response=await fetchImpl(`https://receiz.com/api/profile/${username}/originals/${originalId}/verified`,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12_000),headers:{accept:'application/json'}});
+  const response=await publicOriginalResponse(fetchImpl,username,originalId);
   if(!response.ok){await response.body?.cancel().catch(()=>{});if([403,404].includes(response.status))return null;throw new PublicProfileError('PROFILE_UNAVAILABLE',503);}
   return project(await readBody(response),username,originalId);
  };
 }
 export const readPublicOriginal=createPublicOriginalReader();
+/** One anonymous exact read yields the saved frame or the usual Original.
+ * Older providers can still return their existing viewer response. */
+export async function readPublicOriginalPresentation(username:string,originalId:string,build:string,fetchImpl:typeof fetch=fetch){
+ const response=await publicOriginalResponse(fetchImpl,username,originalId,build);
+ if(!response.ok){await response.body?.cancel().catch(()=>{});return {item:null,document:null};}
+ const body=await readBody(response),id=`profile:${username}:${originalId}`;
+ if(response.headers.get('x-receiz-bank-asset-frame')===build){
+  const document=decodePreparedAssetFrame(body,id);
+  return {item:document.item,document};
+ }
+ return {item:parsePublicOriginal(body,username,originalId),document:null};
+}
 const portraitReads=new Map<string,Promise<{username:string;avatarUrl:string|null}>>();
 function readPublicPortrait(username:string){
  const held=portraitReads.get(username);if(held)return held;

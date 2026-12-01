@@ -16,6 +16,7 @@ async function renderer(path){
 for(const path of ['server/public-market-preparation.ts','server/prepared-public-market-state.ts','server/public-ledger-preparation.ts','server/prepared-public-material.ts','server/public-market.ts','src/receiz/prepared-public-page-path.ts','public/receiz-public-share-chart-history.json'])await include(path);
 await renderer('server/profile-runtime/public-market-document.mjs');
 await renderer('server/profile-runtime/public-page-preparation.mjs');
+await renderer('server/profile-runtime/prepared-asset-document.mjs');
 try{await access('server/profile-runtime/prepared-dependent-documents.mjs');await renderer('server/profile-runtime/prepared-dependent-documents.mjs');}catch(error){if(error?.code!=='ENOENT')throw error;}
 const paths=['analytics','explore',...['music','images','videos','books','essays','moments','collectibles','documents'].map(category=>'explore/'+category),'market-cap'];
 for(const path of paths){const bytes=await include('dist/'+path+'/index.html');for(const match of bytes.toString('utf8').matchAll(/(?:src|href)="(\/assets\/[A-Za-z0-9_.-]+\.(?:js|css))"/g))await include('dist'+match[1]);}

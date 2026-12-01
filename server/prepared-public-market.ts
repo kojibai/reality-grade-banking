@@ -11,17 +11,12 @@ import type {PublicHistoryTransitionInput,PublicHistoryTransitionResult} from '.
 import type {PublicMarketOperandRequest,PublicMarketOperandResult} from './public-market-operands.js';
 import {isPublicLedgerHeads} from './public-ledger-heads.js';
 import type {PublicMarketOperand} from './public-market-preparation.js';
+import {publicProfileAssetCoordinate} from '../src/receiz/public-asset-coordinate.js';
+import {publicRenderBuild} from './public-render-build.js';
 
 const MAX=32*1024*1024,POST_MAX=4*1024*1024,DIGEST=/^[a-f0-9]{64}$/;
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store, no-transform','x-content-type-options':'nosniff'};
 const materialHeaders=['x-receiz-public-material-revision','x-receiz-public-render-build','x-receiz-public-html-sha256'] as const;
-let renderBuild:Promise<string>|undefined;
-async function publicRenderBuild():Promise<string>{
- return renderBuild??=import('node:fs/promises').then(async({readFile})=>{
-  const value=JSON.parse(await readFile('server/profile-runtime/public-market-render-build.json','utf8'));
-  if(value.schema!=='bank.public-market.render-build.v1'||!DIGEST.test(value.sha256))throw Error('PUBLIC_MARKET_RENDER_BUILD_REQUIRED');return value.sha256 as string;
- }).catch(error=>{renderBuild=undefined;throw error;});
-}
 export type PreparedPublicPageRenderInput={material:string;generation:string;path:string;template:string};
 type RenderInput=Omit<PreparedPublicPageRenderInput,'template'>;
 type InputPreparation={selectionKey:string;history?:unknown;previousMaterial?:string;previousGeneration?:string;refreshMarket?:true;membershipGeneration?:string;membership?:Record<string,unknown>;changedQuotes?:Array<Record<string,unknown>>;currentLedgerHeads?:unknown;requestOptionsSha256?:string};
@@ -50,6 +45,10 @@ async function bounded(request:Request):Promise<string>{
  return Buffer.concat(chunks).toString('utf8');
 }
 async function render(input:RenderInput):Promise<string>{
+ if(input.path.startsWith('asset/')){
+  const module=await import(/* @vite-ignore */ pathToFileURL(resolve('server/profile-runtime/prepared-asset-document.mjs')).href) as typeof import('./prepared-asset-document');
+  return module.renderPreparedAssetFrame(input);
+ }
  const bank=input.path==='bank',bankEntry=input.path==='bank-entry',market=publicMarketPreparedPath(input.path),profile=input.path.startsWith('profile/'),module=bank||bankEntry||market||profile?'public-market-document':'prepared-dependent-documents';
  const templatePath=market?input.path:input.path==='ledger'||input.path==='ledger/proofs'?'ledger':input.path==='observatory'?'analytics':input.path==='feed'||input.path==='discover'?input.path:input.path.startsWith('receipt/')?'receipt':'explore';
  const [{readFile},runtime]=await Promise.all([import('node:fs/promises'),import(/* @vite-ignore */ pathToFileURL(resolve('server/profile-runtime/'+module+'.mjs')).href)]);
@@ -60,7 +59,9 @@ async function render(input:RenderInput):Promise<string>{
 export function handlePreparedPublicMarket(request:Request,provided?:Dependencies):Promise<Response>{return withPreparedPublicMaterialScope(()=>deliverPreparedPublicMarket(request,provided));}
 async function deliverPreparedPublicMarket(request:Request,provided?:Dependencies):Promise<Response>{
  const url=new URL(request.url),operation=url.searchParams.get('prepare'),prepare=url.pathname==='/api/explore'&&operation==='1',inputPreparation=url.pathname==='/api/explore'&&operation==='input';
- const selectedPath=preparedPublicPagePath(url.searchParams.get('path')??(url.pathname==='/api/explore'?'explore':url.pathname.replace(/^\//,'').replace(/\/$/,'').replace(/^explorer$/,'explore')));
+ const requestedPath=url.searchParams.get('path')??(url.pathname==='/api/explore'?'explore':url.pathname.replace(/^\//,'').replace(/\/$/,'').replace(/^explorer$/,'explore'));
+ const selectedPath=prepare&&requestedPath.startsWith('asset/')&&publicProfileAssetCoordinate(requestedPath.slice(6))
+  ?requestedPath:preparedPublicPagePath(requestedPath);
  const deps=provided??{prepared:(method:'GET'|'HEAD',path:string,build:string)=>fetch('https://receiz.com/api/market/prepared-page?'+new URLSearchParams({path,build}),{method,credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([request.signal,AbortSignal.timeout(8000)]),headers:{accept:'text/html'}}),render};
  let build:string;try{build=provided?provided.build??'local':await publicRenderBuild();}catch{return new Response(null,{status:503,headers});}
  const passiveBuild=!url.searchParams.has('prepare')&&url.pathname==='/api/explore'&&['GET','HEAD'].includes(request.method)&&url.searchParams.getAll('build').length===1&&DIGEST.test(url.searchParams.get('build')??'');

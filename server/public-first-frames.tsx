@@ -8,7 +8,7 @@ import {PublicBookingPage} from '../src/features/booking/PublicBookingPage';
 import {createPublicBooking} from '../src/receiz/public-booking';
 import {createPublicBookingRequest} from '../src/receiz/public-booking-request';
 
-/** Build-only presentation of already-held public inputs. These renders run
+/** Presentation of already-held public inputs. These renders run
  * no effects, Source readers, identity operations or financial commands. */
 export function renderAssetFirstFrame(item:PublicMarketItem|null,frame:PublicFirstFrame){
  const source={catalog:null,historyCatalog:null,pulse:frame.pulse,quoteStatus:'stale' as const,sportsStatus:'missing' as const,status:'stale' as const,error:null,refresh:async()=>{}};
