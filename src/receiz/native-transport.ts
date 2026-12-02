@@ -53,7 +53,7 @@ export function permittedNativePath(path: string, method: string): boolean {
   if (url.pathname === '/api/connect/profile/showcase/publication') {
     const keys=[...url.searchParams.keys()],single=(key:string)=>url.searchParams.getAll(key).length===1;
     if(!single('applicationId')||url.searchParams.get('applicationId')!==BANK_APPLICATION_ID||keys.some(key=>!['applicationId','username','block','action','cursor'].includes(key)||!single(key)))return false;
-    if(method.toUpperCase()==='POST')return keys.length===1;
+    if(method.toUpperCase()==='POST')return keys.length===1||(keys.length===2&&url.searchParams.get('action')==='private-original-upload');
     if(method.toUpperCase()!=='GET'||!single('username')||!/^[a-z0-9_]{3,24}$/.test(url.searchParams.get('username')??''))return false;
     if(url.searchParams.has('action'))return url.searchParams.get('action')==='inventory'&&!url.searchParams.has('block')&&(!url.searchParams.has('cursor')||(url.searchParams.get('cursor')!.length<=4096&&!/[\u0000-\u001f\u007f]/.test(url.searchParams.get('cursor')!)));
     return !url.searchParams.has('cursor')&&(!url.searchParams.has('block')||(url.searchParams.get('block')!.length<=8192&&!/[\u0000-\u001f\u007f]/.test(url.searchParams.get('block')!)));

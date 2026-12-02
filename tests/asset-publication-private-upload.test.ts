@@ -1,6 +1,9 @@
 import {createHash} from 'node:crypto';
 import {afterEach,expect,it,vi} from 'vitest';
 import {createAssetPublicationFetch} from '../src/receiz/asset-publication-runtime';
+import {BANK_APPLICATION_ID} from '../src/receiz/config';
+import {nativeFetch} from '../src/receiz/native-transport';
+import {nativeRequestPath,relayNativeAccount} from '../server/native-account';
 
 // Transport qualification only: these controlled responses issue upload
 // coordinates. They do not claim proof admission, custody or server execution.
@@ -24,7 +27,7 @@ function adapter(response:()=>Response,options:{profileIdentity?:string;assertCu
  const transport=createAssetPublicationFetch({applicationId:'rc_Bank',username:'owner',profileIdentity:options.profileIdentity??uid,assertCurrent:options.assertCurrent??(()=>{}),request:async(path,init)=>{controls.push({path,init});return response();},fetchImpl:async(resource,init)=>{sent.push({url:String(resource),init});return new Response(null,{status:options.putStatus??200});}});
  return {transport,sent,controls};
 }
-afterEach(()=>vi.useRealTimers());
+afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 
 it.each(['crystal','supabase'] as const)('forwards only the selected private upload request and its exact issued %s PUT',async provider=>{
  const plan=issued(provider),f=adapter(()=>Response.json(plan),{profileIdentity:uid.toUpperCase()});
@@ -177,4 +180,50 @@ it('expires a native private target at its issued deadline without local renewal
  await expect(f.transport(route,control())).rejects.toThrow();
  await expect(f.transport(plan.upload.signedUrl,{method:'PUT',body:bytes})).rejects.toThrow(invalid);
  expect(f.sent).toHaveLength(1);
+});
+
+
+it('carries private Original initialization and completion through the browser and server native transports',async()=>{
+ const plan=issued('supabase'),path=plan.upload.path;
+ const command=`/api/connect/profile/showcase/publication?applicationId=${BANK_APPLICATION_ID}&action=private-original-upload`;
+ const commands:unknown[]=[],privateWrites:Uint8Array[]=[];
+ const fetcher=vi.fn<typeof fetch>(async(input,init)=>{
+  const url=new URL(String(input),'https://bankeiz.com');
+  if(url.origin==='https://bankeiz.com')return relayNativeAccount(new Request(url,init));
+  if(url.href===plan.upload.signedUrl){
+   expect(init).toMatchObject({method:'PUT',credentials:'omit',redirect:'error'});
+   expect(new Headers(init?.headers).get('authorization')).toBeNull();
+   privateWrites.push(new Uint8Array(await new Response(init?.body).arrayBuffer()));
+   return new Response(null,{status:200});
+  }
+  expect(url.href).toBe('https://receiz.com'+command);
+  const headers=new Headers(init?.headers);
+  expect(headers.get('authorization')).toBe('Bearer owner-fixture');
+  expect(headers.get('x-receiz-profile-username')).toBe('owner');
+  expect(headers.get('cookie')).toBeNull();
+  const body=JSON.parse(String(init?.body));commands.push(body);
+  if(body.action==='complete'){
+   expect(privateWrites).toEqual([bytes]);
+   return Response.json({...plan,upload:{...plan.upload,signedUrl:undefined}});
+  }
+  return Response.json(plan);
+ });
+ vi.stubGlobal('fetch',fetcher);
+ const transport=createAssetPublicationFetch({applicationId:BANK_APPLICATION_ID,username:'owner',profileIdentity:uid,assertCurrent(){},
+  request:(requestPath,init)=>nativeFetch(requestPath,{...init,headers:{'content-type':'application/json','authorization':'Bearer owner-fixture','x-receiz-profile-username':'owner','cookie':'strip'}})});
+ expect((await transport(route,control())).ok).toBe(true);
+ expect((await transport(plan.upload.signedUrl,{method:'PUT',body:bytes})).ok).toBe(true);
+ const completion={...original,action:'complete',path};
+ expect((await transport(route,control(completion))).ok).toBe(true);
+ expect(commands).toEqual([original,completion]);
+});
+
+it('admits only the exact Bankeiz private Original POST action',()=>{
+ const route=`/api/bank/native/api/connect/profile/showcase/publication?applicationId=${BANK_APPLICATION_ID}`;
+ const action='&action=private-original-upload';
+ expect(nativeRequestPath(route+action,'POST')).toBe(route.replace('/api/bank/native','')+action);
+ for(const url of [route+'&action=inventory',route+action+'&username=owner',route+action+action,route.replace(BANK_APPLICATION_ID,'rc_foreign')+action]){
+  expect(nativeRequestPath(url,'POST')).toBeNull();
+ }
+ for(const method of ['GET','PUT','DELETE'])expect(nativeRequestPath(route+action,method)).toBeNull();
 });

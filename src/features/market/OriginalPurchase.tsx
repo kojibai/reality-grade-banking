@@ -10,7 +10,9 @@ import {publicDocumentReaderUrl} from '../../receiz/public-document';
 import {usePublicObjectArtwork} from '../media/usePublicObjectArtwork';
 import './original-purchase.css';
 
-const PurchaseCheckout=lazy(()=>import('./OriginalPurchaseCheckout'));
+const loadPurchaseCheckout=()=>import('./OriginalPurchaseCheckout');
+const PurchaseCheckout=lazy(loadPurchaseCheckout);
+const preloadPurchaseCheckout=()=>{void loadPurchaseCheckout().catch(()=>{});};
 
 export function OriginalPurchase({item,checkout,price,locked}:{item:PublicMarketItem;checkout:string;price:number;locked:boolean}){
  const amount=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(price/100);
@@ -29,7 +31,7 @@ export function OriginalPurchase({item,checkout,price,locked}:{item:PublicMarket
    ?<audio aria-label={item.title+' audio preview'} src={preview.url} controls preload="none"/>
    :<video aria-label={item.title+' video preview'} src={preview.url} poster={artwork??undefined} controls playsInline preload="none"/>}</div>}
   {readExcerpt&&<a className="asset-original-excerpt" href={readExcerpt} target="_blank" rel="noreferrer">Read the preview <ArrowUpRight size={14}/></a>}
-  <button type="button" className="asset-original-checkout" aria-haspopup="dialog" onClick={()=>setOpenCheckout(checkout)}>
+  <button type="button" className="asset-original-checkout" aria-haspopup="dialog" onPointerEnter={preloadPurchaseCheckout} onFocus={preloadPurchaseCheckout} onClick={()=>setOpenCheckout(checkout)}>
    {locked&&artwork&&!preview&&<img src={artwork} alt="" loading="lazy" decoding="async"/>}
    <span className="asset-original-purchase-action">
     <LockKeyhole size={17} strokeWidth={1.6}/>
