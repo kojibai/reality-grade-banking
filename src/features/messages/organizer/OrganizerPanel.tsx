@@ -8,14 +8,14 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {OpenIdentity} from '../../../receiz/native-identity';
 import type {ChatPerson} from '../../../receiz/native-messaging';
 import type {AppointmentInput,BookingAvailability,BookingQuestion,BookingSchedule,BookingSettingsInput,NativeOrganizer,OrganizerContact,OrganizerEvent} from '../../../receiz/native-organizer';
-import {ContactForm,ContactsView,PersonView} from './ContactViews';
+import {ContactForm,ContactsView,PersonView,contactEmail} from './ContactViews';
 import {AppointmentForm,CalendarView,EventView,calendarWindow,type CalendarLayout} from './CalendarViews';
 import {AvailabilityForm,BookingLinks} from './BookingSettings';
 import {Back,OrganizerFailure,localDay} from './ui';
 import './organizer.css';
 type View='contacts'|'person'|'contact-form'|'import'|'calendar'|'event'|'appointment'|'links'|'availability'|'custom';
 export interface OrganizerEntry {id:number;view:'contacts'|'calendar'|'person'|'appointment';person?:ChatPerson;correspondent?:{email:string;displayName:string};appointment?:AppointmentInput}
-export function OrganizerPanel({identity,entry,active,onBack,onMessage,returnLabel='Return to conversation'}:{identity:OpenIdentity;entry:OrganizerEntry;active:boolean;onBack():void;returnLabel?:string;onMessage?(person:ChatPerson):void}){
+export function OrganizerPanel({identity,entry,active,onBack,onMessage,onEmailMessage,returnLabel='Return to conversation'}:{identity:OpenIdentity;entry:OrganizerEntry;active:boolean;onBack():void;returnLabel?:string;onMessage?(person:ChatPerson):void;onEmailMessage?(recipient:{address:string;name:string}):void}){
  const initialAppointment=useRef(entry.appointment);
  const [day,setDay]=useState(()=>localDay(new Date()));
  const [held]=useState(()=>identity.knownOrganizerDisplay?.()??null);
@@ -48,7 +48,11 @@ export function OrganizerPanel({identity,entry,active,onBack,onMessage,returnLab
  useEffect(()=>{if(!api||!active)return;return api.subscribe?.(()=>{setContacts(api.knownContacts());setEvents(api.knownEvents(window));});},[api,active,window]);
  const sync=()=>{if(!api)return;setContacts(api.knownContacts());setEvents(api.knownEvents(window));};
  const run=async(action:()=>Promise<void>)=>{if(!api||writeInFlight.current)return;writeInFlight.current=true;setBusy(true);setError('');try{await action();if(alive.current)sync();}catch(cause){if(alive.current)setError(cause);}finally{writeInFlight.current=false;if(alive.current)setBusy(false);}};
- const message=(target:OrganizerContact)=>{if(!target.linkedUserId||!onMessage)return;onMessage({kind:'user',userId:target.linkedUserId,username:typeof target.username==='string'?target.username:null,displayName:target.fullName,avatarUrl:typeof target.avatarUrl==='string'?target.avatarUrl:null});};
+ const message=(target:OrganizerContact)=>{
+  if(target.linkedUserId){onMessage?.({kind:'user',userId:target.linkedUserId,username:typeof target.username==='string'?target.username:null,displayName:target.fullName,avatarUrl:typeof target.avatarUrl==='string'?target.avatarUrl:null});return;}
+  const address=contactEmail(target);
+  if(address)onEmailMessage?.({address,name:target.fullName||address});
+ };
  const schedule=()=>{setEditEvent(null);go('appointment');};
  const meetNow=()=>void run(async()=>{
   instantMeeting.current??={title:'Live meeting',startAt:new Date().toISOString(),endAt:new Date(Date.now()+3600000).toISOString(),meeting:true,meetingRequestId:crypto.randomUUID(),attendees:[],metadata:{inviteTimezone:deviceCalendarTimezone()}};
@@ -63,8 +67,8 @@ export function OrganizerPanel({identity,entry,active,onBack,onMessage,returnLab
  const linkedPerson=event?contacts?.find(row=>row.email&&event.attendees.includes(row.email))??null:null;
  return <div className="bank-organizer" hidden={!active}><div className="organizer-scroll" ref={scroll}>
   <div className="organizer-topline"><button type="button" className="organizer-return" onClick={onBack}>{returnLabel}</button>{view==='calendar'&&<OrganizerShortcuts ready={!!api} busy={busy} onMeet={meetNow} onBooking={()=>go('links')}/>}</div>
-  {view==='contacts'&&<ContactsView waiting={!error} search={contactSearch} onSearch={setContactSearch} contacts={contacts} onOpen={value=>{setPerson(value);go('person');}} onAdd={()=>{setEditContact(null);go('contact-form');}} onImport={()=>go('import')}/>}
-  {view==='person'&&person&&<PersonView person={person} events={events??[]} onBack={()=>go('contacts')} onEdit={()=>{setEditContact(person);go('contact-form');}} onMessage={()=>message(person)} onSchedule={schedule}/>}
+  {view==='contacts'&&<ContactsView waiting={!error} search={contactSearch} onSearch={setContactSearch} contacts={contacts} onOpen={value=>{setPerson(value);go('person');}} onMessage={onEmailMessage?message:undefined} onAdd={()=>{setEditContact(null);go('contact-form');}} onImport={()=>go('import')}/>}
+  {view==='person'&&person&&<PersonView person={person} events={events??[]} onBack={()=>go('contacts')} onEdit={()=>{setEditContact(person);go('contact-form');}} onMessage={(person.linkedUserId?onMessage:contactEmail(person)&&onEmailMessage)?()=>message(person):undefined} onSchedule={schedule}/>}
   {view==='contact-form'&&<ContactForm key={editContact?.id??'new'} person={editContact} busy={busy} onBack={()=>go(editContact?'person':'contacts')} onSave={saveContact} onArchive={editContact&&!editContact.id.startsWith('conversation:')?()=>void run(async()=>{await api!.archiveContact(editContact.id);if(alive.current)go('contacts');}):undefined}/>}
   {view==='import'&&<><Back onClick={()=>go('contacts')}>Contacts</Back><h3 className="organizer-lead">Bring your people.</h3><p className="organizer-sub">Import your saved contacts into this same Receiz ID.</p><label className="organizer-import"><Upload size={22} aria-hidden="true"/><span><strong>Choose a contacts file</strong><small>CSV, vCard or JSON</small></span><input aria-label="Choose a contacts file" type="file" accept=".json,.csv,.vcf,.vcard,application/json,text/csv,text/vcard" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(!file)return;void run(async()=>{if(file.size>5*1024*1024)throw Error('CONTACT_IMPORT_CAPACITY');const parsed=parseOrganizerContactsFile(file.name,await file.text());await api!.importContacts(parsed.contacts,parsed.source,file.name);if(alive.current){go('contacts');setNotice('Contacts imported.');}});}}/></label><p className="organizer-sub">CSV, vCard or JSON · your existing contacts, together.</p>{phoneContacts&&<button type="button" className="organizer-primary" disabled={busy} onClick={importPhone}>Choose from device contacts</button>}</>}
   {view==='calendar'&&<CalendarView waiting={!error} layout={calendarLayout} onLayout={setCalendarLayout} events={events} day={day} onDay={setDay} onOpen={value=>{setEvent(value);go('event');}} onAdd={()=>{setPerson(null);schedule();}} onLinks={()=>go('links')}/>}

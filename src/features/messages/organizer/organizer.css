@@ -50,3 +50,7 @@
 .organizer-offer-terms{display:grid;grid-template-columns:1fr;gap:12px;min-width:0}.organizer-offer-terms label{min-width:0}.organizer-offer-terms input,.organizer-offer-terms select{width:100%;min-width:0}
 
 .organizer-offer-price{margin:0!important;padding:0!important;border:0!important}.organizer-offer-price>summary{font-size:11px}.organizer-offer-price>label{margin-top:14px}
+
+.organizer-person-entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.organizer-person-entry>.organizer-person-row{min-width:0;border-bottom:0}
+.organizer-person-details{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border:0;background:none;color:var(--muted)}

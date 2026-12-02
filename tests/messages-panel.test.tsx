@@ -43,6 +43,67 @@ it('does no organizer work on ordinary opening and preserves the conversation dr
  const {createNativeOrganizer}=await import('../src/receiz/native-organizer');const held=createNativeOrganizer({accountUid:uid,request}),organizer=vi.fn(async()=>held),identity={...f.identity,organizer};
  try{await f.render(true,identity);expect(organizer).not.toHaveBeenCalled();await f.click('Messages');await f.click('Open conversation '+conversation.title);await f.input('Message…','Keep this exact draft');await f.click('Contacts');await act(async()=>{await vi.waitFor(()=>expect(request).toHaveBeenCalledTimes(1));});await f.click('Return to conversation');expect(f.host.querySelector<HTMLInputElement>('[aria-label="Message…"]')?.value).toBe('Keep this exact draft');expect(organizer).toHaveBeenCalledTimes(1);expect(request).toHaveBeenCalledTimes(1);expect(f.api.send).not.toHaveBeenCalled();}finally{f.unmount();}
 });
+it('opens an imported email-only contact in Messages and sends through its native conversation only on Send',async()=>{
+ await (await import('../src/features/messages/MessagesPanel')).preloadMessageOrganizer();
+ const {createNativeOrganizer}=await import('../src/receiz/native-organizer');
+ const {createNativeMessaging}=await import('../src/receiz/native-messaging');
+ const {projectMessagingDisplay}=await import('../src/receiz/messaging-retention');
+ const f=fixture(),email='alex@example.test',body='Hello from Bankeiz';
+ const person={id:'imported-alex',fullName:'',email,phone:'',linkedUserId:'',createdAt:message.createdAt,updatedAt:message.createdAt,interactions:[]};
+ const room:ChatConversation={...conversation,kind:'group',title:email,members:[],previewMessage:null,emailChannel:{schema:'receiz.chat.email-channel.v2',ownerUserId:uid,correspondentUserId:peer.userId,correspondentEmail:email,subject:'',displayName:null}};
+ const savedContacts:typeof person[]=[];
+ const organizer=createNativeOrganizer({accountUid:uid,request:async(path,init)=>{
+  if(path==='/api/contacts/import'){
+   const input=JSON.parse(String(init?.body));expect(input.contacts).toEqual([expect.objectContaining({email,fullName:'',phone:''})]);
+   savedContacts.push(person);return Response.json({ok:true,contacts:savedContacts});
+  }
+  expect(path).toBe('/api/contacts');
+  return Response.json({ok:true,signedIn:true,complete:true,ownerUid:uid,projection:{ownerUid:uid,complete:true,contacts:savedContacts}});
+ }});
+ const writes:Array<{path:string;body:unknown}>=[];
+ let retained:ReturnType<typeof projectMessagingDisplay>|undefined;
+ const messaging=createNativeMessaging({accountUid:uid,onChange:value=>{retained=projectMessagingDisplay(value);},request:async(path,init)=>{
+  if(init?.method==='POST')writes.push({path,body:JSON.parse(String(init.body))});
+  if(path==='/api/chat/conversations')return Response.json(init?.method==='POST'?{ok:true,conversation:{id:room.id}}:{ok:true,conversations:[],capabilities:{emailConversations:true}});
+  if(path===`/api/chat/conversations/${room.id}/messages`&&init?.method==='POST')return Response.json({ok:true,message:{...message,senderUserId:uid,body}});
+  if(path.startsWith(`/api/chat/conversations/${room.id}/messages?`))return Response.json({ok:true,conversation:room,messages:[],hasMore:false,nextCursor:null});
+  return Response.json({ok:true,calls:[],activeCall:null});
+ }});
+ const identity:OpenIdentity={...f.identity,knownTwinAccess:()=>false,organizer:async()=>organizer,messaging:async()=>({...messaging,twin:f.api.twin})};
+ try{
+  await f.render(true,identity);await f.click('Contacts');await f.click('Import contacts');
+  const file=f.host.querySelector<HTMLInputElement>('[aria-label="Choose a contacts file"]')!;
+  Object.defineProperty(file,'files',{value:[new File(['Email\n'+email],'contacts.csv',{type:'text/csv'})]});
+  await act(async()=>file.dispatchEvent(new Event('change',{bubbles:true})));
+  await vi.waitFor(()=>expect(f.host.textContent).toContain('Contacts imported.'));
+  await f.click('Contact details for '+email);
+  expect(f.host.textContent).toContain('Edit contact');
+  expect(f.host.querySelector('a[href^="mailto:"]')).toBeNull();
+  await f.click('Message');
+  await f.click('Contacts');
+  await f.click(email);
+  expect(f.host.querySelector('a[href^="mailto:"]')).toBeNull();
+  expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
+  await f.input('Message…',body);
+  expect(writes).toEqual([]);
+  await f.submit();
+  expect(writes).toEqual([
+   {path:'/api/chat/conversations',body:{emailRecipient:email}},
+   {path:`/api/chat/conversations/${room.id}/messages`,body:{body}},
+  ]);
+  expect(f.host.querySelector('[data-chat-message="'+message.id+'"]')?.textContent).toContain(body);
+
+  const stalled=vi.fn(()=>new Promise<Response>(()=>{}));
+  const reopenedOrganizer=createNativeOrganizer({accountUid:uid,retained:organizer.known(),request:stalled});
+  const reopenedMessaging=createNativeMessaging({accountUid:uid,retained,request:stalled});
+  await f.render(true,{...identity,organizer:async()=>reopenedOrganizer,knownOrganizerDisplay:()=>reopenedOrganizer.known(),
+   knownMessagingDisplay:()=>retained??null,messaging:async()=>({...reopenedMessaging,twin:f.api.twin})});
+  await f.click('Contacts');await f.click(email);
+  expect(f.host.querySelector('[data-chat-message="'+message.id+'"]')?.textContent).toContain(body);
+  expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
+  expect(stalled.mock.calls.length).toBeGreaterThan(0);
+ }finally{f.unmount();}
+});
 it('shows the same Twin view for free and paid accounts, offering an upgrade only on send and preserving the draft',async()=>{
  const free=fixture(),paid=fixture(),upgrade=vi.fn();
  const identity={...free.identity,knownTwinAccess:()=>false,upgradeTwin:upgrade};
