@@ -1,4 +1,4 @@
-import {afterEach,it} from 'vitest';
+import {afterEach,it,vi} from 'vitest';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
@@ -11,8 +11,11 @@ import {validateAssetDefinition} from '../src/receiz/asset-definition.ts';
 import {publicAccountUsername} from '../src/receiz/receiving-username.ts';
 import {projectHeldDeposit} from '../src/receiz/deposit-source.ts';
 import {BANK_APPLICATION_ID} from '../src/receiz/config.ts';
+import {createAssetPublicationFetch} from '../src/receiz/asset-publication-runtime';
+import {nativeFetch} from '../src/receiz/native-transport';
+import {relayNativeAccount} from '../server/native-account';
 const globals=['indexedDB','localStorage','window','navigator'];const originalGlobals=new Map(globals.map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
-afterEach(()=>{adoption.forgetAssetPublicationAdmissions();for(const[name,descriptor]of originalGlobals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else Reflect.deleteProperty(globalThis,name);}});
+afterEach(()=>{vi.unstubAllGlobals();adoption.forgetAssetPublicationAdmissions();for(const[name,descriptor]of originalGlobals){if(descriptor)Object.defineProperty(globalThis,name,descriptor);else Reflect.deleteProperty(globalThis,name);}});
 
 // Scheduling owns no proof authority. Each case uses actual preferred-SDK
 // sealed/admitted protected Originals and the actual Native private writer.
@@ -57,13 +60,34 @@ const replacements=[['./asset-publication','Promise.resolve(assetPublicationModu
 let compiled=ts.transpileModule(prefix+'\n'+[...bodies.values()].join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;for(const[path,value]of replacements)compiled=compiled.replaceAll(`import('${path}')`,value);
 const vault={loadAssetPublicationState:async()=>state,saveAssetPublicationState:async(_binding:any,next:any,previous:any)=>{assert.deepEqual(state,previous);state=structuredClone(next);}};
 const nativeModule={loadAssetPublicationRuntime:async()=>r.connectedComposer};
-const openPrivate=(module=r)=>module.connectedComposer.createConnectedAssetPublicationRuntime({identity:new Uint8Array(f.identity.bytes),passphrase:f.identity.phrase,account:{uid,username},assertCurrent(){lifetime.signal.throwIfAborted();},sealDocument:forbidden,resolveProtectedBlock:async(ref:any)=>protectedBlocks.get(ref.sha256)??null,fetchImpl:async(input:any,init:any)=>{
+const privateBucket='receiz-profile-originals-private';
+const privateUploadPath=`/api/connect/profile/showcase/publication?applicationId=${BANK_APPLICATION_ID}&action=private-original-upload`;
+vi.stubGlobal('fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
  const url=new URL(String(input),'https://bankeiz.test');
- if(url.origin==='https://private.test'){const exact=new Uint8Array(await new Response(init?.body).arrayBuffer());assert.equal(await r.sha256ReceizBytes(exact),url.pathname.slice(1),'private PUT carries exact sealed bytes');return new Response(null,{status:200});}
- assert.equal(url.pathname,'/api/profile/originals/upload-signed');const body=JSON.parse(String(init?.body)),path=`originals/${uid}/${body.sha256Hex}.png`,source=originals.find(x=>x.content.protectedOriginal.file.sha256===body.sha256Hex);assert.ok(source,'private transport must select one exact admitted Original');
- if(body.action==='complete'){privateAttempts.push(source.digest);activePrivate++;maxPrivate=Math.max(maxPrivate,activePrivate);if(privateAttempts.length===2)privateEntered.resolve();if(privateAttempts.length===3)providerFinished.resolve();if(privateAttempts.length===6)recoveryFinished.resolve();try{await gate.promise;if(failPrivate)return Response.json({ok:false},{status:503});}finally{activePrivate--;}}
- return Response.json({ok:true,provider:'crystal',upload:{name:body.filename,path,sha256Hex:body.sha256Hex,size:body.size,mime:body.mime,storage:{bucket:'receiz-profile-originals-private',path},stagingObjectName:'private-stage-'+body.sha256Hex,signedUrl:'https://private.test/'+body.sha256Hex}});
-}});let actualPrivate=await openPrivate();
+ if(url.origin==='https://bankeiz.test')return relayNativeAccount(new Request(url,init));
+ if(url.origin==='https://fixture.supabase.co'){
+  assert.equal(init?.method,'PUT');assert.equal(init?.credentials,'omit');
+  const exact=new Uint8Array(await new Response(init?.body).arrayBuffer());
+  const digest=await r.sha256ReceizBytes(exact);
+  assert.equal(url.pathname,`/storage/v1/object/upload/sign/${privateBucket}/originals/${uid}/${digest}.png`,'private PUT carries exact sealed bytes');
+  return new Response(null,{status:200});
+ }
+ assert.equal(url.href,'https://receiz.com'+privateUploadPath);
+ assert.equal(new Headers(init?.headers).get('x-receiz-profile-username'),username);
+ const body=JSON.parse(String(init?.body)),path=`originals/${uid}/${body.sha256Hex}.png`;
+ const source=originals.find(x=>x.content.protectedOriginal.file.sha256===body.sha256Hex);assert.ok(source,'private transport must select one exact admitted Original');
+ if(body.action==='complete'){
+  assert.equal(body.path,path);
+  privateAttempts.push(source.digest);activePrivate++;maxPrivate=Math.max(maxPrivate,activePrivate);
+  if(privateAttempts.length===2)privateEntered.resolve();if(privateAttempts.length===3)providerFinished.resolve();if(privateAttempts.length===6)recoveryFinished.resolve();
+  try{await gate.promise;if(failPrivate)return Response.json({ok:false},{status:503});}finally{activePrivate--;}
+ }
+ return Response.json({ok:true,provider:'supabase',upload:{name:body.filename,path,sha256Hex:body.sha256Hex,size:body.size,mime:body.mime,storage:{bucket:privateBucket,path},...(!body.action?{signedUrl:`https://fixture.supabase.co/storage/v1/object/upload/sign/${privateBucket}/${path}?token=fixture`}:{})}});
+});
+const assertCurrent=()=>lifetime.signal.throwIfAborted();
+const openPrivate=(module=r)=>module.connectedComposer.createConnectedAssetPublicationRuntime({identity:new Uint8Array(f.identity.bytes),passphrase:f.identity.phrase,account:{uid,username},assertCurrent,sealDocument:forbidden,resolveProtectedBlock:async(ref:any)=>protectedBlocks.get(ref.sha256)??null,
+ fetchImpl:createAssetPublicationFetch({applicationId:BANK_APPLICATION_ID,username,profileIdentity:uid,assertCurrent,request:nativeFetch})});
+let actualPrivate=await openPrivate();
 const privateErrors:Array<{message:string}>=[];
 const runtime={publish:async(file:File)=>{const digest=await r.sha256ReceizBytes(new Uint8Array(await file.arrayBuffer()));publicAttempts.push(digest);if(digest===originals[2].digest)thirdPublicStarted.resolve();return receipt(byDigest.get(digest));},deliverPrivateOriginal:async(file:File)=>{try{await actualPrivate.deliverPrivateOriginal(file);}catch(error){privateErrors.push({message:error instanceof Error?error.message:String(error)});throw error;}}};
 const load=async(_binding:any,options:any)=>options.digests.map((digest:string)=>{const source=byDigest.get(digest)!;return{bytes:source.exact,filename:source.file.name};});

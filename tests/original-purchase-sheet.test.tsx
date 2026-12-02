@@ -25,6 +25,7 @@ const settle=async(predicate:()=>boolean)=>{
 
 it('opens the selected Original in place, carries its price on first paint, and approves only the existing quote',async()=>{
  const f=hostedFixture(1000,699),controller=f.newController();
+ const inspectOriginal=vi.spyOn(controller,'inspectOriginal'),inspectFixedSale=vi.spyOn(controller,'inspectFixedSale');
  type Offer={paid:false;terms:FixedSaleFields};
  let completeOffer!:(value:Offer)=>void;
  const offer=new Promise<Offer>(resolve=>{completeOffer=resolve;});
@@ -63,6 +64,8 @@ it('opens the selected Original in place, carries its price on first paint, and 
   }}));
   await settle(()=>Boolean(findButton('Review purchase')&&!findButton('Review purchase')!.disabled));
   expect(sheet.textContent).toContain('$6.99');
+  expect(inspectOriginal).toHaveBeenCalledExactlyOnceWith(assetId,'merchant');
+  expect(inspectFixedSale).not.toHaveBeenCalled();
   await act(async()=>findButton('Review purchase')!.click());
   await settle(()=>Boolean(findButton('Pay $6.99')));
   expect(f.transfer).not.toHaveBeenCalled();

@@ -79,7 +79,8 @@ export function HostedCheckout({request,identitySession,returnContext,onPaid,emb
     }
    }
   }
-  if(selectedSale){const receipt=await api.inspectFixedSale(selectedSale);if(!active.current||owner.current!==next)return;if(receipt){setReturnedReceipt(receipt);setEngaged(true);return;}}
+  // Original entry already checked its local history and the seller quote also reports paid purchases.
+  if(selectedSale&&!request.originalId){const receipt=await api.inspectFixedSale(selectedSale);if(!active.current||owner.current!==next)return;if(receipt){setReturnedReceipt(receipt);setEngaged(true);return;}}
   const state=api.snapshot();setSnapshot(state);const pending=state.approvalHistory.length>0&&!['paid','not-sent'].includes(state.phase);
   if((pending||Boolean(request.originalId)&&state.phase==='reviewed')&&state.approval?.recipient.username===request.username&&sameSale(state.approval.fixedSale,selectedSale)){setEngaged(Boolean(returnContext)||state.phase==='reviewed');setMethod(state.approval.method==='note'||embeddedOriginal&&state.approval.method==='card'?state.approval.method:'balance');setAmount(`${BigInt(state.approval.amountUsdCents)/100n}.${String(BigInt(state.approval.amountUsdCents)%100n).padStart(2,'0')}`);}
  }
