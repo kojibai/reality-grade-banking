@@ -130,6 +130,10 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
         // than an already-running pre-publication proof request.
         if(source==='proofs'&&revision!==proofRevision.current)return;
         if(source==='proofs'&&!acceptsProofCapture(page.observedAt))return;
+        const observed=phase==='head'&&!cursor?Date.parse(page.observedAt??''):NaN;
+        // A response already in flight when a newer graph was restored cannot
+        // roll that observation back.
+        if(source==='graph'&&Number.isFinite(observed)&&observed<(sourceState.current.graph.observedAt??0))return;
         if (cursor) visited.add(cursor);
         if (page.nextCursor && (page.nextCursor === cursor || visited.has(page.nextCursor))) throw new Error('Public source repeated a cursor.');
         const reachedHeld = page.records.some(row => existing.has(row.id));
@@ -140,7 +144,6 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
         }else{
           append(source,page.records,phase==='head'&&page.complete&&['graph','proofs'].includes(source));
           if(phase==='head'){
-            const observed=Date.parse(page.observedAt??'');
             headObservedAt=Number.isFinite(observed)?observed:Date.now();
             capture(new Date(headObservedAt).toISOString());
             // A new head is visible immediately, but its date cannot move a
@@ -203,12 +206,16 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
         inspectionVersion.current=Math.max(inspectionVersion.current,held?.inspectionVersion??0,seed?.inspectionVersion??0);
         // Publication can settle while the initial cache is still opening.
         // That older display cache cannot reopen accepted proof membership.
-        // Complete server-selected public membership outranks an older local
-        // discovery cache. Cache observation clocks cannot revive a withdrawn
-        // object; immutable account-independent history may still append.
+        // Keep selected Showcase membership. The graph is a display
+        // observation with its own coverage: reopen the exact newer complete
+        // graph already saved by this reader, including any removals.
         const retainedMembership=new Set(initialSnapshot?.coverage.filter(item=>item.complete&&['proofs','graph'].includes(item.source)).map(item=>item.source)??[]);if(proofRevision.current>0)retainedMembership.add('proofs');
+        const cachedGraph=held?.coverage.find(item=>item.source==='graph'),currentGraph=sourceState.current.graph;
+        const restoreGraph=retainedMembership.has('graph')&&cachedGraph?.complete&&currentGraph.status!=='live'&&(cachedGraph.observedAt??0)>(currentGraph.observedAt??0);
+        if(restoreGraph){retainedMembership.delete('graph');delete completeAnchors.current.graph;}
         const restoredRows=restorePublicNetworkRows(held,seed);
-        rows.current = mergePublicRecords(restoredRows.filter(row=>!retainedMembership.has(row.source)),rows.current);
+        const currentRows=restoreGraph?rows.current.filter(row=>row.source!=='graph'):rows.current;
+        rows.current=mergePublicRecords(restoredRows.filter(row=>!retainedMembership.has(row.source)),currentRows);
         const oldTradeIds=new Set([held,seed].flatMap(value=>value&&(value.inspectionVersion??0)<5?value.records.filter(row=>row.source==='actions'&&ledgerAssetTradeSide(row)).map(row=>row.id):[]));
         for(const row of rows.current)if(oldTradeIds.has(row.id)&&!ledgerAssetTrade(row)?.tradeId){
           inspectionVersion.current=Math.min(inspectionVersion.current,4);

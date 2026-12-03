@@ -511,6 +511,53 @@ it('keeps the held record list across unchanged complete source refreshes',async
   expect(network.read).toHaveBeenCalledTimes(8);
  });
 });
+it('restores a newer complete graph offline with its saved coverage and removals',async()=>{
+ const observedAt=Date.now(),oldGraph=page('graph',['held','withdrawn']).records,newGraph=page('graph',['held','accepted']).records;
+ const held={records:oldGraph,capturedAt:null,coverage:[{source:'graph' as const,complete:true,observedAt:observedAt-120_000}]};
+ const saved={records:newGraph,capturedAt:null,coverage:[{source:'graph' as const,complete:true,observedAt,anchorIds:newGraph.map(row=>row.id)}]};
+ let restore!:(value:typeof saved)=>void;
+ cache.load.mockReturnValue(new Promise(resolve=>{restore=resolve;}));
+ let state!:ReturnType<typeof usePublicNetwork>;
+ function Probe({snapshot}:{snapshot:typeof held}){state=usePublicNetwork(false,snapshot,true);return null;}
+ const root=createRoot(document.createElement('div'));
+ try{
+  await act(async()=>root.render(<Probe snapshot={held}/>));
+  expect(state.records).toBe(held.records);
+  await act(async()=>restore(saved));
+  expect(state.records.map(row=>row.sourceId)).toEqual(['held','accepted']);
+  expect(state.sources.graph).toMatchObject({complete:true,observedAt,status:'stale'});
+  expect(cache.save.mock.calls.at(-1)?.[0].coverage.find((item:{source:string})=>item.source==='graph').anchorIds).toEqual(newGraph.map(row=>row.id));
+  expect(network.read).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());}
+ const current={...held,coverage:[{...held.coverage[0],observedAt:observedAt+1}]};
+ const newer=createRoot(document.createElement('div'));
+ try{
+  await act(async()=>newer.render(<Probe snapshot={current}/>));
+  expect(state.records.map(row=>row.sourceId)).toEqual(['held','withdrawn']);
+  expect(network.read).not.toHaveBeenCalled();
+ }finally{act(()=>newer.unmount());}
+});
+
+it('ignores a superseded graph response that completes after a newer graph has been restored',async()=>{
+ const observedAt=Date.now(),documentAt=observedAt-120_000;
+ const initial={records:page('graph',['old']).records,capturedAt:null,coverage:[{source:'graph' as const,complete:true,observedAt:documentAt}]};
+ const records=page('graph',['accepted']).records;
+ cache.load.mockResolvedValue({records,capturedAt:null,coverage:[{source:'graph',complete:true,observedAt,anchorIds:records.map(row=>row.id)}]});
+ let respond!:(value:ReturnType<typeof page>&{observedAt:string})=>void;
+ network.read.mockImplementation(async(source:PublicSource)=>source==='graph'?new Promise(resolve=>{respond=resolve;}):page(source));
+ let state!:ReturnType<typeof usePublicNetwork>;
+ function Probe(){state=usePublicNetwork(true,initial,true);return null;}
+ const root=createRoot(document.createElement('div'));
+ try{
+  await act(async()=>root.render(<Probe/>));
+  expect(state.records.filter(row=>row.source==='graph')).toEqual(records);
+  expect(network.read.mock.calls.filter(([source])=>source==='graph')).toHaveLength(1);
+  await act(async()=>respond({...page('graph',['superseded']),observedAt:new Date(observedAt-1).toISOString()}));
+  expect(state.records.filter(row=>row.source==='graph')).toEqual(records);
+  expect(state.sources.graph).toMatchObject({complete:true,observedAt,status:'stale',busy:false});
+ }finally{act(()=>root.unmount());}
+});
+
 it('shows a newer dated head in the held document before gap repair, and reopens it offline without reading the other sources',async()=>{
  const previous='2026-11-07T01:47:06.078Z',observed='2026-11-18T20:41:42.000Z';
  const head={...page('actions',['today'],'gap'),observedAt:observed};
