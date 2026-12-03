@@ -69,6 +69,8 @@ async function check(engine){
    }
   });
   await page.goto(origin+'/feed/',{waitUntil:'domcontentloaded'});
+  // The server renders Browse feed before the async entry attaches its handlers.
+  await page.waitForFunction(()=>Object.keys(document.getElementById('public-feed-root')??{}).some(key=>key.startsWith('__reactContainer')));
   const stage=page.locator('.feed-stage[aria-hidden=false]');
   await stage.getByRole('button',{name:'Browse feed'}).click();
   await page.getByRole('button',{name:'Music',exact:true}).click();
