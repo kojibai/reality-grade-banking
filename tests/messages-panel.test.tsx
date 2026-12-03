@@ -79,7 +79,14 @@ it('opens an imported email-only contact in Messages and sends through its nativ
   await f.click('Contact details for '+email);
   expect(f.host.textContent).toContain('Edit contact');
   expect(f.host.querySelector('a[href^="mailto:"]')).toBeNull();
-  await f.click('Message');
+  await f.click('Email '+email);
+  expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
+  expect(writes).toEqual([]);
+  await f.click('Contacts');
+  await f.click('Contact details for '+email);
+  await f.click('Message '+email);
+  expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
+  expect(writes).toEqual([]);
   await f.click('Contacts');
   await f.click(email);
   expect(f.host.querySelector('a[href^="mailto:"]')).toBeNull();

@@ -54,3 +54,26 @@
 .organizer-person-entry{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 .organizer-person-entry>.organizer-person-row{min-width:0;border-bottom:0}
 .organizer-person-details{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border:0;background:none;color:var(--muted)}
+.organizer-contact-email {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bank-link, #59759a);
+  font-size: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.organizer-contact-email > svg { flex-shrink: 0; }
+.organizer-contact-email:hover span { text-decoration: underline; }
+.organizer-person-head .organizer-email-heading {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
