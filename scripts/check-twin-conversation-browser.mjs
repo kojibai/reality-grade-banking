@@ -17,6 +17,7 @@ try{for(const width of [390,1280]){
  const field=page.getByRole('textbox',{name:'Ask your agent…',exact:true}),send=page.getByRole('button',{name:'Ask your agent',exact:true}),turns=page.locator('.bank-twin-exchange');
  const say=async text=>{await field.fill(text);await send.click();};
  await say('Who owes me?');await page.waitForFunction(()=>window.twinToolFixture.moneyExecutions===1);await turns.nth(0).getByText('I’ll check your commitments.',{exact:true}).waitFor();
+ check(await page.evaluate(()=>window.twinToolFixture.requests[0].documentTools===true),'Document tools were lost between the owner checkpoint and transport');
  await say('Check my calendar too');await page.waitForFunction(()=>window.twinToolFixture.calendarExecutions===1);await say('Can we talk meanwhile?');await turns.nth(2).getByText('Yes, I’m here while those checks run.',{exact:true}).waitFor();
  await field.fill('Keep my unsent draft');await page.evaluate(()=>window.twinToolFixture.finishCalendar());await turns.nth(1).getByText('You’re meeting Sam tomorrow.',{exact:true}).waitFor();
  await page.evaluate(()=>window.twinToolFixture.finishMoney());await turns.nth(0).getByText('Acme owes you $125 for the project.',{exact:true}).waitFor();

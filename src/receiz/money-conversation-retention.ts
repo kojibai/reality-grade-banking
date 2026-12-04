@@ -5,6 +5,7 @@ import {isOwnerTwinThreadKey} from './twin-conversations';
 
 export type MoneyConversationState={schema:'bank.money-conversation.v1';identityDigest:string;accountUid:string;revision:number;question:MoneyQuestion|null;threads?:Record<string,MoneyQuestion>};
 export type MoneyConversationRetention={checkpoint(question:MoneyQuestion|null,threadKey?:string):Promise<void>;recoverQuestion(threadKey?:string):Promise<MoneyQuestion|null>;retainedThreads?():Promise<Array<{threadKey:string;title:string;preview:string}>>};
+const retainedToolFlags=['businessSetup','organizerTools','worldTools','documentTools','receizTools'] as const satisfies readonly (keyof MoneyQuestion)[];
 function invalid():never{throw Error('MONEY_CONVERSATION_INVALID');}
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
 const text=(value:unknown,max:number):value is string=>typeof value==='string'&&value.trim().length>0&&value.length<=max;
@@ -24,9 +25,9 @@ function receipt(value:unknown):asserts value is MoneyReceipt{
 /** Retained choreography is not human approval, settlement evidence or an outbox.
  * Complete receipts and their exact action fingerprints survive without truncation. */
 export async function readMoneyQuestion(raw:unknown,accountUid:string):Promise<MoneyQuestion>{
- exact(raw,['message','requestId','quoteExpiresAt','threadKey','context','moneyContext','moneyTools','businessSetup','organizerTools','worldTools','receizTools','moneyTask','moneyPaused']);
+ exact(raw,['message','requestId','quoteExpiresAt','threadKey','context','moneyContext','moneyTools',...retainedToolFlags,'moneyTask','moneyPaused']);
  const value={...raw};for(const key of Object.keys(value))if(value[key]===undefined)delete value[key];
- if(!text(value.message,1200)||!text(value.requestId,160)||value.requestId.trim().length<8||typeof value.quoteExpiresAt!=='string'||!Number.isFinite(Date.parse(value.quoteExpiresAt))||value.moneyTools!==true||['businessSetup','organizerTools','worldTools','receizTools'].some(key=>value[key]!==undefined&&typeof value[key]!=='boolean')||value.threadKey!==undefined&&!isOwnerTwinThreadKey(value.threadKey,accountUid)||value.moneyPaused!==undefined&&value.moneyPaused!=='credits')invalid();
+ if(!text(value.message,1200)||!text(value.requestId,160)||value.requestId.trim().length<8||typeof value.quoteExpiresAt!=='string'||!Number.isFinite(Date.parse(value.quoteExpiresAt))||value.moneyTools!==true||retainedToolFlags.some(key=>value[key]!==undefined&&typeof value[key]!=='boolean')||value.threadKey!==undefined&&!isOwnerTwinThreadKey(value.threadKey,accountUid)||value.moneyPaused!==undefined&&value.moneyPaused!=='credits')invalid();
  json(value);
  let heldReceipts:MoneyReceipt[]=[];
  if(value.moneyTask!==undefined){

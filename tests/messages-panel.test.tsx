@@ -712,17 +712,19 @@ it('sends and continues the full owner Twin through the real retained-money vali
  const f=fixture();let saved:unknown=null;
  const retention=createMoneyConversationRetention({accountUid:uid,identityDigest:'a'.repeat(64),assertOpen(){},store:{read:async()=>structuredClone(saved),write:async next=>{saved=structuredClone(next);}},lock:async work=>work()});
  const execute=vi.fn(),tools={...retention,execute,synchronize:async()=>{},clearReviewDisplay(){},markReviewDisplayed(){},downloadSource:async()=>new File(['source'],'source.json')};
- const identity={...f.identity,organizer:vi.fn(),twinWorkspace:vi.fn(),receizTools:vi.fn(),moneyTools:async()=>tools} as unknown as OpenIdentity;
+ const sealRecordExport=vi.fn(),proofLibrary=vi.fn();
+ const identity={...f.identity,organizer:vi.fn(),twinWorkspace:vi.fn(),receizTools:vi.fn(),sealRecordExport,proofLibrary,moneyTools:async()=>tools} as unknown as OpenIdentity;
  try{
-  await f.render(true,identity);await f.input('Ask your agent…','What’s some things you know about me?');await f.submit();
+  await f.render(true,identity);await f.input('Ask your agent…','Let get some work done');await f.submit();
   await vi.waitFor(()=>expect(f.host.textContent).toContain('A generated answer'));
-  expect(f.api.twin.ask).toHaveBeenCalledOnce();expect(f.api.twin.ask.mock.calls[0][0]).toMatchObject({organizerTools:true,worldTools:true,receizTools:true,moneyTools:true});
+  expect(f.api.twin.ask).toHaveBeenCalledOnce();expect(f.api.twin.ask.mock.calls[0][0]).toMatchObject({organizerTools:true,worldTools:true,documentTools:true,receizTools:true,moneyTools:true});
   expect(f.host.textContent).not.toContain('Awaiting confirmation');expect(f.host.textContent).not.toContain('MONEY_CONVERSATION_INVALID');
   expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.disabled).toBe(false);
   await f.input('Ask your agent…','And what did we discuss?');await f.submit();
   await vi.waitFor(()=>expect(f.api.twin.ask).toHaveBeenCalledTimes(2));
   await vi.waitFor(async()=>expect(await retention.recoverQuestion()).toBeNull());
   expect(execute).not.toHaveBeenCalled();expect(identity.organizer).not.toHaveBeenCalled();
+  expect(sealRecordExport).not.toHaveBeenCalled();expect(proofLibrary).not.toHaveBeenCalled();
  }finally{f.unmount();}
 });
 it('auto-enables messaging only for the closed email entry after custody/adoption and opens its exact message',async()=>{
