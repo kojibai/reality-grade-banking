@@ -43,7 +43,7 @@ describe('existing owner Twin adapter', () => {
     const request = vi.fn(async () => Response.json(response()));
     const twin = createNativeTwin({ accountUid: uid, username: 'owner', request, assertOpen() {} });
     const reply = await twin.ask({ ...question, context });
-    expect(request).toHaveBeenCalledWith('/api/developers/twin/owner/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...question, ownerContext: context, allowBrowserVoiceFallback: false }) });
+    expect(request).toHaveBeenCalledWith('/api/developers/twin/owner/message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...question, ownerContext: context, allowBrowserVoiceFallback: false, replyProjection: 'messages' }) });
     expect(reply.authority).toBe('generated-interpretation');
     expect(reply.sourceReferences[0].authority).toBe('authenticated-memory-snapshot');
     expect(reply.sharedContext).toEqual([{ id: 'wallet-row-1', title: 'Transfer', authority: 'owner-supplied-context' }]);

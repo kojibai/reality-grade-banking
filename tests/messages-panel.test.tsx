@@ -581,6 +581,17 @@ it('does not erase accepted owner-tool narration when the same turn continues wi
  const identity={...f.identity,businessSetup:async()=>({execute:async()=>[{id:'calendar',tool:'business_read_calendar',status:'accepted',title:'Calendar',summary:'Sam tomorrow'}]})} as unknown as OpenIdentity;
  try{await f.render(true,identity);await f.input('Ask your agent…','Who am I meeting?');await f.submit();await vi.waitFor(()=>expect(f.host.textContent).toContain('You’re meeting Sam tomorrow.'));expect(f.host.textContent).toContain('I’ll check your calendar.');expect(f.host.querySelectorAll('.bank-message-own')).toHaveLength(1);}finally{f.unmount();}
 });
+it('shows completed work before offering credits on a later owner turn',async()=>{
+ const f=fixture(),execute=vi.fn(async()=>[{id:'calendar',tool:'business_read_calendar',status:'accepted',title:'Calendar',summary:'Sam tomorrow'}]);
+ const upgradeTwin=vi.fn();const identity={...f.identity,upgradeTwin,businessSetup:async()=>({execute})} as unknown as OpenIdentity;
+ f.api.twin.ask.mockImplementationOnce(async q=>({requestId:q.requestId,message:'I’ll check your calendar.',authority:'generated-interpretation',source:'upstream',memoryScope:'none',memory:[],sourceReferences:[],sharedContext:[],actionHandoffs:[],businessActions:[{tool:'business_read_calendar',args:{}}]}));
+ f.api.twin.ask.mockRejectedValueOnce(Error('usage_insufficient_credits')).mockRejectedValueOnce(Error('usage_insufficient_credits'));
+ try{await f.render(true,identity);await f.input('Ask your agent…','Who am I meeting?');await f.submit();await vi.waitFor(()=>expect(f.host.textContent).toContain('Sam tomorrow'));
+  expect(f.host.querySelector('.bank-chat-credits')).toBeNull();expect(execute).toHaveBeenCalledOnce();
+  await f.input('Ask your agent…','Give me the full recap');await f.submit();expect(f.host.querySelector('.bank-chat-credits')).not.toBeNull();expect(f.host.textContent).toContain('Sam tomorrow');
+  expect(execute).toHaveBeenCalledOnce();expect(upgradeTwin).not.toHaveBeenCalled();
+ }finally{f.unmount();}
+});
 it('keeps an interrupted follow-up stream visible and retries its exact request without disturbing background work',async()=>{
  const f=fixture(),tool=deferred<import('../src/receiz/money-workspace').MoneyReceipt>(),execute=vi.fn(()=>tool.promise),identity={...f.identity,moneyTools:async()=>({execute,checkpoint:async()=>{},recoverQuestion:async()=>null})} as unknown as OpenIdentity;
  let failed=false;f.api.twin.ask.mockImplementation(async q=>{
@@ -616,8 +627,16 @@ it('opens a secure credit top-up from the message box and returns to the same dr
  }finally{f.unmount();balance.resolve(result);}
 });
 it('keeps the composer usable after a definitive credit refusal and offers the same in-chat top-up',async()=>{
- const f=fixture(),identity={...f.identity,upgradeTwin:vi.fn(async()=>({accountUid:uid,twinAccess:true,creditsBalance:{grantRemaining:'0',purchasedRemaining:'0',totalRemaining:'0'}}))};f.api.twin.ask.mockRejectedValueOnce(Error('usage_provider_allowance_exhausted'));
+ const f=fixture(),identity={...f.identity,upgradeTwin:vi.fn(async()=>({accountUid:uid,twinAccess:true,creditsBalance:{grantRemaining:'0',purchasedRemaining:'0',totalRemaining:'0'}}))};f.api.twin.ask.mockRejectedValueOnce(Error('usage_insufficient_credits'));
  try{await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Explain my last payment');await f.submit();expect(f.host.textContent).toContain('Add credits to keep going');expect(f.host.querySelector('.bank-twin-recovery')).toBeNull();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.disabled).toBe(false);expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Explain my last payment');await f.click('Add credits');await vi.waitFor(()=>expect(f.host.textContent).toContain('Keep the work moving.'));}finally{f.unmount();}
+});
+it.each(['usage_provider_budget_exhausted','usage_provider_allowance_exhausted'])('keeps a provider limit distinct from an empty account balance (%s)',async code=>{
+ const f=fixture(),upgradeTwin=vi.fn(),identity={...f.identity,upgradeTwin};
+ f.api.twin.ask.mockRejectedValueOnce(Error(code));
+ try{await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Finish the recap');await f.submit();
+  expect(f.host.textContent).toContain('This request reached its provider limit');
+  expect(f.host.querySelector('.bank-chat-credits')).toBeNull();expect(upgradeTwin).not.toHaveBeenCalled();
+ }finally{f.unmount();}
 });
 it('uses icon-only New chat and Past conversations controls and switches back to the held exact chat',async()=>{
  const f=fixture();try{await f.render();expect(f.host.querySelector('button[aria-label="New chat"]')).not.toBeNull();expect(f.host.querySelector('button[aria-label="Past conversations"]')).toBeNull();expect(f.host.querySelector('button[aria-label="New chat"]')?.textContent).toBe('');

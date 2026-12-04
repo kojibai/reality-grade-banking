@@ -5,7 +5,10 @@ import type {createBusinessProfileTools} from './business-profile-tools';
 import {BusinessDnsConnectionRequired,changedBusinessDomain,type createBusinessDnsTools,type BusinessDnsView} from './business-dns-tools';
 import type {ProfilePatch} from './profile-edit';
 import type {AssetComposerDraft} from './asset-composer';
-export type BusinessChatReceipt={id:string;tool:string;workTaskId?:string;workTerminal?:boolean;status:'accepted'|'refused'|'unknown'|'needs-file'|'manual'|'waiting'|'connect'|'review';title:string;summary:string;details?:string;reviewTool?:{name:string;argumentsJson:string};inspectTool?:boolean;domain?:BusinessDnsView;domainChecking?:boolean;connect?:{label:string;href:string}};
+import {projectTwinWorkTask,type TwinWorkTaskDisplay} from './twin-work-display';
+import type {BusinessDocumentDraft,BusinessDocumentFormat} from './business-document';
+export type TwinDocumentDraft={format:BusinessDocumentFormat;draft:BusinessDocumentDraft};
+export type BusinessChatReceipt={id:string;tool:string;workTaskId?:string;workTask?:TwinWorkTaskDisplay;workTasks?:TwinWorkTaskDisplay[];workTerminal?:boolean;workUnavailable?:boolean;documentDraft?:TwinDocumentDraft;status:'accepted'|'refused'|'unknown'|'needs-file'|'manual'|'waiting'|'connect'|'review';title:string;summary:string;details?:string;reviewTool?:{name:string;argumentsJson:string};inspectTool?:boolean;domain?:BusinessDnsView;domainChecking?:boolean;connect?:{label:string;href:string}};
 export type BusinessChatProgress={onProgress?:(tool:string)=>void};
 
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -18,6 +21,11 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
  const pendingHostnames=new Map<string,string>();
  const actionResults=new Map<string,Promise<BusinessChatReceipt>>();
  const retained=new Map<string,{fingerprint:string;result:Promise<BusinessChatReceipt[]>;run:(options?:BusinessChatProgress)=>Promise<BusinessChatReceipt[]>}>();
+ const workUpdate=(task:Record<string,unknown>)=>{
+   const workTask=projectTwinWorkTask(task);
+   const title=workTask.status==='completed'?'Your work is complete':workTask.status==='blocked'?'Your work needs a next step':workTask.status==='failed'?'Your work needs attention':'Your work has started';
+   return {workTaskId:workTask.id,workTask,workTerminal:['completed','blocked','failed'].includes(workTask.status),workUnavailable:false,title};
+ };
  const receizReceipt=(id:string,result:ReceizToolResult,args?:Record<string,unknown>):BusinessChatReceipt=>({id,tool:'business_receiz_call',status:result.status==='pending'?'waiting':result.status==='review'?'review':result.status,
   title:result.status==='review'?'Review Receiz action':result.status==='pending'?'Receiz action is pending':result.status==='unknown'?'Result not confirmed':'Receiz result',
   summary:result.status==='review'?'Run this chosen action through your existing Receiz tools. Its native checks and consent still apply.':result.status==='pending'?'Check this same attempt for its result. It has not been repeated.':result.status==='unknown'?'The result is not confirmed. This action has not been repeated.':'Receiz returned the native result shown below.',
@@ -28,12 +36,28 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
   let started=false;
   try{
    if(!record(args))throw Error('BUSINESS_CHAT_INPUT_INVALID');
+   if(tool==='business_prepare_document'){
+    exact(args,['draft','format']);
+    const {BUSINESS_DOCUMENT_MIMES,readBusinessDocumentDraft}=await import('./business-document');input.assertOpen();
+    const format=args.format;
+    if(typeof format!=='string'||!Object.hasOwn(BUSINESS_DOCUMENT_MIMES,format))throw Error('BUSINESS_DOCUMENT_INVALID');
+    const draft=readBusinessDocumentDraft(args.draft);
+    if(!draft.title.trim()||(!draft.summary.trim()&&!draft.sections.some(section=>section.body.trim())&&!draft.tables.some(table=>table.rows.length)))throw Error('BUSINESS_DOCUMENT_INVALID');
+    return receipt('review',draft.title,draft.summary||'Review this draft and its file before creating the sealed Original.',{documentDraft:{format:format as BusinessDocumentFormat,draft}});
+   }
    if(tool==='business_start_task'||tool==='business_inspect_work'){
     exact(args,tool==='business_start_task'?['prompt']:[]);if(!input.twinWorkspace)throw Error('TWIN_WORK_UNAVAILABLE');
     if(tool==='business_start_task'&&(typeof args.prompt!=='string'||!args.prompt.trim()||args.prompt.length>8000))throw Error('BUSINESS_CHAT_INPUT_INVALID');
     const api=await input.twinWorkspace();input.assertOpen();started=tool==='business_start_task';
-    const result=tool==='business_start_task'?await api.task(args.prompt as string):await api.work(true);input.assertOpen();
-    return receipt('accepted',started?'Your work has started':'Your agent’s work',started?'The existing task is underway. Keep chatting; open Work in your Twin to see its actual progress.':'The latest native tasks and campaign results are shown.',{details:JSON.stringify(result).slice(0,16000),...(started&&record(result)&&'task' in result&&record(result.task)&&typeof result.task.id==='string'?{workTaskId:result.task.id}:{})});
+    if(started){
+     const result=await api.task(args.prompt as string);input.assertOpen();
+     if(!record(result.task)||typeof result.task.id!=='string'||!result.task.id.trim())throw Error('TWIN_TASK_UNCONFIRMED');
+     const update=workUpdate(result.task);
+     return receipt('accepted',update.title,update.workTask.summary||'The task is underway. Keep chatting while your Twin works.',update);
+    }
+    const result=await api.work(true);input.assertOpen();
+    const workTasks=result.tasks.map(projectTwinWorkTask);
+    return receipt('accepted','Your agent’s work',workTasks.length?'Latest task updates.':'There are no tasks in the latest work view.',{workTasks});
    }
    if(tool==='business_receiz_call'){
     exact(args,['name','arguments']);if(typeof args.name!=='string'||!record(args.arguments)||!input.receizTools)throw Error('RECEIZ_TOOL_UNAVAILABLE');const tools=await input.receizTools();input.assertOpen();
@@ -88,16 +112,19 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
    input.assertOpen();const known=retained.get(requestId);if(!known||!input.twinWorkspace||options.signal.aborted)return;let receipts=await known.result;
    if(!receipts.some(row=>row.workTaskId&&!row.workTerminal))return;const api=await input.twinWorkspace();input.assertOpen();if(options.signal.aborted)return;
    await new Promise<void>(resolve=>{let stop=()=>{},ended=false;const done=()=>{if(ended)return;ended=true;stop();options.signal.removeEventListener('abort',done);resolve();};
-    const publish=(tasks:Record<string,unknown>[]|null,attribution?:Record<string,unknown>)=>{
+    const publish=(tasks:Record<string,unknown>[]|null)=>{
      if(ended||options.signal.aborted)return;try{input.assertOpen();}catch{done();return;}
      const byId=new Map(tasks?.map(task=>[task.id,task])??[]);
-     receipts=receipts.map(row=>{
+     const nextReceipts=receipts.map(row=>{
       if(!row.workTaskId||row.workTerminal)return row;const task=byId.get(row.workTaskId);
-      const next:BusinessChatReceipt=task?{...row,title:task.status==='completed'?'Your work is complete':task.status==='blocked'?'Your work needs a next step':task.status==='failed'?'Your work needs attention':'Your agent is working',summary:typeof task.summary==='string'?task.summary:row.summary,details:JSON.stringify({task,attribution}).slice(0,16000),workTerminal:!['planning','running'].includes(String(task.status))}:{...row,title:'Work progress is unavailable',summary:'This task is not in the current work view. Your saved contacts and campaigns remain available. The task has not been repeated.',workTerminal:true};
+      if(!task&&row.workUnavailable)return row;
+      const update=task?workUpdate(task):null;
+      const next:BusinessChatReceipt=update?{...row,...update,summary:update.workTask.summary||row.summary}:{...row,workUnavailable:true};
       actionResults.set(row.id,Promise.resolve(next));return next;
-     });known.result=Promise.resolve(receipts);options.onUpdate(receipts);if(!receipts.some(row=>row.workTaskId&&!row.workTerminal))done();
+     });if(nextReceipts.some((row,index)=>row!==receipts[index])){receipts=nextReceipts;known.result=Promise.resolve(receipts);options.onUpdate(receipts);}
+     if(!receipts.some(row=>row.workTaskId&&!row.workTerminal))done();
     };
-    options.signal.addEventListener('abort',done,{once:true});stop=api.watchWork(value=>publish(value.tasks,value.attribution),()=>publish(null));if(ended)stop();
+    options.signal.addEventListener('abort',done,{once:true});stop=api.watchWork(value=>publish(value.tasks),()=>publish(null),{watchForTask:true});if(ended)stop();
    });
   },
   async monitorDomain(requestId:string,options:{signal:AbortSignal;onUpdate(receipts:BusinessChatReceipt[]):void}){
@@ -111,7 +138,13 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
   },
   async resume(requestId:string,options?:BusinessChatProgress){input.assertOpen();const known=retained.get(requestId);if(!known)throw Error('BUSINESS_CHAT_REQUEST_UNKNOWN');const waiting=known.result,previous=await waiting;input.assertOpen();if(known.result!==waiting)return known.result;if(!previous.some(row=>row.status==='connect'))return previous;for(const row of previous)if(row.status==='connect')actionResults.delete(row.id);known.result=known.run(options);return known.result;},
   selectFiles(selected:readonly File[]){input.assertOpen();if(selected.length>20||selected.some(file=>!(file instanceof File)||file.size>64*1024*1024))throw Error('BUSINESS_CHAT_FILE_INVALID');files=[...selected];},
-  async execute(requestId:string,actions:readonly{tool:string;args:Record<string,unknown>}[],options?:BusinessChatProgress){input.assertOpen();if(!/^[A-Za-z0-9:_-]{8,100}$/.test(requestId)||actions.length>4)throw Error('BUSINESS_CHAT_REQUEST_INVALID');const fingerprint=JSON.stringify(actions),known=retained.get(requestId);if(known){if(known.fingerprint!==fingerprint)throw Error('BUSINESS_CHAT_REQUEST_CHANGED');return known.result;}const selected=[...files],held={original,sealedSelection:[...sealedSelection],sealRevision:actions.some(action=>action.tool==='business_seal_object')?++originalRevision:undefined};if(held.sealRevision!==undefined){original=undefined;sealedSelection=[];}
+  async execute(requestId:string,actions:readonly{tool:string;args:Record<string,unknown>}[],options?:BusinessChatProgress){input.assertOpen();if(!/^[A-Za-z0-9:_-]{8,100}$/.test(requestId)||actions.length>4)throw Error('BUSINESS_CHAT_REQUEST_INVALID');const fingerprint=JSON.stringify(actions),known=retained.get(requestId);if(known){if(known.fingerprint!==fingerprint)throw Error('BUSINESS_CHAT_REQUEST_CHANGED');return known.result;}
+   const publishes=actions.some(action=>action.tool==='business_publish_object');
+   const seals=actions.some(action=>action.tool==='business_seal_object');
+   const usesFiles=publishes||seals||actions.some(action=>action.tool==='business_set_profile_image');
+   const selected=usesFiles?[...files]:[];
+   const held={original:publishes?original:undefined,sealedSelection:publishes?[...sealedSelection]:[],sealRevision:seals?++originalRevision:undefined};
+   if(seals){original=undefined;sealedSelection=[];}
    const run=async(progress?:BusinessChatProgress)=>{const receipts:BusinessChatReceipt[]=[];for(const [index,action]of actions.entries()){const id=requestId+':'+index;let result=actionResults.get(id);if(!result){progress?.onProgress?.(action.tool);result=perform(id,action,selected,held);actionResults.set(id,result);}const receipt=await result;receipts.push(receipt);if(receipt.status!=='accepted')break;}return receipts;};const result=run(options);retained.set(requestId,{fingerprint,result,run});return result;
   },
  });

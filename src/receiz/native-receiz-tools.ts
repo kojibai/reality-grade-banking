@@ -19,7 +19,9 @@ export function createNativeReceizTools({request,assertOpen}:{request:(path:stri
  async function run(id:string,held:NonNullable<ReturnType<typeof attempts.get>>){try{return outcome(held.name,await rpc(id,'tools/call',{name:held.name,arguments:held.args}));}catch{assertOpen();return{status:'unknown' as const,tool:held.name};}}
  return{catalog:tools,
   async execute(id:string,name:string,args:Record<string,unknown>):Promise<ReceizToolResult>{assertOpen();if(!/^[A-Za-z0-9:_-]{8,160}$/.test(id)||!record(args)||JSON.stringify(args).length>24000)throw Error('RECEIZ_TOOL_ARGUMENT_INVALID');const fingerprint=JSON.stringify({name,args}),prior=attempts.get(id);if(prior){if(prior.fingerprint!==fingerprint)throw Error('RECEIZ_TOOL_REQUEST_CHANGED');return prior.result;}
-   const descriptor=(await tools()).find(tool=>tool.name===name);if(!descriptor)throw Error('RECEIZ_TOOL_UNAVAILABLE');assertOpen();const held={name,args:structuredClone(args),fingerprint,approved:false,result:Promise.resolve<ReceizToolResult>({status:'review',tool:name})};attempts.set(id,held);
+   const descriptor=(await tools()).find(tool=>tool.name===name);if(!descriptor)throw Error('RECEIZ_TOOL_UNAVAILABLE');assertOpen();
+   const inFlight=attempts.get(id);if(inFlight){if(inFlight.fingerprint!==fingerprint)throw Error('RECEIZ_TOOL_REQUEST_CHANGED');return inFlight.result;}
+   const held={name,args:structuredClone(args),fingerprint,approved:false,result:Promise.resolve<ReceizToolResult>({status:'review',tool:name})};attempts.set(id,held);
    // Read-only tools execute on the requested turn. Chosen mutations use a
    // direct human action over these privately held exact arguments.
    if(descriptor.annotations?.readOnlyHint===true&&descriptor.annotations.destructiveHint!==true){held.approved=true;held.result=run(id,held);}return held.result;

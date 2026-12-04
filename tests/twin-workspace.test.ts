@@ -31,6 +31,17 @@ it('shares one active work read and timer across chat and the recap, and reuses 
  }finally{vi.useRealTimers();}
 });
 
+it('recovers a temporarily unavailable work snapshot without submitting another task',async()=>{
+ vi.useFakeTimers();try{
+  const response={ok:true,tasks:[{id:'outreach',status:'completed',summary:'Sent through the email channel.'}],campaigns:[]};
+  const request=vi.fn().mockRejectedValueOnce(Error('WORK_READ_INTERRUPTED')).mockResolvedValueOnce(response);
+  const api=createTwinWorkspace({accountUid:uid,request,assertOpen(){}}),next=vi.fn(),onError=vi.fn(),stop=api.watchWork(next,onError,{watchForTask:true});
+  await vi.advanceTimersByTimeAsync(0);expect(onError).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(4000);expect(next).toHaveBeenCalledWith({tasks:response.tasks,campaigns:[]});
+  expect(request.mock.calls.map(([input])=>input.action)).toEqual(['work','work']);stop();
+ }finally{vi.useRealTimers();}
+});
+
 it('resolves the saved native Twin portrait against Receiz, including accepted portrait writes',async()=>{
  const relative='/api/storage/object?bucket=receiz-world-media&path=world%2Fowner%2Fportrait.png';
  const request=vi.fn(async(input:{action:string})=>input.action==='portrait'?{ok:true,avatar:{...view.avatar,avatarImageUrl:relative}}:{...view,avatar:{...view.avatar,avatarImageUrl:relative}});

@@ -1,0 +1,79 @@
+.bank-twin-work-card {
+  --work-ink: #193250;
+  --work-muted: #536b84;
+  --work-accent: #345ac4;
+  --work-complete: #087460;
+  min-width: 0;
+  border: 1px solid #d8e3f1;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #f0f5ff, #fff 62%);
+  color: var(--work-ink);
+  overflow-wrap: anywhere;
+}
+.bank-twin-work-card[data-working=true] { border-color: #b8cbf3; }
+.bank-twin-work-card > summary {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.bank-twin-work-card summary::-webkit-details-marker { display: none; }
+.bank-twin-work-card > summary:focus-visible { outline: 2px solid var(--work-accent); outline-offset: -3px; border-radius: 16px; }
+.bank-twin-work-title strong, .bank-twin-work-title small { display: block; }
+.bank-twin-work-title strong { font-size: 14px; line-height: 1.35; }
+.bank-twin-work-card small { color: var(--work-muted); font-size: 11px; line-height: 1.4; }
+.bank-twin-work-chevron { color: var(--work-muted); transition: transform .18s ease; }
+.bank-twin-work-card[open] > summary .bank-twin-work-chevron { transform: rotate(180deg); }
+.bank-twin-work-signal {
+  position: relative;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e1eaff;
+  color: var(--work-accent);
+}
+.bank-twin-work-card[data-task-status=completed] .bank-twin-work-signal { color: var(--work-complete); background: #e2f4ed; }
+.bank-twin-work-card[data-working=true] .bank-twin-work-signal::after {
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  border: 1px solid #a8bff6;
+  border-top-color: var(--work-accent);
+  content: '';
+  animation: bank-twin-work-orbit 2.8s linear infinite;
+}
+@keyframes bank-twin-work-orbit { to { transform: rotate(1turn); } }
+.bank-twin-work-body { display: grid; gap: 12px; padding: 0 12px 14px; font-size: 12px; line-height: 1.5; }
+.bank-twin-work-card .bank-twin-work-body p { margin: 0; white-space: pre-wrap; }
+.bank-twin-work-channel { display: flex; align-items: center; gap: 6px; color: var(--work-muted); }
+.bank-twin-work-meter { display: flex; gap: 4px; margin-bottom: 10px; }
+.bank-twin-work-meter > span { flex: 1; height: 3px; border-radius: 99px; background: #dce5f2; }
+.bank-twin-work-meter > [data-status=completed] { background: #42a990; }
+.bank-twin-work-meter > [data-status=running] { background: #5279e6; }
+.bank-twin-work-card[data-working=true] .bank-twin-work-meter > [data-status=running] { animation: bank-twin-work-pulse 2.1s ease-in-out infinite alternate; }
+@keyframes bank-twin-work-pulse { from { opacity: .5; } to { opacity: 1; } }
+.bank-twin-work-stages, .bank-twin-work-results ul, .bank-twin-work-log ul { list-style: none; margin: 0; padding: 0; }
+.bank-twin-work-stages li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 7px 0; }
+.bank-twin-work-stages li + li { border-top: 1px solid #e8eef6; }
+.bank-twin-work-step { height: 20px; display: grid; place-items: center; color: var(--work-muted); }
+.bank-twin-work-stages [data-status=completed] .bank-twin-work-step { color: var(--work-complete); }
+.bank-twin-work-stages [data-status=running] .bank-twin-work-step { color: var(--work-accent); }
+.bank-twin-work-stages li p { color: var(--work-muted); }
+.bank-twin-work-results { background: #edf5fc; padding: 10px 12px; border-radius: 10px; }
+.bank-twin-work-results li, .bank-twin-work-log li { margin-top: 6px; }
+.bank-twin-work-results dl { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 0; }
+.bank-twin-work-results dl div { display: flex; align-items: baseline; gap: 6px; }
+.bank-twin-work-results dd { margin: 0; font-weight: 700; }
+.bank-twin-work-next strong { display: block; }
+.bank-twin-work-log { border-top: 1px solid #e8eef6; padding-top: 8px; }
+.bank-twin-work-log summary { display: flex; justify-content: space-between; cursor: pointer; color: var(--work-muted); }
+.twin-workspace-scroll .bank-twin-work-card { margin: 12px 0; padding: 0; border-top: 1px solid #d8e3f1; }
+.twin-workspace-scroll .bank-twin-work-card[open] > summary { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .bank-twin-work-card *, .bank-twin-work-card *::after { animation: none !important; transition: none !important; }
+}

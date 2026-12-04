@@ -6,6 +6,8 @@ import {TwinWorkspaceOpening} from './TwinWorkspaceOpening';
 import {readHeldTwinMind,type HeldMindConversation,type HeldMindLedger} from '../../receiz/twin-mind-display';
 import {businessCapabilities} from '../../receiz/business-setup';
 import {CopyFeedbackIcon,useCopyFeedback} from '../../components/CopyFeedback';
+import {TwinWorkCard} from './TwinWorkCard';
+import {projectTwinWorkTask} from '../../receiz/twin-work-display';
 import './twin-workspace.css';
 let mindCode:Promise<typeof import('./twin-mind/TwinMindView')>|undefined;
 const prepareMindCode=()=>mindCode??=import('./twin-mind/TwinMindView').catch(cause=>{mindCode=undefined;throw cause;});
@@ -34,7 +36,7 @@ export function TwinWorkspacePanel({identity,accountUid,heldConversations,heldLe
    if(!current)return;connected=true;setApi(client);
    if(tab==='work'){
     const known=client.knownWork();if(known)setWork(known);
-    stopWork=client.watchWork(value=>{if(current)setWork(value);},()=>{if(current)setError('Your latest work could not be read. Your saved work is unchanged.');});
+    stopWork=client.watchWork(value=>{if(current){setWork(value);setError('');}},()=>{if(current)setError('Your latest work could not be read. Your saved work is still available.');});
    }else return client.settings().then(value=>{if(current){setSettings(value);setSettingsError('');}});
   }).catch(()=>{if(current){const message='Your Twin could not be opened. Your existing settings are unchanged.';if(connected&&tab!=='work')setSettingsError(message);else setError(message);}});
   return()=>{current=false;stopWork?.();};
@@ -79,5 +81,5 @@ function TwinSettingsForm({value,busy,onSave,onPortrait}:{value:TwinSettings;bus
 }
 function TwinWorkView({value}:{value:TwinWork}){
  const metrics=rows(value.attribution?.metrics);
- return <>{!!metrics.length&&<dl className="twin-work-totals">{metrics.map(metric=><div key={text(metric.id)}><dt>{text(metric.label)}</dt><dd>{text(metric.value)}</dd></div>)}</dl>}{!!value.attribution?.sourceLine&&<p className="twin-muted">{text(value.attribution.sourceLine)}</p>}{!value.tasks.length&&!value.campaigns.length&&<p className="twin-muted">Ask your agent to find leads, prepare a campaign or organize your next steps. Its work appears here.</p>}{value.tasks.map(task=><details key={text(task.id)} open={['planning','running'].includes(text(task.status))}><summary><span>{text(task.title)}<small>{title(text(task.status))}</small></span><ChevronDown size={14}/></summary><p>{text(task.summary)}</p>{!!task.contactImport&&<p className="twin-muted">{number(record(task.contactImport).createdCount)} new contacts · {number(record(task.contactImport).updatedCount)} updated</p>}{text(task.nextAction)&&<p className="twin-muted">Next: {text(task.nextAction)}</p>}<ol className="twin-stages">{rows(task.stages).map((stage,i)=><li key={text(stage.id)||i} data-status={text(stage.status)}><span>{text(stage.label)}</span><small>{title(text(stage.status))}</small></li>)}</ol>{rows(task.logs).slice(-8).map((log,i)=><p className="twin-muted" key={text(log.id)||i}>{text(log.message)}</p>)}</details>)}{value.campaigns.map(campaign=><details key={text(campaign.id)}><summary>{text(campaign.title)}<small>{title(text(campaign.status))}</small></summary><p>{text(campaign.objective)}</p><p className="twin-muted">{number(record(campaign.metrics).contactCount)} contacts · {number(record(campaign.metrics).bookedCount)} appointments booked</p><p className="twin-muted">{text(campaign.latestRunSummary)}</p>{text(campaign.nextAction)&&<p>Next: {text(campaign.nextAction)}</p>}</details>)}</>;
+ return <>{!!metrics.length&&<dl className="twin-work-totals">{metrics.map(metric=><div key={text(metric.id)}><dt>{text(metric.label)}</dt><dd>{text(metric.value)}</dd></div>)}</dl>}{!!value.attribution?.sourceLine&&<p className="twin-muted">{text(value.attribution.sourceLine)}</p>}{!value.tasks.length&&!value.campaigns.length&&<p className="twin-muted">Ask your agent to find leads, prepare a campaign or organize your next steps. Its work appears here.</p>}{value.tasks.map(task=><TwinWorkCard key={text(task.id)} task={projectTwinWorkTask(task)}/>)}{value.campaigns.map(campaign=><details key={text(campaign.id)}><summary>{text(campaign.title)}<small>{title(text(campaign.status))}</small></summary><p>{text(campaign.objective)}</p><p className="twin-muted">{number(record(campaign.metrics).contactCount)} contacts · {number(record(campaign.metrics).bookedCount)} appointments booked</p><p className="twin-muted">{text(campaign.latestRunSummary)}</p>{text(campaign.nextAction)&&<p>Next: {text(campaign.nextAction)}</p>}</details>)}</>;
 }

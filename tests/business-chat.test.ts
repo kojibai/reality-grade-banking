@@ -38,7 +38,16 @@ it('exposes an exact native tool review and only the human callback executes it 
 it('hands a lead research task to the existing World runtime once and keeps start distinct from completion',async()=>{
  const task=vi.fn(async()=>({ok:true,task:{id:'actual-task',status:'planning',summary:'Preparing the research'}}));
  const chat=createBusinessChat({accountUid:'owner',assertOpen(){},twinWorkspace:async()=>({task,work:vi.fn()}) as never,profile:async()=>({}) as never,setup:async()=>({}) as never,dns:async()=>({}) as never});
- const action={tool:'business_start_task',args:{prompt:'Find suitable launch contacts and prepare a campaign'}};const first=await chat.execute('lead-research-request',[action]);await chat.execute('lead-research-request',[action]);expect(task).toHaveBeenCalledExactlyOnceWith(action.args.prompt);expect(first[0].title).toBe('Your work has started');expect(first[0].summary).toContain('underway');expect(first[0].details).toContain('actual-task');
+ const action={tool:'business_start_task',args:{prompt:'Find suitable launch contacts and prepare a campaign'}};const first=await chat.execute('lead-research-request',[action]);await chat.execute('lead-research-request',[action]);expect(task).toHaveBeenCalledExactlyOnceWith(action.args.prompt);expect(first[0]).toMatchObject({title:'Your work has started',summary:'Preparing the research',workTaskId:'actual-task',workTerminal:false,workTask:{status:'planning'}});expect(first[0].details).toBeUndefined();
+});
+
+it('validates a proposed document and returns it for review without creating a file',async()=>{
+ const profiles=vi.fn();const chat=createBusinessChat({accountUid:'owner',assertOpen(){},profile:profiles,setup:async()=>({}) as never,dns:async()=>({}) as never});
+ const draft={kind:'document',title:'Launch brief',summary:'A plan for launch.',sections:[{heading:'Timing',body:'Agree a date.'}],tables:[]};
+ const [receipt]=await chat.execute('document-review-01',[{tool:'business_prepare_document',args:{format:'pdf',draft}}]);
+ expect(receipt).toMatchObject({status:'review',documentDraft:{format:'pdf',draft}});expect(profiles).not.toHaveBeenCalled();
+ const [invalid]=await chat.execute('document-review-02',[{tool:'business_prepare_document',args:{format:'pdf',draft:{...draft,signature:'fake'}}}]);
+ expect(invalid.status).toBe('refused');expect(profiles).not.toHaveBeenCalled();
 });
 
 it('updates every task started by the same request and stops only after all of them finish',async()=>{
