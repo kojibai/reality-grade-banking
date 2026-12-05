@@ -5,10 +5,10 @@ import type {createBusinessProfileTools} from './business-profile-tools';
 import {BusinessDnsConnectionRequired,changedBusinessDomain,type createBusinessDnsTools,type BusinessDnsView} from './business-dns-tools';
 import type {ProfilePatch} from './profile-edit';
 import type {AssetComposerDraft} from './asset-composer';
-import {projectTwinWorkCampaign,projectTwinWorkTask,type TwinWorkTaskDisplay} from './twin-work-display';
+import {isTwinWorkAction,projectTwinWorkCampaign,projectTwinWorkTask,type TwinWorkTaskDisplay,type TwinWorkReview} from './twin-work-display';
 import type {BusinessDocumentDraft,BusinessDocumentFormat} from './business-document';
 export type TwinDocumentDraft={format:BusinessDocumentFormat;draft:BusinessDocumentDraft};
-export type BusinessChatReceipt={id:string;tool:string;workTaskId?:string;workTask?:TwinWorkTaskDisplay;workTasks?:TwinWorkTaskDisplay[];workTerminal?:boolean;workUnavailable?:boolean;documentDraft?:TwinDocumentDraft;status:'accepted'|'refused'|'unknown'|'needs-file'|'manual'|'waiting'|'connect'|'review';title:string;summary:string;details?:string;reviewTool?:{name:string;argumentsJson:string};inspectTool?:boolean;domain?:BusinessDnsView;domainChecking?:boolean;connect?:{label:string;href:string}};
+export type BusinessChatReceipt={id:string;tool:string;workTaskId?:string;workTask?:TwinWorkTaskDisplay;workTasks?:TwinWorkTaskDisplay[];workTerminal?:boolean;workReview?:TwinWorkReview;workUnavailable?:boolean;documentDraft?:TwinDocumentDraft;status:'accepted'|'refused'|'unknown'|'needs-file'|'manual'|'waiting'|'connect'|'review';title:string;summary:string;details?:string;reviewTool?:{name:string;argumentsJson:string};inspectTool?:boolean;domain?:BusinessDnsView;domainChecking?:boolean;connect?:{label:string;href:string}};
 export type BusinessChatProgress={onProgress?:(tool:string)=>void};
 
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -44,6 +44,19 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
     const draft=readBusinessDocumentDraft(args.draft);
     if(!draft.title.trim()||(!draft.summary.trim()&&!draft.sections.some(section=>section.body.trim())&&!draft.tables.some(table=>table.rows.length)))throw Error('BUSINESS_DOCUMENT_INVALID');
     return receipt('review',draft.title,draft.summary||'Review this draft and its file before creating the sealed Original.',{documentDraft:{format:format as BusinessDocumentFormat,draft}});
+   }
+   if(tool==='business_manage_work'){
+    exact(args,['taskId','action']);
+    if(!input.twinWorkspace||typeof args.taskId!=='string'||!isTwinWorkAction(args.action))throw Error('TWIN_WORK_ACTION_INVALID');
+    const api=await input.twinWorkspace();input.assertOpen();started=args.action!=='review';
+    const result=await api.manageWork(args.taskId,args.action,id);input.assertOpen();
+    if(result.archived)return receipt('accepted','Work archived','Removed from active Work. The saved contacts and campaign history are kept.');
+    const task=result.task;
+    return receipt('accepted',args.action==='review'?'Saved work reviewed':'Work continuing',task.summary,{
+     workTaskId:task.id,workTask:task,workTerminal:args.action==='review'||!['running','planning'].includes(task.status),
+     workReview:result.review,
+     ...(result.review?{details:JSON.stringify({taskId:task.id,actions:task.actions,review:result.review})}:{}),
+    });
    }
    if(tool==='business_start_task'||tool==='business_inspect_work'){
     exact(args,tool==='business_start_task'?['prompt']:[]);if(!input.twinWorkspace)throw Error('TWIN_WORK_UNAVAILABLE');
@@ -120,6 +133,8 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
      const nextReceipts=receipts.map(row=>{
       if(!row.workTaskId||row.workTerminal)return row;const task=byId.get(row.workTaskId);
       if(!task&&row.workUnavailable)return row;
+      if(row.tool==='business_manage_work'&&typeof task?.updatedAt==='string'&&row.workTask?.updatedAt
+          &&Date.parse(task.updatedAt)<Date.parse(row.workTask.updatedAt))return row;
       const update=task?workUpdate(task):null;
       const next:BusinessChatReceipt=update?{...row,...update,summary:update.workTask.summary||row.summary}:{...row,workUnavailable:true};
       actionResults.set(row.id,Promise.resolve(next));return next;

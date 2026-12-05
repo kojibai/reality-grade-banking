@@ -5,16 +5,35 @@ const count = (value: unknown) => typeof value === 'number' && Number.isSafeInte
 
 export const isActiveTwinWork = (status: unknown) => status === 'planning' || status === 'running';
 
+export const twinWorkActions = ['review','continue','restart','send','archive'] as const;
+export type TwinWorkAction = typeof twinWorkActions[number];
+export function isTwinWorkAction(value:unknown):value is TwinWorkAction {
+  return twinWorkActions.some(action=>action===value);
+}
+export type TwinWorkReview = ReturnType<typeof projectTwinWorkReview>;
+export function projectTwinWorkReview(review:Record<string,unknown>) {
+  return {
+    contacts: workRows(review.contacts).slice(0,96).map(row=>({
+      name:workText(row.fullName,200), company:workText(row.company,200), role:workText(row.role,200),
+      email:workText(row.email,255), phone:workText(row.phone,100), reason:workText(row.reason ?? row.signal,500), status:workText(row.status,40),
+    })),
+    activity: workRows(review.activity).slice(0,8).map(row=>({summary:workText(row.summary,400),detail:workText(row.detail,800)})),
+    nextAction:workText(review.nextAction), contactCount:count(review.contactCount), deliveredCount:count(review.deliveredCount),
+  };
+}
+
 /** Bounded display of the existing owner task. Actual dispatch and records stay in Receiz. */
 export function projectTwinWorkTask(task: Record<string, unknown>) {
   const imports = isWorkRecord(task.contactImport) ? task.contactImport : {};
   const created = count(imports.createdCount), updated = count(imports.updatedCount);
   return {
+    updatedAt: workText(task.updatedAt, 40),
     id: workText(task.id, 200), title: workText(task.title, 240), summary: workText(task.summary),
     status: workText(task.status, 24), channel: workText(task.channel, 24), nextAction: workText(task.nextAction),
     stages: workRows(task.stages).slice(0, 16).map(stage => ({id: workText(stage.id, 160), label: workText(stage.label, 240), status: workText(stage.status, 24), detail: workText(stage.detail)})),
     updates: workRows(task.logs).slice(-8).map(log => ({id: workText(log.id, 160), message: workText(log.message), tone: workText(log.tone, 24)})),
     results: Array.isArray(task.previewLines) ? task.previewLines.slice(0, 12).map(line => workText(line)).filter(Boolean) : [],
+    actions: Array.isArray(task.workActions) ? [...new Set(task.workActions.filter(isTwinWorkAction))] : [],
     contacts: created === undefined && updated === undefined ? undefined : {created, updated},
   };
 }
@@ -36,12 +55,14 @@ export function projectTwinWorkCampaign(campaign: Record<string, unknown>): Twin
   const latestRun = runs[0];
   const active = (status === 'researching' || status === 'running') && latestRun?.status === 'running';
   return {
+    updatedAt: workText(campaign.updatedAt, 40),
     id: 'campaign:' + id, title: workText(campaign.title, 240), summary: workText(campaign.latestRunSummary),
     status: active ? 'running' : status === 'running' ? 'saved' : status,
     channel: workText(campaign.channel, 24), nextAction: workText(campaign.nextAction),
     stages: active ? [{id: workText(latestRun.id, 160), label: latestRun.kind === 'research' ? 'Researching contacts' : 'Campaign work', status: 'running', detail: ''}] : [],
     updates: runs.map(run => ({id: workText(run.id, 160), message: workText(run.summary), tone: run.status === 'failed' ? 'error' : run.status === 'blocked' ? 'warning' : 'info'})),
     results: totals.flatMap(([label,value]) => value ? [`${label}: ${value}`] : []),
+    actions: [],
     contacts: undefined,
   };
 }

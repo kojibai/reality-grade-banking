@@ -1,12 +1,13 @@
 import {ArrowUpRight,Check,Copy,FileCheck,Globe,Info} from 'lucide-react';
 import {useState} from 'react';
 import type {BusinessChatReceipt,TwinDocumentDraft} from '../../receiz/business-chat';
+import type {TwinWorkspace} from '../../receiz/twin-workspace';
 import {TwinWorkCard} from './TwinWorkCard';
-export function BusinessReceipts({receipts,onConnect,onReceizAction,onReviewDocument}:{receipts:readonly BusinessChatReceipt[];onConnect?:(href:string)=>void;onReceizAction?:(id:string,action:'approve'|'inspect')=>void;onReviewDocument?:(draft:TwinDocumentDraft)=>void}){
+export function BusinessReceipts({receipts,onConnect,onReceizAction,onReviewDocument,openWorkClient,onWorkContact}:{openWorkClient?:()=>Promise<TwinWorkspace>;onWorkContact?:(email:string,name:string)=>void;receipts:readonly BusinessChatReceipt[];onConnect?:(href:string)=>void;onReceizAction?:(id:string,action:'approve'|'inspect')=>void;onReviewDocument?:(draft:TwinDocumentDraft)=>void}){
  const[copied,setCopied]=useState('');
  async function copy(value:string){try{await navigator.clipboard.writeText(value);setCopied(value);}catch{setCopied('');}}
  return <div className="bank-business-receipts" aria-label="Twin action results">{receipts.map(receipt=>{
-  if(receipt.workTask)return <TwinWorkCard key={receipt.id} task={receipt.workTask} summary={receipt.summary} unavailable={receipt.workUnavailable} initiallyOpen/>;
+  if(receipt.workTask)return <TwinWorkCard key={receipt.id} task={receipt.workTask} summary={receipt.summary} unavailable={receipt.workUnavailable} openWorkClient={openWorkClient} onContact={onWorkContact} review={receipt.workReview} initiallyOpen/>;
   const domain=receipt.domain,automatic=domain?.providerResult?.status==='applied',live=receipt.status==='accepted'&&domain?.status==='live'&&domain.liveUrl==='https://'+domain.hostname;
   const records=domain?<>{[...domain.connectionOptions,...domain.verificationRecords].map((row,index)=><div className="bank-business-dns-record" key={index}><small>{row.purpose} · {row.type}</small><span>{row.name}</span><button type="button" onClick={()=>void copy(row.value)} aria-label={'Copy '+row.type+' value'}><code>{row.value}</code>{copied===row.value?<Check size={14}/>:<Copy size={14}/>}</button></div>)}</>:null;
   return <section key={receipt.id} className="bank-business-receipt" data-outcome={receipt.status}>
@@ -19,7 +20,7 @@ export function BusinessReceipts({receipts,onConnect,onReceizAction,onReviewDocu
    {receipt.connect&&onConnect&&<button className="primary-button" type="button" onClick={()=>onConnect(receipt.connect!.href)}>{receipt.connect.label}</button>}
    {receipt.reviewTool&&onReceizAction&&<><p>{receipt.reviewTool.name.replace(/^receiz_/,'').replaceAll('_',' ')}</p><details><summary>Action details</summary><pre>{receipt.reviewTool.argumentsJson}</pre></details><button type="button" className="primary-button" onClick={()=>onReceizAction(receipt.id,'approve')}>Run this action</button></>}
    {receipt.inspectTool&&onReceizAction&&<button type="button" className="secondary-button" onClick={()=>onReceizAction(receipt.id,'inspect')}>Check result</button>}
-   {receipt.workTasks?.map(task=><TwinWorkCard key={task.id} task={task}/>)}
+   {receipt.workTasks?.map(task=><TwinWorkCard key={task.id} task={task} openWorkClient={openWorkClient} onContact={onWorkContact}/>)}
    {receipt.documentDraft&&onReviewDocument&&<button type="button" className="secondary-button" onClick={()=>onReviewDocument(receipt.documentDraft!)}>Review {receipt.documentDraft.format.toUpperCase()} draft<ArrowUpRight size={14}/></button>}
    {receipt.details&&<details><summary>View native result</summary><pre>{receipt.details}</pre></details>}
   </section>;

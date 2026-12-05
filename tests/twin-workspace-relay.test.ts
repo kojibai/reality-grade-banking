@@ -36,3 +36,17 @@ it('reports an unavailable read when the task board fails and no campaign is ret
  host(path=>path.endsWith('/tasks')?Response.json({ok:false},{status:503}):Response.json({ok:true,campaigns:[]}));
  expect((await relayTwinWorkspace(request({action:'work',view:'summary'}))).status).toBe(503);
 });
+
+it('passes saved work management to the exact authenticated task and refuses a substituted owner',async()=>{
+ const taskId='22222222-2222-4222-8222-222222222222';
+ const fetcher=host((path,init)=>{
+  expect(path).toBe('/api/world/concierge/tasks');
+  expect(init.method).toBe('POST');
+  expect(JSON.parse(String(init.body))).toEqual({action:'archive',taskId,savedWork:true,clientOperationId:operation.id});
+  return Response.json({ok:true,task:{id:taskId},archived:true});
+ });
+ const input={action:'manage-work',workAction:'archive',taskId,operation};
+ expect(await (await relayTwinWorkspace(request(input))).json()).toMatchObject({ok:true,archived:true});
+ expect((await relayTwinWorkspace(request({...input,ownerUserId:'someone-else'}))).status).toBe(400);
+ expect(fetcher).toHaveBeenCalledTimes(2);
+});

@@ -1,11 +1,11 @@
 import {profileAvatarUrl} from './profile-avatar';
 import {profileUsername} from './public-profile';
-import {isActiveTwinWork} from './twin-work-display';
+import {isActiveTwinWork,isTwinWorkAction,projectTwinWorkReview,projectTwinWorkTask,type TwinWorkAction} from './twin-work-display';
 export type TwinAgent={version:number;agentId:string;ownerUserId:string;displayName:string;systemPersona:string;memoryScope:string;capabilities:string[];policy:Record<string,unknown>;updatedAt:string};
 export type TwinPortrait={ownerUserId?:string;avatarId:string;avatarImageUrl:string;visualStyle?:string;sourceImageUrl?:string|null};
 export type TwinSettings={profile:{userId:string;username:string;displayName?:string};agent:TwinAgent|null;avatar:TwinPortrait|null};
 export const twinEmbedCode=(settings:TwinSettings)=>`<script src="https://receiz.com/receiz-twin-embed.js" data-username="${settings.profile.username}" async></script>`;
-export type TwinWorkspaceRequest={action:'inspect'|'save'|'portrait'|'work'|'task';patch?:Record<string,unknown>;style?:string;prompt?:string;view?:'tasks'|'summary';operation?:{id:string;quoteExpiresAt:string}};
+export type TwinWorkspaceRequest={action:'inspect'|'save'|'portrait'|'work'|'task'|'manage-work';taskId?:string;workAction?:TwinWorkAction;patch?:Record<string,unknown>;style?:string;prompt?:string;view?:'tasks'|'summary';operation?:{id:string;quoteExpiresAt:string}};
 export type TwinWork={tasks:Record<string,unknown>[];campaigns:Record<string,unknown>[];attribution?:Record<string,unknown>};
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 /** Same owner, same native Twin. No reads until requested, no second settings
@@ -87,6 +87,18 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;o
   watchWork(next:(value:TwinWork)=>void,error:(cause:unknown)=>void=()=>{},options?:{watchForTask?:boolean}){
    input.assertOpen();const listener={next,error,watchForTask:options?.watchForTask};listeners.add(listener);if(listeners.size===1&&typeof document!=='undefined')document.addEventListener('visibilitychange',resume);if(options?.watchForTask)idleReads=0;void tick();
    return()=>{listeners.delete(listener);if(!listeners.size){clearTimeout(timer);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',resume);}};
+  },
+  async manageWork(taskId:string,action:TwinWorkAction,operationId:string=crypto.randomUUID()){
+   if(!/^[0-9a-f-]{36}$/i.test(taskId)||!isTwinWorkAction(action))throw Error('TWIN_WORK_ACTION_INVALID');
+   const result=await read({action:'manage-work',taskId,workAction:action,operation:{id:operationId,quoteExpiresAt:new Date(Date.now()+15*60_000).toISOString()}});
+   if(!record(result.task)||result.task.id!==taskId)throw Error('TWIN_WORK_RESULT_UNCONFIRMED');
+   if(action!=='review'){
+    const next=result.task;
+    if(heldWork)heldWork={...heldWork,tasks:result.archived===true?heldWork.tasks.filter(row=>row.id!==taskId):[next,...heldWork.tasks.filter(row=>row.id!==taskId)]};
+    if(!workReading)work=undefined;
+    void refresh();
+   }
+   return {task:projectTwinWorkTask(result.task),archived:result.archived===true,review:record(result.review)?projectTwinWorkReview(result.review):undefined};
   },
   task(prompt:string){if(!prompt.trim()||prompt.length>8000)return Promise.reject(Error('TWIN_TASK_INVALID'));return read({action:'task',prompt,operation:{id:crypto.randomUUID(),quoteExpiresAt:new Date(Date.now()+15*60_000).toISOString()}}).then(result=>{if(!workReading)work=undefined;void refresh();return result;});},
  };

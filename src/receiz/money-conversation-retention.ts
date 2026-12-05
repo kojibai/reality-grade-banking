@@ -5,7 +5,7 @@ import {isOwnerTwinThreadKey} from './twin-conversations';
 
 export type MoneyConversationState={schema:'bank.money-conversation.v1';identityDigest:string;accountUid:string;revision:number;question:MoneyQuestion|null;threads?:Record<string,MoneyQuestion>};
 export type MoneyConversationRetention={checkpoint(question:MoneyQuestion|null,threadKey?:string):Promise<void>;recoverQuestion(threadKey?:string):Promise<MoneyQuestion|null>;retainedThreads?():Promise<Array<{threadKey:string;title:string;preview:string}>>};
-const retainedToolFlags=['businessSetup','organizerTools','worldTools','documentTools','receizTools'] as const satisfies readonly (keyof MoneyQuestion)[];
+const retainedToolFlags=['businessSetup','organizerTools','worldTools','worldWorkActions','documentTools','receizTools'] as const satisfies readonly (keyof MoneyQuestion)[];
 function invalid():never{throw Error('MONEY_CONVERSATION_INVALID');}
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
 const text=(value:unknown,max:number):value is string=>typeof value==='string'&&value.trim().length>0&&value.length<=max;

@@ -17,11 +17,14 @@ export async function relayTwinWorkspace(request:Request):Promise<Response>{
    if([...form.keys()].some(key=>!['input','image'].includes(key))||form.getAll('input').length!==1||form.getAll('image').length!==1)return failure('twin_workspace_input_invalid',400);
    input=JSON.parse(String(form.get('input')));const image=form.get('image');if(!(image instanceof File)||!image.type.startsWith('image/')||!image.size||image.size>3_500_000)return failure('twin_image_invalid',400);file=image;
   }else{if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return failure('twin_workspace_input_invalid',400);input=await readJson(request,64*1024);}
-  if(!record(input)||Object.keys(input).some(key=>!['accountUid','continuation','action','patch','style','prompt','operation','view'].includes(key))||typeof input.accountUid!=='string'||!uuid.test(input.accountUid)||!['inspect','save','portrait','mind','work','task'].includes(String(input.action)))return failure('twin_workspace_input_invalid',400);
-  const action=String(input.action),write=['save','portrait','task'].includes(action),op=input.operation;
+  if(!record(input)||Object.keys(input).some(key=>!['accountUid','continuation','action','patch','style','prompt','operation','view','taskId','workAction'].includes(key))||typeof input.accountUid!=='string'||!uuid.test(input.accountUid)||!['inspect','save','portrait','mind','work','task','manage-work'].includes(String(input.action)))return failure('twin_workspace_input_invalid',400);
+  const action=String(input.action),write=['save','portrait','task','manage-work'].includes(action),op=input.operation;
   if(input.view!==undefined&&(action!=='work'||(input.view!=='tasks'&&input.view!=='summary')))return failure('twin_workspace_input_invalid',400);
   if(write&&(!record(op)||Object.keys(op).some(key=>!['id','quoteExpiresAt'].includes(key))||typeof op.id!=='string'||!/^[A-Za-z0-9:_-]{8,100}$/.test(op.id)||typeof op.quoteExpiresAt!=='string'||!Number.isFinite(Date.parse(op.quoteExpiresAt))))return failure('twin_workspace_operation_required',400);
   if(action==='save'&&!record(input.patch)||action==='portrait'&&(!file||!['photoreal','illustrated','stylized-3d','sigil-born'].includes(String(input.style))||typeof input.prompt!=='string'||input.prompt.length>2400)||action==='task'&&(typeof input.prompt!=='string'||!input.prompt.trim()||input.prompt.length>8000))return failure('twin_workspace_input_invalid',400);
+  if(action==='manage-work'){
+   if(typeof input.taskId!=='string'||!uuid.test(input.taskId)||!['review','continue','restart','send','archive'].includes(String(input.workAction))||input.patch!==undefined||input.style!==undefined||input.prompt!==undefined||file)return failure('twin_workspace_input_invalid',400);
+  }else if(input.taskId!==undefined||input.workAction!==undefined)return failure('twin_workspace_input_invalid',400);
   if(!write&&(input.patch!==undefined||input.prompt!==undefined||input.style!==undefined||input.operation!==undefined||file))return failure('twin_workspace_input_invalid',400);
   const proof=continuationProof(input.continuation),signal=AbortSignal.any([request.signal,AbortSignal.timeout(action==='portrait'?120_000:60_000)]),base={credentials:'omit' as const,redirect:'error' as const,signal};
   const continued=await fetch(origin+'/api/auth/receiz-id/continue',{...base,method:'POST',headers:{'content-type':'application/json'},body:proof});const admitted=await readJson(continued,4*1024*1024);
@@ -44,6 +47,7 @@ export async function relayTwinWorkspace(request:Request):Promise<Response>{
   }
   else if(action==='work'&&input.view==='tasks'){const tasks=await native('/api/world/concierge/tasks?view=retained');result={ok:true,tasks:tasks.tasks};}
   else if(action==='work'){const [tasks,campaigns]=await Promise.all([native('/api/world/concierge/tasks?view=retained'),native('/api/world/campaigns?includeAttribution=1')]);result={ok:true,tasks:tasks.tasks,campaigns:campaigns.campaigns,attribution:campaigns.attribution};}
+  else if(action==='manage-work')result=await native('/api/world/concierge/tasks','POST',JSON.stringify({action:input.workAction,taskId:input.taskId,savedWork:true,clientOperationId:(op as Record<string,unknown>).id}));
   else result=await native('/api/world/concierge/tasks','POST',JSON.stringify({action:'start',message:input.prompt,clientOperationId:(op as Record<string,unknown>).id}));
   return Response.json(result,{headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
  }catch(error){const code=error instanceof Error&&/^[a-zA-Z0-9_:-]{1,160}$/.test(error.message)?error.message:'twin_result_unconfirmed';return failure(code);}
