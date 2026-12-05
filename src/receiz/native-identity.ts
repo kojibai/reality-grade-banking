@@ -702,8 +702,10 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   };
   let organizerPromise:Promise<import('./native-organizer').NativeOrganizer>|undefined;
   let organizerRequest:import('./native-organizer').OrganizerRequest|undefined;
-  async function organizer(){
+  const organizer=()=>openOrganizer();
+  async function openOrganizer(acceptedContactOwner?:string){
     const assertOpen=()=>{if(lifetime.signal.aborted)throw Error('ORGANIZER_IDENTITY_CLOSED');};assertOpen();
+    if(acceptedContactOwner&&(acceptedContactOwner!==accountUid||carriedAccountUid&&carriedAccountUid!==acceptedContactOwner))throw Error('ORGANIZER_IDENTITY_CHANGED');
     if(organizerPromise)return organizerPromise;
     const attempt=(async()=>{
       const [{createNativeOrganizer},{openOrganizerRetention},storage,{permittedOrganizerPath},saved]=await Promise.all([import('./native-organizer'),import('./organizer-retention'),import('./identity-vault'),import('./organizer-paths'),organizerDisplayRead]);assertOpen();
@@ -712,7 +714,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       // First-use wallet placement can precede account continuation. Bind a
       // missing organizer to that same checked connection before capturing its
       // owner. Complete retained/carried records still open without a grant.
-      if(!carriedAccountUid&&!(uid&&readOrganizerDisplay(saved,uid))){
+      if(!acceptedContactOwner&&!carriedAccountUid&&!(uid&&readOrganizerDisplay(saved,uid))){
         connected=await connectClient(BANK_ORGANIZER_SCOPES,BANK_ORGANIZER_CONSENT);assertOpen();
         const owner=clientAccounts.get(connected);if(!owner||owner.applicationId!==BANK_APPLICATION_ID)throw Error('ORGANIZER_IDENTITY_CHANGED');
         uid=owner.accountUid;expires=expiresAtKai;
@@ -840,7 +842,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       if(!uid||uid!==accountUid)throw Error('TWIN_WORKSPACE_IDENTITY_CHANGED');
       const assertOpen=()=>{lifetime.signal.throwIfAborted();if(accountUid!==uid)throw Error('TWIN_WORKSPACE_IDENTITY_CHANGED');};
       assertOpen();
-      return heldTwinWorkspace=createTwinWorkspace({accountUid:uid,assertOpen,onContacts:async(owner,contacts)=>{if(organizerPromise){const held=await organizerPromise;assertOpen();held.mergeSavedContacts(owner,contacts);}},request:async(input,file)=>{
+      return heldTwinWorkspace=createTwinWorkspace({accountUid:uid,assertOpen,onContacts:async(owner,contacts)=>{const held=await openOrganizer(owner);assertOpen();held.mergeSavedContacts(owner,contacts);},request:async(input,file)=>{
         assertOpen();await prepareTransport();assertOpen();
         const continuation=await unsigned.identity.buildReceizIdContinueRequest({schema:'receiz.device.identity.v1',createdAt:keyFile.issuedAt,updatedAt:keyFile.issuedAt,localUid:keyFile.owner.uid,username:keyFile.owner.username??keyFile.keyId,displayName:keyFile.owner.displayName??keyFile.owner.username??'Receiz account',deviceName:null,keyFile:transportKeyFile},{passphrase:transportPhrase});assertOpen();
         const data={...input,accountUid:uid,continuation:typeof continuation==='string'?continuation:JSON.stringify(continuation)};
