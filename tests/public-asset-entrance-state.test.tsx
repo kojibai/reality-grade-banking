@@ -129,7 +129,7 @@ it.each(['receipt','existing public observation','public observation before PBI 
  let state:import('../src/receiz/asset-publication').AssetPublicationState|null=null;
  const publisher=createAssetPublication({ownerReceizId,assertOpen(){},lock:async run=>run(),read:async()=>state,
   write:async next=>{state=next;},seal:async()=>sourceFile,retain:async()=>digest,restore:async()=>sourceFile,
-  readIntent:async()=>intent,publish:()=>delivery,onSourceReceipt:acknowledgeAssetPublication});
+  readIntent:async()=>intent,publish:()=>delivery});
  const button=(text:string)=>[...host.querySelectorAll('button')].find(button=>button.textContent===text);
  try{
   await act(async()=>root.render(<PublicAssetDetail item={item} onTrade={onTrade}/>));
@@ -151,7 +151,7 @@ it.each(['receipt','existing public observation','public observation before PBI 
    expect(waitForAssetPublicationDelivery(ownerReceizId,digest)).toBeUndefined();
    expect(button('Shares are preparing')?.disabled).toBe(true);
    expect(button('Shares are preparing')?.querySelector('.inline-opening.is-compact')).toBeTruthy();
-   expect(JSON.parse(localStorage.getItem('bankeiz-admitted-public-assets-v1')??'[]').find((row:{sourceDigest:string})=>row.sourceDigest===digest)?.sourceReceipt).toEqual(failure);
+   expect(JSON.parse(localStorage.getItem('bankeiz-admitted-public-assets-v1')??'[]').find((row:{sourceDigest:string})=>row.sourceDigest===digest)?.launchPending).toBe(true);
   }
   const observed={...item,admittedOwnerUserId:undefined,hasPbiSignature:false,pbiReceiptHash:undefined,
    ownerIdentity:{userId:accountUid,username,createdAt:'2026-11-30T12:00:00Z'}};
