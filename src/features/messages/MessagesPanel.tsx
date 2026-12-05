@@ -193,7 +193,7 @@ function MessagesSession({identity,active,onClose,onOpen,onPreparePayment,heldLe
   const businessContext=useRef<BusinessChatReceipt[]>([]),connectionCleanup=useRef<(()=>void)|null>(null),providerCompletion=useRef<(()=>Promise<void>)|null>(null),providerOwner=useRef(identity);providerOwner.current=identity;
   function publishBusinessThreadReceipts(key:string,id:string,next:BusinessChatReceipt[]){
     if(!alive.current)return;businessThreadOwners.current.set(id,key);
-    const merged=(held:BusinessChatReceipt[])=>[...held.filter(row=>!next.some(value=>value.id===row.id)),...next].slice(-6);
+    const merged=(held:BusinessChatReceipt[])=>[...held.filter(row=>!next.some(value=>value.id===row.id||value.tool==='business_inspect_work'&&row.tool===value.tool)),...next].slice(-6);
     if(key===twinThreadRef.current){businessContext.current=merged(businessContext.current);setBusinessReceipts(rows=>({...rows,[id]:next}));}
     else{const held=heldTwinThreads.current.get(key);if(held)heldTwinThreads.current.set(key,{...held,businessContext:merged(held.businessContext),businessReceipts:{...held.businessReceipts,[id]:next}});}
   }
@@ -463,11 +463,12 @@ function MessagesSession({identity,active,onClose,onOpen,onPreparePayment,heldLe
     // they arrive, then repaint once if their renderer finishes after them.
     const receiptCodePending=!BusinessReceipts;
     void prepareBusinessReceiptCode().then(()=>{if(receiptCodePending&&alive.current&&providerOwner.current===identity)setBusinessReceipts(rows=>Object.keys(rows).length?{...rows}:rows);},()=>{if(live())setNotice('The result display could not be opened.');});
-    if(api&&reply.businessActions.every(action=>/^business_(?:find_contacts|save_contact|read_calendar|create_appointment|update_appointment|cancel_appointment|booking_link|read_availability|update_availability|receiz_call)$/.test(action.tool))){
+    const inspectionOnly=reply.businessActions.every(action=>action.tool==='business_inspect_work');
+    if(api&&(inspectionOnly||reply.businessActions.every(action=>/^business_(?:find_contacts|save_contact|read_calendar|create_appointment|update_appointment|cancel_appointment|booking_link|read_availability|update_availability|receiz_call)$/.test(action.tool)))){
       const root=question.requestId;businessThreadOwners.current.set(root,origin);setBusinessWorking(businessActivityLabel(reply.businessActions[0].tool));
       let completedActions=false;
       try{const [{createOwnerToolConversation},setup]=await Promise.all([import('../../receiz/owner-tool-conversation'),identity.businessSetup()]);if(!live())return;
-       const task=createOwnerToolConversation({accountUid:api.accountUid,question,assertOpen:()=>{if(!live())throw Error('OWNER_TOOL_CONVERSATION_CLOSED');},
+       const task=createOwnerToolConversation({accountUid:api.accountUid,question,readResultOnly:inspectionOnly,assertOpen:()=>{if(!live())throw Error('OWNER_TOOL_CONVERSATION_CLOSED');},
         ask:next=>{twinActivity(root,'Putting your records together…');return api.twin.ask({...next,onDelta:streamTwinDelta(root)});},execute:async(id,actions)=>{twinActivity(root,businessActivityLabel(actions[0].tool));return setup.execute(id,actions);},
         onReceipts:receipts=>{completedActions=receipts.length>0&&receipts.every(row=>row.status==='accepted');publishBusinessThreadReceipts(origin,root,receipts);},onReply:next=>{if(live())recordTwinReply(root,question,next);}});
        ownerToolTasks.current.set(root,task);

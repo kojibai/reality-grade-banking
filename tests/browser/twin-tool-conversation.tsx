@@ -19,10 +19,14 @@ const money=new Promise<MoneyReceipt>(resolve=>{finishMoney=resolve;}),calendar=
 const fixture={requests:[] as Record<string,unknown>[],moneyExecutions:0,calendarExecutions:0,finishMoney:()=>finishMoney({id:moneyRequestId,tool:'money_list_commitments',status:'accepted',summary:'Internal tool results stay in model context',data:{totalOutstandingUsdCents:'12500',commitments:[{id:'acme',title:'Acme project',counterparty:'Acme',outstandingUsdCents:'12500'}]}}),finishCalendar:()=>finishCalendar([{id:'calendar-read',tool:'business_read_calendar',status:'accepted',title:'Calendar read',summary:'Your accepted calendar result',details:'{"events":[{"title":"Meet Sam"}]}'}]),recover:()=>{}};
 Object.assign(window,{twinToolFixture:fixture});
 const outreachTask={id:'outreach-fixture',title:'Launch outreach',intent:'outreach',channel:'email',status:'running',updatedAt:'start',summary:'Checking delivery for the launch contacts.',stages:[{id:'research',label:'Find launch contacts',status:'completed'},{id:'send',label:'Send launch email',status:'running',detail:'Checking the email provider.'}],logs:[],previewLines:[] as string[]};
-let currentWork=outreachTask,workStarts=0;
+let currentWork=outreachTask,workStarts=0,savedCampaignOnly=false;
 const workspace=createTwinWorkspace({accountUid:uid,assertOpen(){},request:async request=>{
  if(request.action==='task'){workStarts++;return {ok:true,task:currentWork};}
- if(request.action==='work')return {ok:true,tasks:[currentWork],campaigns:[]};
+ if(request.action==='work')return savedCampaignOnly?{ok:true,tasks:[],campaigns:[{
+  id:'campaign-fixture',title:'Saved launch campaign',status:'researching',channel:'email',
+  latestRunSummary:'Checking public sources for relevant launch contacts.',
+  recentRuns:[{id:'campaign-research',kind:'research',status:'running',summary:'Started checking public sources.'}],
+ }]}:{ok:true,tasks:[currentWork],campaigns:[]};
  throw Error('Unexpected workspace request');
 }});
 const business=createBusinessChat({accountUid:uid,assertOpen(){},twinWorkspace:async()=>workspace,profile:async()=>({}) as never,setup:async()=>({}) as never,dns:async()=>({}) as never});
@@ -38,8 +42,11 @@ const request=async(path:string,init?:RequestInit)=>{
  const q=JSON.parse(String(init?.body));fixture.requests.push(q);
  const checking=q.message==='Who owes me?',scheduling=q.message==='Check my calendar too',outreach=q.message==='Contact the launch list',formatted=q.message==='Keep the spacing';
  const calendarDone=q.ownerContext?.records.some((row:{id:string})=>row.id==='native:calendar-read');
- const message=checking?(q.moneyContext?'Acme owes you $125 for the project.':'I’ll check your commitments.'):scheduling?(calendarDone?'You’re meeting Sam tomorrow.':'I’ll check your calendar too.'):outreach?'I’ll start the outreach for your launch list.':formatted?'First paragraph. Second paragraph.':'Yes, I’m here while those checks run.';
- const result={ok:true,requestId:q.requestId,world:{username},...(q.moneyTools?{moneyToolsSupported:true,moneyActions:checking&&!q.moneyContext?[{tool:'money_list_commitments',args:{direction:'receivable'}}]:[]}:{}),businessSetupSupported:true,businessActions:scheduling&&!calendarDone?[{tool:'business_read_calendar',args:{}}]:outreach?[{tool:'business_start_task',args:{prompt:q.message}}]:[],reply:{message,source:'upstream',memoryScope:'relationship',memory:[],actions:[]}};
+ const inspecting=q.message==='Show saved campaign work';
+ const inspected=inspecting&&q.ownerContext?.records.some((row:{text:string})=>row.text.includes('Saved launch campaign'));
+ const message=checking?(q.moneyContext?'Acme owes you $125 for the project.':'I’ll check your commitments.'):scheduling?(calendarDone?'You’re meeting Sam tomorrow.':'I’ll check your calendar too.'):outreach?'I’ll start the outreach for your launch list.':formatted?'First paragraph. Second paragraph.':inspecting?(inspected?'The campaign is researching launch contacts.':'I’ll check your work.'):'Yes, I’m here while those checks run.';
+ if(inspecting)savedCampaignOnly=true;
+ const result={ok:true,requestId:q.requestId,world:{username},...(q.moneyTools?{moneyToolsSupported:true,moneyActions:checking&&!q.moneyContext?[{tool:'money_list_commitments',args:{direction:'receivable'}}]:[]}:{}),businessSetupSupported:true,businessActions:scheduling&&!calendarDone?[{tool:'business_read_calendar',args:{}}]:outreach?[{tool:'business_start_task',args:{prompt:q.message}}]:inspecting&&!inspected?[{tool:'business_inspect_work',args:{}}]:[],reply:{message,source:'upstream',memoryScope:'relationship',memory:[],actions:[]}};
  const frame=(event:string,value:unknown)=>encoder.encode('event: '+event+'\ndata: '+JSON.stringify(value)+'\n\n');
  if(q.message==='Keep this interrupted reply')return new Response(new ReadableStream<Uint8Array>({start(controller){controller.enqueue(frame('delta',{text:'I’m still here'}));if(!interrupted){interrupted=true;controller.close();}else fixture.recover=()=>{controller.enqueue(frame('result',{...result,reply:{...result.reply,message:'I’m still here. Your reply is recovered.'}}));controller.close();};}}),{headers:{'content-type':'text/event-stream'}});
  return new Response(new ReadableStream<Uint8Array>({start(controller){controller.enqueue(frame('delta',{text:formatted?'First paragraph.\n\nSecond paragraph.':message}));controller.enqueue(frame('result',result));controller.close();}}),{headers:{'content-type':'text/event-stream'}});

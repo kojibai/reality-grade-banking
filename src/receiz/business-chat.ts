@@ -5,7 +5,7 @@ import type {createBusinessProfileTools} from './business-profile-tools';
 import {BusinessDnsConnectionRequired,changedBusinessDomain,type createBusinessDnsTools,type BusinessDnsView} from './business-dns-tools';
 import type {ProfilePatch} from './profile-edit';
 import type {AssetComposerDraft} from './asset-composer';
-import {projectTwinWorkTask,type TwinWorkTaskDisplay} from './twin-work-display';
+import {projectTwinWorkCampaign,projectTwinWorkTask,type TwinWorkTaskDisplay} from './twin-work-display';
 import type {BusinessDocumentDraft,BusinessDocumentFormat} from './business-document';
 export type TwinDocumentDraft={format:BusinessDocumentFormat;draft:BusinessDocumentDraft};
 export type BusinessChatReceipt={id:string;tool:string;workTaskId?:string;workTask?:TwinWorkTaskDisplay;workTasks?:TwinWorkTaskDisplay[];workTerminal?:boolean;workUnavailable?:boolean;documentDraft?:TwinDocumentDraft;status:'accepted'|'refused'|'unknown'|'needs-file'|'manual'|'waiting'|'connect'|'review';title:string;summary:string;details?:string;reviewTool?:{name:string;argumentsJson:string};inspectTool?:boolean;domain?:BusinessDnsView;domainChecking?:boolean;connect?:{label:string;href:string}};
@@ -57,7 +57,9 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
     }
     const result=await api.work(true);input.assertOpen();
     const workTasks=result.tasks.map(projectTwinWorkTask);
-    return receipt('accepted','Your agent’s work',workTasks.length?'Latest task updates.':'There are no tasks in the latest work view.',{workTasks});
+    if(workTasks.length)return receipt('accepted','Your agent’s work','Latest task updates.',{workTasks});
+    const campaigns=result.campaigns.map(projectTwinWorkCampaign).filter((row):row is TwinWorkTaskDisplay=>row!==null).slice(0,8);
+    return receipt('accepted','Your agent’s work',campaigns.length?'Latest saved campaign updates.':'No recent tasks or saved campaigns were returned.',{workTasks:campaigns});
    }
    if(tool==='business_receiz_call'){
     exact(args,['name','arguments']);if(typeof args.name!=='string'||!record(args.arguments)||!input.receizTools)throw Error('RECEIZ_TOOL_UNAVAILABLE');const tools=await input.receizTools();input.assertOpen();

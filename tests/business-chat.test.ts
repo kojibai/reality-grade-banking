@@ -59,3 +59,21 @@ it('updates every task started by the same request and stops only after all of t
  changed({tasks:[{id:'task-one',status:'completed',summary:'First complete'},{id:'task-two',status:'completed',summary:'Second complete'}],campaigns:[]});await pending;
  expect(updates.at(-1).map((r:any)=>[r.workTaskId,r.workTerminal,r.summary])).toEqual([['task-one',true,'First complete'],['task-two',true,'Second complete']]);expect(stop).toHaveBeenCalledOnce();expect(watchWork).toHaveBeenCalledOnce();expect(task).toHaveBeenCalledTimes(2);
 });
+
+it('shows saved campaign work when a worker returns no active tasks, without another request',async()=>{
+ const work=vi.fn(async()=>({tasks:[],campaigns:[{
+  id:'campaign-01',title:'Launch outreach',status:'waiting',channel:'email',
+  latestRunSummary:'Three messages sent.',nextAction:'Watch for replies.',
+  recentRuns:[{id:'run-1',kind:'dispatch',status:'completed',summary:'Messages accepted.'}],
+  metrics:{deliveredCount:3,repliedCount:1},
+ }]}));
+ const chat=createBusinessChat({accountUid:'owner',assertOpen(){},twinWorkspace:async()=>({work}) as never,profile:async()=>({}) as never,setup:async()=>({}) as never,dns:async()=>({}) as never});
+ expect((await chat.execute('inspect-work-01',[{tool:'business_inspect_work',args:{}}]))[0]).toMatchObject({
+  status:'accepted',summary:'Latest saved campaign updates.',workTasks:[{
+   id:'campaign:campaign-01',status:'waiting',summary:'Three messages sent.',nextAction:'Watch for replies.',
+   updates:[{id:'run-1',message:'Messages accepted.'}],
+   results:['Sent: 3','Replies: 1'],
+  }],
+ });
+ expect(work).toHaveBeenCalledExactlyOnceWith(true);
+});

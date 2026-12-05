@@ -5,6 +5,7 @@ import './twin-work-card.css';
 
 const statuses: Readonly<Record<string, string>> = {
   planning: 'Planning', running: 'In progress', completed: 'Complete', pending: 'Pending', blocked: 'Needs attention', failed: 'Couldn’t finish',
+  researching: 'Research saved', saved: 'Latest saved progress', draft: 'Draft', ready: 'Ready', waiting: 'Waiting',
 };
 const channels: Readonly<Record<string, string>> = {email: 'Email', sms: 'Text message', 'app-webhook': 'Connected app'};
 const statusLabel = (status: string) => statuses[status] ?? 'Awaiting an update';

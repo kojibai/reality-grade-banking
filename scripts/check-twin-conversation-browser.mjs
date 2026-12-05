@@ -58,6 +58,13 @@ try{for(const width of [390,1280]){
  check(await correspondence.evaluate(atBottom),'A populated message thread opened above the bottom');
  await page.getByRole('navigation',{name:'Conversation views'}).getByRole('button',{name:'Your agent',exact:true}).click();
  await finalReply.waitFor();check(await scroll.evaluate(atBottom),'Reopened Twin chat was above the bottom');
+ await say('Show saved campaign work');
+ const campaign=turns.last().locator('details.bank-twin-work-card');
+ await campaign.getByText('Saved launch campaign',{exact:true}).waitFor();
+ check(await campaign.getAttribute('data-working')==='true','Confirmed active research lost its in-progress animation');
+ check(await campaign.getByText('Checking public sources for relevant launch contacts.',{exact:true}).isVisible(),'An empty worker hid the saved research summary');
+ await turns.last().getByText('The campaign is researching launch contacts.',{exact:true}).waitFor();
+ check(await page.evaluate(()=>window.twinToolFixture.requests.filter(row=>row.message==='Show saved campaign work').length)===2,'The work lookup did not complete with the actual research result');
  const counts=await page.evaluate(()=>({money:window.twinToolFixture.moneyExecutions,calendar:window.twinToolFixture.calendarExecutions,overflow:document.documentElement.scrollWidth>innerWidth+1}));check(counts.money===1&&counts.calendar===1,'Tool work replayed');check(!counts.overflow,'Horizontal page overflow');check(!errors.length,'Browser errors: '+errors.join('\n'));check(!external.length,'External requests: '+external.join('\n'));
  results.push({width,status:'pass',...counts});await page.close();console.log('PASS Twin',width,'parallel tools, follow-up replies, chronology, drafts, exact retry');
 }await writeFile(join(evidence,'results.json'),JSON.stringify(results,null,2));}finally{await browser.close();await server.close();await rm(cache,{recursive:true,force:true});}
