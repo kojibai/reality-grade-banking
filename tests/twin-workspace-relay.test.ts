@@ -13,3 +13,26 @@ it('reads only the native task board when chat is watching one outreach task',as
 it('does not borrow another owner and refuses arbitrary destinations, ambient credentials and unexpected fields',async()=>{const fetcher=host(()=>{throw Error('No native request');},'other');expect((await relayTwinWorkspace(request({action:'inspect'}))).status).toBe(403);expect(fetcher).toHaveBeenCalledTimes(1);fetcher.mockClear();for(const req of [request({action:'delete'}),request({action:'inspect',path:'/api/other'}),request({action:'inspect'},{cookie:'ambient'}),request({action:'inspect'},{origin:'https://other.example'})])expect((await relayTwinWorkspace(req)).status).toBeGreaterThanOrEqual(400);expect(fetcher).not.toHaveBeenCalled();});
 it('keeps the exact native settings operation, and never repeats a possible write after a lost response',async()=>{const fetcher=host((path,init)=>{expect(path).toBe('/api/world/agent');expect(JSON.parse(String(init.body))).toEqual({configurationPatch:{displayName:'Studio'},clientOperationId:operation.id,quoteExpiresAt:operation.quoteExpiresAt});throw Error('Lost response');});const response=await relayTwinWorkspace(request({action:'save',patch:{displayName:'Studio'},operation}));expect(response.status).toBe(503);expect(fetcher).toHaveBeenCalledTimes(2);});
 it('passes the selected Twin image through the native multipart portrait operation without changing the profile image',async()=>{const file=new File(['synthetic portrait'],'portrait.png',{type:'image/png'}),form=new FormData();form.set('input',JSON.stringify({accountUid:uid,continuation,action:'portrait',style:'illustrated',prompt:'Calm',operation}));form.set('image',file);const fetcher=host(async(path,init)=>{expect(path).toBe('/api/world/avatar/generate');expect(init.body).toBeInstanceOf(FormData);const sent=init.body as FormData;expect(await (sent.get('image') as File).text()).toBe('synthetic portrait');expect(sent.get('clientOperationId')).toBe(operation.id);return Response.json({ok:true,avatar:{ownerUserId:uid,avatarId:'portrait'}});});const response=await relayTwinWorkspace(new Request('https://bankeiz.com/api/bank/twin-workspace',{method:'POST',headers:{origin:'https://bankeiz.com'},body:form}));expect(response.status).toBe(200);expect(fetcher).toHaveBeenCalledTimes(2);});
+
+it('answers a chat work lookup from native tasks without requesting the dashboard',async()=>{
+ const task={id:'task-one',status:'running'};
+ const fetcher=host(path=>{expect(path).toBe('/api/world/concierge/tasks');return Response.json({ok:true,tasks:[task]});});
+ const response=await relayTwinWorkspace(request({action:'work',view:'summary'}));
+ expect(await response.json()).toEqual({ok:true,tasks:[task],campaigns:[]});
+ expect(fetcher).toHaveBeenCalledTimes(2);
+ expect(String(fetcher.mock.calls[1][0])).toContain('/api/world/concierge/tasks?view=retained');
+});
+it.each(['empty','unavailable'])('falls back to saved campaigns when the task board is %s',async board=>{
+ const campaign={id:'campaign-one',status:'waiting'};
+ const fetcher=host(path=>path.endsWith('/tasks')
+  ? board==='empty'?Response.json({ok:true,tasks:[]}):Response.json({ok:false},{status:503})
+  : Response.json({ok:true,campaigns:[campaign]}));
+ const response=await relayTwinWorkspace(request({action:'work',view:'summary'}));
+ expect(await response.json()).toEqual({ok:true,tasks:[],campaigns:[campaign]});
+ expect(fetcher).toHaveBeenCalledTimes(3);
+ expect(new URL(String(fetcher.mock.calls[2][0])).search).toBe('');
+});
+it('reports an unavailable read when the task board fails and no campaign is returned',async()=>{
+ host(path=>path.endsWith('/tasks')?Response.json({ok:false},{status:503}):Response.json({ok:true,campaigns:[]}));
+ expect((await relayTwinWorkspace(request({action:'work',view:'summary'}))).status).toBe(503);
+});

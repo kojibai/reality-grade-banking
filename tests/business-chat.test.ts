@@ -37,7 +37,7 @@ it('exposes an exact native tool review and only the human callback executes it 
 
 it('hands a lead research task to the existing World runtime once and keeps start distinct from completion',async()=>{
  const task=vi.fn(async()=>({ok:true,task:{id:'actual-task',status:'planning',summary:'Preparing the research'}}));
- const chat=createBusinessChat({accountUid:'owner',assertOpen(){},twinWorkspace:async()=>({task,work:vi.fn()}) as never,profile:async()=>({}) as never,setup:async()=>({}) as never,dns:async()=>({}) as never});
+ const chat=createBusinessChat({accountUid:'owner',assertOpen(){},twinWorkspace:async()=>({task,inspectWork:vi.fn()}) as never,profile:async()=>({}) as never,setup:async()=>({}) as never,dns:async()=>({}) as never});
  const action={tool:'business_start_task',args:{prompt:'Find suitable launch contacts and prepare a campaign'}};const first=await chat.execute('lead-research-request',[action]);await chat.execute('lead-research-request',[action]);expect(task).toHaveBeenCalledExactlyOnceWith(action.args.prompt);expect(first[0]).toMatchObject({title:'Your work has started',summary:'Preparing the research',workTaskId:'actual-task',workTerminal:false,workTask:{status:'planning'}});expect(first[0].details).toBeUndefined();
 });
 
@@ -67,7 +67,7 @@ it('shows saved campaign work when a worker returns no active tasks, without ano
   recentRuns:[{id:'run-1',kind:'dispatch',status:'completed',summary:'Messages accepted.'}],
   metrics:{deliveredCount:3,repliedCount:1},
  }]}));
- const chat=createBusinessChat({accountUid:'owner',assertOpen(){},twinWorkspace:async()=>({work}) as never,profile:async()=>({}) as never,setup:async()=>({}) as never,dns:async()=>({}) as never});
+ const chat=createBusinessChat({accountUid:'owner',assertOpen(){},twinWorkspace:async()=>({inspectWork:work}) as never,profile:async()=>({}) as never,setup:async()=>({}) as never,dns:async()=>({}) as never});
  expect((await chat.execute('inspect-work-01',[{tool:'business_inspect_work',args:{}}]))[0]).toMatchObject({
   status:'accepted',summary:'Latest saved campaign updates.',workTasks:[{
    id:'campaign:campaign-01',status:'waiting',summary:'Three messages sent.',nextAction:'Watch for replies.',
@@ -75,5 +75,5 @@ it('shows saved campaign work when a worker returns no active tasks, without ano
    results:['Sent: 3','Replies: 1'],
   }],
  });
- expect(work).toHaveBeenCalledExactlyOnceWith(true);
+ expect(work).toHaveBeenCalledExactlyOnceWith();
 });

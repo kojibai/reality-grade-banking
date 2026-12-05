@@ -55,7 +55,7 @@ export function createBusinessChat(input:{accountUid:string;twinWorkspace?():Pro
      const update=workUpdate(result.task);
      return receipt('accepted',update.title,update.workTask.summary||'The task is underway. Keep chatting while your Twin works.',update);
     }
-    const result=await api.work(true);input.assertOpen();
+    const result=await api.inspectWork();input.assertOpen();
     const workTasks=result.tasks.map(projectTwinWorkTask);
     if(workTasks.length)return receipt('accepted','Your agent’s work','Latest task updates.',{workTasks});
     const campaigns=result.campaigns.map(projectTwinWorkCampaign).filter((row):row is TwinWorkTaskDisplay=>row!==null).slice(0,8);

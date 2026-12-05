@@ -5,7 +5,7 @@ export type TwinAgent={version:number;agentId:string;ownerUserId:string;displayN
 export type TwinPortrait={ownerUserId?:string;avatarId:string;avatarImageUrl:string;visualStyle?:string;sourceImageUrl?:string|null};
 export type TwinSettings={profile:{userId:string;username:string;displayName?:string};agent:TwinAgent|null;avatar:TwinPortrait|null};
 export const twinEmbedCode=(settings:TwinSettings)=>`<script src="https://receiz.com/receiz-twin-embed.js" data-username="${settings.profile.username}" async></script>`;
-export type TwinWorkspaceRequest={action:'inspect'|'save'|'portrait'|'work'|'task';patch?:Record<string,unknown>;style?:string;prompt?:string;view?:'tasks';operation?:{id:string;quoteExpiresAt:string}};
+export type TwinWorkspaceRequest={action:'inspect'|'save'|'portrait'|'work'|'task';patch?:Record<string,unknown>;style?:string;prompt?:string;view?:'tasks'|'summary';operation?:{id:string;quoteExpiresAt:string}};
 export type TwinWork={tasks:Record<string,unknown>[];campaigns:Record<string,unknown>[];attribution?:Record<string,unknown>};
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 /** Same owner, same native Twin. No reads until requested, no second settings
@@ -25,6 +25,9 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;o
   pending=undefined;return result;
  }
  async function change(request:TwinWorkspaceRequest,file?:File){input.assertOpen();if(pending)throw Error('TWIN_CHANGE_PENDING');await load();input.assertOpen();pending={request:{...request,operation:{id:crypto.randomUUID(),quoteExpiresAt:new Date(Date.now()+15*60_000).toISOString()}},...(file?{file}:{})};return apply();}
+ async function keepContactUpdates(tasks:Record<string,unknown>[]){
+  for(const task of tasks){if(typeof task.id!=='string'||typeof task.contactsSyncedAt!=='string'||!Array.isArray(task.contactUpdates)||contactVersions.get(task.id)===task.contactsSyncedAt)continue;await input.onContacts?.(input.accountUid,task.contactUpdates);input.assertOpen();contactVersions.set(task.id,task.contactsSyncedAt);}
+ }
  async function loadWork(refresh=false,tasksOnly=false):Promise<TwinWork>{
   input.assertOpen();
   if(workReading){
@@ -35,7 +38,7 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;o
   if(refresh||!tasksOnly&&!workIsComplete)work=undefined;
   if(!work){workReading=tasksOnly?'tasks':'full';work=read({action:'work',...(tasksOnly?{view:'tasks'}:{})}).then(async result=>{
     if(!Array.isArray(result.tasks)||!result.tasks.every(record)||!tasksOnly&&(!Array.isArray(result.campaigns)||!result.campaigns.every(record)))throw Error('TWIN_WORK_UNAVAILABLE');
-    for(const task of result.tasks){if(!record(task)||typeof task.id!=='string'||typeof task.contactsSyncedAt!=='string'||!Array.isArray(task.contactUpdates)||contactVersions.get(task.id)===task.contactsSyncedAt)continue;await input.onContacts?.(input.accountUid,task.contactUpdates);input.assertOpen();contactVersions.set(task.id,task.contactsSyncedAt);}
+    await keepContactUpdates(result.tasks);
     workIsComplete=!tasksOnly;
     const campaigns=tasksOnly?heldWork?.campaigns??[]:result.campaigns,attribution=tasksOnly?heldWork?.attribution:result.attribution;
     heldWork={tasks:result.tasks,campaigns,...(record(attribution)?{attribution}:{})} as TwinWork;return heldWork;
@@ -74,6 +77,12 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;o
   async refresh(){input.assertOpen();settings=undefined;const view=await load();if(pending?.request.action==='save')pending=undefined;return view;},
   hasPending:()=>!!pending,
   work:loadWork,
+  async inspectWork():Promise<TwinWork>{
+   const result=await read({action:'work',view:'summary'});
+   if(!Array.isArray(result.tasks)||!result.tasks.every(record)||!Array.isArray(result.campaigns)||!result.campaigns.every(record))throw Error('TWIN_WORK_UNAVAILABLE');
+   await keepContactUpdates(result.tasks);
+   return {tasks:result.tasks,campaigns:result.campaigns};
+  },
   refreshWork:refresh,
   watchWork(next:(value:TwinWork)=>void,error:(cause:unknown)=>void=()=>{},options?:{watchForTask?:boolean}){
    input.assertOpen();const listener={next,error,watchForTask:options?.watchForTask};listeners.add(listener);if(listeners.size===1&&typeof document!=='undefined')document.addEventListener('visibilitychange',resume);if(options?.watchForTask)idleReads=0;void tick();

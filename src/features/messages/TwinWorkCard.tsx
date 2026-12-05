@@ -18,7 +18,7 @@ export function TwinWorkCard({task, summary, unavailable = false, initiallyOpen 
   const completed = task.stages.filter(stage => stage.status === 'completed').length;
   const current = task.stages.find(stage => stage.status === 'running');
   const channel = channels[task.channel];
-  const status = unavailable ? 'Progress unavailable' : statusLabel(task.status);
+  const status = unavailable ? 'Waiting for an update' : statusLabel(task.status);
   return <details className="bank-twin-work-card" data-working={working} data-task-status={task.status}
     open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>
@@ -33,7 +33,7 @@ export function TwinWorkCard({task, summary, unavailable = false, initiallyOpen 
     </summary>
     {open && <div className="bank-twin-work-body">
       {(summary || task.summary) && <p className="bank-twin-work-summary">{summary || task.summary}</p>}
-      {unavailable && <p role="status">The latest update is unavailable. Showing the last update received for this task.</p>}
+      {unavailable && <p role="status">Showing the last update received for this task.</p>}
       {channel && <p className="bank-twin-work-channel">{task.channel === 'email' && <Mail size={13} aria-hidden="true"/>}{channel}</p>}
       {!!task.stages.length && <section aria-label="Work timeline">
         <div className="bank-twin-work-meter" aria-label={`${completed} of ${task.stages.length} steps complete`} role="img">
