@@ -43,7 +43,7 @@ it('does no organizer work on ordinary opening and preserves the conversation dr
  const {createNativeOrganizer}=await import('../src/receiz/native-organizer');const held=createNativeOrganizer({accountUid:uid,request}),organizer=vi.fn(async()=>held),identity={...f.identity,organizer};
  try{await f.render(true,identity);expect(organizer).not.toHaveBeenCalled();await f.click('Messages');await f.click('Open conversation '+conversation.title);await f.input('Message…','Keep this exact draft');await f.click('Contacts');await act(async()=>{await vi.waitFor(()=>expect(request).toHaveBeenCalledTimes(1));});await f.click('Return to conversation');expect(f.host.querySelector<HTMLInputElement>('[aria-label="Message…"]')?.value).toBe('Keep this exact draft');expect(organizer).toHaveBeenCalledTimes(1);expect(request).toHaveBeenCalledTimes(1);expect(f.api.send).not.toHaveBeenCalled();}finally{f.unmount();}
 });
-it('opens an imported email-only contact in Messages and sends through its native conversation only on Send',async()=>{
+it.each(['csv','json'] as const)('opens a %s email-only contact card before drafting a Bankeiz message',async format=>{
  await (await import('../src/features/messages/MessagesPanel')).preloadMessageOrganizer();
  const {createNativeOrganizer}=await import('../src/receiz/native-organizer');
  const {createNativeMessaging}=await import('../src/receiz/native-messaging');
@@ -54,7 +54,8 @@ it('opens an imported email-only contact in Messages and sends through its nativ
  const savedContacts:typeof person[]=[];
  const organizer=createNativeOrganizer({accountUid:uid,request:async(path,init)=>{
   if(path==='/api/contacts/import'){
-   const input=JSON.parse(String(init?.body));expect(input.contacts).toEqual([expect.objectContaining({email,fullName:'',phone:''})]);
+   const input=JSON.parse(String(init?.body));expect(input.source).toBe(format);
+   expect(input.contacts).toEqual([format==='csv'?expect.objectContaining({email,fullName:'',phone:''}):{email}]);
    savedContacts.push(person);return Response.json({ok:true,contacts:savedContacts});
   }
   expect(path).toBe('/api/contacts');
@@ -73,23 +74,24 @@ it('opens an imported email-only contact in Messages and sends through its nativ
  try{
   await f.render(true,identity);await f.click('Contacts');await f.click('Import contacts');
   const file=f.host.querySelector<HTMLInputElement>('[aria-label="Choose a contacts file"]')!;
-  Object.defineProperty(file,'files',{value:[new File(['Email\n'+email],'contacts.csv',{type:'text/csv'})]});
+  const importText=format==='csv'?'Email\n'+email:JSON.stringify([{email}]);
+  Object.defineProperty(file,'files',{value:[new File([importText],'contacts.'+format,{type:format==='csv'?'text/csv':'application/json'})]});
   await act(async()=>file.dispatchEvent(new Event('change',{bubbles:true})));
   await vi.waitFor(()=>expect(f.host.textContent).toContain('Contacts imported.'));
-  await f.click('Contact details for '+email);
+  expect(f.host.querySelector('[aria-label="Contact details for '+email+'"]')).toBeNull();
+  await f.click(email);
   expect(f.host.textContent).toContain('Edit contact');
+  expect(f.host.querySelector('[aria-label="Message…"]')).toBeNull();
   expect(f.host.querySelector('a[href^="mailto:"]')).toBeNull();
+  expect(writes).toEqual([]);
   await f.click('Email '+email);
   expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
   expect(writes).toEqual([]);
   await f.click('Contacts');
-  await f.click('Contact details for '+email);
-  await f.click('Message '+email);
-  expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
-  expect(writes).toEqual([]);
-  await f.click('Contacts');
   await f.click(email);
+  expect(f.host.textContent).toContain('Edit contact');
   expect(f.host.querySelector('a[href^="mailto:"]')).toBeNull();
+  await f.click('Message');
   expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
   await f.input('Message…',body);
   expect(writes).toEqual([]);
@@ -106,6 +108,8 @@ it('opens an imported email-only contact in Messages and sends through its nativ
   await f.render(true,{...identity,organizer:async()=>reopenedOrganizer,knownOrganizerDisplay:()=>reopenedOrganizer.known(),
    knownMessagingDisplay:()=>retained??null,messaging:async()=>({...reopenedMessaging,twin:f.api.twin})});
   await f.click('Contacts');await f.click(email);
+  expect(f.host.textContent).toContain('Edit contact');
+  await f.click('Email '+email);
   expect(f.host.querySelector('[data-chat-message="'+message.id+'"]')?.textContent).toContain(body);
   expect(f.host.querySelector('[aria-label="Message…"]')).not.toBeNull();
   expect(stalled.mock.calls.length).toBeGreaterThan(0);

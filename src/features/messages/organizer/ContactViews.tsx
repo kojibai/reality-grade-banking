@@ -1,20 +1,18 @@
 import type {AccountPresentation} from '../../../receiz/account-presentation';
 import {InlineOpening} from '../../../components/InlineOpening';
 import {AccountProfileLink} from '../../../components/AccountProfileLink';
-import {CalendarDays,ChevronRight,Ellipsis,Mail,MessageCircle,Phone,Plus,Search,Upload} from 'lucide-react';
+import {CalendarDays,ChevronRight,Mail,MessageCircle,Phone,Plus,Search,Upload} from 'lucide-react';
 import {useMemo,useState,type FormEvent} from 'react';
 import {ProfileAvatar} from '../../../components/ProfileAvatar';
 import type {OrganizerContact,OrganizerEvent} from '../../../receiz/native-organizer';
 import {normalizeEmailRecipient} from '../../../receiz/native-messaging';
 import {Back,dayLabel,localDay,timeLabel} from './ui';
 export function contactEmail(person:OrganizerContact){return normalizeEmailRecipient(person.email);}
-export function ContactsView({waiting=true,contacts,onOpen,onMessage,onAdd,onImport,search,onSearch}:{waiting?:boolean;contacts:OrganizerContact[]|null;search:string;onSearch(value:string):void;onOpen(contact:OrganizerContact):void;onMessage?(contact:OrganizerContact):void;onAdd():void;onImport():void}){
+export function ContactsView({waiting=true,contacts,onOpen,onAdd,onImport,search,onSearch}:{waiting?:boolean;contacts:OrganizerContact[]|null;search:string;onSearch(value:string):void;onOpen(contact:OrganizerContact):void;onAdd():void;onImport():void}){
  const rows=useMemo(()=>{const query=search.trim().toLocaleLowerCase();return [...contacts??[]].filter(row=>!query||[row.fullName,row.email,row.phone,row.company,row.notes,...row.tags??[]].join(' ').toLocaleLowerCase().includes(query)).sort((a,b)=>a.fullName.localeCompare(b.fullName));},[contacts,search]);
  return <><div className="organizer-section-head"><div><h3>People</h3><p>{contacts===null?'Your existing contacts':`${contacts.length} contacts`}</p></div><button type="button" aria-label="Import contacts" onClick={onImport}><Upload size={18}/></button><button type="button" aria-label="Add contact" onClick={onAdd}><Plus size={21}/></button></div><label className="organizer-search"><Search size={17}/><input aria-label="Search contacts" placeholder="Find someone" value={search} onChange={e=>onSearch(e.target.value)}/></label>{contacts===null&&waiting&&<InlineOpening label="Preparing contacts"/>}<div className="organizer-people">{rows.map(person=>{
   const label=person.fullName||person.email||person.phone;
-  const message=onMessage&&!person.linkedUserId&&!person.phone&&!person.phones?.length&&contactEmail(person)?onMessage:undefined;
-  const row=<button type="button" aria-label={label} className="organizer-person-row" onClick={()=>(message??onOpen)(person)}><ProfileAvatar account={person.accountPresentation as AccountPresentation|undefined} src={typeof person.avatarUrl==='string'?person.avatarUrl:null} name={person.fullName||person.email}/><span><strong>{label}</strong><small>{person.company||person.email||person.phone}</small></span>{message?<MessageCircle size={17}/>:<ChevronRight size={17}/>}</button>;
-  return <div key={person.id} className="organizer-person-entry">{row}{message&&<button type="button" className="organizer-person-details" aria-label={'Contact details for '+label} title="Contact details" onClick={()=>onOpen(person)}><Ellipsis size={18}/></button>}</div>;
+  return <div key={person.id} className="organizer-person-entry"><button type="button" aria-label={label} className="organizer-person-row" onClick={()=>onOpen(person)}><ProfileAvatar account={person.accountPresentation as AccountPresentation|undefined} src={typeof person.avatarUrl==='string'?person.avatarUrl:null} name={person.fullName||person.email}/><span><strong>{label}</strong><small>{person.company||person.email||person.phone}</small></span><ChevronRight size={17}/></button></div>;
  })}</div>{contacts!==null&&!rows.length&&<div className="organizer-empty"><p>{search?'No matching contacts.':'Keep your people close. Add your first contact.'}</p>{!search&&<div className="organizer-empty-actions"><button type="button" onClick={onAdd}><Plus size={14}/>Add a contact</button><button type="button" aria-label="Import CSV, vCard or JSON" onClick={onImport}><Upload size={14}/>Import contacts</button></div>}</div>}</>;
 }
 export function PersonView({person,events,onBack,onEdit,onMessage,onSchedule}:{person:OrganizerContact;events:OrganizerEvent[];onBack():void;onEdit():void;onMessage?():void;onSchedule():void}){
