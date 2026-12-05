@@ -48,7 +48,7 @@ it.each(['pending','rejected','published-retired','published-observed'] as const
  if(status==='published'){adoption.acknowledgeAssetPublication(prepared.reference.artifactSha256,receipt);savedDisplay=storage.get('bankeiz-admitted-public-assets-v1')!;}
  let observedCatalog:PublicMarketCatalog|undefined;
  if(mode==='published-observed'){
-  observedCatalog=parsePublicMarket({ok:true,transport:{publicOriginals:[JSON.parse(savedDisplay)[0].row]}});
+  observedCatalog=parsePublicMarket({ok:true,transport:{publicOriginals:[{...JSON.parse(savedDisplay)[0].row,ownerCreatedAt:'2026-11-30T12:00:00Z'}]}});
   adoption.acceptDiscoveredPublicAssets(observedCatalog);
   adoption.acceptDiscoveredProfileAssets({schema:'bankeiz.public-profile.v1',userId:uid,username,displayName:username,bio:null,location:null,websiteUrl:null,avatarUrl:null,bannerUrl:null,socialLinks:[],links:[],authorshipVerified:false,pbiReceiptHash:null,createdAt:null,stats:{originals:1,views:null,plays:null,seconds:null,completion:null},items:observedCatalog.items,nextCursor:null});
   expect(adoption.mergeAdmittedPublicAssets(observedCatalog).items).toHaveLength(1);
@@ -66,6 +66,11 @@ it.each(['pending','rejected','published-retired','published-observed'] as const
  expect(coldAdoption.retainedAssetPublicationDigests(publicOwner.identityDigest,uid,username)).toEqual([prepared.reference.artifactSha256]);
  expect(coldAdoption.retainedAssetPublicationDigests('f'.repeat(64),uid,username)).toEqual([]);
  expect(coldAdoption.retainedAssetPublicationDigests(publicOwner.identityDigest,'foreign-account',username)).toEqual([]);
+ if(mode==='published-retired'){
+  const reopened=coldAdoption.admittedAssetPublicationItem(prepared.reference.artifactSha256,username,uid);
+  expect(reopened).toBeTruthy();
+  expect(coldAdoption.assetShareLaunchPending(reopened!)).toBe(true);
+ }
  expect(coldAdoption.retainedAssetPublicationDigests(publicOwner.identityDigest,uid,'foreign_owner')).toEqual([]);
  const nativeSource=readFileSync(new URL('../src/receiz/native-identity.ts',import.meta.url),'utf8'),file=ts.createSourceFile('native-identity.ts',nativeSource,ts.ScriptTarget.Latest,true);let body='';
  function find(node:ts.Node){if(ts.isFunctionDeclaration(node)&&node.name?.text==='createAsset')body=node.getText(file);ts.forEachChild(node,find);}find(file);

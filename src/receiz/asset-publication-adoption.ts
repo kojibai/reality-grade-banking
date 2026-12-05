@@ -9,18 +9,23 @@ import type {ConnectedAssetLocalAdmission} from './asset-publication-runtime';
 import {jcsCanonicalize} from '../../native/receiz/app/utils/jcs.js';
 type Owner=Readonly<{identityDigest:string;accountUid:string;isCurrent?():boolean;artwork?:Blob}>;
 type Row=Record<string,unknown>;
-type Addition={owner:{identityDigest:string;accountUid:string};username:string;sourceDigest:string;showcaseDigest:string|null;row:Row;item:PublicMarketItem;receipt?:AssetPublicationReceipt;sourceReceipt?:Extract<AssetPublicationReceipt,{status:'published'}>;sourceSeen?:boolean;signatureDeliveryHash?:string;marketSeen?:boolean;profileSeen?:boolean;artworkUrl?:string};
+type Addition={owner:{identityDigest:string;accountUid:string};username:string;sourceDigest:string;showcaseDigest:string|null;row:Row;item:PublicMarketItem;receipt?:AssetPublicationReceipt;sourceReceipt?:AssetPublicationReceipt;sourceSeen?:boolean;marketSourceSeen?:boolean;signatureDeliveryHash?:string;marketSeen?:boolean;profileSeen?:boolean;artworkUrl?:string};
 const previews=new Map<string,{username:string;url:string}>();
 const KEY='bankeiz-admitted-public-assets-v1',additions=new Map<string,Addition>(),listeners=new Set<(catalog?:PublicMarketCatalog,snapshot?:unknown)=>void>();let restored=false;
 const object=(value:unknown):Row=>value&&typeof value==='object'&&!Array.isArray(value)?value as Row:{};
 const hex=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+function retainedSourceReceipt(value:unknown):AssetPublicationReceipt|undefined{
+ const receipt=object(value);
+ if(receipt.status==='published'&&hex(receipt.artifactDigest))return value as AssetPublicationReceipt;
+ if((receipt.status==='pending'||receipt.status==='rejected')&&typeof receipt.code==='string'&&/^[A-Z0-9_]{1,160}$/.test(receipt.code))return value as AssetPublicationReceipt;
+}
 const changed=()=>{save();for(const listener of listeners){try{listener();}catch{/* A display observer cannot veto the admitted Source or its delivery. */}}};
-function save(){try{let rows=[...additions.values()].slice(-32).map(({owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,signatureDeliveryHash,marketSeen,profileSeen})=>({owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,signatureDeliveryHash,marketSeen,profileSeen}));while(rows.length&&JSON.stringify(rows).length>2_000_000)rows.shift();localStorage.setItem(KEY,JSON.stringify(rows));}catch{/* Exact source custody is independent of display retention. */}}
+function save(){try{let rows=[...additions.values()].slice(-32).map(({owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,marketSourceSeen,signatureDeliveryHash,marketSeen,profileSeen})=>({owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,marketSourceSeen,signatureDeliveryHash,marketSeen,profileSeen}));while(rows.length&&JSON.stringify(rows).length>2_000_000)rows.shift();localStorage.setItem(KEY,JSON.stringify(rows));}catch{/* Exact source custody is independent of display retention. */}}
 function restore(){if(restored)return;restored=true;try{const values:unknown=JSON.parse(localStorage.getItem(KEY)??'[]');if(!Array.isArray(values)||values.length>32)return;for(const raw of values){const v=object(raw),owner=object(v.owner);if(!hex(v.sourceDigest)||!(v.showcaseDigest===null||hex(v.showcaseDigest))||!hex(owner.identityDigest)||typeof owner.accountUid!=='string'||typeof v.username!=='string'||!/^[a-z0-9_]{3,24}$/.test(v.username))continue;const item=parsePublicMarket({ok:true,transport:{publicOriginals:[v.row]}}).items[0];if(!item||item.originalDigest!==v.sourceDigest||item.ownerUsername!==v.username)continue;
  // Older retention could copy the unsigned Source acknowledgment onto a signed
  // local row. Resume its saved native proof unless this exact append was seen.
  const signed=item.hasPbiSignature&&hex(item.pbiReceiptHash),confirmed=!signed||v.signatureDeliveryHash===item.pbiReceiptHash;
- additions.set(v.sourceDigest,{owner:{identityDigest:owner.identityDigest,accountUid:owner.accountUid},username:v.username,sourceDigest:v.sourceDigest,showcaseDigest:v.showcaseDigest,row:object(v.row),item,...(confirmed&&v.receipt&&object(v.receipt).status==='published'&&hex(object(v.receipt).artifactDigest)?{receipt:v.receipt as AssetPublicationReceipt}:{}),...(object(v.sourceReceipt).status==='published'&&hex(object(v.sourceReceipt).artifactDigest)?{sourceReceipt:v.sourceReceipt as Extract<AssetPublicationReceipt,{status:'published'}>}:object(v.receipt).status==='published'&&hex(object(v.receipt).artifactDigest)?{sourceReceipt:v.receipt as Extract<AssetPublicationReceipt,{status:'published'}>}:{}),sourceSeen:v.sourceSeen===true||confirmed&&(v.marketSeen===true||v.profileSeen===true),...(signed&&confirmed?{signatureDeliveryHash:item.pbiReceiptHash}:{}),marketSeen:confirmed&&v.marketSeen===true,profileSeen:confirmed&&v.profileSeen===true});}}catch{/* Malformed display retention never admits an original. */}}
+ additions.set(v.sourceDigest,{owner:{identityDigest:owner.identityDigest,accountUid:owner.accountUid},username:v.username,sourceDigest:v.sourceDigest,showcaseDigest:v.showcaseDigest,row:object(v.row),item,...(confirmed&&v.receipt&&object(v.receipt).status==='published'&&hex(object(v.receipt).artifactDigest)?{receipt:v.receipt as AssetPublicationReceipt}:{}),sourceReceipt:retainedSourceReceipt(v.sourceReceipt)??(object(v.receipt).status==='published'?retainedSourceReceipt(v.receipt):undefined),sourceSeen:v.sourceSeen===true||confirmed&&(v.marketSeen===true||v.profileSeen===true),marketSourceSeen:typeof v.marketSourceSeen==='boolean'?v.marketSourceSeen:v.marketSeen===true,...(signed&&confirmed?{signatureDeliveryHash:item.pbiReceiptHash}:{}),marketSeen:confirmed&&v.marketSeen===true,profileSeen:confirmed&&v.profileSeen===true});}}catch{/* Malformed display retention never admits an original. */}}
 function artwork(item:PublicMarketItem){const preview=item.originalDigest?previews.get(item.originalDigest):undefined;return preview&&item.artworkUrl!==preview.url?{...item,artworkUrl:preview.url}:item;}
 /** Only this module's exact locally created preview, bound to its public owner
  * and source. Remote artwork fields cannot introduce an arbitrary blob URL. */
@@ -55,15 +60,16 @@ export function subscribeAssetShareLaunch(listener:()=>void){
  const stopAdmission=subscribeAssetPublicationAdmissions(listener);
  return ()=>{stopDelivery();stopAdmission();};
 }
-/** A held or signed Original alone is not evidence of an unfinished launch. */
+/** The first launch continues through Source acknowledgment. The exact Market
+ * listing or its carried shares can release Buy independently of authorship. */
 export function assetShareLaunchPending(item:PublicMarketItem):boolean{
- if(item.category!=='proof'||item.nativeAsset||!item.admittedOwnerUserId||!item.originalDigest
-  ||!isAssetSourcePublicationPending(item.originalDigest))return false;
+ if(item.category!=='proof'||item.nativeAsset||!item.admittedOwnerUserId||!item.originalDigest)return false;
  restore();
  const entry=additions.get(item.originalDigest);
  return !!entry&&matches(item,entry)&&item.ownerUsername===entry.username&&item.admittedOwnerUserId===entry.owner.accountUid
   &&(!item.ownerIdentity||item.ownerIdentity.userId===entry.owner.accountUid)
-  &&!entry.sourceReceipt&&!entry.sourceSeen&&!entry.marketSeen&&!entry.profileSeen&&entry.receipt?.status!=='rejected'
+  &&!entry.marketSourceSeen&&entry.sourceReceipt?.status!=='rejected'
+  &&(!!entry.sourceReceipt||isAssetSourcePublicationPending(item.originalDigest))
   &&!compatibleShareInventory(item,item.shareInventory);
 }
 /** Delivery acknowledgment updates this display without rereading the account. */
@@ -120,7 +126,7 @@ export function retainAssetPublicationAdmission(admission:ConnectedAssetLocalAdm
  const signatureChanged=previous?.item.hasPbiSignature!==item.hasPbiSignature||object(previous?.row.profileOriginal).pbiReceiptHash!==projection.pbiReceiptHash;
  if(previous&&(previous.item.id!==item.id||previous.owner.accountUid!==owner.accountUid))return;
  let artworkUrl=previews.get(reference.artifactSha256)?.url;try{artworkUrl??=owner.artwork&&typeof URL.createObjectURL==='function'?URL.createObjectURL(owner.artwork):undefined;}catch{/* Optional image realization cannot refuse a verified Source. */}if(artworkUrl){previews.set(reference.artifactSha256,{username,url:artworkUrl});if(previews.size>32){const oldest=previews.keys().next().value!;try{URL.revokeObjectURL(previews.get(oldest)!.url);}catch{/* Image disposal has no Source authority. */}previews.delete(oldest);}}
- additions.set(reference.artifactSha256,{...previous,owner:{identityDigest:owner.identityDigest,accountUid:owner.accountUid},username,sourceDigest:reference.artifactSha256,showcaseDigest:admission.firstPaint?.artifactDigest??(signatureChanged?null:previous?.showcaseDigest??null),...(signatureChanged?{receipt:undefined,signatureDeliveryHash:undefined}:{}),row,item,sourceReceipt:previous?.sourceReceipt??(previous?.receipt?.status==='published'?previous.receipt:undefined),marketSeen:signatureChanged?false:previous?.marketSeen,profileSeen:signatureChanged?false:previous?.profileSeen,...(artworkUrl?{artworkUrl}:{})});
+ additions.set(reference.artifactSha256,{...previous,owner:{identityDigest:owner.identityDigest,accountUid:owner.accountUid},username,sourceDigest:reference.artifactSha256,showcaseDigest:admission.firstPaint?.artifactDigest??(signatureChanged?null:previous?.showcaseDigest??null),...(signatureChanged?{receipt:undefined,signatureDeliveryHash:undefined}:{}),row,item,sourceReceipt:previous?.sourceReceipt??(previous?.receipt?.status==='published'?previous.receipt:undefined),marketSourceSeen:previous?.marketSourceSeen??false,marketSeen:signatureChanged?false:previous?.marketSeen,profileSeen:signatureChanged?false:previous?.profileSeen,...(artworkUrl?{artworkUrl}:{})});
  if(additions.size>128){const oldest=additions.keys().next().value!;drop(oldest);}
  changed();if(profile){try{retainPublicProfile(profile);}catch{/* The held Source remains retained when a profile display observer fails. */}}
  if(typeof dispatchEvent==='function'){try{dispatchEvent(new CustomEvent('bankeiz:profile-updated',{detail:{username}}));}catch{/* A page notification cannot veto Source transport. */}}
@@ -128,7 +134,7 @@ export function retainAssetPublicationAdmission(admission:ConnectedAssetLocalAdm
 export function acknowledgeAssetPublication(sourceDigest:string,receipt:AssetPublicationReceipt,signaturePbiReceiptHash?:string):void{restore();const entry=additions.get(sourceDigest);if(!entry)return;if(signaturePbiReceiptHash!==undefined&&!hex(signaturePbiReceiptHash)||receipt.status==='published'&&(!hex(receipt.artifactDigest)||!Number.isSafeInteger(receipt.operationCount)||!Number.isSafeInteger(receipt.visibleChildCount)))return;
  // Source delivery may complete after its signature was admitted. Its older
  // acknowledgment cannot confirm or replace that current signed delivery.
- if(receipt.status==='published')entry.sourceReceipt??=receipt;
+ if(entry.sourceReceipt?.status!=='published'&&(receipt.status==='published'||signaturePbiReceiptHash===undefined))entry.sourceReceipt=receipt;
  if(!entry.item.hasPbiSignature&&signaturePbiReceiptHash===undefined||hex(signaturePbiReceiptHash)&&entry.item.pbiReceiptHash===signaturePbiReceiptHash){entry.receipt=receipt;if(receipt.status==='published'&&signaturePbiReceiptHash)entry.signatureDeliveryHash=signaturePbiReceiptHash;}
  changed();}
 export function assetPublicationFreshnessHint():string|undefined{restore();return [...additions.values()].reverse().find(entry=>entry.receipt?.status==='published'&&!entry.marketSeen)?.sourceDigest;}
@@ -140,10 +146,14 @@ function drop(digest:string){additions.delete(digest);}
 export function acceptDiscoveredPublicAssets(catalog:PublicMarketCatalog):void{
  restore();let changed=false;
  for(const entry of additions.values()){
-  if(entry.marketSeen&&entry.sourceSeen)continue;
-  const observed=catalog.items.find(item=>matches(item,entry)&&(!entry.item.hasPbiSignature||item.ownerUsername===entry.username&&item.ownerIdentity?.userId===entry.owner.accountUid));
+  if(entry.marketSeen&&entry.marketSourceSeen&&entry.sourceSeen)continue;
+  const observed=catalog.items.find(item=>matches(item,entry)&&!item.admittedOwnerUserId
+   &&item.ownerUsername===entry.username
+   &&(item.ownerIdentity?item.ownerIdentity.userId===entry.owner.accountUid:!entry.item.hasPbiSignature));
   if(!observed)continue;
-  // The original can trade with a later authorship append still in delivery.
+  // Market and profile observations can both confirm Source delivery. Only
+  // a Market observation releases the first Buy, even before the PBI append.
+  if(!entry.marketSourceSeen&&observed.ownerIdentity){entry.marketSourceSeen=true;changed=true;}
   if(!entry.sourceSeen){entry.sourceSeen=true;changed=true;}
   if(!entry.marketSeen&&matchesSignature(observed,entry)){
    entry.marketSeen=true;

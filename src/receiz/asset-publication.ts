@@ -3,7 +3,7 @@ export type AssetPublicationReceipt={status:'published';artifactDigest:string;op
 export type AssetPublicationSourceState={schema:'bank.asset-publication.v1';ownerReceizId:string;intentDigest:string;sourceDigest:string;filename:string;mimeType:string;status:'pending'|'published'|'rejected';receipt?:AssetPublicationReceipt;pbiReceiptHash?:string;pbiDeliveryReceiptHash?:string;creationDismissed?:true;privateOriginalDeliveryPending?:true};
 export type AssetPublicationState=AssetPublicationSourceState&{pendingSources?:readonly AssetPublicationSourceState[]};
 export type AssetPublicationDelivery={status:'pending'|'published'|'rejected';showcaseArtifactDigest?:string;code?:string};
-type Dependencies={ownerReceizId:string;assertOpen():void;lock<T>(run:()=>Promise<T>):Promise<T>;read():Promise<unknown>;write(next:AssetPublicationState,previous:unknown):Promise<void>;seal(intent:unknown):Promise<File>;retain(source:File):Promise<string>;restore(digest:string,filename:string,mimeType:string):Promise<File>;readIntent(source:File):Promise<unknown>;readSignature?(source:File):Promise<{pbiReceiptHash:string}|null>;privateOriginalDelivery?(source:File):Promise<(()=>Promise<void>)|null>;publish(source:File):Promise<AssetPublicationReceipt>};
+type Dependencies={ownerReceizId:string;assertOpen():void;lock<T>(run:()=>Promise<T>):Promise<T>;read():Promise<unknown>;write(next:AssetPublicationState,previous:unknown):Promise<void>;seal(intent:unknown):Promise<File>;retain(source:File):Promise<string>;restore(digest:string,filename:string,mimeType:string):Promise<File>;readIntent(source:File):Promise<unknown>;readSignature?(source:File):Promise<{pbiReceiptHash:string}|null>;privateOriginalDelivery?(source:File):Promise<(()=>Promise<void>)|null>;publish(source:File):Promise<AssetPublicationReceipt>;onSourceReceipt?(digest:string,receipt:AssetPublicationReceipt):void};
 // In-process coordination only; the encrypted publication checkpoint owns recovery.
 type DeliveryFlight={promise:Promise<AssetPublicationReceipt>;state:AssetPublicationSourceState};
 const deliveries=new Map<string,DeliveryFlight>();
@@ -229,7 +229,10 @@ export function createAssetPublication(dependencies:Dependencies){
    flight=selectedFlight;deliveries.set(key,flight);
    notifyDelivery({ownerReceizId:dependencies.ownerReceizId,sourceDigest:held.state.sourceDigest,active:true,timing});
    const finished=(publication:AssetPublicationDelivery)=>{if(deliveries.get(key)===selectedFlight)deliveries.delete(key);if(deliveryTimings.get(key)===timing)deliveryTimings.delete(key);notifyDelivery({ownerReceizId:dependencies.ownerReceizId,sourceDigest:held.state.sourceDigest,active:false,publication,timing});};
-   void flight.promise.then(receipt=>finished(projectReceipt(receipt)),()=>finished({status:'pending',code:'BANK_ASSET_PUBLICATION_DELIVERY_PENDING'}));
+   void flight.promise.then(receipt=>{
+    try{dependencies.onSourceReceipt?.(held.state.sourceDigest,receipt);}catch{/* Display observation cannot veto Source delivery. */}
+    finished(projectReceipt(receipt));
+   },()=>finished({status:'pending',code:'BANK_ASSET_PUBLICATION_DELIVERY_PENDING'}));
   }
   // Calling the publisher above starts delivery now. No timer, artificial delay,
   // or network acknowledgment sits between durable local truth and its display.

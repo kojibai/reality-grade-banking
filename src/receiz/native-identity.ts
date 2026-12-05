@@ -1968,7 +1968,12 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         const delivery=openPublicationRuntime();void delivery.catch(()=>{});
         const username=presentationUsername??keyFile.owner.username,uid=accountUid??knownWallet?.wallet.userId;
         if(composed&&username&&uid){const native=await awaitImportPublication();await native.admitConnectedComposerSource({file,ownerReceizId:binding.artifactOwnerReceizId,username,profileIdentity:uid,assertCurrent:noteOpen,onLocalAdmission:admission=>{retainCalendarOriginal(uid,admission.original);adoption.retainAssetPublicationAdmission(admission,{identityDigest:binding.artifactSha256,accountUid:uid,isCurrent:()=>!lifetime.signal.aborted,artwork:admission.artwork??artwork});}});}
-        const receipt=await(await delivery).publish(file);lifetime.signal.throwIfAborted();if(!publicationDigest)throw Error('BANK_ASSET_PUBLICATION_SOURCE_UNAVAILABLE');adoption.acknowledgeAssetPublication(publicationDigest,receipt);if(receipt.status!=='rejected')void adoption.refreshAssetPublicationCatalog(publicationDigest);return receipt;},
+        const receipt=await(await delivery).publish(file);lifetime.signal.throwIfAborted();return receipt;},
+      onSourceReceipt:(digest,receipt)=>{
+        if(lifetime.signal.aborted)return;
+        adoption.acknowledgeAssetPublication(digest,receipt);
+        if(receipt.status!=='rejected')void adoption.refreshAssetPublicationCatalog(digest);
+      },
     });
     const result=localOnly?await publication.pending():composed?await publication.createLocal(intent):input?await publication.create(intent):await publication.resume(sourceDigest);
     if(!result)throw Error('BANK_ASSET_PUBLICATION_NONE');

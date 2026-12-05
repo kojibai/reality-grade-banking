@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
 import {parsePublicProfile} from '../src/receiz/public-profile';
 import {profileFixture} from './fixtures/public-profile';
-import type {PublicMarketCatalog} from '../src/receiz/public-market';
+import {fetchPublicMarket,type PublicMarketCatalog} from '../src/receiz/public-market';
 import {retainPublicAsset,retainedPublicAsset} from '../src/receiz/public-asset-page';
 const selected=vi.hoisted(()=>({catalog:null as PublicMarketCatalog|null,status:'loading'}));
 vi.mock('../src/receiz/usePublicMarket',()=>({usePublicMarket:()=>({...selected,error:null})}));
@@ -28,6 +28,9 @@ it('never declares an Original absent from a historical, pending or failed colle
   expect(fetcher).not.toHaveBeenCalled();
   selected.catalog={...selected.catalog!,items:[item],complete:true};
   await act(async()=>root.render(<PublicExplorer active={false}/>));
+  const statusBarSurface=host.querySelector('.bank-status-bar-surface');
+  expect(statusBarSurface?.getAttribute('aria-hidden')).toBe('true');
+  expect(statusBarSurface?.nextElementSibling?.matches('header.app-header')).toBe(true);
   expect(host.querySelector('.asset-detail-heading')?.textContent).toContain(item.title);expect(host.textContent).not.toContain('not in the available public collection');
  }finally{await act(async()=>root.unmount());}
 });
@@ -103,12 +106,12 @@ it('keeps the carried shares held visible through an older or thin Market refres
  }finally{removeEventListener('bankeiz:asset-metadata',metadata);await act(async()=>root.unmount());}
 });
 
-it.each(['receipt','existing public observation','public observation before PBI delivery'] as const)('shows actual launch preparation and enables Buy on the %s without a share inventory request',async transition=>{
- const {acknowledgeAssetPublication,acceptDiscoveredPublicAssets,admittedAssetPublicationItem,forgetAssetPublicationAdmissions,retainAssetPublicationAdmission}=await import('../src/receiz/asset-publication-adoption');
+it.each(['receipt','existing public observation','public observation before PBI delivery','pending receipt before retry'] as const)('keeps preparing shares until exact Market discovery across %s',async transition=>{
+ const {acknowledgeAssetPublication,acceptDiscoveredProfileAssets,acceptDiscoveredPublicAssets,admittedAssetPublicationItem,forgetAssetPublicationAdmissions,retainAssetPublicationAdmission}=await import('../src/receiz/asset-publication-adoption');
  const {PublicAssetDetail}=await import('../src/features/market/PublicAssetDetail');
  const {createAssetPublication,waitForAssetPublicationDelivery}=await import('../src/receiz/asset-publication');
- const signed=transition==='public observation before PBI delivery';
- const digest=(transition==='receipt'?'7':signed?'9':'8').repeat(64),username='launchartist',accountUid='launch-owner';
+ const retry=transition==='pending receipt before retry',signed=retry||transition==='public observation before PBI delivery';
+ const digest=(transition==='receipt'?'7':retry?'6':signed?'9':'8').repeat(64),username='launchartist',accountUid='launch-owner';
  const reference={schema:'receiz.imported-proof-source.v1',artifactSha256:digest,byteLength:2,filename:'asset.receizbundle',mimeType:'application/vnd.receiz.bundle+json',bytes:{kind:'bytes',sha256:'b'.repeat(64),byteLength:2,contentByteLength:2,height:0}};
  const source='/api/profile/showcase/imported-source?'+new URLSearchParams({reference:JSON.stringify(reference)});
  const owner={identityDigest:'d'.repeat(64),accountUid};
@@ -119,14 +122,14 @@ it.each(['receipt','existing public observation','public observation before PBI 
  const host=document.createElement('div'),root=createRoot(host),onTrade=vi.fn(),fetcher=vi.fn(()=>new Promise<Response>(()=>{}));
  vi.stubGlobal('fetch',fetcher);
  const receipt={status:'published' as const,artifactDigest:'e'.repeat(64),operationCount:1,visibleChildCount:1};
- let complete!:()=>void;
- const delivery=new Promise<typeof receipt>(resolve=>{complete=()=>resolve(receipt);});
+ let complete!:(result?:import('../src/receiz/asset-publication').AssetPublicationReceipt)=>void;
+ const delivery=new Promise<import('../src/receiz/asset-publication').AssetPublicationReceipt>(resolve=>{complete=(result=receipt)=>resolve(result);});
  const sourceFile=new File(['exact held source'],'launch.receizbundle');
  const ownerReceizId='launch.receiz.id',intent={title:item.title};
  let state:import('../src/receiz/asset-publication').AssetPublicationState|null=null;
  const publisher=createAssetPublication({ownerReceizId,assertOpen(){},lock:async run=>run(),read:async()=>state,
   write:async next=>{state=next;},seal:async()=>sourceFile,retain:async()=>digest,restore:async()=>sourceFile,
-  readIntent:async()=>intent,publish:()=>delivery});
+  readIntent:async()=>intent,publish:()=>delivery,onSourceReceipt:acknowledgeAssetPublication});
  const button=(text:string)=>[...host.querySelectorAll('button')].find(button=>button.textContent===text);
  try{
   await act(async()=>root.render(<PublicAssetDetail item={item} onTrade={onTrade}/>));
@@ -139,12 +142,42 @@ it.each(['receipt','existing public observation','public observation before PBI 
   expect(button('Take cash')?.disabled).toBe(false);
   button('Shares are preparing')?.click();expect(onTrade).not.toHaveBeenCalled();
   const initialReads=fetcher.mock.calls.slice();
-  await act(async()=>acknowledgeAssetPublication(digest,{status:'pending',code:'BANK_ASSET_PUBLICATION_DELIVERY_PENDING'}));
+  if(!retry)await act(async()=>acknowledgeAssetPublication(digest,{status:'pending',code:'BANK_ASSET_PUBLICATION_DELIVERY_PENDING'}));
   expect(button('Shares are preparing')?.disabled).toBe(true);
-  await act(async()=>{
-   if(transition==='receipt')acknowledgeAssetPublication(digest,receipt);
-   else acceptDiscoveredPublicAssets({items:[{...item,admittedOwnerUserId:undefined,hasPbiSignature:false,pbiReceiptHash:undefined,ownerIdentity:{userId:accountUid,username,createdAt:'2026-11-30T12:00:00Z'}}],complete:true,revision:'accepted',observedAt:null,sourceCount:1});
-  });
+  if(retry){
+   const failure={status:'pending' as const,code:'BANK_ASSET_PUBLICATION_DELIVERY_PENDING'};
+   const finished=waitForAssetPublicationDelivery(ownerReceizId,digest);
+   await act(async()=>{complete(failure);await finished;});
+   expect(waitForAssetPublicationDelivery(ownerReceizId,digest)).toBeUndefined();
+   expect(button('Shares are preparing')?.disabled).toBe(true);
+   expect(button('Shares are preparing')?.querySelector('.inline-opening.is-compact')).toBeTruthy();
+   expect(JSON.parse(localStorage.getItem('bankeiz-admitted-public-assets-v1')??'[]').find((row:{sourceDigest:string})=>row.sourceDigest===digest)?.sourceReceipt).toEqual(failure);
+  }
+  const observed={...item,admittedOwnerUserId:undefined,hasPbiSignature:false,pbiReceiptHash:undefined,
+   ownerIdentity:{userId:accountUid,username,createdAt:'2026-11-30T12:00:00Z'}};
+  const market={items:[observed],complete:true,revision:'accepted',observedAt:null,sourceCount:1};
+  if(transition==='receipt'){
+   const finished=waitForAssetPublicationDelivery(ownerReceizId,digest);
+   await act(async()=>{complete();await finished;});
+   expect(waitForAssetPublicationDelivery(ownerReceizId,digest)).toBeUndefined();
+   expect(button('Shares are preparing')?.disabled).toBe(true);
+   await act(async()=>acceptDiscoveredProfileAssets({...parsePublicProfile(profileFixture(),'alexmorgan'),username,userId:accountUid,items:[observed]}));
+   expect(button('Shares are preparing')?.disabled).toBe(true);
+   await act(async()=>acceptDiscoveredPublicAssets({...market,items:[{...observed,ownerIdentity:{...observed.ownerIdentity,userId:'another-owner'}}]}));
+   expect(button('Shares are preparing')?.disabled).toBe(true);
+  }else if(retry){
+   await act(async()=>acknowledgeAssetPublication(digest,receipt));
+   expect(button('Shares are preparing')?.disabled).toBe(true);
+  }
+  if(transition==='receipt'){
+   const row={id:item.id,receizId:item.assetId,title:item.title,ownerUsername:username,ownerUserId:accountUid,ownerCreatedAt:observed.ownerIdentity.createdAt,visibility:'public',profileOriginal:original};
+   fetcher.mockResolvedValueOnce(Response.json({ok:true,transport:{publicOriginals:[row]}}));
+   let catalog:PublicMarketCatalog|undefined;
+   await act(async()=>{catalog=await fetchPublicMarket(undefined,digest);});
+   expect(catalog?.items[0]).toMatchObject({id:item.id,originalDigest:digest,ownerIdentity:observed.ownerIdentity});
+   expect(fetcher.mock.calls.slice(initialReads.length)).toEqual([['/api/bank/public-market/membership?afterPublication='+digest,expect.any(Object)]]);
+  }else await act(async()=>acceptDiscoveredPublicAssets(market));
+  const readinessReads=fetcher.mock.calls.slice();
   expect(button('Shares are preparing')).toBeUndefined();
   if(signed)expect(admittedAssetPublicationItem(digest,username,accountUid)?.pbiReceiptHash).toBe('f'.repeat(64));
   expect(button('Buy ownership')?.disabled).toBe(false);
@@ -152,7 +185,7 @@ it.each(['receipt','existing public observation','public observation before PBI 
   expect(onTrade).toHaveBeenCalledOnce();expect(onTrade).toHaveBeenCalledWith('buy',item.id);
   await act(async()=>acknowledgeAssetPublication(digest,{status:'pending',code:'LATE_PUBLICATION_RESULT'}));
   expect(button('Buy ownership')?.disabled).toBe(false);
-  expect(fetcher.mock.calls).toEqual(initialReads);
+  expect(fetcher.mock.calls).toEqual(readinessReads);
  }finally{
   const pending=waitForAssetPublicationDelivery(ownerReceizId,digest);
   await act(async()=>{complete();await pending;root.unmount();});
