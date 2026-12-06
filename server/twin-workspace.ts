@@ -5,8 +5,8 @@ const failure=(error:string,status=503)=>Response.json({ok:false,error},{status,
 /** Named operations only, using the existing Identity Seal continuation and
  * native owner routes. No private owner or transport is chosen by model args. */
 export async function relayTwinWorkspace(request:Request):Promise<Response>{
- const url=new URL(request.url);
- if(request.method!=='POST'||url.search||request.headers.get('origin')!==url.origin||request.headers.has('cookie')||request.headers.has('authorization'))return failure('twin_workspace_request_refused',403);
+ const url=new URL(request.url),authorization=request.headers.get('authorization');
+ if(request.method!=='POST'||url.search||request.headers.get('origin')!==url.origin||request.headers.has('cookie')||authorization!==null&&!/^Bearer [-A-Za-z0-9._~+/=]{1,4096}$/.test(authorization))return failure('twin_workspace_request_refused',403);
  try{
   let input:Record<string,unknown>,file:File|undefined;
   if(request.headers.get('content-type')?.startsWith('multipart/form-data')){
@@ -19,6 +19,8 @@ export async function relayTwinWorkspace(request:Request):Promise<Response>{
   }else{if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return failure('twin_workspace_input_invalid',400);input=await readJson(request,64*1024);}
   if(!record(input)||Object.keys(input).some(key=>!['accountUid','continuation','action','patch','style','prompt','operation','view','taskId','workAction'].includes(key))||typeof input.accountUid!=='string'||!uuid.test(input.accountUid)||!['inspect','save','portrait','mind','work','task','manage-work'].includes(String(input.action)))return failure('twin_workspace_input_invalid',400);
   const action=String(input.action),write=['save','portrait','task','manage-work'].includes(action),op=input.operation;
+  const brandedOutreach=action==='task'||action==='manage-work'&&input.workAction==='send';
+  if(authorization&&!brandedOutreach)return failure('twin_workspace_request_refused',403);
   if(input.view!==undefined&&(action!=='work'||(input.view!=='tasks'&&input.view!=='summary')))return failure('twin_workspace_input_invalid',400);
   if(write&&(!record(op)||Object.keys(op).some(key=>!['id','quoteExpiresAt'].includes(key))||typeof op.id!=='string'||!/^[A-Za-z0-9:_-]{8,100}$/.test(op.id)||typeof op.quoteExpiresAt!=='string'||!Number.isFinite(Date.parse(op.quoteExpiresAt))))return failure('twin_workspace_operation_required',400);
   if(action==='save'&&!record(input.patch)||action==='portrait'&&(!file||!['photoreal','illustrated','stylized-3d','sigil-born'].includes(String(input.style))||typeof input.prompt!=='string'||input.prompt.length>2400)||action==='task'&&(typeof input.prompt!=='string'||!input.prompt.trim()||input.prompt.length>8000))return failure('twin_workspace_input_invalid',400);
@@ -29,7 +31,7 @@ export async function relayTwinWorkspace(request:Request):Promise<Response>{
   const proof=continuationProof(input.continuation),signal=AbortSignal.any([request.signal,AbortSignal.timeout(action==='portrait'?120_000:60_000)]),base={credentials:'omit' as const,redirect:'error' as const,signal};
   const continued=await fetch(origin+'/api/auth/receiz-id/continue',{...base,method:'POST',headers:{'content-type':'application/json'},body:proof});const admitted=await readJson(continued,4*1024*1024);
   if(!continued.ok||admitted.ok!==true||!record(admitted.session)||admitted.session.uid!==input.accountUid)return failure('twin_workspace_owner_mismatch',403);const cookie=freshCookie(continued.headers);if(!cookie)return failure('twin_workspace_session_unavailable',403);
-  const native=async(path:string,method='GET',body?:BodyInit)=>{const response=await fetch(origin+path,{...base,method,headers:{accept:'application/json',cookie,...(typeof body==='string'?{'content-type':'application/json'}:{})},...(body?{body}:{})});const result=await readJson(response,16*1024*1024);if(!response.ok||result.ok!==true)throw Error(typeof result.error==='string'?result.error:'twin_result_unconfirmed');return result;};
+  const native=async(path:string,method='GET',body?:BodyInit)=>{const response=await fetch(origin+path,{...base,method,headers:{accept:'application/json',cookie,...(brandedOutreach&&authorization?{authorization}:{}),...(typeof body==='string'?{'content-type':'application/json'}:{})},...(body?{body}:{})});const result=await readJson(response,16*1024*1024);if(!response.ok||result.ok!==true)throw Error(typeof result.error==='string'?result.error:'twin_result_unconfirmed');return result;};
   let result:Record<string,unknown>;
   if(action==='inspect')result=await native('/api/world/agent');
   else if(action==='save')result=await native('/api/world/agent','PATCH',JSON.stringify({configurationPatch:input.patch,clientOperationId:(op as Record<string,unknown>).id,quoteExpiresAt:(op as Record<string,unknown>).quoteExpiresAt}));

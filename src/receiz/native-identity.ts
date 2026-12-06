@@ -337,7 +337,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   const callMembershipPath=/^\/api\/chat\/conversations\/[a-f0-9-]{36}\/calls\/[a-f0-9-]{36}\/participants$/i;
   const clientFetches = new WeakMap<ReceizClient,(path:string,init?:RequestInit)=>Promise<Response>>();
   const governanceGrants = new WeakMap<ReceizClient, Pick<import('@receiz/sdk').ReceizProofAuthorityV123,'authorityDigest'|'applicationId'|'keyId'|'artifactDigest'|'revocationHead'>>();
-  const clientAccounts = new WeakMap<ReceizClient, { applicationId: string; accountUid: string }>();
+  const clientAccounts = new WeakMap<ReceizClient, { applicationId: string; accountUid: string; accessToken: string }>();
   type WalletReadRequest = { prefetched?: { client: ReceizClient; applicationId: string; accountUid: string; response: Promise<unknown> } };
   let presentationUsername = keyFile.owner.username;
   let confirmedUsername:string|null=null;
@@ -453,7 +453,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       if(session.twinAccess!==null)confirmedTwinAccess=session.twinAccess;
       const {authorityDigest,applicationId:grantApp,keyId,artifactDigest,revocationHead}=grant;
       governanceGrants.set(protectedClient,{authorityDigest,applicationId:grantApp,keyId,artifactDigest,revocationHead});
-      clientAccounts.set(protectedClient, { applicationId, accountUid: session.uid });
+      clientAccounts.set(protectedClient, { applicationId, accountUid: session.uid, accessToken: grant.accessToken });
       clientCallCleanup.set(protectedClient,path=>{
         if(!callMembershipPath.test(path)||Date.now()>callCleanupUntil)throw Error('MESSAGING_CLEANUP_CLOSED');
         return nativeFetch(`https://receiz.com${path}`,{method:'DELETE',headers:{authorization:`Bearer ${grant.accessToken}`},signal:AbortSignal.timeout(20_000),keepalive:true});
@@ -847,7 +847,15 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         const continuation=await unsigned.identity.buildReceizIdContinueRequest({schema:'receiz.device.identity.v1',createdAt:keyFile.issuedAt,updatedAt:keyFile.issuedAt,localUid:keyFile.owner.uid,username:keyFile.owner.username??keyFile.keyId,displayName:keyFile.owner.displayName??keyFile.owner.username??'Receiz account',deviceName:null,keyFile:transportKeyFile},{passphrase:transportPhrase});assertOpen();
         const data={...input,accountUid:uid,continuation:typeof continuation==='string'?continuation:JSON.stringify(continuation)};
         const form=file?new FormData():null;if(form){form.set('input',JSON.stringify(data));form.set('image',file!);}
-        const response=await fetch('/api/bank/twin-workspace',{method:'POST',credentials:'omit',redirect:'error',signal:lifetime.signal,...(form?{body:form}:{headers:{'content-type':'application/json'},body:JSON.stringify(data)})});assertOpen();return response.json();
+        const headers=new Headers(form?undefined:{'content-type':'application/json'});
+        if(input.action==='task'||input.action==='manage-work'&&input.workAction==='send'){
+          const launch=await connectClient(BANK_MESSAGING_SCOPES,BANK_MESSAGING_CONSENT);
+          assertOpen();
+          const grant=clientAccounts.get(launch);
+          if(grant?.accountUid!==uid||grant.applicationId!==BANK_APPLICATION_ID)throw Error('TWIN_WORKSPACE_IDENTITY_CHANGED');
+          headers.set('authorization','Bearer '+grant.accessToken);
+        }
+        const response=await fetch('/api/bank/twin-workspace',{method:'POST',credentials:'omit',redirect:'error',signal:lifetime.signal,headers,body:form??JSON.stringify(data)});assertOpen();return response.json();
       }});
     })().catch(error=>{twinWorkspacePromise=undefined;throw error;});
   }

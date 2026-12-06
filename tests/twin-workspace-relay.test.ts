@@ -4,6 +4,24 @@ afterEach(()=>vi.unstubAllGlobals());
 const request=(body:Record<string,unknown>,headers:Record<string,string>={})=>new Request('https://bankeiz.com/api/bank/twin-workspace',{method:'POST',headers:{origin:'https://bankeiz.com','content-type':'application/json',...headers},body:JSON.stringify({accountUid:uid,continuation,...body})});
 const host=(native:(path:string,init:RequestInit)=>Response|Promise<Response>,owner=uid)=>{const fetcher=vi.fn<typeof fetch>(async(url,init={})=>{const path=new URL(String(url)).pathname;expect(init.credentials).toBe('omit');expect(init.redirect).toBe('error');if(path==='/api/auth/receiz-id/continue')return Response.json({ok:true,session:{uid:owner}},{headers:{'set-cookie':cookie+'; HttpOnly; Secure; Path=/'}});expect(new Headers(init.headers).get('cookie')).toBe(cookie);return native(path,init);});vi.stubGlobal('fetch',fetcher);return fetcher;};
 it('uses the existing same-owner continuation and one named read without returning session credentials',async()=>{const fetcher=host(path=>{expect(path).toBe('/api/world/agent');return Response.json({ok:true,profile:{userId:uid,username:'studio'},agent:null,avatar:null});});const response=await relayTwinWorkspace(request({action:'inspect'}));expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toBe('no-store');expect(await response.text()).not.toMatch(/signed-session|fixture-not-live/);expect(fetcher).toHaveBeenCalledTimes(2);});
+it('uses the existing Bank application grant only to launch a task or send saved outreach',async()=>{
+ const authorization='Bearer fixture.bank.grant';
+ const taskId='22222222-2222-4222-8222-222222222222';
+ const writes:unknown[]=[];
+ const fetcher=host((path,init)=>{
+  expect(path).toBe('/api/world/concierge/tasks');
+  expect(new Headers(init.headers).get('authorization')).toBe(authorization);
+  writes.push(JSON.parse(String(init.body)));
+  return Response.json({ok:true,task:{id:'task-one'}});
+ });
+ expect((await relayTwinWorkspace(request({action:'task',prompt:'Find contacts',operation},{authorization}))).status).toBe(200);
+ expect((await relayTwinWorkspace(request({action:'manage-work',workAction:'send',taskId,operation},{authorization}))).status).toBe(200);
+ expect(new Headers(fetcher.mock.calls[0][1]?.headers).has('authorization')).toBe(false);
+ expect((await relayTwinWorkspace(request({action:'work',view:'tasks'},{authorization}))).status).toBe(403);
+ expect((await relayTwinWorkspace(request({action:'manage-work',workAction:'archive',taskId,operation},{authorization}))).status).toBe(403);
+ expect(fetcher).toHaveBeenCalledTimes(4);
+ expect(writes).toEqual([{action:'start',message:'Find contacts',clientOperationId:operation.id},{action:'send',taskId,savedWork:true,clientOperationId:operation.id}]);
+});
 it('reads only the native task board when chat is watching one outreach task',async()=>{
  const fixture={id:'task-one',status:'running'};
  const fetcher=host(path=>{expect(path).toBe('/api/world/concierge/tasks');return Response.json({ok:true,tasks:[fixture]});});
