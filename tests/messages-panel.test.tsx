@@ -43,6 +43,27 @@ it('does no organizer work on ordinary opening and preserves the conversation dr
  const {createNativeOrganizer}=await import('../src/receiz/native-organizer');const held=createNativeOrganizer({accountUid:uid,request}),organizer=vi.fn(async()=>held),identity={...f.identity,organizer};
  try{await f.render(true,identity);expect(organizer).not.toHaveBeenCalled();await f.click('Messages');await f.click('Open conversation '+conversation.title);await f.input('Message…','Keep this exact draft');await f.click('Contacts');await act(async()=>{await vi.waitFor(()=>expect(request).toHaveBeenCalledTimes(1));});await f.click('Return to conversation');expect(f.host.querySelector<HTMLInputElement>('[aria-label="Message…"]')?.value).toBe('Keep this exact draft');expect(organizer).toHaveBeenCalledTimes(1);expect(request).toHaveBeenCalledTimes(1);expect(f.api.send).not.toHaveBeenCalled();}finally{f.unmount();}
 });
+it.each([false,true])('opens the same saved contact and Twin outreach thread in both directions (held contact: %s)',async held=>{
+ await (await import('../src/features/messages/MessagesPanel')).preloadMessageOrganizer();
+ const {createNativeOrganizer}=await import('../src/receiz/native-organizer');
+ const f=fixture(),saved={id:'saved-studio',linkedUserId:'',fullName:'Studio Owner',email:'owner@example.test',phone:'',notes:'Verified research details',createdAt:message.createdAt,updatedAt:message.createdAt,interactions:[{id:'outreach',kind:'email',summary:'Email sent',detail:'',occurredAt:message.createdAt,conversationId:threadId}]};
+ const response=deferred<Response>(),request=vi.fn(()=>response.promise),createEmail=vi.fn(async()=>threadId);
+ f.api.createEmailConversation=createEmail;
+ const organizer=createNativeOrganizer({accountUid:uid,request});
+ if(held)organizer.mergeSavedContacts(uid,[saved]);
+ const identity={...f.identity,organizer:async()=>organizer,knownOrganizer:()=>organizer};
+ try{
+  await f.render(true,identity);await f.click('Messages');await f.click('Open conversation Sam');
+  await f.input('Message…','Keep my existing draft');await f.click('Open Sam contact');
+  if(!held){expect(f.host.textContent).not.toContain('Edit contact');await act(async()=>response.resolve(Response.json({ok:true,signedIn:true,complete:true,ownerUid:uid,projection:{ownerUid:uid,complete:true,contacts:[saved]}})));}
+  expect(f.host.textContent).toContain('Studio Owner');expect(f.host.textContent).toContain(saved.notes);
+  await f.click('Message');expect(f.host.querySelector('.sheet-header h2')?.textContent).toBe('Sam');
+  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Message…"]')?.value).toBe('Keep my existing draft');
+  await f.click('Contacts');await f.click(saved.fullName);await f.click('Message');
+  expect(f.host.querySelector('[data-chat-message="'+message.id+'"]')).not.toBeNull();
+  expect(createEmail).not.toHaveBeenCalled();expect(f.api.createConversation).not.toHaveBeenCalled();expect(f.api.send).not.toHaveBeenCalled();
+ }finally{response.resolve(Response.json({ok:false}));f.unmount();}
+});
 it.each(['csv','json'] as const)('opens a %s email-only contact card before drafting a Bankeiz message',async format=>{
  await (await import('../src/features/messages/MessagesPanel')).preloadMessageOrganizer();
  const {createNativeOrganizer}=await import('../src/receiz/native-organizer');

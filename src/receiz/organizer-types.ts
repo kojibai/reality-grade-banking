@@ -6,7 +6,7 @@ export interface OrganizerContact {
  id:string;linkedUserId:string;fullName:string;email:string;phone:string;
  company?:string;role?:string;location?:string;notes?:string;tags?:string[];
  emails?:string[];phones?:string[];createdAt:string;updatedAt:string;
- interactions:Array<{id:string;kind:string;summary:string;detail:string;occurredAt:string}>;
+ interactions:Array<{id:string;kind:string;summary:string;detail:string;occurredAt:string;conversationId?:string}>;
  [key:string]:unknown;
 }
 export interface OrganizerEvent {
