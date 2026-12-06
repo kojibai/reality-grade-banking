@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {BANK_PAYMENT_ORIGINS} from '../src/receiz/config.js';
 import {readTwinCreditFunding} from '../src/receiz/twin-credit-funding.js';
 import {ownerTwinAccountAccess} from '../src/receiz/twin-access.js';
 import {twinCheckoutSession,twinCheckoutSecret,twinBillingPortalUrl} from '../src/receiz/twin-upgrade.js';
@@ -12,6 +14,26 @@ async function boundedText(response:Response|Request,limit:number){
 function freshSession(headers:Headers):string|null {
  const cookies=headers.getSetCookie(),matches=cookies.flatMap(cookie=>{const match=/^receiz_session=([A-Za-z0-9_.-]{20,8192})(?:;|$)/.exec(cookie);return match&&/;\s*HttpOnly(?:;|$)/i.test(cookie)?['receiz_session='+match[1]]:[];});
  return matches.length===1?matches[0]:null;
+}
+const upgradeReturnHeaders={
+ 'cache-control':'no-store',
+ 'content-type':'text/html; charset=utf-8',
+ 'referrer-policy':'no-referrer',
+ 'x-content-type-options':'nosniff',
+ 'x-frame-options':'SAMEORIGIN',
+};
+/** An iframe return only asks the open app to check its original checkout. */
+export function twinUpgradeCheckoutReturn(request:Request):Response {
+ const url=new URL(request.url),sessions=url.searchParams.getAll('session_id');
+ if(request.method!=='GET'||sessions.length!==1||!twinCheckoutSession(sessions[0])||
+  [...url.searchParams.keys()].some(key=>key!=='session_id'))return json({ok:false,error:'Invalid account upgrade return.'},400);
+ const sessionId=sessions[0];
+ const signal=JSON.stringify({source:'receiz-bank-card-return',type:'checkout-returned',sessionId});
+ const script=`if(window.parent!==window)window.parent.postMessage(${signal},${JSON.stringify(url.origin)});`;
+ const hash=createHash('sha256').update(script).digest('base64');
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Business upgrade · Bankeiz</title><main><h1>Return to Bankeiz</h1><p>Bankeiz checks the payment on your existing Receiz account.</p><a href="/" target="_top">Open Bankeiz</a></main><script>${script}</script></html>`,{headers:{...upgradeReturnHeaders,
+  'content-security-policy':`default-src 'none'; script-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+ }});
 }
 /** A single-request adapter to the existing Receiz website checkout. Its fresh
  * session stays in server memory and never becomes a Bank cookie or bearer. */
@@ -63,8 +85,9 @@ export async function relayTwinUpgrade(request:Request):Promise<Response>{
    }
    if(action==='billing')return json({ok:true,accountUid:input.accountUid,twinAccess:false});
   }
+  const bankeizReturnOrigin=BANK_PAYMENT_ORIGINS.find(origin=>origin===url.origin);
   if(checkout)checkoutStarted=true;
-  const result=await fetch(root+(checkout?'/api/stripe/checkout':'/api/premium/sync?session_id='+encodeURIComponent(input.sessionId as string)),{...base,method:checkout?'POST':'GET',headers:{'content-type':'application/json',cookie},...(checkout?{body:JSON.stringify({plan:'business',interval:input.interval,uiMode:'embedded'})}:{})});
+  const result=await fetch(root+(checkout?'/api/stripe/checkout':'/api/premium/sync?session_id='+encodeURIComponent(input.sessionId as string)),{...base,method:checkout?'POST':'GET',headers:{'content-type':'application/json',cookie},...(checkout?{body:JSON.stringify({plan:'business',interval:input.interval,uiMode:'embedded',...(bankeizReturnOrigin?{bankeizReturnOrigin}:{})})}:{})});
   const outcome=object(JSON.parse(await boundedText(result,8192)));if(!result.ok||outcome.ok!==true)return fail(result.status===403?403:503);
   if(!checkout)return json({ok:true,accountUid:input.accountUid,twinAccess:ownerTwinAccountAccess({plan:outcome.plan})===true});
   if(!twinCheckoutSession(outcome.sessionId)||!twinCheckoutSecret(outcome.sessionId,outcome.clientSecret)||outcome.mode!=='embedded')return fail();

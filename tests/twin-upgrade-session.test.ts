@@ -23,3 +23,25 @@ it('allows retry only after a proven pre-checkout failure; an unknown outcome st
  await session.run({action:'status'});expect(session.known().uncertain).toBe(true);
  await session.run({action:'checkout',interval:'month'});expect(upgrade).toHaveBeenCalledTimes(3);
 });
+
+it('rechecks only the original checkout when completion arrives before the plan is ready',async()=>{
+ vi.useFakeTimers();
+ try{
+  const upgrade=vi.fn()
+   .mockResolvedValueOnce(checkout)
+   .mockResolvedValueOnce({accountUid:'owner',twinAccess:false})
+   .mockResolvedValueOnce({accountUid:'owner',twinAccess:true});
+  const session=twinUpgradeSession({upgradeTwin:upgrade} as unknown as OpenIdentity);
+  await session.run({action:'checkout',interval:'month'});
+  const completed=session.confirmCheckout();
+  expect(session.confirmCheckout()).toBe(completed);
+  await vi.runAllTimersAsync();
+  await completed;
+  expect(session.known().result?.twinAccess).toBe(true);
+  expect(upgrade.mock.calls.map(([input])=>input)).toEqual([
+   {action:'checkout',interval:'month'},
+   {action:'status',sessionId:checkout.checkout.sessionId},
+   {action:'status',sessionId:checkout.checkout.sessionId},
+  ]);
+ }finally{vi.useRealTimers();}
+});

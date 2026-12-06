@@ -98,3 +98,17 @@ it('bounds the Twin display without shortening the latest accepted answer or dro
  expect(retained).toMatchObject({hasMore:true,nextCursor:null});
  expect(new TextEncoder().encode(JSON.stringify(display.twinHistory)).byteLength).toBeLessThanOrEqual(512*1024);
 });
+
+it('retains confirmed Business access even when there is no previous inbox display',async()=>{
+ let saved:unknown=null;
+ const open=()=>openMessagingRetention({load:async()=>saved,save:async value=>{saved=value;},isOpen:()=>true});
+ const retained=await open();
+ retained.retainTwinAccess(uid,true);
+ await retained.flush();
+ expect((await open()).known()).toMatchObject({accountUid:uid,twinAccess:true,inbox:[],pages:[]});
+ const next=await open();
+ next.capture(source);
+ next.retainTwinAccess(uid,true);
+ await next.flush();
+ expect((await open()).known()).toMatchObject({accountUid:uid,twinAccess:true,pages:[{messages:[{body:message.body}]}]});
+});

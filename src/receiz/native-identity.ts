@@ -808,8 +808,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       const result=await requestTwinUpgrade(uid,proof,input);
       if(lifetime.signal.aborted||accountUid!==uid)throw Error('MESSAGING_IDENTITY_CHANGED');
       confirmedTwinAccess=result.twinAccess;
-      const retention=await messagingRetention,held=retention.known();
-      if(held?.accountUid===uid)retention.capture({...held,twinAccess:result.twinAccess});
+      (await messagingRetention).retainTwinAccess(uid,result.twinAccess);
       return creditsReserveEligible===undefined?result:{...result,creditsReserveEligible};
   }
   async function twinCreditPurchaseCoordination(){

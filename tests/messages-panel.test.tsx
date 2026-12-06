@@ -925,3 +925,39 @@ it('retains a completed Twin answer with its streamed paragraphs and skips dupli
   expect(reads).not.toHaveBeenCalled();
  }finally{done.resolve();f.unmount();reopened.unmount();}
 });
+
+it('returns from a confirmed embedded Business payment to the same Twin with its draft and can send immediately',async()=>{
+ const {requestTwinUpgrade}=await import('../src/receiz/twin-upgrade');
+ const f=fixture(),checkoutId='cs_test_original_upgrade',proof={keyId:'fixture',signatureB64Url:'fixture'};
+ let business=false,created=0,verified=0;
+ const fetcher=vi.fn<typeof fetch>(async(resource,init)=>{
+  expect(String(resource)).toBe('/api/bank/native/twin-upgrade');
+  const body=JSON.parse(String(init?.body));
+  expect(body.accountUid).toBe(uid);
+  expect(JSON.parse(body.continuation)).toEqual(proof);
+  if(body.action==='checkout'){
+   created++;
+   return Response.json({ok:true,accountUid:uid,twinAccess:false,checkout:{sessionId:checkoutId,clientSecret:checkoutId+'_secret_fixture',interval:'month'}});
+  }
+  expect(body).toMatchObject({action:'status',sessionId:checkoutId});
+  verified++;
+  business=verified===2;
+  return Response.json({ok:true,accountUid:uid,twinAccess:business});
+ });
+ vi.stubGlobal('fetch',fetcher);
+ const identity={...f.identity,knownTwinAccess:()=>business,upgradeTwin:(input:import('../src/receiz/twin-upgrade').TwinUpgradeInput)=>requestTwinUpgrade(uid,proof,input)};
+ try{
+  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Keep my first Business question');await f.submit();await f.click('Explore Business');
+  await f.click('Continue to secure payment');
+  expect(f.host.querySelector('iframe[title="Secure account upgrade"]')).not.toBeNull();
+  await f.click('Check upgrade status');expect(f.host.querySelector('iframe[title="Secure account upgrade"]')).not.toBeNull();
+  await f.click('Check upgrade status');
+  expect(f.host.querySelector('iframe')).toBeNull();
+  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Keep my first Business question');
+  expect(f.api.twin.ask).not.toHaveBeenCalled();
+  await f.submit();
+  expect(f.host.textContent).toContain('A generated answer');
+  expect(f.api.twin.ask).toHaveBeenCalledOnce();
+  expect([created,verified]).toEqual([1,2]);
+ }finally{f.unmount();}
+});

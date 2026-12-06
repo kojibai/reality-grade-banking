@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CardCheckout } from '../../receiz/card-deposit';
 const ORIGIN = 'https://receiz.com';
 // Receiz owns the card runtime. The bank never collects card details or calls Stripe.
-export function ReceizCardCheckout({ checkout, onCheck, purpose='deposit',loading }: { checkout: Pick<CardCheckout,'sessionId'|'clientSecret'> & {amountUsdCents?:string}; onCheck: () => Promise<void>;loading?:ReactNode;purpose?:'deposit'|'upgrade'|'payment'|'credits' }) {
+export function ReceizCardCheckout({ checkout, onCheck, onComplete=onCheck, purpose='deposit',loading }: { checkout: Pick<CardCheckout,'sessionId'|'clientSecret'> & {amountUsdCents?:string}; onCheck: () => Promise<void>;onComplete?:()=>Promise<void>;loading?:ReactNode;purpose?:'deposit'|'upgrade'|'payment'|'credits' }) {
   const statusLabel=purpose==='credits'?'top-up':purpose==='upgrade'?'upgrade':purpose==='payment'?'payment':'deposit';
-  const frame = useRef<HTMLIFrameElement>(null), check = useRef(onCheck); check.current = onCheck;
+  const frame = useRef<HTMLIFrameElement>(null), complete = useRef(onComplete); complete.current = onComplete;
   const [error, setError] = useState(''), [ready, setReady] = useState(false), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setReady(false); setError('');
@@ -18,7 +18,7 @@ export function ReceizCardCheckout({ checkout, onCheck, purpose='deposit',loadin
       if (native && data.type === 'checkout-error' && data.sessionId === null) { setError(`This checkout could not be opened. Check ${statusLabel} status before trying again.`); clearTimeout(timeout); return; }
       if (data.sessionId !== checkout.sessionId) return;
       if (native && data.type === 'checkout-ready') { setReady(true); setError(''); clearTimeout(timeout); }
-      if (native && data.type === 'checkout-complete' || returned && data.type === 'checkout-returned') void check.current();
+      if (native && data.type === 'checkout-complete' || returned && data.type === 'checkout-returned') {setReady(true);setError('');clearTimeout(timeout);void complete.current();}
       if (data.type === 'checkout-error') setError(`Secure checkout needs attention. Check ${statusLabel} status before trying again.`);
     };
     addEventListener('message', receive); return () => { clearTimeout(timeout); removeEventListener('message', receive); };

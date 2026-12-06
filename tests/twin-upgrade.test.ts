@@ -9,7 +9,7 @@ it('uses only the fresh same-account Receiz session for canonical subscription c
   const headers=new Headers(init?.headers);expect(init?.redirect).toBe('error');expect(init?.credentials).toBe('omit');expect(headers.has('authorization')).toBe(false);
   if(String(url).endsWith('/api/auth/receiz-id/continue')){expect(headers.has('cookie')).toBe(false);expect(init?.body).toBe(original);return Response.json({ok:true,session:{uid,plan:'free',entitlementPlan:'free'}},{headers:{'set-cookie':sessionCookie+'; Path=/; HttpOnly; Secure; SameSite=Lax'}});}
   if(String(url).endsWith('/api/stripe/billing/summary'))return Response.json({ok:true,summary:null});
-  expect(String(url)).toBe('https://receiz.com/api/stripe/checkout');expect(headers.get('cookie')).toBe(sessionCookie);expect(JSON.parse(String(init?.body))).toEqual({plan:'business',interval:'year',uiMode:'embedded'});
+  expect(String(url)).toBe('https://receiz.com/api/stripe/checkout');expect(headers.get('cookie')).toBe(sessionCookie);expect(JSON.parse(String(init?.body))).toEqual({plan:'business',interval:'year',uiMode:'embedded',bankeizReturnOrigin:'https://bankeiz.com'});
   return Response.json({ok:true,mode:'embedded',clientSecret:sessionId+'_secret_fixture',sessionId});
  });vi.stubGlobal('fetch',fetcher);
  const reply=await relayNativeAccount(request({action:'checkout',interval:'year'}));expect(reply.status).toBe(200);expect(reply.headers.get('set-cookie')).toBeNull();expect(reply.headers.get('cache-control')).toBe('no-store');const raw=await reply.text();expect(raw).not.toContain('signed-session');expect(JSON.parse(raw)).toEqual({ok:true,accountUid:uid,twinAccess:false,checkout:{sessionId,clientSecret:sessionId+'_secret_fixture',interval:'year'}});expect(fetcher).toHaveBeenCalledTimes(3);
@@ -24,8 +24,8 @@ it('rejects foreign origins and unsupported plans before any upstream work',asyn
  for(const entry of [ambient,request({action:'checkout',interval:'month'},'https://foreign.example'),request({action:'checkout',interval:'month',plan:'enterprise'}),request({action:'checkout',interval:'weekly'})])expect((await relayNativeAccount(entry)).status).toBeGreaterThanOrEqual(400);
  expect(fetcher).not.toHaveBeenCalled();
 });
-it('does not create another subscription for an already entitled account',async()=>{
- const fetcher=vi.fn<typeof fetch>(async()=>Response.json({ok:true,session:{uid,plan:'premium',entitlementPlan:'business'}}));vi.stubGlobal('fetch',fetcher);
+it.each(['business','pro','enterprise'])('recognizes an existing %s entitlement without starting another subscription',async entitlementPlan=>{
+ const fetcher=vi.fn<typeof fetch>(async()=>Response.json({ok:true,session:{uid,plan:'premium',entitlementPlan}}));vi.stubGlobal('fetch',fetcher);
  const reply=await relayNativeAccount(request({action:'checkout',interval:'month'}));expect(await reply.json()).toEqual({ok:true,accountUid:uid,twinAccess:true});expect(fetcher).toHaveBeenCalledTimes(1);
 });
 it('routes an existing subscription to Receiz billing management rather than opening a second subscription',async()=>{
@@ -69,4 +69,22 @@ it('uses the additive native balance endpoint only for its explicitly selected f
  const operationId='balance-operation-001',quote={schema:'receiz.usage.balance-purchase.quote.v1',ownerUserId:uid,clientOperationId:operationId,fundingPolicy:'reserve-settlement-card',credits:'1000',amountUsdCents:'1000',bankContributionUsdCents:'975',reserveContributionUsdCents:'600',settlementContributionUsdCents:'375',cardShortfallUsdCents:'25',minimumCardDepositUsdCents:'50',exactCardDepositAvailable:false,expiresAt:'2099-01-01T00:00:00Z'};
  const fetcher=vi.fn<typeof fetch>(async(url,init)=>String(url).endsWith('/continue')?Response.json({ok:true,session:{uid,plan:'business'}},{headers:{'set-cookie':sessionCookie+'; HttpOnly; Secure'}}):(()=>{expect(String(url)).toBe('https://receiz.com/api/usage/balance-purchase');expect(JSON.parse(String(init?.body))).toEqual({action:'quote',clientOperationId:operationId,amountUsd:'10'});return Response.json({ok:true,quote});})());vi.stubGlobal('fetch',fetcher);
  const response=await relayNativeAccount(request({action:'credits-quote',fundingMode:'balance',operationId,amountUsd:'10'}));expect(response.status).toBe(200);expect((await response.json()).creditFunding.quote).toEqual(quote);expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('signals the original session on a same-origin return without looking up or advertising payment',async()=>{
+ const fetcher=vi.fn<typeof fetch>();
+ vi.stubGlobal('fetch',fetcher);
+ const href='https://bankeiz.com/api/bank/native/twin-upgrade-return?session_id='+sessionId;
+ const result=await relayNativeAccount(new Request(href));
+ expect(result.status).toBe(200);
+ expect(result.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
+ expect(result.headers.get('cache-control')).toBe('no-store');
+ const html=await result.text();
+ expect(html).toContain('"type":"checkout-returned","sessionId":"'+sessionId+'"');
+ expect(html).toContain(',"https://bankeiz.com")');
+ expect(html).not.toContain('client_secret');
+ expect((await relayNativeAccount(new Request(href+'&session_id='+sessionId))).status).toBe(400);
+ expect((await relayNativeAccount(new Request(href+'&returnUrl=https://foreign.example'))).status).toBe(400);
+ expect((await relayNativeAccount(new Request(href,{method:'POST'}))).status).toBe(400);
+ expect(fetcher).not.toHaveBeenCalled();
 });

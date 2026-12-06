@@ -166,6 +166,10 @@ export async function openMessagingRetention({load,save,isOpen}:{load:()=>Promis
   return {
     known:()=>isOpen()?known:null,
     capture,
+    retainTwinAccess(accountUid:string,twinAccess:boolean){
+      const held=pending??known;if(held&&held.accountUid!==accountUid)return;
+      capture({...held??{accountUid,inbox:[],pages:[]},twinAccess});
+    },
     retainTwinAccessQuestions(accountUid:string,questions:readonly TwinAccessQuestion[]){
       const held=pending??known;if(held&&held.accountUid!==accountUid)return;
       capture({...held??{accountUid,inbox:[],pages:[]},twinAccessQuestions:questions.slice(-8)});
