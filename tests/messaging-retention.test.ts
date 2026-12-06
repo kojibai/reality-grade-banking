@@ -63,3 +63,38 @@ it('requires a confirmed durable write before exposing a proposal mutation check
 it('surfaces failed display custody and closed identity for mutation checkpoints while held views remain available',async()=>{
  let open=true;const retention=await openMessagingRetention({load:async()=>null,save:async()=>{throw Error('disk full');},isOpen:()=>open});retention.capture(source);await expect(retention.flushRequired()).rejects.toThrow('CHAT_PROPOSAL_DRAFT_NOT_SAVED');expect(retention.known()?.pages[0].messages[0].body).toBe(message.body);open=false;await expect(retention.flushRequired()).rejects.toThrow('CHAT_PROPOSAL_DRAFT_NOT_SAVED');
 });
+
+it('reopens the selected Twin transcript and settings in the existing encrypted display projection',async()=>{
+ const threadKey='api:'+uid,otherKey='api:foreign';
+ const entry={id:'accepted',role:'assistant' as const,scope:'session' as const,channel:'profile' as const,body:'First paragraph.\n\nSecond paragraph.',createdAt:message.createdAt,toolPayload:'private tool payload'};
+ const thread={threadKey,title:'Saved Twin conversation',entries:[entry],hasMore:true,nextCursor:'older_page'};
+ const settings={profile:{userId:uid,username:'mira'},agent:null,avatar:null};
+ let saved:unknown=null;
+ const save=vi.fn(async(value:unknown)=>{saved=JSON.parse(JSON.stringify(value));});
+ const retained=await openMessagingRetention({load:async()=>null,save,isOpen:()=>true});
+ retained.capture({...source,twinAccess:true});
+ retained.retainTwinHistory(uid,{selectedThreadKey:threadKey,threads:[thread,{...thread,threadKey:otherKey}],directory:[]});
+ retained.retainTwinHistory(uid,{settings});
+ retained.capture({...source,twinAccess:true});
+ await retained.flush();
+ const reopened=await openMessagingRetention({load:async()=>saved,save,isOpen:()=>true});
+ const display=reopened.known();
+ expect(display?.twinHistory).toMatchObject({selectedThreadKey:threadKey,settings,threads:[{threadKey,entries:[{body:entry.body}],nextCursor:'older_page'}]});
+ expect(display?.pages[0]?.messages[0]?.body).toBe(message.body);
+ expect(JSON.stringify(display)).not.toContain('private tool payload');
+ expect(readMessagingDisplay(saved,'foreign')).toBeNull();
+ expect(save).toHaveBeenCalledOnce();
+});
+
+it('bounds the Twin display without shortening the latest accepted answer or dropping ordinary Messages',()=>{
+ const threadKey='api:'+uid;
+ const body='草'.repeat(63000)+'\n\nLast paragraph.';
+ const entries=Array.from({length:10},(_,index)=>({id:'accepted-'+index,role:'assistant' as const,scope:'session' as const,channel:'profile' as const,body,createdAt:new Date(Date.UTC(2026,0,1,0,index)).toISOString()}));
+ const display=projectMessagingDisplay({...source,twinHistory:{selectedThreadKey:threadKey,directory:[],threads:[{threadKey,title:'Saved',entries,hasMore:false,nextCursor:null}]}});
+ expect(display.pages).toEqual(projectMessagingDisplay(source).pages);
+ const retained=display.twinHistory?.threads[0];
+ expect(retained?.entries.at(-1)).toMatchObject({id:'accepted-9',body});
+ expect(retained?.entries.length).toBeLessThan(entries.length);
+ expect(retained).toMatchObject({hasMore:true,nextCursor:null});
+ expect(new TextEncoder().encode(JSON.stringify(display.twinHistory)).byteLength).toBeLessThanOrEqual(512*1024);
+});

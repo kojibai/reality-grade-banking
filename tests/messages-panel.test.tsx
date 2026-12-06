@@ -862,3 +862,66 @@ it('offers the same in-message and header appointment review in an email-first g
  const request=vi.fn(async()=>{throw Error('No calendar command before confirmation');}),{createNativeOrganizer}=await import('../src/receiz/native-organizer'),organizer=createNativeOrganizer({accountUid:uid,request}),identity={...f.identity,knownTwinAccess:()=>false,knownOrganizer:()=>organizer,organizer:async()=>organizer};
  try{await f.render(true,identity);await f.click('Open conversation Maya');await f.click('Review appointment from message');expect(f.host.querySelector<HTMLInputElement>('.bank-message-appointment [name="attendees"]')?.value).toBe(email);expect(f.host.querySelector<HTMLInputElement>('.bank-message-appointment [name="date"]')?.value).toBe('2026-11-16');await f.click('Schedule appointment');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Appointment title"]')).not.toBeNull());expect(f.host.querySelector<HTMLInputElement>('.organizer-form [name="attendees"]')?.value).toBe(email);expect(f.host.textContent).toContain('With Maya');expect(request).not.toHaveBeenCalled();expect(f.api.send).not.toHaveBeenCalled();await f.click('Return to conversation');await f.click('Open relationship workspace');await f.click('Appointment');expect(f.host.querySelector<HTMLInputElement>('.organizer-form [name="attendees"]')?.value).toBe(email);expect(request).not.toHaveBeenCalled();}finally{f.unmount();}
 });
+
+it('cold reopens the selected and previously viewed Twin conversations while transport is stalled',async()=>{
+ const {openMessagingRetention}=await import('../src/receiz/messaging-retention');
+ const storage:{value:unknown}={value:null};
+ const makeRetention=()=>openMessagingRetention({load:async()=>storage.value,save:async value=>{storage.value=JSON.parse(JSON.stringify(value));},isOpen:()=>true});
+ const retention=await makeRetention();
+ retention.capture({accountUid:uid,inbox:[],pages:[],twinAccess:true});
+ const key='api:'+uid,otherKey=key+':'+threadId,body='First saved paragraph.\n\nLast saved paragraph.';
+ const entries=[{id:'saved-reply',role:'assistant' as const,body,createdAt:message.createdAt,channel:'profile' as const,scope:'session' as const}];
+ const threads=[{threadKey:key,title:'Earlier Twin chat',entries,hasMore:false,nextCursor:null},{threadKey:otherKey,title:'Selected Twin chat',entries:[{...entries[0],id:'latest',body:'Selected transcript appears immediately.'}],hasMore:false,nextCursor:null}];
+ retention.retainTwinHistory(uid,{selectedThreadKey:otherKey,threads,directory:threads.map(row=>({threadKey:row.threadKey,title:row.title,preview:row.entries[0].body,updatedAt:message.createdAt}))});
+ await retention.flush();
+ const reopened=await makeRetention();
+ const f=fixture(),connection=deferred<NativeMessaging>();
+ try {
+  await f.render(true,{...f.identity,messaging:()=>connection.promise,knownMessagingDisplay:reopened.known});
+  expect(f.host.textContent).toContain('Selected transcript appears immediately.');
+  expect(f.host.textContent).not.toContain(body);
+  await f.click('Past conversations');
+  await f.click('Open conversation: Earlier Twin chat');
+  expect(f.host.textContent).toContain(body);
+  expect(f.host.textContent).not.toContain('Selected transcript appears immediately.');
+  expect(f.api.twin.ask).not.toHaveBeenCalled();
+ }finally{f.unmount();}
+});
+
+it('retains a completed Twin answer with its streamed paragraphs and skips duplicate history reads',async()=>{
+ const {openMessagingRetention}=await import('../src/receiz/messaging-retention');
+ let saved:unknown=null;
+ const save=vi.fn(async(value:unknown)=>{saved=JSON.parse(JSON.stringify(value));});
+ const open=()=>openMessagingRetention({load:async()=>saved,save,isOpen:()=>true});
+ const retention=await open(),f=fixture(),reopened=fixture(),key='api:'+uid;
+ const retain=vi.fn(retention.retainTwinHistory);
+ const body='First paragraph.\n\nSecond paragraph.';
+ const done=deferred<void>();
+ const reads=vi.fn(async()=>({threadKey:key,entries:[],hasMore:false,nextCursor:null,sourceDigest:'0'.repeat(64)}));
+ const list=vi.fn(async()=>({threads:[{threadKey:key,title:'Keep the paragraphs',preview:body,updatedAt:message.createdAt}],hasMore:false,nextCursor:null}));
+ f.api.twin.ask.mockImplementationOnce(async input=>{
+  input.onDelta?.('First paragraph.');
+  await done.promise;
+  input.onDelta?.('\n\nSecond paragraph.');
+  const flat='First paragraph. Second paragraph.';
+  return{requestId:input.requestId,message:flat,authority:'generated-interpretation',source:'upstream',memoryScope:'session',memory:[
+   {id:'user',role:'user',body:input.message,createdAt:message.createdAt,scope:'session',channel:'profile'},
+   {id:'agent',role:'assistant',body:flat,createdAt:message.createdAt,scope:'session',channel:'profile'},
+  ],sourceReferences:[],sharedContext:[],actionHandoffs:[]};
+ });
+ try{
+  await f.render(true,{...f.identity,retainTwinHistory:retain});
+  await f.input('Ask your agent…','Keep the paragraphs');await f.submit();
+  expect(f.host.textContent).toContain('First paragraph.');
+  expect(retain).not.toHaveBeenCalled();
+  await act(async()=>done.resolve());
+  await retention.flush();
+  expect(retention.known()?.twinHistory?.threads[0]?.entries.at(-1)?.body).toBe(body);
+  const next=await open();
+  Object.assign(reopened.api.twin,{conversations:{list,read:reads}});
+  await reopened.render(true,{...reopened.identity,knownMessagingDisplay:next.known});
+  expect(reopened.host.textContent).toContain(body);
+  expect(list).toHaveBeenCalledOnce();
+  expect(reads).not.toHaveBeenCalled();
+ }finally{done.resolve();f.unmount();reopened.unmount();}
+});

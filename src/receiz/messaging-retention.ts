@@ -1,3 +1,6 @@
+import {projectTwinHistoryDisplay,TWIN_DISPLAY_MAX_BYTES,type TwinHistoryDisplay} from './twin-history-display';
+import {profileUsername} from './public-profile';
+import type {TwinSettings} from './twin-workspace';
 import {emailReplyDisplay} from './email-reply-display';
 import {accountCreationPresentation,accountPersonName} from './account-presentation';
 import type {ChatConversation,ChatMessage,ChatPage,ChatPerson,ChatEmailChannel} from './native-messaging';
@@ -55,13 +58,30 @@ export interface MessagingDisplay {
   twinAccessQuestions?:TwinAccessQuestion[];
   proposalDrafts?:ProposalDraftDisplay[];
   ownerDocumentWork?:OwnerDocumentWorkDisplay[];
+  twinHistory?:TwinHistoryDisplay;
 }
-export type MessagingDisplaySource=Pick<MessagingDisplay,'accountUid'|'inbox'|'pages'|'twinAccess'|'twinAccessQuestions'|'emailConversations'|'proposalDrafts'|'ownerDocumentWork'>;
+export type MessagingDisplaySource=Pick<MessagingDisplay,'accountUid'|'inbox'|'pages'|'twinAccess'|'twinAccessQuestions'|'emailConversations'|'proposalDrafts'|'ownerDocumentWork'|'twinHistory'>;
 export const MESSAGING_DISPLAY_MAX_BYTES=1024*1024;
 const encoder=new TextEncoder();
 const size=(value:unknown)=>encoder.encode(JSON.stringify(value)).byteLength;
 const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const text=(value:unknown,max:number)=>typeof value==='string'?value.slice(0,max):'';
+function retainedTwinSettings(value:unknown,uid:string):TwinSettings|undefined{
+  const input=object(value),profile=object(input.profile),agent=object(input.agent),avatar=object(input.avatar);
+  const username=profileUsername(profile.username);
+  if(profile.userId!==uid||!username)return;
+  const policy=input.agent===null?null:readProposalDraftDisplayValue(agent.policy);
+  if(input.agent!==null&&(agent.ownerUserId!==uid||!agent.agentId||!policy))return;
+  const image=profileAvatarUrl(avatar.avatarImageUrl);
+  if(input.avatar!==null&&(avatar.ownerUserId!==uid||!avatar.avatarId||!image))return;
+  const settings:TwinSettings={
+    profile:{userId:uid,username,displayName:text(profile.displayName,150)},
+    agent:policy?{version:Number(agent.version)||1,agentId:text(agent.agentId,200),ownerUserId:uid,displayName:text(agent.displayName,150),systemPersona:text(agent.systemPersona,2400),memoryScope:text(agent.memoryScope,40),capabilities:Array.isArray(agent.capabilities)?agent.capabilities.slice(0,40).map(value=>text(value,80)).filter(Boolean):[],policy,updatedAt:text(agent.updatedAt,48)}:null,
+    avatar:image?{ownerUserId:uid,avatarId:text(avatar.avatarId,200),avatarImageUrl:image,visualStyle:text(avatar.visualStyle,80)}:null,
+  };
+  return size(settings)<=320*1024?settings:undefined;
+}
+
 function person(value:ChatPerson):ChatPerson {
   return {...accountCreationPresentation(value as unknown as Record<string,unknown>),kind:value.kind,userId:text(value.userId,200),username:text(value.username,100)||null,displayName:value.kind==='user'?accountPersonName(value):text(value.displayName,200)||null,avatarUrl:profileAvatarUrl(value.avatarUrl),aiAgentId:text(value.aiAgentId,100)||null};
 }
@@ -100,6 +120,10 @@ export function projectMessagingDisplay(source:MessagingDisplaySource):Messaging
     if(next.messages.length<row.messages.length){next.hasMore=true;next.nextCursor=next.messages[0]?.createdAt??row.nextCursor;}
     display.pages.unshift(next);
   }
+  if(source.twinHistory){
+    const twin=projectTwinHistoryDisplay(source.twinHistory,source.accountUid,retainedTwinSettings(source.twinHistory.settings,source.accountUid));
+    if(twin.selectedThreadKey||twin.threads.length||twin.directory.length||twin.settings)display.twinHistory=twin;
+  }
   return display;
 }
 function validMessage(value:unknown,conversationId:string):value is ChatMessage {
@@ -111,7 +135,7 @@ function validConversation(value:unknown):value is ChatConversation {
 export function readMessagingDisplay(value:unknown,accountUid?:string):MessagingDisplay|null {
   try{
     const v=object(value);
-    if(v.schema!=='bankeiz.messaging-display.v1'||typeof v.accountUid!=='string'||!v.accountUid||v.accountUid.length>200||accountUid&&v.accountUid!==accountUid||!Array.isArray(v.inbox)||v.inbox.length>256||!v.inbox.every(validConversation)||!Array.isArray(v.pages)||v.pages.length>12||size(value)>MESSAGING_DISPLAY_MAX_BYTES)return null;
+    if(v.schema!=='bankeiz.messaging-display.v1'||typeof v.accountUid!=='string'||!v.accountUid||v.accountUid.length>200||accountUid&&v.accountUid!==accountUid||!Array.isArray(v.inbox)||v.inbox.length>256||!v.inbox.every(validConversation)||!Array.isArray(v.pages)||v.pages.length>12||size(value)>MESSAGING_DISPLAY_MAX_BYTES+TWIN_DISPLAY_MAX_BYTES)return null;
     if(!v.pages.every(entry=>{const page=object(entry);return validConversation(page.conversation)&&Array.isArray(page.messages)&&page.messages.length<=100&&page.messages.every(m=>validMessage(m,(page.conversation as ChatConversation).id))&&typeof page.hasMore==='boolean'&&(page.nextCursor===null||typeof page.nextCursor==='string'&&Number.isFinite(Date.parse(page.nextCursor)));}))return null;
     return projectMessagingDisplay(v as unknown as MessagingDisplay);
   }catch{return null;}
@@ -123,7 +147,7 @@ export async function openMessagingRetention({load,save,isOpen}:{load:()=>Promis
   function capture(source:MessagingDisplaySource){
     if(!isOpen())return;
     const held=pending??known;
-    pending={...source,...(source.twinAccessQuestions===undefined&&held?.accountUid===source.accountUid?{twinAccessQuestions:held.twinAccessQuestions}:{}),...(source.proposalDrafts===undefined&&held?.accountUid===source.accountUid?{proposalDrafts:held.proposalDrafts}:{}),...(source.ownerDocumentWork===undefined&&held?.accountUid===source.accountUid?{ownerDocumentWork:held.ownerDocumentWork}:{})};
+    pending={...source,...(source.twinAccessQuestions===undefined&&held?.accountUid===source.accountUid?{twinAccessQuestions:held.twinAccessQuestions}:{}),...(source.proposalDrafts===undefined&&held?.accountUid===source.accountUid?{proposalDrafts:held.proposalDrafts}:{}),...(source.ownerDocumentWork===undefined&&held?.accountUid===source.accountUid?{ownerDocumentWork:held.ownerDocumentWork}:{}),...(source.twinHistory===undefined&&held?.accountUid===source.accountUid?{twinHistory:held.twinHistory}:{})};
     queueMicrotask(()=>{void flush();});
   }
   async function flush():Promise<void>{
@@ -145,6 +169,11 @@ export async function openMessagingRetention({load,save,isOpen}:{load:()=>Promis
     retainTwinAccessQuestions(accountUid:string,questions:readonly TwinAccessQuestion[]){
       const held=pending??known;if(held&&held.accountUid!==accountUid)return;
       capture({...held??{accountUid,inbox:[],pages:[]},twinAccessQuestions:questions.slice(-8)});
+    },
+    retainTwinHistory(accountUid:string,update:Partial<TwinHistoryDisplay>){
+      const held=pending??known;
+      if(held&&held.accountUid!==accountUid)return;
+      capture({...held??{accountUid,inbox:[],pages:[]},twinHistory:{threads:[],directory:[],...held?.twinHistory,...update}});
     },
     flush,
     async flushRequired(){

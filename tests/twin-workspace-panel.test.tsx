@@ -46,3 +46,23 @@ it('keeps an unopened inactive workspace quiet',async()=>{
  const open=vi.fn(()=>new Promise<never>(()=>{})),identity={twinWorkspace:open} as unknown as OpenIdentity,host=document.createElement('div'),root=createRoot(host);cleanups.push(()=>act(()=>root.unmount()));
  await act(async()=>root.render(<TwinWorkspacePanel identity={identity} accountUid="owner" active={false} onBack={()=>{}}/>));expect(open).not.toHaveBeenCalled();
 });
+
+it('renders cold saved settings and their shared Twin memory with the workspace connection stalled',async()=>{
+ const {projectMessagingDisplay}=await import('../src/receiz/messaging-retention');
+ const owner='held-owner',threadKey='api:'+owner;
+ const settings={profile:{userId:owner,username:'studio',displayName:'Studio'},agent:null,avatar:null};
+ const saved=projectMessagingDisplay({accountUid:owner,inbox:[],pages:[],twinHistory:{selectedThreadKey:threadKey,settings,directory:[],threads:[{threadKey,title:'Saved Twin chat',hasMore:false,nextCursor:null,entries:[{id:'answer',body:'An answer from the saved Twin chat',role:'assistant',createdAt:'2026-10-26T13:00:00Z',scope:'session',channel:'profile'}]}]}});
+ const open=vi.fn(()=>new Promise<never>(()=>{})),identity={knownMessagingDisplay:()=>saved,twinWorkspace:open,accountUsername:()=>settings.profile.username} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host);
+ cleanups.push(()=>act(()=>root.unmount()));
+ act(()=>root.render(<TwinWorkspacePanel identity={identity} accountUid={owner} active onBack={()=>{}}/>));
+ expect(host.querySelector('form input')?.getAttribute('value')).toBe('Studio');
+ expect(host.querySelector('[role=status]')).toBeNull();
+ await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent==='Mind')?.click());
+ await act(async()=>{await import('../src/features/messages/twin-mind/TwinMindView');});
+ const memory=[...host.querySelectorAll('button')].find(button=>button.textContent==='1 Memory turns');
+ expect(memory).toBeDefined();
+ await act(async()=>memory?.click());
+ expect(host.textContent).toContain('An answer from the saved Twin chat');
+ expect(open).not.toHaveBeenCalled();
+});

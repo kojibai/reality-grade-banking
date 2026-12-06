@@ -70,6 +70,9 @@ export function readHeldTwinMind(identity:OpenIdentity,uid:string,conversations:
  }
  const retained=identity.knownMessagingDisplay?.();
  const groups:HeldMindConversation[]=[...conversations.filter(group=>isOwnerTwinThreadKey(group.threadKey,uid))];
+ if(retained?.accountUid===uid)for(const thread of retained.twinHistory?.threads??[]){
+  if(isOwnerTwinThreadKey(thread.threadKey,uid)&&!groups.some(group=>group.threadKey===thread.threadKey))groups.push(thread);
+ }
  if(retained?.accountUid===uid)for(const page of retained.pages)groups.push({threadKey:'messages:'+page.conversation.id,entries:page.messages.map(row=>({id:row.id,role:row.senderKind==='ai'?'assistant':'user',body:row.body,createdAt:row.createdAt,label:row.senderDisplay||row.senderAiId||(row.senderUserId===uid?'You':'Participant'),record:row as unknown as Record<string,unknown>}))});
  const native=rows(object(carried.world).twinMemory),nativeGroups=new Map<string,Record<string,unknown>[]>();
  for(const [index,row] of native.entries()){if(typeof row.id!=='string'||typeof row.body!=='string')continue;const scoped=typeof row.scope==='string'&&[row.visitorKey,row.ventureId].some(value=>typeof value==='string'&&!!value);const key=scoped?JSON.stringify([row.scope??null,row.channel??null,row.visitorKey??null,row.ventureId??null,row.districtSlug??null]):'unscoped:'+index;const entries=nativeGroups.get(key)??[];entries.push(row);nativeGroups.set(key,entries);}

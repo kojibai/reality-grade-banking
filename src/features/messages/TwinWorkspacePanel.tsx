@@ -21,19 +21,24 @@ const skills:Record<string,string>={'lead-qualifier':'Qualify leads','offer-matc
 const presentations:Record<string,{label:string;values:string[]}>={embodimentMode:{label:'Presence',values:['text','voice','avatar-live']},renderMode:{label:'Portrait display',values:['portrait','live-video']},replyVoiceMode:{label:'Voice',values:['muted','browser','generated']},fallbackVoiceStyle:{label:'Voice style',values:['neutral','feminine','masculine']},outreachOfferMode:{label:'Offer to share',values:['saved-business','receiz-affiliate']}};
 const title=(s:string)=>s.replace(/-/g,' ').replace(/^./,v=>v.toUpperCase());
 export function TwinWorkspacePanel({identity,accountUid,heldConversations,heldLedger,active,initialTab='settings',onBack,onWorkContact}:{identity:OpenIdentity;accountUid:string;heldConversations?:readonly HeldMindConversation[];heldLedger?:HeldMindLedger;active:boolean;initialTab?:'settings'|'mind'|'work'|'embed';onBack():void;onWorkContact?:(email:string,name:string)=>void}){
- const [api,setApi]=useState<TwinWorkspace|null>(()=>identity.knownTwinWorkspace?.()??null),[settings,setSettings]=useState<TwinSettings|null>(()=>api?.knownSettings()??null),[tab,setTab]=useState<'settings'|'mind'|'work'|'embed'>(initialTab);
+ const [api,setApi]=useState<TwinWorkspace|null>(()=>identity.knownTwinWorkspace?.()??null),[settings,setSettings]=useState<TwinSettings|null>(()=>{
+  const held=api?.knownSettings()??identity.knownMessagingDisplay?.()?.twinHistory?.settings;
+  return held?.profile.userId===accountUid?held:null;
+ }),[tab,setTab]=useState<'settings'|'mind'|'work'|'embed'>(initialTab);
  const [work,setWork]=useState<TwinWork|null>(()=>api?.knownWork()??null),[settingsError,setSettingsError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const embed=tab==='embed'&&settings?twinEmbedCode(settings):'';
  const previewFrame=useRef<HTMLIFrameElement>(null),[previewExpanded,setPreviewExpanded]=useState(false);
  const apiRef=useRef(api);apiRef.current=api;
+ const settingsRef=useRef(settings);settingsRef.current=settings;
  const mind=useMemo(()=>tab==='mind'&&active?readHeldTwinMind(identity,accountUid,heldConversations,heldLedger):null,[identity,accountUid,tab,active,heldConversations,heldLedger]);
  const alive=useRef(true),currentIdentity=useRef(identity),copy=useCopyFeedback(embed);currentIdentity.current=identity;
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[identity]);
  useEffect(()=>{
-  if(tab==='mind'||!active)return;let current=true,connected=!!apiRef.current,stopWork:(()=>void)|undefined;
+  if(tab==='mind'||!active||tab!=='work'&&settingsRef.current)return;
+  let current=true,connected=!!apiRef.current,stopWork:(()=>void)|undefined;
   const held=apiRef.current??identity.knownTwinWorkspace?.();
-  void (held?Promise.resolve(held):identity.twinWorkspace!()).then(client=>{
-   if(!current)return;connected=true;setApi(client);
+  void (async()=>held??await identity.twinWorkspace?.()??null)().then(client=>{
+   if(!current)return;if(!client)throw Error('TWIN_WORKSPACE_UNAVAILABLE');connected=true;setApi(client);
    if(tab==='work'){
     const known=client.knownWork();if(known)setWork(known);
     stopWork=client.watchWork(value=>{if(current){setWork(value);setError('');}},()=>{if(current)setError('Your latest work could not be read. Your saved work is still available.');});
@@ -46,16 +51,33 @@ export function TwinWorkspacePanel({identity,accountUid,heldConversations,heldLe
   const message=(event:MessageEvent)=>{if(event.source!==previewFrame.current?.contentWindow||event.origin!=='https://receiz.com')return;const value=record(event.data);if(value.type==='receiz:twin-stage'&&value.username===settings.profile.username&&typeof value.open==='boolean')setPreviewExpanded(value.open);};
   window.addEventListener('message',message);return()=>window.removeEventListener('message',message);
  },[tab,active,settings]);
- async function run(action:()=>Promise<unknown>,message:string){if(!api||busy)return false;setBusy(true);setError('');setNotice('');try{await action();const current=await api.settings();if(alive.current&&currentIdentity.current===identity){setSettings(current);setNotice(message);}return true;}catch{if(alive.current&&currentIdentity.current===identity)setError(api.hasPending()?'The result is not confirmed. Your request is retained; it has not been repeated.':'This could not be completed. Your current settings are kept.');return false;}finally{if(alive.current&&currentIdentity.current===identity)setBusy(false);}}
+ async function run(action:(client:TwinWorkspace)=>Promise<unknown>,message:string){
+  if(busy)return false;
+  const isCurrent=()=>alive.current&&currentIdentity.current===identity;
+  let client=apiRef.current;
+  setBusy(true);setError('');setNotice('');
+  try{
+   client??=await identity.twinWorkspace?.()??null;
+   if(!client||!isCurrent())throw Error('TWIN_WORKSPACE_UNAVAILABLE');
+   setApi(client);
+   await action(client);
+   const current=await client.settings();
+   if(isCurrent()){setSettings(current);setNotice(message);}
+   return true;
+  }catch{
+   if(isCurrent())setError(client?.hasPending()?'The result is not confirmed. Your request is retained; it has not been repeated.':'This could not be completed. Your current settings are kept.');
+   return false;
+  }finally{if(isCurrent())setBusy(false);}
+ }
  const choose=(value:typeof tab)=>{setError('');setNotice('');if(value!=='embed')setPreviewExpanded(false);setTab(value);};
  return <div className="bank-twin-workspace" data-active={active}><div className="twin-workspace-top"><button type="button" onClick={onBack}><ArrowLeft size={15}/>Conversation</button><span><Brain size={16}/>Your Twin</span></div><nav aria-label="Twin controls">{(['settings','mind','work','embed'] as const).map(value=><button type="button" key={value} aria-current={tab===value?'page':undefined} onPointerEnter={value==='mind'?()=>void prepareMindCode().catch(()=>{}):undefined} onPointerDown={value==='mind'?()=>void prepareMindCode().catch(()=>{}):undefined} onFocus={value==='mind'?()=>void prepareMindCode().catch(()=>{}):undefined} onClick={()=>choose(value)}>{value==='embed'?'Add to website':title(value)}</button>)}</nav><div className="twin-workspace-scroll">
-  {tab==='settings'&&settings&&api&&<TwinSettingsForm key={settings.agent?.updatedAt??'new'} value={settings} busy={busy} onSave={patch=>void run(()=>api.save(patch),'Your Twin settings are saved.')} onPortrait={(file,style,prompt)=>run(()=>api.portrait(file,style,prompt),'Your Twin portrait is saved.')} />}
+  {tab==='settings'&&settings&&<TwinSettingsForm key={settings.agent?.updatedAt??'new'} value={settings} busy={busy} onSave={patch=>void run(client=>client.save(patch),'Your Twin settings are saved.')} onPortrait={(file,style,prompt)=>run(client=>client.portrait(file,style,prompt),'Your Twin portrait is saved.')} />}
   {tab==='settings'&&!settings&&!settingsError&&!error&&<TwinWorkspaceOpening view="settings" active={active}/>}
   {tab==='mind'&&<><h3>Your continuity.</h3><p className="twin-muted">Your available sources and conversations, together.</p>{mind&&<Suspense fallback={<TwinWorkspaceOpening view="mind" active={active}/>}><TwinMindView value={mind} active={active}/></Suspense>}</>}
   {tab==='work'&&<><div className="twin-work-heading"><h3>Work, moving forward.</h3><button type="button" aria-label="Refresh agent work" disabled={!api} onClick={()=>void api?.refreshWork()}><RefreshCw size={15}/></button></div><p className="twin-muted">Your existing tasks and campaigns. Keep the conversation going while your agent works.</p>{work?<TwinWorkView value={work} openWorkClient={identity.twinWorkspace} onWorkContact={onWorkContact}/>:!error&&<TwinWorkspaceOpening view="work" active={active}/>}</>}
   {tab==='embed'&&<><h3>Your Twin, anywhere.</h3><p className="twin-muted">Add your existing Twin to your website. Its identity, settings and continuity stay together.</p>{embed&&<><div className="twin-embed"><code>{embed}</code><button type="button" aria-label={copy.copied?'Embed copied':'Copy Twin embed'} onClick={()=>{void navigator.clipboard.writeText(embed).then(copy.confirm).catch(()=>setError('The embed could not be copied.'));}}><CopyFeedbackIcon copied={copy.copied}/></button></div><iframe ref={previewFrame} className="twin-embed-preview" data-open={previewExpanded} title="Your Twin website preview" src={'https://receiz.com/world/embed/'+settings!.profile.username} loading="lazy" referrerPolicy="no-referrer"/></>}</>}
   {tab==='embed'&&!embed&&!settingsError&&!error&&<TwinWorkspaceOpening view="embed" active={active}/>}
-  {api?.hasPending()&&<button type="button" className="twin-text-link" disabled={busy} onClick={()=>void run(async()=>{if(api.pendingKind()==='portrait')return api.retry();setSettings(await api.refresh());},api.pendingKind()==='portrait'?'Your Twin portrait is saved.':'Current settings are shown. Review any changes before saving again.')}>{api.pendingKind()==='portrait'?'Check portrait request':'Review current settings'}</button>}
+  {api?.hasPending()&&<button type="button" className="twin-text-link" disabled={busy} onClick={()=>void run(async client=>{if(client.pendingKind()==='portrait')return client.retry();setSettings(await client.refresh());},api.pendingKind()==='portrait'?'Your Twin portrait is saved.':'Current settings are shown. Review any changes before saving again.')}>{api.pendingKind()==='portrait'?'Check portrait request':'Review current settings'}</button>}
   {(tab==='settings'||tab==='embed')&&settingsError&&<p className="twin-error" role="alert">{settingsError}</p>}{notice&&<p className="twin-notice" role="status"><Check size={14}/>{notice}</p>}{error&&<p className="twin-error" role="alert">{error}</p>}
  </div></div>;
 }
