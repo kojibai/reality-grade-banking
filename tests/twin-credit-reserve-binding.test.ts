@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
 import {expect,it,vi} from 'vitest';
+import {openMessagingRetention} from '../src/receiz/messaging-retention';
 import {createTwinCreditPurchaseCoordination,readTwinCreditPurchaseIntent} from '../src/receiz/twin-credit-purchase-intent';
 
 // Run the actual identity composition. Only encrypted custody, transport and
@@ -18,10 +19,12 @@ function fixture(){
  const events:{type:string;detail?:unknown}[]=[],trace:string[]=[];
  const quote={schema:'receiz.usage.reserve-purchase.quote.v1',ownerUserId:'owner',clientOperationId:'approved-operation',credits:'2500',amountUsdCents:'2500',expiresAt:'2099-01-01T00:00:00Z',bankContributionUsdCents:'2500',cardShortfallUsdCents:'0',minimumCardDepositUsdCents:'50',exactCardDepositAvailable:true};
  let retained:unknown=null;
+ const lifetime=new AbortController();
+ const messagingRetention=openMessagingRetention({load:async()=>null,save:async()=>{},isOpen:()=>!lifetime.signal.aborted});
  const deps={
   loadHostedCheckoutState:async()=>null,loadShareCertificateState:async()=>null,
-  lifetime:new AbortController(),initial:null,walletReading:undefined as Promise<unknown>|undefined,
-  prepareTransport:async()=>{},connectClient:async()=>{},unsigned:{identity:{buildReceizIdContinueRequest:async()=>({})}},keyFile:{issuedAt:'2026-10-25',owner:{uid:'owner',username:'owner'}},transportKeyFile:{},transportPhrase:null,messagingRetention:Promise.resolve({known:()=>null,capture:()=>{}}),
+  lifetime,initial:null,walletReading:undefined as Promise<unknown>|undefined,
+  prepareTransport:async()=>{},connectClient:async()=>{},unsigned:{identity:{buildReceizIdContinueRequest:async()=>({})}},keyFile:{issuedAt:'2026-10-25',owner:{uid:'owner',username:'owner'}},transportKeyFile:{},transportPhrase:null,messagingRetention,
   noteOpen(){},hasLocalWalletHead:()=>state.head,
   cancelUnsentNotesLocked:vi.fn(async()=>{}),
   createTwinCreditPurchaseCoordination,readTwinCreditPurchaseIntent,
