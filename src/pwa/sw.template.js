@@ -214,9 +214,8 @@ async function publicDocument(request, path, installedPath) {
   } finally { clearTimeout(timer); request.signal.removeEventListener('abort', abort); controller.signal.removeEventListener('abort', rejectAbort); }
 }
 
-async function verifiedFetch(path) {
+async function verifyBuildResponse(path, response) {
   const expected = RESOURCES[path];
-  const response = await fetch(new Request(new URL(path, self.location.origin), { cache: 'reload', credentials: 'omit', redirect: 'error' }));
   if (!response.ok || response.type === 'opaque') throw Error('OFFLINE_RESOURCE_UNAVAILABLE');
   const bytes = await response.clone().arrayBuffer();
   if (bytes.byteLength !== expected.bytes) throw Error('OFFLINE_RESOURCE_SIZE_MISMATCH');
@@ -224,13 +223,29 @@ async function verifiedFetch(path) {
   if (digest !== expected.sha256) throw Error('OFFLINE_RESOURCE_BUILD_MISMATCH');
   return response;
 }
+async function verifiedFetch(path) {
+  const response = await fetch(new Request(new URL(path, self.location.origin), { cache: 'reload', credentials: 'omit', redirect: 'error' }));
+  return verifyBuildResponse(path, response);
+}
+async function previousBuildResponse(cache, path) {
+  try {
+    const response = await cache?.match(path, {ignoreVary:true});
+    if (response) return await verifyBuildResponse(path, response);
+  } catch { /* An absent or changed resource needs this release's exact network response. */ }
+}
 async function install() {
   const cache = await caches.open(CACHE);
   try {
     // Bounded background work, independent of the account's first paint.
+    const name = (await caches.keys()).reverse().find(key => key.startsWith(BANK_CACHE_PREFIX) && key !== CACHE);
+    const previous = name ? await caches.open(name).catch(() => undefined) : undefined;
     let cursor = 0;
     const outcomes = await Promise.allSettled(Array.from({ length: Math.min(4, SHELL.length) }, async () => {
-      while (cursor < SHELL.length) { const path = SHELL[cursor++]; await cache.put(path, await verifiedFetch(path)); }
+      while (cursor < SHELL.length) {
+        const path = SHELL[cursor++];
+        const retained = previous && await previousBuildResponse(previous, path);
+        await cache.put(path, retained ?? await verifiedFetch(path));
+      }
     }));
     const failed = outcomes.find(result => result.status === 'rejected'); if (failed) throw failed.reason;
   } catch (cause) { await caches.delete(CACHE); throw cause; }

@@ -66,6 +66,26 @@ it('restores the complete current Bank runtime and artwork offline', async () =>
   const env = environment(), worker = env.worker('A', resources('A')); await worker.install(); env.offline();
   for (const [path, expected] of Object.entries(resources('A'))) expect(await (await worker.load(path))?.text()).toBe(expected);
 });
+it('checks retained files against the successor manifest and fetches only missing or changed files', async () => {
+  const env = environment();
+  const old = env.worker('A', resources('A'));
+  await old.install();
+  const newFiles = {
+    ...resources('B'),
+    '/native/offline-notes.v129.mjs': 'native:A',
+    '/notes/banknote-engraving.webp': 'art:A',
+  };
+  await env.stores.get('receiz-bank-A')!.set(origin + '/notes/banknote-engraving.webp', new Response('bad:A'));
+  const next = env.worker('B', newFiles), before = env.requests.length;
+  await next.install();
+  const fetched = env.requests.slice(before);
+  expect(fetched).not.toContain(origin + '/native/offline-notes.v129.mjs');
+  expect(fetched).toContain(origin + '/notes/banknote-engraving.webp');
+  expect(fetched).toContain(origin + '/index.html');
+  expect(next.forced()).toBe(false);
+  env.offline();
+  for (const [path, expected] of Object.entries(newFiles)) expect(await (await next.load(path))?.text()).toBe(expected);
+});
 it('opens the requested guide offline instead of replacing it with the account entrance', async () => {
   const env = environment(), worker = env.worker('A', resources('A')); await worker.install(); env.offline();
   expect(await (await worker.load('/learn/?from=bank', true))?.text()).toBe('<html>Learn A</html>');

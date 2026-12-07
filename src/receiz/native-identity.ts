@@ -3320,7 +3320,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     // newer balance head invalidates their complete-history marker. Reopening
     // that display is not a request to wait for another remote reconciliation.
     // Keep the missing marker explicit; never promote it to financial evidence.
-    if(options?.resume&&knownWallet?.history?.length&&!hasSettledAccountView(knownWallet)){
+    if(options?.resume&&knownWallet?.history?.length){
       noteOpen();startReceivedNotes();startAssetSignatureSync();return Promise.resolve(knownWallet);
     }
     if (preparingView) return preparingView;

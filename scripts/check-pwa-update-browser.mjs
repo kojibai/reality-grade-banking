@@ -65,9 +65,11 @@ function release(version) {
 
 const first = release('A'), next = release('B');
 let deployed = first;
+const successorRequests = [];
 const server = createServer((request,response) => {
   const path = new URL(request.url,'http://localhost').pathname;
   const resolved = path === '/' ? '/index.html' : path;
+  if (deployed === next) successorRequests.push(resolved);
   const body = deployed[resolved];
   if (!body) { response.writeHead(404).end(); return; }
   const type = resolved.endsWith('.js') ? 'text/javascript' : resolved.endsWith('.css') ? 'text/css' : 'text/html';
@@ -107,9 +109,13 @@ try {
   for (const width of widths) initial.push(await measure(page,width));
   assert.equal(await page.getByRole('link',{name:'Discover',exact:true}).getAttribute('href'),'/discover/');
   deployed = next;
-  await page.evaluate(async () => {const registration = await navigator.serviceWorker.ready; await registration.update();});
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
   const action = page.getByRole('button',{name:'Update app',exact:true});
   await action.waitFor();
+  assert.ok(successorRequests.includes('/index.html'),'changed shell must be downloaded before offering the update');
+  for (const retained of ['/fixture.css','/fixture.js','/discover/index.html']) {
+    assert.ok(!successorRequests.includes(retained),'unchanged bytes are reused from the installed cache');
+  }
   assert.equal(await page.title(),'Bank A','preparing a build leaves the current Bank visible');
   for (const [index,width] of widths.entries()) {
     const current = await measure(page,width);
