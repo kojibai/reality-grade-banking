@@ -1,13 +1,16 @@
-import {useCallback,useEffect,useLayoutEffect,useState,useSyncExternalStore} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useState,useSyncExternalStore} from 'react';
 import {peekHeldBaseballArtwork,reopenHeldBaseballArtwork,subscribeHeldBaseballArtwork} from '../../receiz/held-baseball-artwork';
 
-export function useHeldBaseballArtwork(key: string | null, digest?: string | null, originalUrl?: string | null) {
-  const subscribe = useCallback((listener: () => void) => subscribeHeldBaseballArtwork(key,listener),[key]);
-  const current = useCallback(()=>peekHeldBaseballArtwork(key),[key]);
-  const file = useSyncExternalStore(subscribe,current,()=>null);
+export function useHeldBaseballArtwork(key: string | null, digest?: string | null, originalUrl?: string | null, ownedBytes?: Uint8Array) {
+  const publicKey = ownedBytes ? null : key;
+  const subscribe = useCallback((listener: () => void) => subscribeHeldBaseballArtwork(publicKey,listener),[publicKey]);
+  const current = useCallback(()=>peekHeldBaseballArtwork(publicKey),[publicKey]);
+  const published = useSyncExternalStore(subscribe,current,()=>null);
+  const owned = useMemo(() => ownedBytes ? new Blob([new Uint8Array(ownedBytes)],{type:'image/png'}) : null,[ownedBytes]);
+  const file = owned ?? published;
   const [view,setView] = useState<{file: Blob; url: string} | null>(null);
 
-  useEffect(()=>{if(key&&digest)void reopenHeldBaseballArtwork(key,digest,originalUrl??null);},[key,digest,originalUrl]);
+  useEffect(()=>{if(publicKey&&digest)void reopenHeldBaseballArtwork(publicKey,digest,originalUrl??null);},[publicKey,digest,originalUrl]);
   useLayoutEffect(()=>{
     if(!file)return;
     const url = URL.createObjectURL(file);

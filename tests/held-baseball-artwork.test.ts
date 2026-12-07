@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest';
-import {sportsCardArtworkKey,readSealedSportsCardIdentity} from '../src/receiz/held-baseball-artwork';
+import {sportsCardArtworkKey} from '../src/receiz/held-baseball-artwork';
+import {readSealedSportsCardIdentity} from '../src/receiz/sealed-sports-card';
 import {insertPngTextChunks} from '../native/receiz/app/utils/pngChunks';
 
 const id='rsc_0123456789abcdef',claimHash='a'.repeat(64);
