@@ -1,6 +1,6 @@
 // Generated from @receiz/sdk 129.5.0 sigilValuationCore.js; do not edit.
 // SDK source SHA-256: fa5a54535e27851656138c387d3775f3cb23570d58e416b39d2c8d592db426b4
-// Same unsigned arithmetic; calculation tracing and reference memoization omitted for chart sampling.
+// Unsigned arithmetic with chart-only pulse memoization. Calculation traces omitted.
 const PHI = (1 + Math.sqrt(5)) / 2, DEFAULT_STEPS_PER_BEAT = 44, PULSES_PER_STEP = 11, PULSES_PER_BEAT_CANON = DEFAULT_STEPS_PER_BEAT * PULSES_PER_STEP, PULSES_PER_DAY_EXACT = 17491.270421, RARITY_ONE_OF_ONE = PHI, RARITY_EXP = 1 / PHI, QUALITY_MAP = {
   low: 1 - 1 / PHI ** 6,
   med: 1,
@@ -116,24 +116,7 @@ const SIGIL_VALUATION_POLICY = Object.freeze({
   formula: "valuePhi = rarityFloor + premiumBandBase * combinedOsc + pv_phi",
   affinityWeights: Object.freeze({ step: 0.3, breath: 0.3, phiFraction: 0.2, digit: 0.2 })
 });
-function recordCalculation(trace, id, label, formula, operands, result, unit = "factor", sourceReferences = ["app/utils/valuation.ts#computeIntrinsicUnsigned"]) {
-  if (!trace)
-    return;
-  const serialized = Object.fromEntries(Object.entries(operands).map(([key, value]) => [
-    key,
-    typeof value == "object" ? stableStringify(value) : String(value)
-  ]));
-  trace.push(Object.freeze({
-    id,
-    label,
-    formula,
-    operands: Object.freeze(serialized),
-    result: String(result),
-    unit,
-    sourceReferences: Object.freeze([...sourceReferences])
-  }));
-}
-const VALUATION_MEMO_LIMIT = 256;
+const VALUATION_MEMO_LIMIT = 8192;
 function setBoundedMemo(memo, key, value) {
   if (!memo.has(key) && memo.size >= VALUATION_MEMO_LIMIT) {
     const oldest = memo.keys().next();
@@ -180,14 +163,14 @@ function presentValueIP(ip, nowPulse, trace) {
   const cfPhi = ip?.expectedCashflowPhi?.map((c, index) => ({ atPulse: c.atPulse, amount: c.amountPhi, id: `ip.phi.${index}` })) ?? [], cfKS = ip?.expectedCashflowKS?.map((c, index) => ({ atPulse: c.atPulse, amount: c.amountKS, id: `ip.ks.${index}` })) ?? [];
   return [...cfPhi, ...cfKS].reduce((s, c) => {
     const dp = c.atPulse - nowPulse, disc = 1 / (1 + Math.max(0, dp) / DISCOUNT_PULSE_HALFSPAN), contribution = c.amount * disc;
-    return `${c.id}`, c.atPulse, `${c.id}`, `${c.id}`, `${c.id}`, `${c.id}`, c.amount, `${c.id}`, s + contribution;
+    return s + contribution;
   }, 0);
 }
 function phiResonance01(f, trace) {
   if (!f || !Number.isFinite(f) || f <= 0)
     return 0.5;
-  const x = Math.log(f) / Math.log(PHI), dist = Math.abs(x - Math.round(x)), closeness = clamp(1 - 2 * dist, 0, 1);
-  return Math.round(x), 0.5 + 0.5 * closeness;
+  const x = Math.log(f) / Math.log(PHI), dist = Math.abs(x - Math.round(x));
+  return 0.5 + 0.5 * clamp(1 - 2 * dist, 0, 1);
 }
 function isPrime(n) {
   if (typeof n != "number" || !Number.isFinite(n) || n < 2)
@@ -203,9 +186,9 @@ function isPrime(n) {
 function geometryLift(meta, stepsPerBeat, resonancePhi, trace) {
   let lift = 1;
   const isEdge = typeof meta.stepIndex == "number" && (meta.stepIndex === 0 || meta.stepIndex === (stepsPerBeat > 0 ? stepsPerBeat - 1 : -1)), edgeFactor = isEdge ? 1 + GEOM_EDGE_GAIN : 1;
-  meta.stepIndex, isEdge && (lift *= edgeFactor);
+  isEdge && (lift *= edgeFactor);
   const primeBeat = isPrime(meta.beat), primeFactor = primeBeat ? 1 + GEOM_PRIME_GAIN : 1;
-  if (meta.beat, primeBeat && (lift *= primeFactor), resonancePhi > 0.9) {
+  if (primeBeat && (lift *= primeFactor), resonancePhi > 0.9) {
     const t = (resonancePhi - 0.9) / 0.1, factor = 1 + GEOM_PHI_GAIN * clamp(t, 0, 1);
     lift *= factor;
   }
@@ -301,11 +284,11 @@ function digitEntropy01(s, trace, prefix = "digitEntropy") {
     const c = cnt[digit];
     if (c) {
       const p = c / s.length, term = p * Math.log(p);
-      H -= term, `${prefix}${digit}`, s.length, -term;
+      H -= term;
     }
   }
-  const Hmax = Math.log(Math.min(10, s.length)), result = clamp(H / (Hmax || 1), 0, 1);
-  return result;
+  const Hmax = Math.log(Math.min(10, s.length));
+  return clamp(H / (Hmax || 1), 0, 1);
 }
 function genesisProximityLift(claimPulse) {
   if (!Number.isFinite(claimPulse) || claimPulse < 0)
@@ -329,9 +312,9 @@ function phiTransitionIndexFromPulse(pulse) {
     }
   return setBoundedMemo(__phiTransMemo, nSafe, hit), hit;
 }
-function momentRarityLiftFromPulse(pulse, trace, prefix = "moment") {
+function evaluate_momentRarityLiftFromPulse(pulse, trace, prefix = "moment") {
   if (!Number.isFinite(pulse) || pulse < 0)
-    return `${prefix}`, 1;
+    return 1;
   const s = absDigits(pulse), len = s.length;
   let lift = 1;
   const fib = isFibonacciExact(pulse), lucas = isLucasExact(pulse), phiTransition = phiTransitionIndexFromPulse(pulse), uniform = allSameDigit(s), palindrome = isPalindromeDigits(s), fibFactor = fib ? 1 + MOMENT_FIB_EXACT_GAIN : 1, lucasFactor = lucas ? 1 + MOMENT_LUCAS_EXACT_GAIN : 1, transitionFactor = phiTransition !== null ? 1 + MOMENT_PHI_TRANSITION_GAIN : 1, uniformFactor = uniform ? 1 + MOMENT_UNIFORM_GAIN : 1, palindromeFactor = palindrome ? 1 + MOMENT_PAL_GAIN : 1;
@@ -343,9 +326,9 @@ function momentRarityLiftFromPulse(pulse, trace, prefix = "moment") {
   const ent = digitEntropy01(s, trace, `${prefix}.digitEntropy`), entropyFactor = 1 + MOMENT_LOW_ENTROPY_GAIN * (1 - ent);
   lift *= entropyFactor;
   const refs = [`pulse:${pulse}`, "app/utils/valuation.ts#momentRarityLiftFromPulse"];
-  return `${prefix}`, `${prefix}`, `${prefix}`, `${prefix}`, `${prefix}`, `${prefix}`, `${prefix}`, `${prefix}`, `${prefix}`, lift;
+  return lift;
 }
-function momentRarityScore01FromPulse(pulse, trace, prefix = "rarityScore") {
+function evaluate_momentRarityScore01FromPulse(pulse, trace, prefix = "rarityScore") {
   if (!Number.isFinite(pulse) || pulse < 0)
     return 0;
   const s = absDigits(pulse), len = s.length;
@@ -363,10 +346,7 @@ function momentRarityScore01FromPulse(pulse, trace, prefix = "rarityScore") {
   const seq = longestConsecutiveSequenceLen(s), seqNorm = clamp((seq - 3) / Math.max(4, len - 3), 0, 1);
   score += 1 / PHI ** 3 * seqNorm, weightSum += 1 / PHI ** 3;
   const ent = digitEntropy01(s, trace, `${prefix}.digitEntropy`);
-  if (score += 1 / PHI ** 3 * (1 - ent), weightSum += 1 / PHI ** 3, weightSum <= 0)
-    return 0;
-  const result = clamp(score / weightSum, 0, 1);
-  return `${pulse}`, result;
+  return score += 1 / PHI ** 3 * (1 - ent), weightSum += 1 / PHI ** 3, weightSum <= 0 ? 0 : clamp(score / weightSum, 0, 1);
 }
 function geometricMean(xs, trace) {
   if (!xs.length)
@@ -374,9 +354,9 @@ function geometricMean(xs, trace) {
   let sum = 0;
   for (let index = 0; index < xs.length; index++) {
     const x = xs[index], term = Math.log(Math.max(x, 1e-12));
-    sum += term, `${index}`;
+    sum += term;
   }
-  return xs.length, sum / xs.length, Math.exp(sum / xs.length);
+  return Math.exp(sum / xs.length);
 }
 function circularSim01(a, b, period) {
   if (!Number.isFinite(a) || !Number.isFinite(b) || period <= 0)
@@ -405,7 +385,7 @@ function jaccard01(featuresA, featuresB) {
     featuresB.has(f) && inter++;
   return inter / u.size;
 }
-function motifFeatureSet(pulse) {
+function evaluate_motifFeatureSet(pulse) {
   const s = /* @__PURE__ */ new Set();
   isFibonacciExact(pulse) && s.add("fib"), isLucasExact(pulse) && s.add("lucas");
   const ds = absDigits(pulse);
@@ -459,11 +439,7 @@ function computeIntrinsicUnsigned(meta, nowPulse) {
     ...meta,
     stepIndex: claimStepResolved,
     beat: claimBeatResolved
-  }, geomLift = geometryLift(metaForGeometry, STEPS_PER_BEAT, resonancePhi, calculation), agePulses = Math.max(0, nowPulse - claimPulse), pv_phi = presentValueIP(meta.ip, nowPulse, calculation), size = meta.seriesSize ?? 1, rarity = size <= 1 ? RARITY_ONE_OF_ONE : Math.pow(size, -RARITY_EXP), quality = meta.quality ?? "med", qf = QUALITY_MAP[quality], creator = (meta.creatorVerified ? 1 + CREATOR_VERIFIED_LIFT : 1) + (meta.creatorRep ?? 0) * CREATOR_REP_MAX, prov = 1 + PROV_LOG_SLOPE * log1p(uniqueHolders - 1), closureCentered = clamp((closedFraction - CLOSURE_CENTER) * CLOSURE_RANGE_INV, -1, 1), closureLift = 1 + CLOSURE_GAIN * closureCentered, cadenceLift = 1 + CADENCE_GAIN * (2 * cadenceRegularity - 1), holdLift = clamp(1 + HOLD_SLOPE * log1p(medHoldBeats), 1, HOLD_CAP), resonanceLift = 1 + RESONANCE_GAIN * (2 * resonancePhi - 1), ageBeats = agePulses / pulsesPerBeat, ageLift = Math.min(AGE_CAP, 1 + AGE_EPS * log1p(ageBeats)), churnPenalty = 1 / (1 + CHURN_KAPPA * Math.max(0, velocityPerBeat)), claimMoment = momentRarityLiftFromPulse(claimPulse, calculation, "claimMoment"), lineageMoments = closed.map((t, index) => Number.isFinite(t.receiverKaiPulse) ? momentRarityLiftFromPulse(t.receiverKaiPulse, calculation, `lineage.${index}.moment`) : 1), lineageGM = geometricMean(lineageMoments, calculation), genesisBias = genesisProximityLift(claimPulse), momentLift = claimMoment * Math.max(1, lineageGM) * genesisBias, baselinePremium = rarity * qf * creator * prov * closureLift * cadenceLift * holdLift * resonanceLift * ageLift * churnPenalty * geomLift * momentLift, adoptionAtClaim = adoptionIndex01(claimPulse), adoptionNow = adoptionIndex01(nowPulse), adoptionDelta = Math.max(0, adoptionNow - adoptionAtClaim), rarityScore01 = momentRarityScore01FromPulse(claimPulse, calculation, "claimRarityScore"), k = ADOPTION_GAIN_BASE + ADOPTION_GAIN_RARE * rarityScore01, adoptionLift = Math.exp(k * adoptionDelta), indexScarcity = 1 + INDEX_SCARCITY_GAIN * (1 - adoptionAtClaim), fibLevels = countFibLevelsSince(agePulses), lucasLevels = countLucasLevelsSince(agePulses), fibAccrualLift = Math.exp(FIB_STEP_GAIN * fibLevels), lucasAccrualLift = Math.exp(LUCAS_STEP_GAIN * lucasLevels), dynamicGrowth = indexScarcity * adoptionLift * fibAccrualLift * lucasAccrualLift, rarityFloor = 1 * claimMoment * indexScarcity * adoptionLift * fibAccrualLift * lucasAccrualLift * Math.max(1, genesisBias), breathPhase01 = pulsesPerBeat > 0 ? quantizeOsc(nowPulse % pulsesPerBeat / pulsesPerBeat) : 0, breathAmp = BREATH_WAVE_GAIN * (0.5 + 0.5 * cadenceRegularity), breathWave = quantizeOsc(1 + breathAmp * Math.sin(2 * Math.PI * breathPhase01)), dayPhase01 = quantizeOsc(frac(nowPulse / PULSES_PER_DAY_EXACT)), claimDayPhase01 = quantizeOsc(frac(claimPulse / PULSES_PER_DAY_EXACT)), daySim = 1 - Math.abs((dayPhase01 - claimDayPhase01 + 1) % 1 - 0.5) * 2, dayAmp = DAY_WAVE_GAIN * (0.5 + 0.5 * resonancePhi) * (0.5 + 0.5 * cadenceRegularity), dayWave = quantizeOsc(1 + dayAmp * (2 * daySim - 1)), { phase01: strobePhaseRaw, wave: strobeWaveRaw } = strobeWave(claimPulse, nowPulse), strobePhase01 = quantizeOsc(strobePhaseRaw), strobeWaveVal = quantizeOsc(strobeWaveRaw), claimStep = claimStepResolved, nowStep = stepIndexFromPulse(nowPulse, STEPS_PER_BEAT), stepSim = circularSim01(nowStep, claimStep, STEPS_PER_BEAT), claimResid = breathResidFromPulse(claimPulse), nowResid = breathResidFromPulse(nowPulse), breathSim = circularSim01(nowResid, claimResid, PULSES_PER_STEP), phiFracSim = 1 - Math.abs((logPhiFrac01(nowPulse + 1) - logPhiFrac01(claimPulse + 1) + 1) % 1 - 0.5) * 2, claimRareScore = rarityScore01, nowRareScore = momentRarityScore01FromPulse(nowPulse, calculation, "nowRarityScore"), rareSim = 1 - Math.abs(claimRareScore - nowRareScore), claimMotifs = motifFeatureSet(claimPulse), nowMotifs = motifFeatureSet(nowPulse), motifSim = jaccard01(claimMotifs, nowMotifs), w_step = 0.3, w_breath = 0.3, w_phi = 0.2, w_digit = 0.2, digitBlend = MOMENT_AFFINITY_DIGIT_WEIGHT * motifSim + (1 - MOMENT_AFFINITY_DIGIT_WEIGHT) * rareSim, momentAffinitySim01 = quantizeOsc(w_step * stepSim + w_breath * breathSim + w_phi * phiFracSim + w_digit * digitBlend), momentAffinityAmp = quantizeOsc(MOMENT_AFFINITY_GAIN_BASE * (0.5 + 0.5 * claimRareScore) * (0.5 + 0.5 * resonancePhi)), momentAffinityOsc = quantizeOsc(1 + momentAffinityAmp * (2 * momentAffinitySim01 - 1)), combinedOsc = quantizeOsc(breathWave * dayWave * strobeWaveVal * momentAffinityOsc), premiumPreWave = baselinePremium * dynamicGrowth, premiumBandBase = Math.max(0, premiumPreWave - rarityFloor), premium = rarityFloor + premiumBandBase * combinedOsc, valuePhi = 1 * premium + pv_phi;
-  meta.kaiPulse, meta.pulse, meta.stepsPerBeat, meta.stepIndex, meta.beat, transfers.length, transfers.map((t) => t.receiverSignature ?? null), transfers.length, closed.length;
-  const sendDeltas = interSendDeltas(transfers), sendMedian = median(sendDeltas) || 1, sendMadNorm = sendDeltas.reduce((sum, delta) => sum + Math.abs(delta - sendMedian) / sendMedian, 0) / (sendDeltas.length || 1);
-  transfers.map((t) => t.senderKaiPulse), meta.frequencyHz, meta.creatorVerified, meta.creatorRep, lineageMoments.length, logPhiFrac01(nowPulse + 1), logPhiFrac01(claimPulse + 1), [...claimMotifs], [...nowMotifs], meta.ip?.expectedCashflowPhi, meta.ip?.expectedCashflowKS, String(OSC_QUANT);
-  const headRef = {
+  }, geomLift = geometryLift(metaForGeometry, STEPS_PER_BEAT, resonancePhi, calculation), agePulses = Math.max(0, nowPulse - claimPulse), pv_phi = presentValueIP(meta.ip, nowPulse, calculation), size = meta.seriesSize ?? 1, rarity = size <= 1 ? RARITY_ONE_OF_ONE : Math.pow(size, -RARITY_EXP), quality = meta.quality ?? "med", qf = QUALITY_MAP[quality], creator = (meta.creatorVerified ? 1 + CREATOR_VERIFIED_LIFT : 1) + (meta.creatorRep ?? 0) * CREATOR_REP_MAX, prov = 1 + PROV_LOG_SLOPE * log1p(uniqueHolders - 1), closureCentered = clamp((closedFraction - CLOSURE_CENTER) * CLOSURE_RANGE_INV, -1, 1), closureLift = 1 + CLOSURE_GAIN * closureCentered, cadenceLift = 1 + CADENCE_GAIN * (2 * cadenceRegularity - 1), holdLift = clamp(1 + HOLD_SLOPE * log1p(medHoldBeats), 1, HOLD_CAP), resonanceLift = 1 + RESONANCE_GAIN * (2 * resonancePhi - 1), ageBeats = agePulses / pulsesPerBeat, ageLift = Math.min(AGE_CAP, 1 + AGE_EPS * log1p(ageBeats)), churnPenalty = 1 / (1 + CHURN_KAPPA * Math.max(0, velocityPerBeat)), claimMoment = momentRarityLiftFromPulse(claimPulse, calculation, "claimMoment"), lineageMoments = closed.map((t, index) => Number.isFinite(t.receiverKaiPulse) ? momentRarityLiftFromPulse(t.receiverKaiPulse, calculation, `lineage.${index}.moment`) : 1), lineageGM = geometricMean(lineageMoments, calculation), genesisBias = genesisProximityLift(claimPulse), momentLift = claimMoment * Math.max(1, lineageGM) * genesisBias, baselinePremium = rarity * qf * creator * prov * closureLift * cadenceLift * holdLift * resonanceLift * ageLift * churnPenalty * geomLift * momentLift, adoptionAtClaim = adoptionIndex01(claimPulse), adoptionNow = adoptionIndex01(nowPulse), adoptionDelta = Math.max(0, adoptionNow - adoptionAtClaim), rarityScore01 = momentRarityScore01FromPulse(claimPulse, calculation, "claimRarityScore"), k = ADOPTION_GAIN_BASE + ADOPTION_GAIN_RARE * rarityScore01, adoptionLift = Math.exp(k * adoptionDelta), indexScarcity = 1 + INDEX_SCARCITY_GAIN * (1 - adoptionAtClaim), fibLevels = countFibLevelsSince(agePulses), lucasLevels = countLucasLevelsSince(agePulses), fibAccrualLift = Math.exp(FIB_STEP_GAIN * fibLevels), lucasAccrualLift = Math.exp(LUCAS_STEP_GAIN * lucasLevels), dynamicGrowth = indexScarcity * adoptionLift * fibAccrualLift * lucasAccrualLift, rarityFloor = 1 * claimMoment * indexScarcity * adoptionLift * fibAccrualLift * lucasAccrualLift * Math.max(1, genesisBias), breathPhase01 = pulsesPerBeat > 0 ? quantizeOsc(nowPulse % pulsesPerBeat / pulsesPerBeat) : 0, breathAmp = BREATH_WAVE_GAIN * (0.5 + 0.5 * cadenceRegularity), breathWave = quantizeOsc(1 + breathAmp * Math.sin(2 * Math.PI * breathPhase01)), dayPhase01 = quantizeOsc(frac(nowPulse / PULSES_PER_DAY_EXACT)), claimDayPhase01 = quantizeOsc(frac(claimPulse / PULSES_PER_DAY_EXACT)), daySim = 1 - Math.abs((dayPhase01 - claimDayPhase01 + 1) % 1 - 0.5) * 2, dayAmp = DAY_WAVE_GAIN * (0.5 + 0.5 * resonancePhi) * (0.5 + 0.5 * cadenceRegularity), dayWave = quantizeOsc(1 + dayAmp * (2 * daySim - 1)), { phase01: strobePhaseRaw, wave: strobeWaveRaw } = strobeWave(claimPulse, nowPulse), strobePhase01 = quantizeOsc(strobePhaseRaw), strobeWaveVal = quantizeOsc(strobeWaveRaw), claimStep = claimStepResolved, nowStep = stepIndexFromPulse(nowPulse, STEPS_PER_BEAT), stepSim = circularSim01(nowStep, claimStep, STEPS_PER_BEAT), claimResid = breathResidFromPulse(claimPulse), nowResid = breathResidFromPulse(nowPulse), breathSim = circularSim01(nowResid, claimResid, PULSES_PER_STEP), phiFracSim = 1 - Math.abs((logPhiFrac01(nowPulse + 1) - logPhiFrac01(claimPulse + 1) + 1) % 1 - 0.5) * 2, claimRareScore = rarityScore01, nowRareScore = momentRarityScore01FromPulse(nowPulse, calculation, "nowRarityScore"), rareSim = 1 - Math.abs(claimRareScore - nowRareScore), claimMotifs = motifFeatureSet(claimPulse), nowMotifs = motifFeatureSet(nowPulse), motifSim = jaccard01(claimMotifs, nowMotifs), w_step = 0.3, w_breath = 0.3, w_phi = 0.2, w_digit = 0.2, digitBlend = MOMENT_AFFINITY_DIGIT_WEIGHT * motifSim + (1 - MOMENT_AFFINITY_DIGIT_WEIGHT) * rareSim, momentAffinitySim01 = quantizeOsc(w_step * stepSim + w_breath * breathSim + w_phi * phiFracSim + w_digit * digitBlend), momentAffinityAmp = quantizeOsc(MOMENT_AFFINITY_GAIN_BASE * (0.5 + 0.5 * claimRareScore) * (0.5 + 0.5 * resonancePhi)), momentAffinityOsc = quantizeOsc(1 + momentAffinityAmp * (2 * momentAffinitySim01 - 1)), combinedOsc = quantizeOsc(breathWave * dayWave * strobeWaveVal * momentAffinityOsc), premiumPreWave = baselinePremium * dynamicGrowth, premiumBandBase = Math.max(0, premiumPreWave - rarityFloor), premium = rarityFloor + premiumBandBase * combinedOsc, valuePhi = 1 * premium + pv_phi, sendDeltas = interSendDeltas(transfers), sendMedian = median(sendDeltas) || 1, sendMadNorm = sendDeltas.reduce((sum, delta) => sum + Math.abs(delta - sendMedian) / sendMedian, 0) / (sendDeltas.length || 1), headRef = {
     headHash: void 0,
     transfersWindowRoot: meta.transfersWindowRoot,
     cumulativeTransfers: meta.cumulativeTransfers ?? transfers.length
@@ -525,6 +501,16 @@ function computeIntrinsicUnsigned(meta, nowPulse) {
     headRef
   };
 }
+function memoizeChartPulse(evaluate) {
+  const cache = /* @__PURE__ */ new Map();
+  return (pulse) => {
+    if (!Number.isSafeInteger(pulse) || pulse < 0 || Object.is(pulse, -0)) return evaluate(pulse);
+    if (cache.has(pulse)) return cache.get(pulse);
+    const value = evaluate(pulse);
+    return setBoundedMemo(cache, pulse, value), value;
+  };
+}
+const momentRarityLiftFromPulse = memoizeChartPulse(evaluate_momentRarityLiftFromPulse), momentRarityScore01FromPulse = memoizeChartPulse(evaluate_momentRarityScore01FromPulse), motifFeatureSet = memoizeChartPulse(evaluate_motifFeatureSet);
 export {
   SIGIL_VALUATION_ALGORITHM,
   SIGIL_VALUATION_LEGACY_DEFAULTS,
