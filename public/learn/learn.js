@@ -72,7 +72,7 @@
 (() => {
   const element = document.getElementById('receiz-navigation');
   if (!element?.firstChild) return;
-  const openedNavigation=typeof __bankNavigationEnvelope!=='undefined'?__bankNavigationEnvelope.decodeNavigationEnvelope(element.textContent):{navigation:JSON.parse(element.textContent),shared:''};
+  const openedNavigation=element.openEnvelope?.()??(typeof __bankNavigationEnvelope!=='undefined'?__bankNavigationEnvelope.decodeNavigationEnvelope(element.textContent):{navigation:JSON.parse(element.textContent),shared:''});
   if(openedNavigation.shared&&!document.querySelector('template[data-shared-example-views]')){const template=document.createElement('template');template.innerHTML=openedNavigation.shared;document.body.append(template.content);}
   const { pages, bank, aliases={}, styles:sharedStyleBlocks=[], reserved=['api','asset','assets','auth','docs','market','native','offline','source'] } = openedNavigation.navigation;
   let {learnCss} = openedNavigation.navigation;

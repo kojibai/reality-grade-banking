@@ -1,6 +1,5 @@
 import {expect,it} from 'vitest';
-import {encodeNavigationEnvelope} from '../scripts/navigation-envelope.mjs';
-import {decodeNavigationEnvelope,sharedExampleMarkup} from '../src/presentation/navigation-envelope.mjs';
+import {encodeNavigationEnvelope,decodeNavigationEnvelope,sharedExampleMarkup} from '../scripts/navigation-envelope.mjs';
 const literal='Original <source> "terms" & exact Unicode café 🌊; unknown fields stay held.';
 function fixture(){return {pages:Object.fromEntries(Array.from({length:60},(_,i)=>['/held-'+i+'/',{title:'Held '+i,head:[0,1,2,3,0,1,2,3,0,1,2,3,'<title>'+i+'</title>'],content:[3,2,1,0,3,2,1,0,3,2,1,0]}])),bank:{head:[0,1],content:[2,3],styles:['/bank.css'],css:{'/bank.css':[0,1,2,3]}},styles:[literal,'<style>.held{color:navy}</style>','<main>Held account</main>','<script type="application/json">{"text":"exact carried source"}</script>'],unknown:{retained:['never replace',literal]}};}
 it('roundtrips every exact held field and shared example without mutating its input',()=>{const navigation=fixture(),before=structuredClone(navigation),examples=[{html:[0,1,2,3,0,1,2,3],copy:literal},literal],shared=sharedExampleMarkup(examples),encoded=encodeNavigationEnvelope(navigation,shared),opened=decodeNavigationEnvelope(encoded);expect(opened.navigation).toEqual(before);expect(opened.shared).toBe(shared);expect(navigation).toEqual(before);expect(JSON.stringify(encoded)).not.toContain('<script');});

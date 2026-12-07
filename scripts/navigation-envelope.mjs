@@ -1,6 +1,11 @@
 import {constants,gzipSync} from 'node:zlib';
-import {COMPACT_NAVIGATION_ENVELOPE_FORMAT,encodeNavigationBytes,navigationArrays,sharedExampleMarkup} from '../src/presentation/navigation-envelope.mjs';
-export {decodeNavigationEnvelope,sharedExampleMarkup} from '../src/presentation/navigation-envelope.mjs';
+import {decodeNavigationEnvelope as decodeLegacyEnvelope,navigationArrays,sharedExampleMarkup} from '../src/presentation/navigation-envelope.mjs';
+import {COMPACT_NAVIGATION_ENVELOPE_FORMAT,decodeCompactNavigationEnvelope,encodeNavigationBytes} from '../src/presentation/navigation-compact-text.mjs';
+export {sharedExampleMarkup};
+export function decodeNavigationEnvelope(input){
+ const value=typeof input==='string'?JSON.parse(input):input;
+ return value?.format===COMPACT_NAVIGATION_ENVELOPE_FORMAT?decodeCompactNavigationEnvelope(value):decodeLegacyEnvelope(value);
+}
 const decodeText=value=>value.replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&');
 /** Lossless grammar over presentation references, beneath existing source and
  * custody. Literal strings and unknown fields are never normalized or dropped. */

@@ -1,3 +1,4 @@
+import {build} from 'esbuild';
 import {decodeNavigationEnvelope,navigationScript as writeNavigationScript} from './navigation-envelope.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import { readFile, readdir, mkdir, writeFile, copyFile } from 'node:fs/promises';
@@ -107,9 +108,19 @@ const patchLegal=({navigation,shared},options)=>{
  return writeNavigationScript(navigation,shared,options);
 };
 const bundle=patchLegal(publicEntry),homeBundle=patchLegal(home,{preferSmaller:true,compactText:true}),navigation=publicEntry.navigation;
+// Attach the compact decoder only to the home document. The shared router
+// reads it at the ordinary decode point, with no extra asset or stylesheet request.
+const {outputFiles:[homeReader]}=await build({
+ stdin:{contents:`import {decodeCompactNavigationEnvelope} from './src/presentation/navigation-compact-text.mjs';
+ const element=document.getElementById('receiz-navigation');
+ if(element)element.openEnvelope=()=>decodeCompactNavigationEnvelope(element.textContent);`,resolveDir:process.cwd()},
+ bundle:true,platform:'browser',format:'iife',target:'es2022',minify:true,write:false,
+});
+if(/<\/script/i.test(homeReader.text))throw Error('HOME_NAVIGATION_READER_INVALID');
 await writeFile('dist/legal/index.html', withAppAppearance(publicLegalHtml.replace(/<body([^>]*)>([\s\S]*?)<\/body>/, (_, attributes, content) => `<body${attributes}><div id="public-learn-root">${content}</div>${bundle}</body>`)));
 // Preserve the exact Bank stylesheet bytes in just their existing carrier.
-await writeFile('dist/index.html',(await readFile('dist/index.html','utf8')).replace(navigationPattern,()=>homeBundle));
+const homeHtml=(await readFile('dist/index.html','utf8')).replace(/<script id="bankeiz-home-envelope">[\s\S]*?<\/script>/,'');
+await writeFile('dist/index.html',homeHtml.replace(navigationPattern,()=>homeBundle+`<script id="bankeiz-home-envelope">${homeReader.text}</script>`));
 for (const path of [...Object.keys(navigation.pages),...Object.keys(navigation.aliases??{})]) {
   if(path==='/legal/'||path==='/feed/'||path==='/discover/')continue;
   const file=`dist${path}index.html`;
