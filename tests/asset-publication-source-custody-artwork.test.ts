@@ -6,6 +6,7 @@ import React,{act} from 'react';
 import {createRoot,hydrateRoot} from 'react-dom/client';
 import {renderToStaticMarkup,renderToString} from 'react-dom/server';
 import {Window} from 'happy-dom';
+import {AssetsRowArtwork} from '../src/features/assets/AssetsRowArtwork';
 import {parsePublicMarket} from '../src/receiz/public-market';
 import {IDBFactory,IDBObjectStore} from 'fake-indexeddb';
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -221,6 +222,10 @@ it('shows the owner’s held card PNG in the collection without a public Origina
   const detailUrl=document.querySelector('.collection-selected-card img')?.getAttribute('src');
   expect(detailUrl).toMatch(/^blob:/);
   expect(new Uint8Array(await displayedFiles.get(detailUrl!)!.arrayBuffer())).toEqual(artifact.artifactBytes);
+  await act(async()=>{root.render(React.createElement(AssetsRowArtwork,{heldCard:held,initiallyNear:true}));});
+  const heldRowUrl=host.querySelector('img')?.getAttribute('src');
+  expect(heldRowUrl).toMatch(/^blob:/);
+  expect(new Uint8Array(await displayedFiles.get(heldRowUrl!)!.arrayBuffer())).toEqual(artifact.artifactBytes);
   expect(peekHeldBaseballArtwork(collectibleId+':'+claimHash)).toBeNull();
   expect(forbidden).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());host.remove();}
