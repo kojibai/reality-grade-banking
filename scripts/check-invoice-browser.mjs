@@ -47,14 +47,27 @@ try{
   if(url.origin!==origin||url.pathname.startsWith('/api/')){if(url.pathname.includes('public-profile'))return route.abort();forbidden.push(url.href);return route.abort();}
   return route.continue();
  });
- await page.goto(origin+'/tests/browser/invoice-flow.html');await page.getByRole('button',{name:'Create invoice',exact:true}).waitFor();await page.screenshot({path:join(screens,'receive.png'),fullPage:true});
- await page.getByRole('button',{name:'Create invoice',exact:true}).click();await page.getByRole('button',{name:'Alex Chen',exact:true}).click();
+ await page.goto(origin+'/tests/browser/invoice-flow.html');
+ const receive=page.getByRole('group',{name:'Receive tools'});
+ await receive.getByRole('button',{name:'Invoice',exact:true}).waitFor();
+ await page.setViewportSize({width:320,height:740});
+ const shortcuts=await receive.getByRole('button').evaluateAll(buttons=>buttons.map(button=>{
+   const {top,left,right}=button.getBoundingClientRect();
+   return {label:button.textContent.trim(),top,left,right};
+ }));
+ assert.deepEqual(shortcuts.map(button=>button.label),['Deposit note','Counter','Store','Invoice']);
+ assert.equal(await receive.getByRole('button',{name:'Store',exact:true}).locator('svg').count(),0);
+ assert.ok(shortcuts.every(button=>Math.abs(button.top-shortcuts[0].top)<1&&button.left>=0&&button.right<=320));
+ await page.screenshot({path:join(screens,'receive-mobile.png'),fullPage:true});
+ await page.setViewportSize({width:1100,height:950});
+ await page.screenshot({path:join(screens,'receive.png'),fullPage:true});
+ await receive.getByRole('button',{name:'Invoice',exact:true}).click();await page.getByRole('button',{name:'Alex Chen',exact:true}).click();
  await page.getByLabel('Title',{exact:true}).fill('Website launch');await page.getByLabel('Summary',{exact:true}).fill('The design, build and launch support we agreed.');await page.getByLabel('Item 1 description',{exact:true}).fill('Website design and build');await page.getByLabel('Item 1 price in USD',{exact:true}).fill('1000');await page.getByRole('button',{name:'Add item',exact:true}).click();await page.getByLabel('Item 2 description',{exact:true}).fill('Launch support and handover');await page.getByLabel('Item 2 quantity',{exact:true}).fill('2');await page.getByLabel('Item 2 price in USD',{exact:true}).fill('250');await page.getByLabel('Terms',{exact:true}).fill('Thank you for working with us. Includes your editable files and one handover session.');
  await page.getByRole('button',{name:'Preview PDF',exact:true}).click();try{await page.getByRole('button',{name:'Create invoice',exact:true}).waitFor();}catch(error){console.error('Invoice preview body:',await page.locator('body').innerText());throw error;}assert.equal(seals,0);assert.equal(messages.length,0);await page.getByRole('button',{name:'Create invoice',exact:true}).click();await page.getByRole('heading',{name:'Your invoice is ready.',exact:true}).waitFor();assert.equal(seals,1);assert.equal(messages.length,0);
  await page.getByRole('button',{name:'Copy invoice link',exact:true}).click();await page.getByRole('button',{name:'Invoice link copied',exact:true}).waitFor();const shared=await page.getByLabel('Invoice link',{exact:true}).inputValue();assert.equal(shared,await page.evaluate(()=>navigator.clipboard.readText()));assert.equal(messages.length,0);
  await page.screenshot({path:join(screens,'issued.png'),fullPage:true});const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Download original PDF',exact:true}).click();const download=await downloading;assert.deepEqual(await readFile(await download.path()),lastOriginal,'Downloaded invoice preserves exact sealed Original bytes');
  await page.getByRole('button',{name:'Send to client',exact:true}).click();await page.getByText('Sent in your client conversation.',{exact:true}).waitFor();assert.equal(messages.length,1);assert.equal(uploads,1);assert.equal(seals,1);
- await page.reload();await page.getByRole('button',{name:'Create invoice',exact:true}).click();await page.getByRole('button',{name:/Alex Chen.*Saved invoice/}).click();await page.getByRole('heading',{name:'Your invoice is ready.',exact:true}).waitFor();assert.equal(seals,1,'Cold issuer reopen never seals another Original');
+ await page.reload();await receive.getByRole('button',{name:'Invoice',exact:true}).click();await page.getByRole('button',{name:/Alex Chen.*Saved invoice/}).click();await page.getByRole('heading',{name:'Your invoice is ready.',exact:true}).waitFor();assert.equal(seals,1,'Cold issuer reopen never seals another Original');
  const recipient=await context.newPage();recipient.on('pageerror',error=>errors.push(error.message));const target=new URL(shared);await recipient.goto(origin+target.pathname+target.hash);await recipient.getByRole('button',{name:'Pay $1,500.00',exact:true}).waitFor();assert.equal(nativeEntry,0,'Invoice reading never starts identity entry');assert.ok(await recipient.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await recipient.screenshot({path:join(screens,'invoice-desktop.png'),fullPage:true});await recipient.setViewportSize({width:390,height:850});assert.ok(await recipient.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await recipient.screenshot({path:join(screens,'invoice-mobile.png'),fullPage:true});
  const before=sourceReads;blockSources=true;await recipient.reload();await recipient.getByRole('button',{name:'Pay $1,500.00',exact:true}).waitFor();assert.equal(sourceReads,before,'Cold invoice reopen uses native retained family, zero transport reads');assert.equal(nativeEntry,0);

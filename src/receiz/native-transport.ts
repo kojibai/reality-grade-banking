@@ -1,3 +1,4 @@
+import {COUNTER_PRODUCT_PATH,permittedCounterProductQuery} from './counter/product-links.js';
 import {isOriginalPurchasePath,ORIGINAL_TRANSFER_ROUTE} from './original-checkout-path.js';
 import {governanceCursorKey} from './governance-cursor.js';
 import {isPeopleSearchQuery} from './people-search.js';
@@ -36,6 +37,7 @@ export const NATIVE_PATHS: Readonly<Record<string, string>> = {
 export function permittedNativePath(path: string, method: string): boolean {
   let url: URL; try { url = new URL(path, 'https://receiz.com'); } catch { return false; }
   if (url.origin !== 'https://receiz.com' || url.username || url.password || url.hash) return false;
+  if(url.pathname===COUNTER_PRODUCT_PATH)return method.toUpperCase()==='POST'?!url.search:method.toUpperCase()==='GET'&&permittedCounterProductQuery(url.searchParams);
   if(isOriginalPurchasePath(url,method.toUpperCase()))return true;
   if(/^\/api\/public-proof\/bankeiz-voting-[a-f0-9]{64}$/.test(url.pathname))return method.toUpperCase()==='GET'&&!url.search;
   if(url.pathname==='/api/public-proof/registry/feed')return method.toUpperCase()==='POST'&&!url.search;

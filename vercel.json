@@ -5,6 +5,7 @@
   "buildCommand": "node scripts/vercel-npm.mjs build",
   "outputDirectory": "dist-public",
   "functions": {
+    "api/shop.ts": {"includeFiles":"{dist/pay/{checkout,shop}.html,server/profile-runtime/*.mjs}"},
     "api/index.ts": {
       "includeFiles": "{server/profile-runtime/share-history/**,public/receiz-public-market.json,public/receiz-public-sports.json}",
       "maxDuration": 300
@@ -1257,6 +1258,32 @@
       "source": "/pay/",
       "destination": "/pay/index.html"
     },
+    {
+      "source": "/pay/product/:link([a-f0-9-]{36})/",
+      "destination": "/api/shop?product=:link"
+    },
+    {
+      "source": "/pay/product/:link([a-f0-9-]{36})",
+      "destination": "/api/shop?product=:link"
+    },
+    {
+      "source": "/shop/:username([a-z0-9_]{3,24})/",
+      "destination": "/api/shop?store=:username"
+    },
+    {
+      "source": "/shop/:username([a-z0-9_]{3,24})",
+      "destination": "/api/shop?store=:username"
+    },
+    {
+      "source": "/embed/product/:link([a-f0-9-]{36})/",
+      "destination": "/api/shop?product=:link&embed=1"
+    },
+    {
+      "source": "/embed/product/:link([a-f0-9-]{36})",
+      "destination": "/api/shop?product=:link&embed=1"
+    },
+    {"source": "/embed/shop/:username([a-z0-9_]{3,24})/", "destination": "/api/shop?store=:username&embed=1"},
+    {"source": "/embed/shop/:username([a-z0-9_]{3,24})", "destination": "/api/shop?store=:username&embed=1"},
     {
       "source": "/pay/:username/",
       "destination": "/pay/checkout.html"

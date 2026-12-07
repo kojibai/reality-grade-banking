@@ -1,3 +1,4 @@
+import {counterProductId} from './counter/product-links';
 import {parseReceivingUsername,publicProfileUsername} from '../../native/receiz/app/lib/profile/receivingUsername.js';
 import {readFixedSaleFields,type FixedSaleFields} from './fixed-checkout';
 import {BANK_PUBLIC_ORIGIN,BANK_PAYMENT_ORIGINS} from './config';
@@ -38,4 +39,16 @@ export function parseCheckoutReturn(input:string,origin:string):CheckoutReturn|n
  const match=/^\/pay\/([a-z0-9_]{3,24})\/?$/.exec(url.pathname),id=url.searchParams.get('checkout_id'),session=url.searchParams.get('session_id');
  if(!match||url.searchParams.get('checkoutReturn')!=='1'||!id||!uuid.test(id)||!session||!/^cs_[a-zA-Z0-9_]{8,200}$/.test(session)||[...url.searchParams.keys()].length!==3||['checkoutReturn','checkout_id','session_id'].some(key=>url.searchParams.getAll(key).length!==1))throw Error('Invalid checkout return.');
  return{username:match[1],checkoutId:id,sessionId:session};
+}
+
+export function parseProductCheckoutEntry(input:string,origin:string){
+ const initial=new URL(input,origin);
+ if(!initial.pathname.startsWith('/pay/product/'))return null;
+ const url=checked(input,origin),match=/^\/pay\/product\/([^/]+)\/?$/.exec(url.pathname);
+ const attemptId=url.searchParams.get('order');
+ if(!match||!counterProductId(match[1])||[...url.searchParams.keys()].some(key=>key!=='order')||
+    url.searchParams.getAll('order').length>1||attemptId!==null&&!counterProductId(attemptId)){
+  throw Error('This buy link could not be opened.');
+ }
+ return {kind:'product' as const,linkId:match[1],...(attemptId?{attemptId}:{})};
 }
