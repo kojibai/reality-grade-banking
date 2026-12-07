@@ -1,7 +1,7 @@
 import {androidDownloadPage,androidDownloadContent,readPublicAndroidRelease} from './android-download-page.mjs';
 import {observatoryPage} from './observatory-page.mjs';
 import {emailGuidePage,emailGuideContent,renderEmailExamples} from './email-guide.mjs';
-import {build as buildReceivingRuntime} from 'esbuild';
+import {build} from 'esbuild';
 import {receivingContent,invitationContent} from './receiving-page.mjs';
 import {receivingInvitationPage} from '../src/content/receiving-invitation-page.mjs';
 import {createHash} from 'node:crypto';
@@ -78,7 +78,7 @@ const androidRelease=await readPublicAndroidRelease();
 const origin = 'https://bankeiz.com';
 const pages=[{slug:'',title:'Reality-grade banking',description:'Money, assets, markets and proof continuity explained.',intro:'Your value. More possibilities.',sections:[]},{slug:'guides',title:'All guides',description:'The complete guide to your account, assets, markets, history and standards.',sections:[]},...learningPages];
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-await buildReceivingRuntime({entryPoints:['src/adoption/receiving-public.ts'],bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,outfile:'dist/learn/receiving.js'});
+await build({entryPoints:['src/adoption/receiving-public.ts'],bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,outfile:'dist/learn/receiving.js'});
 await buildClientWorkRuntime();
 const governanceGuideCss=await readFile('public/learn/governance-guide.css','utf8');
 const receivingCss=await readFile('public/learn/receiving.css','utf8');
@@ -257,6 +257,13 @@ for(const path of ['/market-cap/',...assetCategories.map(category=>category.path
 }
 {
  let html=await readFile('dist/booking/index.html','utf8');
+ const {outputFiles:[opening]}=await build({
+  stdin:{contents:"import {beginPublicBookingOpening} from './src/receiz/public-booking-entry';beginPublicBookingOpening(window);",resolveDir:process.cwd()},
+  bundle:true,platform:'browser',format:'iife',target:'es2022',minify:true,write:false
+ });
+ const charset='<meta charset="utf-8">';
+ if(!html.includes(charset)||/<\/script/i.test(opening.text))throw Error('BOOKING_OPENING_SCRIPT_INVALID');
+ html=html.replace(charset,()=>charset+'<script>'+opening.text+'</script>');
  html=html.replace('<div id="root"></div>',()=>`<div id="root" data-public-booking-rendered>${bookingFrame}</div>`);
  for(const match of [...html.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g)]){if(!/^\/assets\/[\w.-]+\.css$/.test(match[1]))throw Error('BOOKING_STYLESHEET_INVALID');const css=await readFile('dist'+match[1],'utf8');html=html.replace(match[0],()=>`<style data-public-page-style="booking">${css}</style>`);}
  await writeFile('dist/booking/index.html',html);

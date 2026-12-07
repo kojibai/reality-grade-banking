@@ -2,7 +2,7 @@ import {accountCreationPresentation,accountPersonName} from './account-presentat
 import {readBookingOffers,selectBookingOffer} from './booking-offers';
 import {readBookingPrice,readBookingSettings} from './booking-settings';
 import {validCalendarTimezone} from './calendar-timezone';
-import {bookingOverrides} from './booking-link';
+import {bookingOverrides,publicBookingCalendarPath} from './booking-link';
 import {organizerEvent,organizerRecord} from './organizer-event';
 import type {BookingAvailability,PublicBookingConversation,BookingQuestion,BookingSchedule,OrganizerEvent} from './organizer-types';
 import type {OrganizerRequest} from './native-organizer';
@@ -31,12 +31,12 @@ export interface PublicBookingService {
 }
 export function createPublicBooking({username,query=new URLSearchParams(),request}:{username:string;query?:URLSearchParams;request:OrganizerRequest}):PublicBookingService{
  if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('BOOKING_USERNAME_REQUIRED');
- const params=bookingOverrides(query),alternatives=new Map<string,ReturnType<typeof createPublicBooking>>(),path='/api/calendar/embed/'+username;let held:BookingAvailability|null=null,pending:Promise<BookingAvailability>|null=null,attempted=false;
+ const params=bookingOverrides(query),alternatives=new Map<string,ReturnType<typeof createPublicBooking>>(),path=publicBookingCalendarPath(username,params);let held:BookingAvailability|null=null,pending:Promise<BookingAvailability>|null=null,attempted=false;
  const service:PublicBookingService={get username(){return username;},linkOptions:()=>new URLSearchParams(params),known:()=>held,
   forOffer(id?:string){if((params.get('offer')??undefined)===id)return service;if(id!==undefined)selectBookingOffer(held?.bookingOffers??[],id);const key=id??'';let alternative=alternatives.get(key);if(!alternative){const next=new URLSearchParams(params);if(id===undefined)next.delete('offer');else next.set('offer',id);alternative=createPublicBooking({username,query:next,request});alternatives.set(key,alternative);}return alternative;},
-  availability(refresh=false):Promise<BookingAvailability>{if(held&&!refresh)return Promise.resolve(held);if(pending)return pending;const attempt=(async()=>{const response=await request(path+(params.size?'?'+params:''));const data=await response.json();if(!response.ok)throw Error('BOOKING_UNAVAILABLE');held=readBookingAvailability(data,username);return held;})();pending=attempt;void attempt.finally(()=>{if(pending===attempt)pending=null;}).catch(()=>{});return attempt;},
+  availability(refresh=false):Promise<BookingAvailability>{if(held&&!refresh)return Promise.resolve(held);if(pending)return pending;const attempt=(async()=>{const response=await request(path);const data=await response.json();if(!response.ok)throw Error('BOOKING_UNAVAILABLE');held=readBookingAvailability(data,username);return held;})();pending=attempt;void attempt.finally(()=>{if(pending===attempt)pending=null;}).catch(()=>{});return attempt;},
   async confirm(input:GuestBookingInput):Promise<BookingConfirmation>{if(held?.bookingPrice&&held.bookingPrice.priceUsdCents!=='0')throw Error('BOOKING_PAYMENT_REQUIRED');if(attempted)throw Error('BOOKING_ALREADY_ATTEMPTED');if(!held?.slots.some(slot=>slot.startAt===input.slotStartAt))throw Error('BOOKING_SLOT_NOT_OFFERED');attempted=true;let response:Response;
-   try{response=await request(path+(params.size?'?'+params:''),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,meeting:true,scheduleConfig:held.scheduleConfig})});}catch(cause){throw Error('BOOKING_OUTCOME_UNCONFIRMED',{cause});}
+   try{response=await request(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,meeting:true,scheduleConfig:held.scheduleConfig})});}catch(cause){throw Error('BOOKING_OUTCOME_UNCONFIRMED',{cause});}
    let data:Record<string,unknown>;try{data=organizerRecord(await response.json());}catch(cause){throw Error('BOOKING_OUTCOME_UNCONFIRMED',{cause});}
    if(!response.ok){if(response.status<500&&response.status!==408)attempted=false;throw Error(response.status>=500||response.status===408?'BOOKING_OUTCOME_UNCONFIRMED':typeof data.error==='string'?data.error:'BOOKING_UNAVAILABLE');}
    if(data.ok!==true||data.booked!==true)throw Error('BOOKING_OUTCOME_UNCONFIRMED');const pack=organizerRecord(data.pack);let event:OrganizerEvent;try{event=organizerEvent(data.event);}catch(cause){throw Error('BOOKING_OUTCOME_UNCONFIRMED',{cause});}return{event,icsHref:confirmationHref(pack.icsPath),confirmationHref:confirmationHref(pack.confirmationPath),inviteSummary:typeof organizerRecord(data.inviteSummary).delivered==='number'?{delivered:Number(organizerRecord(data.inviteSummary).delivered)}:null};

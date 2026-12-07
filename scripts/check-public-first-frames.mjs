@@ -48,7 +48,7 @@ const cases=[
  {name:'receipt',path:firstFrameReceiptPath,selector:'.transaction-receipt',text:'$125.00'},
  {name:'verify',path:'/verify/',selector:'.verify-header',text:'See the proof.'},
  {name:'analytics',path:'/analytics/',selector:'#obs-collectibles',text:'Collectible transfer volume'},
- {name:'booking',path:'/book/bjklock/',selector:'.booking-card',text:'Good things start'},
+ {name:'booking',path:'/book/bjklock/?timezone=UTC&slotMinutes=30',selector:'.booking-card',text:'Good things start'},
 ];
 let browser,passed=false;
 try{
@@ -76,13 +76,20 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),interactive=await context.newPage(),pending=[],errors=[];let entryReady;const entryRequested=new Promise(resolve=>{entryReady=resolve;});
   try{
    interactive.on('pageerror',error=>errors.push(error.message));interactive.on('console',message=>{if(message.type()==='error'&&/hydrat|didn't match|server rendered|react.dev\/errors\/(?:418|423|425)/i.test(message.text()))errors.push(message.text());});
+   const bookingReads=[];
+   if(item.name==='booking')interactive.on('request',request=>{
+    const url=new URL(request.url());
+    if(url.pathname==='/api/bank/booking/bjklock')bookingReads.push(request.method()+' '+url.search);
+   });
    await interactive.route('**/api/**',()=>new Promise(()=>{}));await interactive.route(/\/assets\/(?:explore|receipt|verify|booking|ledger)-[^/]+\.js(?:\?|$)/,route=>new Promise(resolve=>{pending.push({route,resolve});entryReady();}));
    await interactive.goto(origin+item.path,{waitUntil:'commit'});await interactive.locator(item.selector).waitFor();
    await interactive.evaluate(selector=>{window.firstFrameNode=document.querySelector(selector);},item.selector);
    let timer;try{await Promise.race([entryRequested,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(item.name+' entry was not intercepted')),15000);})]);}finally{clearTimeout(timer);}
+   if(item.name==='booking')assert.deepEqual(bookingReads,['GET ?slotMinutes=30&timezone=UTC'],'Availability must start before the booking entry runs');
    await interactive.unroute(/\/assets\/(?:explore|receipt|verify|booking|ledger)-[^/]+\.js(?:\?|$)/);for(const held of pending){await held.route.continue();held.resolve();}
    await interactive.waitForFunction(selector=>{const node=document.querySelector(selector);return !!node&&Object.keys(node).some(key=>key.startsWith('__reactFiber$'));},item.selector,{timeout:15000});
    assert.equal(await interactive.evaluate(selector=>window.firstFrameNode===document.querySelector(selector),item.selector),true,item.name+' must hydrate its existing DOM');assert.deepEqual(errors,[],item.name+' hydration errors');
+   if(item.name==='booking')assert.deepEqual(bookingReads,['GET ?slotMinutes=30&timezone=UTC'],'Hydration must reuse the opening availability request');
    results.push({page:item.name,actualHTMLBeforeJavaScript:true,inlineStyles:true,APIsStalled:true,retainedDOM:true,errors});
   }finally{await context.close();}
  }
