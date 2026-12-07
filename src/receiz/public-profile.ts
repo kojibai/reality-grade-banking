@@ -182,8 +182,8 @@ export function retainedPublicProfile(username:string,documentCatalog?:PublicMar
  if(typeof document==='undefined')return null;
  try{const seed=document.getElementById('public-profile-seed'),value=JSON.parse(seed?.textContent??'null');if(value?.schema==='bankeiz.public-profile.v1'&&(value.username===username||/^(?:receiz_)?[a-z0-9]{18}$/.test(username)&&value.resolvedReceivingUsername===username.replace(/^receiz_/,''))&&profileUsername(value.username)&&typeof value.userId==='string'&&Array.isArray(value.items)){const header=copyPublicProfileHeader(value,value.username);if(header)qualifiedReaderHeaders.set(value,header);if(documentCatalog)fullProfileSelections.set(value,documentCatalog);else unboundDocumentProfiles.add(value);const retained=retainPublicProfile(value);if(seed){seed.textContent='';seed.remove();}return retained;}}catch{/* No carried public page. */}return null;
 }
-/** A whole-market revision can only withdraw this profile's carried rows
- * after the shared catalog actually delivered those exact Originals. */
+/** An unrepresented owner joins the shared catalog only once its carried
+ * Originals arrive. Use exact rows here because a header can already exist. */
 function catalogCarriesProfileOriginals(catalog:PublicMarketCatalog,profile:PublicProfile){
  if(!catalog.complete||profile.nextCursor)return false;
  const missing=new Map(profile.items.map(item=>[item.id,item]));
@@ -214,7 +214,8 @@ export function selectHeldPublicProfile(username:string,catalog:PublicMarketCata
  const matchingHead=(uid:string,createdAt:string|null)=>carried?.userId===uid&&(!carried.createdAt||!createdAt||carried.createdAt===createdAt)?carried:undefined;
  const baseline=previous?fullProfileSelections.get(previous):null;
  const selectedSuccessor=!!previous&&!!baseline&&catalog.complete&&catalog===retainedDiscoveredPublicCatalog()&&catalog.revision!==baseline.revision
-  &&(catalogCarriesProfileOriginals(baseline,previous)||catalogCarriesProfileOriginals(catalog,previous));
+  &&(!previous.items.length||baseline.items.some(item=>item.category==='proof'&&item.ownerIdentity?.userId===previous.userId&&item.ownerIdentity.username===previous.username)
+   ||catalogCarriesProfileOriginals(catalog,previous));
  if(previous&&!basis&&!baseline&&catalog.complete&&catalog===retainedDiscoveredPublicCatalog())fullProfileSelections.set(previous,catalog);
  if(previous&&!basis&&!selectedSuccessor){
   const incoming=catalog.complete?catalog.items.find(item=>item.category==='proof'&&item.ownerUsername===username)?.ownerIdentity:null;
