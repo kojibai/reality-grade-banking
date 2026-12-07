@@ -1,6 +1,7 @@
 import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {withAppAppearance} from './app-appearance.mjs';
 import {publicRouteAliases} from '../src/content/public-routes.mjs';
+import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -177,7 +178,9 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     assert.ok(directContent,`Direct ${path} carries the actual complete page.`);
     assert.equal(withoutExampleBanks(directContent),withoutExampleBanks(entry.content),`Direct ${path} retains the exact visible first frame and footer.`);
     assert.deepEqual(logicalExampleBanks(directContent,output),logicalExampleBanks(entry.content,html),`Direct ${path} retains every exact walkthrough destination using only its own shared bank.`);
-    assert.ok(output.includes('src="/learn/learn.js?v=')&&output.includes('href="/#account/messages"'),`Direct ${path} keeps its public runtime and native account entrance.`);
+    const accountEntrance=path===agenticFinancePage.path?'/#account/messages/twin':'/#account/messages';
+    assert.ok(output.includes('src="/learn/learn.js?v='),`Direct ${path} keeps its public runtime.`);
+    assert.ok(output.includes(`href="${accountEntrance}"`),`Direct ${path} keeps its exact native account entrance.`);
     assert.equal(entry.content.match(/<header class="learn-header">[\s\S]*?<\/header>/)[0],sharedHeader,`Shared header links differ at ${path}`);
     continue;
   }
@@ -198,7 +201,7 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
   } else assert.equal(entry.content.match(/<header class="learn-header">[\s\S]*?<\/header>/)[0], sharedHeader, `Shared header links differ at ${path}`);
   assert.ok(output.includes(entry.runtime?`id="public-${entry.runtime}-root"`:'id="public-learn-root"'));
 }
-assert.equal(directMarketingSizes.length,40,'Exactly the forty direct marketing documents omit the global carrier.');
+assert.deepEqual(new Set(directMarketingSizes.map(page=>page.path)),directMarketingPaths,'Every declared standalone marketing document omits the global carrier.');
 console.log(`Verified ${directMarketingSizes.length} independent marketing entries with exact first frames, local walkthrough destinations and unchanged app navigation; largest HTML ${Math.max(...directMarketingSizes.map(page=>page.bytes))} bytes.`);
 for(const route of ['/ledger/','/explore/','/verify/','/conformance/'])assert.ok(navigation.pages[route]?.runtime,'All public workspaces share retained navigation');
 const robots = await readFile('dist/robots.txt', 'utf8'); assert.match(robots, /Disallow: \/api\//); assert.ok(!sitemap.includes('#'));
