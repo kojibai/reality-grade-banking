@@ -154,6 +154,10 @@ it('opens the baseball PNG from the existing held Original after cold reopen',as
   expect(host.querySelector('img')?.getAttribute('src')).toMatch(/^blob:/);
   expect(new Uint8Array(await shown!.arrayBuffer())).toEqual(new Uint8Array(await source.payload.arrayBuffer()));
   expect(ports.calls).toBe(1);
+  const {ProfileActivity}=await import('../src/public-explorer/ProfileActivity');
+  await act(async()=>{root.render(React.createElement(ProfileActivity,{items:[{...item,artworkUrl:undefined}],hasMore:false,onMore:()=>{}}));});
+  expect(host.querySelector('.profile-activity-artwork img')?.getAttribute('src')).toMatch(/^blob:/);
+  expect(ports.calls).toBe(1);
   const otherKey='rsc_fedcba9876543210:'+claim.claimHash;
   await reopenHeldBaseballArtwork(otherKey,source.descriptor.artifactSha256,url);
   expect(peekHeldBaseballArtwork(otherKey)).toBeNull();
