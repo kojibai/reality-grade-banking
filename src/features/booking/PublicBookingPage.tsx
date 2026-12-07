@@ -12,6 +12,7 @@ import type {BookingConfirmation,createPublicBooking} from '../../receiz/public-
 import type {BookingAvailability} from '../../receiz/organizer-types';
 import {prepareBookingCalendar} from '../../receiz/booking-calendar';
 import {calendarTimezoneOptions} from '../../receiz/calendar-timezone';
+import {warmBookingTwinInBackground} from '../../receiz/warm-twin-opening';
 import '../messages/organizer/organizer.css';
 import './booking.css';
 const Payment=lazy(()=>import('./BookingPayment'));
@@ -26,6 +27,10 @@ function BookingPage({service,opening,owner,embedded=false,returned,onOffer}:Pro
  const alive=useRef(true),writing=useRef(false),element=useRef<HTMLElement>(null),continueButton=useRef<HTMLButtonElement>(null);const [draft,setDraft]=useState<Record<string,string>>({});
  useLayoutEffect(()=>{const manual=element.current?.querySelector<HTMLElement>('[data-booking-manual]');if(manual){(manual.querySelector<HTMLElement>('.organizer-scroll')??manual).scrollTop=0;return;}if(embedded){const dialog=element.current?.closest('dialog');if(dialog)dialog.scrollTop=0;}else window.scrollTo(0,0);},[step,confirmation?.event.id,embedded]);
  useEffect(()=>{alive.current=true;if(service.known()&&!opening)return()=>{alive.current=false;};void (opening??service.availability()).then(value=>{if(alive.current){setSource(value);setDay(prepareBookingCalendar(value,timezone).days[0]?.day??'');}}).catch(()=>{if(alive.current)setError('This calendar is temporarily unavailable. Please try again.');});return()=>{alive.current=false;};},[service,opening]);
+ useEffect(()=>{
+  if(returned||source&&(source.conversation?.state!=='ready'||source.bookingSettings?.conversationEnabled===false))return;
+  return warmBookingTwinInBackground();
+ },[returned,source]);
  const calendar=useMemo(()=>source?prepareBookingCalendar(source,timezone):null,[source,timezone]);
  const days=calendar?.days??[],times=calendar?.byDay.get(day)??[];
  const zoneOptions=useMemo(()=>calendarTimezoneOptions(timezone).map(zone=><option key={zone} value={zone}>{zone.replaceAll('_',' ')}</option>),[timezone]);
