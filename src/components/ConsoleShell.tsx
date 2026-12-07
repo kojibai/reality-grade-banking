@@ -9,7 +9,6 @@ import {BankUpdateButton} from './BankUpdateButton';
 
 export function ConsoleShell({ children, panel, onNavigate, onDeposit, onProfile, onMessages, identityLabel = 'ID', identityImage, locked = false, active = true, navigation, appChrome }: { children: ReactNode; panel: Panel; onNavigate: (panel: Panel) => void; onDeposit: () => void; onProfile: () => void; onMessages?: () => void; identityLabel?: string; identityImage?:string|null; locked?: boolean; active?: boolean; navigation?:ReactNode; appChrome?: {updateAllowed: boolean} }) {
   return <div className="console">
-    <div className="bank-status-bar-surface" aria-hidden="true"/>
     <header className={appChrome ? 'app-header bank-live-header' : 'app-header'}>
       <button disabled={locked} className="bank-home-mark" onClick={() => onNavigate('account')} aria-label={`${branding.applicationName} home`}><BankMark/></button>
       <KaiKlok active={active} />

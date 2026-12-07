@@ -16,7 +16,7 @@ export default function FeedExperience({item,readingOnly=false}:{item:PublicMark
 }
 function ExperienceContent({item,readingOnly}:{item:PublicMarketItem;readingOnly:boolean}){
  const kind=feedKind(item),post=item.readingUrl??item.verifyUrl;
- if(kind==='image'&&item.artworkUrl&&!item.hasLongForm)return <ProofImageCanvas url={item.artworkUrl} label={item.title} expanded onExpand={()=>{}} prioritize/>;
+ if(kind==='image'&&item.artworkUrl&&!item.hasLongForm)return <ProofImageCanvas url={item.artworkUrl} item={item} label={item.title} expanded onExpand={()=>{}} prioritize/>;
  if(readingOnly||isFeedReadingItem(item))return <FeedReading item={item} readingOnly={readingOnly}/>;
  if(item.originalUrl&&item.originalDigest)return <ProofMedia carriedText={item.carriedText} autoOpen title={item.title} artworkUrl={item.artworkUrl} publicBook={item.book} allowMediaDownload={item.mediaKind!=='epub'} publicDocument={item.documentUrl?{url:item.documentUrl,assetId:item.assetId}:null} publicAudio={item.mediaKind==='audio'&&item.playback?{...item.playback,assetId:item.assetId}:null} publicVideo={item.mediaKind==='video'&&item.playback?{...item.playback,assetId:item.assetId}:null} source={{kind:'public',url:item.originalUrl,digest:item.originalDigest,...(post?{postUrl:post,hasLongForm:item.hasLongForm}:{})}}/>;
  if(item.documentUrl)return <Suspense fallback={<InlineOpening compact label="Preparing document"/>}><Pdf url={item.documentUrl} title={item.title}/></Suspense>;

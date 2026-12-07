@@ -4,6 +4,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type RefObje
 import {createPortal} from 'react-dom';
 import {useMediaPinch} from './useMediaPinch';
 import {Image,Maximize2,ZoomIn,ZoomOut} from 'lucide-react';
+import type {PublicMarketItem} from '../../receiz/public-market';
 
 type ObjectZoom={
  stage:RefObject<HTMLDivElement|null>;
@@ -13,8 +14,8 @@ type ObjectZoom={
 };
 
 /** Image presentation only. A public preview never becomes a verified payload. */
-export function ProofImageCanvas({url,label,expanded,onExpand,prioritize=false,resolved=false,onAspect,zoomControlsHost,objectZoom}:{url:string;label:string;expanded:boolean;onExpand:()=>void;prioritize?:boolean;resolved?:boolean;onAspect?:(ratio:number)=>void;zoomControlsHost?:HTMLElement|null;objectZoom?:ObjectZoom}){
- const projected=usePublicObjectArtwork(resolved?null:url),source=!resolved&&safeImportedSourceUrl(url,'media')?projected??undefined:url;
+export function ProofImageCanvas({url,label,expanded,onExpand,prioritize=false,resolved=false,item,onAspect,zoomControlsHost,objectZoom}:{url:string;label:string;expanded:boolean;onExpand:()=>void;prioritize?:boolean;resolved?:boolean;item?:Pick<PublicMarketItem,'originalDigest'|'ownerUsername'>;onAspect?:(ratio:number)=>void;zoomControlsHost?:HTMLElement|null;objectZoom?:ObjectZoom}){
+ const projected=usePublicObjectArtwork(resolved?null:url,item),source=!resolved&&(item||safeImportedSourceUrl(url,'media'))?projected??undefined:url;
  const [zoom,setZoom]=useState(1),[error,setError]=useState(false),frame=useRef<HTMLDivElement>(null),original=useRef<HTMLImageElement>(null);
  const viewport=objectZoom?.stage??frame;
  const content=objectZoom?.object??original;

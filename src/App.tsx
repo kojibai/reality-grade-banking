@@ -92,7 +92,9 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const [notification,setNotification]=useState<NotificationTarget|null>(()=>notificationFromUrl(location.search));
   useEffect(()=>{if(!('serviceWorker'in navigator))return;const receive=(event:MessageEvent)=>{if(event.data?.type!=='BANK_NOTIFICATION_OPEN')return;const target=notificationTarget(event.data.target);setNotification(target);history.replaceState({panel:'account',sheet:{kind:'messages'}},'', '/'+location.search+'#account/messages');dispatchEvent(new PopStateEvent('popstate'));};navigator.serviceWorker.addEventListener('message',receive);return()=>navigator.serviceWorker.removeEventListener('message',receive);},[]);
   const [messageRecipient,setMessageRecipient]=useState<{owner:typeof account.identity;id:number;person:{userId:string;username:string;displayName:string;avatarUrl:string|null}}|null>(null);
-  const publicMarket = usePublicMarket(onBank);
+  // The entrance has no market consumers. Reuse any carried catalog when
+  // the account opens, then start the existing live reconciliation.
+  const publicMarket = usePublicMarket(onBank && Boolean(account.identity));
   const accountName = account.identity?.accountUsername?.() ?? account.identity?.username ?? null;
   const showcaseUid = account.wallet?.userId ?? account.identity?.walletReceivingAddress?.();
   const showcase = useMemo(() => {

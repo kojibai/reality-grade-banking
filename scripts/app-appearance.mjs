@@ -7,6 +7,9 @@ const cssUrl=new URL('../src/styles/appearance.css',import.meta.url);
 const conformanceEntry=fileURLToPath(new URL('../conformance/index.html',import.meta.url));
 const conformanceCssUrl=new URL('../src/styles/conformance-appearance.css',import.meta.url);
 const appearanceStyles=new Map();
+const cssOptions={loader:'css',minify:true,target:['safari16','chrome100']};
+const statusBarCss=transformSync(readFileSync(new URL('../src/styles/status-bar-surface.css',import.meta.url),'utf8'),cssOptions).code.trim();
+const statusBarSurface='<div class="bank-status-bar-surface" aria-hidden="true"></div>';
 const parameters=[APP_APPEARANCE_KEY,APP_APPEARANCE_CHANGE,APP_APPEARANCE_COLORS].map(value=>JSON.stringify(value)).join(',');
 const script=transformSync('('+installAppAppearance.toString()+')(window,'+parameters+','+setAppAppearance.toString()+');',{minify:true,target:'es2022'}).code.trim();
 
@@ -15,7 +18,7 @@ function appearanceCss(url){
  const cached=appearanceStyles.get(url);
  if(cached?.source===dark)return cached.css;
  const system=dark.replaceAll(':root[data-bank-appearance="dark"]',':root:not([data-bank-appearance])');
- const css=transformSync(dark+'\n@media(prefers-color-scheme:dark){'+system+'}',{loader:'css',minify:true,target:['safari16','chrome100']}).code.trim();
+ const css=transformSync(dark+'\n@media(prefers-color-scheme:dark){'+system+'}',cssOptions).code.trim();
  appearanceStyles.set(url,{source:dark,css});
  return css;
 }
@@ -27,11 +30,17 @@ const entries=new Set([
 
 export function bankAppearanceHead(){
  const css=appearanceCss(cssUrl);
- return '<style id="bankeiz-appearance">'+css+'</style><script>'+script+'</script>';
+ return '<style id="bankeiz-appearance">'+css+statusBarCss+'</style><script>'+script+'</script>';
+}
+
+/** Keep the status-bar surface outside the roots replaced by the retained router. */
+export function withBankStatusBarSurface(html){
+ return html.replace(/<body\b[^>]*>/i,(body,offset)=>html.startsWith(statusBarSurface,offset+body.length)?body:body+statusBarSurface);
 }
 
 /** Attach the same local appearance before the first stylesheet can paint. */
 export function withAppAppearance(html){
+ html=withBankStatusBarSurface(html);
  const theme=/<meta name="theme-color"[^>]*>/;
  if(theme.test(html))return html.replace(theme,tag=>tag+bankAppearanceHead());
  return html.replace('<head>',()=>'<head><meta name="theme-color" content="'+APP_APPEARANCE_COLORS.light+'">'+bankAppearanceHead());
@@ -46,7 +55,7 @@ export function appAppearancePlugin(){
    const pageStyle=context.filename===conformanceEntry
     ? '<style data-public-page-style="conformance-appearance">'+appearanceCss(conformanceCssUrl)+'</style>'
     : '';
-   return html.replace('</head>',bankAppearanceHead()+pageStyle+'</head>');
+   return withBankStatusBarSurface(html.replace('</head>',bankAppearanceHead()+pageStyle+'</head>'));
   },
  };
 }
