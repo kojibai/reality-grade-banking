@@ -10,7 +10,7 @@ export interface WarmTwinOpening {
 }
 
 const RECEIZ_RUNTIME = 'https://receiz.com/twin-runtime/v1/';
-const OPENING_SHA256 = '494813c9a11074d1f8646a9c57708f2e482e86a4aadc23ef51f42a86deed498';
+const OPENING_SHA256 = '494813c9a11074d1f8646a9c57708f2e482e86a64aadc23ef51f42a86deed498';
 let runtime: Promise<WarmTwinOpening | undefined> | undefined;
 
 async function loadPinnedRuntime(): Promise<WarmTwinOpening> {
