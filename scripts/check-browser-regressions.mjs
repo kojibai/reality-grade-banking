@@ -39,6 +39,69 @@ const origin=`http://127.0.0.1:${server.address().port}`,results=[];
 let browser,passed=false;
 try{
  browser=await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE?{executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{})});
+ for(const [width,colorScheme] of [[390,'light'],[440,'dark'],[1440,'light']]){
+  const context=await browser.newContext({viewport:{width,height:900},colorScheme,reducedMotion:'no-preference',hasTouch:width<600,serviceWorkers:'block'});
+  const page=await context.newPage(),requests=[];
+  await context.route('**/api/**',route=>{
+   const url=new URL(route.request().url());
+   if(url.origin===origin)requests.push(url.pathname);
+   return route.abort();
+  });
+  try{
+   await page.goto(origin+'/learn/agentic-finance/');
+   assert.equal((await page.locator('.learn-brand').textContent()).trim(),'','The header uses the Bankeiz logo without a wordmark');
+   assert.equal(await page.locator('.learn-brand svg').count(),1);
+   const appearance=page.locator('footer [data-bank-theme-toggle]');
+   await appearance.waitFor();
+   assert.equal(await page.locator('main [data-bank-theme-toggle]').count(),0,'Appearance lives in the shared footer');
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),colorScheme);
+   assert.equal(await page.locator('.learn-header .header-enter').evaluate(node=>getComputedStyle(node).backgroundColor),colorScheme==='dark'?'rgb(30, 45, 65)':'rgb(20, 40, 63)');
+   await page.screenshot({path:resolve(output,`agentic-finance-${colorScheme}-${width}.png`)});
+   const art=page.locator('[data-af-charge]');
+   if(width<600)await art.tap();else await art.click();
+   assert.ok(await art.evaluate(node=>node.querySelector('.af-spark').getAnimations().some(animation=>animation.playState==='running')),'Artwork responds to touch or click');
+   await page.locator('label[for="finance-review"]').click();
+   assert.equal(await page.locator('#finance-review-detail').isVisible(),true);
+   assert.equal(await page.locator('#finance-ask-detail').isVisible(),false);
+   await page.locator('#finance-review').focus();
+   await page.keyboard.press('ArrowRight');
+   assert.equal(await page.locator('#finance-approve-detail').isVisible(),true);
+   await page.locator('#demo [data-product-choice="daily-collect"]').click();
+   const example=page.locator('#demo [data-product-panel="daily-collect"]');
+   assert.equal(await example.isVisible(),true);
+   await example.locator('[data-workflow-step="2"]').click();
+   assert.equal(await example.locator('[data-daily-money]').getAttribute('data-workflow-phase'),'2');
+   await example.locator('[data-workflow-step="4"]').click();
+   assert.equal(await example.locator('[data-daily-money]').getAttribute('data-workflow-phase'),'4');
+   assert.match(await example.locator('[data-workflow-turn]').last().textContent(),/Mira/);
+   const opposite=colorScheme==='dark'?'light':'dark';
+   await appearance.click();
+   if(width===1440){
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    await page.screenshot({path:resolve(output,'agentic-finance-dark-1440.png')});
+   }
+   await page.getByRole('link',{name:'Explore the agent',exact:true}).click();
+   await page.waitForURL('**/agent/');
+   assert.equal((await page.locator('.learn-brand').textContent()).trim(),'','Agent keeps the shared logo-only header');
+   await appearance.waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.bankAppearance),opposite);
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),opposite);
+   const demo=await page.locator('.op-agent-demo .product-story h2').boundingBox();
+   const frame=await page.locator('.op-agent-demo [data-product-panel]:not([hidden]) .product-screen').boundingBox();
+   for(const bounds of [demo,frame])assert.ok(bounds&&bounds.x>=20&&bounds.x+bounds.width<=width-20,`Agent demo needs page gutters at ${width}px`);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Agent page must fit the viewport');
+   if(width===440){
+    await appearance.click();
+    await page.locator('.op-agent-demo .product-story h2').scrollIntoViewIfNeeded();
+    await page.screenshot({path:resolve(output,'agent-demo-mobile.png')});
+   }
+   await page.getByRole('link',{name:'Explore agentic finance',exact:true}).click();
+   await page.waitForURL('**/learn/agentic-finance/');
+   assert.deepEqual(requests,[],'Reading and using the sample demo should not call Bankeiz APIs');
+   results.push({gate:'agentic-finance-and-agent',width,colorScheme});
+  }finally{await context.close();}
+ }
+ console.log('Verified the Agent and Agentic Finance pages at 390, 440 and 1440 px, including artwork input, payment stages, theme handoff and mobile gutters.');
  // A complete Together story and its Twin must fit without lateral scroll.
  for(const width of [320,390,768,900,1200]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();

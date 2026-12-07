@@ -30,10 +30,12 @@ import {clientWorkMetadata} from '../src/content/client-work-library.mjs';
 import {proposalPages,proposalQuestions} from '../src/content/proposal-pages.mjs';
 import {agreementPages,agreementQuestions} from '../src/content/agreement-pages.mjs';
 import {clientWorkProductPages} from '../src/content/client-work-product-pages.mjs';
+import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
 export const publicOrigin = 'https://bankeiz.com';
 const standardSite='Reality-Grade Banking';
 const infrastructureSite='Receiz';
 export const publicPages = [
+ {...agenticFinancePage,id:agenticFinancePage.slug,siteName:'Bankeiz',title:'Agentic Finance: AI Payments & Verifiable Receipts | Bankeiz',lines:agenticFinancePage.headline,caption:'AI-assisted payments. Verifiable receipts.',motif:'layers',articleHeadline:agenticFinancePage.headline.join(' ')},
  ...clientWorkMetadata,
  ...clientWorkProductPages.map(page=>({path:page.path,id:page.slug,title:page.title+' | Bankeiz',description:page.description,lines:page.lines,caption:page.caption,motif:page.intent==='invoice'?'receipt':'layers',faq:page.questions})),
  ...agreementPages.map(page=>({path:page.path,id:page.slug,title:page.title+' | Bankeiz',description:page.description,lines:page.lines,caption:page.caption,size:76,motif:page.agreementPage==='documents'?'book':'fingerprint',faq:agreementQuestions[page.agreementPage]})),
@@ -132,6 +134,7 @@ export function structuredMetadata(page,image) {
   return {'@context':'https://schema.org','@graph':[
     {'@type':['/explore/','/ledger/','/feed/','/discover/'].includes(page.path)?'CollectionPage':'WebPage','@id':url+'#page',url,name:page.title,description:page.description,inLanguage:'en',isPartOf:{'@id':publicOrigin+'/#website'},publisher:{'@id':publicOrigin+'/#organization'},primaryImageOfPage:{'@type':'ImageObject',url:publicOrigin+image.url,width:image.width,height:image.height,caption:image.alt}},
     {'@type':'BreadcrumbList',itemListElement:crumbs.map((item,index)=>({'@type':'ListItem',position:index+1,...item}))},
+    ...(page.articleHeadline?[{'@type':'Article','@id':url+'#article',headline:page.articleHeadline,description:page.description,mainEntityOfPage:{'@id':url+'#page'},image:publicOrigin+image.url,inLanguage:'en',author:{'@id':publicOrigin+'/#organization'},publisher:{'@id':publicOrigin+'/#organization'}}]:[]),
     ...(Array.isArray(page.faq)?[{'@type':'FAQPage','@id':url+'#questions',mainEntity:page.faq.map(([name,text])=>({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))}]:[]),
     ...((page.id.startsWith('standard-')||['reality-grade-banking','proof-native-economy'].includes(page.id))?[{'@type':'DefinedTermSet','@id':publicOrigin+'/about/#terminology',name:'Proof-native economy, reality-grade banking and reality-grade infrastructure',hasDefinedTerm:[{name:'Proof-native economy',description:'The economic system where participating value carries its required source, rights and proof.'},{name:'Reality-grade banking',description:'The open standard for interacting with the proof-native economy while preserving source, authority and continuity.'},{name:'Reality-grade infrastructure',description:'Receiz implements the primitives of reality-grade banking through its SDK, MCP and AI Skills.'}].map((term,index)=>({'@type':'DefinedTerm','@id':publicOrigin+'/about/#term-'+index,inDefinedTermSet:publicOrigin+'/about/#terminology',...term}))}]:[])
   ]};

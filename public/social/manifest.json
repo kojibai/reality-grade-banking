@@ -1,6 +1,14 @@
 {
   "schema": "bankeiz.public-social-images.v1",
   "images": {
+    "/learn/agentic-finance/": {
+      "url": "/social/agentic-finance-7c5586b42f952853.png",
+      "width": 1730,
+      "height": 909,
+      "sha256": "7c5586b42f952853239d194b341716a2f7426154d448e3342619e2262b6af662",
+      "bytes": 466540,
+      "alt": "Bankeiz. Agentic finance. Your money. Your call. AI-assisted payments. Verifiable receipts. An engraved layers motif on layered cobalt, clear glass and navy forms."
+    },
     "/learn/resources/": {
       "url": "/social/client-work-resources-be9b152dfeff9bca.png",
       "width": 1730,

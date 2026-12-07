@@ -28,8 +28,10 @@ import {matterPage} from '../src/content/digital-matter.mjs';
 import {proposalPages} from '../src/content/proposal-pages.mjs';
 import {agreementPages} from '../src/content/agreement-pages.mjs';
 import {clientWorkProductPages} from '../src/content/client-work-product-pages.mjs';
+import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
 // Public discovery only. Existing routes and native authorities are unchanged.
 const solutionGuides=[
+ {...agenticFinancePage,title:'Agentic finance'},
  governanceGuide,
  ...[...proposalPages,...agreementPages,...clientWorkProductPages].map(page=>({...page,group:'Banking'})),
  {...emailGuidePage,group:'Banking'},
@@ -63,10 +65,10 @@ const relatedSolutions={
  'security':['/fraud/','/proof/','/protect/','/vaults/','/id/'],
  'receiz-id':['/recover/','/vaults/','/protect/','/id/'],
  'proof-objects':['/proof/','/vaults/','/crypto/','/nfts/','/matter/'],'ownership':['/proof/','/vaults/','/nfts/'],
- 'get-paid':['/get-paid/','/pay/'],'payment-requests':['/get-paid/','/fraud/'],'receipts':['/proof/','/get-paid/'],
+ 'get-paid':['/get-paid/','/pay/'],'payment-requests':['/get-paid/','/fraud/'],'payments':['/learn/agentic-finance/'],'receipts':['/proof/','/get-paid/','/learn/agentic-finance/'],
  'physical-assets':['/coops/'],'asset-rights-and-backing':['/cooperatives/infrastructure/'],
  'proof-native-economy':['/coops/','/together/'],'institutions':['/cooperatives/infrastructure/'],
- 'messages':['/agent/','/business/','/fit/','/your-twin/','/action/'],
+ 'messages':['/learn/agentic-finance/','/agent/','/business/','/fit/','/your-twin/','/action/'],
  'for-businesses':['/business/','/fit/','/your-twin/','/action/'],'for-independent-work':['/fit/'],
  'for-creators':['/fit/','/together/creators/'],'for-communities':['/coops/','/together/communities/'],
  'for-institutions':['/cooperatives/infrastructure/'],'for-public-finance':['/coops/']
@@ -101,7 +103,7 @@ const noteShowcase = `<div class="article-notes motion-region"><div class="notes
 
 export function learnHome() {
   return `${learnHeader()}<main id="main" data-coop><section class="learn-hero learn-shell motion-region"><div class="hero-copy"><h1>Your money.<br><span>Your choice.</span></h1><p>Send, receive and use your money. Its Original carries the record of where it came from, who owns it and how it moved.</p><div class="hero-actions"><a class="learn-button button-cobalt" href="/">Enter bank ${arrow}</a><a class="text-action" href="#how-it-works">See how it works ${down}</a></div></div><div class="hero-art" aria-hidden="true"><div class="glass-shadow"></div><img class="proof-glass" src="/learn/proof-glass.webp" width="1000" height="1000" alt="" decoding="async" fetchpriority="high"></div><div class="hero-footnote"><span>Your value should carry its proof.</span><span>Hold it. Move it. Put it to work.</span></div></section>
-  <nav class="learn-shell value-note" aria-label="Practical help"><a href="/guide/">Have a task in mind? Follow the user guide ↗</a></nav>
+  <nav class="learn-shell value-note" aria-label="Practical help"><a href="/guide/">Have a task in mind? Follow the user guide ↗</a><a class="agentic-guide-link" href="/learn/agentic-finance/">Explore agentic finance ↗</a></nav>
   <section id="how-it-works" class="learn-shell possibilities motion-region"><div class="possibility-copy reveal"><h2>Same familiar actions.<br><span>Entirely new possibilities.</span></h2><p>A proof object keeps the asset, its ownership, and its history connected.</p></div><div class="reveal flow-wrap">${flow}</div></section>
   <div class="learn-shell">${productWalkthrough({id:'learn-banking',compact:true})}</div>
   <div class="learn-shell value-note reveal">Your money moves. Its proof stays with it.</div>

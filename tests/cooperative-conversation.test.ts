@@ -51,3 +51,15 @@ it('establishes existing native guest continuity before any write and keeps retr
 it.each(['/banking','/banking/','/action','/action/','/agents','/agents/','/agent','/agent/','/your-twin','/in-action','/your-twin/','/in-action/','/together/','/together/creators/','/together/independent-work/','/together/businesses/','/together/communities/','/together/how-it-works/','/together/connect/','/cooperate/'])('preserves the admitted public inquiry context for %s under the same guest and native Twin',async pagePath=>{
  let payload:Record<string,unknown>={};await handleCooperativeConversation(request({action:'message',message:'My situation',consent:true,...operation,pagePath}),{fetch:async(_url,init)=>{payload=JSON.parse(String(init?.body));return Response.json({ok:true,world:{username:'bjklock'},reply:{message:'Native reply'}});}});expect(payload.clientContext).toMatchObject({pagePath:({'/agents':'/agent/','/agents/':'/agent/','/agent':'/agent/','/cooperate/':'/coops/','/your-twin':'/your-twin/','/in-action':'/action/','/in-action/':'/action/','/action':'/action/','/banking':'/banking/'} as Record<string,string>)[pagePath]??pagePath});expect(payload.threadKey).toMatch(/^cooperatives:/);expect(payload.visitorKey).toBe('guest_existing_123456');
 });
+
+it('sends the canonical agentic finance Learn context through the existing public Twin', async () => {
+ let payload: Record<string, unknown> = {};
+ const response = await handleCooperativeConversation(request({action:'message',message:'Walk me through a supplier payment.',consent:true,...operation,pagePath:'/learn/agentic-finance/'}),{fetch:async (url,init) => {
+  expect(url).toBe('https://receiz.com/api/world/profile/bjklock');
+  payload = JSON.parse(String(init?.body));
+  return Response.json({ok:true,world:{username:'bjklock'},reply:{message:'Native reply'}});
+ }});
+ expect(response.ok).toBe(true);
+ expect(payload.clientContext).toMatchObject({pagePath:'/learn/agentic-finance/',pageTitle:'Agentic finance: AI agents, payments and verifiable receipts'});
+ expect(payload.visitorKey).toBe('guest_existing_123456');
+});

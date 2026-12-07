@@ -10,9 +10,33 @@ import {guideArticleUrl} from '../src/content/user-guide.mjs';
 import {acceptMoneyContent} from '../scripts/accept-money-page.mjs';
 import {independentBankContent} from '../scripts/independent-bank-page.mjs';
 import {bookingGuideContent} from '../scripts/booking-guide.mjs';
+// @ts-expect-error Public build template is standalone ESM.
+import {agenticFinanceContent} from '../scripts/agentic-finance-page.mjs';
+import {outcomeContent} from '../scripts/outcome-page.mjs';
 
 const main=(html:string)=>(new window.DOMParser().parseFromString(html,'text/html') as unknown as Document).querySelector('main')!;
 const destinations=(html:string)=>[...main(html).querySelectorAll<HTMLAnchorElement>('a[href]')].map(a=>a.getAttribute('href'));
+
+it('gives agentic finance one Learn destination and links it directly with the Agent page',()=>{
+ const path='/learn/agentic-finance/';
+ const metadata=publicPages.filter((page:{path:string})=>page.path===path);
+ expect(metadata).toHaveLength(1);
+ expect(metadata[0]).toMatchObject({id:'agentic-finance',title:expect.stringMatching(/^Agentic finance/i)});
+ const finance=agenticFinanceContent(()=>'');
+ expect(destinations(learnHome())).toContain(path);
+ expect(destinations(learningDirectoryPage()).filter(href=>href===path)).toHaveLength(1);
+ expect(destinations(outcomeContent())).toContain(path);
+ expect(destinations(finance)).toContain('/agent/');
+ expect(main(finance).querySelectorAll('input[name="finance-step"]')).toHaveLength(4);
+ expect(main(finance).querySelector('[data-coop-twin] [data-twin-composer]')).not.toBeNull();
+ expect(main(finance).querySelectorAll('[data-product-walkthrough] [data-product-choice]')).toHaveLength(3);
+ expect(main(finance).querySelector('a[href="/#account/messages/twin"]')).not.toBeNull();
+ expect(main(finance).querySelector('.product-example-note')?.textContent).toContain('scripted');
+ expect(main(finance).querySelector('h1')?.textContent).toBe('Agentic finance.Your money. Your call.');
+ expect(main(finance).querySelector('.af-hero-copy p')?.textContent).toContain('what you owe, what you’re owed, and what fits your budget');
+ expect(main(finance).querySelector('[data-bank-theme-toggle]')).toBeNull();
+ expect(finance).toMatch(/<footer class="site-footer">[\s\S]*?data-bank-theme-toggle=""/);
+});
 
 it('renders the already-authored standard guides and the three useful product introductions exactly once',()=>{
  const directory=main(learningDirectoryPage());

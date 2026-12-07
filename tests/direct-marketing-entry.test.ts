@@ -6,6 +6,11 @@ import {clientWorkProductPages} from '../src/content/client-work-product-pages.m
 import {businessFitPages} from '../src/content/business-fits.mjs';
 import {businessContent} from '../scripts/business-page.mjs';
 import {fitContent} from '../scripts/business-fit-pages.mjs';
+import {learnHeader} from '../scripts/learn-template.mjs';
+import {outcomeContent} from '../scripts/outcome-page.mjs';
+// @ts-expect-error Build-only page template.
+import {agenticFinanceContent} from '../scripts/agentic-finance-page.mjs';
+import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
 // @ts-expect-error Build-only page template.
 import {proposalContent} from '../scripts/proposal-pages.mjs';
 // @ts-expect-error Build-only page template.
@@ -28,37 +33,41 @@ const visibleMarkup=(html:string)=>html.replace(/<template data-(?:shared-)?exam
 const taskPages=[...proposalPages,...agreementPages,...clientWorkProductPages];
 const rawPages=Object.fromEntries([
  ['/business/',businessContent()],
+ ['/agent/',outcomeContent()],
+ [agenticFinancePage.path,agenticFinanceContent(learnHeader)],
  ...proposalPages.map(page=>[page.path,proposalContent(page)]),
  ...agreementPages.map(page=>[page.path,agreementContent(page)]),
  ...clientWorkProductPages.map(page=>[page.path,clientWorkProductContent(page)]),
  ...businessFitPages.map(page=>[page.path,fitContent(page.fit)]),
 ].map(([path,content])=>[path,{head:`<title>${path}</title><link rel="canonical" href="https://bankeiz.com${path}"><script src="/learn/learn.js?v=held" defer></script>`,content}]));
 let entries:ReturnType<typeof captureDirectMarketingEntries>,carried:ReturnType<typeof packExampleBanks>,before:string,shared:ReturnType<typeof sharedExamples>;
-// Generate the unchanged forty-page corpus once. Each assertion still opens
+// Generate the marketing corpus once. Each assertion still opens
 // its exact emitted bytes; fixture preparation is not a page-latency budget.
 beforeAll(()=>{before=JSON.stringify(rawPages);entries=captureDirectMarketingEntries(rawPages);carried=packExampleBanks(rawPages);shared=sharedExamples(carried.shared);});
 
-it('limits independent delivery to the forty marketing owners and leaves application navigation untouched',()=>{
- expect(directMarketingEntryPaths).toHaveLength(40);
- expect(new Set(directMarketingEntryPaths)).toEqual(new Set(['/business/',...taskPages.map(page=>page.path),...businessFitPages.map(page=>page.path)]));
+it('limits independent delivery to the selected marketing owners and leaves application navigation untouched',()=>{
+ expect(directMarketingEntryPaths).toHaveLength(42);
+ expect(new Set(directMarketingEntryPaths)).toEqual(new Set(['/business/','/agent/',agenticFinancePage.path,...taskPages.map(page=>page.path),...businessFitPages.map(page=>page.path)]));
  for(const path of ['/','/learn/','/learn/guides/','/explore/','/feed/','/ledger/','/fit/'])expect(directMarketingEntryPaths).not.toContain(path);
  expect(JSON.stringify(rawPages)).toBe(before);
- for(const path of directMarketingEntryPaths){
-  const expected=exampleBanks(rawPages[path].content);
-  expect(exampleBanks(entries.get(path)!)).toEqual(expected);
-  expect(exampleBanks(carried.pages[path].content,shared)).toEqual(expected);
- }
 });
 
-it('keeps every real first frame, exact head, local example destination and native account link without a global carrier',()=>{
- for(const [path,html]of entries){
+it.each(directMarketingEntryPaths)('preserves the first frame and exact example destinations for %s', (path:string)=>{
+ const html=entries.get(path)!;
+ const expected=exampleBanks(rawPages[path].content);
+ expect(exampleBanks(html)).toEqual(expected);
+ expect(exampleBanks(carried.pages[path].content,shared)).toEqual(expected);
   expect(html.match(/<head>([\s\S]*?)<\/head>/)![1]).toBe(rawPages[path].head);
   const body=html.match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)![1];
   expect(visibleMarkup(body)).toBe(visibleMarkup(rawPages[path].content));
-  expect(html).toContain('href="/#account/messages"');
+  if(path===agenticFinancePage.path)expect(html).toContain('href="/#account/messages/twin"');
+  else if(path==='/agent/')expect(html).toContain(`href="${agenticFinancePage.path}"`);
+  else expect(html).toContain('href="/#account/messages"');
   expect(html).not.toMatch(/receiz-navigation|public-market-seed|public-discovery-seed|public-feed-seed|public-ledger-document-seed|bank-public-market-seed|account-opening-screen/);
   expect(assertDirectMarketingEntry(path,html)).toBeLessThanOrEqual(DIRECT_MARKETING_ENTRY_MAX_BYTES);
- }
+});
+
+it('shares the Business examples locally and starts interactivity before reading navigation',()=>{
  const business=entries.get('/business/')!;
  expect(exampleBanks(business)).toHaveLength(2);
  expect((business.match(/data-shared-example-views/g)??[])).toHaveLength(1);

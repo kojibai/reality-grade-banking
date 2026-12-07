@@ -2,11 +2,12 @@ import {proposalPages} from '../src/content/proposal-pages.mjs';
 import {agreementPages} from '../src/content/agreement-pages.mjs';
 import {clientWorkProductPages} from '../src/content/client-work-product-pages.mjs';
 import {businessFitPages} from '../src/content/business-fits.mjs';
+import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
 import {packExampleBanks} from './product-preview-bank.mjs';
 
 // Direct marketing visits use native links. The existing app still carries the
 // same full pages in its retained navigation, with its Bank and public state.
-export const directMarketingEntryPaths=Object.freeze(['/business/',...[...proposalPages,...agreementPages,...clientWorkProductPages,...businessFitPages].map(page=>page.path)]);
+export const directMarketingEntryPaths=Object.freeze(['/business/','/agent/',agenticFinancePage.path,...[...proposalPages,...agreementPages,...clientWorkProductPages,...businessFitPages].map(page=>page.path)]);
 export const DIRECT_MARKETING_ENTRY_MAX_BYTES=2*1024*1024;
 const paths=new Set(directMarketingEntryPaths);
 export function assertDirectMarketingEntry(path,html){

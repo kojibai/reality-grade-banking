@@ -31,6 +31,13 @@ assert.match(html, /name="twitter:card" content="summary_large_image"/);
 assert.match(html, /rel="canonical" href="https:\/\/bankeiz\.com\/"/);
 assert.equal(image.readUInt32BE(16), 1730); assert.equal(image.readUInt32BE(20), 909); assert.ok(image.length < 5_000_000);
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+const financeGuide=await readFile('dist/learn/agentic-finance/index.html','utf8');
+const financeStructured=JSON.parse(financeGuide.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+assert.equal(financeStructured['@graph'].filter(item=>item['@type']==='Article').length,1);
+assert.equal(financeStructured['@graph'].find(item=>item['@type']==='BreadcrumbList').itemListElement.at(-1).item,'https://bankeiz.com/learn/agentic-finance/');
+assert.match(financeGuide, /<h1>Agentic finance\.<br><span>Your money\. Your call\.<\/span><\/h1>/);
+assert.match(financeGuide, /<footer class="site-footer">[\s\S]*?data-bank-theme-toggle=""/);
+assert.equal(sitemap.split('<loc>https://bankeiz.com/learn/agentic-finance/</loc>').length-1,1);
 for (const [slug, section] of [['account-access', 'account-access'], ['signing-key', 'device-held-signing']]) {
   const notice = await readFile(`dist/learn/${slug}/index.html`, 'utf8');
   assert.ok(notice.includes(`id="${section}"`), `The ${slug} link must resolve to its exact section`);
