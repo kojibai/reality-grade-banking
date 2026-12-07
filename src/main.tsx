@@ -14,4 +14,10 @@ if (location.pathname === '/app/android-launch') {
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
-if (import.meta.env.PROD && 'serviceWorker' in navigator) registerBankWorker(navigator.serviceWorker);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const start = () => registerBankWorker(navigator.serviceWorker);
+  // Initial offline preparation shares the connection with first-page assets.
+  // Start it after the page loads. Controlled launches can check immediately.
+  if (navigator.serviceWorker.controller || document.readyState === 'complete') start();
+  else window.addEventListener('load', start, {once:true});
+}

@@ -5,6 +5,7 @@ import type { SharedWallet } from './shared-wallet';
 import { hasSettledAccountView } from './account-view';
 import type { WalletPoint } from './wallet-series';
 import type { WalletObservation } from './wallet-observation';
+import { parseRoute } from '../core/routes';
 import { preloadPrivateHistory } from './private-history-restore';
 function walletReadMessage(cause: unknown, refreshing = false): string {
   if (cause instanceof Error && cause.message === 'proof_replay_guard_unavailable') return 'Secure account access is temporarily unavailable. Your Identity Record is unchanged. Refresh your balance to try again.';
@@ -83,10 +84,10 @@ export function useNativeAccount(custody = nativeCustody) {
       const known = prepared && (hasSettledAccountView(prepared) || (resume && prepared.history?.length))
         ? prepared : await next.prepareAccountView(resume ? {resume:true} : undefined);
       if (ticket !== generation.current) { next.dispose(); return; }
-      // Reuse the already-started local restore in the first complete frame;
-      // account entry and the Ledger hook must not start separate reads.
+      // The account chart is already settled. Only a direct Ledger entry
+      // needs cached private rows for its first frame.
       const retainedRows=preloading&&provisionalUid===known.wallet.userId?preloading:preloadPrivateHistory(next,known.wallet.userId);
-      await retainedRows;
+      if (parseRoute(location.hash).panel === 'ledger') await retainedRows;
       if (ticket !== generation.current) { next.dispose(); return; }
       held.current?.dispose(); held.current = next; pending.current = false;refreshQueued.current=false;
       lastRead.current=null;

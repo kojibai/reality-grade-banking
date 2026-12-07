@@ -130,22 +130,31 @@ export function registerBankWorker(
       if (!closed && !container.controller) environment.warn('Offline shell registration unavailable:', cause);
     } finally { registering = false; }
   };
-  const check = () => {
-    if (closed || registering || checkInFlight || environment.document.visibilityState !== 'visible' || !environment.online() || environment.now() - lastCheck < CHECK_INTERVAL) return;
+  const check = (foreground = false) => {
+    if (!closed) track();
+    if (closed || registering || checkInFlight || environment.document.visibilityState !== 'visible' || !environment.online() || (!foreground && environment.now() - lastCheck < CHECK_INTERVAL)) return;
     lastCheck = environment.now();
     if (!registration) { void register(); return; }
     // Discovery failure leaves the current installed build available.
     try {
       checkInFlight = registration.update();
-      void checkInFlight.finally(() => { checkInFlight = undefined; }).catch(() => {});
+      void checkInFlight.finally(() => { checkInFlight = undefined; if (!closed) track(); }).catch(() => {});
     } catch { /* The registration may no longer be attached. */ }
   };
   container.addEventListener?.('controllerchange', controllerChanged);
   void register();
-  const interval = setInterval(check, CHECK_INTERVAL);
-  environment.page.addEventListener('pageshow', check);
-  environment.page.addEventListener('online', check);
-  environment.document.addEventListener('visibilitychange', check);
+  const scheduledCheck = () => check();
+  const fromCache = (event: Event) => check((event as PageTransitionEvent).persisted === true);
+  let hidden = environment.document.visibilityState === 'hidden';
+  const onVisibility = () => {
+    const wasHidden = hidden;
+    hidden = environment.document.visibilityState === 'hidden';
+    if (!hidden) check(wasHidden);
+  };
+  const interval = setInterval(scheduledCheck, CHECK_INTERVAL);
+  environment.page.addEventListener('pageshow', fromCache);
+  environment.page.addEventListener('online', scheduledCheck);
+  environment.document.addEventListener('visibilitychange', onVisibility);
 
   return () => {
     closed = true;
@@ -154,9 +163,9 @@ export function registerBankWorker(
     trackedWorker?.removeEventListener('statechange', track);
     registration?.removeEventListener?.('updatefound', track);
     container.removeEventListener?.('controllerchange', controllerChanged);
-    environment.page.removeEventListener('pageshow', check);
-    environment.page.removeEventListener('online', check);
-    environment.document.removeEventListener('visibilitychange', check);
+    environment.page.removeEventListener('pageshow', fromCache);
+    environment.page.removeEventListener('online', scheduledCheck);
+    environment.document.removeEventListener('visibilitychange', onVisibility);
     updates.setApply();
     updates.publish('idle');
   };

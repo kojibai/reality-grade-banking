@@ -38,10 +38,26 @@ async function mount() {
   return { account: () => account, history: () => history, frames };
 }
 beforeEach(() => {
+  history.replaceState(null, '', '/#ledger');
   custody.restore.mockReset().mockResolvedValue(null); custody.create.mockReset(); custody.importId.mockReset(); custody.forget.mockReset().mockResolvedValue(undefined);
   vault.load.mockReset().mockResolvedValue(null); vault.save.mockReset().mockImplementation(async (_binding, value) => value);
 });
 afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; });
+it('opens Home with its complete balance and lets the Ledger restore and refresh after it is visible', async () => {
+  history.replaceState(null, '', '/');
+  const held = identity(); custody.restore.mockResolvedValue(held);
+  let restore!: (value: PrivateHistoryCache) => void;
+  vault.load.mockReturnValue(new Promise(resolve => { restore = resolve; }));
+  const view = await mount();
+  expect(view.account().identity).toBe(held);
+  expect(view.account().walletHistory).toEqual(observation().history);
+  expect(held.readWallet).not.toHaveBeenCalled();
+  expect(held.readPrivateHistory).not.toHaveBeenCalled();
+  await act(async () => { restore(retained('A')); });
+  expect(view.history().cache?.records[0].sourceId).toBe('retained-older');
+  expect(held.readPrivateHistory).toHaveBeenCalledOnce();
+  expect(vault.load).toHaveBeenCalledOnce();
+});
 it('publishes retained rows with the first account frame and preserves them through a live 503', async () => {
   const held = identity(); custody.restore.mockResolvedValue(held); vault.load.mockResolvedValue(retained('A'));
   const view = await mount();

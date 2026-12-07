@@ -19,6 +19,14 @@ it('checks for a new public build on foreground return without overlapping or re
  f.finish();await Promise.resolve();await Promise.resolve();
  f.page.dispatchEvent(new Event('pageshow'));expect(f.checks()).toBe(2);f.stop();
 });
+it('checks on a foreground return before the ordinary interval and deduplicates the paired pageshow',async()=>{
+ const f=setup();await Promise.resolve();
+ f.visible.visibilityState='hidden';f.visible.dispatchEvent(new Event('visibilitychange'));
+ f.visible.visibilityState='visible';f.visible.dispatchEvent(new Event('visibilitychange'));
+ f.page.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}));
+ expect(f.checks()).toBe(1);
+ f.finish();f.stop();
+});
 it('leaves offline launches alone and releases foreground listeners on teardown',async()=>{
  const f=setup();await Promise.resolve();f.advance();f.offline();f.page.dispatchEvent(new Event('online'));expect(f.checks()).toBe(0);
  f.online();f.page.dispatchEvent(new Event('online'));expect(f.checks()).toBe(1);f.finish();await Promise.resolve();await Promise.resolve();
