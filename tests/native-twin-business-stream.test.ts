@@ -21,3 +21,14 @@ it('streams actual interpretation then returns only bounded same-owner tool prop
 });
 it('resolves renamed presentation per ask without recreating the identity',async()=>{let name='owner';const twin=createNativeTwin({accountUid:'owner-id',username:()=>name,assertOpen(){},request:async path=>{expect(path).toContain('/'+name+'/');return Response.json(result(name));}});await twin.ask(q);name='renamed';await twin.ask(q);});
 it('does not silently claim Business support from an older counterpart',async()=>{const twin=createNativeTwin({accountUid:'owner-id',username:'owner',assertOpen(){},request:async()=>Response.json({...result(),businessSetupSupported:undefined})});await expect(twin.ask({...q,businessSetup:true})).rejects.toThrow('BANK_TWIN_BUSINESS_UNAVAILABLE');});
+
+it('returns the accepted Twin result while the stream transport is still closing',async()=>{
+ let finishCancellation!:()=>void;
+ const cancelled=new Promise<void>(resolve=>{finishCancellation=resolve;});
+ const twin=createNativeTwin({accountUid:'owner-id',username:'owner',assertOpen(){},request:async()=>new Response(new ReadableStream({
+  start(controller){controller.enqueue(new TextEncoder().encode(`event: result\ndata: ${JSON.stringify(result())}\n\n`));},
+  cancel(){return cancelled;},
+ }),{headers:{'content-type':'text/event-stream'}})});
+ try{await expect(twin.ask({...q,onDelta:()=>{}})).resolves.toMatchObject({message:'I will save that.'});}
+ finally{finishCancellation();}
+},1000);

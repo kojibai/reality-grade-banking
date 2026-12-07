@@ -13,6 +13,18 @@ import {firstFrameReceiptPath} from '../tests/browser/first-frame-receipt.mjs';
 // publication, transaction or external Source operation belongs in this check.
 const directory=resolve('dist'),output=resolve('test-results/public-first-frames');
 await mkdir(output,{recursive:true});
+const manifest=JSON.parse(await readFile(resolve(directory,'.vite/manifest.json'),'utf8'));
+const bookingImports=new Set();
+function visitImport(key){
+ if(bookingImports.has(key))return;
+ bookingImports.add(key);
+ for(const entry of manifest[key]?.imports??[])visitImport(entry);
+}
+visitImport('booking/index.html');
+assert.ok(manifest['booking/index.html']?.isEntry,'Compiled booking entry is required');
+for(const dependency of bookingImports){
+ assert.doesNotMatch(dependency,/@receiz\/sdk|(?:artifactVerification|ledger-inspection|identity-vault|account-proof|calendar-source-projection)/i,'Anonymous booking startup imports private Calendar or proof runtime: '+dependency);
+}
 const raw=JSON.parse(await readFile('public/receiz-public-market.json','utf8')),id=raw.transport.publicOriginals[0].id,key=createHash('sha256').update(id).digest('hex'),asset=JSON.parse(gunzipSync(await readFile('server/asset-runtime/pages/'+key+'.json.gz')).toString());
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async()=>{throw Error('FIRST_FRAME_REMOTE_SOURCE_FORBIDDEN');};

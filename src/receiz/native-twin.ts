@@ -61,9 +61,10 @@ async function twinStream(response:Response,onDelta?:(text:string)=>void){
     else if(event==='result')result=data;
     else if(event==='error')throw Error(typeof data.error==='string'?data.error:'BANK_TWIN_STREAM_UNCONFIRMED');
    }
+   if(result){if(pending.trim()||decoder.decode())fail('STREAM_UNCONFIRMED');return result;}
   }
-  if(!result||pending.trim()||decoder.decode())fail('STREAM_UNCONFIRMED');return result;
- }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  fail('STREAM_UNCONFIRMED');
+ }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 
 /** Local prerequisites only. Provider, deployment, entitlement and credits are
@@ -123,6 +124,8 @@ export function createNativeTwin(input: { accountUid: string; username: string |
       const response = await input.request(`/api/developers/twin/${username}/message`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...(question.signal ? { signal: question.signal } : {}) });
       input.assertOpen();
       const raw = await twinJson(response,question.onDelta);
+      input.assertOpen();
+      question.signal?.throwIfAborted();
       if (!response.ok || raw?.ok !== true) throw Error(typeof raw?.error === 'string' ? raw.error : 'BANK_TWIN_REQUEST_FAILED');
       if (raw.requestId !== question.requestId || record(raw.world)?.username !== username) fail('RESPONSE_OWNER_MISMATCH');
       if(question.businessSetup && raw.businessSetupSupported!==true)fail('BUSINESS_UNAVAILABLE');

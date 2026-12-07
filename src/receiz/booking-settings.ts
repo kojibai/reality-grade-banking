@@ -1,5 +1,6 @@
 import {readBookingOffers} from './booking-offers';
-import {organizerRecord,type BookingPrice,type BookingSettings,type BookingSettingsInput} from './organizer-types';
+import {organizerRecord} from './organizer-event';
+import type {BookingPrice,BookingSettings,BookingSettingsInput} from './organizer-types';
 const invalid=():never=>{throw Error('BOOKING_SOURCE_INVALID');};
 export function readBookingPrice(raw:unknown):BookingPrice|undefined{
  if(raw===undefined)return undefined;const value=organizerRecord(raw),price=value.priceUsdCents,revision=value.policyRevision;

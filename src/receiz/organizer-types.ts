@@ -1,5 +1,7 @@
 import type {AccountPresentation} from './account-presentation';
 import type {BookingOffer} from './booking-offers';
+import {organizerDate as date,organizerEvent,organizerRecord} from './organizer-event';
+export {organizerEvent,organizerRecord} from './organizer-event';
 import {mergeCalendarSourceEvents,projectCalendarPortableOriginals,type CalendarSourceProof} from './calendar-source-projection';
 export interface OrganizerContact {
  attendeePresentation?:Readonly<{identitySource:'account-email-association';userId:string;email:string;displayName:string|null;username:string|null}>;
@@ -41,9 +43,7 @@ export interface AppointmentInput {
  title:string;startAt:string;endAt:string;location?:string;note?:string;attendees?:string[];
  metadata?:Record<string,unknown>;kind?:'appointment';source?:'manual'|'message';
 }
-export const organizerRecord=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const text=(v:unknown)=>typeof v==='string';
-const date=(v:unknown):v is string=>text(v)&&v.length<=40&&Number.isFinite(Date.parse(v));
 export function organizerContact(value:unknown):OrganizerContact {
  const v=organizerRecord(value);
  if(!text(v.id)||!v.id||v.id.length>200||!text(v.fullName)||v.fullName.length>300||!text(v.email)||!text(v.phone)||!text(v.linkedUserId)||!date(v.createdAt)||!date(v.updatedAt)||!Array.isArray(v.interactions)||v.interactions.length>20000)throw Error('ORGANIZER_CONTACT_INVALID');
@@ -53,11 +53,6 @@ export function organizerContact(value:unknown):OrganizerContact {
   (attendee.displayName===null||typeof attendee.displayName==='string'&&attendee.displayName.length<=160)&&(attendee.username===null||typeof attendee.username==='string'&&/^[a-z0-9_]{3,24}$/.test(attendee.username))
   ?{identitySource:'account-email-association',userId:attendee.userId,email,displayName:attendee.displayName,username:attendee.username}:null;
  return {...Object.fromEntries(fields.filter(key=>key in v).map(key=>[key,v[key]])),...(presentation?{attendeePresentation:presentation}:{})} as unknown as OrganizerContact;
-}
-export function organizerEvent(value:unknown,owner?:string):OrganizerEvent {
- const v=organizerRecord(value),invitation=organizerRecord(organizerRecord(v.metadata).bankMeetingInvitation);
- if(!text(v.id)||!v.id||!text(v.ownerUserId)||owner&&v.ownerUserId!==owner&&!(invitation.schema==='bankeiz.meeting.invitation.v1'&&invitation.recipientUserId===owner&&invitation.hostUserId===v.ownerUserId)||!text(v.title)||v.title.length>2000||!date(v.startAt)||!date(v.endAt)||Date.parse(v.endAt)<=Date.parse(v.startAt)||!text(v.location)||!text(v.note)||!Array.isArray(v.attendees)||!v.attendees.every(text)||!text(v.kind)||!text(v.source)||!date(v.createdAt)||!date(v.updatedAt))throw Error('ORGANIZER_EVENT_INVALID');
- return {...v,metadata:organizerRecord(v.metadata)} as unknown as OrganizerEvent;
 }
 export function calendarRange(value:CalendarRange):CalendarRange {
  if(!date(value.start)||!date(value.end)||Date.parse(value.end)<=Date.parse(value.start)||Date.parse(value.end)-Date.parse(value.start)>366*86400000)throw Error('ORGANIZER_RANGE_INVALID');

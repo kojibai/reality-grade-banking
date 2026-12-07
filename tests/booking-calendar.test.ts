@@ -25,3 +25,20 @@ it('shows midnight, noon and afternoon as AM/PM even with a default 24-hour loca
   expect([...calendar.byStart.values()].map(slot=>slot.source)).toEqual(slots);
  }finally{intl.mockRestore();}
 });
+
+it('formats a slot time only when its label is first rendered',()=>{
+ const Original=Intl.DateTimeFormat,format=vi.fn();
+ const intl=vi.spyOn(Intl,'DateTimeFormat').mockImplementation(function(locales,options){
+  const formatter=new Original(locales,options);
+  if(options?.hour)Object.defineProperty(formatter,'format',{value:(value:Date)=>{format();return new Original(locales,options).format(value);}});
+  return formatter;
+ });
+ try{
+  const slots=['2026-11-02T14:00:00Z','2026-11-03T14:00:00Z'].map(startAt=>({id:startAt,startAt,endAt:startAt}));
+  const calendar=prepareBookingCalendar({slots} as BookingAvailability,'UTC');
+  expect(format).not.toHaveBeenCalled();
+  expect(calendar.byDay.get('2026-11-02')?.[0].time).toBe('2:00 PM');
+  expect(calendar.byStart.get(slots[0].startAt)?.time).toBe('2:00 PM');
+  expect(format).toHaveBeenCalledOnce();
+ }finally{intl.mockRestore();}
+});

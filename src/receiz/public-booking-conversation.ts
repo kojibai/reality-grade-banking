@@ -143,7 +143,7 @@ export function createPublicBookingConversation({username,options,request=global
     if(buffer.length>MAX_NATIVE_EVENT)throw Error('RECEIZ_RESULT_UNCONFIRMED');
    }
    buffer+=decoder.decode();if(buffer.trim())frame(buffer);if(!complete)throw Error('RECEIZ_RESULT_UNCONFIRMED');
-  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
  }
  function dispatch(pending:PendingBookingMessage):Promise<void>{
   if(disposed)return Promise.resolve();if(work)return work;
