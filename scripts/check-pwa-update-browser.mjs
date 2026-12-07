@@ -52,7 +52,15 @@ function release(version) {
     .replace('__SHELL_ASSETS__',JSON.stringify(Object.keys(files)))
     .replace('__RESOURCE_HASHES__',JSON.stringify(resources))
     .replace('__PAGE_ROUTES__',JSON.stringify({'/':'/index.html','/discover/':'/discover/index.html'}));
-  return {...files,'/sw.js':worker};
+  // Hold the real waiting worker during the click so progress can be inspected.
+  const observedWorker = version === 'B' ? worker.replace('await self.skipWaiting();', 'await observedActivation; await self.skipWaiting();') + `
+    const observedActivation = new Promise(resolve => {
+      self.addEventListener('message', event => {
+        if (event.data?.type === 'TEST_FINISH_ACTIVATION') resolve();
+      });
+    });
+  ` : worker;
+  return {...files,'/sw.js':observedWorker};
 }
 
 const first = release('A'), next = release('B');
@@ -112,7 +120,22 @@ try {
     assert.ok(button.y >= avatar.y + avatar.height && Math.abs(button.x + button.width - avatar.x - avatar.width) < 1,'button belongs directly below the avatar at '+width);
   }
   await context.setOffline(true);
+  await page.bringToFront();
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await action.click();
+  const applying = page.getByRole('button',{name:'Updating…',exact:true});
+  await applying.waitFor();
+  assert.equal(await applying.isDisabled(),true);
+  const icon = applying.locator('svg');
+  const motion = await icon.evaluate(node => ({name:getComputedStyle(node).animationName,transform:getComputedStyle(node).transform}));
+  assert.equal(motion.name,'bank-app-update-spin');
+  await page.waitForFunction(before => {
+    const icon = document.querySelector('.bank-app-update[aria-busy="true"] svg');
+    return icon && getComputedStyle(icon).transform !== before;
+  },motion.transform,{timeout:4000});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await applying.locator('svg').evaluate(icon=>getComputedStyle(icon).animationName),'none');
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).waiting.postMessage({type:'TEST_FINISH_ACTIVATION'}));
   await page.waitForFunction(() => document.title === 'Bank B');
   await page.getByRole('button',{name:'Account settings'}).waitFor();
   assert.equal(page.url(),origin+'/?entry=installed#account');

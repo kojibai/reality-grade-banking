@@ -16,6 +16,7 @@ export function BankUpdateButton({allowed}: {allowed: boolean}) {
     type="button"
     className="bank-app-update"
     disabled={applying}
+    aria-busy={applying || undefined}
     onClick={() => bankAppUpdates.apply(() => settled.current && location.pathname === '/')}
   >
     <span><RefreshCw size={15} strokeWidth={1.8} aria-hidden="true"/>{applying ? 'Updating…' : state === 'retry' ? 'Retry update' : 'Update app'}</span>
