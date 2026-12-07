@@ -32,13 +32,14 @@ it('shows the carried Moment image basis from an already verified receipt withou
  try{await act(async()=>root.render(<PublicAssetDetail item={selected}/>));const requests=fetch.mock.calls.length;act(()=>host.querySelector<HTMLButtonElement>('[aria-label="Show proof material"]')!.click());const row=[...host.querySelectorAll('.asset-proof-back-body>dl>div')].find(row=>row.querySelector('dt')?.textContent==='Media SHA-256');expect(row?.querySelector('dd')?.textContent).toBe(basis.toUpperCase());expect(fetch.mock.calls.length).toBe(requests);}finally{act(()=>root.unmount());}
 });
 
-it('shows the collectible artwork and its carried card record instead of an unrelated Original manifest, without reads on flip',async()=>{
+it('shows the carried baseball card record without artwork requests when the sealed PNG is absent',async()=>{
  const collectibleId='rsc_0123456789abcdef',claimHash='e'.repeat(64),imageUrl='/api/game/sports/baseball/player-image/694819',fetch=vi.fn().mockRejectedValue(Error('offline'));vi.stubGlobal('fetch',fetch);
  const selected=mergePublicSports({items:[],complete:true,revision:'',observedAt:null,sourceCount:0},{ok:true,schema:'receiz.sports_economy.live_inventory.v1',cards:[{collectibleId,claimHash,athlete:'Public athlete',sport:'baseball',rarity:'Rare',issueLine:'#2 / 10 issued',imageUrl,liveValueUsd:25,totalValueUsd:25,issuedCount:1,vaultCount:1,pricedCount:1,sealedBirths:[{collectibleId,claimHash,sealedAt:'2026-10-01T12:00:00Z',birthUsdValue:10,ownerUsername:'holder'}],presentation:{collectibleId,claimHash,facts:[{label:'Position',value:'Pitcher'},{label:'Rating',value:'94'},{label:'Base seal',value:'rsc_mlb_694819'}]}}]}).items[0];
  const host=document.createElement('div'),root=createRoot(host);
  try{
   await act(async()=>root.render(<PublicAssetDetail item={selected} standalone/>));
-  expect(host.querySelector('.public-collectible-artwork img')?.getAttribute('src')).toBe('https://receiz.com'+imageUrl);
+  expect(host.querySelector('.public-collectible-artwork img')).toBeNull();
+  expect(fetch.mock.calls.some(([url])=>String(url).includes(imageUrl))).toBe(false);
   expect(host.querySelector('.public-collectible-artwork')?.textContent).toContain('94');
   expect(host.querySelector('.public-collectible-artwork')?.textContent).toContain('Pitcher');
   const reads=fetch.mock.calls.length;act(()=>host.querySelector<HTMLButtonElement>('[aria-label="Show proof material"]')!.click());

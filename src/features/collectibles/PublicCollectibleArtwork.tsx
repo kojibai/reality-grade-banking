@@ -1,15 +1,16 @@
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {useMemo} from 'react';
-import {safeReceizArtworkUrl} from '../../receiz/public-market';
+import {sportsCardArtworkKey} from '../../receiz/held-baseball-artwork';
+import {usePublicObjectArtwork} from '../media/usePublicObjectArtwork';
 import {readPublicCollectiblePresentation} from '../../receiz/public-collectible-presentation';
 import './public-collectible-artwork.css';
 
-/** The native sports face: its exact public portrait and carried card fields.
- * No embedded page, image generation, price calculation or source read. */
+/** Show the verified PNG and reuse carried card fields while custody opens. */
 export function PublicCollectibleArtwork({item,eager=false}:{item:PublicMarketItem;eager?:boolean}){
- const artwork=safeReceizArtworkUrl(item.artworkUrl),facts=useMemo(()=>new Map(readPublicCollectiblePresentation(item.collectiblePresentation,item.assetId,item.cardClaimHash)?.facts.map(fact=>[fact.label,fact.value])),[item.collectiblePresentation,item.assetId,item.cardClaimHash]);
+ const artwork=usePublicObjectArtwork(item.artworkUrl,item),facts=useMemo(()=>new Map(readPublicCollectiblePresentation(item.collectiblePresentation,item.assetId,item.cardClaimHash)?.facts.map(fact=>[fact.label,fact.value])),[item.collectiblePresentation,item.assetId,item.cardClaimHash]);
  const rarity=facts.get('Rarity'),issue=facts.get('Issue'),rating=facts.get('Rating'),team=facts.get('Team code'),position=facts.get('Position');
  const stats=[['Projected score','proj'],['Live score','live'],['Recorded events','history']].filter(([key])=>facts.has(key));
+ if(sportsCardArtworkKey(item)&&artwork?.startsWith('blob:'))return <div className="public-collectible-artwork"><img style={{display:'block',width:'100%',height:'100%',objectFit:'contain',borderRadius:10}} src={artwork} alt={item.title} loading={eager?'eager':'lazy'} decoding="async" draggable={false}/></div>;
  return <div className="public-collectible-artwork" data-rarity={rarity}>
   <div className="public-collectible-card-face">
    {(rating||team)&&<span className="public-collectible-card-top">{rating&&<b>{rating}</b>}{team&&<strong>{team}</strong>}</span>}

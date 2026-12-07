@@ -136,10 +136,14 @@ export function mergePublicSports(catalog: PublicMarketCatalog, input: unknown, 
     if (total === null || unit === null || priced !== circulation) complete = false;
     const normalized = id.toLowerCase(), existing = items.get(normalized);
     if (existing?.category === 'sports') continue;
-    const item: PublicMarketItem = { id: existing?.id ?? `sports:${normalized}`, assetId: normalized, title: card.athlete, summary: `${card.sport} · ${typeof card.rarity === 'string' ? card.rarity.slice(0, 40) : 'Sports card'}${typeof card.issueLine === 'string' ? ` · ${card.issueLine.slice(0, 100)}` : ''}`, category: 'sports', sourceUrl: safeReceizPublicUrl(card.route), verifyUrl: null, originalUrl: null, originalDigest: null, pulse: null, sealedAt: null, ownerUsername: null, ownerDisplayName: null, ownerProfileUrl: null, priceUsd: unit === null ? null : Number(unit) / 100, changePct: null, chart: [], circulationCount: circulation, pricedCount: priced, capitalizationUsdCents: total, authority: 'projection-only', canTrade: false };
+    const prior = previous.get(normalized);
+    // The selected catalog may already carry the Original for this exact card.
+    // The artwork reader still verifies the PNG's own collectible and claim.
+    const original = prior?.originalDigest && sameItemClaim(prior, claim) ? prior :
+      existing && (!itemClaim(existing) || sameItemClaim(existing, claim)) ? existing : undefined;
+    const item: PublicMarketItem = { id: existing?.id ?? `sports:${normalized}`, assetId: normalized, title: card.athlete, summary: `${card.sport} · ${typeof card.rarity === 'string' ? card.rarity.slice(0, 40) : 'Sports card'}${typeof card.issueLine === 'string' ? ` · ${card.issueLine.slice(0, 100)}` : ''}`, category: 'sports', sourceUrl: safeReceizPublicUrl(card.route), verifyUrl: null, originalUrl: original?.originalUrl ?? null, originalDigest: original?.originalDigest ?? null, pulse: null, sealedAt: null, ownerUsername: null, ownerDisplayName: null, ownerProfileUrl: null, priceUsd: unit === null ? null : Number(unit) / 100, changePct: null, chart: [], circulationCount: circulation, pricedCount: priced, capitalizationUsdCents: total, authority: 'projection-only', canTrade: false };
     item.cardClaimHash=claim.toLowerCase();
     item.sportsValuation=readPublicSportsValueRow(card.valuationRow,claim,card);
-    const prior=previous.get(normalized);
     const imageUrl=safeReceizArtworkUrl(card.imageUrl)??(prior&&sameItemClaim(prior,claim)?safeReceizArtworkUrl(prior.artworkUrl):null);if(imageUrl)item.artworkUrl=imageUrl;
     if(!item.sportsValuation&&prior?.sportsValuation?.seed===claim)item.sportsValuation=prior.sportsValuation;
     applyCopyMetadata(item,card,prior,birthsFresh,!olderCapture(data.generatedAt,metadataAt(data)));

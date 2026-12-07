@@ -1,6 +1,7 @@
 import type {ReceizIdentityAccountProjection,ReceizIdentityPublicBinding} from '@receiz/sdk';
 import {safeReceizArtworkUrl,type PublicMarketItem} from './public-market';
 import type {MarketSealedCopy,MarketValueObservation} from './market-projection/sealed-copies';
+import {sportsCardArtworkKey} from './held-baseball-artwork';
 
 type RecordValue=Record<string,unknown>;
 export interface HeldCollectible {
@@ -12,6 +13,7 @@ export interface HeldCollectible {
  readonly ownerUserId:string;
  readonly taxonomy:readonly string[];
  readonly artworkUrl:string|null;
+ readonly artworkSource?:Readonly<{digest:string;url:string|null}>;
  readonly rarity:string;
  readonly publiclyVisible:boolean;
  readonly listing:{readonly priceUsdCents:string;readonly listedAt:string}|null;
@@ -60,14 +62,22 @@ export function projectHeldCollectibles(projection:ReceizIdentityAccountProjecti
   const base=projectHeldCollectibles(projection,binding,EMPTY_ITEMS,accountUserId);if(!base.cards.length)return base;
   const prior=prepared.get(base);if(prior?.items===items)return prior.view;
   const values=new Map<string,MarketSealedCopy>(),conflicts=new Set<string>();
-  for(const item of items)if(item.category==='sports')for(const copy of item.sportsValuation?.sealedCopies??[]){
-   if(!nonnegative(copy.currentValueUsd)||!hash(copy.claimHash))continue;
-   const key=`${copy.collectibleId.toLowerCase()}:${copy.claimHash.toLowerCase()}`,previous=values.get(key);
-   if(previous&&previous.currentValueUsd!==copy.currentValueUsd)conflicts.add(key);else values.set(key,copy);
+  const artwork=new Map<string,NonNullable<HeldCollectible['artworkSource']>>();
+  for(const item of items){
+   if(item.category!=='sports')continue;
+   const artworkKey=sportsCardArtworkKey(item);
+   if(artworkKey&&item.originalDigest)artwork.set(artworkKey,{digest:item.originalDigest,url:item.originalUrl});
+   for(const copy of item.sportsValuation?.sealedCopies??[]){
+    if(!nonnegative(copy.currentValueUsd)||!hash(copy.claimHash))continue;
+    const key=`${copy.collectibleId.toLowerCase()}:${copy.claimHash.toLowerCase()}`,previous=values.get(key);
+    if(previous&&previous.currentValueUsd!==copy.currentValueUsd)conflicts.add(key);else values.set(key,copy);
+   }
   }
   const view:HeldCollection=Object.freeze({...base,cards:Object.freeze(base.cards.map(card=>{
    const key=`${card.collectibleId}:${card.claimHash}`,copy=conflicts.has(key)?undefined:values.get(key);
-   return copy?Object.freeze({...card,value:{usd:copy.currentValueUsd,history:copy.valueHistory??[],operands:copy}}):card;
+   const artworkSource=artwork.get(key);
+   if(!copy&&!artworkSource)return card;
+   return Object.freeze({...card,...(artworkSource?{artworkSource}:{}),...(copy?{value:{usd:copy.currentValueUsd,history:copy.valueHistory??[],operands:copy}}:{})});
   }))});prepared.set(base,{items,view});return view;
  }
  const identity=`${binding.keyId}:${binding.identityOwnerReceizId}`,previous=cache.get(projection);
