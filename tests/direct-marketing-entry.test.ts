@@ -6,10 +6,12 @@ import {clientWorkProductPages} from '../src/content/client-work-product-pages.m
 import {businessFitPages} from '../src/content/business-fits.mjs';
 import {businessContent} from '../scripts/business-page.mjs';
 import {fitContent} from '../scripts/business-fit-pages.mjs';
+// @ts-expect-error Build-only page template.
 import {learnHeader} from '../scripts/learn-template.mjs';
 import {outcomeContent} from '../scripts/outcome-page.mjs';
 // @ts-expect-error Build-only page template.
 import {agenticFinanceContent} from '../scripts/agentic-finance-page.mjs';
+// @ts-expect-error Build-only content module.
 import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
 // @ts-expect-error Build-only page template.
 import {proposalContent} from '../scripts/proposal-pages.mjs';
@@ -31,6 +33,7 @@ function exampleBanks(html:string,shared=sharedExamples(html)){
 }
 const visibleMarkup=(html:string)=>html.replace(/<template data-(?:shared-)?example-views>[^<]*<\/template>/g,'');
 const taskPages=[...proposalPages,...agreementPages,...clientWorkProductPages];
+const marketingPaths:readonly string[]=directMarketingEntryPaths;
 const rawPages=Object.fromEntries([
  ['/business/',businessContent()],
  ['/agent/',outcomeContent()],
@@ -52,19 +55,19 @@ it('limits independent delivery to the selected marketing owners and leaves appl
  expect(JSON.stringify(rawPages)).toBe(before);
 });
 
-it.each(directMarketingEntryPaths)('preserves the first frame and exact example destinations for %s', (path:string)=>{
+it.each(marketingPaths)('preserves the first frame and exact example destinations for %s', path=>{
  const html=entries.get(path)!;
  const expected=exampleBanks(rawPages[path].content);
  expect(exampleBanks(html)).toEqual(expected);
  expect(exampleBanks(carried.pages[path].content,shared)).toEqual(expected);
-  expect(html.match(/<head>([\s\S]*?)<\/head>/)![1]).toBe(rawPages[path].head);
-  const body=html.match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)![1];
-  expect(visibleMarkup(body)).toBe(visibleMarkup(rawPages[path].content));
-  if(path===agenticFinancePage.path)expect(html).toContain('href="/#account/messages/twin"');
-  else if(path==='/agent/')expect(html).toContain(`href="${agenticFinancePage.path}"`);
-  else expect(html).toContain('href="/#account/messages"');
-  expect(html).not.toMatch(/receiz-navigation|public-market-seed|public-discovery-seed|public-feed-seed|public-ledger-document-seed|bank-public-market-seed|account-opening-screen/);
-  expect(assertDirectMarketingEntry(path,html)).toBeLessThanOrEqual(DIRECT_MARKETING_ENTRY_MAX_BYTES);
+ expect(html.match(/<head>([\s\S]*?)<\/head>/)![1]).toBe(rawPages[path].head);
+ const body=html.match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)![1];
+ expect(visibleMarkup(body)).toBe(visibleMarkup(rawPages[path].content));
+ if(path===agenticFinancePage.path)expect(html).toContain('href="/#account/messages/twin"');
+ else if(path==='/agent/')expect(html).toContain(`href="${agenticFinancePage.path}"`);
+ else expect(html).toContain('href="/#account/messages"');
+ expect(html).not.toMatch(/receiz-navigation|public-market-seed|public-discovery-seed|public-feed-seed|public-ledger-document-seed|bank-public-market-seed|account-opening-screen/);
+ expect(assertDirectMarketingEntry(path,html)).toBeLessThanOrEqual(DIRECT_MARKETING_ENTRY_MAX_BYTES);
 });
 
 it('shares the Business examples locally and starts interactivity before reading navigation',()=>{
