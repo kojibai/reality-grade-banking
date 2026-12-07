@@ -119,8 +119,8 @@ export function HostedCheckout({request,identitySession,returnContext,onPaid,emb
   })().catch(()=>{
    if(current&&active.current){setEntryError(true);setError('Your saved account could not be opened. Retry or use your original Identity Record.');}
   });
-  return()=>{current=false;active.current=false;owner.current=null;remove.current?.();identitySession.close();};
- },[identitySession]);
+  return()=>{current=false;active.current=false;owner.current=null;remove.current?.();if(!embeddedOriginal)identitySession.close();};
+ },[identitySession,embeddedOriginal]);
  async function act(work:()=>Promise<unknown>){if(running.current)return;const selected=owner.current;running.current=true;setBusy(true);setError('');try{await work();}catch(cause){if(active.current&&owner.current===selected)setError(controller?.snapshot().error??(cause instanceof Error&&!/^[A-Z_]+$/.test(cause.message)?cause.message:'Your payment could not be completed. Check the saved result to continue.'));}finally{if(active.current){running.current=false;setBusy(false);}}}
  const saved=snapshot.approval,shown=engaged&&!backView&&(!saved||saved.recipient.username===request.username&&sameSale(saved.fixedSale,fixedSale)),paid=returnedReceipt||(shown&&snapshot.phase==='paid'&&snapshot.receipt),reviewed=shown&&snapshot.phase==='reviewed'&&saved,submitted=shown&&['funding','submitting','confirming','attention-required'].includes(snapshot.phase)&&snapshot.approvalHistory.length>0;
  useEffect(()=>{if(saved?.recipient.avatarUrl){const value=retainRecipientPortrait(saved.recipient.username,saved.recipient.avatarUrl);if(value.username===request.username)setPortrait(value);}},[saved?.recipient.username,saved?.recipient.avatarUrl,request.username]);
