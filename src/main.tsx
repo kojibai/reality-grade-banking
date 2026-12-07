@@ -6,6 +6,7 @@ import {registerBankWorker} from './pwa/updates';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/features.css';
+import './pwa/update-button.css';
 
 // The Android launcher fetches the same static Bank entry at a separate URL.
 if (location.pathname === '/app/android-launch') {

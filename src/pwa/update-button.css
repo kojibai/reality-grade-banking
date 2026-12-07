@@ -1,0 +1,10 @@
+.bank-live-header > .bank-home-mark { flex-shrink: 0; }
+.bank-live-header > .header-tools { position: relative; flex-shrink: 0; }
+.bank-app-update { position: absolute; z-index: 2; inset-inline-end: 0; inset-block-start: 100%; min-height: 44px; padding: 0; display: grid; align-items: center; white-space: nowrap; }
+.bank-app-update > span { display: flex; align-items: center; gap: 6px; border: 1px solid var(--bank-info-line,#a6baf2); border-radius: 10px; background: var(--bank-info-surface,#edf3fe); color: var(--blue); padding: 6px 9px; font-size: 12px; font-weight: 650; line-height: 1; }
+
+.bank-app-update[aria-busy="true"] { cursor: progress; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .bank-app-update[aria-busy="true"] svg { animation: bank-app-update-spin .8s linear infinite; }
+}
+@keyframes bank-app-update-spin { to { transform: rotate(360deg); } }
