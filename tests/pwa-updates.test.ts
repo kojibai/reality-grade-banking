@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest';
-import {registerBankWorker} from '../src/pwa/updates';
+import {createBankAppUpdates,registerBankWorker} from '../src/pwa/updates';
 
 function setup(){
  const visible=new EventTarget() as EventTarget&{visibilityState:string};visible.visibilityState='visible';
@@ -36,4 +36,118 @@ it('can discover updates after an offline registration failure without reinstall
  await new Promise(resolve=>setImmediate(resolve));now=61_000;page.dispatchEvent(new Event('online'));
  await new Promise(resolve=>setImmediate(resolve));expect(attempts).toBe(2);
  now=122_000;document.dispatchEvent(new Event('visibilitychange'));await new Promise(resolve=>setImmediate(resolve));expect(checks).toBe(1);stop();
+});
+
+function lifecycle(controlled = true) {
+  class Worker extends EventTarget {
+    state: ServiceWorkerState = 'installing';
+    postMessage = vi.fn();
+    installed() { this.state = 'installed'; this.dispatchEvent(new Event('statechange')); }
+  }
+  const registration = Object.assign(new EventTarget(), {
+    installing: null as Worker | null,
+    waiting: null as Worker | null,
+    update: async () => {},
+  });
+  const container = Object.assign(new EventTarget(), {
+    controller: (controlled ? new Worker() : null) as Worker | null,
+    register: async () => registration,
+  });
+  const page = new EventTarget();
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  const reload = vi.fn();
+  const updates = createBankAppUpdates();
+  const stop = registerBankWorker(container, { page, document, online: () => true, now: () => 0, warn: vi.fn(), reload }, updates);
+  const start = () => {
+    const worker = new Worker();
+    registration.installing = worker;
+    registration.dispatchEvent(new Event('updatefound'));
+    return worker;
+  };
+  const finish = (worker: Worker) => {
+    registration.installing = null;
+    registration.waiting = worker;
+    worker.installed();
+  };
+  const switchController = (worker: Worker) => {
+    registration.waiting = null;
+    worker.state = 'activated';
+    container.controller = worker;
+    container.dispatchEvent(new Event('controllerchange'));
+  };
+  return { container, registration, reload, updates, stop, start, finish, switchController };
+}
+
+it('offers the fully installed successor and reloads once after the requested worker takes control', async () => {
+  const app = lifecycle();
+  try {
+    await Promise.resolve();
+    const next = app.start();
+    expect(app.updates.getSnapshot()).toBe('idle');
+    app.finish(next);
+    expect(app.updates.getSnapshot()).toBe('ready');
+    expect(next.postMessage).not.toHaveBeenCalled();
+    app.updates.apply();
+    app.updates.apply();
+    expect(app.updates.getSnapshot()).toBe('applying');
+    expect(next.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'BANK_APPLY_UPDATE', version: 1 });
+    expect(app.reload).not.toHaveBeenCalled();
+    app.switchController(next);
+    app.switchController(next);
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  } finally { app.stop(); }
+});
+
+it('ignores first installation and lets another open window opt in after a handoff', async () => {
+  const app = lifecycle(false);
+  try {
+    await Promise.resolve();
+    const first = app.start();
+    app.finish(first);
+    expect(app.updates.getSnapshot()).toBe('idle');
+    app.switchController(first);
+    expect(app.updates.getSnapshot()).toBe('idle');
+    const next = app.start();
+    app.finish(next);
+    app.switchController(next);
+    expect(app.reload).not.toHaveBeenCalled();
+    expect(app.updates.getSnapshot()).toBe('ready');
+    app.updates.apply();
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  } finally { app.stop(); }
+});
+
+it('keeps a waiting build available when activation does not respond and allows a retry', async () => {
+  vi.useFakeTimers();
+  const app = lifecycle();
+  try {
+    await Promise.resolve();
+    const next = app.start();
+    app.finish(next);
+    app.updates.apply();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(app.updates.getSnapshot()).toBe('retry');
+    expect(app.reload).not.toHaveBeenCalled();
+    app.updates.apply();
+    app.switchController(next);
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  } finally { app.stop(); vi.useRealTimers(); }
+});
+
+it('defers a reload if an account action opens while the update is activating', async () => {
+  const app = lifecycle();
+  try {
+    await Promise.resolve();
+    const next = app.start();
+    app.finish(next);
+    let settled = true;
+    app.updates.apply(() => settled);
+    settled = false;
+    app.switchController(next);
+    expect(app.reload).not.toHaveBeenCalled();
+    expect(app.updates.getSnapshot()).toBe('ready');
+    settled = true;
+    app.updates.apply(() => settled);
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  } finally { app.stop(); }
 });

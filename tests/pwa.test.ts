@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const origin = 'http://localhost';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-type Event = { request?: Request; data?: unknown; ports?: { postMessage(value: unknown): void }[]; source?: { url: string }; waitUntil?(work: Promise<unknown>): void; respondWith?(work: Promise<Response>): void };
+type Event = { clientId?: string; request?: Request; data?: unknown; ports?: { postMessage(value: unknown): void }[]; source?: { url: string }; waitUntil?(work: Promise<unknown>): void; respondWith?(work: Promise<Response>): void };
 function environment() {
   const stores = new Map<string, Map<string, Response>>(), network = new Map<string, string | Response | ((request: Request) => Promise<Response>)>(), requests: string[] = [], fetchRequests: Request[] = [];
   let offline = false;
@@ -39,11 +39,11 @@ function environment() {
     runInNewContext(source, { URL, Request, Response, AbortController, setTimeout, clearTimeout, TextEncoder, Uint8Array, crypto: webcrypto, caches, fetch,
       self: { location: { origin }, addEventListener: (name: string, handler: typeof handlers[string]) => { handlers[name] = handler; }, skipWaiting: () => { forced = true; }, clients: { claim: async () => { forced = true; } } } });
     const lifetime = async (name: string) => { let result: Promise<unknown> | undefined; handlers[name]({ waitUntil: work => { result = work; } }); await result; };
-    const load = async (path: string, navigate = false, method = 'GET') => {
+    const load = async (path: string, navigate = false, method = 'GET', clientId = '') => {
       let result: Promise<Response> | undefined; const pending: Promise<unknown>[] = [];
       const request = new Request(url(path), { method, headers: { Origin: origin } });
       if (navigate) Object.defineProperty(request, 'mode', { value: 'navigate' });
-      handlers.fetch({ request, respondWith: work => { result = work; }, waitUntil: work => { pending.push(work); } });
+      handlers.fetch({ request, clientId, respondWith: work => { result = work; }, waitUntil: work => { pending.push(work); } });
       const response = await result; await Promise.all(pending); return response;
     };
     const status = async () => {
@@ -51,7 +51,12 @@ function environment() {
       handlers.message?.({ data: { type: 'BANK_OFFLINE_STATUS', version: 1 }, source: { url: origin + '/' }, ports: [{ postMessage: value => { result = value; } }], waitUntil: value => { work = value; } });
       await work; return result;
     };
-    return { install: () => lifetime('install'), activate: () => lifetime('activate'), load, status, forced: () => forced };
+    const apply = async (path: string, version = 1) => {
+      let work: Promise<unknown> | undefined;
+      handlers.message({data:{type:'BANK_APPLY_UPDATE',version},source:{url:path},waitUntil:value=>{work=value;}});
+      await work;
+    };
+    return { install: () => lifetime('install'), activate: () => lifetime('activate'), load, status, apply, forced: () => forced };
   }
   return { worker, stores, requests, fetchRequests, network, offline: () => { offline = true; } };
 }
@@ -155,4 +160,24 @@ it.each(['/api/bank/native/fund', '/api/wallet/me', 'https://receiz.com/api/bank
   const before = env.requests.length;
   expect(await worker.load(path)).toBeUndefined(); expect(await worker.load(path, false, 'POST')).toBeUndefined();
   expect(env.requests).toHaveLength(before);
+});
+
+it('activates an installed successor on request and keeps exact previous executables available for open windows', async () => {
+  const env = environment();
+  const old = env.worker('A', {...resources('A'), '/assets/drawer-A1234567.js':'old drawer'});
+  await old.install();
+  const next = env.worker('B', {...resources('B'), '/assets/drawer-B1234567.js':'new drawer'});
+  await next.install();
+  await next.apply(origin + '/#account', 2);
+  await next.apply('https://unrelated.invalid/');
+  expect(next.forced()).toBe(false);
+  await next.apply(origin + '/#account');
+  expect(next.forced()).toBe(true);
+  await next.activate();
+  env.offline();
+  expect(await (await next.load('/', true))?.text()).toBe('<html>Bank B</html>');
+  expect(await (await next.load('/assets/drawer-A1234567.js', false, 'GET', 'open-previous-window'))?.text()).toBe('old drawer');
+  expect(await (await next.load('/assets/drawer-B1234567.js'))?.text()).toBe('new drawer');
+  expect(await (await next.load('/native/offline-notes.v129.mjs?build=' + digest('native:A'), false, 'GET', 'open-previous-window'))?.text()).toBe('native:A');
+  expect(await (await next.load('/native/offline-notes.v129.mjs'))?.text()).toBe('native:B');
 });

@@ -1,4 +1,6 @@
+const BANK_CACHE_PREFIX = 'receiz-bank-';
 const CACHE = 'receiz-bank-__CACHE_VERSION__';
+const UPDATE_PREDECESSOR = '/__bank-update-predecessor__';
 const SHELL = __SHELL_ASSETS__;
 const RESOURCES = __RESOURCE_HASHES__;
 const PAGES = __PAGE_ROUTES__;
@@ -277,9 +279,50 @@ async function navigationDocument(request, installedPath) {
     clearTimeout(timer); request.signal.removeEventListener('abort', abort); controller.signal.removeEventListener('abort', rejectAbort);
   }
 }
+let predecessor;
+function updatePredecessor() {
+  return predecessor ??= caches.open(CACHE).then(cache => cache.match(UPDATE_PREDECESSOR)).then(response => response?.text()).catch(() => undefined);
+}
+async function activateRequestedUpdate() {
+  // Only an explicit live handoff can leave another document running the
+  // previous runtime. Keep that verified shell through this activation.
+  const previous = (await caches.keys()).filter(key => key.startsWith(BANK_CACHE_PREFIX) && key !== CACHE).at(-1);
+  if (previous) {
+    const cache = await caches.open(CACHE);
+    await cache.put(UPDATE_PREDECESSOR, new Response(previous));
+  }
+  await self.skipWaiting();
+}
+async function activate() {
+  const previous = await updatePredecessor();
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(key =>
+    key.startsWith(BANK_CACHE_PREFIX) && key !== CACHE && key !== previous ||
+    key.startsWith('bankeiz-public-pages-') && key !== PUBLIC_CACHE
+  ).map(key => caches.delete(key)));
+}
+async function continuePreviousBuild(request, url, nativeDigest) {
+  const previous = await updatePredecessor();
+  if (previous?.startsWith(BANK_CACHE_PREFIX) && previous !== CACHE && (await caches.keys()).includes(previous)) {
+    const cache = await caches.open(previous);
+    const response = await cache.match(nativeDigest ? url.pathname : url.href, {ignoreVary: true});
+    if (response && !nativeDigest) return response;
+    if (response) {
+      const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+      const hex = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
+      if (hex === nativeDigest) return response;
+    }
+  }
+  return fetch(request);
+}
 self.addEventListener('install', event => { event.waitUntil(install()); });
-self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('receiz-bank-') && key !== CACHE || key.startsWith('bankeiz-public-pages-') && key !== PUBLIC_CACHE).map(key => caches.delete(key))))); });
+self.addEventListener('activate', event => { event.waitUntil(activate()); });
 self.addEventListener('message', event => {
+  if (event.data?.type === 'BANK_APPLY_UPDATE' && event.data.version === 1 && event.source?.url) {
+    const source = new URL(event.source.url);
+    if (source.origin === self.location.origin && source.pathname === '/') event.waitUntil(activateRequestedUpdate());
+    return;
+  }
   if (event.data?.type === 'BANK_VISITED_PORTRAIT' && event.source?.url && new URL(event.source.url).origin === self.location.origin) {
     const url=event.data.url, pending=pendingPortraits.get(url);
     if (!pending || pending.clientId !== event.source.id) return;
@@ -440,5 +483,17 @@ self.addEventListener('fetch', event => {
   const path = page || (RESOURCES[url.pathname + url.search] ? url.pathname + url.search : nativeBuild ? url.pathname : undefined);
   if (page && /^\/discover\/?$/.test(url.pathname)) { event.respondWith(publicNavigation(event.request, path)); return; }
   const heldEntry = url.pathname === '/' || url.pathname === '/index.html' || url.pathname.startsWith('/vault/') || path === '/vote/index.html' || path === '/vote/record.html';
-  if (path) event.respondWith(page && !heldEntry ? navigationDocument(event.request, path) : fromBuild(path));
+  if (path) {
+    event.respondWith(page && !heldEntry ? navigationDocument(event.request, path) : fromBuild(path));
+    return;
+  }
+  // A running previous document can request its immutable lazy modules or an
+  // exactly pinned native executable. Never select its HTML or data this way.
+  if (event.clientId && event.request.mode !== 'navigate') {
+    const nativeDigest = url.searchParams.get('build');
+    const pinnedNative = (url.pathname.startsWith('/native/') || url.pathname === '/proof-verifier/v129/verifier.js') &&
+      url.searchParams.size === 1 && publicDigest(nativeDigest);
+    const hashedAsset = !url.search && /^\/assets\/[\w-]+-[\w-]{8,}\.(?:css|js|mjs|wasm|woff2)$/.test(url.pathname);
+    if (pinnedNative || hashedAsset) event.respondWith(continuePreviousBuild(event.request, url, pinnedNative ? nativeDigest : null));
+  }
 });
