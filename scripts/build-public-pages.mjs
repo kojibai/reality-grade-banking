@@ -59,7 +59,7 @@ import { createServer } from 'vite';
 import { openingShellHtml } from './opening-shell.mjs';
 import { buildLaunchImages } from './build-launch-images.mjs';
 import { learnAssets } from './learn-assets.mjs';
-import {bankAppearanceHead,withAppAppearance} from './app-appearance.mjs';
+import {bankAppearanceHead,withAppAppearance,withBankStatusBarSurface} from './app-appearance.mjs';
 import { learnHome, learnArticle,learnHeader,learningDirectoryPage } from './learn-template.mjs';
 import {realityGradeStandardContent} from './reality-grade-standard.mjs';
 import { accountNoticePages } from './account-notice-pages.mjs';
@@ -302,7 +302,7 @@ const explorePacketDigest=createHash('sha256').update(explorePacket).digest('hex
 await mkdir('dist/explore/data',{recursive:true});
 await writeFile('dist/explore/data/'+explorePacketDigest+'.json',explorePacket);
 const ledgerExploreFrame='<template id="ledger-explore-frame" data-generation="'+exploreDestination.seed.generation+'" data-packet="'+explorePacketDigest+'">'+exploreDestination.content+'</template>';
-const runtimeDocumentHtml=(html,runtime)=>earlyPublicRuntimeDocument(html).replace('<body>',`<body data-bank-surface="${runtime}">`).replace('</head>',`<link rel="stylesheet" href="${cssUrl}"><script src="${jsUrl}" defer></script>${valueBoot}</head>`).replace('</body>', ()=>(runtime==='ledger'?ledgerExploreFrame:'')+bundle+'</body>');
+const runtimeDocumentHtml=(html,runtime)=>withBankStatusBarSurface(earlyPublicRuntimeDocument(html).replace('<body>',`<body data-bank-surface="${runtime}">`).replace('</head>',`<link rel="stylesheet" href="${cssUrl}"><script src="${jsUrl}" defer></script>${valueBoot}</head>`).replace('</body>', ()=>(runtime==='ledger'?ledgerExploreFrame:'')+bundle+'</body>'));
 await writeFile('dist/discover/navigation.json',JSON.stringify(publicPages['/discover/']));
 const sharedExampleSha256=createHash('sha256').update(exampleBanks.shared).digest('hex');
 const navigationMetadata=Object.fromEntries(Object.entries(publicPages).map(([path,page])=>[path,path==='/discover/'?page:{...page,content:'',...(!page.runtime?{title:undefined}:{}),...(path==='/analytics/'||!['explore','ledger','feed','discover'].includes(page.runtime)?{head:''}:{}),...(!page.runtime?{head:'',headSha256:createHash('sha256').update(page.head).digest('hex'),headLength:page.head.length,contentSha256:createHash('sha256').update(page.content).digest('hex'),...(page.content.includes('data-example-views')?{sharedExampleSha256}:{})}:{})}]));

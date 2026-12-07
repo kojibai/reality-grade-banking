@@ -65,7 +65,7 @@ assert.equal(earlyActivations,0,'Setup, ordinary activation and unrelated events
 await workerEvent('message',{source:{url:checkOrigin+'/#account'},data:{type:'BANK_APPLY_UPDATE',version:1}});
 assert.equal(earlyActivations,1,'A settled Bank window may request the already installed successor.');
 assert.ok(!shell.some(url => url.startsWith('/api/') || /source\//.test(url) || /\.map$/.test(url)), 'Never precache private APIs, general source downloads or source-map URLs refused by the host.');
-for (const url of ['/index.html', '/native/offline-notes.v129.mjs', '/native/receiver-verifier.v129.mjs', '/notes/banknote-engraving.webp', '/notes/denomination-engraving.png', '/notes/fonts/Cinzel.ttf', '/zk/document-seal.wasm', '/zk/document-seal.zkey', '/zk/kai-sigil.wasm', '/zk/kai-sigil.zkey', '/learn/', '/learn/receiz-id/', '/legal/']) assert.ok(shell.includes(url), `Required offline resource missing: ${url}`);
+for (const url of ['/index.html', '/native/asset-publication.v129.mjs', '/native/offline-notes.v129.mjs', '/native/receiver-verifier.v129.mjs', '/notes/banknote-engraving.webp', '/notes/denomination-engraving.png', '/notes/fonts/Cinzel.ttf', '/zk/document-seal.wasm', '/zk/document-seal.zkey', '/zk/kai-sigil.wasm', '/zk/kai-sigil.zkey', '/learn/', '/learn/receiz-id/', '/legal/']) assert.ok(shell.includes(url), `Required offline resource missing: ${url}`);
 assert.ok(shell.some(url => url.includes('qr-decoder')), 'The lazy camera decoder must also be available offline.');
 assert.ok(shell.includes('/snarkjs.min.js'),'The canonical proof browser verifier must be available at its SDK default URL offline.');
 assert.ok(shell.includes('/verify/'), 'The public account-proof reader must be available offline after installation.');

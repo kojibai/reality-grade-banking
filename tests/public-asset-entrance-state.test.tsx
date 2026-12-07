@@ -28,9 +28,6 @@ it('never declares an Original absent from a historical, pending or failed colle
   expect(fetcher).not.toHaveBeenCalled();
   selected.catalog={...selected.catalog!,items:[item],complete:true};
   await act(async()=>root.render(<PublicExplorer active={false}/>));
-  const statusBarSurface=host.querySelector('.bank-status-bar-surface');
-  expect(statusBarSurface?.getAttribute('aria-hidden')).toBe('true');
-  expect(statusBarSurface?.nextElementSibling?.matches('header.app-header')).toBe(true);
   expect(host.querySelector('.asset-detail-heading')?.textContent).toContain(item.title);expect(host.textContent).not.toContain('not in the available public collection');
  }finally{await act(async()=>root.unmount());}
 });

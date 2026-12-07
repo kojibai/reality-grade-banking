@@ -32,6 +32,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const fixedResources = [
   ...publicIllustrations.flatMap(image=>[image.src,...[384,640].map(width=>image.src.replace('.webp',`-${width}.webp`))]),
   '/native/invoice-source.v129.mjs', '/native/invoice-source.v129.manifest.json',
+  '/native/asset-publication.v129.mjs',
   '/native/vault.v1.mjs', '/native/vault.v1.manifest.json',
   '/snarkjs.min.js',
   '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
