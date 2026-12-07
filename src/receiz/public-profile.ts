@@ -182,6 +182,21 @@ export function retainedPublicProfile(username:string,documentCatalog?:PublicMar
  if(typeof document==='undefined')return null;
  try{const seed=document.getElementById('public-profile-seed'),value=JSON.parse(seed?.textContent??'null');if(value?.schema==='bankeiz.public-profile.v1'&&(value.username===username||/^(?:receiz_)?[a-z0-9]{18}$/.test(username)&&value.resolvedReceivingUsername===username.replace(/^receiz_/,''))&&profileUsername(value.username)&&typeof value.userId==='string'&&Array.isArray(value.items)){const header=copyPublicProfileHeader(value,value.username);if(header)qualifiedReaderHeaders.set(value,header);if(documentCatalog)fullProfileSelections.set(value,documentCatalog);else unboundDocumentProfiles.add(value);const retained=retainPublicProfile(value);if(seed){seed.textContent='';seed.remove();}return retained;}}catch{/* No carried public page. */}return null;
 }
+/** A whole-market revision can only withdraw this profile's carried rows
+ * after the shared catalog actually delivered those exact Originals. */
+function catalogCarriesProfileOriginals(catalog:PublicMarketCatalog,profile:PublicProfile){
+ if(!catalog.complete||profile.nextCursor)return false;
+ const missing=new Map(profile.items.map(item=>[item.id,item]));
+ if(!missing.size)return true;
+ for(const item of catalog.items){
+  const held=missing.get(item.id);
+  if(held&&item.ownerIdentity?.userId===profile.userId&&item.ownerIdentity.username===profile.username
+   &&item.assetId===held.assetId&&item.pulse===held.pulse&&item.originalDigest===held.originalDigest){
+   missing.delete(item.id);if(!missing.size)return true;
+  }
+ }
+ return false;
+}
 /** A held Market row already supplies this public display binding. It does
  * not become profile PBI, owner authority, or an anonymous private account. */
 export const publicProfileHasHeader=(profile:PublicProfile)=>catalogProfiles.get(profile)?.header!==false;
@@ -197,7 +212,9 @@ export function selectHeldPublicProfile(username:string,catalog:PublicMarketCata
  const displayHead=restored?restored.head:rawHead,carried=restored?.header??(displayHead?readPublicProfileHeader(displayHead,username,artwork)??undefined:undefined);
  if(carried&&privateProfileAccounts.has(carried.userId))return null;
  const matchingHead=(uid:string,createdAt:string|null)=>carried?.userId===uid&&(!carried.createdAt||!createdAt||carried.createdAt===createdAt)?carried:undefined;
- const baseline=previous?fullProfileSelections.get(previous):null,selectedSuccessor=catalog.complete&&catalog===retainedDiscoveredPublicCatalog()&&!!baseline&&catalog.revision!==baseline.revision;
+ const baseline=previous?fullProfileSelections.get(previous):null;
+ const selectedSuccessor=!!previous&&!!baseline&&catalog.complete&&catalog===retainedDiscoveredPublicCatalog()&&catalog.revision!==baseline.revision
+  &&(catalogCarriesProfileOriginals(baseline,previous)||catalogCarriesProfileOriginals(catalog,previous));
  if(previous&&!basis&&!baseline&&catalog.complete&&catalog===retainedDiscoveredPublicCatalog())fullProfileSelections.set(previous,catalog);
  if(previous&&!basis&&!selectedSuccessor){
   const incoming=catalog.complete?catalog.items.find(item=>item.category==='proof'&&item.ownerUsername===username)?.ownerIdentity:null;

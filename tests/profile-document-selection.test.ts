@@ -88,3 +88,29 @@ it.each(['missing-owner','created-at','uid','privacy'] as const)('preserves exis
  if(reason==='uid'||reason==='privacy')expect(selected).toBeNull();
  else expect((selected as PublicProfile).items.map((row:PublicMarketItem)=>row.id)).toEqual([fixture.predecessor.id]);
 });
+
+it('keeps the carried image Originals until the selected catalog includes them',()=>{
+ const {next}=setup();
+ const owner=fixture.owner.username,seed=document.getElementById('public-profile-seed')!;
+ seed.remove();
+ const carried=profiles.selectHeldPublicProfile(owner,next)!;
+ seed.textContent=JSON.stringify(carried);document.body.append(seed);
+ const empty=catalog([],'older-empty-catalog');
+ empty.publicProfileHeads=[{...next.publicProfileHeads![0],stats:{originals:0,signedOriginals:0}}];
+ profiles.retainedPublicProfile(owner,empty);
+ const unrelated={...empty,revision:'newer-unrelated-catalog'};
+ adoption.publishDiscoveredPublicCatalog(unrelated);
+ const retained=profiles.selectHeldPublicProfile(owner,adoption.retainedDiscoveredPublicCatalog())!;
+ expect(retained.items.map(row=>row.id)).toEqual(carried.items.map(row=>row.id));
+ expect(retained).toMatchObject({avatarUrl:carried.avatarUrl,bannerUrl:carried.bannerUrl});
+ profiles.retainPublicProfile(retained);
+ const accepted=catalog([fixture.predecessor,...fixture.additions],'catalog-catches-up');
+ accepted.publicProfileHeads=next.publicProfileHeads;
+ adoption.publishDiscoveredPublicCatalog(accepted);
+ const selected=profiles.selectHeldPublicProfile(owner,adoption.retainedDiscoveredPublicCatalog())!;
+ expect(selected.items).toHaveLength(3);
+ for(const item of selected.items)expect(item).toBe(accepted.items.find(row=>row.id===item.id));
+ profiles.retainPublicProfile(selected);
+ adoption.publishDiscoveredPublicCatalog({...empty,revision:'accepted-withdrawal'});
+ expect(profiles.selectHeldPublicProfile(owner,adoption.retainedDiscoveredPublicCatalog())!.items).toEqual([]);
+});
