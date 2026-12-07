@@ -1,5 +1,5 @@
 import {constants,gzipSync} from 'node:zlib';
-import {navigationArrays,sharedExampleMarkup} from '../src/presentation/navigation-envelope.mjs';
+import {COMPACT_NAVIGATION_ENVELOPE_FORMAT,encodeNavigationBytes,navigationArrays,sharedExampleMarkup} from '../src/presentation/navigation-envelope.mjs';
 export {decodeNavigationEnvelope,sharedExampleMarkup} from '../src/presentation/navigation-envelope.mjs';
 const decodeText=value=>value.replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&');
 /** Lossless grammar over presentation references, beneath existing source and
@@ -17,7 +17,7 @@ function packNavigationReferences(input,examples,referenceCost){
 
  return Buffer.from(JSON.stringify({navigation,sharedExamples,dictionary,flatTokens}));
 }
-export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false}={}){
+export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false,compactText=false}={}){
  const match=shared.match(/^<template data-shared-example-views>([^<]*)<\/template>$/),examples=shared?JSON.parse(decodeText(match?.[1]??'null')):null;
  if(shared&&(!match||sharedExampleMarkup(examples)!==shared))throw Error('NAVIGATION_SHARED_TEMPLATE_INVALID');
  const original=packNavigationReferences(input,examples,7),gzip={level:9,memLevel:5};
@@ -31,6 +31,7 @@ export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false}={
   if(filtered.length<compressed.length)compressed=filtered;
   if(selectiveCompressed.length<compressed.length){bytes=selective;compressed=selectiveCompressed;}
  }
+ if(compactText)return {format:COMPACT_NAVIGATION_ENVELOPE_FORMAT,decodedBytes:bytes.length,compressedBytes:compressed.length,data:encodeNavigationBytes(compressed)};
  return {format:'bank.presentation-envelope.v1',decodedBytes:bytes.length,data:compressed.toString('base64url')};
 }
 export function navigationScript(navigation,shared='',options){return `<script id="receiz-navigation" type="application/json">${JSON.stringify(encodeNavigationEnvelope(navigation,shared,options))}</script>`;}

@@ -24,3 +24,17 @@ it('uses the smaller static encoding without changing the held document or runti
  expect(compressed.format).toBe(baseline.format);
  expect(decodeNavigationEnvelope(compressed)).toEqual(decodeNavigationEnvelope(baseline));
 });
+
+it('stores the home navigation in fewer HTML-safe characters with the same exact decoded content',()=>{
+ const navigation=fixture(),shared=sharedExampleMarkup([{html:[0,1,2,3],copy:literal}]);
+ const legacy=encodeNavigationEnvelope(navigation,shared,{preferSmaller:true});
+ const home=encodeNavigationEnvelope(navigation,shared,{preferSmaller:true,compactText:true});
+ expect(home.data.length).toBeLessThan(legacy.data.length);
+ expect(home.data).not.toMatch(/[<>&"'\\]/);
+ expect(decodeNavigationEnvelope(home)).toEqual({navigation,shared});
+ expect(decodeNavigationEnvelope(legacy)).toEqual({navigation,shared});
+ expect(()=>decodeNavigationEnvelope({...home,data:'>'+home.data.slice(1)})).toThrow('NAVIGATION_ENVELOPE_INVALID');
+ expect(()=>decodeNavigationEnvelope({...home,data:home.data.slice(0,-1)})).toThrow('NAVIGATION_ENVELOPE_INVALID');
+ expect(()=>decodeNavigationEnvelope({...home,data:'#####'+home.data.slice(5)})).toThrow('NAVIGATION_ENVELOPE_INVALID');
+ expect(()=>decodeNavigationEnvelope({...home,compressedBytes:0})).toThrow('NAVIGATION_ENVELOPE_INVALID');
+});
