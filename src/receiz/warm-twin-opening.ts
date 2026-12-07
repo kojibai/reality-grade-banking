@@ -6,15 +6,20 @@ export interface WarmTwinContext {
 export interface WarmTwinOpening {
  warmTwinOpening(): void;
  prepareTwinOpening(message: string,context?: WarmTwinContext,scope?:string): Promise<string | undefined> | undefined;
- takeTwinOpening(message: string,context?: WarmTwinContext,scope?:string): Promise<string | undefined> | undefined;
+ beginTwinOpening(message: string,context?: WarmTwinContext,scope?:string): WarmTwinDraft;
+}
+
+export interface WarmTwinDraft {
+ ready?: string;
+ result?: Promise<string | undefined>;
 }
 
 const RECEIZ_RUNTIME = 'https://receiz.com/twin-runtime/v1/';
-const OPENING_SHA256 = '494813c9a11074d1f8646a9c57708f2e482e86a64aadc23ef51f42a86deed498';
+const OPENING_SHA256 = '94b776190d8824cd0cb1479233a4a2e46a7edb3f7053ad346bbe49d060fd189c';
 let runtime: Promise<WarmTwinOpening | undefined> | undefined;
 
 async function loadPinnedRuntime(): Promise<WarmTwinOpening> {
- const response = await fetch(RECEIZ_RUNTIME+'opening.mjs',{credentials:'omit',redirect:'error'});
+ const response = await fetch(RECEIZ_RUNTIME+'opening-parallel.mjs',{credentials:'omit',redirect:'error'});
  if(!response.ok)throw Error('TWIN_OPENING_UNAVAILABLE');
  const code = await response.arrayBuffer();
  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256',code));

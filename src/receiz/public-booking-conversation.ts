@@ -1,4 +1,4 @@
-import {loadWarmTwinOpening,type WarmTwinOpening,type WarmTwinContext} from "./warm-twin-opening";
+import {loadWarmTwinOpening,type WarmTwinOpening,type WarmTwinContext,type WarmTwinDraft} from "./warm-twin-opening";
 import {validCalendarTimezone} from './calendar-timezone';
 import {readBookingPrice} from './booking-settings';
 import {readBookingSchedule} from './public-booking';
@@ -155,20 +155,20 @@ export function createPublicBookingConversation({username,options,request=global
    buffer+=decoder.decode();if(buffer.trim())frame(buffer);if(!complete)throw Error('RECEIZ_RESULT_UNCONFIRMED');
   }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
  }
- function dispatch(pending:PendingBookingMessage,opening?:Promise<string|undefined>):Promise<void>{
+ function dispatch(pending:PendingBookingMessage,opening?:WarmTwinDraft):Promise<void>{
   if(disposed)return Promise.resolve();if(work)return work;
   const version=generation,controller=new AbortController();active=controller;
   publish({busy:true,error:'',pending,messages:state.messages.map(row=>row.id===pending.clientAssistantMessageId?{...row,status:'pending'}:row)});
+  const showOpening=(text:string|undefined)=>{
+   if(!text||disposed||generation!==version||active!==controller||controller.signal.aborted||
+    state.pending?.clientOperationId!==pending.clientOperationId)return;
+   const held=state.messages.find(row=>row.id===pending.clientAssistantMessageId);
+   if(held&&!held.body.trim())reviseMessage(held.id,{body:text,status:'streaming'});
+  };
+  showOpening(opening?.ready);
+  void opening?.result?.then(showOpening,()=>{});
   const run=(async()=>{
    try{
-    if(opening){
-     const tentativeOpening=await opening.catch(()=>undefined);
-     assertLive(pending,version);
-     if(tentativeOpening){
-      pending=Object.freeze({...pending,tentativeOpening});
-      publish({pending,messages:state.messages.map(row=>row.id===pending.clientAssistantMessageId?{...row,body:tentativeOpening,status:'streaming'}:row)});
-     }
-    }
     const body=JSON.stringify(pending);if(!operationProofs.has(pending.clientOperationId))operationProofs.set(pending.clientOperationId,identity.sign(path,body));const proof=operationProofs.get(pending.clientOperationId),headers=new Headers({'Content-Type':'application/json',Accept:'text/event-stream'});if(proof)for(const [name,value]of Object.entries(await proof))headers.set(name,value);assertLive(pending,version);const response=await request(path,{method:'POST',credentials:'same-origin',headers,body,signal:AbortSignal.any([active!.signal,AbortSignal.timeout(120000)])});assertLive(pending,version);await consume(response,pending,version);}
    catch(error){if(!disposed&&version===generation)publish({error:error instanceof Error?error.message:'RECEIZ_RESULT_UNCONFIRMED'});}
    finally{if(!disposed&&version===generation){if(!state.pending)operationProofs.delete(pending.clientOperationId);publish({busy:false,messages:state.messages.map(row=>(row.id===pending.clientAssistantMessageId||row.id===pending.clientUserMessageId)&&row.status!=='accepted'?{...row,status:'interrupted'}:row)});}if(active===controller)active=null;if(!disposed&&version===generation)syncScope();}
@@ -206,8 +206,8 @@ export function createPublicBookingConversation({username,options,request=global
   send(){
    syncScope();if(disposed||state.pending||state.busy)return work??Promise.resolve();const message=state.draft.trim();
    if(!message)return Promise.resolve();if(message.length>6500){publish({error:'MESSAGE_TOO_LONG'});return Promise.resolve();}
-   const pending=Object.freeze({message,clientOperationId:crypto.randomUUID(),quoteExpiresAt:new Date(Date.now()+10*60000).toISOString(),clientUserMessageId:crypto.randomUUID(),clientAssistantMessageId:crypto.randomUUID(),replyToOperationId:state.lastAcceptedOperationId,locale:typeof navigator==='undefined'?'en':navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
-   const candidate=openingRuntime?.takeTwinOpening(message,openingContext(),openingScope());
+   const candidate=openingRuntime?.beginTwinOpening(message,openingContext(),openingScope());
+   const pending=Object.freeze({message,clientOperationId:crypto.randomUUID(),quoteExpiresAt:new Date(Date.now()+10*60000).toISOString(),clientUserMessageId:crypto.randomUUID(),clientAssistantMessageId:crypto.randomUUID(),replyToOperationId:state.lastAcceptedOperationId,locale:typeof navigator==='undefined'?'en':navigator.language,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',...(candidate?.ready?{tentativeOpening:candidate.ready}:{})});
    publish({draft:'',pending,messages:[...state.messages,{id:pending.clientUserMessageId,role:'user',body:message,status:'pending'},{id:pending.clientAssistantMessageId,role:'assistant',body:'',status:'pending'}]});
    clearTimeout(openingTimer);
    return dispatch(pending,candidate);

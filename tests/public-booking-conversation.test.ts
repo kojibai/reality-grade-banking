@@ -131,7 +131,7 @@ it('renders device words in the same booking reply before native headers and con
  const controller = createPublicBookingConversation({
   username:'alice',
   options:new URLSearchParams(),
-  opening:{warmTwinOpening(){},prepareTwinOpening(){return Promise.resolve(opening);},takeTwinOpening(){return Promise.resolve(opening);}},
+  opening:{warmTwinOpening(){},prepareTwinOpening(){return Promise.resolve(opening);},beginTwinOpening(){return {ready:opening};}},
   request:async (_url,init) => {
    turn = JSON.parse(String(init?.body));
    admitted();
@@ -158,12 +158,60 @@ it('renders device words in the same booking reply before native headers and con
  controller.dispose();
 });
 
+it('dispatches to the full Twin even while the device is still generating the opening', async () => {
+ let finishOpening!: (value: string) => void;
+ let finishNative!: (value: Response) => void;
+ const result = new Promise<string>(resolve => { finishOpening = resolve; });
+ const response = new Promise<Response>(resolve => { finishNative = resolve; });
+ const request = vi.fn<typeof fetch>(() => response);
+ const previousRuntime = {takeTwinOpening(){return result;}};
+ const controller = createPublicBookingConversation({
+  username:'alice',options:new URLSearchParams(),request,
+  opening:{...previousRuntime,warmTwinOpening(){},prepareTwinOpening(){return result;},beginTwinOpening(){return {result};}},
+ });
+ controller.setDraft('How can I make a short meeting useful?');
+ const sent = controller.send();
+ expect(request).toHaveBeenCalledOnce();
+ const turn = JSON.parse(String(request.mock.calls[0][1]?.body));
+ expect(turn).not.toHaveProperty('tentativeOpening');
+ const opening = 'Start with one decision.';
+ finishOpening(opening);
+ await result;
+ expect(controller.known().messages.at(-1)).toMatchObject({id:turn.clientAssistantMessageId,body:opening,status:'streaming'});
+ const full = opening + ' Then write down who owns the follow-up.';
+ finishNative(stream([{type:'reply_delta',messageId:turn.clientAssistantMessageId,delta:'Start with'},
+  {type:'reply_delta',messageId:turn.clientAssistantMessageId,delta:' one decision. Then write down who owns the follow-up.'},
+  accepted(turn,{message:full,memory:[]})]));
+ await sent;
+ expect(controller.known().messages).toHaveLength(2);
+ expect(controller.known().messages.at(-1)).toMatchObject({id:turn.clientAssistantMessageId,body:full,status:'accepted'});
+ controller.dispose();
+});
+
+it('keeps the accepted reply when the warm device words arrive after it', async () => {
+ let finishOpening!: (value: string) => void;
+ const result = new Promise<string>(resolve => { finishOpening = resolve; });
+ const controller = createPublicBookingConversation({
+  username:'alice',options:new URLSearchParams(),
+  opening:{warmTwinOpening(){},prepareTwinOpening(){return result;},beginTwinOpening(){return {result};}},
+  request:async (_url,init) => stream([accepted(JSON.parse(String(init?.body)))]),
+ });
+ controller.setDraft('What is the next step?');
+ await controller.send();
+ const held = controller.known().messages.at(-1);
+ expect(held).toMatchObject({body:'Native review',status:'accepted'});
+ finishOpening('Start with one decision.');
+ await result;
+ expect(controller.known().messages.at(-1)).toBe(held);
+ controller.dispose();
+});
+
 it('prepares the warm opening from the accepted conversation without sending that local context back to Receiz', async () => {
  const prompts: unknown[]=[];
  const requests: Record<string,unknown>[]=[];
  const controller=createPublicBookingConversation({
   username:'alice',options:new URLSearchParams(),
-  opening:{warmTwinOpening(){},prepareTwinOpening(){return undefined;},takeTwinOpening(_message,context){prompts.push(context);return undefined;}},
+  opening:{warmTwinOpening(){},prepareTwinOpening(){return undefined;},beginTwinOpening(_message,context){prompts.push(context);return {};}},
   request:async(_url,init)=>{
    const request=JSON.parse(String(init?.body));requests.push(request);
    return Response.json({ok:true,world:{username:'alice'},assistantMessage:{id:request.clientAssistantMessageId},reply:{message:'We can discuss the garden.',memory:[],bookingConfirmation:null}});
