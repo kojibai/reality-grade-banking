@@ -152,7 +152,7 @@ it('opens the baseball PNG from the existing held Original after cold reopen',as
   const shown=peekHeldBaseballArtwork(key);
   expect(shown?.type).toBe('image/png');
   expect(host.querySelector('img')?.getAttribute('src')).toMatch(/^blob:/);
-  expect(new Uint8Array(await shown!.arrayBuffer())).toEqual(new Uint8Array(await source.payload.arrayBuffer()));
+  expect(new Uint8Array(await shown!.arrayBuffer())).toEqual(artifact.artifactBytes);
   expect(ports.calls).toBe(1);
   const {ProfileActivity}=await import('../src/public-explorer/ProfileActivity');
   await act(async()=>{root.render(React.createElement(ProfileActivity,{items:[{...item,artworkUrl:undefined}],hasMore:false,onMore:()=>{}}));});

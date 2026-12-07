@@ -6,7 +6,7 @@ import {formatMoney,formatUnits} from '../../core/money';
 import {collectionBranch,type HeldCollection,type HeldCollectible} from '../../receiz/collectibles';
 import {CollectibleCardView} from './CollectibleCardView';
 import {useHeldBaseballArtwork} from './useHeldBaseballArtwork';
-import {baseballCardArtworkKey} from '../../receiz/held-baseball-artwork';
+import {sportsCardArtworkKey} from '../../receiz/held-baseball-artwork';
 import {CollectiblesIcon} from './CollectiblesIcon';
 import './collection.css';
 
@@ -20,12 +20,12 @@ function Disclosure({title,children}:{title:string;children:()=>ReactNode}){
  return <details className="collection-disclosure" onToggle={event=>setOpen(event.currentTarget.open)}><summary>{title}<ChevronRight size={16}/></summary>{open&&<div className="collection-disclosure-body">{children()}</div>}</details>;
 }
 function heldCollectionArtworkKey(card:HeldCollectible){
- return card.family==='sports'&&card.claim.sport==='baseball'
-  ? baseballCardArtworkKey({category:'sports',summary:'baseball',assetId:card.collectibleId,cardClaimHash:card.claimHash})
+ return card.family==='sports'
+  ? sportsCardArtworkKey({category:'sports',assetId:card.collectibleId,cardClaimHash:card.claimHash})
   : null;
 }
 function Artwork({card,large=false}:{card:HeldCollectible;large?:boolean}){
- const key=heldCollectionArtworkKey(card),held=useHeldBaseballArtwork(key,card.artworkSource?.digest,card.artworkSource?.url),image=key?held:card.artworkUrl;
+ const key=heldCollectionArtworkKey(card),held=useHeldBaseballArtwork(key,card.artworkSource?.digest,card.artworkSource?.url),image=held??(card.claim.sport==='baseball'?null:card.artworkUrl);
  return <div className={`collection-art${large?' selected':''}`}>{image?<img src={image} alt={large?card.title:''} loading="lazy" decoding="async" draggable={false}/>:<CollectiblesIcon size={large?58:32}/>}</div>;
 }
 const record=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};

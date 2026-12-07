@@ -4,7 +4,7 @@ import {ArrowUpRight,BookOpen,FileText,Image,Music2,Video} from 'lucide-react';
 import {assetPagePath,retainPublicAsset} from '../receiz/public-asset-page';
 import {marketContentLabel} from '../receiz/market-categories';
 import type {PublicMarketItem} from '../receiz/public-market';
-import {isBaseballCollectible} from '../receiz/held-baseball-artwork';
+import {sportsCardArtworkKey} from '../receiz/held-baseball-artwork';
 import {useProfileFeed} from './useProfileFeed';
 import {useContext,useMemo} from 'react';
 import {PublicDocumentFormatContext} from '../core/public-document-format';
@@ -30,7 +30,7 @@ export function ProfileActivity({items,hasMore,onMore,busy=false,active=true}:{i
     {showDate&&<h3 className="profile-activity-date">{day}</h3>}
     <a className="profile-activity-entry" href={assetPagePath(item.id)} onClick={()=>retainPublicAsset(item)}>
      <span className="profile-activity-artwork" aria-hidden="true">
-      {item.artworkUrl||isBaseballCollectible(item)?<PublicObjectArtwork item={item} artworkUrl={item.artworkUrl}>{url=>url?
+      {item.artworkUrl||sportsCardArtworkKey(item)?<PublicObjectArtwork item={item} artworkUrl={item.artworkUrl}>{url=>url?
        <img src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" crossOrigin={url.includes('/api/proof-material/packages/')?'anonymous':undefined}/>:fallbackArtwork
       }</PublicObjectArtwork>:fallbackArtwork}
      </span>

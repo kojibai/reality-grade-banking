@@ -2,13 +2,13 @@ import {useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'reac
 import {safeReceizArtworkUrl,type PublicMarketItem} from '../../receiz/public-market';
 import {retainedAssetPublicationArtwork} from '../../receiz/asset-publication-adoption';
 import {safeImportedSourceUrl} from '../../receiz/imported-source-url';
-import {baseballCardArtworkKey,isBaseballCollectible} from '../../receiz/held-baseball-artwork';
+import {sportsCardArtworkKey,isBaseballCollectible} from '../../receiz/held-baseball-artwork';
 import {useHeldBaseballArtwork} from '../collectibles/useHeldBaseballArtwork';
 const subscribeHydration=()=>()=>{},clientPaint=()=>false,serverPaint=()=>true;
 /** Bank's React lifetime binds the existing native material plane. Exact held
  * Source roles resolve before their remote URL; no collection/history opens. */
 export function usePublicObjectArtwork(artworkUrl:PublicMarketItem['artworkUrl'],item?:Pick<PublicMarketItem,'originalDigest'>&Partial<Pick<PublicMarketItem,'ownerUsername'|'category'|'summary'|'assetId'|'cardClaimHash'|'artworkUrl'|'originalUrl'>>):string|null|undefined{
- const baseball=isBaseballCollectible(item),baseballArtwork=useHeldBaseballArtwork(baseballCardArtworkKey(item),item?.originalDigest,item?.originalUrl);
+ const baseball=isBaseballCollectible(item),sealedArtwork=useHeldBaseballArtwork(sportsCardArtworkKey(item),item?.originalDigest,item?.originalUrl);
  const local=!baseball&&item?.originalDigest?retainedAssetPublicationArtwork(item.originalDigest,item.ownerUsername??undefined):null;
  const {remote,coordinate,reference}=useMemo(()=>{
   const remote=baseball?null:safeReceizArtworkUrl(artworkUrl),coordinate=remote?safeImportedSourceUrl(remote,'media'):null;
@@ -34,5 +34,5 @@ export function usePublicObjectArtwork(artworkUrl:PublicMarketItem['artworkUrl']
   }).catch(()=>{if(active&&!served)setHeld({key:coordinate,url:null});});
   return()=>{active=false;release?.();};
  },[local,coordinate,matched,served,localCustody]);
- if(baseball)return baseballArtwork;if(local)return local;if(!matched)return null;return coordinate?held?.key===coordinate?held.url:served??(!localCustody?remote:undefined):remote;
+ if(sealedArtwork||baseball)return sealedArtwork;if(local)return local;if(!matched)return null;return coordinate?held?.key===coordinate?held.url:served??(!localCustody?remote:undefined):remote;
 }

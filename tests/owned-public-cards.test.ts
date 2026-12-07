@@ -21,3 +21,11 @@ it('never attributes the representative copy’s value to another copy in the sa
  expect(cards).toHaveLength(2);expect(cards[1]).toMatchObject({priceUsd:null,changePct:null});expect(cards[1].sportsValuation).toBeUndefined();
  expect(projectAccountShowcase({...base,items:[item]},'missing')).toEqual([]);
 });
+
+it('carries the exact unpriced Original and isolates its identity from sibling copies',()=>{
+ const originalDigest='d'.repeat(64),originalUrl='https://receiz.com/api/profile/originals/download';
+ const catalog={...base,items:[{...item,assetId:second.collectibleId,cardClaimHash:second.claimHash,originalDigest,originalUrl}]};
+ const cards=projectAccountShowcase(catalog,'current');
+ expect(cards[0]).toMatchObject({cardClaimHash:first.claimHash,originalDigest:null,originalUrl:null});
+ expect(cards[1]).toMatchObject({cardClaimHash:second.claimHash,originalDigest,originalUrl,priceUsd:null});
+});

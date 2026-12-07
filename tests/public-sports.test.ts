@@ -69,17 +69,17 @@ it('normalizes sports identity casing and merges proof collisions without double
   expect(publicMarketCapitalization(merged)).toMatchObject({ usdCents: '5000', count: 2, valued: 2, complete: true });
 });
 
-it('carries an already selected baseball Original through a matching sports refresh', () => {
+it.each(['baseball','soccer','fight'])('carries an already selected %s Original through a matching sports refresh', sport => {
   const catalog = base();
   catalog.items[0].assetId = card.collectibleId;
   const originalDigest = 'b'.repeat(64);
   const originalUrl = `https://receiz.com/api/proof-material/packages/${originalDigest}/artifact`;
   Object.assign(catalog.items[0], { originalUrl, originalDigest });
-  const snapshot = { ok: true, schema: 'receiz.sports_economy.live_inventory.v1', cards: [card] };
+  const snapshot = { ok: true, schema: 'receiz.sports_economy.live_inventory.v1', cards: [{...card,sport}] };
   const selected = mergePublicSports(catalog, snapshot);
   expect(selected.items[0]).toMatchObject({ category:'sports', originalUrl, originalDigest });
   expect(mergePublicSports(base(), snapshot, selected).items[1]).toMatchObject({ originalUrl, originalDigest });
-  const differentClaim = { ...snapshot, cards: [{ ...card, claimHash:'c'.repeat(64) }] };
+  const differentClaim = { ...snapshot, cards: [{ ...card, sport, claimHash:'c'.repeat(64) }] };
   expect(mergePublicSports(base(), differentClaim, selected).items[1]).toMatchObject({ originalUrl:null, originalDigest:null });
 });
 

@@ -2,6 +2,7 @@ import {readPngTextChunks} from '../../native/receiz/app/utils/pngChunks';
 import type {PublicMarketItem} from './public-market';
 import {retainedAssetPublicationSource} from './asset-publication-adoption';
 import {safeImportedSourceUrl} from './imported-source-url';
+import {retainedProofInspection} from './proof-inspection';
 
 type ArtworkIdentity = Partial<Pick<PublicMarketItem,'category'|'summary'|'assetId'|'cardClaimHash'|'artworkUrl'>>;
 const collectible = /^rsc_[a-f0-9]{16}$/;
@@ -15,20 +16,20 @@ export function isBaseballCollectible(item: ArtworkIdentity | undefined) {
   );
 }
 
-export function baseballCardArtworkKey(item: ArtworkIdentity | undefined): string | null {
-  if (!item || !isBaseballCollectible(item)) return null;
+export function sportsCardArtworkKey(item: ArtworkIdentity | undefined): string | null {
+  if (item?.category !== 'sports') return null;
   const {assetId,cardClaimHash} = item;
   return assetId && cardClaimHash && collectible.test(assetId) && hash.test(cardClaimHash) ? `${assetId}:${cardClaimHash}` : null;
 }
 
-/** Supply only the verified payload of the exact PNG. The manifest binds the
+/** Read the already verified enclosing PNG. The manifest binds the
  * selected presentation to its own collectible and claim. */
-export function readSealedBaseballCardIdentity(payload: Uint8Array): string | null {
+export function readSealedSportsCardIdentity(payload: Uint8Array): string | null {
   try {
     const chunks = readPngTextChunks(payload,{keyword:manifestKey,maxCompressedBytes:2*1024*1024,maxTextBytes:2*1024*1024});
     if (chunks.length !== 1) return null;
     const value = JSON.parse(chunks[0].text);
-    if (value?.schema !== 'receiz.sports_arena.card_seal.v1' || value.sport !== 'baseball' || value.claim?.sport !== 'baseball') return null;
+    if (value?.schema !== 'receiz.sports_arena.card_seal.v1' || !['baseball','soccer','fight'].includes(value.sport) || value.claim?.sport !== value.sport) return null;
     const {collectibleId,claimHash} = value.card ?? {};
     if (typeof collectibleId !== 'string' || !collectible.test(collectibleId) || typeof claimHash !== 'string' || !hash.test(claimHash)
       || value.claim.collectibleId !== collectibleId || value.claim.claimHash !== claimHash
@@ -58,28 +59,42 @@ function showHeldArtwork(key: string, original: Blob) {
   for (const listener of listeners.get(key) ?? []) listener();
 }
 
-/** Both coordinates are addresses into existing custody. Opening artwork
- * never starts an Original download or tries the athlete media URL. */
-async function readRetainedCardPng(digest: string, originalUrl: string | null): Promise<Blob | null> {
-  const coordinate = typeof indexedDB === 'undefined' ? null : safeImportedSourceUrl(originalUrl,'artifact');
-  if (coordinate) {
-    const reference = JSON.parse(new URL(coordinate).searchParams.get('reference')!);
-    if (reference.artifactSha256 !== digest) return null;
-    const {loadAssetPublicationRuntime} = await import('./asset-publication-runtime');
-    const native = await loadAssetPublicationRuntime();
-    const held = await native.readHeldImportedProfileOriginalMaterial(reference,coordinate);
-    if (held) {
-      const source = held.source;
-      return source?.descriptor.artifactSha256 === digest && source.projection.payloadMimeType === 'image/png' ? source.payload : null;
+/** Use only existing local custody and bind the decoded PNG to the selected card. */
+async function readRetainedCardPng(key: string, digest: string, originalUrl: string | null): Promise<Blob | null> {
+  const inspected = retainedProofInspection(digest);
+  if (inspected?.publiclyAvailable && inspected.report.payloadMimeType === 'image/png'
+    && readSealedSportsCardIdentity(inspected.bytes) === key) {
+    return new Blob([new Uint8Array(inspected.bytes)],{type:'image/png'});
+  }
+
+  const file = retainedAssetPublicationSource(digest);
+  if (file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (readSealedSportsCardIdentity(bytes) === key) {
+      const {loadOfflineProofVerifier} = await import('./ledger-offline-proof');
+      const verifier = await loadOfflineProofVerifier();
+      const opened = await verifier.readArtifact(bytes,file.name);
+      if (opened.report.artifactSha256 === digest && opened.payload.mimeType === 'image/png') {
+        return file.type === 'image/png' ? file : file.slice(0,file.size,'image/png');
+      }
     }
   }
-  const file = retainedAssetPublicationSource(digest);
-  if (!file) return null;
-  const {loadOfflineProofVerifier} = await import('./ledger-offline-proof');
-  const verifier = await loadOfflineProofVerifier();
-  const opened = await verifier.readArtifact(new Uint8Array(await file.arrayBuffer()),file.name);
-  if (opened.report.artifactSha256 !== digest || opened.payload.mimeType !== 'image/png') return null;
-  return new Blob([new Uint8Array(opened.payload.bytes)],{type:'image/png'});
+
+  const coordinate = typeof indexedDB === 'undefined' ? null : safeImportedSourceUrl(originalUrl,'artifact');
+  if (!coordinate) return null;
+  const reference = JSON.parse(new URL(coordinate).searchParams.get('reference')!);
+  if (reference.artifactSha256 !== digest) return null;
+  const {loadAssetPublicationRuntime} = await import('./asset-publication-runtime');
+  const native = await loadAssetPublicationRuntime();
+  const held = await native.readHeldImportedProfileOriginalMaterial(reference,coordinate);
+  const source = held?.source;
+  if (source?.descriptor.artifactSha256 !== digest || source.projection.payloadMimeType !== 'image/png') return null;
+  // A verified placement can carry the Original under its enclosing proof.
+  let original = source;
+  while (original.referencedSources?.[0]) original = original.referencedSources[0];
+  const artifact = original.exactArtifact;
+  if (readSealedSportsCardIdentity(new Uint8Array(await artifact.arrayBuffer())) !== key) return null;
+  return artifact.type === 'image/png' ? artifact : artifact.slice(0,artifact.size,'image/png');
 }
 
 export function reopenHeldBaseballArtwork(key: string, digest: string, originalUrl: string | null) {
@@ -89,10 +104,8 @@ export function reopenHeldBaseballArtwork(key: string, digest: string, originalU
   const selection = JSON.stringify([key,digest,originalUrl]);
   const reading = pending.get(selection);
   if (reading) return reading;
-  const opening = readRetainedCardPng(digest,originalUrl).then(async png=>{
-    if (!png || held.has(key)) return;
-    const payload = new Uint8Array(await png.arrayBuffer());
-    if (readSealedBaseballCardIdentity(payload)===key && !held.has(key)) showHeldArtwork(key,png);
+  const opening = readRetainedCardPng(key,digest,originalUrl).then(png=>{
+    if (png && !held.has(key)) showHeldArtwork(key,png);
   }).catch(()=>{}).finally(()=>{pending.delete(selection);});
   pending.set(selection,opening);
   return opening;

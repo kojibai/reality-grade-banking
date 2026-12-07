@@ -1,7 +1,7 @@
 import type {ReceizIdentityAccountProjection,ReceizIdentityPublicBinding} from '@receiz/sdk';
 import {safeReceizArtworkUrl,type PublicMarketItem} from './public-market';
 import type {MarketSealedCopy,MarketValueObservation} from './market-projection/sealed-copies';
-import {baseballCardArtworkKey} from './held-baseball-artwork';
+import {sportsCardArtworkKey} from './held-baseball-artwork';
 
 type RecordValue=Record<string,unknown>;
 export interface HeldCollectible {
@@ -65,7 +65,7 @@ export function projectHeldCollectibles(projection:ReceizIdentityAccountProjecti
   const artwork=new Map<string,NonNullable<HeldCollectible['artworkSource']>>();
   for(const item of items){
    if(item.category!=='sports')continue;
-   const artworkKey=baseballCardArtworkKey(item);
+   const artworkKey=sportsCardArtworkKey(item);
    if(artworkKey&&item.originalDigest)artwork.set(artworkKey,{digest:item.originalDigest,url:item.originalUrl});
    for(const copy of item.sportsValuation?.sealedCopies??[]){
     if(!nonnegative(copy.currentValueUsd)||!hash(copy.claimHash))continue;
