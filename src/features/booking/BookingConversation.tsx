@@ -9,7 +9,7 @@ import type {BookingAvailability} from '../../receiz/organizer-types';
 import type {createPublicBooking} from '../../receiz/public-booking';
 type Service=ReturnType<typeof createPublicBooking>;
 export default function BookingConversation({service,source,children,onPayment,paymentHandledId,onResume,identityRevision=0}:{service:Service;source:BookingAvailability;children:ReactNode;onPayment?(request:PublicTwinBookingPaymentRequest):void;paymentHandledId?:string|null;onResume?():void;identityRevision?:number}){
- const [controller]=useState(()=>createPublicBookingConversation({username:service.username,options:service.linkOptions()}));
+ const [controller]=useState(()=>createPublicBookingConversation({username:service.username,options:service.linkOptions(),ownerUserId:source.owner.userId}));
  const state=useSyncExternalStore(controller.subscribe,controller.known,controller.known);
  const [manual,setManual]=useState(false),transcript=useRef<HTMLDivElement>(null),composer=useRef<HTMLTextAreaElement>(null),manualPanel=useRef<HTMLElement>(null),back=useRef<HTMLButtonElement>(null),choose=useRef<HTMLButtonElement>(null),following=useRef(true),mounted=useRef(false),wasManual=useRef(false);
  useEffect(()=>{mounted.current=true;controller.warmIdentity();return()=>{mounted.current=false;queueMicrotask(()=>{if(!mounted.current)controller.dispose();});};},[controller]);

@@ -120,3 +120,63 @@ it('includes the device timezone on the first send without a lookup and refreshe
   controller.dispose();
  }finally{device.mockRestore();}
 });
+
+it('renders device words in the same booking reply before native headers and continues with the accepted tool result', async () => {
+ const opening = 'A clear agenda can help.';
+ let admitted!: () => void;
+ const ready = new Promise<void>(resolve => { admitted = resolve; });
+ let finish!: (response: Response) => void;
+ const source = new Promise<Response>(resolve => { finish = resolve; });
+ let turn: {clientAssistantMessageId:string; tentativeOpening?:string} | undefined;
+ const controller = createPublicBookingConversation({
+  username:'alice',
+  options:new URLSearchParams(),
+  opening:{warmTwinOpening(){},prepareTwinOpening(){return Promise.resolve(opening);},takeTwinOpening(){return Promise.resolve(opening);}},
+  request:async (_url,init) => {
+   turn = JSON.parse(String(init?.body));
+   admitted();
+   return source;
+  },
+ });
+ controller.setDraft('How should I plan this appointment?');
+ const sent = controller.send();
+ await Promise.race([ready, sent]);
+ expect(turn?.tentativeOpening).toBe(opening);
+ expect(controller.known().messages.at(-1)).toMatchObject({id:turn?.clientAssistantMessageId,body:opening,status:'streaming'});
+ expect(controller.known().bookingConfirmation).toBeNull();
+ const full = opening + ' Bring a decision and your first two questions.';
+ const frame = (value: unknown) => 'data: '+JSON.stringify(value)+'\n\n';
+ finish(new Response(
+  frame({type:'reply_delta',messageId:turn?.clientAssistantMessageId,delta:'A clear agenda'}) +
+  frame({type:'reply_delta',messageId:turn?.clientAssistantMessageId,delta:full.slice(14)}) +
+  frame({type:'reply_done',world:{username:'alice'},assistantMessage:{id:turn?.clientAssistantMessageId},reply:{message:full,memory:[],bookingConfirmation:null}}),
+  {headers:{'Content-Type':'text/event-stream'}},
+ ));
+ await sent;
+ expect(controller.known().messages).toHaveLength(2);
+ expect(controller.known().messages.at(-1)).toMatchObject({id:turn?.clientAssistantMessageId,body:full,status:'accepted'});
+ controller.dispose();
+});
+
+it('prepares the warm opening from the accepted conversation without sending that local context back to Receiz', async () => {
+ const prompts: unknown[]=[];
+ const requests: Record<string,unknown>[]=[];
+ const controller=createPublicBookingConversation({
+  username:'alice',options:new URLSearchParams(),
+  opening:{warmTwinOpening(){},prepareTwinOpening(){return undefined;},takeTwinOpening(_message,context){prompts.push(context);return undefined;}},
+  request:async(_url,init)=>{
+   const request=JSON.parse(String(init?.body));requests.push(request);
+   return Response.json({ok:true,world:{username:'alice'},assistantMessage:{id:request.clientAssistantMessageId},reply:{message:'We can discuss the garden.',memory:[],bookingConfirmation:null}});
+  },
+ });
+ controller.setDraft('I want to discuss irrigation.');
+ await controller.send();
+ controller.setDraft('What should we cover first?');
+ await controller.send();
+ expect(prompts[1]).toMatchObject({conversation:[
+  {role:'user',body:'I want to discuss irrigation.'},
+  {role:'assistant',body:'We can discuss the garden.'},
+ ]});
+ expect(JSON.stringify(requests[1])).not.toContain('discuss irrigation');
+ controller.dispose();
+});

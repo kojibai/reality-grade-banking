@@ -86,8 +86,12 @@ export async function handlePublicBookingConversation(request:Request,{fetch:tra
    if(conversation){
     if(!text(body.message,6500)||!coordinate(body.clientOperationId)||!coordinate(body.clientUserMessageId)||!coordinate(body.clientAssistantMessageId)||!text(body.quoteExpiresAt,64)||!Number.isFinite(Date.parse(body.quoteExpiresAt))||body.replyToOperationId!==null&&body.replyToOperationId!==undefined&&!coordinate(body.replyToOperationId))return fail(400,'MESSAGE_REQUIRED');
     messageId=body.clientAssistantMessageId;
+    // This is optional wording for the full Twin. It cannot change the admitted
+    // operation, the original human input or the verified identity bytes.
+    const opening=body.tentativeOpening;
+    const tentativeOpening=text(opening,180)&&opening.trim().length>=12&&!/[\p{Cc}\p{Cf}<>]/u.test(opening)?opening.trim():undefined;
     const threadKey='booking:'+createHash('sha256').update(JSON.stringify([username,who,Object.fromEntries(options)])).digest('hex').slice(0,40);
-    payload={action:'message',message:body.message,clientOperationId:body.clientOperationId,quoteExpiresAt:body.quoteExpiresAt,clientUserMessageId:body.clientUserMessageId,clientAssistantMessageId:messageId,replyToOperationId:body.replyToOperationId??null,visitorKey:who,threadKey,deliveryMode:'text',allowBrowserVoiceFallback:false,clientContext:{applicationName:'Bankeiz',applicationOrigin:'https://bankeiz.com',pagePath:'/book/'+username+'/',pageTitle:'Book a conversation with @'+username,pagePurpose:'Arrange an appointment with this owner using actual availability and an exact accepted review followed by explicit confirmation.',bookingLinkOptions:Object.fromEntries(options),locale:text(body.locale,32)?body.locale:null,timezone:text(body.timezone,120)?body.timezone:null}};
+    payload={action:'message',message:body.message,...(tentativeOpening?{tentativeOpening}:{}),clientOperationId:body.clientOperationId,quoteExpiresAt:body.quoteExpiresAt,clientUserMessageId:body.clientUserMessageId,clientAssistantMessageId:messageId,replyToOperationId:body.replyToOperationId??null,visitorKey:who,threadKey,deliveryMode:'text',allowBrowserVoiceFallback:false,clientContext:{applicationName:'Bankeiz',applicationOrigin:'https://bankeiz.com',pagePath:'/book/'+username+'/',pageTitle:'Book a conversation with @'+username,pagePurpose:'Arrange an appointment with this owner using actual availability and an exact accepted review followed by explicit confirmation.',bookingLinkOptions:Object.fromEntries(options),locale:text(body.locale,32)?body.locale:null,timezone:text(body.timezone,120)?body.timezone:null}};
     if(BOOKING_IDENTITY_HEADERS.some(name=>request.headers.has(name))){
      const proofHeaders:Record<string,string>={};for(const name of BOOKING_IDENTITY_HEADERS){const value=request.headers.get(name);if(!value||value.length>8192)return fail(400,'BOOKING_IDENTITY_INVALID');proofHeaders[name]=value;}
      // Native verifies the original byte-exact Bank request through its existing
@@ -102,7 +106,14 @@ export async function handlePublicBookingConversation(request:Request,{fetch:tra
   }
   const target=conversation?ORIGIN+'/api/world/profile/'+username+'/stream':ORIGIN+'/api/calendar/embed/'+username+(options.size?'?'+options:'');
   const response=await transport(target,{method:request.method,headers:nativeHeaders,credentials:'omit',...(payload?{body:JSON.stringify(payload)}:{}),signal:AbortSignal.any([request.signal,AbortSignal.timeout(conversation?110000:30000)])});
-  if(conversation&&response.ok&&response.headers.get('content-type')?.includes('text/event-stream')&&response.body){headers.set('Content-Type','text/event-stream; charset=utf-8');headers.set('Cache-Control','no-store, no-transform');headers.set('X-Accel-Buffering','no');return new Response(nativeStream(response,username,messageId),{status:response.status,headers});}
+  if(conversation&&response.ok&&response.headers.get('content-type')?.includes('text/event-stream')&&response.body){
+   headers.set('Content-Type','text/event-stream; charset=utf-8');
+   headers.set('Cache-Control','no-store, no-transform');
+   headers.set('X-Accel-Buffering','no');
+   const timing=response.headers.get('server-timing');
+   if(timing)headers.set('Server-Timing',timing);
+   return new Response(nativeStream(response,username,messageId),{status:response.status,headers});
+  }
   const data=record(await response.json());
   const retryAfter=response.headers.get('retry-after');if(retryAfter)headers.set('Retry-After',retryAfter);
   if(!response.ok)return result(response.status,data);
