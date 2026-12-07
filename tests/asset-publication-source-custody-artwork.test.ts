@@ -102,3 +102,61 @@ it('renders the oldest exact Source artwork after 33 creations with no remote pr
  }
  expect(forbidden).not.toHaveBeenCalled();
 },180000);
+
+it('opens the baseball PNG from the existing held Original after cold reopen',async()=>{
+ const {insertPngTextChunks}=await import('../native/receiz/app/utils/pngChunks');
+ const f=await conformanceOfflineFixture({composer:true,account:true}),r=f.runtime;
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ const forbidden=vi.fn(async()=>{throw Error('HELD_BASEBALL_USED_NETWORK');});
+ const actor=await r.createReceizArtifactAdmissionEngine()(await r.verifyReceizArtifact(new File([new Uint8Array(f.identity.bytes)],'identity.png')),{profile:'identity',identityPassphrase:f.identity.phrase});
+ const sealer=r.offline.createReceizOfflineSealer({ownerIdentityAdmission:actor,store:f.store,resources:f.resources,fetch:forbidden});
+ const image=new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQmcAAAAASUVORK5CYII=','base64'));
+ const claim={collectibleId:'rsc_0123456789abcdef',claimHash:'a'.repeat(64),sport:'baseball'};
+ const manifest={schema:'receiz.sports_arena.card_seal.v1',sport:'baseball',card:claim,claim,integrity:{renderedPngSha256Hex:await r.sha256ReceizBytes(image)}};
+ const payload=insertPngTextChunks(image,[{keyword:'receiz.sports_arena.card_seal_manifest',text:JSON.stringify(manifest)}]);
+ const artifact=await sealer.seal({bytes:payload,filename:'baseball.png',mimeType:'image/png'});
+ const source=await r.openImportedProofSource(new File([artifact.artifactBytes],artifact.filename,{type:'image/png'}));
+ const ref=await r.createImportedProofSourceCustody().hold(source);
+ const retainedStorage=indexedDB;
+ ports.native=await f.reloadRuntime();ports.calls=0;
+ vi.stubGlobal('fetch',forbidden);
+ const {peekHeldBaseballArtwork,reopenHeldBaseballArtwork}=await import('../src/receiz/held-baseball-artwork');
+ const key=claim.collectibleId+':'+claim.claimHash;
+ const url='https://receiz.com/api/profile/showcase/imported-source?'+new URLSearchParams({reference:JSON.stringify(ref)});
+ // Fresh online device: the public-looking address cannot start any artwork delivery.
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ vi.stubGlobal('navigator',{onLine:true});
+ await reopenHeldBaseballArtwork(key,source.descriptor.artifactSha256,url);
+ expect(ports.calls).toBe(1);
+ expect(peekHeldBaseballArtwork(key)).toBeNull();
+ expect(forbidden).not.toHaveBeenCalled();
+ vi.stubGlobal('indexedDB',retainedStorage);
+ ports.native=await f.reloadRuntime();ports.calls=0;
+ const {PublicCollectibleArtwork}=await import('../src/features/collectibles/PublicCollectibleArtwork');
+ const catalog=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'baseball',receizId:'baseball',title:'Sealed baseball card'}]}});
+ const item={...catalog.items[0],category:'sports' as const,summary:'baseball · Gold',assetId:claim.collectibleId,cardClaimHash:claim.claimHash,
+  originalUrl:url,originalDigest:source.descriptor.artifactSha256,artworkUrl:'https://receiz.com/api/game/sports/baseball/player-image/694819'};
+ const card=React.createElement(PublicCollectibleArtwork,{item,eager:true});
+ expect(renderToStaticMarkup(card)).not.toContain('/player-image/');
+ const browser=new Window({settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true}});
+ Object.assign(browser,{snarkjs});
+ vi.stubGlobal('window',browser);vi.stubGlobal('document',browser.document);vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ try{
+  await act(async()=>{root.render(card);});
+  await act(async()=>{
+   const reading=reopenHeldBaseballArtwork(key,source.descriptor.artifactSha256,url);
+   expect(reopenHeldBaseballArtwork(key,source.descriptor.artifactSha256,url)).toBe(reading);
+   await reading;
+  });
+  const shown=peekHeldBaseballArtwork(key);
+  expect(shown?.type).toBe('image/png');
+  expect(host.querySelector('img')?.getAttribute('src')).toMatch(/^blob:/);
+  expect(new Uint8Array(await shown!.arrayBuffer())).toEqual(new Uint8Array(await source.payload.arrayBuffer()));
+  expect(ports.calls).toBe(1);
+  const otherKey='rsc_fedcba9876543210:'+claim.claimHash;
+  await reopenHeldBaseballArtwork(otherKey,source.descriptor.artifactSha256,url);
+  expect(peekHeldBaseballArtwork(otherKey)).toBeNull();
+  expect(forbidden).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());host.remove();}
+},120000);

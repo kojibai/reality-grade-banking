@@ -5,6 +5,8 @@ import {ValueChart} from '../../components/ValueChart';
 import {formatMoney,formatUnits} from '../../core/money';
 import {collectionBranch,type HeldCollection,type HeldCollectible} from '../../receiz/collectibles';
 import {CollectibleCardView} from './CollectibleCardView';
+import {useHeldBaseballArtwork} from './useHeldBaseballArtwork';
+import {baseballCardArtworkKey} from '../../receiz/held-baseball-artwork';
 import {CollectiblesIcon} from './CollectiblesIcon';
 import './collection.css';
 
@@ -17,8 +19,14 @@ function Disclosure({title,children}:{title:string;children:()=>ReactNode}){
  const [open,setOpen]=useState(false);
  return <details className="collection-disclosure" onToggle={event=>setOpen(event.currentTarget.open)}><summary>{title}<ChevronRight size={16}/></summary>{open&&<div className="collection-disclosure-body">{children()}</div>}</details>;
 }
+function heldCollectionArtworkKey(card:HeldCollectible){
+ return card.family==='sports'&&card.claim.sport==='baseball'
+  ? baseballCardArtworkKey({category:'sports',summary:'baseball',assetId:card.collectibleId,cardClaimHash:card.claimHash})
+  : null;
+}
 function Artwork({card,large=false}:{card:HeldCollectible;large?:boolean}){
- return <div className={`collection-art${large?' selected':''}`}>{card.artworkUrl?<img src={card.artworkUrl} alt={large?card.title:''} loading="lazy" decoding="async" draggable={false}/>:<CollectiblesIcon size={large?58:32}/>}</div>;
+ const key=heldCollectionArtworkKey(card),held=useHeldBaseballArtwork(key,card.artworkSource?.digest,card.artworkSource?.url),image=key?held:card.artworkUrl;
+ return <div className={`collection-art${large?' selected':''}`}>{image?<img src={image} alt={large?card.title:''} loading="lazy" decoding="async" draggable={false}/>:<CollectiblesIcon size={large?58:32}/>}</div>;
 }
 const record=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const recordLabels:Record<string,string>={kind:'Event',eventKind:'Event',appendKind:'Event',label:'Event',detail:'Details',fromUsername:'From',toUsername:'To',ownerUsername:'Owner',fromUserId:'Sender account',toUserId:'Recipient account',ownerUserId:'Owner account',at:'Recorded',createdAtMs:'Recorded',occurredAt:'Recorded',createdAt:'Recorded',recordedAt:'Recorded',kaiPulse:'Kai pulse',kai_upulse:'Kai micro-pulse',kaiUPulse:'Kai micro-pulse',claimPulse:'Original Kai',fundingSource:'Funding source',funding_source:'Funding source',source:'Source',sourceId:'Source record',sourceHash:'Source digest',contentHash:'Content digest',amountUsdCents:'Amount',amount_usd_cents:'Amount',priceUsdCents:'Purchase price',settlementPhiMicro:'Settlement',amountPhiMicro:'Amount',proofObjectId:'Proof object',proofHash:'Proof digest',hash:'Proof digest',appendHash:'Append digest',append_hash:'Append digest',previousProofHash:'Parent proof',previousAppendHash:'Parent append',originalEarnerFingerprint:'Original earner',currentOwnerFingerprint:'Owner fingerprint',fromOwnerFingerprint:'Previous owner',toOwnerFingerprint:'New owner',achievementTransferable:'Achievement transferable',collectibleTransferable:'Collectible transferable',transferState:'Ownership',packPurchaseId:'Pack purchase',saleId:'Sale',transferId:'Transfer',walletLedgerEntryId:'Funding record',walletLedgerProofHash:'Funding proof',previousCausalProofHash:'Parent proof',ownershipAppendHash:'Ownership append',cardClaimHash:'Card claim',ownershipRule:'Ownership rule',appendLaw:'Append rule',matchId:'Match',result:'Result',turns:'Turns',energy:'Energy',ratingDelta:'Rating change',battleRule:'Battle rule',growthRule:'Growth rule',feedRule:'Feed rule',combineRule:'Combine rule',evolutionRule:'Evolution rule',decisionLine:'Result details'};

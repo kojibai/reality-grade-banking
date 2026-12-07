@@ -28,6 +28,7 @@ import {profilePagePath,profileUsername,retainedPublicProfile,subscribePublicPro
 import {AccountProfileLink} from '../../components/AccountProfileLink';
 import {PublicOwnerAvatar} from '../../public-explorer/PublicOwnerAvatar';
 import {PublicCollectibleArtwork} from '../collectibles/PublicCollectibleArtwork';
+import {isBaseballCollectible} from '../../receiz/held-baseball-artwork';
 import {OriginalEngagementContext,useOriginalEngagement} from '../../receiz/usePublicEngagement';
 import {admittedAssetPublicationItem,assetShareLaunchPending,subscribeAssetShareLaunch} from '../../receiz/asset-publication-adoption';
 import {InlineOpening} from '../../components/InlineOpening';
@@ -74,13 +75,14 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
   const periods=usePublicAssetPeriods(item,!currency),[metric,setMetric]=useState<'value'|'cap'>('value');
   const current=periods?.ALL.at(-1),price=current?Number(current.usdCents)/100:item.priceUsd;
   const inventory=compatibleShareInventory(item,item.shareInventory),quantity=inventory?marketCapitalizationQuantity(inventory):null,cap=quantity!==null&&price!==null&&Number.isSafeInteger(Math.round(price*100))?shareCapitalizationUsdCents(String(Math.round(price*100)),quantity):null,showCap=metric==='cap'&&!!inventory,headline=showCap?(cap===null?'—':formatMoney(cap)):formatPublicPrice(price);
-  const [publicImageOpen,setPublicImageOpen]=useState(false),publicImage=publicAssetImagePreviewUrl(item);
+  const baseball=isBaseballCollectible(item);
+  const [publicImageOpen,setPublicImageOpen]=useState(false),publicImage=baseball?null:publicAssetImagePreviewUrl(item);
   const offer=local?.originalOffer??item.originalOffer,checkout=offer?publicOriginalCheckoutUrl(item.sourceUrl,item.assetId):null;
   const purchase=offer&&checkout?<OriginalPurchase item={item} checkout={checkout} price={offer.amountCents} locked={offer.locked}/>:null;
   const heldAudioSource=item.mediaKind==='audio'&&item.playback&&heldAudio?.composerOriginal&&heldAudio.digest===item.originalDigest
     ? {kind:'held' as const,digest:heldAudio.digest,bytes:heldAudio.bytes,filename:heldAudio.filename} : null;
-  const media=offer?.locked&&purchase?purchase:item.originalUrl&&item.originalDigest?<ProofMedia imageProof={item} carriedText={item.carriedText} publicBook={item.book} allowMediaDownload={item.mediaKind!=='epub'} publicDocument={item.documentUrl?{url:item.documentUrl,assetId:item.assetId}:null} publicAudio={item.mediaKind==='audio'&&item.playback?{...item.playback,assetId:item.assetId}:null} publicVideo={item.mediaKind==='video'&&item.playback?{...item.playback,assetId:item.assetId}:null} artworkUrl={item.artworkUrl} publicImageUrl={publicImage} holdImageCover={standalone&&item.mediaKind==='image'} autoOpen={!!heldAudioSource||standalone&&!firstFrame} key={[item.originalDigest,item.originalUrl,readingUrl??verifyUrl].join(':')} title={item.title} source={heldAudioSource??{kind:"public",url:item.originalUrl,digest:item.originalDigest,...(verifyUrl?{postUrl:readingUrl??verifyUrl,hasLongForm:item.hasLongForm}:{})}}/>:publicImage?<section className="proof-media"><div className="proof-media-topline"><span>Image</span><span>Public image</span></div><div className="proof-object-stage has-depth"><div className="proof-object-face"><ProofImageCanvas url={publicImage} label={item.title} expanded={false} prioritize={standalone} onExpand={()=>setPublicImageOpen(true)}/></div></div></section>:null;
-  const collectibleArtwork=item.category==='sports'?safeReceizArtworkUrl(item.artworkUrl):null;
+  const media=baseball?null:offer?.locked&&purchase?purchase:item.originalUrl&&item.originalDigest?<ProofMedia imageProof={item} carriedText={item.carriedText} publicBook={item.book} allowMediaDownload={item.mediaKind!=='epub'} publicDocument={item.documentUrl?{url:item.documentUrl,assetId:item.assetId}:null} publicAudio={item.mediaKind==='audio'&&item.playback?{...item.playback,assetId:item.assetId}:null} publicVideo={item.mediaKind==='video'&&item.playback?{...item.playback,assetId:item.assetId}:null} artworkUrl={item.artworkUrl} publicImageUrl={publicImage} holdImageCover={standalone&&item.mediaKind==='image'} autoOpen={!!heldAudioSource||standalone&&!firstFrame} key={[item.originalDigest,item.originalUrl,readingUrl??verifyUrl].join(':')} title={item.title} source={heldAudioSource??{kind:"public",url:item.originalUrl,digest:item.originalDigest,...(verifyUrl?{postUrl:readingUrl??verifyUrl,hasLongForm:item.hasLongForm}:{})}}/>:publicImage?<section className="proof-media"><div className="proof-media-topline"><span>Image</span><span>Public image</span></div><div className="proof-object-stage has-depth"><div className="proof-object-face"><ProofImageCanvas url={publicImage} label={item.title} expanded={false} prioritize={standalone} onExpand={()=>setPublicImageOpen(true)}/></div></div></section>:null;
+  const collectibleArtwork=item.category==='sports'&&(baseball||safeReceizArtworkUrl(item.artworkUrl));
   const creator=item.originalCreator,carriedCreatorUsername=profileUsernameLabel(creator?.username);
   // A thin legacy record may carry only an incomplete generated locator.
   // Keep its source facts, but never render an empty or unresolved creator row.
@@ -105,6 +107,7 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
     {standalone&&owner&&profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)&&<a className="asset-profile-byline" href={profilePagePath(profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername))}><PublicOwnerAvatar item={admission?item:carried??item} src={ownerAvatar} name={item.ownerDisplayName??owner} eager/><span>Owner<span>@{profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)}</span></span><ExternalLink size={13}/></a>}
     {!standalone&&<AssetPageLinks item={item}/>}
     {standalone&&<div className="public-asset-media">{object}</div>}
+
     {currency ? (currencyHolding ? <>{currencyHolding}{settingsAction}{currencyMarket}</> : currencyMarket) : <>
     <div className="asset-price public-asset-price"><strong className="asset-price-amount" style={{fontSize:`min(35px, calc((100cqw - 92px) / ${Math.max(1,headline.length*.55)}))`}}>{headline}</strong><span>{showCap?'Market cap':'Market Value'}</span></div>
     {!periods&&item.changePct !== null && <div className={`price-change ${item.changePct >= 0 ? 'positive' : 'negative'}`}>{item.changePct > 0 ? '+' : ''}{item.changePct}%</div>}
