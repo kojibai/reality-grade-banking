@@ -3,7 +3,8 @@ import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {publicRouteAliases} from '../src/content/public-routes.mjs';
 import assert from 'node:assert/strict';
 import { readFile,readdir } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { createHash,webcrypto } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
 const manifest = JSON.parse(await readFile('dist/offline-build.json', 'utf8'));
 assert.equal(manifest.schema, 'bankeiz.offline-build.v1');
 assert.match(manifest.version, /^[a-f0-9]{24}$/);
@@ -23,7 +24,46 @@ for(const entry of manifest.runtimeAssets){
 const shell = JSON.parse(sw.match(/const SHELL = (\[[\s\S]*?\]);/)[1]);
 assert.deepEqual(shell, manifest.resources.map(entry => entry.url));
 assert.equal(new Set(shell).size, shell.length);
-assert.ok(!/skipWaiting\s*\(|clients\.claim\s*\(|indexedDB|localStorage/.test(sw), 'Updates must preserve existing client lifetime and private storage.');
+assert.ok(!/clients\.claim\s*\(|indexedDB|localStorage/.test(sw), 'The worker must preserve uncontrolled windows and private storage.');
+assert.equal([...sw.matchAll(/skipWaiting\s*\(/g)].length,1,'Only the explicit update handler may request early activation.');
+
+const checkOrigin = 'https://bankeiz.com';
+const workerHandlers = new Map();
+const cache = {match: async () => undefined, put: async () => {}};
+const publicPaths = new Set(shell);
+let earlyActivations = 0;
+runInNewContext(sw, {
+  URL, Request, Response, crypto: webcrypto,
+  caches: {open: async () => cache, keys: async () => [], delete: async () => {}},
+  fetch: async request => {
+    const url = new URL(request.url);
+    assert.equal(url.origin,checkOrigin);
+    assert.ok(publicPaths.has(url.pathname+url.search),'Install may fetch only its exact public closure.');
+    const file = 'dist'+url.pathname+(url.pathname.endsWith('/')?'index.html':'');
+    return new Response(await readFile(file));
+  },
+  self: {
+    location: {origin:checkOrigin},
+    addEventListener: (name, action) => workerHandlers.set(name,action),
+    skipWaiting: async () => { earlyActivations++; },
+  },
+});
+async function workerEvent(name, fields = {}) {
+  const work = [];
+  workerHandlers.get(name)({...fields, waitUntil: result => work.push(result)});
+  await Promise.all(work);
+}
+await workerEvent('install');
+await workerEvent('activate');
+for (const [url, data] of [
+  [checkOrigin+'/', {type:'UNRELATED', version:1}],
+  [checkOrigin+'/', {type:'BANK_APPLY_UPDATE', version:2}],
+  [checkOrigin+'/discover/', {type:'BANK_APPLY_UPDATE', version:1}],
+  ['https://unrelated.invalid/', {type:'BANK_APPLY_UPDATE', version:1}],
+]) await workerEvent('message',{source:{url},data});
+assert.equal(earlyActivations,0,'Setup, ordinary activation and unrelated events must preserve the current client lifetime.');
+await workerEvent('message',{source:{url:checkOrigin+'/#account'},data:{type:'BANK_APPLY_UPDATE',version:1}});
+assert.equal(earlyActivations,1,'A settled Bank window may request the already installed successor.');
 assert.ok(!shell.some(url => url.startsWith('/api/') || /source\//.test(url) || /\.map$/.test(url)), 'Never precache private APIs, general source downloads or source-map URLs refused by the host.');
 for (const url of ['/index.html', '/native/offline-notes.v129.mjs', '/native/receiver-verifier.v129.mjs', '/notes/banknote-engraving.webp', '/notes/denomination-engraving.png', '/notes/fonts/Cinzel.ttf', '/zk/document-seal.wasm', '/zk/document-seal.zkey', '/zk/kai-sigil.wasm', '/zk/kai-sigil.zkey', '/learn/', '/learn/receiz-id/', '/legal/']) assert.ok(shell.includes(url), `Required offline resource missing: ${url}`);
 assert.ok(shell.some(url => url.includes('qr-decoder')), 'The lazy camera decoder must also be available offline.');
