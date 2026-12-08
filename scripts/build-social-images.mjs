@@ -9,6 +9,9 @@ import {shareCardSvg} from './social/share-card-art.mjs';
 import {crystalShareSvg,featuredShareCard,featuredShareScenes} from './social/featured-share.mjs';
 import {businessFits} from '../src/content/business-fits.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),check=process.argv.includes('--check'),root=new URL('../public/social/',import.meta.url);
+const crystalRoot=new URL('./social/crystal-share/',import.meta.url);
+const prepareCrystals=process.argv.includes('--prepare-crystal-art');
+if(check&&prepareCrystals)throw Error('Crystal art preparation cannot run in check mode.');
 await mkdir(root,{recursive:true});
 const fonts={fontFiles:['Inter-Regular.ttf','Inter-SemiBold.ttf'].map(file=>new URL('./social/fonts/'+file,import.meta.url).pathname),loadSystemFonts:false,defaultFontFamily:'Inter'};
 async function analyticsCard(){
@@ -54,7 +57,7 @@ const crystalShareScenes = {
   },
 };
 
-async function crystalShareCard(page, scene){
+async function renderCrystalShareCard(page, scene){
   const art = new URL('../public/'+scene.art, import.meta.url);
   const image = await sharp(await readFile(art))
     .resize({width:930,height:750,fit:'inside'})
@@ -62,6 +65,19 @@ async function crystalShareCard(page, scene){
   const svg = crystalShareSvg({...scene, lines:page.lines, caption:page.caption}, image);
   return sharp(new Resvg(svg,{font:fonts}).render().asPng())
     .png({palette:true,colours:256,dither:.65,compressionLevel:9}).toBuffer();
+}
+async function crystalShareCard(page,scene){
+ const file=new URL(page.id+'.png',crystalRoot);
+ // Design exports are the source bytes. Production publishes them as-is so
+ // WebP decoding and palette quantization cannot change hashes across CPUs.
+ if(prepareCrystals){
+  await mkdir(crystalRoot,{recursive:true});
+  await writeFile(file,await renderCrystalShareCard(page,scene));
+ }
+ const bytes=await readFile(file);
+ const {format,width,height}=await sharp(bytes).metadata();
+ if(format!=='png'||width!==1730||height!==909||bytes.length>=700_000)throw Error('CRYSTAL_SHARE_SOURCE_INVALID:'+page.id);
+ return bytes;
 }
 const images={};
 const sharingPages=[...publicPages,analyticsMetadata];
