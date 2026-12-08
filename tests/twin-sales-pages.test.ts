@@ -16,14 +16,21 @@ it.each(['/your-twin/','/action/'])('publishes %s with both sides, native conver
  const doc=new DOMParser().parseFromString(twinPageContent(page),'text/html');
  expect(doc.querySelector('h1')?.textContent?.length).toBeGreaterThan(15);
  expect(doc.querySelectorAll('[data-process-step]')).toHaveLength(4);
- expect(doc.querySelectorAll('svg[data-twin-art]').length).toBeGreaterThanOrEqual(path==='/action/'?1:2);
+ expect(doc.querySelector('.twin-process svg[data-twin-art]')).not.toBeNull();
+ const crystal=doc.querySelector('.twin-hero [data-af-scene="twin-brain"]');
+ const brain=crystal?.querySelector('img');
+ if(path==='/your-twin/'){
+  expect(brain?.getAttribute('src')).toBe('/learn/twin-intelligence/twin-brain.webp');
+  expect(brain?.getAttribute('srcset')).toBe('/learn/twin-intelligence/twin-brain-600.webp 600w, /learn/twin-intelligence/twin-brain.webp 1024w');
+  expect(crystal?.querySelector('[data-af-charge] .af-energy path')).not.toBeNull();
+ }else expect(crystal).toBeNull();
  expect(doc.querySelector('iframe,canvas,video')).toBeNull();
  // The actual product walkthrough includes populated, local example artwork.
- // The authored story itself still uses its original vector visuals.
  const portrait=doc.querySelector('[data-coop-twin] [data-twin-portrait]');
  expect(portrait?.getAttribute('src')).toContain('https://receiz.com/api/storage/object?bucket=receiz-world-media&path=world%2Feecb99a0-9c6a-4e89-813b-f76331ea9c41%2Favatar%2F');
  expect(doc.querySelectorAll('[data-twin-portrait]')).toHaveLength(1);
  for(const image of doc.querySelectorAll('main img:not([data-twin-portrait])')){
+  if(image===brain)continue;
   expect(image.closest('.product-screen')).not.toBeNull();
   expect(exampleAssets.map(asset=>asset.image)).toContain(image.getAttribute('src'));
  }

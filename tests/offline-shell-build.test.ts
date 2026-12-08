@@ -35,6 +35,10 @@ it('versions complete final pages and fixed-path native resources and includes l
       await writeFile(join(dir,src),await readFile('public'+src));
     }
     for(const path of ['economy','farmers','fuel','repairs','grocers','housing','workers','your-twin','action','banking','guide','protect','vaults','fit','coops','learn/protect-your-value','cooperatives','cooperatives/producers','business','business/for','business/for/agencies','learn/notes','standards','market-cap','explore/music','explore']){await mkdir(join(dir,path),{recursive:true});await writeFile(join(dir,path,'index.html'),path);}
+    const twinBrain='/learn/twin-intelligence/twin-brain.webp',twinBrainMobile=twinBrain.replace('.webp','-600.webp');
+    await mkdir(join(dir,'learn/twin-intelligence'),{recursive:true});
+    for(const url of [twinBrain,twinBrainMobile])await writeFile(join(dir,url),await readFile('public'+url));
+    await writeFile(join(dir,'your-twin/index.html'),`<img src="${twinBrain}" srcset="${twinBrainMobile} 600w, ${twinBrain} 1024w">`);
     await writeFile(join(dir,'learn/business-fit.js'),'public directory enhancement');
     await writeFile(join(dir,'learn/economy.js'),'public economy interaction');await writeFile(join(dir,'learn/economy-model.mjs'),'public illustrative arithmetic');
     await writeFile(join(dir,'learn/product-walkthrough.js'),'read-only product walkthrough');
@@ -72,6 +76,7 @@ it('versions complete final pages and fixed-path native resources and includes l
     expect(first.pages['/pay/checkout.html']).toBe('/pay/checkout.html');
     expect(first.pages).toMatchObject({ '/learn/': '/learn/', '/legal/': '/legal/', '/your-twin/':'/learn/','/your-twin':'/learn/','/in-action/':'/learn/','/in-action':'/learn/' });
     expect(first.resources.filter(resource=>['/your-twin/','/in-action/'].includes(resource.url))).toHaveLength(0);
+    for(const url of [twinBrain,twinBrainMobile])expect(first.resources.some(resource=>resource.url===url),url).toBe(true);
     expect(first.pages).toMatchObject({'/business/':'/learn/','/business':'/learn/','/learn/notes/':'/learn/','/standards/':'/learn/','/market-cap/':'/explore/index.html','/explore/music/':'/explore/index.html'});
     expect(first.pages).toMatchObject({'/guide/':'/learn/','/guide':'/learn/'});
     expect(first.resources.some(resource=>resource.url==='/guide/')).toBe(false);
