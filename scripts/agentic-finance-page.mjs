@@ -3,6 +3,7 @@ import { dailyMoneyWalkthrough } from './product-walkthrough.mjs';
 import { siteFooterHtml } from './site-footer.mjs';
 import { cooperativeConversation } from './twin-conversation.mjs';
 import { chargedArtworkFeedback } from './charged-artwork.mjs';
+import { intelligenceArtwork, intelligencePillars } from './intelligence-pages.mjs';
 
 const icon = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const arrow = icon('M7 17 17 7M7 7h10v10');
@@ -68,11 +69,16 @@ function financeConversation() {
 
 export function agenticFinanceContent(learnHeader) {
   return `${learnHeader()}<main id="main" class="agentic-finance cooperative-suite" data-agentic-surface data-public-script="agentic-finance"><article>
-  <section class="learn-shell af-hero"><div class="af-hero-copy"><h1>${agenticFinancePage.headline[0]}<br><span>${agenticFinancePage.headline[1]}</span></h1><p>${agenticFinancePage.intro}</p><div class="af-actions"><a class="learn-button button-cobalt" href="#demo">Try a money task ${arrow}</a><a class="text-action" href="#payment-flow">See how it works ${down}</a></div></div><div class="af-hero-media">${agenticArtwork()}</div></section>
+  <section class="learn-shell af-hero"><div class="af-hero-copy"><h1>${agenticFinancePage.headline[0]}<br><span>${agenticFinancePage.headline[1]}</span></h1><p>${agenticFinancePage.intro}</p><div class="af-actions"><a class="learn-button button-cobalt" href="#demo">Try a money task ${arrow}</a><a class="text-action" href="#payment-flow">See how it works ${down}</a><a class="text-action" href="#live-twin" data-intelligence-twin>Meet your Twin ${arrow}</a></div></div><div class="af-hero-media">${agenticArtwork()}</div></section>
   ${paymentFlow()}
   <section class="learn-shell af-section af-demo" id="demo">${dailyMoneyWalkthrough({id:'agentic-finance-demo',title:'Try a money decision.'})}</section>
-  <section class="af-live" id="live-twin"><div class="learn-shell af-section"><h2>Bring your own scenario.</h2><p class="af-lead">Ask the live AI to work out what’s outstanding, walk through a supplier payment, or see if a purchase fits after upcoming bills.</p>${financeConversation()}<a class="text-action af-account-link" href="/#account/messages/twin">Try it with your own account ${arrow}</a></div></section>
+  <section class="af-live" id="live-twin"><div class="learn-shell af-section"><div class="ti-illustrated"><div><h2>Bring your own scenario.</h2><p class="af-lead">Ask the live AI to work out what’s outstanding, walk through a supplier payment, or see if a purchase fits after upcoming bills.</p></div>${intelligenceArtwork({
+    scene:'finance-showcase',
+    src:'/learn/twin-intelligence/finance-feature.webp',
+    alt:'Blue currents orbit a faceted crystal with the Bankeiz temple engraved in its center.',
+  })}</div>${financeConversation()}<a class="text-action af-account-link" href="/#account/messages/twin">Try it with your own account ${arrow}</a></div></section>
   <section class="learn-shell af-section af-question-section" id="questions"><h2>Agentic finance, explained.</h2><div>${agenticFinanceQuestions.map(([question, answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`).join('')}</div></section>
   <section class="learn-shell af-section af-related"><div><h2>Pick up where you left off.</h2><p>Keep client conversations, agreements, and payments together so you can get on with the work.</p><a class="learn-button button-cobalt" href="/agent/">Explore the agent ${arrow}</a></div><nav aria-label="Related guides"><a href="/learn/payments/">How payments work ${arrow}</a><a href="/learn/receipts/">Read a payment receipt ${arrow}</a><a href="/ledger/">Explore the public Ledger ${arrow}</a></nav></section>
+  ${intelligencePillars(agenticFinancePage.path)}
   </article></main>${siteFooterHtml(agenticFinancePage.path,{themeControl:true})}`;
 }

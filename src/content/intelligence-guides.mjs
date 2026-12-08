@@ -1,0 +1,80 @@
+export const twinExperience = '/your-twin/#conversation';
+export const personalTwin = '/#account/messages/twin';
+
+export const intelligenceGuides = [
+  {
+    slug: 'personalized-intelligence',
+    path: '/personalized-intelligence/',
+    title: 'Personalized Intelligence',
+    statement: 'Intelligence that understands you.',
+    group: 'Banking',
+    description: 'See how your Twin uses your chosen work, memories, and relationships across your website, Receiz profile, Bankeiz Messages, and bank.',
+    headline: 'Intelligence that knows you.',
+    subtitle: 'Not just what you ask.',
+    introduction: [
+      'Imagine never having to introduce yourself to your intelligence again.',
+      'Your history. Your work. Your creations. Your ambitions. Your relationships. The things you’ve learned and the things you’re building.',
+      'Meet your Twin. An intelligent counterpart connected to your identity, your context, and your economic life.',
+    ],
+    artwork: '/learn/twin-intelligence/personalized.webp',
+    artAlt: 'A cobalt current passes through layered glass engraved with the Bankeiz temple.',
+    featureArt: {scene: 'personalized-showcase', src: '/learn/twin-intelligence/personalized-feature.webp', alt: 'One blue current continues through overlapping glass layers around the engraved Bankeiz temple.'},
+    shareLines: ['Intelligence', 'that knows you.'],
+    shareCaption: 'Your life. Your context. Your intelligence.',
+    example: {
+      heading: 'One project, wherever it comes up.',
+      description: 'Follow Maya Chen, who runs Alder Studio, as a project moves from an introduction to a payment request.',
+      legend: 'Choose where the conversation starts',
+      moments: [
+        { id: 'profile', label: 'Receiz profile', speaker: 'A new visitor', question: 'What kind of work does Maya do?', reply: 'Maya designs brands and websites. Her published Northline case study shows how she took a launch from the first brief to the finished site.', context: 'Maya’s public profile and a case study she published to Showcase.', outcome: 'The visitor can see Maya’s work and ask about a project.' },
+        { id: 'website', label: 'Studio website', speaker: 'Sam · prospective client', question: 'Can we meet about our launch on June 6?', reply: 'I can help you look for a time on June 6. Pick an available slot and confirm it to book the meeting.', context: 'The studio’s published services and booking availability, when connected.', outcome: 'The booking flow handles the selected time and its confirmation.' },
+        { id: 'messages', label: 'Messages', speaker: 'Maya · studio owner', question: 'What did Sam and I agree to in the review?', reply: 'Your conversation with Sam covers the brand identity and landing page. I can use that brief to prepare a proposal for you to edit and share.', context: 'The shared project conversation and the brief Maya selected in Workspace.', outcome: 'Maya can review the proposal in the relationship where the work began.' },
+        { id: 'bank', label: 'Bankeiz account', speaker: 'Maya · studio owner', question: 'What is still owed for Sam’s launch?', reply: 'The records you shared show a $1,200 deposit. The remaining $1,800 is due on delivery. I can help prepare a request for you to review.', context: 'The approved proposal and the selected payment record for this project.', outcome: 'Maya reviews the amount and recipient before issuing the request.' },
+      ],
+    },
+    sections: [
+      { title: 'Stop starting over.', body: 'Every conversation can build upon what came before. Pick up from the memories and work you’ve retained and chosen to make available, so you can spend your time on the next step.', link: ['/learn/messages/', 'Explore Messages and your agent'] },
+      { title: 'Make your intelligence productive.', body: 'Discover opportunities. Research customers. Prepare documents. Manage relationships. Organize appointments. Understand your finances. Your Twin brings that work into the same environment where you conduct your economic life.', link: ['/business/', 'Try the Business Workspace'] },
+      { title: 'Your intelligence should go where you go.', body: 'Your bank. Your profile. Your website. Your conversations. Different entrances can connect to the same Receiz identity and the context available there. Intelligence becomes more useful as your work and relationships develop.', link: ['/id/', 'See how identity carries across apps'] },
+    ],
+    closing: 'Your life. Your context. Your intelligence.',
+  },
+  {
+    slug: 'relationship-aware-intelligence',
+    path: '/relationship-aware-intelligence/',
+    title: 'Relationship-Aware Intelligence',
+    statement: 'Intelligence that understands who it’s speaking with.',
+    group: 'Banking',
+    description: 'See how one Twin responds differently to you, a returning customer, a collaborator, and a new visitor using the context each relationship permits.',
+    headline: 'Intelligence that understands the relationship.',
+    subtitle: 'Because every person knows a different side of you.',
+    introduction: [
+      'You don’t speak to your customers the same way you speak to your family.',
+      'You don’t speak to a new acquaintance the same way you speak to someone you’ve worked with for ten years.',
+      'Why should your intelligence? Meet a Twin that understands the relationship behind the conversation.',
+    ],
+    artwork: '/learn/twin-intelligence/relationship.webp',
+    artAlt: 'Three glass prisms carry separate currents from a sapphire center engraved with the Bankeiz mark.',
+    featureArt: {scene: 'relationship-showcase', src: '/learn/twin-intelligence/relationship-feature.webp', alt: 'Three separate channels of light meet in one sapphire prism engraved with the Bankeiz temple.'},
+    shareLines: ['Your Twin.', 'In context.'],
+    shareCaption: 'One identity. Many relationships.',
+    example: {
+      heading: 'Same question. Four conversations.',
+      description: 'Four people ask Maya’s Twin about the same studio launch. See what the Twin can draw on in each relationship.',
+      legend: 'Choose who is speaking',
+      moments: [
+        { id: 'owner', label: 'Maya', speaker: 'Maya · studio owner', question: 'What’s next for the launch?', reply: 'Review Sam’s landing page on June 6. The $1,200 deposit is recorded, and the $1,800 balance is due on delivery. I can draft your follow-up.', context: 'Maya’s own work in Messages and the payment record she chose to share.', outcome: 'Maya can open the proposal, edit the follow-up, or review a payment request.' },
+        { id: 'customer', label: 'Returning client', speaker: 'Sam · returning client', question: 'What’s next for the launch?', reply: 'You and Maya agreed to review your landing page on June 6. Bring feedback on the first draft so you can agree on any changes.', context: 'The appointment and launch details shared in Sam’s project conversation.', outcome: 'Sam picks up the project where the conversation left off.' },
+        { id: 'collaborator', label: 'Collaborator', speaker: 'Leah · project collaborator', question: 'What’s next for the launch?', reply: 'The files you and Maya are working on are the logo exports and type guide. Share the final versions in your project thread when they’re ready.', context: 'The assets and handoff details shared with Leah in her collaboration.', outcome: 'Leah knows which files to deliver and where to send them.' },
+        { id: 'visitor', label: 'New visitor', speaker: 'Jordan · new visitor', question: 'What’s next for the launch?', reply: 'Alder Studio’s public work includes brand and site launches. If you mean a project of your own, tell me what you’re planning or find a time to speak with Maya.', context: 'The studio’s public work and configured visitor information.', outcome: 'Jordan can ask about services or use the studio’s booking entrance.' },
+      ],
+    },
+    sections: [
+      { title: 'Meet intelligence with relational context.', body: 'When you speak to your Twin, it works with you. When others speak to it, it represents you within the shared history, information, and permissions available to that person. One identity. Many relationships. Meaningful continuity.', link: ['/your-twin/#conversation', 'Talk to BJ’s public Twin'] },
+      { title: 'Every relationship can build upon itself.', body: 'A returning customer. A longstanding collaborator. A new opportunity. A conversation that began years ago. The Twin can continue from the available relationship history. A first-time visitor starts with what you’ve made public or chosen to share.', link: ['/business/client-management/', 'Explore the relationship Workspace'] },
+      { title: 'From conversation to economic activity.', body: 'Discover opportunities, answer questions, arrange meetings, prepare proposals and agreements, and request payments. Keep the person, the conversation, and the record connected as the work moves forward.', link: ['/learn/agentic-finance/', 'See Agentic Finance in action'] },
+      { title: 'Be present beyond your presence.', body: 'Your website, public profile, and banking interface give people different ways to meet the same Twin. A visitor can ask about your work on your site. A returning client can continue a conversation. You can pick up the next step in Bankeiz with the context you’ve chosen.', link: ['/book/', 'See how appointments connect'] },
+    ],
+    closing: 'The future of intelligence is understanding relationships.',
+  },
+];

@@ -1,3 +1,5 @@
+import {intelligenceGuides} from './intelligence-guides.mjs';
+
 export const agenticFinancePage = {
   slug: 'agentic-finance',
   path: '/learn/agentic-finance/',
@@ -10,7 +12,7 @@ export const agenticFinancePage = {
 
 export const agenticFinanceEntrances = Object.freeze(['/agent/', agenticFinancePage.path]);
 export const agenticFinanceNavigationPaths = Object.freeze([
-  ...agenticFinanceEntrances, '/learn/', '/standards/', '/learn/guides/', '/learn/payments/', '/learn/receipts/',
+  ...agenticFinanceEntrances, ...intelligenceGuides.map(page=>page.path), '/learn/', '/standards/', '/learn/guides/', '/learn/payments/', '/learn/receipts/',
 ]);
 
 export const agenticFinanceSteps = [

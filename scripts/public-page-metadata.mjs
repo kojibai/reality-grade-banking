@@ -31,11 +31,16 @@ import {proposalPages,proposalQuestions} from '../src/content/proposal-pages.mjs
 import {agreementPages,agreementQuestions} from '../src/content/agreement-pages.mjs';
 import {clientWorkProductPages} from '../src/content/client-work-product-pages.mjs';
 import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
+import {intelligenceGuides} from '../src/content/intelligence-guides.mjs';
 export const publicOrigin = 'https://bankeiz.com';
 const standardSite='Reality-Grade Banking';
 const infrastructureSite='Receiz';
 export const publicPages = [
  {...agenticFinancePage,id:agenticFinancePage.slug,siteName:'Bankeiz',title:'Agentic Finance: AI Payments & Verifiable Receipts | Bankeiz',lines:agenticFinancePage.headline,caption:'AI-assisted payments. Verifiable receipts.',motif:'layers',articleHeadline:agenticFinancePage.headline.join(' ')},
+ ...intelligenceGuides.map(page=>({
+   path:page.path,id:page.slug,siteName:'Bankeiz',title:page.title+' | Bankeiz',description:page.description,
+   lines:page.shareLines,caption:page.shareCaption,motif:'layers',articleHeadline:page.headline,learnGuide:true,
+ })),
  ...clientWorkMetadata,
  ...clientWorkProductPages.map(page=>({path:page.path,id:page.slug,title:page.title+' | Bankeiz',description:page.description,lines:page.lines,caption:page.caption,motif:page.intent==='invoice'?'receipt':'layers',faq:page.questions})),
  ...agreementPages.map(page=>({path:page.path,id:page.slug,title:page.title+' | Bankeiz',description:page.description,lines:page.lines,caption:page.caption,size:76,motif:page.agreementPage==='documents'?'book':'fingerprint',faq:agreementQuestions[page.agreementPage]})),
@@ -129,7 +134,7 @@ export function publicEntryFallback(path) {
 export function structuredMetadata(page,image) {
   const url=publicOrigin+page.path,parts=page.path.split('/').filter(Boolean),crumbs=[{name:'Bankeiz',item:publicOrigin+'/'}];
   if(page.template)return {'@context':'https://schema.org','@graph':[{'@type':'WebPage',name:page.title,description:page.description,inLanguage:'en',isPartOf:{'@id':publicOrigin+'/#website'},primaryImageOfPage:{'@type':'ImageObject',url:publicOrigin+image.url,width:image.width,height:image.height,caption:image.alt}}]};
-  if(parts[0]==='learn'&&parts.length>1)crumbs.push({name:'Learn',item:publicOrigin+'/learn/'});
+  if(page.learnGuide||parts[0]==='learn'&&parts.length>1)crumbs.push({name:'Learn',item:publicOrigin+'/learn/'});
   if(page.path!=='/')crumbs.push({name:page.title.split(' | ')[0],item:url});
   return {'@context':'https://schema.org','@graph':[
     {'@type':['/explore/','/ledger/','/feed/','/discover/'].includes(page.path)?'CollectionPage':'WebPage','@id':url+'#page',url,name:page.title,description:page.description,inLanguage:'en',isPartOf:{'@id':publicOrigin+'/#website'},publisher:{'@id':publicOrigin+'/#organization'},primaryImageOfPage:{'@type':'ImageObject',url:publicOrigin+image.url,width:image.width,height:image.height,caption:image.alt}},

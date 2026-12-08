@@ -8,6 +8,7 @@ import {chromium} from 'playwright';
 import {Resvg} from '@resvg/resvg-js';
 import {togetherPages} from '../src/content/together.mjs';
 import {twinSalesPages} from '../src/content/twin-pages.mjs';
+import {intelligenceGuides} from '../src/content/intelligence-guides.mjs';
 import {selected,market,profile} from '../tests/browser/regression-fixtures.mjs';
 import {checkMarketSharePresentation} from '../tests/browser/market-share-presentation.mjs';
 
@@ -181,6 +182,58 @@ try{
   }finally{await context.close();}
  }
  console.log('Verified the Agent and Agentic Finance pages at 390, 440 and 1440 px, including artwork input, payment stages, theme handoff and mobile gutters.');
+ for(const [width,colorScheme,javaScriptEnabled] of [[390,'dark',false],[1280,'light',true]]){
+  const context=await browser.newContext({viewport:{width,height:900},colorScheme,javaScriptEnabled,serviceWorkers:'block'});
+  const page=await context.newPage();
+  try{
+   await page.goto(origin+'/personalized-intelligence/');
+   assert.equal(await page.locator('h1').textContent(),'Intelligence that knows you.');
+   assert.equal(await page.locator('#receiz-navigation').count(),0,'A fresh guide needs only its own document.');
+   const sculpture=page.getByRole('button',{name:'Pulse the glass sculpture'});
+   const current=sculpture.locator('.af-energy path').first();
+   const strokeOffset=()=>current.evaluate(path=>getComputedStyle(path).strokeDashoffset);
+   await sculpture.scrollIntoViewIfNeeded();
+   assert.equal(await current.evaluate(path=>getComputedStyle(path).animationName),'af-current');
+   if(javaScriptEnabled){
+    const start=await strokeOffset();
+    await page.waitForFunction(value=>getComputedStyle(document.querySelector('.ti-hero .af-energy path')).strokeDashoffset!==value,start);
+    await sculpture.press('Enter');
+    await page.waitForFunction(()=>document.querySelector('.ti-art .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
+   }
+   const frame=sculpture.locator('.af-glass-frame');
+   assert.equal(await frame.evaluate(node=>getComputedStyle(node).transform),'none');
+   assert.equal(await frame.evaluate(node=>getComputedStyle(node).maskImage),'none','The sculpture uses its own transparent edges.');
+   await page.emulateMedia({reducedMotion:'reduce'});
+   assert.equal(await current.evaluate(path=>getComputedStyle(path).animationName),'none');
+   await page.locator('.ti-options').getByText('Bankeiz account',{exact:true}).click();
+   const selected=page.locator('.ti-panel:visible');
+   assert.equal(await selected.count(),1);
+   assert.match(await selected.textContent(),/1,200 deposit/);
+   assert.ok(await sculpture.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0),'The selected crystal loads.');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await page.getByRole('link',{name:/Relationship-Aware Intelligence/}).click();
+   await page.waitForURL('**/relationship-aware-intelligence/');
+   assert.equal(await page.locator('h1').textContent(),'Intelligence that understands the relationship.');
+   await page.locator('.ti-options').getByText('Returning client',{exact:true}).click();
+   assert.equal(await selected.count(),1);
+   assert.match(await selected.textContent(),/Sam · returning client/);
+   assert.doesNotMatch(await selected.textContent(),/1,200|1,800/);
+   assert.equal(await page.locator('.ti-hero [data-intelligence-twin]').getAttribute('href'),'/your-twin/#conversation');
+   const finance=page.locator('.ti-pillars').getByRole('link',{name:/Agentic Finance/});
+   await finance.click();
+   await page.waitForURL('**/learn/agentic-finance/');
+   await page.locator('[data-intelligence-twin]').click();
+   await page.waitForURL('**/learn/agentic-finance/#live-twin');
+   assert.ok(await page.locator('#live-twin [data-twin-composer]').count(),'The Twin link opens the existing live conversation.');
+   const orbit=page.locator('#live-twin .ti-art--feature img');
+   assert.equal(await orbit.getAttribute('loading'),'lazy');
+   await orbit.scrollIntoViewIfNeeded();
+   await orbit.evaluate(img=>img.decode());
+   await page.locator('.ti-pillars').getByRole('link',{name:/Personalized Intelligence/}).click();
+   await page.waitForURL('**/personalized-intelligence/');
+   results.push({gate:'intelligence-pillars-and-twin',width,colorScheme,javaScriptEnabled});
+  }finally{await context.close();}
+ }
  for(const colorScheme of ['dark','light']){
   const context=await browser.newContext({viewport:{width:440,height:852},colorScheme,javaScriptEnabled:false,serviceWorkers:'block'});
   const page=await context.newPage();
@@ -316,7 +369,12 @@ try{
  await page.locator('.identity-entrance').waitFor({timeout:5000});
  await page.evaluate(async()=>{const ready=(async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;})();let timer;try{await Promise.race([ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Complete offline shell did not install within 60 seconds')),60000);})]);}finally{clearTimeout(timer);}});
  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await page.locator('.identity-entrance').waitFor({timeout:5000});
- results.push({installedOfflineShell:true});await context.close();
+ for(const guide of intelligenceGuides){
+  await page.goto(origin+guide.path,{waitUntil:'domcontentloaded'});
+  await page.getByRole('heading',{name:guide.headline,exact:true}).waitFor({timeout:5000});
+  await page.locator('.ti-hero .af-crystal-image').evaluate(img=>img.decode());
+ }
+ results.push({installedOfflineShell:true,offlineIntelligenceGuides:intelligenceGuides.map(guide=>guide.path)});await context.close();
  passed=true;console.log(JSON.stringify({passed,syntheticPublicFixtures:true,results},null,2));
 }finally{
  await writeFile(resolve(output,'results.json'),JSON.stringify({passed,syntheticPublicFixtures:true,results},null,2));await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));

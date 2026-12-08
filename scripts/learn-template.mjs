@@ -29,8 +29,11 @@ import {proposalPages} from '../src/content/proposal-pages.mjs';
 import {agreementPages} from '../src/content/agreement-pages.mjs';
 import {clientWorkProductPages} from '../src/content/client-work-product-pages.mjs';
 import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
+import {intelligenceGuides} from '../src/content/intelligence-guides.mjs';
+import {intelligencePillars} from './intelligence-pages.mjs';
 // Public discovery only. Existing routes and native authorities are unchanged.
 const solutionGuides=[
+ ...intelligenceGuides,
  {...agenticFinancePage,title:'Agentic finance'},
  governanceGuide,
  ...[...proposalPages,...agreementPages,...clientWorkProductPages].map(page=>({...page,group:'Banking'})),
@@ -68,7 +71,7 @@ const relatedSolutions={
  'get-paid':['/get-paid/','/pay/'],'payment-requests':['/get-paid/','/fraud/'],'payments':['/learn/agentic-finance/'],'receipts':['/proof/','/get-paid/','/learn/agentic-finance/'],
  'physical-assets':['/coops/'],'asset-rights-and-backing':['/cooperatives/infrastructure/'],
  'proof-native-economy':['/coops/','/together/'],'institutions':['/cooperatives/infrastructure/'],
- 'messages':['/learn/agentic-finance/','/agent/','/business/','/fit/','/your-twin/','/action/'],
+ 'messages':['/personalized-intelligence/','/relationship-aware-intelligence/','/learn/agentic-finance/','/agent/','/business/','/fit/','/your-twin/','/action/'],
  'for-businesses':['/business/','/fit/','/your-twin/','/action/'],'for-independent-work':['/fit/'],
  'for-creators':['/fit/','/together/creators/'],'for-communities':['/coops/','/together/communities/'],
  'for-institutions':['/cooperatives/infrastructure/'],'for-public-finance':['/coops/']
@@ -120,6 +123,7 @@ export function learnHome() {
     ['08','Governance','Follow a real proposal from the founding charter to the public ballot.','governance'],
     ['09','Agentic finance','Get help with money tasks, decide what goes through, and keep a receipt you can check.',agenticFinancePage.path]
   ].map(([number,title,copy,slug])=>`<a class="guide-row reveal" href="${slug.startsWith('/')?slug:'/learn/'+slug+'/'}"><span class="guide-number">${number}</span><div><h3>${title}</h3><p>${copy}</p></div>${arrow}</a>`).join('')}</div><a class="underlined-action" href="/learn/guides/">Browse all guides ${arrow}</a></section>
+  ${intelligencePillars()}
   <section class="learn-shell learn-business-offer"><div><h2>Less time managing money.<br>More time running your business.</h2><p>Know what came in, what went out and what needs attention. Prepare payment requests, follow-ups and the next money decision with the client, the work and the record together.</p></div><div><strong>Less chasing. Less financial admin.</strong><p>Ask your agent to work through the money question, prepare the next step and keep the useful context for later. Set up answers and payment routes so repeat client questions take less of your day.</p><small>Your account, originals and supported value stay available without Business. This optional addition supplies extra financial intelligence, automation and business tools.</small><a class="learn-button button-cobalt" href="/business/">See what Business takes off your plate ${arrow}</a></div></section>
   <section class="learn-finale motion-region"><div class="learn-shell"><div class="reveal"><h2>A familiar place.<br>A new kind of possibility.</h2><a class="learn-button button-paper" href="/">Enter bank ${arrow}</a></div></div></section></main>${siteFooterHtml('/learn/')}`;
 }

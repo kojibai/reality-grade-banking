@@ -2,12 +2,28 @@
   "schema": "bankeiz.public-social-images.v1",
   "images": {
     "/learn/agentic-finance/": {
-      "url": "/social/agentic-finance-b3a590e777c7ff0f.png",
+      "url": "/social/agentic-finance-45170741483bba44.png",
       "width": 1730,
       "height": 909,
-      "sha256": "b3a590e777c7ff0f6ff013fb5a3f0d876ae946161e6ac9d69e1412e5db050310",
-      "bytes": 431610,
-      "alt": "Bankeiz. Agentic finance. Your money. Your call. Electric blue current travels through a crystal sculpture against a midnight navy background."
+      "sha256": "45170741483bba4486beac699ac48325143def5768ece67ebeb8bcf74d19d29a",
+      "bytes": 352761,
+      "alt": "Bankeiz Agentic Finance. Electric blue orbits surround a glass proof object engraved with the Bankeiz temple."
+    },
+    "/personalized-intelligence/": {
+      "url": "/social/personalized-intelligence-764e24bd42939767.png",
+      "width": 1730,
+      "height": 909,
+      "sha256": "764e24bd429397672df3bbbe5ad95227a17f963d355f5465d25be5eecad1701f",
+      "bytes": 261761,
+      "alt": "Bankeiz Personalized Intelligence. A blue current flows through overlapping glass with the Bankeiz temple engraved in the center."
+    },
+    "/relationship-aware-intelligence/": {
+      "url": "/social/relationship-aware-intelligence-5b23aecb5d78ab1c.png",
+      "width": 1730,
+      "height": 909,
+      "sha256": "5b23aecb5d78ab1c143b94b8b4ba196a47ee260f904be533fbf6973821e7661c",
+      "bytes": 246162,
+      "alt": "Bankeiz Relationship-Aware Intelligence. Three light channels meet in a sapphire prism engraved with the Bankeiz temple."
     },
     "/learn/resources/": {
       "url": "/social/client-work-resources-be9b152dfeff9bca.png",

@@ -2,6 +2,7 @@ import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {withAppAppearance} from './app-appearance.mjs';
 import {publicRouteAliases} from '../src/content/public-routes.mjs';
 import {agenticFinanceEntrances,agenticFinanceNavigationPaths} from '../src/content/agentic-finance.mjs';
+import {intelligenceGuides,personalTwin,twinExperience} from '../src/content/intelligence-guides.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import {businessOffer} from '../src/content/business-offer.mjs';
 import assert from 'node:assert/strict';
@@ -198,6 +199,7 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     continue;
   }
   if(directMarketingPaths.has(path)){
+    const intelligenceGuide=intelligenceGuides.find(guide=>guide.path===path);
     directMarketingSizes.push({path,bytes:assertDirectMarketingEntry(path,output)});
     const directHead=output.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<link\b[^>]*\bdata-public-reading="(?:html|text)"[^>]*>/g,'');
     const expectedHead=withAppAppearance(`<head>${entry.head}</head>`).slice(6,-7);
@@ -207,7 +209,10 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     assert.equal(withoutExampleBanks(directContent),withoutExampleBanks(entry.content),`Direct ${path} retains the exact visible first frame and footer.`);
     assert.deepEqual(logicalExampleBanks(directContent,output),logicalExampleBanks(entry.content,html),`Direct ${path} retains every exact walkthrough destination using only its own shared bank.`);
     assert.ok(output.includes('src="/learn/learn.js?v='),`Direct ${path} keeps its public runtime.`);
-    assert.ok(output.includes('href="/#account/messages"'),`Direct ${path} keeps its exact native account entrance.`);
+    if(intelligenceGuide){
+      assert.ok(output.includes(`href="${personalTwin}"`)&&output.includes(`href="${twinExperience}"`),`Direct ${path} opens the actual Twin.`);
+      assert.ok(output.includes(`src="${intelligenceGuide.artwork}"`),`Direct ${path} carries its own responsive art.`);
+    }else assert.ok(output.includes('href="/#account/messages"'),`Direct ${path} keeps its exact native account entrance.`);
     assert.equal(entry.content.match(/<header class="learn-header">[\s\S]*?<\/header>/)[0],sharedHeader,`Shared header links differ at ${path}`);
     continue;
   }

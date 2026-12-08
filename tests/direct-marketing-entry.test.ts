@@ -4,8 +4,12 @@ import {proposalPages} from '../src/content/proposal-pages.mjs';
 import {agreementPages} from '../src/content/agreement-pages.mjs';
 import {clientWorkProductPages} from '../src/content/client-work-product-pages.mjs';
 import {businessFitPages} from '../src/content/business-fits.mjs';
+// @ts-expect-error Build-only guide data.
+import {intelligenceGuides,twinExperience} from '../src/content/intelligence-guides.mjs';
 import {businessContent} from '../scripts/business-page.mjs';
 import {fitContent} from '../scripts/business-fit-pages.mjs';
+// @ts-expect-error Build-only page template.
+import {intelligenceContent} from '../scripts/intelligence-pages.mjs';
 // @ts-expect-error Build-only page template.
 import {proposalContent} from '../scripts/proposal-pages.mjs';
 // @ts-expect-error Build-only page template.
@@ -27,12 +31,14 @@ function exampleBanks(html:string,shared=sharedExamples(html)){
 const visibleMarkup=(html:string)=>html.replace(/<template data-(?:shared-)?example-views>[^<]*<\/template>/g,'');
 const taskPages=[...proposalPages,...agreementPages,...clientWorkProductPages];
 const marketingPaths:readonly string[]=directMarketingEntryPaths;
+const guides:readonly {path:string;artwork:string;featureArt:{src:string}}[]=intelligenceGuides;
 const rawPages=Object.fromEntries([
  ['/business/',businessContent()],
  ...proposalPages.map(page=>[page.path,proposalContent(page)]),
  ...agreementPages.map(page=>[page.path,agreementContent(page)]),
  ...clientWorkProductPages.map(page=>[page.path,clientWorkProductContent(page)]),
  ...businessFitPages.map(page=>[page.path,fitContent(page.fit)]),
+ ...guides.map(page=>[page.path,intelligenceContent(page,()=>'<header>Learn</header>')]),
 ].map(([path,content])=>[path,{head:`<title>${path}</title><link rel="canonical" href="https://bankeiz.com${path}"><script src="/learn/learn.js?v=held" defer></script>`,content}]));
 let entries:ReturnType<typeof captureDirectMarketingEntries>,carried:ReturnType<typeof packExampleBanks>,before:string,shared:ReturnType<typeof sharedExamples>;
 // Generate the marketing corpus once. Each assertion still opens
@@ -40,8 +46,8 @@ let entries:ReturnType<typeof captureDirectMarketingEntries>,carried:ReturnType<
 beforeAll(()=>{before=JSON.stringify(rawPages);entries=captureDirectMarketingEntries(rawPages);carried=packExampleBanks(rawPages);shared=sharedExamples(carried.shared);});
 
 it('limits independent delivery to the selected marketing owners and leaves application navigation untouched',()=>{
- expect(directMarketingEntryPaths).toHaveLength(40);
- expect(new Set(directMarketingEntryPaths)).toEqual(new Set(['/business/',...taskPages.map(page=>page.path),...businessFitPages.map(page=>page.path)]));
+ expect(directMarketingEntryPaths).toHaveLength(42);
+ expect(new Set(directMarketingEntryPaths)).toEqual(new Set(['/business/',...[...taskPages,...businessFitPages,...guides].map(page=>page.path)]));
  for(const path of ['/','/learn/','/learn/guides/','/learn/agentic-finance/','/agent/','/explore/','/feed/','/ledger/','/fit/'])expect(directMarketingEntryPaths).not.toContain(path);
  expect(JSON.stringify(rawPages)).toBe(before);
 });
@@ -54,7 +60,12 @@ it.each(marketingPaths)('preserves the first frame and exact example destination
  expect(html.match(/<head>([\s\S]*?)<\/head>/)![1]).toBe(rawPages[path].head);
  const body=html.match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)![1];
  expect(visibleMarkup(body)).toBe(visibleMarkup(rawPages[path].content));
- expect(html).toContain('href="/#account/messages"');
+ const guide=guides.find(page=>page.path===path);
+ if(guide){
+  expect(html).toContain(`href="${twinExperience}"`);
+  expect(html).toContain(`src="${guide.artwork}"`);
+  expect(html).toContain(`src="${guide.featureArt.src}"`);
+ }else expect(html).toContain('href="/#account/messages"');
  expect(html).not.toMatch(/receiz-navigation|public-market-seed|public-discovery-seed|public-feed-seed|public-ledger-document-seed|bank-public-market-seed|account-opening-screen/);
  expect(assertDirectMarketingEntry(path,html)).toBeLessThanOrEqual(DIRECT_MARKETING_ENTRY_MAX_BYTES);
 });

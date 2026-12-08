@@ -20,6 +20,31 @@ const agentTraces = [
   'M446 321l53 28 43-54 82-4',
 ];
 const guideTraces = ['M362 364q116 51 265-26', 'M385 322q103-57 230-7'];
+const twinGlassTraces = {
+  'personalized-intelligence': [
+    'M160 524Q247 481 312 440T414 396',
+    'M600 340Q704 283 752 238T860 153',
+  ],
+  'relationship-aware-intelligence': [
+    'M186 274Q252 303 334 352',
+    'M561 85Q541 149 509 215',
+    'M593 439Q710 506 850 548',
+  ],
+  'personalized-showcase': [
+    'M136 347Q220 287 420 350',
+    'M578 341C665 334 733 254 804 264Q831 260 860 270',
+  ],
+  'relationship-showcase': [
+    'M218 195Q260 220 294 268',
+    'M379 185Q428 82 535 145',
+    'M603 345Q703 338 755 294',
+  ],
+  'finance-showcase': [
+    'M205 190C236 125 311 138 362 153',
+    'M672 108C768 77 850 89 798 160',
+    'M236 397C316 444 441 389 519 358',
+  ],
+};
 const brokenCircuit = [
   'M479 336l10 4 5-9 8 9 7-7 5 5 8-2',
   'M479 336l10-5 9 4 7-7 7 8 10 0',
@@ -34,8 +59,9 @@ export function chargedArtworkEnergy(scene) {
     ? `<g class="af-light-rays">${traces(financeLight)}</g><g class="af-dark-rays">${traces(financeDark)}</g>${branches(financeArcs)}`
     : scene === 'not-found'
       ? traces(brokenCircuit.slice(0, 2)) + branches(brokenCircuit)
-      : traces(scene === 'agent' ? agentTraces : guideTraces);
-  return `<svg class="af-energy" viewBox="0 0 1000 667" fill="none" aria-hidden="true">${art}</svg>`;
+      : traces(scene === 'agent' ? agentTraces : twinGlassTraces[scene] ?? guideTraces);
+  const height = scene.endsWith('-showcase') ? 525 : 667;
+  return `<svg class="af-energy" viewBox="0 0 1000 ${height}" fill="none" aria-hidden="true">${art}</svg>`;
 }
 
 export function chargedArtworkFeedback(scene) {

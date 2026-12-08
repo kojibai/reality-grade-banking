@@ -1,0 +1,108 @@
+.ti-page,.ti-pillars {
+ --ti-ink:var(--bank-text,#142841);
+ --ti-muted:var(--bank-text-secondary,#526581);
+ --ti-accent:var(--bank-link,#214ac3);
+ --ti-border:var(--bank-line,#d9e3f2);
+ --ti-paper:var(--bank-surface,#fff);
+ --ti-wash:var(--bank-surface-subtle,#eef3fc);
+ --ti-raised:var(--bank-surface-raised,#f5f8fd);
+ color:var(--ti-ink);
+}
+.ti-page{background:var(--bank-page,#fbfcfe)}
+.ti-page h1,.ti-page h2,.ti-pillars h2{line-height:1.07;letter-spacing:-.052em;text-wrap:balance}
+.ti-page p{margin:0;line-height:1.65}
+.ti-hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:clamp(20px,5vw,72px);padding-block:clamp(42px,8vw,112px)}
+.ti-hero-copy{min-width:0}
+.ti-topic{font-size:.79rem;font-weight:650;letter-spacing:.13em;text-transform:uppercase;color:var(--ti-accent)}
+.ti-hero h1{font-size:clamp(2.65rem,5.55vw,5.4rem);margin:.22em 0 .28em;font-weight:620}
+.ti-page .ti-subtitle{color:var(--ti-muted);font-size:clamp(1.08rem,2vw,1.36rem);max-width:31ch;line-height:1.4}
+.ti-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;margin-top:28px}
+.ti-actions .learn-button,.ti-link{display:inline-flex;align-items:center;gap:9px}
+.ti-actions .learn-button{justify-content:center;min-height:46px}
+.ti-actions svg,.ti-link svg,.ti-pillar svg{flex:none}
+.ti-link{color:var(--ti-accent);font-size:.91rem;font-weight:600;line-height:1.45;text-decoration:none}
+.ti-link:hover{text-decoration:underline;text-underline-offset:4px}
+.ti-art{display:grid;place-items:center;min-width:0;margin:0}
+.ti-art .af-glass{border-radius:0}
+.ti-art .af-glass-frame{background:none;mask-image:none;border-radius:0}
+.ti-art--feature .af-glass{aspect-ratio:720/378}
+.ti-art .af-glass:focus-visible{outline:2px solid var(--bank-link,#345ac9);outline-offset:-4px}
+.ti-art .af-energy{--af-current-color:#dceeff;--af-spark:#5c8cff}
+.ti-art .af-spark{background:radial-gradient(ellipse 12% 10% at var(--ti-spark),#e6f5ff80,#6999ff54 47%,transparent)}
+.ti-art[data-af-scene="personalized-intelligence"]{--ti-spark:62% 51%}
+.ti-art[data-af-scene="relationship-aware-intelligence"]{--ti-spark:54% 51%}
+.ti-art[data-af-scene="personalized-showcase"]{--ti-spark:59% 63%}
+.ti-art[data-af-scene="relationship-showcase"]{--ti-spark:51% 43%}
+.ti-art[data-af-scene="finance-showcase"]{--ti-spark:52% 52%}
+.ti-illustrated{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(18px,5vw,64px)}
+.ti-opening{max-width:77ch;margin-inline:auto;padding-block:0 clamp(42px,7vw,100px)}
+.ti-opening p{font-size:clamp(1rem,1.8vw,1.24rem);color:var(--ti-muted)}
+.ti-opening p:first-child{font-size:clamp(1.2rem,2.4vw,1.7rem);line-height:1.35;color:var(--ti-ink);font-weight:600;letter-spacing:-.03em}
+.ti-opening p+p{margin-top:.8em}
+.ti-example-band{background:var(--ti-wash);border-block:1px solid var(--ti-border);scroll-margin-top:calc(var(--learn-header-height,100px) + 12px)}
+.ti-example-layout{display:grid;grid-template-columns:minmax(0,.63fr) minmax(0,1.37fr);align-items:start;gap:clamp(28px,5vw,76px);padding-block:clamp(38px,6.5vw,90px)}
+.ti-example-intro{padding-top:clamp(0px,1.75vw,20px)}
+.ti-example-intro h2,.ti-close h2{font-size:clamp(2rem,4.2vw,4rem);margin:0 0 .48em}
+.ti-example-intro p{color:var(--ti-muted);font-size:clamp(.96rem,1.6vw,1.13rem);max-width:35ch}
+.ti-example-intro .ti-example-note{margin-top:15px;font-size:.79rem}
+.ti-example{min-width:0;max-width:100%;margin:0;border:0;padding:0}
+.ti-example legend{padding:0 0 10px;color:var(--ti-ink);font-size:.86rem;font-weight:650}
+.ti-experience{position:relative}
+.ti-choice{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.ti-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;background:var(--ti-raised);border:1px solid var(--ti-border);padding:5px;border-radius:12px;margin-bottom:12px}
+.ti-options label{display:grid;place-content:center;min-height:44px;padding:6px;text-align:center;color:var(--ti-muted);font-weight:550;font-size:clamp(.72rem,1.25vw,.86rem);line-height:1.2;cursor:pointer;border-radius:8px}
+.ti-options label:hover{color:var(--ti-accent)}
+.ti-experience:has(>.ti-choice:nth-of-type(1):checked) label:nth-child(1),
+.ti-experience:has(>.ti-choice:nth-of-type(2):checked) label:nth-child(2),
+.ti-experience:has(>.ti-choice:nth-of-type(3):checked) label:nth-child(3),
+.ti-experience:has(>.ti-choice:nth-of-type(4):checked) label:nth-child(4){background:var(--bank-action,#254bc8);color:var(--bank-action-text,#fff)}
+.ti-experience:has(>.ti-choice:nth-of-type(1):focus-visible) label:nth-child(1),
+.ti-experience:has(>.ti-choice:nth-of-type(2):focus-visible) label:nth-child(2),
+.ti-experience:has(>.ti-choice:nth-of-type(3):focus-visible) label:nth-child(3),
+.ti-experience:has(>.ti-choice:nth-of-type(4):focus-visible) label:nth-child(4),
+.ti-page a:focus-visible,.ti-pillars a:focus-visible{outline:2px solid var(--ti-accent);outline-offset:3px}
+.ti-panel{min-width:0;display:none;overflow:hidden;background:var(--ti-paper);border:1px solid var(--ti-border);border-radius:16px}
+.ti-experience:has(>.ti-choice:nth-of-type(1):checked) .ti-panel:nth-child(1),
+.ti-experience:has(>.ti-choice:nth-of-type(2):checked) .ti-panel:nth-child(2),
+.ti-experience:has(>.ti-choice:nth-of-type(3):checked) .ti-panel:nth-child(3),
+.ti-experience:has(>.ti-choice:nth-of-type(4):checked) .ti-panel:nth-child(4){display:block}
+.ti-panel>header{display:flex;align-items:center;gap:12px;padding:15px clamp(14px,2.5vw,24px);border-bottom:1px solid var(--ti-border)}
+.ti-panel>header strong,.ti-panel>header div span{display:block}
+.ti-panel>header div span{margin-top:2px;color:var(--ti-muted);font-size:.78rem}
+.ti-avatar{display:grid;place-items:center;border-radius:50%;width:38px;height:38px;background:var(--bank-info-surface,#e5edff);color:var(--ti-accent);font-size:.78rem;font-weight:650}
+.ti-conversation{display:grid;gap:12px;padding:clamp(14px,2.5vw,24px)}
+.ti-conversation h3{margin:0 0 4px;color:var(--ti-accent);font-size:.75rem;line-height:1.4;font-weight:650}
+.ti-question,.ti-reply{max-width:88%;padding:12px 15px;border-radius:13px;background:var(--ti-wash);font-size:.94rem}
+.ti-question{justify-self:end;background:var(--bank-info-surface,#e9efff);border-end-end-radius:3px}
+.ti-reply{justify-self:start;border-end-start-radius:3px}
+.ti-panel dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0;border-top:1px solid var(--ti-border);background:var(--ti-raised);padding:clamp(14px,2.5vw,24px)}
+.ti-panel dt{font-size:.77rem;font-weight:650}
+.ti-panel dd{margin:5px 0 0;color:var(--ti-muted);font-size:.82rem;line-height:1.55}
+.ti-stories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(24px,5vw,72px);padding-block:clamp(45px,6vw,86px)}
+.ti-stories>section{border-top:1px solid var(--ti-border);padding:24px 0 28px}
+.ti-stories h2{font-size:clamp(1.5rem,2.9vw,2.52rem);margin:0 0 12px}
+.ti-stories p{color:var(--ti-muted);max-width:58ch}
+.ti-stories .ti-link{margin-top:12px}
+.ti-pillars{padding-block:clamp(32px,5.5vw,72px);scroll-margin-top:calc(var(--learn-header-height,100px) + 12px)}
+.ti-pillars h2{max-width:27ch;margin:0 0 22px;font-size:clamp(1.72rem,3.6vw,3.15rem)}
+.ti-pillar-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ti-pillar-list .ti-pillar{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;padding:16px;border:1px solid var(--ti-border);border-radius:12px;background:var(--ti-raised);color:var(--ti-ink);text-decoration:none}
+.ti-pillar strong,.ti-pillar span{display:block}
+.ti-pillar strong{font-size:.98rem;line-height:1.3}
+.ti-pillar span{margin-top:5px;color:var(--ti-muted);font-size:.84rem;line-height:1.42}
+.ti-pillar svg{color:var(--ti-accent)}
+.ti-pillar-list a:hover,.ti-pillar-list [aria-current=page]{border-color:var(--ti-accent)}
+.ti-close{padding-block:clamp(45px,8vw,105px);border-top:1px solid var(--ti-border);background:var(--ti-wash)}
+.ti-close h2{max-width:23ch}
+@media(max-width:780px){
+ .ti-hero,.ti-example-layout,.ti-illustrated{grid-template-columns:minmax(0,1fr)}
+ .ti-hero h1{max-width:16ch}
+ .ti-hero{padding-block:40px}
+ .ti-opening{padding-bottom:48px}
+ .ti-pillar-list{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:560px){
+ .ti-stories{grid-template-columns:minmax(0,1fr)}
+ .ti-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ti-question,.ti-reply{max-width:95%}
+}
