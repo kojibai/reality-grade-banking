@@ -7,6 +7,7 @@ export interface WarmTwinOpening {
  warmTwinOpening(preferFull?:boolean): void;
  prepareTwinOpening(message: string,context?: WarmTwinContext,scope?:string): Promise<string | undefined> | undefined;
  beginTwinOpening(message: string,context?: WarmTwinContext,scope?:string): WarmTwinDraft;
+ projectStableTwinReply?(opening:string|undefined,nativeText:string):string;
 }
 
 export interface WarmTwinDraft {
@@ -16,7 +17,7 @@ export interface WarmTwinDraft {
 
 const RECEIZ_RUNTIME = 'https://receiz.com/twin-runtime/v1/';
 const MODEL_ORIGIN = 'https://coherent.receiz.com';
-const OPENING_SHA256 = '01c8319f1573adc403ff5b48a2ba38d2a305ccd8e4b1ba7e2305dd508e90f67c';
+const OPENING_SHA256 = '77b9537f855072df350f0dc693c3e0592552bce8cb7336ae3f365382021fdbe2';
 let runtime: Promise<WarmTwinOpening | undefined> | undefined;
 
 async function loadPinnedRuntime(): Promise<WarmTwinOpening> {
@@ -24,7 +25,7 @@ async function loadPinnedRuntime(): Promise<WarmTwinOpening> {
   const link=document.createElement('link');
   link.rel='preconnect';link.href=MODEL_ORIGIN;link.crossOrigin='anonymous';document.head.append(link);
  }
- const response = await fetch(RECEIZ_RUNTIME+'opening-eager.mjs',{credentials:'omit',redirect:'error'});
+ const response = await fetch(RECEIZ_RUNTIME+'opening-stable.mjs',{credentials:'omit',redirect:'error'});
  if(!response.ok)throw Error('TWIN_OPENING_UNAVAILABLE');
  const code = await response.arrayBuffer();
  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256',code));
@@ -33,7 +34,7 @@ async function loadPinnedRuntime(): Promise<WarmTwinOpening> {
  const moduleUrl = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
  try{
   const loaded = await import(/* @vite-ignore */ moduleUrl) as WarmTwinOpening & {setTwinOpeningWorkerAddress(address:string):void};
-  loaded.setTwinOpeningWorkerAddress(RECEIZ_RUNTIME+'worker.mjs');
+  loaded.setTwinOpeningWorkerAddress(RECEIZ_RUNTIME+'worker-stable.mjs');
   return loaded;
  }finally{URL.revokeObjectURL(moduleUrl);}
 }
