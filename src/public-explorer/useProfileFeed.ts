@@ -13,7 +13,7 @@ export function useProfileFeed({length,boundary,hasMore,active,busy,onMore,initi
  },[busy,count,length,hasMore,onMore,boundary,view]);
  useEffect(()=>{
   if(!active||!remaining||(busy&&count>=length)||!tail.current||typeof IntersectionObserver==='undefined')return;
-  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadMore(true);},{rootMargin:'1400px 0px'});
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))loadMore(true);},{rootMargin:'2600px 0px'});
   observer.observe(tail.current);return()=>observer.disconnect();
  },[active,remaining,busy,count,length,loadMore]);
  return {count,remaining,tail,loadMore:()=>loadMore(false)};

@@ -67,7 +67,7 @@ it('restores the selected profile section after opening an asset and returning',
 });
 it('prioritizes the first covers and reveals the held collection ahead of scrolling without another data read',async()=>{
  let intersect:(entries:{isIntersecting:boolean}[])=>void=()=>{};const disconnected=vi.fn();
- vi.stubGlobal('IntersectionObserver',class{constructor(callback:typeof intersect){intersect=callback;}observe(){}disconnect(){disconnected();}});
+ vi.stubGlobal('IntersectionObserver',class{constructor(callback:typeof intersect,options:IntersectionObserverInit){if(options.rootMargin==='2600px 0px')intersect=callback;}observe(){}disconnect(){disconnected();}});
  const fetcher=vi.spyOn(globalThis,'fetch'),profile=parsePublicProfile(profileFixture(),'alexmorgan');profile.userId='feed-window-owner';profile.nextCursor=null;profile.items=Array.from({length:60},(_,i)=>({...profile.items[0],id:'feed-'+i}));
  element=document.createElement('div');document.body.append(element);root=createRoot(element);
  try{
@@ -86,6 +86,25 @@ it('limits initial document image preloads to the first collection rows while re
  expect([...document.querySelectorAll('link[rel="preload"][as="image"]')].map(link=>link.getAttribute('href'))).toEqual([0,1].map(i=>'https://receiz.com/artwork/cold-cover-'+i+'.png'));
  expect([...document.querySelectorAll('.profile-asset-cover img')].slice(2).every(image=>image.getAttribute('loading')==='lazy')).toBe(true);
 });
+it('starts nearby cover requests ahead of the viewport without touching distant covers',async()=>{
+ let approach:(entries:Pick<IntersectionObserverEntry,'target'|'isIntersecting'>[])=>void=()=>{};
+ const unobserve=vi.fn();
+ vi.stubGlobal('IntersectionObserver',class{
+  constructor(callback:typeof approach,options:IntersectionObserverInit){if(options.rootMargin==='2400px 0px')approach=callback;}
+  observe(){}
+  unobserve=unobserve;
+  disconnect(){}
+ });
+ const profile=parsePublicProfile(profileFixture(),'alexmorgan');profile.userId='nearby-cover-owner';profile.nextCursor=null;
+ profile.items=Array.from({length:8},(_,i)=>({...profile.items[0],id:'nearby-cover-'+i,artworkUrl:'https://receiz.com/artwork/nearby-cover-'+i+'.png'}));
+ element=document.createElement('div');document.body.append(element);root=createRoot(element);
+ try{
+  await act(()=>root.render(<ProfileCollection profile={profile} items={profile.items} active/>));
+  const covers=element.querySelectorAll<HTMLImageElement>('.profile-asset-cover img');
+  approach([{target:covers[2],isIntersecting:true},{target:covers[7],isIntersecting:false}]);
+  expect(covers[2].loading).toBe('eager');expect(covers[7].loading).toBe('lazy');expect(unobserve).toHaveBeenCalledWith(covers[2]);
+ }finally{vi.unstubAllGlobals();}
+});
 it('keeps hidden public activity artwork out of initial document preloads without dropping its history',async()=>{
  const {renderToString}=await import('react-dom/server'),{ProfileActivity}=await import('../src/public-explorer/ProfileActivity');
  const profile=parsePublicProfile(profileFixture(),'alexmorgan');profile.items=Array.from({length:24},(_,i)=>({...profile.items[0],id:'cold-activity-'+i,artworkUrl:'https://receiz.com/artwork/cold-activity-'+i+'.png'}));
@@ -95,7 +114,7 @@ it('keeps hidden public activity artwork out of initial document preloads withou
 });
 function documentFor(html:string){const container=document.createElement('div');container.innerHTML=html;return container;}
 it('does not loop source reads after automatic expansion fails',async()=>{
- let intersect:(entries:{isIntersecting:boolean}[])=>void=()=>{};vi.stubGlobal('IntersectionObserver',class{constructor(callback:typeof intersect){intersect=callback;}observe(){}disconnect(){}});
+ let intersect:(entries:{isIntersecting:boolean}[])=>void=()=>{};vi.stubGlobal('IntersectionObserver',class{constructor(callback:typeof intersect,options:IntersectionObserverInit){if(options.rootMargin==='2600px 0px')intersect=callback;}observe(){}disconnect(){}});
  const profile=parsePublicProfile(profileFixture(),'alexmorgan');profile.userId='feed-refusal-owner';const onMore=vi.fn();element=document.createElement('div');document.body.append(element);root=createRoot(element);
  try{
   await act(()=>root.render(<ProfileCollection profile={profile} items={profile.items} active onMore={onMore}/>));

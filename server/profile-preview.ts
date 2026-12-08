@@ -10,7 +10,16 @@ import {profileNavigationHtml} from './profile-navigation.js';
 import {legacyReceivingUsername} from '../native/receiz/app/lib/profile/receivingUsername.js';
 import {fullReceivingProfileName,fullReceivingProfilePath,readPublicProfileAlias} from './profile-alias.js';
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-function profilePageTemplate(html:string){return profileNavigationHtml(html).replace(/<script\b[^>]*>/gi,tag=>/\btype="module"/.test(tag)&&/\bsrc="(?:\/assets\/explore-[^"]+\.js|\/src\/public-explorer\/main\.tsx)"/.test(tag)&&! /\basync(?:\s|>)/.test(tag)?tag.replace('type="module"','type="module" async'):tag).replace(/<title>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi,'').replace(/<link\b[^>]*(?:rel="canonical"|data-public-reading="(?:html|text)")[^>]*>/gi,'').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'');}
+function profilePageTemplate(html:string){
+ const template=profileNavigationHtml(html).replace(/<title>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi,'').replace(/<link\b[^>]*(?:rel="canonical"|data-public-reading="(?:html|text)")[^>]*>/gi,'').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'');
+ const entry=template.match(/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="(?:\/assets\/explore-[^"]+\.js|\/src\/public-explorer\/main\.tsx)")[^>]*><\/script>/i)?.[0];
+ if(!entry)return template;
+ const start=/\basync(?:\s|>)/.test(entry)?entry:entry.replace('type="module"','type="module" async');
+ // Fetch the browser entry alongside the inline stylesheet and carried HTML.
+ // The entry still attaches to the existing rendered profile and exact seed.
+ const style=/<style\b[^>]*\bdata-public-page-style="explore"/i;
+ return style.test(template)?template.replace(entry,'').replace(style,match=>start+match):template.replace(entry,start);
+}
 export function profilePreviewHtml(html:string,username:string,profile:PublicProfile|null,error?:string,content?:string,carryFamily=false,compiledPublicName?:string,carryProfile=false){
  const publicUsername=publicProfileUsername(username,profile?.receivingUsername??compiledPublicName);
  const name=profile?.displayName?.trim()||'Profile',title=name+' | Bankeiz',description=profile?.bio??`Explore @${publicUsername}'s public assets and activity.`,canonical='https://bankeiz.com'+profilePagePath(publicUsername);
