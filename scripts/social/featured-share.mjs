@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import {Resvg} from '@resvg/resvg-js';
+import {readFile} from 'node:fs/promises';
 import {bankMarkPaths} from '../../branding/bank-mark.mjs';
 
 const scene=(topic,lines,caption,image,alt,theme='navy')=>({topic,lines,caption,image,alt,theme});
@@ -16,7 +17,13 @@ const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAl
 
 export async function featuredShareCard(scene,font){
  const dark=scene.theme==='navy',ink=dark?'#f1f5ff':'#122641',accent=dark?'#aabaff':'#234dc8',copy=dark?'#b6c8e9':'#425879';
- const type=`<svg xmlns="http://www.w3.org/2000/svg" width="1730" height="909" viewBox="0 0 1730 909">
+ const asset=await readFile(new URL(scene.image,import.meta.url));
+ const image=await sharp(asset).png().toBuffer();
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1730" height="909" viewBox="0 0 1730 909">
+  <defs><radialGradient id="room" cx="76%" cy="48%" r="69%">
+    <stop stop-color="${dark?'#17325e':'#e3edff'}"/><stop offset="100%" stop-color="${dark?'#081527':'#f8faff'}"/>
+  </radialGradient></defs><rect width="1730" height="909" fill="url(#room)"/>
+  <image x="943" y="70" width="764" height="764" href="data:image/png;base64,${image.toString('base64')}"/>
   <svg x="94" y="102" width="67" height="67" viewBox="112 112 288 288" fill="${ink}">${bankMarkPaths}</svg>
   <text x="94" y="258" fill="${accent}" font-family="Inter" font-weight="600" font-size="28" letter-spacing="3.4">${escape(scene.topic.toUpperCase())}</text>
   <g font-family="Inter" font-weight="600" letter-spacing="-5.8">
@@ -25,14 +32,6 @@ export async function featuredShareCard(scene,font){
   </g>
   <text x="94" y="666" fill="${copy}" font-family="Inter" font-size="34">${escape(scene.caption)}</text>
  </svg>`;
- const background=`<svg xmlns="http://www.w3.org/2000/svg" width="1730" height="909">
-  <defs><radialGradient id="room" cx="76%" cy="48%" r="69%">
-    <stop stop-color="${dark?'#17325e':'#e3edff'}"/><stop offset="100%" stop-color="${dark?'#081527':'#f8faff'}"/>
-  </radialGradient></defs><rect width="1730" height="909" fill="url(#room)"/>
- </svg>`;
- const image=await sharp(new URL(scene.image,import.meta.url).pathname)
-  .resize(764,764,{fit:'contain',background:'#00000000'}).png().toBuffer();
- return sharp(Buffer.from(background)).composite([
-  {input:image,left:943,top:70},{input:new Resvg(type,{font}).render().asPng()},
- ]).png({palette:true,colours:256,dither:.42,compressionLevel:9}).toBuffer();
+ const rendered=new Resvg(svg,{font}).render().asPng();
+ return sharp(rendered).png({palette:true,colours:256,dither:.42,compressionLevel:9}).toBuffer();
 }
