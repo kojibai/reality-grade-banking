@@ -1,11 +1,12 @@
 import type { Panel } from '../components/BottomNav';
+import { businessCheckoutHash } from '../content/business-offer.mjs';
 import type { UIAction } from './useBank';
 import { nearbyPaymentHashPrefix, nearbyPaymentLinkToken } from '../receiz/wallet-nearby-link';
 const storeOwnerId=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export interface ConsoleRoute { panel: Panel; sheet: UIAction | null; }
 export function sheetCloseBehavior(state: { overlayEntry?: boolean; sheet?: UIAction } | null): 'back' | 'replace' { return state?.overlayEntry ? 'back' : 'replace'; }
 export function routeHash(panel: Panel, action: UIAction | null = null): string {
-  if(action?.kind==='messages'&&action.business)return '#account/messages/business';
+  if(action?.kind==='messages'&&action.business)return businessCheckoutHash;
   if(action?.kind==='profile'&&action.vaults==='create')return '#account/profile/vaults/create';
   if(action?.kind==='balance'&&action.focus==='settlement')return `#${panel}/balance/settlement`;
   if (!action) return `#${panel}`;

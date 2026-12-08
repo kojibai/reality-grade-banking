@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {OpenIdentity} from '../../receiz/native-identity';
-export const BUSINESS_ENTRY_HASH='#account/messages/business';
+import {businessCheckoutHash as BUSINESS_ENTRY_HASH} from '../../content/business-offer.mjs';
+export {BUSINESS_ENTRY_HASH};
 export const BUSINESS_OPENING_MESSAGE='Show me how Business can make managing my money easier.';
 export interface BusinessStart {title:string;question:string;hint:string;}
 export const BUSINESS_FIRST_TASK:BusinessStart=Object.freeze({title:'Make the money side of my business easier.',question:'Help me understand my money and take financial admin off my list. Ask which payment, cash-flow question or follow-up I want to handle, then work from the records I choose and prepare a next step for my review.',hint:'Bring the payment question, costs, commitments or client follow-up you want to work through.'});

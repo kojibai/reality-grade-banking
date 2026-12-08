@@ -1,7 +1,8 @@
 // Public offer facts only. Existing Receiz billing confirms actual terms and access.
+export const businessCheckoutHash='#account/messages/business';
 export const businessOffer=Object.freeze({
  monthlyCredits:7500,
- checkoutHref:'/#account/messages/business',
+ checkoutHref:'/'+businessCheckoutHash,
  prices:Object.freeze({
   month:Object.freeze({label:'$149/month',renewal:'Renews monthly until cancelled.'}),
   year:Object.freeze({label:'$1,499/year',renewal:'Renews yearly until cancelled.'}),

@@ -1,5 +1,5 @@
 import {useRef,useState,useSyncExternalStore} from 'react';
-import {ArrowLeft,ArrowUpRight,FileText,MessageSquare,PanelRightOpen,Sparkles} from 'lucide-react';
+import {ArrowLeft,ArrowUpRight,ChevronDown,FileText,MessageSquare,PanelRightOpen,Sparkles} from 'lucide-react';
 import {clientWorkScenarios} from '../content/client-work-scenarios.mjs';
 import {MessageNavigation} from '../features/messages/MessageNavigation';
 import {WorkspaceHeader,type RelationshipWorkspaceTab} from '../features/messages/WorkspaceHeader';
@@ -32,8 +32,16 @@ export function ClientWorkDemo({scenarioId,intent='proposal',idPrefix='client-wo
  const sources=state.messages.filter(message=>!query.trim()||message.body.toLowerCase().includes(query.trim().toLowerCase())).map(message=>({id:message.id,by:message.author==='client'?content.client.name:'You',date:'Example conversation',body:message.body}));
  function message(row:ExampleMessage){return <div key={row.id} data-example-message={row.id} tabIndex={-1} className={row.author==='you'?'bank-message-own':'bank-message-other'}><small className="bank-message-sender">{row.author==='client'?content.client.name:'You'} · Example</small><p>{row.body}</p>{row.file&&<DocumentFilePreview file={row.file} example/>}<small className="client-work-message-time">{row.file?'Plain draft · Not sent':'Local example message'}</small></div>;}
  return <section data-client-work-demo className="client-work-demo" aria-label="Interactive client work example" id={idPrefix}>
-  <div className="client-work-demo-intro"><div><span className="client-work-demo-eyebrow">Try the real interface</span><h2>One client. The whole conversation.</h2><p>Open Workspace, edit a draft and download your file.</p></div><label htmlFor={idPrefix+'-scenario'}><span>Choose your work</span><select id={idPrefix+'-scenario'} value={selected} onChange={event=>choose(event.target.value)}>{clientWorkScenarios.map(scenario=><option key={scenario.id} value={scenario.id}>{scenario.title}</option>)}</select></label></div>
-  <p className="client-work-demo-disclosure">Local example · Fictional clients and scripted Twin replies. Messages and drafts stay in this page’s memory. No account, sending, signing or payment.</p>
+  <div className="client-work-demo-controls">
+   <label className="client-work-demo-picker" htmlFor={idPrefix+'-scenario'}>
+    <span>Choose your work</span>
+    <span className="client-work-demo-field">
+     <select id={idPrefix+'-scenario'} value={selected} onChange={event=>choose(event.target.value)}>{clientWorkScenarios.map(scenario=><option key={scenario.id} value={scenario.id}>{scenario.title}</option>)}</select>
+     <ChevronDown size={18} aria-hidden="true"/>
+    </span>
+   </label>
+   <p className="client-work-demo-disclosure">Fictional clients and scripted Twin replies. Your drafts stay on this page.</p>
+  </div>
   <div className="product-screen client-work-demo-screen"><aside className="client-work-demo-sidebar" aria-label="Example conversations"><div><MessageSquare size={18}/><strong>Messages</strong><small>Your client relationships</small></div>{clientWorkScenarios.map(scenario=><button type="button" key={scenario.id} aria-current={selected===scenario.id?'page':undefined} onClick={()=>choose(scenario.id)}><span className="client-work-demo-avatar">{scenario.client.name.split(' ').map(word=>word[0]).slice(0,2).join('')}</span><span><strong>{scenario.client.name}</strong><small>{scenario.title}</small></span></button>)}<a href="/#account/messages">Use with your own clients<ArrowUpRight size={14}/></a></aside>
    <div className="bank-messaging client-work-demo-main">
     <MessageNavigation twinFirst={false} mode={view==='workspace'?'twin':'inbox'} organizing={false} hasOrganizer={false} onWarmOrganizer={noop} onOrganizer={noop} onView={next=>{setView(next==='twin'?'workspace':'thread');if(next==='twin')setTab('twin');}} onNew={()=>setView('inbox')}/>

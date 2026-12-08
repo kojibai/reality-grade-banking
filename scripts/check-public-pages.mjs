@@ -3,6 +3,7 @@ import {withAppAppearance} from './app-appearance.mjs';
 import {publicRouteAliases} from '../src/content/public-routes.mjs';
 import {agenticFinanceEntrances,agenticFinanceNavigationPaths} from '../src/content/agentic-finance.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
+import {businessOffer} from '../src/content/business-offer.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { gzipSync,gunzipSync } from 'node:zlib';
@@ -235,6 +236,10 @@ const sw = await readFile('dist/sw.js', 'utf8'); assert.ok(sw.includes('qr-decod
 const uniqueImages=new Set(),uniqueTitles=new Set(),uniqueDescriptions=new Set();
 for(const page of publicPages){
  const html=await readFile(`dist${page.path}index.html`,'utf8'),head=html.match(/<head>([\s\S]+?)<\/head>/)[1],image=socialImages.images[page.path],bytes=await readFile('dist'+image.url),url=publicOrigin+page.path;
+ for(const [link,attributes,label] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)){
+  if(!attributes.includes('data-business-checkout')&&!/^\s*Get Business\b/.test(label))continue;
+  assert.ok(attributes.includes('data-business-checkout')&&attributes.includes(`href="${businessOffer.checkoutHref}"`),`Business checkout on ${page.path}: ${link.slice(0,160)}`);
+ }
  assert.equal((head.match(/<title>/g)??[]).length,1,`Single title: ${page.path}`);assert.ok(head.includes(`<title>${escapeMetadata(page.title)}</title>`));
  assert.equal((head.match(/rel="canonical"/g)??[]).length,page.template?0:1);if(!page.template)assert.ok(head.includes(`rel="canonical" href="${url}"`));
  assert.ok(head.includes(`name="description" content="${escapeMetadata(page.description)}"`));

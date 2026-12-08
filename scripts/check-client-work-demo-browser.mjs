@@ -49,6 +49,50 @@ try{
   assert.equal(await page.locator('dialog[open]').count(),0,'Embedded editors never open a modal or lock the page.');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(api,[],'The example never starts account, AI or transaction APIs.');assert.deepEqual(errors,[],'No browser or hydration errors.');
   results.push({width,javaScript:true,scenarios:12,sameDOMHydration:true,editedPDF:true,pdfCanvas:true,editedWord:true,draftRetention:true,APIs:0,errors:0});await context.close();
  }
+ for(const colorScheme of ['dark','light']){
+  const context=await browser.newContext({viewport:{width:440,height:852},colorScheme,serviceWorkers:'block',hasTouch:true});
+  const page=await context.newPage();
+  try{
+   await page.goto(origin+'/business/',{waitUntil:'domcontentloaded'});
+   const bar=page.locator('.business-mobile-action');
+   const hero=page.locator('.business-hero [data-business-checkout]');
+   const checkout=bar.locator('[data-business-checkout]');
+   assert.equal(await bar.isVisible(),true);
+   assert.equal(await checkout.getAttribute('href'),await hero.getAttribute('href'));
+   assert.equal(await checkout.getAttribute('class'),await hero.getAttribute('class'));
+   const example=page.locator('.business-client-work .client-work-example');
+   const picker=example.getByLabel('Choose your work');
+   await example.getByRole('heading',{name:'Try the client Workspace.'}).scrollIntoViewIfNeeded();
+   await bar.waitFor({state:'hidden'});
+   assert.equal(await example.getByRole('heading',{level:2}).count(),1);
+   const colors=await picker.evaluate(select=>{
+    const {color,backgroundColor}=getComputedStyle(select);
+    const heading=select.closest('.client-work-example').querySelector('h2');
+    return {color,backgroundColor,heading:getComputedStyle(heading).color};
+   });
+   assert.deepEqual(colors,colorScheme==='dark'
+    ?{color:'rgb(238, 244, 255)',backgroundColor:'rgb(13, 26, 46)',heading:'rgb(238, 244, 255)'}
+    :{color:'rgb(23, 43, 69)',backgroundColor:'rgb(255, 255, 255)',heading:'rgb(23, 43, 69)'});
+   await picker.selectOption('business-coaching');
+   await example.locator('.bank-thread-toolbar').getByText('Harper Reed · Reed Practice',{exact:true}).waitFor({state:'visible'});
+   await example.getByRole('button',{name:'Open Workspace',exact:true}).first().click();
+   await example.getByRole('button',{name:'Work',exact:true}).waitFor({state:'visible'});
+   assert.equal(await bar.isVisible(),false);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.screenshot({path:resolve(output,'business-workspace-'+colorScheme+'.png')});
+   await hero.focus();
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   await bar.waitFor({state:'visible'});
+
+   // Observe the real navigation without opening an account or a payment session.
+   await page.route(origin+'/',route=>route.fulfill({contentType:'text/html',body:'<title>Local checkout destination</title>'}));
+   const purchase=colorScheme==='dark'?checkout:hero;
+   await purchase.click();
+   await page.waitForURL(origin+'/#account/messages/business');
+   assert.equal(await page.title(),'Local checkout destination');
+   results.push({path:'/business/',width:440,colorScheme,themeMatched:true,checkoutMatchesHero:true,uncoveredDemo:true});
+  }finally{await context.close();}
+ }
  const retained=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),heldPage=await retained.newPage();
  await heldPage.route('**/api/**',()=>new Promise(()=>{}));await heldPage.goto(origin+'/learn/guides/',{waitUntil:'domcontentloaded'});await heldPage.evaluate(()=>{window.__heldClientWorkNavigation=true;});await heldPage.locator('[data-guide-card][href="/proposals/"]').click();await heldPage.waitForURL('**/proposals/');await heldPage.waitForFunction(()=>Object.keys(document.querySelector('[data-client-work-demo]')??{}).some(key=>key.startsWith('__reactFiber$')));await heldPage.evaluate(()=>{window.__heldExampleMessage=document.querySelector('[data-example-message="brief"]');});await heldPage.locator('a[href="/business/invoices/"]').first().click();await heldPage.waitForURL('**/business/invoices/');await heldPage.getByRole('button',{name:'Draft invoice',exact:true}).waitFor({state:'visible'});assert.equal(await heldPage.evaluate(()=>window.__heldClientWorkNavigation),true,'Already-held app navigation stays in the same document');assert.equal(await heldPage.evaluate(()=>window.__heldExampleMessage.isConnected),false,'Held navigation disposes the previous example');await retained.close();results.push({retainedPublicNavigation:true,disposedExample:true});
  passed=true;console.log(JSON.stringify({passed,checks:results}));

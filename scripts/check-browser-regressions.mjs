@@ -181,6 +181,25 @@ try{
   }finally{await context.close();}
  }
  console.log('Verified the Agent and Agentic Finance pages at 390, 440 and 1440 px, including artwork input, payment stages, theme handoff and mobile gutters.');
+ for(const colorScheme of ['dark','light']){
+  const context=await browser.newContext({viewport:{width:440,height:852},colorScheme,javaScriptEnabled:false,serviceWorkers:'block'});
+  const page=await context.newPage();
+  try{
+   await page.goto(origin+'/learn/earn-from-originals/');
+   const chain=page.locator('.originals-value-chain');
+   assert.deepEqual(await chain.locator('strong').allTextContents(),['Seal','Accrue','Sign','Unlock']);
+   const steps=await chain.locator('div > span').evaluateAll(badges=>badges.map(badge=>{
+    const {color,backgroundColor}=getComputedStyle(badge);
+    return {number:badge.textContent,color,backgroundColor};
+   }));
+   const colors=colorScheme==='dark'
+    ?{color:'rgb(170, 186, 255)',backgroundColor:'rgb(38, 58, 88)'}
+    :{color:'rgb(40, 80, 216)',backgroundColor:'rgb(255, 255, 255)'};
+   assert.deepEqual(steps,['01','02','03','04'].map(number=>({number,...colors})));
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'The value steps fit the viewport.');
+   results.push({gate:'originals-value-step-theme',colorScheme,width:440});
+  }finally{await context.close();}
+ }
  // A complete Together story and its Twin must fit without lateral scroll.
  for(const width of [320,390,768,900,1200]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();

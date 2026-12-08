@@ -7,6 +7,8 @@ import App from '../src/App';
 import {beginProfileAccountAction,consumeProfileAccountAction,readProfileAccountAction} from '../src/receiz/profile-actions';
 import {parsePublicProfile} from '../src/receiz/public-profile';
 import {profileFixture} from './fixtures/public-profile';
+import {businessCheckout,businessMobileAction} from '../scripts/business-page.mjs';
+import {businessCheckoutHash} from '../src/content/business-offer.mjs';
 const fixture = vi.hoisted(() => ({ identity: { binding: { identityOwnerReceizId: 'receiz_device_fixture', artifactOwnerReceizId: 'fixture.receiz.id' }, localHistory: {}, listDeposits: async () => [], pendingCardDeposit: async () => null } }));
 vi.mock('../src/receiz/useNativeAccount', () => ({ useNativeAccount: () => ({ identity: fixture.identity, wallet: null, opening: false, busy: false, error: null, observedAt: null, refresh: async () => {}, forget: async () => {} }) }));
 vi.mock('../src/features/market/Market', () => ({ Market: ({active}:{active:boolean}) => <span data-market-active={String(active)}/> }));
@@ -138,16 +140,29 @@ it('retains the opened messaging session and unsent draft through close and brow
  finally{act(()=>root.unmount());host.remove();history.replaceState(null,'','/');}
 });
 
-it('composes Get Business with the retained account and opens the assistant request without the standalone upgrade sheet',async()=>{
- history.replaceState(null,'','/business/');const host=document.createElement('div'),root=createRoot(host);document.body.append(host);
+it('opens the same native in-Messages Business review from the hero and mobile bar',async()=>{
+ history.replaceState(null,'','/business/');
+ const host=document.createElement('div'),root=createRoot(host),data=document.createElement('script'),marketing=document.createElement('div');
+ host.id='root';marketing.id='public-learn-root';data.id='receiz-navigation';data.type='application/json';
+ const content=`<main>${businessCheckout()}</main>${businessMobileAction()}`;
+ marketing.innerHTML=content;
+ data.textContent=JSON.stringify({pages:{'/business/':{head:'<title>Business</title>',content}},bank:{head:'<title>Bank</title>',styles:[],entry:'/unused.js'}});
+ document.body.append(host,marketing,data);
+ const scroll=vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
  try{
   await act(async()=>root.render(<App/>));
-  history.pushState(null,'','/#account/messages/business');
-  await act(async()=>dispatchEvent(new Event('receiz-bank:surface')));
-  expect(host.querySelector('[data-messaging-active]')?.getAttribute('data-messaging-active')).toBe('true');
-  expect(host.querySelector('[data-business-entry]')?.getAttribute('data-business-entry')).toBeTruthy();
-  expect(host.querySelector('.bank-twin-upgrade')).toBeNull();
- }finally{act(()=>root.unmount());host.remove();history.replaceState(null,'','/');}
+  const router='// All public guides'+readFileSync('public/learn/learn.js','utf8').split('// All public guides')[1];
+  new Function('window','document','location','history','scrollTo','Event','URL',router)(window,document,location,history,scroll,Event,URL);
+  const navigate=(data as unknown as {navigate:(path:string)=>void}).navigate;
+  for(const selector of ['main [data-business-checkout]','.business-mobile-action [data-business-checkout]']){
+   await act(async()=>marketing.querySelector<SVGElement>(selector+' svg')!.dispatchEvent(new MouseEvent('click',{bubbles:true,button:0,cancelable:true})));
+   expect(location.hash).toBe(businessCheckoutHash);
+   expect(host.querySelector('[data-messaging-active]')?.getAttribute('data-messaging-active')).toBe('true');
+   expect(host.querySelector('[data-business-entry]')?.getAttribute('data-business-entry')).toBeTruthy();
+   expect(host.querySelector('.bank-twin-upgrade')).toBeNull();
+   await act(async()=>navigate('/business/'));
+  }
+ }finally{act(()=>root.unmount());host.remove();marketing.remove();data.remove();scroll.mockRestore();history.replaceState(null,'','/');}
 });
 
 it('lands a restored account directly in the requested Create an asset composer',async()=>{
