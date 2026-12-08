@@ -109,14 +109,15 @@ try{
    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),colorScheme);
    assert.equal(await page.locator('.learn-header .header-enter').evaluate(node=>getComputedStyle(node).backgroundColor),colorScheme==='dark'?'rgb(30, 45, 65)':'rgb(20, 40, 63)');
    await page.screenshot({path:resolve(output,`agentic-finance-${colorScheme}-${width}.png`)});
-   const art=page.locator('[data-af-scene="finance-brain"] [data-af-charge]');
+   const art=page.locator('[data-af-scene="finance-orbit"] [data-af-charge]:visible');
    const glass=art.locator('.af-glass-frame');
    await verifyFilaments(art);
    if(width<600)await art.tap();else await art.click();
-   await page.waitForFunction(()=>document.querySelector('[data-af-scene="finance-brain"] .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-af-scene="finance-orbit"] .af-spark')].some(spark=>spark.getAnimations().some(animation=>animation.playState==='running')));
    assert.equal(await art.evaluate(node=>getComputedStyle(node).touchAction),'manipulation');
    assert.equal(await glass.evaluate(node=>getComputedStyle(node).maskImage),'none');
-   assert.equal(await art.locator('img').getAttribute('src'),'/learn/twin-intelligence/finance-brain.webp');
+   assert.match(await glass.evaluate(node=>getComputedStyle(node).backgroundImage),new RegExp('agentic-finance-'+colorScheme+'\\.webp'));
+   assert.equal(await page.locator('#live-twin [data-af-scene="finance-showcase"] img').getAttribute('src'),'/learn/twin-intelligence/finance-feature.webp');
    if(width===1440){
     const box=await glass.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     await page.mouse.move(x,y);
@@ -151,6 +152,7 @@ try{
    assert.match(await example.locator('[data-workflow-turn]').last().textContent(),/Mira/);
    const opposite=colorScheme==='dark'?'light':'dark';
    await appearance.click();
+   assert.match(await art.locator('.af-glass-frame').evaluate(node=>getComputedStyle(node).backgroundImage),new RegExp('agentic-finance-'+opposite+'\\.webp'));
    if(width===1440){
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     await page.screenshot({path:resolve(output,'agentic-finance-dark-1440.png')});
@@ -158,11 +160,16 @@ try{
    await page.getByRole('link',{name:'Explore the agent',exact:true}).click();
    await page.waitForURL('**/agent/');
    assert.equal((await page.locator('.learn-brand').textContent()).trim(),'','Agent keeps the shared logo-only header');
-   const agentArt=page.locator('[data-af-scene="agent"] [data-af-charge]');
-   assert.equal(await agentArt.locator('img').getAttribute('src'),'/learn/agent-crystal.webp');
+   const agentArt=page.locator('.op-hero [data-af-scene="finance-brain"] [data-af-charge]');
+   assert.equal(await agentArt.locator('img').getAttribute('src'),'/learn/twin-intelligence/finance-brain.webp');
    if(width<600)await agentArt.tap();else await agentArt.click();
-   await page.waitForFunction(()=>document.querySelector('[data-af-scene="agent"] .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
+   await page.waitForFunction(()=>document.querySelector('.op-hero [data-af-scene="finance-brain"] .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
    assert.equal(await agentArt.locator('.af-glass-frame').evaluate(node=>getComputedStyle(node).transform),'none');
+   const roles=page.locator('#your-agents .op-crystal-labels li');
+   assert.equal(await roles.count(),3);
+   const rowPositions=await roles.evaluateAll(items=>items.map(item=>item.getBoundingClientRect().top));
+   assert.ok(rowPositions[0]<rowPositions[1]&&rowPositions[1]<rowPositions[2],'The agent role labels follow the vertical glass rail.');
+   assert.ok(await page.locator('#your-agents .op-crystal-anchor').isVisible());
    await appearance.waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.bankAppearance),opposite);
    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),opposite);

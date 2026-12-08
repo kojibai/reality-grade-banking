@@ -1,0 +1,49 @@
+[data-crystal-diagram] {
+  --crystal-bright: #f5f9ff;
+  --crystal-rim: #d3e1f6;
+  --crystal-depth: #e5eefb;
+  --crystal-edge: #7894ba;
+  --crystal-sheen: #9fc0f1;
+  --crystal-ink: #172b47;
+  --crystal-detail: #4b6384;
+  --crystal-current: #285ece;
+  --crystal-solid: #2c54af;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-bank-appearance]) [data-crystal-diagram] {
+    --crystal-bright: #253d5e;
+    --crystal-rim: #233957;
+    --crystal-depth: #14263d;
+    --crystal-edge: #597aa2;
+    --crystal-sheen: #8cb7e8;
+    --crystal-ink: #eff5ff;
+    --crystal-detail: #bfcee4;
+    --crystal-current: #82beff;
+    --crystal-solid: #214a98;
+  }
+}
+html[data-bank-appearance="dark"] [data-crystal-diagram] {
+  --crystal-bright: #253d5e;
+  --crystal-rim: #233957;
+  --crystal-depth: #14263d;
+  --crystal-edge: #597aa2;
+  --crystal-sheen: #8cb7e8;
+  --crystal-ink: #eff5ff;
+  --crystal-detail: #bfcee4;
+  --crystal-current: #82beff;
+  --crystal-solid: #214a98;
+}
+
+[data-crystal-diagram] [data-crystal-material="face"] stop:nth-child(1) { stop-color:var(--crystal-bright); }
+[data-crystal-diagram] [data-crystal-material="face"] stop:nth-child(2) { stop-color:var(--crystal-rim); }
+[data-crystal-diagram] [data-crystal-material="face"] stop:nth-child(3) { stop-color:var(--crystal-depth); }
+[data-crystal-diagram] [data-crystal-material="bevel"] stop:first-child { stop-color:var(--crystal-sheen); }
+[data-crystal-diagram] [data-crystal-material="bevel"] stop:last-child { stop-color:var(--crystal-edge); }
+[data-crystal-diagram] [data-crystal-material="core"] stop:first-child { stop-color:#628dd6; }
+[data-crystal-diagram] [data-crystal-material="core"] stop:last-child { stop-color:var(--crystal-solid); }
+[data-crystal-diagram] [data-crystal-label="ink"] { fill:var(--crystal-ink); }
+[data-crystal-diagram] .scene-small { fill:var(--crystal-detail); }
+[data-crystal-diagram] [data-crystal-reflection] { stroke:var(--crystal-sheen); stroke-opacity:.3; }
+[data-crystal-diagram] .scene-edge { stroke:var(--crystal-edge); filter:none; }
+[data-crystal-diagram] .scene-person-glyph { fill:var(--crystal-detail); }
+[data-crystal-diagram] :is(.scene-current,.coop-connection-pulse,.pt-spark,.together-flow,.twin-stream,.vp-evidence-stream) { stroke:var(--crystal-current); }

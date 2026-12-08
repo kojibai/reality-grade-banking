@@ -7,6 +7,45 @@ const agentTraces = [
 ];
 const artworkHeight = new Map(publicIllustrations.map(({key,width,height})=>[key,Math.round(height*1000/width)]));
 const authoredTraces = {
+  'finance-orbit-dark': [
+    'M503 180C502 234 505 288 503 325S503 382 503 411',
+    'M237 225C260 282 346 328 432 377S595 438 692 429C738 425 769 400 785 371',
+    'M315 454C305 395 337 314 369 258S431 166 491 115S592 45 626 97C645 123 652 162 652 198',
+    'M652 197C651 289 594 383 532 463S438 538 400 540',
+    'M428 292L503 208L580 292L503 415L428 292',
+  ],
+  'finance-orbit-light': [
+    'M500 192C500 258 498 326 500 397',
+    'M220 322C262 358 385 371 500 374S702 360 775 323',
+    'M231 135C232 166 265 212 288 238',
+    'M271 80C346 71 426 102 492 135S612 222 635 283',
+    'M231 520C266 551 346 528 411 497S578 394 651 335S775 202 798 122',
+    'M428 298L498 200L575 298L500 403L428 298',
+  ],
+  'agent-identities': [
+    'M260 991L260 1018C258 1051 271 1073 302 1089L443 1166Q483 1187 485 1221',
+    'M260 394L259 485',
+    'M259 714L259 811',
+  ],
+  'agent-workflow': [
+    'M222 339C263 338 293 367 331 393S415 436 479 443',
+    'M639 415C683 398 703 362 736 349Q750 343 784 344',
+  ],
+  'outcome-proof': [
+    'M172 523L173 547Q174 575 200 576H459Q498 578 498 531',
+    'M821 522L821 547Q821 577 791 577H544Q502 576 502 532',
+  ],
+  'outcome-recover': [
+    'M386 336H404Q421 335 421 319V246Q421 227 437 211L536 116Q551 100 578 103H651Q670 103 670 121L671 172',
+  ],
+  'outcome-get-paid': [
+    'M285 342Q306 334 329 345Q357 354 382 338',
+    'M585 338Q613 354 635 344Q674 334 710 340',
+    'M101 481H350Q377 482 392 463',
+  ],
+  'outcome-fraud': [
+    'M597 358C650 359 697 360 744 359',
+  ],
   'audience-people': [
     'M300 748C362 744 433 707 488 672S566 630 604 577',
   ],
@@ -227,7 +266,7 @@ export function chargedArtworkEnergy(scene) {
   const art=scene==='not-found'
     ? traces(brokenCircuit.slice(0,2))+branches(brokenCircuit)
     : traces(glass);
-  const height=artworkHeight.get(scene)??(scene.endsWith('-showcase')?525:667);
+  const height=artworkHeight.get(scene)??(scene==='agent-identities'?1500:scene.endsWith('-showcase')?525:667);
   return `<svg class="af-energy af-energy--filaments" viewBox="0 0 1000 ${height}" fill="none" aria-hidden="true">${art}</svg>`;
 }
 

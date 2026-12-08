@@ -12,7 +12,8 @@ it('adds five distinct canonical outcome pages without redirecting or replacing 
  expect(publicPages.filter(page=>outcomePages.some(outcome=>outcome.path===page.path)).map(page=>page.path)).toEqual(outcomePages.map(page=>page.path));for(const path of ['/guide/','/id/','/protect/','/vaults/','/your-twin/','/in-action/','/learn/get-paid/','/learn/proof-objects/'])expect(publicPage(path)).toBeDefined();
 });
 it.each(['agent','fraud','recover','get-paid','proof'])('keeps %s useful, inspectable and discoverable with unique price-free art',key=>{
- const p=outcomePages.find(p=>p.key===key)!;expect(p.visualLabels).toHaveLength(3);expect(p).not.toHaveProperty('visual');const doc=parse(outcomeContent(p));expect(doc.querySelectorAll('main section').length).toBeGreaterThanOrEqual(6);expect(doc.querySelector('[data-outcome-art="'+key+'"]')).not.toBeNull();expect(doc.querySelector('[data-outcome-art]')?.getAttribute('viewBox')).toBe('0 0 900 680');
+ const p=outcomePages.find(p=>p.key===key)!;expect(p.visualLabels).toHaveLength(3);expect(p).not.toHaveProperty('visual');const doc=parse(outcomeContent(p));expect(doc.querySelectorAll('main section').length).toBeGreaterThanOrEqual(6);const heroScene=key==='agent'?'finance-brain':'outcome-'+key;expect(doc.querySelector('.op-hero [data-af-scene="'+heroScene+'"] img')).not.toBeNull();expect(doc.querySelector('[data-outcome-art]')).toBeNull();
+ if(key!=='agent')expect([...doc.querySelectorAll('.op-crystal-labels strong')].map(label=>label.textContent)).toEqual(p.visualLabels);
  expect(doc.querySelector('canvas,iframe,video')).toBeNull();expect(doc.querySelector('main')?.textContent).toContain('Illustrative');expect(doc.querySelectorAll('main details').length).toBeGreaterThanOrEqual(3);
  expect(doc.querySelector('footer a[href="'+p.path+'"]')).toBeNull();expect(parse(siteFooterHtml('/learn/')).querySelector('a[href="'+p.path+'"]')).not.toBeNull();
  const svg=new DOMParser().parseFromString(shareCardSvg(publicPage(p.path)!),'image/svg+xml');expect(svg.querySelector('parsererror')).toBeNull();expect(svg.querySelector('[data-outcome-art="'+key+'"]')).not.toBeNull();expect(svg.documentElement.textContent).not.toMatch(/\$|149|\/month/i);
@@ -20,6 +21,11 @@ it.each(['agent','fraud','recover','get-paid','proof'])('keeps %s useful, inspec
 it('agent sells continuity and reuses the exact reviewed Business and native conversation paths',()=>{
  const doc=parse(outcomeContent(outcomePages[0]));expect(doc.querySelectorAll('[data-business-checkout]').length).toBeGreaterThanOrEqual(2);for(const a of doc.querySelectorAll('[data-business-checkout]'))expect(a.getAttribute('href')).toBe('/#account/messages/business');
  expect(doc.querySelector('main[data-coop]')).not.toBeNull();expect(doc.querySelector('[data-coop-twin]')).not.toBeNull();expect(doc.querySelector('[data-twin-composer]')).not.toBeNull();expect(doc.querySelector('[data-twin-book-form]')).toBeNull();expect(doc.querySelector('main')?.textContent).toContain('apps that follow the standard');expect(doc.querySelector('main')?.textContent).toContain('authorized');
+ const identityDiagram=doc.querySelector('#your-agents .op-agent-identity-art')!;
+ expect(identityDiagram.querySelector('[data-af-scene="agent-identities"] svg')?.getAttribute('viewBox')).toBe('0 0 1000 1500');
+ expect([...identityDiagram.querySelectorAll('li strong')].map(label=>label.textContent)).toEqual(['Clients','Creative','Operations']);
+ expect(identityDiagram.nextElementSibling?.textContent).toContain('Connected through Bankeiz');
+ expect(doc.querySelector('.op-agent-workflow [data-af-scene="agent-workflow"]')).not.toBeNull();
 });
 it('keeps proof, fraud and recovery promises bound to existing original authority',()=>{
  const fraud=parse(outcomeContent(outcomePages[1])),recover=parse(outcomeContent(outcomePages[2])),proof=parse(outcomeContent(outcomePages[4]));

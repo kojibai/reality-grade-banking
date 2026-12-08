@@ -59,12 +59,12 @@ function continuityExample(page){
   </div></section>`;
 }
 
-export function intelligenceArtwork({scene,src,alt},hero=false){
+export function intelligenceArtwork({scene,src,alt,width=720,height=378,channelSpark=false},hero=false){
   const responsive=hero
     ? ` srcset="${src.replace('.webp','-600.webp')} 600w, ${src} 1024w" sizes="(max-width:780px) 92vw, 53vw" width="1024" height="683" fetchpriority="high"`
-    : ' width="720" height="378" loading="lazy"';
+    : ` width="${width}" height="${height}" loading="lazy"`;
   return `<figure class="ti-art motion-region${hero?'':' ti-art--feature'}" data-af-scene="${scene}" aria-label="${esc(alt)}">
-    <button class="af-glass" type="button" data-af-charge aria-label="${hero?'Pulse the glass sculpture':'Pulse this crystal'}">
+    <button class="af-glass" type="button" data-af-charge${channelSpark?' data-af-channel-spark':''} aria-label="${hero?'Pulse the glass sculpture':'Pulse this crystal'}">
       <span class="af-glass-frame">
         <img class="af-crystal-image" src="${src}"${responsive} alt="" decoding="async">
         ${chargedArtworkFeedback(scene)}

@@ -8,13 +8,14 @@ export function learningScene(page){
  const text=(x,y,value,small=false)=>`<text x="${x}" y="${y}" class="${small?'scene-small':'scene-label'}">${Array.isArray(value)?value.map((line,index)=>`<tspan x="${x}" dy="${index?(small?20:26):0}">${escape(line)}</tspan>`).join(''):escape(value)}</text>`;
  const line=(d,accent=false)=>`<path d="${d}" class="${accent?'scene-line scene-accent':'scene-line'}"/>`;
  const route=(d,delay=0)=>`${line(d)}<path d="${d}" class="scene-current" style="--delay:${delay}s"/>`;
- const node=(x,y,label,stage=0)=>`<g data-scene-stage="${stage}"><circle cx="${x}" cy="${y}" r="29" fill="${glass}" class="scene-edge"/><circle cx="${x}" cy="${y}" r="6" fill="${blue}"/>${text(x,y+55,label,true)}</g>`;
+ const crystal=(x,y,r)=>`<path d="M${x} ${y-r}l${r} ${r*.45}v${r*1.1}l${-r} ${r*.45} ${-r} ${-r*.45}v${-r*1.1}Z" fill="${glass}" class="scene-edge"/>`;
+ const node=(x,y,label,stage=0)=>`<g data-scene-stage="${stage}">${crystal(x,y,29)}<path d="M${x} ${y-7}l6 7-6 7-6-7Z" fill="${blue}"/>${text(x,y+55,label,true)}</g>`;
  const sheet=(x,y,w,h,title,detail='',stage=0)=>`<g data-scene-stage="${stage}"><rect x="${x}" y="${y+7}" width="${w}" height="${h}" rx="18" fill="#dae4f2" opacity=".55"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${glass}" class="scene-edge"/>${text(x+w/2,y+(Array.isArray(title)?28:42),title)}${detail?text(x+w/2,y+70,detail,true):''}</g>`;
  const seal=(x,y,r=31)=>`<g class="scene-seal"><circle cx="${x}" cy="${y}" r="${r}" fill="${glass}" class="scene-edge"/><circle cx="${x}" cy="${y}" r="${r-7}" fill="none" stroke="#b4c6e4"/><path d="m${x-11} ${y} 8 8 16-18" class="scene-line scene-accent"/></g>`;
  const tile=(x,y,size=70)=>`<path d="M${x} ${y}l${size} -${size*.36} ${size} ${size*.36}-${size} ${size*.36}Z" fill="${glass}" class="scene-edge"/>`;
  const stack=(x,y)=>`<g class="scene-float">${tile(x,y+45)}${tile(x,y+23)}${tile(x,y)}</g>`;
  const bars=(x,y,widths)=>widths.map((w,i)=>`<rect x="${x}" y="${y+i*18}" width="${w}" height="5" rx="2.5" fill="${i?'#c5d1e2':'#6e87b3'}"/>`).join('');
- const person=(x,y,name,stage)=>`<g data-scene-stage="${stage}"><circle cx="${x}" cy="${y}" r="33" fill="${glass}" class="scene-edge"/><circle cx="${x}" cy="${y-7}" r="9" fill="${ink}"/><path d="M${x-16} ${y+17}q0-22 16-22t16 22" fill="${ink}"/>${text(x,y+64,name,true)}</g>`;
+ const person=(x,y,name,stage)=>`<g data-scene-stage="${stage}">${crystal(x,y,33)}<circle cx="${x}" cy="${y-7}" r="8" fill="${ink}" class="scene-person-glyph"/><path d="M${x-15} ${y+16}q0-20 15-20t15 20Z" fill="${ink}" class="scene-person-glyph"/>${text(x,y+64,name,true)}</g>`;
  const ledger=(x,y,title)=>`${sheet(x,y,150,170,title)}${bars(x+24,y+75,[102,72,102,85])}${seal(x+121,y+144,23)}`;
  const cases={
  'receiving':()=>`${sheet(30,75,145,170,'Receive','Your ID or link',0)}${bars(55,174,[95,70,82])}${route('M185 158H215')}${sheet(220,95,130,130,'Review','Recipient + amount',1)}${route('M360 158H390',-2)}${sheet(395,65,135,190,'Original','Payment + proof',2)}${bars(420,164,[84,60,76])}${line('M102 274V315H462V274')}${text(280,350,'Your next payment keeps the proof connected.',true)}`,

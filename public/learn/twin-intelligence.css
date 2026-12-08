@@ -128,3 +128,6 @@
  .ti-options{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ti-question,.ti-reply{max-width:95%}
 }
+
+.ti-art [data-af-channel-spark] .af-spark { background:radial-gradient(circle at var(--af-touch-x,50%) var(--af-touch-y,50%),#ddf6ffdc,#5399ff60 8px,transparent 24px); }
+.ti-art [data-af-channel-spark]:active .af-spark { opacity:0; }

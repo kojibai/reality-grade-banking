@@ -151,7 +151,7 @@ function mountChargedArtwork(button) {
 
   button.addEventListener('click', event => {
     const rect = button.getBoundingClientRect();
-    const channel = button.closest('[data-public-imagery]') && paths[0];
+    const channel = button.closest('[data-public-imagery], [data-af-channel-spark]') && paths[0];
     if (channel && rect.width && rect.height) {
       const {width, height} = channel.ownerSVGElement.viewBox.baseVal;
       const point = channel.getPointAtLength(channel.getTotalLength() / 2);
