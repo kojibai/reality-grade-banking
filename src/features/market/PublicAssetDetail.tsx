@@ -15,7 +15,7 @@ import {ShareInventory} from './ShareInventory';
 import {PublicAssetChart} from './PublicAssetChart';
 import {usePublicAssetPeriods} from '../../receiz/market-projection/usePublicAssetPeriods';
 import { formatPublicPrice,publicAssetImagePreviewUrl,safeReceizArtworkUrl, type PublicMarketItem } from '../../receiz/public-market';
-import {ProofMedia,PublicImageDialog} from '../media/ProofMedia';
+import {ProofMedia,PublicImageDialog,PublicCarriedTextReader} from '../media/ProofMedia';
 import {ProofImageCanvas} from '../media/ProofImageCanvas';
 import {ProofCaption} from '../media/ProofCaption';
 import {MomentCard} from '../media/MomentCard';
@@ -87,6 +87,8 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
   const creatorUsername=/^receiz_[a-z0-9]{17}$/.test(carriedCreatorUsername)?'':carriedCreatorUsername;
   const creatorName=creator?.displayName?.trim()&&creator.displayName!==carriedCreatorUsername?creator.displayName.trim():!carriedCreatorUsername?creator?.userId?.trim():undefined;
   const object=<OriginalEngagementContext.Provider value={engagement}><AssetObject rootRef={mediaRoot} key={item.id} label={item.title} front={media??(collectibleArtwork?<PublicCollectibleArtwork item={item} eager/>:item.mediaKind==='moment'?<div className="public-collectible-moment"><MomentCard item={item}/></div>:<div className="public-collectible-face"><span>{marketContentLabel(item)}</span><h2>{item.title}</h2><p>{item.summary}</p><code>{item.assetId}</code><small>Public source presentation</small></div>)} renderBack={()=> <AssetProofBack item={item}/>}/></OriginalEngagementContext.Provider>;
+  const carriedReading=!media&&item.mediaKind==='moment'&&item.carriedText&&<PublicCarriedTextReader key={item.id+':'+item.carriedText.sha256Hex} title={item.title} carriedText={item.carriedText}/>;
+  const objectView=carriedReading?<>{object}{carriedReading}</>:object;
   const placementAction=!readOnly&&currency?.adaptiveSupply&&currencyManagement?.accountUid&&<details className="transaction-proof-details" onToggle={event=>setPlacementOpen(event.currentTarget.open)}>
       <summary>Book a placement</summary>
       {placementOpen&&<Suspense fallback={<p role="status">Opening placements…</p>}><CurrencyPlacement key={item.nativeAsset!.id}
@@ -104,7 +106,7 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
     {publicImageOpen&&publicImage&&<PublicImageDialog item={item} title={item.title} url={publicImage} onClose={()=>setPublicImageOpen(false)}/>}
     {standalone&&owner&&profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)&&<a className="asset-profile-byline" href={profilePagePath(profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername))}><PublicOwnerAvatar item={admission?item:carried??item} src={ownerAvatar} name={item.ownerDisplayName??owner} eager/><span>Owner<span>@{profileUsernameLabel(owner,profile?.receivingUsername??item.ownerReceivingUsername)}</span></span><ExternalLink size={13}/></a>}
     {!standalone&&<AssetPageLinks item={item}/>}
-    {standalone&&<div className="public-asset-media">{object}</div>}
+    {standalone&&<div className="public-asset-media">{objectView}</div>}
     {currency ? (currencyHolding ? <>{currencyHolding}{settingsAction}{currencyMarket}</> : currencyMarket) : <>
     <div className="asset-price public-asset-price"><strong className="asset-price-amount" style={{fontSize:`min(35px, calc((100cqw - 92px) / ${Math.max(1,headline.length*.55)}))`}}>{headline}</strong><span>{showCap?'Market cap':'Market Value'}</span></div>
     {!periods&&item.changePct !== null && <div className={`price-change ${item.changePct >= 0 ? 'positive' : 'negative'}`}>{item.changePct > 0 ? '+' : ''}{item.changePct}%</div>}
@@ -115,7 +117,7 @@ export function PublicAssetDetail({ item, onTrade,readOnly=false,standalone=fals
     {!currencyHolding&&settingsAction}
     {!currency&&<OpenInvestment item={item}/>}
     {!readOnly&&<details className="transaction-proof-details asset-trade-terms"><summary>{currency?'Currency terms':'Ownership & payment'}</summary><p className="body-copy small-copy">{currency?currency.poolPricing?'Buy and sell quotes depend on the funds and units in the pool. Review the exact quote before trading.':currency.issuerControls?'The supply cap is fixed. The issuer or its ratified charter controls purchase terms. Review the current terms before buying.':'The purchase price and supply cap are fixed. Purchases use your available balance and fund the pool. Sell-back returns the units for a share of that pool.':'Inspect the Original for what is included and any use or delivery terms. Your approved trade records the ownership units bought or sold. A completed sale credits the seller’s proceeds to their account; the source and ownership history stay connected.'}</p></details>}
-    {!standalone&&object}
+    {!standalone&&objectView}
     {purchase&&!offer?.locked&&purchase}
     <div className="asset-actions asset-source-links">{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink size={15} strokeWidth={1.5} />Open public source</a>}{verifyUrl && <a href={verifyUrl} target="_blank" rel="noreferrer"><FileCheck2 size={15} strokeWidth={1.5} />Inspect proof</a>}</div>
     {item.summary&&<ProofCaption caption={item.summary}/>}

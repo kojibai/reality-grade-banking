@@ -12,6 +12,27 @@ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 const source={kind:'held' as const,digest:'a'.repeat(64),filename:'source.receiz',bytes:new Uint8Array([1])};
 const media={artifactDigest:source.digest,files:[{kind:'text',filename:'Essay.html',mimeType:'text/html',bytes:new TextEncoder().encode('<p>Bound text</p>'),payloadDigest:'b'.repeat(64),text:'Bound text'}]};
 afterEach(()=>{open.mockReset();readPublic.mockReset();retained.mockReset();vi.restoreAllMocks();});
+it('opens a text-only Moment’s full essay on its asset page without a separate media source',async()=>{
+ const text='The bench was there before anyone asked.\n\nThe complete essay is already carried.';
+ const [item]=parsePublicMarket({ok:true,transport:{publicOriginals:[{
+  id:'profile:artist:bench',receizId:'bench',title:'The Bench',summary:'A place to rest.',
+  profileOriginal:{media:null,hasLongForm:true,longForm:{title:'The Bench',text,sha256Hex:'c'.repeat(64)}},
+ }]}}).items;
+ expect(item.originalUrl).toBeNull();expect(item.originalDigest).toBeNull();
+ const fetcher=vi.spyOn(globalThis,'fetch');
+ vi.spyOn(HTMLDialogElement.prototype,'showModal').mockImplementation(function(this:HTMLDialogElement){this.open=true;});
+ vi.spyOn(HTMLDialogElement.prototype,'close').mockImplementation(function(this:HTMLDialogElement){this.open=false;});
+ const host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(()=>root.render(<PublicAssetDetail item={item} readOnly standalone/>));
+  expect(host.querySelector('.moment-card')).not.toBeNull();
+  const read=host.querySelector<HTMLButtonElement>('[aria-label="Read full text"]');
+  expect(read).not.toBeNull();
+  await act(()=>read!.click());
+  expect(host.querySelector('dialog .proof-reading-text')?.textContent).toBe(text);
+  expect(fetcher).not.toHaveBeenCalled();expect(readPublic).not.toHaveBeenCalled();expect(open).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());}
+});
 it('opens complete carried public text without rereading it or claiming independent verification',async()=>{
  const publicSource={kind:'public' as const,digest:source.digest,url:'https://receiz.com/api/proof-material/packages/'+'b'.repeat(64)+'/artifact',postUrl:'https://receiz.com/v/20261105_1234/ABCDEFGH/123?a=public&ms=1',hasLongForm:true};
  const carriedText={title:'A carried essay',text:'Already present in the selected public object.',sha256Hex:'c'.repeat(64)};
