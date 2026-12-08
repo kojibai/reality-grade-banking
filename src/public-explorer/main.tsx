@@ -11,17 +11,20 @@ import {PublicExplorer} from './PublicExplorer';
 import {assetPageId,assetPageSeed} from '../receiz/public-asset-page';
 import type {PublicMarketItem} from '../receiz/public-market';
 import {profilePageUsername,retainedPublicProfile} from '../receiz/public-profile';
-import {startProfileDocumentRuntime} from './profile-document-entry';
+import {readCarriedProfileFrame,startProfileDocumentRuntime,type CarriedProfileFrame} from './profile-document-entry';
 import '../styles/tokens.css';
 import '../styles/app.css';
 import '../styles/features.css';
 import {publicRuntimeRoot,usePublicRuntimeActive} from '../core/public-runtime';
-type ExplorerDocument={asset?:PublicMarketItem;frame?:PublicFirstFrame;profileSource?:boolean;prepared:PublicMarketDocumentSeed|null;path?:string;reconcilePath?:boolean};
-function PublicExplorerRoot({prepared,path,reconcilePath=false,asset,frame,profileSource=false}:ExplorerDocument){
+type ProfileOpening=CarriedProfileFrame&{completion:Promise<boolean>};
+type ExplorerDocument={opening?:ProfileOpening;asset?:PublicMarketItem;frame?:PublicFirstFrame;profileSource?:boolean;prepared:PublicMarketDocumentSeed|null;path?:string;reconcilePath?:boolean};
+function PublicExplorerRoot({prepared,path,reconcilePath=false,asset,frame,profileSource=false,opening}:ExplorerDocument){
  const active=usePublicRuntimeActive('explore'),[initial,setInitial]=useState(!!prepared||!!asset||profileSource),entryPath=prepared?path??'/'+prepared.path+'/':undefined;
  useEffect(()=>{setInitial(false);if(!reconcilePath||!entryPath||entryPath===location.pathname)return;let alive=true;queueMicrotask(()=>{if(alive)dispatchEvent(new Event('receiz-bank:surface'));});return()=>{alive=false;};},[]);
+ const [openingProfile,setOpeningProfile]=useState(opening?.profile);
+ useEffect(()=>{if(!opening)return;let alive=true;void opening.completion.then(adopted=>{if(alive&&adopted)setOpeningProfile(undefined);});return()=>{alive=false;};},[opening]);
  const preparedHistory=prepared?publicMarketDocumentHistory(prepared):undefined,preparedSource=profileSource?{catalog:null,historyCatalog:null,pulse:frame!.pulse,quoteStatus:'stale' as const,sportsStatus:'missing' as const,status:'stale' as const,error:null,refresh:async()=>{}}:prepared||asset?{catalog:prepared?.catalog??null,historyCatalog:prepared?.catalog??null,pulse:prepared?.asOfPulse??frame!.pulse,quoteStatus:'stale' as const,sportsStatus:prepared?.catalog.items.some(item=>item.category==='sports')?'retained' as const:'missing' as const,status:'stale' as const,error:null,refresh:async()=>{}}:undefined;
- return <PublicDocumentCapabilitiesContext.Provider value={initial?{intersectionObserver:false}:undefined}><PublicDocumentFormatContext.Provider value={initial?(profileSource?frame:prepared?.format??frame):undefined}><PublicDocumentPulseContext.Provider value={initial&&(asset||profileSource)?frame?.pulse:undefined}><PublicExplorer active={active&&!initial} initialPath={profileSource?path:prepared?path??'/'+prepared.path+'/':undefined} initialSource={initial?preparedSource:undefined} initialVisibleCount={prepared?.visibleCount} initialHistory={preparedHistory} initialAsset={initial?asset:undefined} initialAsOfPulse={initial?(profileSource?frame?.pulse:prepared?.asOfPulse??frame?.pulse):undefined}/></PublicDocumentPulseContext.Provider></PublicDocumentFormatContext.Provider></PublicDocumentCapabilitiesContext.Provider>;
+ return <PublicDocumentCapabilitiesContext.Provider value={initial?{intersectionObserver:false}:undefined}><PublicDocumentFormatContext.Provider value={initial?(profileSource?frame:prepared?.format??frame):undefined}><PublicDocumentPulseContext.Provider value={initial&&(asset||profileSource)?frame?.pulse:undefined}><PublicExplorer active={active&&!initial} openingProfile={openingProfile} initialPath={profileSource?path:prepared?path??'/'+prepared.path+'/':undefined} initialSource={initial?preparedSource:undefined} initialVisibleCount={prepared?.visibleCount} initialHistory={preparedHistory} initialAsset={initial?asset:undefined} initialAsOfPulse={initial?(profileSource?frame?.pulse:prepared?.asOfPulse??frame?.pulse):undefined}/></PublicDocumentPulseContext.Provider></PublicDocumentFormatContext.Provider></PublicDocumentCapabilitiesContext.Provider>;
 }
 // Only the actual HTML module entry is a boot display. Router imports are
 // later accepted documents and must supersede pending historical cache reads.
@@ -47,15 +50,15 @@ function adoptResolvedPublicDocument(prepared:PublicMarketDocumentSeed,initialDo
  adoptPublicMarketDocument(prepared,page?.preparedRevision===prepared.generation&&(page.preparedState==='current'||page.preparedState==='retained')?{state:page.preparedState,identity:page.preparedBankIdentity}:undefined,{initialDocument});
  if(prepared.capitalization&&!preparedBankCatalogState().value&&!preparedBankCatalogState().carried)publishMarketDisplaySource(prepared.capitalization);
 }
-function mountResolvedPublicDocument(root:HTMLElement,prepared:PublicMarketDocumentSeed|null,reconcilePath=false){
+function mountResolvedPublicDocument(root:HTMLElement,prepared:PublicMarketDocumentSeed|null,reconcilePath=false,opening?:ProfileOpening){
  const mounted=roots.get(root);if(mounted)return mounted;
  const initialDocument=initialDocumentEntry&&root===document.querySelector<HTMLElement>('[data-public-runtime="explore"]');initialDocumentEntry=false;
  if(prepared)adoptResolvedPublicDocument(prepared,initialDocument);
  const profileEntry=!!prepared&&root.hasAttribute('data-public-profile-entry'),profilePath=profileEntry&&profilePageUsername(location.pathname)?location.pathname:undefined;
  const current=preparedBankCatalogState(),selected=profileEntry?(current.value??current.carried)?.seed??prepared:prepared;
- const profileSource=root.hasAttribute('data-public-profile-source');
- const id=root.hasAttribute('data-public-asset-rendered')?assetPageId(location.pathname):null,frame=id||profileSource?readPublicFirstFrame(root):null,asset=id&&frame?assetPageSeed(id)??undefined:undefined;
- const content=<StrictMode><PublicExplorerRoot prepared={selected} path={root.dataset.ledgerExploreFrame?'/explore/':profileSource?'/'+root.dataset.publicProfileEntry+'/':profilePath} reconcilePath={reconcilePath} asset={asset} frame={frame??undefined} profileSource={profileSource&&!!frame}/></StrictMode>;
+ const profileSource=!!opening||root.hasAttribute('data-public-profile-source');
+ const id=root.hasAttribute('data-public-asset-rendered')?assetPageId(location.pathname):null,frame=opening?.format??(id||profileSource?readPublicFirstFrame(root):null),asset=id&&frame?assetPageSeed(id)??undefined:undefined;
+ const content=<StrictMode><PublicExplorerRoot prepared={selected} opening={opening} path={root.dataset.ledgerExploreFrame?'/explore/':profileSource?'/'+root.dataset.publicProfileEntry+'/':profilePath} reconcilePath={reconcilePath} asset={asset} frame={frame??undefined} profileSource={profileSource&&!!frame}/></StrictMode>;
  // Hydrate the actual profile prepared from this exact carried family.
  // A newer held selection replaces an older document without reviving it.
  const exactFrame=!root.dataset.ledgerExploreFrame||root.dataset.ledgerExploreFrame===prepared?.generation;
@@ -108,6 +111,22 @@ export function mountPublicDocument(root=publicRuntimeRoot('explore')){
  if(root.dataset.ledgerExploreFrame){
   const pending=attachLedgerExploreFrame(root).finally(()=>preparingRoots.delete(root));
   preparingRoots.set(root,pending);return pending;
+ }
+ const opening=initialDocumentEntry?readCarriedProfileFrame(root):null;
+ if(opening){
+  let complete:(adopted:boolean)=>void=()=>{};
+  const completion=new Promise<boolean>(resolve=>{complete=resolve;});
+  const renderer=mountResolvedPublicDocument(root,null,false,{...opening,completion});
+  startPublicDocumentRuntime('explore',()=>{
+   const source=publicDocumentSeedElement(root);
+   void preparePublicMarketDocumentSeed({getElementById:()=>source}).then(seed=>{
+    if(!seed||seed.generation!==opening.generation||!root.isConnected||source!==publicDocumentSeedElement(root))return complete(false);
+    adoptResolvedPublicDocument(seed,true,opening.profile.username);
+    if(source?.previousElementSibling?.id==='public-profile-frame')source.previousElementSibling.remove();
+    complete(true);
+   }).catch(()=>complete(false));
+  });
+  return renderer;
  }
  const source=publicDocumentSeedElement(root),prepared=readPublicMarketDocumentSeed({getElementById:()=>source});
  if(prepared||!source)return mountResolvedPublicDocument(root,prepared);

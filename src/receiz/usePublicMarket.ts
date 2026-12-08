@@ -122,7 +122,7 @@ function prepareShippedSports():Promise<void>{
   })();
   shippedSports=attempt;void attempt.catch(()=>{if(shippedSports===attempt)shippedSports=undefined;});return attempt;
 }
-export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null, prepareProfileDisplay=false) {
+export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null, prepareProfileDisplay=false, hasCarriedProfileFrame=false) {
   const preparedSnapshot=useSyncExternalStore(active||displayActive?subscribePreparedBankCatalog:inactiveCatalog,preparedBankCatalogState,preparedBankCatalogState);
   const pricingSource=useMarketDisplaySource(),[pulse,setPulse]=useState(()=>receizKaiNow().pulse);
   // Profile display subscribes to existing public state without activating
@@ -133,7 +133,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
   // delivery. A held header paints immediately; edits arrive independently.
   useEffect(()=>{if(!displayActive||!catalog?.complete)return;return subscribePublicProfileDirectory(readPublicCatalog);},[displayActive,!!catalog?.complete]);
   const [displayLocalSettled,setDisplayLocalSettled]=useState(false);
-  const displayLocalPending=prepareProfileDisplay&&!active&&displayActive&&(!catalog||catalog.revision==='local-admission')&&!displayLocalSettled;
+  const displayLocalPending=prepareProfileDisplay&&!hasCarriedProfileFrame&&!active&&displayActive&&(!catalog||catalog.revision==='local-admission')&&!displayLocalSettled;
   useEffect(()=>{if(!displayLocalPending)return;let alive=true;void prepareCarriedBankCatalog().then(async()=>{const current=readPublicCatalog();if(alive&&(!current||current.revision==='local-admission'))await prepareShippedCatalog();}).catch(()=>{}).finally(()=>{if(alive)setDisplayLocalSettled(true);});return()=>{alive=false;};},[displayLocalPending]);
   const [status, setStatus] = useState<'loading' | 'live' | 'stale' | 'error'>(catalog ? 'stale' : 'loading');
   const [quoteStatus, setQuoteStatus] = useState<'loading' | 'fresh' | 'stale'>(()=>preparedBankCatalogEnabled()&&preparedBankCatalogState().value?.receipt.state==='current'?'fresh':'stale');

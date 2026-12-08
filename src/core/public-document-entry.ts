@@ -1,12 +1,12 @@
 import type {PublicRuntime} from './public-runtime';
 /** A following sibling navigation element proves that the parser closed the
  * existing runtime root. Its unrelated payload need not finish first. */
-export function startPublicDocumentRuntime(name:PublicRuntime,start:()=>void,doc:Document=document,sourceReady:()=>boolean=()=>true):()=>void{
+export function startPublicDocumentRuntime(name:PublicRuntime,start:()=>void,doc:Document=document,sourceReady:()=>boolean=()=>true,afterRoot:()=>Element|null=()=>doc.getElementById('receiz-navigation')):()=>void{
  let started=false,observer:MutationObserver|undefined;
  const stop=()=>{observer?.disconnect();doc.removeEventListener('DOMContentLoaded',finish);};
  const finish=()=>{if(started)return;started=true;stop();start();};
  const ready=()=>{
-  const root=doc.getElementById(`public-${name}-root`)??doc.getElementById('root'),navigation=doc.getElementById('receiz-navigation');
+  const root=doc.getElementById(`public-${name}-root`)??doc.getElementById('root'),navigation=afterRoot();
   return !!root&&!!navigation&&root.parentNode===navigation.parentNode&&!!(root.compareDocumentPosition(navigation)&4)&&sourceReady();
  };
  if(doc.readyState!=='loading'||ready())finish();

@@ -98,7 +98,7 @@ it('prepares the crawler renderer alongside its single authoritative profile rea
 it('starts the same profile module ahead of inline CSS while preserving its complete carried source and navigation',()=>{
  const profile=parsePublicProfile(profileFixture(),'alexmorgan'),page=html.replace('</head>','<style data-public-page-style="explore">.profile-hero{color:inherit}</style><script type="module" crossorigin src="/assets/explore-test.js"></script></head>');
  const result=profilePreviewHtml(page,'alexmorgan',profile,undefined,'<article>Same public profile</article>');
- expect(result).toContain('<script type="module" async crossorigin src="/assets/explore-test.js"></script>');
+ expect(result).toContain('<script type="module" async crossorigin src="/assets/explore-test.js" data-public-runtime-entry="explore"></script>');
  expect(result.indexOf('src="/assets/explore-test.js"')).toBeLessThan(result.indexOf('data-public-page-style'));
  expect(result.match(/src="\/assets\/explore-test\.js"/g)).toHaveLength(1);
  expect(result.indexOf('public-profile-seed')).toBeLessThan(result.indexOf('receiz-navigation'));

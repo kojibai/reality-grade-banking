@@ -15,6 +15,7 @@ const {handleProfilePreview,renderProfileDocument,parsePublicProfile,profileFixt
 const input=profileFixture();input.profile.profile.avatarUrl=null;input.profile.profile.bannerUrl=null;
 const profile=parsePublicProfile(input,'alexmorgan'),fullName='pbahqdfouqyxgsifcy',template=await readFile('dist/explore/index.html','utf8'),directory=resolve('dist'),reads=[];
 const remote=globalThis.fetch;globalThis.fetch=async()=>{throw Error('PROFILE_FIRST_RESPONSE_REMOTE_READ_FORBIDDEN');};
+let releaseCatalog;
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://localhost');
@@ -29,7 +30,15 @@ const server=createServer(async(req,res)=>{
     missingDocument:async()=>new Response(null,{status:503}),render:renderProfileDocument,
    });
    const bytes=Buffer.from(await response.arrayBuffer());
-   res.writeHead(response.status,Object.fromEntries(response.headers)).end(bytes);return;
+   res.writeHead(response.status,Object.fromEntries(response.headers));
+   if(name==='bjklock'){
+    const frame=bytes.indexOf(Buffer.from('<script id="public-profile-frame"'));
+    const catalog=bytes.indexOf(Buffer.from('<script id="public-market-seed"'));
+    assert.ok(frame>=0&&catalog>frame,'The exact rendered owner display precedes the shared catalog');
+    const opening=bytes.indexOf(62,catalog)+1;
+    res.write(bytes.subarray(0,opening+32));releaseCatalog=()=>res.end(bytes.subarray(opening+32));
+   }else res.end(bytes);
+   return;
   }
   const file=resolve(directory,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));if(!file.startsWith(directory+'/'))throw Error('path');
   const bytes=await readFile(file);
@@ -60,12 +69,21 @@ try{
    if(name!=='bjklock')assert.equal(await page.locator('.profile-hero h1').textContent(),'Alex Morgan');
    await page.evaluate(()=>{window.firstProfileNode=document.querySelector('.profile-hero');});
    let timer;try{await Promise.race([entryRequested,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Profile browser entry not requested')),15000);})]);}finally{clearTimeout(timer);}
-   await page.screenshot({path:resolve(output,name+'-first-response.png')});
+   if(name!=='bjklock')await page.screenshot({path:resolve(output,name+'-first-response.png')});
    await page.unroute(/\/assets\/explore-[^/]+\.js(?:\?|$)/);for(const held of pending){await held.route.continue();held.done();}
    await page.waitForFunction(()=>{const node=document.querySelector('.profile-hero');return !!node&&Object.keys(node).some(key=>key.startsWith('__reactFiber$'));},{timeout:20000});
    assert.equal(await page.evaluate(()=>window.firstProfileNode===document.querySelector('.profile-hero')),true,'Hydrate the existing real profile DOM');
    assert.equal(await page.locator('.profile-unavailable,[data-profile-opening],.public-entry-placeholder').count(),0);assert.deepEqual(errors,[],name+' hydration');
    if(name==='bjklock'){
+    assert.equal(await page.locator('#receiz-navigation').count(),0,'Controls attach while the shared catalog is still streaming');
+    const activity=page.getByRole('button',{name:'Public Activity',exact:true});
+    await activity.click();await page.locator('.profile-activity').waitFor();
+    releaseCatalog();
+    await page.waitForFunction(()=>document.getElementById('receiz-navigation')?.publicMarketCatalog?.()?.complete);
+    assert.equal(await activity.getAttribute('aria-selected'),'true','Catalog adoption preserves the selected section');
+    assert.equal(await page.evaluate(()=>window.firstProfileNode===document.querySelector('.profile-hero')),true);
+    await page.getByRole('button',{name:'Assets',exact:true}).click();
+    await page.screenshot({path:resolve(output,name+'-first-response.png')});
     assert.deepEqual(votingRequests,[],'The profile opens without any voting JS, CSS or API requests');
     const before=await page.locator('.profile-asset').count();
     await page.getByRole('button',{name:'More assets',exact:true}).click();

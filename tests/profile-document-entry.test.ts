@@ -20,3 +20,15 @@ it('retains ordinary DOM readiness when no carried source is present and cancels
  loading();const start=vi.fn(),stop=startProfileDocumentRuntime(start);stop();document.dispatchEvent(new Event('DOMContentLoaded'));await settle();expect(start).not.toHaveBeenCalled();
  const fallback=vi.fn();stops.push(startProfileDocumentRuntime(fallback));document.dispatchEvent(new Event('DOMContentLoaded'));expect(fallback).toHaveBeenCalledOnce();
 });
+
+it('starts before the shared catalog closes when the exact profile display is carried first',async()=>{
+ const root=loading(),start=vi.fn();stops.push(startProfileDocumentRuntime(start));
+ root.dataset.publicProfileEntry='alexmorgan';root.dataset.publicProfileRendered='true';
+ root.dataset.publicFirstFrame=JSON.stringify({locale:'en-US',timeZone:'UTC',pulse:123});
+ const frame=document.createElement('script');frame.id='public-profile-frame';frame.type='application/json';
+ frame.textContent=JSON.stringify({generation:'a'.repeat(64),profile:{schema:'bankeiz.public-profile.v1',username:'alexmorgan',userId:'owner',items:[],nextCursor:null,stats:{originals:0}}});
+ document.body.append(document.createElement('noscript'),frame);await settle();expect(start).not.toHaveBeenCalled();
+ const shared=document.createElement('script');shared.id='public-market-seed';shared.type='application/json';document.body.append(shared);
+ shared.textContent='{"catalogGzip":';await settle();expect(start).toHaveBeenCalledOnce();
+ document.dispatchEvent(new Event('DOMContentLoaded'));await settle();expect(start).toHaveBeenCalledOnce();
+});

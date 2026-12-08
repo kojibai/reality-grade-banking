@@ -1,7 +1,7 @@
 import {prepareSelectedPublicReferenceState} from './public-reference-state';
 import {packPublicCatalogArtwork} from '../src/receiz/public-catalog-artwork-wire';
 import {alignPreparedPublicNavigation} from './prepared-public-navigation';
-import {PublicDocumentCapabilitiesContext,PublicDocumentFormatContext} from '../src/core/public-document-format';
+import {PublicDocumentCapabilitiesContext,PublicDocumentFormatContext,PublicDocumentPulseContext} from '../src/core/public-document-format';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {renderToString} from 'react-dom/server';
@@ -13,7 +13,8 @@ import {parseMarketHistory} from '../src/receiz/market-projection/history';
 import {packMarketHistory} from '../src/receiz/market-projection/history-wire';
 import {parseMarketCapSource} from '../src/receiz/market-projection/source';
 import {PUBLIC_MARKET_PREPARED_PATHS} from '../src/receiz/prepared-public-page-path';
-import {profilePagePath,profilePageUsername,selectHeldPublicProfile} from '../src/receiz/public-profile';
+import {profilePagePath,profilePageUsername,selectHeldPublicProfile,type PublicProfile} from '../src/receiz/public-profile';
+import {profileCollectionPrices} from '../src/public-explorer/profile-prices';
 import {profilePreviewHtml} from './profile-preview';
 
 export const publicMarketPreparedPaths=PUBLIC_MARKET_PREPARED_PATHS;
@@ -48,26 +49,46 @@ async function prepare(material:string,generation:string){
 /** Project an already selected complete public family through the existing
  * Explorer. Build fallback and accepted-publication preparation share this
  * display-only renderer; it performs no reads or navigation selection. */
-function selectedPublicMarketPresentation({catalog,history,asOfPulse,generation,path='explore',profileUsername}:PublicMarketSelectedState){
+function selectedPublicMarketPresentation({catalog,history,asOfPulse,generation,path='explore',profileUsername}:PublicMarketSelectedState,openEarly=false){
  if(!/^[a-f0-9]{64}$/.test(generation))throw Error('PUBLIC_MARKET_RENDER_INPUT_INVALID');
  if(!(publicMarketPreparedPaths as readonly string[]).includes(path))throw Error('PUBLIC_MARKET_RENDER_PATH_INVALID');
  if(!catalog.complete||catalog.items.length>10000)throw Error('PUBLIC_MARKET_RENDER_COMPLETE_REQUIRED');
- if(profileUsername&&(profilePageUsername(profilePagePath(profileUsername))!==profileUsername||!selectHeldPublicProfile(profileUsername,catalog)))throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
+ const profile=profileUsername?selectHeldPublicProfile(profileUsername,catalog):null;
+ if(profileUsername&&(profilePageUsername(profilePagePath(profileUsername))!==profileUsername||!profile))throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
  if(!Number.isSafeInteger(asOfPulse)||asOfPulse<history.summary.serverPulse||asOfPulse<0||asOfPulse>1e10)throw Error('PUBLIC_MARKET_RENDER_STATE_REQUIRED');
  const format=new Intl.DateTimeFormat().resolvedOptions();
  const documentFormat={locale:format.locale,timeZone:format.timeZone},visibleCount=Math.min(50,catalog.items.length);
- const source={catalog,historyCatalog:catalog,pulse:asOfPulse,quoteStatus:'stale' as const,sportsStatus:catalog.items.some(item=>item.category==='sports')?'retained' as const:'missing' as const,status:'stale' as const,error:null,refresh:async()=>{}};
- const content=renderToString(<PublicDocumentCapabilitiesContext.Provider value={{intersectionObserver:false}}><PublicDocumentFormatContext.Provider value={documentFormat}><PublicExplorer active={false} initialPath={profileUsername?profilePagePath(profileUsername):'/'+path+'/'} initialSource={source} initialVisibleCount={visibleCount} initialAsOfPulse={asOfPulse} initialHistory={history}/></PublicDocumentFormatContext.Provider></PublicDocumentCapabilitiesContext.Provider>,{identifierPrefix:'public-explore-'});
- return {content,format:documentFormat,visibleCount};
+ let openingProfile:PublicProfile|undefined;
+ if(openEarly&&profile){
+  if(profile.nextCursor||profile.stats.originals!==profile.items.length)throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
+  // The first window carries its exact media. The remaining carried bodies
+  // arrive once in the existing shared family; their public locators stay usable.
+  const items=profileCollectionPrices(profile.items,catalog,null,asOfPulse).map((item,index)=>index<24||!item.carriedText?item:{...item,carriedText:undefined});
+  openingProfile={...profile,items};
+ }
+ const firstCatalog=openingProfile?null:catalog;
+ const source={catalog:firstCatalog,historyCatalog:firstCatalog,pulse:asOfPulse,quoteStatus:'stale' as const,sportsStatus:firstCatalog?.items.some(item=>item.category==='sports')?'retained' as const:'missing' as const,status:'stale' as const,error:null,refresh:async()=>{}};
+ const content=renderToString(<PublicDocumentCapabilitiesContext.Provider value={{intersectionObserver:false}}><PublicDocumentFormatContext.Provider value={documentFormat}><PublicDocumentPulseContext.Provider value={openingProfile?asOfPulse:undefined}><PublicExplorer active={false} openingProfile={openingProfile} initialPath={profileUsername?profilePagePath(profileUsername):'/'+path+'/'} initialSource={source} initialVisibleCount={visibleCount} initialAsOfPulse={asOfPulse} initialHistory={history}/></PublicDocumentPulseContext.Provider></PublicDocumentFormatContext.Provider></PublicDocumentCapabilitiesContext.Provider>,{identifierPrefix:'public-explore-'});
+ return {content,format:documentFormat,visibleCount,openingProfile};
 }
 /** Profile fragments reuse the identical presentation without serializing the
  * complete family/history into a seed that their caller would discard. */
 export function renderSelectedPublicMarketContent(input:PublicMarketSelectedState){return selectedPublicMarketPresentation(input).content;}
-export function renderSelectedPublicMarketState(input:PublicMarketSelectedState){
+function withProfileOpeningFrame(content:string,profile:PublicProfile,input:PublicMarketSelectedState,format:PublicMarketDocumentSeed['format']):string{
+ const payload=JSON.stringify({generation:input.generation,profile}).replaceAll('<','\\u003c');
+ const frame=Buffer.from(JSON.stringify({...format,pulse:input.asOfPulse})).toString('base64url');
+ return `<!-- bank.profile.frame ${frame} --><script id="public-profile-frame" type="application/json">${payload}</script>`+content;
+}
+export function renderSelectedPublicProfileContent(input:PublicMarketSelectedState){
+ const {content,format,openingProfile}=selectedPublicMarketPresentation(input,true);
+ if(!openingProfile)throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
+ return withProfileOpeningFrame(content,openingProfile,input,format);
+}
+export function renderSelectedPublicMarketState(input:PublicMarketSelectedState,openEarly=false){
  const {catalog,history,asOfPulse,capitalization,generation,path='explore',compressCatalog=false}=input;
- const {content,format,visibleCount}=selectedPublicMarketPresentation(input);
+ const {content,format,visibleCount,openingProfile}=selectedPublicMarketPresentation(input,openEarly);
  const seed:PublicMarketDocumentSeed={schema:'bank.public-market.document.v1',generation,path,catalog,visibleCount,asOfPulse,format,history:packMarketHistory(history),...(capitalization?{capitalization}:{})};
- return {content,seed,seedScript:publicMarketDocumentSeedScript(seed,compressCatalog?compressedCatalog(catalog).packet:undefined)};
+ return {content:openingProfile?withProfileOpeningFrame(content,openingProfile,input,format):content,seed,seedScript:publicMarketDocumentSeedScript(seed,compressCatalog?compressedCatalog(catalog).packet:undefined)};
 }
 type ExploreFrame={seed:Pick<PublicMarketDocumentSeed,'generation'|'catalog'>;content:string;history?:PublicMarketSelectedState['history']};
 const exploreFrames=new WeakMap<object,ExploreFrame>();
@@ -103,7 +124,8 @@ export async function renderPreparedProfileDocument({material,generation,templat
  if(!profile||profile.nextCursor||profile.stats.originals!==items.length||profile.items.length!==items.length||profile.items.some(item=>!items.some(row=>row.id===item.id)))throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
  // New owners use the same real view, carried family and hydration boundary
  // as compiled profiles. A profile-only SSR replica cannot replace that family.
- const {content,seedScript}=renderSelectedPublicMarketState({...state,generation,path:'explore',profileUsername:username,compressCatalog:compressedCatalog(catalog).large});
+ const selected={...state,generation,path:'explore',profileUsername:username,compressCatalog:compressedCatalog(catalog).large};
+ const {content,seedScript}=renderSelectedPublicMarketState(selected,true);
  const selectedTemplate=template.replace(/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>\s*/g,'').replace('<script id="receiz-navigation"',()=>seedScript+'<script id="receiz-navigation"');
  const html=profilePreviewHtml(selectedTemplate,username,profile,undefined,content,true);
  return alignPreparedPublicNavigation(html,path,undefined,generation,renderBuild);
