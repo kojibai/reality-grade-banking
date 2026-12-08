@@ -619,10 +619,13 @@ self.addEventListener('fetch', event => {
   }
   if (!['GET','HEAD'].includes(event.request.method) || url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
   const shop = event.request.method === 'GET' && shopDocumentSelection(url);
-  const refreshShop = event.request.headers.get('x-bankeiz-shop-refresh') === '1';
-  if (shop && (event.request.mode === 'navigate' || refreshShop)) {
-    event.respondWith(openShopDocument(event, url, shop, refreshShop));
-    return;
+  if (shop) {
+    const navigation = event.request.mode === 'navigate';
+    const refreshShop = !navigation && event.request.headers.get('x-bankeiz-shop-refresh') === '1';
+    if (navigation || refreshShop) {
+      event.respondWith(openShopDocument(event, url, shop, refreshShop));
+      return;
+    }
   }
   if (/^\/observatory(?:\/index\.html|\/)?$/.test(url.pathname) && event.request.mode==='navigate') {
     url.pathname='/analytics/';event.respondWith(Response.redirect(url.href,308));return;
