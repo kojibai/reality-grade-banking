@@ -29,6 +29,7 @@
 .ti-art .af-glass:focus-visible{outline:2px solid var(--bank-link,#345ac9);outline-offset:-4px}
 .ti-art .af-energy{--af-current-color:#dceeff;--af-spark:#5c8cff}
 .ti-art .af-spark{background:radial-gradient(ellipse 12% 10% at var(--ti-spark),#e6f5ff80,#6999ff54 47%,transparent)}
+.ti-art[data-af-scene="twin-brain"]{--ti-spark:63% 58%}
 .ti-art[data-af-scene="personalized-intelligence"]{--ti-spark:62% 51%}
 .ti-art[data-af-scene="relationship-aware-intelligence"]{--ti-spark:54% 51%}
 .ti-art[data-af-scene="personalized-showcase"]{--ti-spark:59% 63%}

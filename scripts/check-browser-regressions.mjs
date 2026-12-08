@@ -261,6 +261,25 @@ try{
    assert.equal(await page.locator('[data-coop-twin]').count(),1,entry.path+' retains its inline Twin');
    assert.equal(await page.locator('[data-process-step]').count(),4,entry.path+' carries its complete story');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),entry.path+' must fit at '+width);
+   if(entry.key==='your-twin'){
+    const sculpture=page.locator('[data-af-scene="twin-brain"]');
+    const art=sculpture.locator('img');
+    await art.evaluate(img=>img.decode());
+    assert.match(await art.evaluate(img=>img.currentSrc),/twin-brain(?:-600)?\.webp$/);
+    assert.equal(await sculpture.locator('.af-glass-frame').evaluate(frame=>getComputedStyle(frame).maskImage),'none');
+    const current=sculpture.locator('.af-energy path').first();
+    assert.equal(await current.evaluate(path=>getComputedStyle(path).animationName),'none');
+    if(width===390){
+     await page.emulateMedia({reducedMotion:'no-preference'});
+     const button=sculpture.getByRole('button');
+     await button.scrollIntoViewIfNeeded();
+     await button.press('Enter');
+     await page.waitForFunction(()=>document.querySelector('[data-af-scene="twin-brain"] .af-spark').getAnimations().some(animation=>animation.playState==='running'));
+     assert.equal(await button.evaluate(node=>getComputedStyle(node).touchAction),'manipulation');
+     assert.equal(await sculpture.locator('.af-glass-frame').evaluate(frame=>getComputedStyle(frame).transform),'none');
+     await page.emulateMedia({reducedMotion:'reduce'});
+    }
+   }
    const invitation=page.locator(entry.twinSales?'.twin-local-nav a[href="#conversation"]':'.together-hero .button-cobalt');
    await invitation.click();
    const bounds=await page.evaluate(()=>({top:document.querySelector('#conversation').getBoundingClientRect().top,header:document.querySelector('.learn-header').getBoundingClientRect().bottom}));
@@ -374,7 +393,9 @@ try{
   await page.getByRole('heading',{name:guide.headline,exact:true}).waitFor({timeout:5000});
   await page.locator('.ti-hero .af-crystal-image').evaluate(img=>img.decode());
  }
- results.push({installedOfflineShell:true,offlineIntelligenceGuides:intelligenceGuides.map(guide=>guide.path)});await context.close();
+ await page.goto(origin+'/your-twin/',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-af-scene="twin-brain"] img').evaluate(img=>img.decode());
+ results.push({installedOfflineShell:true,offlineTwinBrain:true,offlineIntelligenceGuides:intelligenceGuides.map(guide=>guide.path)});await context.close();
  passed=true;console.log(JSON.stringify({passed,syntheticPublicFixtures:true,results},null,2));
 }finally{
  await writeFile(resolve(output,'results.json'),JSON.stringify({passed,syntheticPublicFixtures:true,results},null,2));await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
