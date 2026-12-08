@@ -146,7 +146,7 @@ try{
     await page.getByRole('link',{name:'Read a payment receipt',exact:true}).click();
     const illustration=page.getByRole('button',{name:'Pulse the illustration'});
     await illustration.press('Enter');
-    assert.ok(await illustration.evaluate(node=>node.querySelector('.af-spark').getAnimations().some(animation=>animation.playState==='running')),'Public illustrations share the interactive pulse.');
+    await page.waitForFunction(()=>document.querySelector('[data-public-imagery] .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
    }
    assert.deepEqual(requests,[],'Reading and using the sample demo should not call Bankeiz APIs');
    results.push({gate:'agentic-finance-and-agent',width,colorScheme});

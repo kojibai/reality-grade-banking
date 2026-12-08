@@ -37,8 +37,23 @@
   };
   configureMotion();
   window.addEventListener('receiz-learn:page', configureMotion);
-  let learningReady=false;const loadPublic=file=>file&&import('/learn/'+file+'.js').then(module=>{module.init();if(file==='economy')learningReady=true;}).catch(()=>{});const fit=()=>{loadPublic(document.querySelector('[data-public-script]')?.dataset.publicScript||(document.querySelector('.meet-public')?'meet':document.querySelector('[data-coop]')?'cooperatives':document.querySelector('.moments-page')?'moments':''));loadPublic(document.querySelector('[data-economy-interfaces],[data-economy-circle],[data-economy-numbers],[data-learning-step],[data-example-input]')?'economy':'');if(document.querySelector('[data-client-work-root]'))loadPublic('client-work-demo');};fit();addEventListener('receiz-learn:page',fit);
-  const learnFirst=event=>{if(!learningReady&&event.target.closest?.('[data-learning-step],[data-example-input]')){const target=event.target;void loadPublic('economy').then(()=>{if(learningReady)target.dispatchEvent(new Event(event.type,{bubbles:true}));});}};document.addEventListener('click',learnFirst);document.addEventListener('input',learnFirst);
+  const economyControls='[data-learning-step],[data-example-input]', artwork='[data-af-charge]:not([data-af-ready])';
+  let learningReady=false;
+  const loadPublic=file=>file&&import('/learn/'+file+'.js').then(module=>{module.init();if(file==='economy')learningReady=true;return true;}).catch(()=>{});
+  const fit=()=>{
+    const has=selector=>document.querySelector(selector);
+    loadPublic(has('[data-public-script]')?.dataset.publicScript||(has('.meet-public')?'meet':has('[data-coop]')?'cooperatives':has('.moments-page')?'moments':''));
+    if(has('[data-economy-interfaces],[data-economy-circle],[data-economy-numbers],'+economyControls))loadPublic('economy');
+    if(has('[data-client-work-root]'))loadPublic('client-work-demo');
+    if(has(artwork))loadPublic('charged-artwork');
+  };
+  fit();addEventListener('receiz-learn:page',fit);
+  const learnFirst=event=>{
+    const target=event.target;
+    const file=!learningReady&&target.closest?.(economyControls)?'economy':target.closest?.(artwork)&&'charged-artwork';
+    if(file)void loadPublic(file).then(ready=>{if(ready&&target.isConnected)target.dispatchEvent(new Event(event.type,{bubbles:true}));});
+  };
+  document.addEventListener('click',learnFirst);document.addEventListener('input',learnFirst);
   reducedMotion.addEventListener?.('change', configureMotion);
   addEventListener('hashchange', () => {
     // Restrict selectors to a DOM id, including malformed user-supplied hashes.
