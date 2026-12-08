@@ -292,6 +292,7 @@ try{
      page.on('request',request=>{if(packet.test(request.url()))packets.push(request.url());});
      const preparation=page.waitForResponse(response=>packet.test(response.url())&&response.ok());
      await guide.scrollIntoViewIfNeeded();
+     await guide.focus();
      await (await preparation).finished();
      await page.waitForFunction(()=>Boolean(document.getElementById('receiz-navigation')));
      const navigation=await guide.evaluate(link=>{
@@ -313,6 +314,7 @@ try{
       const coldOrigin=await page.evaluate(()=>performance.timeOrigin);
       const pending=page.waitForRequest(request=>packet.test(request.url()));
       await guide.scrollIntoViewIfNeeded();
+      await guide.focus();
       await pending;
       const opening=page.waitForRequest(request=>request.isNavigationRequest()&&request.url()===origin+'/guide/');
       await guide.tap();
