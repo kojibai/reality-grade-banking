@@ -6,7 +6,10 @@ import { mergePublicRecords } from './public-network';
 import { cardOperationApplicationId } from './card-deposit';
 import {atNoteStage} from './note-stage';
 export interface ProtectedIdentityTransport { bytes: Uint8Array; phrase: string; }
+type HeldReceivingName = { accountUid: string; username: string };
+type ReceivingNameCipher = { iv: Uint8Array; bytes: ArrayBuffer };
 interface SavedIdentity { schema: 'receiz.bank.device-identity.v1'; bytes: ArrayBuffer; artifactIv?: Uint8Array; filename: string; wrappingKey: CryptoKey; iv: Uint8Array; wrappedPhrase: ArrayBuffer; readConsent: boolean; privateHistoryScopeId?: string; walletObservation?:{iv:Uint8Array;bytes:ArrayBuffer;binding:{keyId:string;artifactSha256:string};localHeadDigest?:string}; protectedTransport?: { iv: Uint8Array; bytes: ArrayBuffer }; cardOperation?: { operationId: string; applicationId?: string; iv: Uint8Array; bytes: ArrayBuffer }; cardArchive?: { operationId: string; applicationId?: string; iv: Uint8Array; bytes: ArrayBuffer }[]; bankOperation?: { operationId: string; state: string; key: string; }; bankSession?: { iv: Uint8Array; bytes: ArrayBuffer }; }
+interface SavedIdentity { receivingName?: ReceivingNameCipher }
 async function identityBytes(saved: SavedIdentity): Promise<Uint8Array> { return saved.artifactIv ? new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(saved.artifactIv), additionalData: new TextEncoder().encode('receiz.bank.private-identity-source.v1') }, saved.wrappingKey, saved.bytes)) : new Uint8Array(saved.bytes); }
 async function database(): Promise<IDBDatabase> { return new Promise((resolve, reject) => { const request = indexedDB.open('receiz-bank-private-custody', 3); request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('identity')) request.result.createObjectStore('identity'); if (!request.result.objectStoreNames.contains('sources')) request.result.createObjectStore('sources'); if (!request.result.objectStoreNames.contains('operations')) request.result.createObjectStore('operations'); }; request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); }
 async function held(): Promise<SavedIdentity | null> { const db = await database(); try { return await new Promise((resolve, reject) => { const request = db.transaction('identity').objectStore('identity').get('current'); request.onsuccess = () => resolve(request.result ?? null); request.onerror = () => reject(request.error); }); } finally { db.close(); } }
@@ -455,6 +458,39 @@ export async function loadWalletObservation(binding: { keyId: string; artifactSh
     const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(saved.walletObservation.iv), additionalData: new TextEncoder().encode(`receiz.bank.wallet|${binding.keyId}|${binding.artifactSha256}`) }, saved.wrappingKey, saved.walletObservation.bytes);
     return readWalletObservation(JSON.parse(new TextDecoder().decode(clear)), binding);
   } catch { return null; }
+}
+type ReceivingNameBinding = {keyId:string;artifactSha256:string};
+const receivingNameContext=(binding:ReceivingNameBinding)=>new TextEncoder().encode(`bankeiz.receiving-name.v1|${binding.keyId}|${binding.artifactSha256}`);
+async function openReceivingName(saved:SavedIdentity,binding:ReceivingNameBinding):Promise<HeldReceivingName|null>{
+  const entry=saved.receivingName;
+  if(!entry)return null;
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(entry.iv),additionalData:receivingNameContext(binding)},saved.wrappingKey,entry.bytes);
+  const value=JSON.parse(new TextDecoder().decode(clear));
+  return typeof value?.accountUid==='string'&&typeof value.username==='string'&&/^[a-z0-9_]{3,24}$/.test(value.username)?value:null;
+}
+/** Same-device presentation of a checked account name. It conveys no login,
+ * proof, or payment authority. Use the already admitted identity binding. */
+export async function loadHeldReceivingName(binding:ReceivingNameBinding):Promise<HeldReceivingName|null>{
+  try{const saved=await held();return saved?await openReceivingName(saved,binding):null;}catch{return null;}
+}
+export async function retainHeldReceivingName(binding:ReceivingNameBinding,name:HeldReceivingName,expected:HeldReceivingName|null):Promise<boolean>{
+  const saved=await held();if(!saved)return false;
+  await sameSavedIdentity(saved,binding);
+  const previous=await openReceivingName(saved,binding);
+  if(previous?.accountUid!==expected?.accountUid||previous?.username!==expected?.username)return false;
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:receivingNameContext(binding)},saved.wrappingKey,new TextEncoder().encode(JSON.stringify(name)));
+  const db=await database();let retained=false;
+  try{await new Promise<void>((resolve,reject)=>{
+    const tx=db.transaction('identity','readwrite'),store=tx.objectStore('identity'),read=store.get('current');
+    read.onsuccess=()=>{
+      const current=read.result as SavedIdentity|undefined;
+      if(!current||!equalCipher(current.bytes,saved.bytes)||!equalCipher(current.iv,saved.iv)
+        ||!equalCipher(current.receivingName?.bytes,saved.receivingName?.bytes)||!equalCipher(current.receivingName?.iv,saved.receivingName?.iv))return;
+      store.put({...current,receivingName:{iv,bytes}},'current');retained=true;
+    };
+    tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });return retained;}finally{db.close();}
 }
 // Execution must not use the tolerant first-paint cache reader: an unreadable
 // observation can still carry a durable local Note successor in another tab.

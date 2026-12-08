@@ -25,3 +25,10 @@ it('restores the nearby payment guide through navigation without storing payment
  expect(routeHash('account',sheet)).toBe('#account/send/nearby');
  expect(parseRoute('#account/send/nearby')).toEqual({panel:'account',sheet});
 });
+
+it('keeps storefront management bound to the exact seller account',()=>{
+ const sheet={kind:'store' as const,ownerUid:'22222222-2222-4222-8222-222222222222'};
+ expect(parseRoute(routeHash('account',sheet))).toEqual({panel:'account',sheet});
+ expect(parseRoute('#account/store/merchant').sheet).toBeNull();
+ expect(parseRoute(routeHash('account',sheet)+'/other').sheet).toBeNull();
+});

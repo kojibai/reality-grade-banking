@@ -4,11 +4,12 @@ import {openCanonicalIdentity,importNativeIdentity} from '../src/receiz/native-i
 import type {WalletObservation} from '../src/receiz/wallet-observation';
 import {parsePrivateHistoryPage} from '../src/receiz/private-history';
 const moneyHistory=vi.hoisted(()=>({cache:null as import('../src/receiz/identity-vault').PrivateHistoryCache|null}));
+const receivingName=vi.hoisted(()=>({held:null as Awaited<ReturnType<typeof import('../src/receiz/identity-vault')['loadHeldReceivingName']>>,retain:vi.fn()}));
 vi.mock('../src/receiz/private-history-restore',()=>({peekPrivateHistory:(_identity:unknown,uid:string)=>moneyHistory.cache?.accountUid===uid?moneyHistory.cache:null,preloadPrivateHistory:async()=>moneyHistory.cache,updatePrivateHistory:(_identity:unknown,_uid:string,value:import('../src/receiz/identity-vault').PrivateHistoryCache)=>{moneyHistory.cache=value;return true;}}));
 // Integration sequencing only. The independent Chrome test opens real v129
 // native originals with the actual verifier and encrypted IndexedDB store.
 const p=vi.hoisted(()=>({pulse:100,organizerDisplay:null as unknown,saveOrganizerDisplay:vi.fn(),messagingDisplay:null as unknown,saveMessagingDisplay:vi.fn(),messagingConsent:null as unknown,saveMessaging:vi.fn(),scopes:[] as string[],known:null as WalletObservation|null,projection:null as unknown,device:vi.fn(),restore:vi.fn(),retain:vi.fn(),original:vi.fn(),knownOriginal:vi.fn(),proof:vi.fn(),continueId:vi.fn(),wallet:vi.fn(),save:vi.fn(),request:vi.fn(),library:vi.fn(),profileUpdate:vi.fn(),heldFetch:undefined as typeof fetch|undefined}));
-vi.mock('../src/receiz/identity-vault',async original=>({...await original<typeof import('../src/receiz/identity-vault')>(),loadWalletObservation:async()=>p.known,saveWalletObservation:p.save,loadOrganizerDisplay:async()=>p.organizerDisplay,saveOrganizerDisplay:p.saveOrganizerDisplay,saveDeviceIdentity:p.device,loadMessagingDisplay:async()=>p.messagingDisplay,saveMessagingDisplay:p.saveMessagingDisplay,loadMessagingConsent:async()=>p.messagingConsent,saveMessagingConsent:p.saveMessaging}));
+vi.mock('../src/receiz/identity-vault',async original=>({...await original<typeof import('../src/receiz/identity-vault')>(),loadWalletObservation:async()=>p.known,saveWalletObservation:p.save,loadOrganizerDisplay:async()=>p.organizerDisplay,saveOrganizerDisplay:p.saveOrganizerDisplay,saveDeviceIdentity:p.device,loadMessagingDisplay:async()=>p.messagingDisplay,saveMessagingDisplay:p.saveMessagingDisplay,loadMessagingConsent:async()=>p.messagingConsent,saveMessagingConsent:p.saveMessaging,loadHeldReceivingName:async()=>receivingName.held,retainHeldReceivingName:receivingName.retain}));
 vi.mock('../src/receiz/account-ledger',async original=>({...await original<typeof import('../src/receiz/account-ledger')>(),createLocalAccountLedger:()=>({restore:p.restore,retain:p.retain,original:p.original,knownOriginal:p.knownOriginal})}));
 vi.mock('../src/receiz/proof-library',()=>({createProofLibrary:p.library}));
 vi.mock('../src/receiz/account-proof',async original=>({...await original<typeof import('../src/receiz/account-proof')>(),readAccountProof:p.proof}));
@@ -54,6 +55,7 @@ it('uses one ordinary owner-bound Ledger page on a first financial recap, withou
 const carriedProjection=()=> ({authority:'verified-identity-portable-state',portableStateVerified:true,completeAtSealedHead:true,owner:{uid:'owner'},verifiedState:{account:{userId:'owner'},exportedAt:'2026-10-18T12:00:00Z',accountStateHead:{kaiUpulse:'10000000'},wallet:{routeSummary:{userId:'owner',balanceUsd:'50.92',balancePhiMicro:'3000000',quote:{usdPerPhiMicrocents:'4092328496'},valueStates:{settledBalanceUsdCents:'1000',ecosystemBalanceUsdCents:'4092'},sync:{projectionComplete:true},rollup:{lastEntryKaiUpulse:'3000000'}},ledgerEntries:[{id:'funded',user_id:'owner',direction:'credit',entry_kind:'admin_adjustment',amount_phi_micro:'2000000',amount_usd_cents:'1000',kai_upulse:'2000000',metadata:{}},{id:'received',user_id:'owner',direction:'credit',entry_kind:'chat_transfer',amount_phi_micro:'1000000',amount_usd_cents:'5024',kai_upulse:'3000000',metadata:{rail:'settlement'}}]},ledger:{entries:[{actorUserId:'owner',subjectUserId:null,kaiUpulse:'1000000'}]}}});
 beforeEach(()=>{
  moneyHistory.cache=null;p.profileUpdate.mockReset();
+ receivingName.held=null;receivingName.retain.mockReset().mockResolvedValue(false);
  p.pulse=100;p.organizerDisplay=null;p.saveOrganizerDisplay.mockReset().mockResolvedValue(undefined);p.messagingDisplay=null;p.saveMessagingDisplay.mockReset().mockResolvedValue(undefined);p.messagingConsent=null;p.saveMessaging.mockReset().mockResolvedValue(undefined);p.scopes=[...BANK_READ_SCOPES];p.known=null;p.projection=null;p.device.mockReset().mockResolvedValue(undefined);p.restore.mockReset().mockResolvedValue(null);p.retain.mockReset().mockResolvedValue({proof,observation:observation()});p.proof.mockReset().mockImplementation(async({request})=>{await request('/account-source');return proof;});
  p.original.mockReset().mockResolvedValue(null);p.knownOriginal.mockReset().mockReturnValue(null);p.library.mockReset().mockImplementation(options=>options);
  p.continueId.mockReset().mockResolvedValue({ok:true,session:{uid:'bound-user'}});p.wallet.mockReset().mockResolvedValue({ok:true,wallet:{userId:'bound-user',balanceUsd:'8.00',balancePhiMicro:'4000000',valueStates:{settledBalanceUsdCents:'800',ecosystemBalanceUsdCents:'0'},sync:{projectionComplete:true},rollup:{lastEntryKaiUpulse:'100000003'}}});p.save.mockReset().mockResolvedValue(undefined);p.request.mockReset().mockResolvedValue({});
@@ -525,6 +527,30 @@ it('exposes only an already confirmed account name without connecting from the r
  p.known=completeObservation();p.known.source='account-genesis';p.restore.mockResolvedValue(null);p.continueId.mockResolvedValue({ok:true,session:{uid:'bound-user',username:'actual_assigned_name'}});
  const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
  try{expect(identity.confirmedAccountUsername).toBeTypeOf('function');expect(identity.confirmedAccountUsername?.()).toBeNull();expect(p.continueId).not.toHaveBeenCalled();expect(p.request).not.toHaveBeenCalled();await identity.prepareReceivingUsername!();const calls=p.continueId.mock.calls.length;expect(identity.confirmedAccountUsername?.()).toBe('actual_assigned_name');expect(identity.username).toBe('owner');expect(p.continueId).toHaveBeenCalledTimes(calls);identity.dispose();expect(identity.confirmedAccountUsername?.()).toBeNull();}finally{identity.dispose();}
+});
+it('restores Receive display for the same wallet while its confirmation transport is stalled',async()=>{
+ p.known=completeObservation();p.known.source='account-genesis';
+ const typed={accountUid:'bound-user',username:'assigned_name'};
+ p.continueId.mockResolvedValue({ok:true,session:{uid:typed.accountUid,username:typed.username}});
+ receivingName.retain.mockImplementation(async(_binding,name)=>{receivingName.held=name;return true;});
+ const open=()=>openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ const first=await open();
+ try{
+  expect(first.knownReceivingUsername?.()).toBeNull();
+  await expect(first.prepareReceivingUsername!()).resolves.toBe(typed.username);
+  expect(receivingName.retain).toHaveBeenCalledExactlyOnceWith(first.binding,typed,null);
+ }finally{first.dispose();}
+ p.continueId.mockClear().mockReturnValue(new Promise(()=>{}));
+ const reopened=await open();
+ try{
+  expect(reopened.knownReceivingUsername?.()).toBe(typed.username);
+  expect(reopened.confirmedAccountUsername?.()).toBeNull();
+  expect(p.continueId).not.toHaveBeenCalled();
+ }finally{reopened.dispose();}
+ p.known={...p.known,wallet:{...p.known.wallet,userId:'another-user'}};
+ const foreign=await open();
+ try{expect(foreign.knownReceivingUsername?.()).toBeNull();}
+ finally{foreign.dispose();}
 });
 it('the confirmed account-name getter changes only after an accepted same-account profile rename',async()=>{
  p.known=completeObservation();p.known.source='account-genesis';p.scopes=[...BANK_READ_SCOPES,'profile'];p.continueId.mockResolvedValue({ok:true,session:{uid:'bound-user',username:'before_rename'}});vi.stubGlobal('dispatchEvent',vi.fn());

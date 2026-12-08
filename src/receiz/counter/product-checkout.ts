@@ -1,6 +1,7 @@
 import {readFixedSale,type FixedSale} from '../fixed-checkout';
 import {COUNTER_PRODUCT_PATH,counterProductId,counterStoreUsername} from './product-links';
 import {calculateCart,emptyCart,key,productImageSource,text,uint,type CounterModifierGroup} from './domain';
+import {parseStorefrontSettings,type StorefrontSettings} from './storefront-settings';
 
 export interface CounterPublicImage{source:string;alt:string}
 export interface CounterProductInformation{
@@ -11,6 +12,9 @@ interface CounterStoreOffer{
 }
 export interface CounterStorePage{
  username:string;seller:string;bio:string;avatarUrl:string|null;bannerUrl:string|null;offers:CounterStoreOffer[];nextCursor:string|null;
+ ownerUid?:string;
+ storefront?:StorefrontSettings;
+ profile?:{userId:string;createdAt:string|null;creationKaiMicroPulse:string|null;creationKaiSource:string|null;location:string|null;websiteUrl:string|null;bookingEnabled?:boolean};
 }
 
 export interface CounterProductTerms{
@@ -131,7 +135,7 @@ export async function readCounterStore(username:string,after?:string,signal?:Abo
  const params=new URLSearchParams({store:username});
  if(after)params.set('after',after);
  const value=await productRequest(`?${params}`,{},signal,upstream);
- const {seller,bio,avatarUrl,bannerUrl,offers:rows,nextCursor}=value;
+ const {seller,bio,avatarUrl,bannerUrl,offers:rows,nextCursor,ownerUid}=value;
  if(value.kind!=='store'||value.username!==username||!text(seller)||!seller.trim()||!text(bio,280)||
   !Array.isArray(rows)||rows.length>24||nextCursor!==null&&(!key(nextCursor)||nextCursor===after))return invalid();
  const items=new Set<string>();
@@ -144,7 +148,16 @@ export async function readCounterStore(username:string,after?:string,signal?:Abo
  });
  if(nextCursor!==null&&nextCursor!==offers.at(-1)?.itemId)return invalid();
  const artwork=(value:unknown)=>productImageSource(value)&&!value.startsWith('sha256:')?value:null;
- return {username,seller,bio,avatarUrl:artwork(avatarUrl),bannerUrl:artwork(bannerUrl),offers,nextCursor};
+ if(ownerUid!==undefined&&(typeof ownerUid!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ownerUid)))return invalid();
+ const {createdAt,creationKaiMicroPulse,creationKaiSource,location,websiteUrl,bookingEnabled}=object(value.profile);
+ const profile=typeof ownerUid==='string'&&value.publicProfile===true?{userId:ownerUid,
+  createdAt:text(createdAt,64)?createdAt:null,creationKaiMicroPulse:text(creationKaiMicroPulse,32)?creationKaiMicroPulse:null,
+  creationKaiSource:text(creationKaiSource,64)?creationKaiSource:null,location:text(location,100)?location:null,websiteUrl:artwork(websiteUrl),
+  bookingEnabled:bookingEnabled===true,
+ }:undefined;
+ const storefront=profile&&value.storefront!=null?parseStorefrontSettings(value.storefront):undefined;
+ return {username,seller,bio,avatarUrl:artwork(avatarUrl),bannerUrl:artwork(bannerUrl),offers,nextCursor,
+  ...(ownerUid?{ownerUid}:{}),...(profile?{profile}:{}),...(storefront?{storefront}:{})};
 }
 
 export async function startCounterProductOrder(selection:Selection,basis:string,options:string[]){

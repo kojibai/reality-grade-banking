@@ -12,6 +12,7 @@ import { Sheet } from '../../components/Sheet';
 import { formatMoney } from '../../core/money';
 import { LiveDeposit } from '../deposit/LiveDeposit';
 import { LiveSend, LiveReceive } from './LivePayments';
+import StoreManagement from './counter/StoreManagement';
 import { FundedWalletBalance } from './FundedWalletPayments';
 import type { PaymentRequest } from '../../receiz/payment-request';
 import { LiveAssetDetail } from '../assets/LiveAssets';
@@ -23,7 +24,7 @@ import {AssetCreationSheet} from '../assets/AssetCreationSheet';
 import { IdentityProfile } from './IdentityProfile';
 export function LiveActions({ action, identity, wallet, onClose, onForget, onRefresh, paymentRequest, cardResumeSessionId, onCardResumeConsumed, onOpenAssistant = onClose, onVaultsEntryConsumed, onLinkedPaymentSaved, active = true, marketItems = [], showcase, onOpen }: { onOpen?:(action:UIAction)=>void; onOpenAssistant?:()=>void;onVaultsEntryConsumed?:()=>void; onLinkedPaymentSaved?:(token:string)=>void; cardResumeSessionId?:string|null;onCardResumeConsumed?:()=>void;marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; active?: boolean; action: UIAction; identity: OpenIdentity; wallet: SharedWallet | null; onClose: () => void; onForget: () => Promise<void>; onRefresh: () => void; paymentRequest?: PaymentRequest | null }) {
   useEffect(()=>{if(action.kind==='send'&&cardResumeSessionId)onCardResumeConsumed?.();},[action.kind,cardResumeSessionId,onCardResumeConsumed]);
-  const titles: Record<string, string> = { business: 'Business', 'market-trade':'Market trade','account-proof':'Your account proof','earn-originals':'Earn from Originals',deposit: 'Add', send: 'Send', receive: 'Receive', balance: 'Your balance', growth: 'Settlement', profile: 'Your Receiz ID', currency: 'New original', exchange: 'Exchange', rules: 'Money rules' };
+  const titles: Record<string, string> = { business: 'Business', 'market-trade':'Market trade','account-proof':'Your account proof','earn-originals':'Earn from Originals',deposit: 'Add', send: 'Send', receive: 'Receive', store: 'Store', balance: 'Your balance', growth: 'Settlement', profile: 'Your Receiz ID', currency: 'New original', exchange: 'Exchange', rules: 'Money rules' };
   let body;
   if (action.kind === 'balance' || action.kind === 'growth') {
     const observation=identity.knownWallet?.()??null;
@@ -46,6 +47,12 @@ export function LiveActions({ action, identity, wallet, onClose, onForget, onRef
   else if(action.kind==='market-trade') body=<MarketTradeFlow key={`${identity.binding?.artifactSha256}:${action.marketItemId}:${action.side}`} identity={identity} wallet={wallet} intent={{itemId:action.marketItemId,side:action.side,title:marketItems.find(item=>item.id===action.marketItemId)?.title??'Proof object'}} onRefresh={onRefresh}/>;
   else if (action.kind === 'trade') body = <LiveOwnership identity={identity} mode={action.mode} initialDigest={action.assetId} onRefresh={onRefresh} />;
   else if (action.kind === 'exchange') body = <LiveExchange identity={identity} items={marketItems} onRefresh={onRefresh} />;
+  else if(action.kind==='store'){
+    const ownerUid=identity.walletReceivingAddress?.()??wallet?.userId;
+    body=ownerUid===action.ownerUid&&identity.merchantCounter
+      ? <StoreManagement key={ownerUid} identity={identity} username={identity.confirmedAccountUsername?.()??identity.accountUsername?.()??''} onBack={onClose} backLabel="Account"/>
+      : <p className="body-copy">Open the Receiz ID that owns this store to manage it.</p>;
+  }
   else if (action.kind === 'receive') {
     const payment=action.nearbyPayment;
     body=<LiveReceive identity={identity} onRefresh={onRefresh} active={active} linkedPayment={payment}

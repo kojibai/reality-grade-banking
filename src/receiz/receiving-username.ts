@@ -7,7 +7,7 @@ function pause(ms:number,signal:AbortSignal):Promise<void>{
 }
 /** A public profile name comes from the same confirmed account, never a
  * shortened local Identity Seal name or an internal Wallet address. */
-export function createReceivingUsernamePreparation(options:{signal:AbortSignal;confirmed():string|null;connect():Promise<string>;read():Promise<ReceivingUsernameSession>;publish(username:string,uid:string):void;wait?:(ms:number,signal:AbortSignal)=>Promise<void>}){
+export function createReceivingUsernamePreparation(options:{signal:AbortSignal;confirmed():string|null;connect():Promise<string>;read():Promise<ReceivingUsernameSession>;publish(username:string,uid:string):void|Promise<void>;wait?:(ms:number,signal:AbortSignal)=>Promise<void>}){
  let pending:Promise<string>|undefined;
  return function prepareReceivingUsername():Promise<string>{
   if(pending)return pending;
@@ -20,7 +20,7 @@ export function createReceivingUsernamePreparation(options:{signal:AbortSignal;c
     const session=await options.read();options.signal.throwIfAborted();
     if(session.uid!==uid)throw Error('RECEIVING_USERNAME_IDENTITY_CHANGED');
     const username=publicAccountUsername(session.username);
-    if(username){options.publish(username,uid);return username;}
+    if(username){await options.publish(username,uid);options.signal.throwIfAborted();return username;}
     if(!session.profileProjectionPending)throw Error('RECEIVING_USERNAME_UNAVAILABLE');
    }
    throw Error('RECEIVING_USERNAME_PENDING');

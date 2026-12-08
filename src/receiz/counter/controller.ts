@@ -1,3 +1,5 @@
+import {readStorefrontSettingsState,type StorefrontSettings,type StorefrontSettingsState} from './storefront-settings';
+import type {CounterFulfillment,FulfillmentUpdate} from './fulfillment';
 import type {CounterRequestIndex} from './requests';
 import {createFixedSale,readFixedSale,type FixedSale} from '../fixed-checkout';
 import {applyCounterImport,type CounterImportPlan} from './import';
@@ -9,13 +11,17 @@ export interface CounterSale{request:FixedSale;cart:CounterCart;amounts:CounterA
 // exact private request; older bodies reopen on demand through savedSale().
 const recentSales=(sale:CounterSale,sales:CounterSale[])=>[sale,...sales.filter(s=>s.request.digest!==sale.request.digest)].slice(0,100);
 export interface CounterDraft{id:string;name:string;cart:CounterCart;updatedAt:string;}
-export interface CounterRegisterState{schema:'bank.counter-register.v1';identityDigest:string;accountUid:string;revision:number;catalogRevision:number;items:CounterOffering[];reserved:Record<string,string>;cart:CounterCart;drafts:CounterDraft[];sales:CounterSale[];pendingCheckout?:CounterSale;}
+export interface CounterRegisterState{storefront?:StorefrontSettingsState;schema:'bank.counter-register.v1';identityDigest:string;accountUid:string;revision:number;catalogRevision:number;items:CounterOffering[];reserved:Record<string,string>;cart:CounterCart;drafts:CounterDraft[];sales:CounterSale[];pendingCheckout?:CounterSale;}
 export interface CounterCatalogTransport{
  read(afterRevision?:number,recoverRequests?:boolean):Promise<CounterCatalogDelta>;
  save(input:{expectedRevision:number;items:CounterOffering[];operationId:string;reason?:string}):Promise<CounterCatalogDelta>;
  open(input:{request:FixedSale;cart:CounterCart|null;expectedRevision:number}):Promise<CounterRequestResult>;
  cancel(request:FixedSale,afterRevision?:number):Promise<CounterRequestResult>;
  detail?(request:FixedSale):Promise<CounterSale|null>;
+ readStorefront?():Promise<StorefrontSettingsState>;
+ saveStorefront?(settings:StorefrontSettings,expectedRevision:number):Promise<StorefrontSettingsState>;
+ readFulfillment?(saleDigest:string):Promise<CounterFulfillment|null>;
+ saveFulfillment?(saleDigest:string,expectedRevision:number,update:FulfillmentUpdate):Promise<CounterFulfillment|null>;
  publishProduct?(itemId:string,variantId:string):Promise<string>;
  uploadImage?(file:File):Promise<{source:string;bytes:Uint8Array}>;
  image?(source:string):Promise<Uint8Array>;
@@ -27,7 +33,7 @@ export function createCounterRegister(input:CounterRegisterDependencies){
  function rememberImage(source:string,bytes:Uint8Array){const old=imageBytes.get(source);imageCacheSize-=old?.byteLength??0;imageBytes.delete(source);imageBytes.set(source,bytes);imageCacheSize+=bytes.byteLength;while(imageCacheSize>8*1024*1024&&imageBytes.size>1){const first=imageBytes.keys().next().value!;imageCacheSize-=imageBytes.get(first)!.byteLength;imageBytes.delete(first);}}
  const listeners=new Set<()=>void>(),assert=()=>{input.assertCurrent();if(closed)throw Error('Counter is closed.');},publish=()=>{for(const listener of listeners)listener();};
  const snapshot=()=>({...state,notice,synced,needsSync});
- const ready=(async()=>{const raw=await input.store.read();assert();if(raw!==null&&raw!==undefined){const v=raw as CounterRegisterState;if(v.schema!=='bank.counter-register.v1'||v.identityDigest!==input.identityDigest||v.accountUid!==input.accountUid)throw Error('Counter identity does not match this account.');if(!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isSafeInteger(v.catalogRevision)||v.catalogRevision<0||!Array.isArray(v.sales)||v.sales.length>10000||!Array.isArray(v.drafts)||v.drafts.length>1000)throw Error('Saved Counter is invalid.');validateCatalog(v.items);validateCart(v.cart);for(const d of v.drafts){if(!key(d.id)||!text(d.name,160)||!Number.isFinite(Date.parse(d.updatedAt)))throw Error('Saved cart is invalid.');validateCart(d.cart);}for(const sale of [...v.sales,...(v.pendingCheckout?[v.pendingCheckout]:[])]){validateCart(sale.cart);await readFixedSale(sale.request);if(sale.request.recipientUserId!==input.accountUid||!['open','paid','cancelled'].includes(sale.status)||!Number.isFinite(Date.parse(sale.createdAt))||JSON.stringify(calculateCart(sale.cart))!==JSON.stringify(sale.amounts)||sale.amounts.totalUsdCents!==sale.request.amountUsdCents)throw Error('Saved sale is invalid.');}validateReserved(v.reserved);state=v;retained=raw;}loaded=true;publish();})();void ready.catch(()=>{});
+ const ready=(async()=>{const raw=await input.store.read();assert();if(raw!==null&&raw!==undefined){const v=raw as CounterRegisterState;if(v.schema!=='bank.counter-register.v1'||v.identityDigest!==input.identityDigest||v.accountUid!==input.accountUid)throw Error('Counter identity does not match this account.');if(!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isSafeInteger(v.catalogRevision)||v.catalogRevision<0||!Array.isArray(v.sales)||v.sales.length>10000||!Array.isArray(v.drafts)||v.drafts.length>1000)throw Error('Saved Counter is invalid.');validateCatalog(v.items);validateCart(v.cart);for(const d of v.drafts){if(!key(d.id)||!text(d.name,160)||!Number.isFinite(Date.parse(d.updatedAt)))throw Error('Saved cart is invalid.');validateCart(d.cart);}for(const sale of [...v.sales,...(v.pendingCheckout?[v.pendingCheckout]:[])]){validateCart(sale.cart);await readFixedSale(sale.request);if(sale.request.recipientUserId!==input.accountUid||!['open','paid','cancelled'].includes(sale.status)||!Number.isFinite(Date.parse(sale.createdAt))||JSON.stringify(calculateCart(sale.cart))!==JSON.stringify(sale.amounts)||sale.amounts.totalUsdCents!==sale.request.amountUsdCents)throw Error('Saved sale is invalid.');}validateReserved(v.reserved);if(v.storefront)v.storefront=readStorefrontSettingsState(v.storefront.revision,v.storefront.settings);state=v;retained=raw;}loaded=true;publish();})();void ready.catch(()=>{});
  function editableCart(){assert();if(state.pendingCheckout)throw Error('A checkout is pending. Resume it before changing this sale.');}
  function validateReserved(value:Record<string,string>){if(!value||typeof value!=='object'||Array.isArray(value)||Object.entries(value).some(([id,n])=>!key(id)||!uint(n)))throw Error('Stock response is invalid.');}
  async function persist(){assert();while(dirty){const captured=state,next={...captured,revision:captured.revision+1};await input.store.write(next,retained);assert();retained=next;if(state===captured){state=next;dirty=false;}else state={...state,revision:next.revision};notice='';publish();}}
@@ -36,7 +42,38 @@ export function createCounterRegister(input:CounterRegisterDependencies){
  function changed(next:CounterRegisterState){state=next;dirty=true;publish();}
  function soon(){clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void serial(persist).catch(()=>{notice='Your latest changes are not saved yet. Keep this Counter open and try again.';publish();});},250);}
  function applyDelta(delta:CounterCatalogDelta,full=false){if(!Number.isSafeInteger(delta.revision)||delta.revision<state.catalogRevision)throw Error('Catalog response is out of date.');validateCatalog(delta.items);validateReserved(delta.reserved);const patch=new Map(delta.items.map(item=>[item.id,item])),knownIds=new Set(state.items.map(i=>i.id)),items=full?delta.items:delta.items.length?[...state.items.map(item=>patch.get(item.id)??item),...delta.items.filter(item=>!knownIds.has(item.id))]:state.items;validateCatalog(items);changed({...state,catalogRevision:delta.revision,items,reserved:delta.reserved});}
- const api={ready,snapshot,canExit(){assert();return loaded&&!dirty&&pendingLocalWork===0&&!state.pendingCheckout;},subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},
+ async function acceptStorefront(next:StorefrontSettingsState){
+  if(state.storefront&&state.storefront.revision>=next.revision)return state.storefront;
+  changed({...state,storefront:next});
+  await persist();
+  return next;
+ }
+ const api={ready,snapshot,
+  async readFulfillment(request:FixedSale){
+   await ready;assert();
+   if(request.recipientUserId!==input.accountUid||!input.remote.readFulfillment)return null;
+   const result=await input.remote.readFulfillment(request.digest);assert();return result;
+  },
+  async saveFulfillment(request:FixedSale,expectedRevision:number,update:FulfillmentUpdate){
+   await ready;assert();
+   if(request.recipientUserId!==input.accountUid||!input.remote.saveFulfillment)throw Error('Order fulfillment is unavailable.');
+   const result=await input.remote.saveFulfillment(request.digest,expectedRevision,update);assert();
+   if(!result)throw Error('Order fulfillment is unavailable.');
+   return result;
+  },
+  async readStorefront(){
+   await ready;assert();
+   if(!input.remote.readStorefront)throw Error('Store settings are unavailable.');
+   const next=await input.remote.readStorefront();
+   return serial(()=>acceptStorefront(next),false);
+  },
+  saveStorefront(settings:StorefrontSettings,expectedRevision:number){
+   return serial(async()=>{
+    if(!input.remote.saveStorefront)throw Error('Store settings are unavailable.');
+    return acceptStorefront(await input.remote.saveStorefront(settings,expectedRevision));
+   });
+  },
+ canExit(){assert();return loaded&&!dirty&&pendingLocalWork===0&&!state.pendingCheckout;},subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},
   sync(force=false,recoverRequests=!synced):Promise<void>{if(flight){if(!force)return flight;return queuedRefresh??=(flight.catch(()=>{}).then(()=>{queuedRefresh=null;return api.sync(true,recoverRequests);}));}if(synced&&!force)return Promise.resolve();const run=serial(async()=>{const delta=await input.remote.read(synced?state.catalogRevision:state.catalogRevision||undefined,recoverRequests);assert();applyDelta(delta,state.catalogRevision===0);if(delta.requests)await input.recoverRequests?.(delta.requests);synced=true;needsSync=false;await persist();},false).catch(error=>{needsSync=true;notice='The latest stock update is unavailable. Your saved items and payments are kept.';publish();throw error;});flight=run;void run.finally(()=>{if(flight===run)flight=null;}).catch(()=>{});return run;},
   add(itemId:string,variantId:string,modifiers:string[],quantityMicros='1000000'){return serial(async()=>{editableCart();const item=state.items.find(i=>i.id===itemId);if(!item)throw Error('This item is unavailable.');const line=freezeLine(item,variantId,quantityMicros,modifiers);const matching=state.cart.lines.find(v=>v.itemId===line.itemId&&v.variantId===line.variantId&&v.unitPriceUsdCents===line.unitPriceUsdCents&&JSON.stringify(v.modifiers)===JSON.stringify(line.modifiers));let lines=matching?state.cart.lines.map(v=>v===matching?{...v,quantityMicros:(BigInt(v.quantityMicros)+BigInt(quantityMicros)).toString()}:v):[...state.cart.lines,line];const requested=lines.filter(v=>v.variantId===variantId).reduce((n,v)=>n+BigInt(v.quantityMicros),0n),variant=item.variants.find(v=>v.id===variantId)!;if(variant.stockMicros!==null&&requested>BigInt(variant.stockMicros))throw Error('There is not enough available stock for this quantity.');changed({...state,cart:validateCart({...state.cart,lines})});soon();});},
   custom(name:string,priceUsdCents:string,save=false){return serial(async()=>{editableCart();if(!text(name)||!name.trim()||!uint(priceUsdCents)||priceUsdCents==='0')throw Error('Enter a name and price.');let itemId:string|null=null,variantId:string|null=null;if(save){const item:CounterOffering={id:crypto.randomUUID(),name:name.trim(),category:'Uncategorized',kind:'item',unit:'each',favorite:false,archived:false,variants:[{id:crypto.randomUUID(),name:'Standard',priceUsdCents,sku:'',barcode:'',stockMicros:null,lowStockMicros:'0'}],modifiers:[]};applyDelta(await input.remote.save({expectedRevision:state.catalogRevision,items:[item],operationId:crypto.randomUUID()}));itemId=item.id;variantId=item.variants[0].id;}changed({...state,cart:validateCart({...state.cart,lines:[...state.cart.lines,{id:crypto.randomUUID(),itemId,variantId,name:name.trim(),variantName:'',unit:'each',unitPriceUsdCents:priceUsdCents,quantityMicros:'1000000',modifiers:[]}]})});await persist();});},

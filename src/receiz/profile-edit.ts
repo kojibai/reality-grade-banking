@@ -16,10 +16,10 @@ export function ownerProfilePresentation(result:ProfileUpdate):OwnerProfilePrese
  if(profile.userId!==result.accountUid||!username)throw Error('PROFILE_ACCOUNT_MISMATCH');
  return {...accountCreationPresentation(profile),userId:result.accountUid,username,displayName:publicAccountDisplayName(profile,username),avatarUrl:publicProfileArtwork(profile).avatarUrl};
 }
-export function createProfileEditor(deps:{accountUid:string;current():boolean;update(input:ProfilePatch):Promise<ProfileUpdate>;uploadImage?:ProfileEditor['uploadImage'];availability:ProfileEditor['availability'];publish(result:ProfileUpdate):void}):ProfileEditor{
+export function createProfileEditor(deps:{accountUid:string;current():boolean;update(input:ProfilePatch):Promise<ProfileUpdate>;uploadImage?:ProfileEditor['uploadImage'];availability:ProfileEditor['availability'];publish(result:ProfileUpdate):void|Promise<void>}):ProfileEditor{
  const assert=()=>{if(!deps.current())throw Error('PROFILE_ACCOUNT_CLOSED');};
  return {availability:async username=>{assert();if(!profileUsername(username))return {available:false,suggestions:[]};const result=await deps.availability(username);assert();return result;},
- ...(deps.uploadImage?{uploadImage:async(file:File,kind:'avatar'|'banner')=>{assert();if(!['avatar','banner'].includes(kind)||!file.type.startsWith('image/')||file.size<=0||file.size>3_500_000)throw Error('PROFILE_IMAGE_INVALID');const result=await deps.uploadImage!(file,kind);assert();const profile=object(result.profile.profile);if(result.accountUid!==deps.accountUid||profile.userId!==deps.accountUid)throw Error('PROFILE_ACCOUNT_MISMATCH');if(!profileUsername(profile.username)||result.profilePath!==`/${profile.username}`||!profileAvatarUrl(profile[kind==='avatar'?'avatarUrl':'bannerUrl']))throw Error('PROFILE_UPDATE_UNCONFIRMED');deps.publish(result);return result;}}:{}),
+ ...(deps.uploadImage?{uploadImage:async(file:File,kind:'avatar'|'banner')=>{assert();if(!['avatar','banner'].includes(kind)||!file.type.startsWith('image/')||file.size<=0||file.size>3_500_000)throw Error('PROFILE_IMAGE_INVALID');const result=await deps.uploadImage!(file,kind);assert();const profile=object(result.profile.profile);if(result.accountUid!==deps.accountUid||profile.userId!==deps.accountUid)throw Error('PROFILE_ACCOUNT_MISMATCH');if(!profileUsername(profile.username)||result.profilePath!==`/${profile.username}`||!profileAvatarUrl(profile[kind==='avatar'?'avatarUrl':'bannerUrl']))throw Error('PROFILE_UPDATE_UNCONFIRMED');await deps.publish(result);return result;}}:{}),
  async update(input){
   assert();const patch:ProfilePatch={},limits:Record<string,number>={username:24,displayName:80,bio:280,location:100,websiteUrl:240,socialXUrl:240,socialInstagramUrl:240,socialYoutubeUrl:240,socialLinkedinUrl:240,socialGithubUrl:240,avatarUrl:240,bannerUrl:240};
   for(const [key,value]of Object.entries(input)){
@@ -37,7 +37,7 @@ export function createProfileEditor(deps:{accountUid:string;current():boolean;up
   const profile=object(result.profile.profile);if(profile.userId!==undefined&&profile.userId!==deps.accountUid)throw Error('PROFILE_ACCOUNT_MISMATCH');
   for(const [key,value]of Object.entries(patch))if(key==='links'?JSON.stringify(profile.links)!==JSON.stringify(value):key==='displayName'&&value===null?profile.displayName!==null&&profile.displayName!==publicAccountDisplayName({...profile,displayName:null},String(profile.username)):(key==='avatarUrl'||key==='bannerUrl')&&value?profileAvatarUrl(profile[key])!==profileAvatarUrl(value):key.endsWith('Url')&&value?publicProfileLink(profile[key])!==publicProfileLink(value):profile[key]!==value)throw Error('PROFILE_UPDATE_UNCONFIRMED');
   if(!profileUsername(profile.username)||result.profilePath!==`/${profile.username}`)throw Error('PROFILE_UPDATE_UNCONFIRMED');
-  deps.publish(result);return result;
+  await deps.publish(result);return result;
  }};
 }
 export function ownerProfileMatches(profile:PublicProfile,accountUid:string|null){return !!accountUid&&profile.userId===accountUid;}

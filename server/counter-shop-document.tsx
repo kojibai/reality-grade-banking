@@ -5,6 +5,7 @@ import {ProductLanding} from '../src/checkout/ProductLanding';
 import {CounterStorefront} from '../src/checkout/CounterStorefront';
 import {CounterProductError,counterProductImageUrl,readCounterProduct,readCounterStore} from '../src/receiz/counter/product-checkout';
 import {counterProductEmbedRoute,counterProductId,counterProductUrl,counterStoreEmbedRoute,counterStoreRoute,counterStoreUrl} from '../src/receiz/counter/product-links';
+import {publicProfileArtwork} from '../src/receiz/profile-artwork';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
 const pageHeaders={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
@@ -45,28 +46,34 @@ export async function handleCounterShopDocument(request:Request,source:ShopReade
  }
  try{
   if(username){
-   const [html,store]=await Promise.all([page,source.store(username,undefined,undefined,upstream)]);
+   const [html,listing]=await Promise.all([page,source.store(username,undefined,request.signal,upstream)]);
+   const store=listing.profile?{...listing,...publicProfileArtwork({...listing.profile,username,avatarUrl:listing.avatarUrl,bannerUrl:listing.bannerUrl})}:listing;
    const art=store.bannerUrl??store.avatarUrl;
    return new Response(renderShop(html,<CounterStorefront username={username} initial={store} embedded={embedded}/>,store,
-    store.seller+' · Bankeiz Store',store.bio,canonical,art),opts);
+    store.seller+' · Bankeiz Store',store.bio,canonical,art),documentOptions('store:'+username,opts));
   }
-  const [html,product]=await Promise.all([page,source.product({linkId:linkId!},upstream)]);
+  const [html,product]=await Promise.all([page,source.product({linkId:linkId!,signal:request.signal},upstream)]);
   if(product.kind!=='product')throw Error('Unexpected public checkout response.');
   const art=product.images[0]&&counterProductImageUrl(product.linkId,product.images[0]);
   return new Response(renderShop(html,<Suspense><ProductLanding linkId={product.linkId} product={product} embedded={embedded}/></Suspense>,product,
-   product.name+' · Bankeiz',product.description,canonical,art),opts);
+   product.name+' · Bankeiz',product.description,canonical,art),documentOptions('product:'+linkId,opts));
  }catch(cause){
   const unavailable=cause instanceof CounterProductError&&['merchant_counter_product_unavailable','merchant_counter_store_unavailable'].includes(cause.code);
   const message=unavailable?(username?'This store is unavailable.':'This offering is unavailable.'):'This page could not be opened.';
   return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bankeiz</title><main><h1>'+message+'</h1><a href="'+escape(canonical)+'">Try again</a></main></html>',
-   {...opts,status:unavailable?404:503});
+   {...(unavailable?documentOptions((username?'store:'+username:'product:'+linkId),opts):opts),status:unavailable?404:503});
  }
+}
+function documentOptions(selection:string,options:ResponseInit):ResponseInit{
+ const headers=new Headers(options.headers);
+ headers.set('X-Bankeiz-Shop-Document',selection);
+ return {...options,headers};
 }
 function renderShop(html:string,view:React.ReactNode,state:unknown,title:string,description:string,canonical:string,art?:string|null){
  const metadata='<title>'+escape(title)+'</title><link rel="canonical" href="'+escape(canonical)+'">'+
   '<meta property="og:title" content="'+escape(title)+'">'+
   (description?'<meta name="description" content="'+escape(description.slice(0,280))+'"><meta property="og:description" content="'+escape(description.slice(0,280))+'">':'')+
-  (art?'<meta property="og:image" content="'+escape(art)+'">':'');
+  (art?.startsWith('https:')?'<meta property="og:image" content="'+escape(art)+'">':'');
  const serialized=JSON.stringify(state).replace(/</g,'\\u003c');
  return html.replace(/<title>[^<]*<\/title>/,()=>metadata)
   .replace(/<!-- shop-frame-start -->[\s\S]*?<!-- shop-frame-end -->/,()=>renderToString(view))

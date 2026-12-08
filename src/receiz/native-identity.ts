@@ -77,7 +77,7 @@ import {BANK_CONNECTED_NOTE_ISSUANCE_ENABLED} from './config';
 import {ownerTwinAccountAccess} from './twin-access';
 import {publishOpenPortfolio} from './market-portfolio-presentation';
 import {createMarketPortfolio,parseMarketPortfolio,readSealedMarketPortfolio,type MarketPortfolio,type MarketPortfolioClient} from './market-portfolio';
-import {loadMarketPortfolioState,saveMarketPortfolioState,loadOrganizerDisplay} from './identity-vault';
+import {loadMarketPortfolioState,saveMarketPortfolioState,loadOrganizerDisplay,loadHeldReceivingName,retainHeldReceivingName} from './identity-vault';
 import {projectOrganizerDisplay,readOrganizerDisplay,type OrganizerDisplay} from './organizer-types';
 import {heldCalendarRecords,projectCalendarFinancialRecords,projectCalendarOriginal,mergeCalendarSourceEvents,createCalendarStatementProjection} from './calendar-source-projection';
 
@@ -117,6 +117,7 @@ export interface OpenIdentity {
   knownProfile?:()=>import('./profile-edit').OwnerProfilePresentation|null;
   /** Current confirmed account name only; no device-name fallback or request. */
   confirmedAccountUsername?:()=>string|null;
+  knownReceivingUsername?:()=>string|null;
   prepareAccountView: (options?:{resume?:boolean}) => Promise<import('./wallet-observation').WalletObservation>;
   refreshLocalValuation?: () => Promise<import('./wallet-observation').WalletObservation | null>;
   walletReceivingAddress?: () => string | null;
@@ -214,7 +215,11 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   // It is optional and is deliberately not awaited by account entry.
   let savedOrganizer:unknown=null;
   const organizerDisplayRead=Promise.resolve().then(()=>freshAccountCreation?null:loadOrganizerDisplay(binding)).catch(()=>null).then(value=>{savedOrganizer=value;return value;});
-  const [savedWallet,savedPortfolio] = await Promise.all([loadWalletObservation(binding),Promise.resolve().then(()=>loadMarketPortfolioState(binding)).catch(()=>null)]);
+  const [savedWallet,savedPortfolio,savedReceivingName] = await Promise.all([
+    loadWalletObservation(binding),
+    Promise.resolve().then(()=>loadMarketPortfolioState(binding)).catch(()=>null),
+    freshAccountCreation?null:Promise.resolve().then(()=>loadHeldReceivingName(binding)).catch(()=>null),
+  ]);
   let knownWallet = savedWallet&&(!carriedAccountUid||savedWallet.wallet.userId===carriedAccountUid)?savedWallet:null;
   let walletRevision = 0;
   let activeNoteOperations = 0, noteOperationEpoch = 0;
@@ -342,6 +347,28 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   type WalletReadRequest = { prefetched?: { client: ReceizClient; applicationId: string; accountUid: string; response: Promise<unknown> } };
   let presentationUsername = keyFile.owner.username;
   let confirmedUsername:string|null=null;
+  let confirmedReceivingName:typeof savedReceivingName=null;
+  let retainedReceivingName=savedReceivingName;
+  let receivingNameWrite=Promise.resolve();
+  const knownReceivingUsername=()=>{
+    if(lifetime.signal.aborted)return null;
+    const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;
+    if(!uid)return null;
+    if(confirmedReceivingName?.accountUid===uid)return confirmedReceivingName.username;
+    return retainedReceivingName?.accountUid===uid?retainedReceivingName.username:null;
+  };
+  function acceptConfirmedUsername(username:string,uid:string) {
+    if(lifetime.signal.aborted||accountUid!==uid)throw Error('RECEIVING_USERNAME_IDENTITY_CHANGED');
+    presentationUsername=confirmedUsername=username;
+    const next=confirmedReceivingName={username,accountUid:uid};
+    const write=receivingNameWrite.then(async()=>{
+      if(lifetime.signal.aborted||accountUid!==uid||confirmedUsername!==username)return;
+      if(retainedReceivingName?.username===username&&retainedReceivingName.accountUid===uid)return;
+      if(await retainHeldReceivingName(binding,next,retainedReceivingName))retainedReceivingName=next;
+    });
+    receivingNameWrite=write.catch(()=>{/* Retention cannot withhold an already-confirmed name. */});
+    return receivingNameWrite;
+  }
   let confirmedTwinAccess:boolean|null=null;
   function knownTwinAccess(){return confirmedTwinAccess??knownMessagingDisplay()?.twinAccess??null;}
   async function continueAccountPresentation(targetUnsigned=unsigned, nowMs = grantClock ? grantClockEpochMs(grantClock) : undefined){
@@ -465,7 +492,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       });
       if (walletRead && walletResponse) walletRead.prefetched = { client: protectedClient, applicationId, accountUid: session.uid, response: walletResponse };
       // The confirmed account's profile name is display metadata, never proof ownership.
-      const username=publicAccountUsername(session.username);if(username)presentationUsername=confirmedUsername=username;
+      const username=publicAccountUsername(session.username);if(username)await acceptConfirmedUsername(username,session.uid);
     }
     return client;
   }
@@ -923,7 +950,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   }
   const prepareReceivingUsername=createReceivingUsernamePreparation({signal:lifetime.signal,confirmed:()=>confirmedUsername,
     connect:async()=>{const current=await connectClient(BANK_READ_SCOPES,BANK_READ_CONSENT),bound=clientAccounts.get(current);if(!bound||bound.applicationId!==BANK_APPLICATION_ID)throw Error('RECEIVING_USERNAME_IDENTITY_CHANGED');return bound.accountUid;},
-    read:()=>continueAccountPresentation(),publish:(username,uid)=>{if(accountUid!==uid||lifetime.signal.aborted)throw Error('RECEIVING_USERNAME_IDENTITY_CHANGED');presentationUsername=confirmedUsername=username;},
+    read:()=>continueAccountPresentation(),publish:acceptConfirmedUsername,
   });
   function protectedChartFrame(){return knownWallet?.source==='local-note-head'||knownWallet?.walletScope==='native-full'||!!knownWallet&&isWalletQuoteHeld(knownWallet);}
   let profileEditor:import('./profile-edit').ProfileEditor|undefined,profilePresentation:import('./profile-edit').OwnerProfilePresentation|null=null;
@@ -937,10 +964,11 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     return profileEditor=createProfileEditor({accountUid:uid,current:()=>!lifetime.signal.aborted&&accountUid===uid,
       update:async input=>{const next=await connect();if(clientAccounts.get(next)?.accountUid!==uid)throw Error('PROFILE_ACCOUNT_MISMATCH');return next.profile.update(input);},availability:async username=>{const next=await connect();if(clientAccounts.get(next)?.accountUid!==uid)throw Error('PROFILE_ACCOUNT_MISMATCH');return next.identity.checkUsernameAvailability(username);},
       uploadImage:async(file,kind)=>{const next=await connect();if(clientAccounts.get(next)?.accountUid!==uid)throw Error('PROFILE_ACCOUNT_MISMATCH');const request=clientFetches.get(next);if(!request)throw Error('PROFILE_ACCOUNT_CLOSED');const body=new FormData();body.set('kind',kind);body.set('file',file);const response=await request('/api/profile/me/media',{method:'POST',body,signal:lifetime.signal}),value=await response.json();if(!response.ok||value?.ok!==true)throw Error('PROFILE_IMAGE_UNAVAILABLE');return readProfileImageUpdate(value,uid,kind);},
-      publish:result=>{
+      publish:async result=>{
         profilePresentation=ownerProfilePresentation(result);
         const view=result.profile as {profile?:{username?:unknown;isPrivate?:boolean}};
-        const username=publicAccountUsername(view.profile?.username);if(username)presentationUsername=confirmedUsername=username;
+        const username=publicAccountUsername(view.profile?.username);if(username)await acceptConfirmedUsername(username,uid);
+        if(lifetime.signal.aborted||accountUid!==uid)return;
         dispatchEvent(new Event('bankeiz:profile-updated'));
         void import('./public-profile').then(module=>{if(lifetime.signal.aborted||accountUid!==uid)return;try{if(view.profile?.isPrivate){module.forgetPublicProfilesForAccount(uid);module.forgetPublicProfile(username!);dispatchEvent(new Event('bankeiz:profile-updated'));return;}const next=module.parsePublicProfile({ok:true,profile:result.profile},username!);module.retainPublicProfile(next);dispatchEvent(new Event('bankeiz:profile-updated'));}catch{/* Private profile fields are never retained in public presentation. */}});
       }});
@@ -3412,7 +3440,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     lifetime.signal.addEventListener('abort',()=>clearTimeout(assetRecoveryRetry),{once:true});
     queueMicrotask(resumeHeldWalletPayments);
   }
-  const openedIdentity:OpenIdentity = { ...(freshAccountCreation?{freshAccount:true as const}:{}), pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, refreshHeldCurrencyPositions, connectedCurrencyReceipts, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, retainTwinHistory, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };
+  const openedIdentity:OpenIdentity = { ...(freshAccountCreation?{freshAccount:true as const}:{}), pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, refreshHeldCurrencyPositions, connectedCurrencyReceipts, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, knownReceivingUsername, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, retainTwinHistory, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };
   return openedIdentity;
 }
 async function createFreshNativeIdentity(consentApproved: boolean): Promise<OpenIdentity> {

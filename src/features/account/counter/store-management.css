@@ -7,3 +7,23 @@
 .store-link-field{display:grid;gap:6px;margin-top:12px;color:#526a85}
 .store-link-field input{width:100%;font:inherit;padding:10px;border:1px solid #dfe6ee;border-radius:8px;color:inherit;background:transparent}
 .store-link-field textarea{width:100%;min-height:70px;font:inherit;padding:10px;border:1px solid #dfe6ee;border-radius:8px;color:inherit;background:transparent}
+.store-view-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 20px;padding:4px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 15%,transparent);border-radius:14px}
+.store-view-nav button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:7px 4px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:.84rem;cursor:pointer}
+.store-view-nav button[aria-pressed="true"]{background:color-mix(in srgb,currentColor 11%,transparent);font-weight:650}
+.store-view-nav button:focus-visible,.store-branding a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.store-branding{display:grid;justify-items:start;gap:12px;padding:15px 0}
+.store-branding h3,.store-branding p{margin:0}
+.store-branding p{max-width:40ch;line-height:1.5}
+.store-branding a{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:inherit;text-underline-offset:3px}
+.store-management .profile-editor{display:grid;gap:14px}
+.store-management .profile-editor label{display:grid;gap:6px}
+.store-management .profile-editor input,.store-management .profile-editor textarea{max-width:100%;width:100%;padding:10px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:8px;background:transparent;color:inherit;font:inherit}
+.store-management .profile-editor summary{padding:8px 0;cursor:pointer}
+.store-settings,.store-settings fieldset{width:100%;min-width:0;margin:0;border:0;padding:0}
+.store-settings fieldset{display:grid;gap:13px}
+.store-settings legend{padding:0 0 12px;font-weight:650}
+.store-settings label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:36px}
+.store-settings input:not([type=checkbox],[type=color]),.store-settings select,.store-settings textarea{width:100%;padding:9px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:8px;background:transparent;color:inherit;font:inherit}
+.store-settings input[type=color]{width:44px;height:36px;border:0;background:none}
+.store-accent{display:flex;align-items:center;gap:12px}
+@media(max-width:360px){.store-view-nav button{flex-direction:column;gap:3px;min-height:52px}}

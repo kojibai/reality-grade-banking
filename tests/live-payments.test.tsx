@@ -98,6 +98,29 @@ it('waits for a new account’s confirmed public username and uses the assigned 
   expect(host.textContent).not.toContain('receiz_123456789012345678');expect(host.textContent).not.toContain('10000000-0000-4000-8000-000000000002');
  }finally{act(()=>root.unmount());delete(window as unknown as {NDEFReader?:unknown}).NDEFReader;}
 });
+it('shows the same held Receive QR on the first frame of a cold reopen, online or offline',async()=>{
+ const host=document.createElement('div');
+ const accountUid='10000000-0000-4000-8000-000000000002';
+ const prepare=vi.fn(()=>new Promise<string>(()=>{}));
+ const qrPath=paymentQrPath(paymentQr('https://bankeiz.com/?to=assigned_name&nearby='+accountUid));
+ const makeIdentity=()=>({
+  username:'unconfirmed_local_name',binding:{artifactOwnerReceizId:'unconfirmed_local_name.receiz.id'},
+  knownReceivingUsername:()=> 'assigned_name',prepareReceivingUsername:prepare,
+  walletReceivingAddress:()=>accountUid,nearbyWalletReceive:vi.fn(),fundedWallet:vi.fn(),
+ } as unknown as OpenIdentity);
+ for(const onLine of [true,false]){
+  vi.stubGlobal('navigator',{onLine});
+  const root=createRoot(host);
+  try{
+   act(()=>root.render(<LiveReceive identity={makeIdentity()} active={false}/>));
+   expect(host.querySelector('.receiving-coordinate')?.textContent).toBe('assigned_name');
+   expect(host.querySelector('.payment-qr path')?.getAttribute('d')).toBe(qrPath);
+   expect(host.querySelector<HTMLAnchorElement>('.payment-link')?.href).toBe('https://bankeiz.com/?to=assigned_name');
+   await act(async()=>{});
+   expect(prepare).not.toHaveBeenCalled();
+  }finally{act(()=>root.unmount());}
+ }
+});
 it('ignores a delayed receiving-name result after switching identities',async()=>{
  const host=document.createElement('div'),root=createRoot(host);let finish!:(name:string)=>void;
  const first={username:null,prepareReceivingUsername:()=>new Promise<string>(resolve=>{finish=resolve;})}as unknown as OpenIdentity,second={username:null,prepareReceivingUsername:async()=> 'second_confirmed'}as unknown as OpenIdentity;

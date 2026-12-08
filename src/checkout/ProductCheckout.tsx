@@ -7,6 +7,7 @@ import {
 import type {CheckoutIdentitySession} from './checkout-identity';
 import {HostedCheckout} from './HostedCheckout';
 import {ProductLanding} from './ProductLanding';
+import {refreshHeldShopFrame} from './shop-first-frame';
 
 type ProductCheckoutProps={linkId:string;initial?:CounterProductPreview}&({embedded:true;identitySession?:never;attemptId?:never}|
  {embedded?:false;identitySession:CheckoutIdentitySession;attemptId?:string});
@@ -29,8 +30,17 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
  }
 
  useEffect(()=>{
-  if(initial&&retry===0)return;
   const abort=new AbortController(),selection={linkId,attemptId:attempt.current,signal:abort.signal};
+  if(initial&&retry===0){
+   void refreshHeldShopFrame<CounterProductPreview>('product:'+linkId,abort.signal).then(value=>{
+    if(abort.signal.aborted||attempt.current||value?.kind!=='product'||value.linkId!==linkId)return;
+    if(value.basis!==initial.basis)setSelected([]);
+    setProduct(value);
+   },cause=>{
+    if(!abort.signal.aborted&&!attempt.current&&cause instanceof CounterProductError)showError(cause);
+   });
+   return ()=>abort.abort();
+  }
   void (async()=>{
    const held=await retainedCounterProductOrder(selection);
    if(abort.signal.aborted)return;

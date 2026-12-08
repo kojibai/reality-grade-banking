@@ -10,6 +10,7 @@ import {buildCheckoutRequest} from '../../receiz/checkout-request';
 import { AmountInput } from '../../components/AmountInput';
 import { buildPaymentRequest, publicReceizId, type PaymentRequest } from '../../receiz/payment-request';
 import { paymentQr, paymentQrPath } from '../../receiz/payment-qr';
+import { publicAccountUsername } from '../../receiz/receiving-username';
 import { verifyPaymentTag, type BankNfcConstructor } from '../../receiz/payment-nfc';
 import { OfflineNotes } from '../notes/OfflineNotes';
 import { WalletSendOperation } from './WalletSendOperation';
@@ -39,6 +40,10 @@ const subscribeConnection=(listener:()=>void)=>{
   return()=>{window.removeEventListener('online',listener);window.removeEventListener('offline',listener);};
 };
 const deviceOffline=()=>navigator.onLine===false;
+const subscribeReceivingName=(listener:()=>void)=>{
+  window.addEventListener('bankeiz:profile-updated',listener);
+  return()=>window.removeEventListener('bankeiz:profile-updated',listener);
+};
 import {ReceivingHelp,type ReceivingHelpInput} from '../adoption/ReceivingHelp';
 
 const Invoice=lazy(()=>import('../invoices/InvoiceComposer').then(module=>({default:module.InvoiceComposer})));
@@ -48,22 +53,23 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   const offline=useSyncExternalStore(subscribeConnection,deviceOffline,()=>false);
   const [noteMode, setNoteMode] = useState(false),[counterMode,setCounterMode]=useState(false),[invoiceMode,setInvoiceMode]=useState(false),[storeMode,setStoreMode]=useState(false);
   const [linkMode,setLinkMode]=useState<'send'|'checkout'>(initialLinkMode);
-  const heldCoordinate=offline&&linkMode==='send'&&identity.fundedWallet?publicReceizId(identity.binding.artifactOwnerReceizId):null;
+  const heldName=useSyncExternalStore(subscribeReceivingName,()=>publicAccountUsername(identity.knownReceivingUsername?.()),()=>null);
+  const offlineCoordinate=!heldName&&offline&&linkMode==='send'&&identity.fundedWallet?publicReceizId(identity.binding.artifactOwnerReceizId):null;
   const [amount, setAmount] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [tagWritten, setTagWritten] = useState(false), [tagHelp, setTagHelp] = useState(false); const nfc = useRef<AbortController | null>(null);
   const [receiving,setReceiving]=useState<{identity:OpenIdentity|null;username:string|null;pending:boolean;error:string}>({identity:null,username:null,pending:false,error:''}),[receivingAttempt,setReceivingAttempt]=useState(0);
   useEffect(()=>{
-    if(linkedPayment||heldCoordinate||!identity.prepareReceivingUsername)return;
+    if(linkedPayment||heldName||offlineCoordinate||!identity.prepareReceivingUsername)return;
     let active=true;setReceiving({identity,username:null,pending:true,error:''});
     void Promise.resolve().then(()=>identity.prepareReceivingUsername!()).then(value=>{if(!active)return;const username=publicReceizId(value)?.slice(0,-10)??null;setReceiving({identity,username,pending:false,error:username?'':'Your public receiving ID is still being prepared. Try again.'});},()=>{if(active)setReceiving({identity,username:null,pending:false,error:'Your public receiving ID could not be prepared yet. Try again.'});});
     return()=>{active=false;};
-  },[identity,receivingAttempt,heldCoordinate,linkedPayment]);
+  },[identity,receivingAttempt,heldName,offlineCoordinate,linkedPayment]);
   useEffect(() => () => nfc.current?.abort(), []);
-  const receivingPending=!heldCoordinate&&!!identity.prepareReceivingUsername&&(receiving.identity!==identity||receiving.pending);
-  const canonical = identity.prepareReceivingUsername?(receiving.identity===identity?receiving.username??'':''):(publicReceizId(identity.accountUsername?.()) ?? publicReceizId(identity.username) ?? '').replace(/\.receiz\.id$/, '');
-  const coordinate = heldCoordinate??receivingUsernameForIdentity(canonical,identity.username??'');
+  const receivingPending=!heldName&&!offlineCoordinate&&!!identity.prepareReceivingUsername&&(receiving.identity!==identity||receiving.pending);
+  const canonical = heldName??(identity.prepareReceivingUsername?(receiving.identity===identity?receiving.username??'':''):(publicAccountUsername(identity.accountUsername?.())??publicAccountUsername(identity.username)??''));
+  const coordinate = offlineCoordinate??receivingUsernameForIdentity(canonical,identity.username??'');
   const nearbyAccount = identity.nearbyWalletReceive ? identity.walletReceivingAddress?.() ?? undefined : undefined;
   const request = useMemo(() => { try { if(!coordinate)throw Error('Open your Wallet connection to obtain your public Receiz ID.');const link = linkMode==='checkout'?buildCheckoutRequest(canonical,amount):buildPaymentRequest(coordinate,amount); return { link,nfcUrl:link, path: paymentQrPath(paymentQr(linkMode==='send'?buildPaymentRequest(coordinate,amount,nearbyAccount):link)), error: '' }; } catch (cause) { return { link: '',nfcUrl:'', path: '', error: cause instanceof Error ? cause.message : 'This request could not be created.' }; } }, [coordinate, canonical,amount,linkMode,nearbyAccount]);
-  const receivingError=(!heldCoordinate&&receiving.identity===identity&&receiving.error)||request.error;
+  const receivingError=(!heldName&&!offlineCoordinate&&receiving.identity===identity&&receiving.error)||request.error;
   const addressCopy=useCopyFeedback(amount?request.link:coordinate),linkCopy=useCopyFeedback(request.link),nfcCopy=useCopyFeedback(request.nfcUrl);
   const copy = async () => { try { await navigator.clipboard.writeText(amount?request.link:coordinate); setNotice('');addressCopy.confirm(); } catch { addressCopy.clear();setNotice('Select and copy your receiving ID below.'); } };
   const linkCopied = linkCopy.copied;

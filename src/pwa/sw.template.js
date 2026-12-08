@@ -330,7 +330,18 @@ async function continuePreviousBuild(request, url, nativeDigest) {
   }
   return fetch(request);
 }
-self.addEventListener('install', event => { event.waitUntil(install()); });
+self.addEventListener('install', event => {
+  if (typeof event.addRoutes === 'function') {
+    // A held listing already makes one background refresh after it paints.
+    // Keep Chromium's speculative navigation fetch out of that same path.
+    const shopRoutes=['/shop/:seller{/}?','/pay/product/:product{/}?'].map(pathname=>({
+      condition:{requestMethod:'GET',requestMode:'navigate',urlPattern:new URLPattern({pathname,search:''})},
+      source:'fetch-event',
+    }));
+    event.addRoutes(shopRoutes).catch(()=>{});
+  }
+  event.waitUntil(install());
+});
 self.addEventListener('activate', event => { event.waitUntil(activate()); });
 self.addEventListener('message', event => {
   if (event.data?.type === 'BANK_APPLY_UPDATE' && event.data.version === 1 && event.source?.url) {
@@ -343,6 +354,14 @@ self.addEventListener('message', event => {
     if (!pending || pending.clientId !== event.source.id) return;
     pendingPortraits.delete(url);
     event.waitUntil(openArtworkCache().then(cache=>cache&&rememberArtwork(cache,url,pending.response,'portrait')));
+    return;
+  }
+  if (event.data?.type === 'BANK_VISITED_SHOP_IMAGE' && event.source?.url && shopDocumentSelection(new URL(event.source.url))) {
+    const url=event.data.url, clientId=event.source.id;
+    const pending=pendingShopArt.get(clientId)?.get(url);
+    if (!pending || !shopArtByClient.get(clientId)?.has(url)) return;
+    pendingShopArt.get(clientId).delete(url);
+    event.waitUntil(caches.open(SHOP_ART_CACHE).then(cache=>rememberArtwork(cache,url,pending,'shop')).catch(()=>{}));
     return;
   }
   if (event.data?.type === 'BANK_PUSH_BIND' && event.data.version === 1 && event.source?.url && new URL(event.source.url).origin === self.location.origin) {
@@ -426,7 +445,7 @@ function openArtworkCache() {
 function rememberArtwork(cache, url, response, kind) {
   const work = artworkWrites.catch(() => {}).then(async () => {
     await cache.put(url, response);
-    const matching = (await cache.keys()).filter(key => artworkKind(new URL(key.url)) === kind);
+    const matching = (await cache.keys()).filter(key => kind === 'shop' || artworkKind(new URL(key.url)) === kind);
     const limit = kind === 'portrait' ? 4 : 40;
     for (const old of matching.slice(0, Math.max(0, matching.length - limit))) await cache.delete(old);
   });
@@ -476,13 +495,135 @@ function reuseVisitedArtwork(event, url, kind) {
   event.respondWith(result.then(value => value.response.clone()));
   event.waitUntil(completed);
 }
+// Storefront and listing HTML are anonymous presentation. Saved orders and
+// payment return coordinates never enter this cache.
+const SHOP_CACHE = 'bankeiz-visited-shop-pages-v1';
+const SHOP_ART_CACHE = 'bankeiz-visited-shop-images-v1';
+const shopReads = new Map();
+const shopArtByClient = new Map(), pendingShopArt = new Map();
+const freshShopFrame = '<meta name="bank-shop-frame" content="fresh">';
+function shopDocumentSelection(url) {
+  if (url.search) return null;
+  const store = /^\/shop\/([a-z0-9_]{3,24})\/?$/.exec(url.pathname);
+  if (store) return 'store:' + store[1];
+  const product = /^\/pay\/product\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})\/?$/.exec(url.pathname);
+  return product ? 'product:' + product[1] : null;
+}
+function setShopArtwork(clientId, html) {
+  if (!clientId) return;
+  const images = new Set();
+  const add = value => {
+    try {
+      const url = new URL(value);
+      if ((url.protocol === 'https:' || url.origin === self.location.origin) && !url.username && !url.password && !url.hash) images.add(url.href);
+    } catch { /* Inline or absent artwork needs no network retention. */ }
+  };
+  const offer = (link, image) => {
+    const source = image?.source;
+    add(typeof source === 'string' && /^sha256:[a-f0-9]{64}$/.test(source) ?
+      'https://receiz.com/api/connect/merchant-counter/product?' + new URLSearchParams({link,image:source.slice(7)}) : source);
+  };
+  try {
+    const state = JSON.parse(/<script type="application\/json" id="bank-shop-first-frame">([\s\S]*?)<\/script>/.exec(html)?.[1]);
+    if (state.kind === 'product') for (const image of state.images.slice(0,12)) offer(state.linkId,image);
+    else {
+      add(state.avatarUrl);add(state.bannerUrl);
+      for (const row of state.offers.slice(0,24)) offer(row.linkId,row.image);
+    }
+  } catch { return; }
+  shopArtByClient.delete(clientId);shopArtByClient.set(clientId,images);
+  while (shopArtByClient.size > 24) {
+    const oldest=shopArtByClient.keys().next().value;
+    shopArtByClient.delete(oldest);pendingShopArt.delete(oldest);
+  }
+}
+function openShopArtwork(event, url) {
+  const key = url.href, clientId = event.clientId;
+  const read = (async () => {
+    const cache = await caches.open(SHOP_ART_CACHE).catch(() => null);
+    const held = await cache?.match(key).catch(() => null);
+    if (held) return {response:held};
+    const response = await fetch(new Request(event.request,{credentials:'omit'}));
+    if (!cache) return {response};
+    if (response.type === 'opaque') {
+      let pending = pendingShopArt.get(clientId);
+      if (!pending) {pending = new Map();pendingShopArt.set(clientId,pending);}
+      pending.set(key,response.clone());
+      while (pending.size > 26) pending.delete(pending.keys().next().value);
+      return {response};
+    }
+    const mediaType=response.headers.get('content-type') || '',policy=response.headers.get('cache-control') || '';
+    if (response.status !== 200 || response.redirected || response.url !== key || !/^image\/(?:png|jpe?g|gif|webp|avif)$/i.test(mediaType) || /\b(?:private|no-store)\b/i.test(policy)) return {response};
+    return {response,save:(async () => {
+      const copy=response.clone();
+      const body=await copy.blob();
+      if (body.size && body.size <= 2 * 1024 * 1024) await rememberArtwork(cache,key,new Response(body,{headers:publicHeaders(copy)}),'shop');
+    })()};
+  })();
+  event.respondWith(read.then(value=>value.response));
+  event.waitUntil(read.then(value=>value.save).catch(()=>{}));
+}
+function fetchShopDocument(event, url, selection, cache) {
+  const key = url.href;
+  let read = shopReads.get(key);
+  if (!read) {
+    const response = fetch(new Request(key, {credentials:'omit',cache:'no-store',redirect:'error',headers:{accept:'text/html'},signal:AbortSignal.timeout(12000)}));
+    let pending;
+    const save = response.then(async value => {
+      if (!cache || value.headers.get('x-bankeiz-shop-document') !== selection || !/^text\/html(?:;|$)/i.test(value.headers.get('content-type') || '')) return;
+      if (value.status === 404) await cache.delete(key);
+      if (!value.ok || value.status !== 200) return;
+      const html = await value.clone().text();
+      if (!html.includes(freshShopFrame) || !html.includes('id="bank-shop-first-frame"')) return;
+      const body = html.replace(freshShopFrame, '<meta name="bank-shop-frame" content="held">');
+      await cache.put(key, new Response(body, {headers:publicHeaders(value)}));
+      const keys = await cache.keys();
+      for (const old of keys.slice(0, Math.max(0, keys.length - 24))) await cache.delete(old);
+    }).catch(() => {}).finally(() => { if (shopReads.get(key) === pending) shopReads.delete(key); });
+    pending = {response,save};
+    shopReads.set(key, pending);read = pending;
+  }
+  event.waitUntil(read.save);
+  return read.response.then(async value=>{
+    if (value.ok && value.headers.get('x-bankeiz-shop-document') === selection) {
+      const clientId=event.resultingClientId||event.clientId;
+      if (clientId) setShopArtwork(clientId,await value.clone().text());
+    }
+    return value.clone();
+  });
+}
+function openShopDocument(event, url, selection, refresh) {
+  const key = new URL(url.pathname.replace(/\/$/, '') + '/', self.location.origin);
+  let keepAlive;
+  event.waitUntil(new Promise(resolve => {keepAlive = resolve;}));
+  return (async () => {
+    try {
+      const cache = await caches.open(SHOP_CACHE).catch(() => null);
+      const held = refresh ? null : await cache?.match(key.href).catch(() => null);
+      if (held?.headers.get('x-bankeiz-shop-document') === selection) {
+        if (event.resultingClientId) setShopArtwork(event.resultingClientId,await held.clone().text());
+        return held;
+      }
+      return await fetchShopDocument(event, key, selection, cache);
+    } catch {
+      return new Response('This page could not be opened.', {status:503,headers:{'cache-control':'no-store'}});
+    } finally { keepAlive(); }
+  })();
+}
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method === 'GET' && event.request.destination === 'image' && !event.request.headers.has('range')) {
+    if (shopArtByClient.get(event.clientId)?.has(url.href)) { openShopArtwork(event,url);return; }
     const kind = artworkKind(url);
     if (kind) { reuseVisitedArtwork(event, url, kind); return; }
   }
   if (!['GET','HEAD'].includes(event.request.method) || url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+  const shop = event.request.method === 'GET' && shopDocumentSelection(url);
+  const refreshShop = event.request.headers.get('x-bankeiz-shop-refresh') === '1';
+  if (shop && (event.request.mode === 'navigate' || refreshShop)) {
+    event.respondWith(openShopDocument(event, url, shop, refreshShop));
+    return;
+  }
   if (/^\/observatory(?:\/index\.html|\/)?$/.test(url.pathname) && event.request.mode==='navigate') {
     url.pathname='/analytics/';event.respondWith(Response.redirect(url.href,308));return;
   }

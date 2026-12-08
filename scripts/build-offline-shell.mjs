@@ -75,6 +75,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
   if(manifest['vote/record.html']){visit('vote/record.html');urls.add('/vote/record.html');}
   if(manifest['vault/index.html']){visit('vault/index.html');urls.add('/vault/index.html');}
   if(manifest['pay/checkout.html']){visit('pay/checkout.html');urls.add('/pay/checkout.html');}
+  if(manifest['pay/shop.html']){visit('pay/shop.html');urls.add('/pay/shop.html');}
   if(manifest['invoice/view.html']){visit('invoice/view.html');urls.add('/invoice/view.html');}
   if (manifest['verify/index.html']) { visit('verify/index.html'); urls.add('/verify/'); }
   if (manifest['receipt/index.html']) {visit('receipt/index.html');urls.add('/receipt/');}

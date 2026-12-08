@@ -1,6 +1,7 @@
 import {expect,it,vi} from 'vitest';
 import {handleCounterShopDocument} from '../server/counter-shop-document';
 import {CounterProductError,type CounterProductPreview,type CounterStorePage} from '../src/receiz/counter/product-checkout';
+import {defaultStorefrontSettings} from '../src/receiz/counter/storefront-settings';
 
 const link='10000000-0000-4000-8000-000000000008';
 const attempt='10000000-0000-4000-8000-000000000009';
@@ -48,6 +49,7 @@ it('keeps saved checkout entry independent of the listing and refuses ambiguous 
  reads.product.mockRejectedValue(new CounterProductError('merchant_counter_product_unavailable'));
  const order=await handleCounterShopDocument(new Request('https://bankeiz.com/api/shop?product='+link+'&order='+attempt),reads);
  expect(order.status).toBe(200);
+ expect(order.headers.has('x-bankeiz-shop-document')).toBe(false);
  expect(await order.text()).toContain('Opening');
  expect(reads.product).not.toHaveBeenCalled();
 
@@ -55,4 +57,45 @@ it('keeps saved checkout entry independent of the listing and refuses ambiguous 
  expect(reads.store).not.toHaveBeenCalled();
  expect(reads.product).not.toHaveBeenCalled();
  expect((await handleCounterShopDocument(new Request('https://bankeiz.com/api/shop?product='+link),reads)).status).toBe(404);
+});
+
+it('renders an eligible seller with an empty product area and keeps a refused profile out of the document',async()=>{
+ const reads=fixture();
+ reads.store.mockResolvedValueOnce({...store,offers:[],ownerUid:'10000000-0000-4000-8000-000000000002'});
+ const page=await handleCounterShopDocument(new Request('https://bankeiz.com/shop/merchant/'),reads);
+ expect(page.status).toBe(200);
+ expect(page.headers.get('x-bankeiz-shop-document')).toBe('store:merchant');
+ const html=await page.text();
+ expect(html).toContain('Maya Studio');
+ expect(html).toContain('Objects and editions.');
+ expect(html).toContain('banner.webp');
+ expect(html).toContain('No products are available yet.');
+ expect(html).toContain('/#account/store/10000000-0000-4000-8000-000000000002');
+ expect(html).not.toContain('shop-grid');
+ expect(html).not.toContain('Archive Edition');
+ expect(reads.product).not.toHaveBeenCalled();
+
+ reads.store.mockRejectedValueOnce(new CounterProductError('merchant_counter_product_unavailable'));
+ const refusal=await handleCounterShopDocument(new Request('https://bankeiz.com/shop/private/'),reads);
+ expect(refusal.status).toBe(404);
+ expect(refusal.headers.get('x-bankeiz-shop-document')).toBe('store:private');
+ expect(await refusal.text()).not.toContain('bank-shop-first-frame');
+});
+
+it('uses the chosen store layout, publication controls, and the existing booking and Twin entrances',async()=>{
+ const reads=fixture(),ownerUid='10000000-0000-4000-8000-000000000002';
+ const settings={...defaultStorefrontSettings,layout:'appointments' as const,headline:'Reserve a studio visit',products:false,bookings:true,twin:true};
+ const profile={userId:ownerUid,createdAt:null,creationKaiMicroPulse:null,creationKaiSource:null,location:null,websiteUrl:null,bookingEnabled:true};
+ const configured={...store,ownerUid,storefront:settings,profile};
+ reads.store.mockResolvedValueOnce(configured).mockResolvedValueOnce({...configured,profile:{...profile,bookingEnabled:false},storefront:{...settings,twin:false}});
+ const request=new Request('https://bankeiz.com/shop/merchant/');
+ const html=await (await handleCounterShopDocument(request,reads)).text();
+ expect(html).toContain('data-layout="appointments"');
+ expect(html).toContain('Reserve a studio visit');
+ expect(html).toContain('https://bankeiz.com/book/merchant/');
+ expect(html).toContain('https://receiz.com/world/embed/merchant');
+ expect(html).not.toContain('class="shop-catalog"');
+ const disabled=await (await handleCounterShopDocument(request,reads)).text();
+ expect(disabled).not.toContain('https://bankeiz.com/book/merchant/');
+ expect(disabled).not.toContain('https://receiz.com/world/embed/merchant');
 });
