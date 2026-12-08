@@ -1,4 +1,4 @@
-// Adapt Kojib's live-glass filaments to the authored channels in each brain.
+// Adapt Kojib's live-glass filaments to each sculpture's authored channels.
 function mountGlassFilaments(button, paths, reduced) {
   const svg = paths[0]?.ownerSVGElement;
   if (!svg?.classList.contains('af-energy--filaments') || !window.IntersectionObserver || !window.ResizeObserver) return;
@@ -151,11 +151,21 @@ function mountChargedArtwork(button) {
 
   button.addEventListener('click', event => {
     const rect = button.getBoundingClientRect();
-    // Keep feedback on the sculpture even when its surrounding space is clicked.
-    const x = event.detail && rect.width ? (event.clientX - rect.left) / rect.width : .5;
-    const y = event.detail && rect.height ? (event.clientY - rect.top) / rect.height : .5;
-    button.style.setProperty('--af-touch-x', `${100 * Math.max(.34, Math.min(.66, x))}%`);
-    button.style.setProperty('--af-touch-y', `${100 * Math.max(.32, Math.min(.68, y))}%`);
+    const channel = button.closest('[data-public-imagery]') && paths[0];
+    if (channel && rect.width && rect.height) {
+      const {width, height} = channel.ownerSVGElement.viewBox.baseVal;
+      const point = channel.getPointAtLength(channel.getTotalLength() / 2);
+      const scale = Math.min(rect.width / width, rect.height / height);
+      // The image, canvas and SVG use the same centered contain geometry.
+      button.style.setProperty('--af-touch-x', `${50 + 100 * (point.x - width / 2) * scale / rect.width}%`);
+      button.style.setProperty('--af-touch-y', `${50 + 100 * (point.y - height / 2) * scale / rect.height}%`);
+    } else {
+      // Keep feedback on the sculpture when someone taps its surrounding space.
+      const x = event.detail && rect.width ? (event.clientX - rect.left) / rect.width : .5;
+      const y = event.detail && rect.height ? (event.clientY - rect.top) / rect.height : .5;
+      button.style.setProperty('--af-touch-x', `${100 * Math.max(.34, Math.min(.66, x))}%`);
+      button.style.setProperty('--af-touch-y', `${100 * Math.max(.32, Math.min(.68, y))}%`);
+    }
 
     feedback.forEach(animation => animation.cancel());
     feedback = [spark.animate(

@@ -26,6 +26,9 @@ it('renders the published product and storefront in the initial document from on
  const page=await handleCounterShopDocument(new Request('https://bankeiz.com/pay/product/'+link+'/?store=unrelated'),reads);
  const html=await page.text();
  expect(html).toContain('<h1>Archive Edition</h1>');
+ expect(html).toMatch(/class="shop-brand"><svg[^]*?<\/svg><\/a>/);
+ expect(html).toContain('Powered by Bankeiz');
+ expect(html).toContain('Visit store');
  expect(html).toContain('$48.00');
  expect(html).toContain('https://merchant.example/archive.webp');
  expect(html).toContain('bank-shop-first-frame');
@@ -40,6 +43,7 @@ it('renders the published product and storefront in the initial document from on
  expect(shop).toContain('<h1>Maya Studio</h1>');
  expect(shop).toContain('/pay/product/'+link+'/');
  expect(shop).toContain('target="_blank"');
+ expect(shop).not.toContain('Powered by Bankeiz');
  expect(reads.store).toHaveBeenCalledOnce();
  expect(reads.product).toHaveBeenCalledOnce();
 });
@@ -70,7 +74,9 @@ it('renders an eligible seller with an empty product area and keeps a refused pr
  expect(html).toContain('Objects and editions.');
  expect(html).toContain('banner.webp');
  expect(html).toContain('No products are available yet.');
- expect(html).toContain('/#account/store/10000000-0000-4000-8000-000000000002');
+ expect(html).not.toContain('/#account/store/10000000-0000-4000-8000-000000000002');
+ expect(html).not.toContain('Manage this store');
+ expect(html).toContain('Powered by Bankeiz');
  expect(html).not.toContain('shop-grid');
  expect(html).not.toContain('Archive Edition');
  expect(reads.product).not.toHaveBeenCalled();
@@ -85,13 +91,15 @@ it('renders an eligible seller with an empty product area and keeps a refused pr
 it('uses the chosen store layout, publication controls, and the existing booking and Twin entrances',async()=>{
  const reads=fixture(),ownerUid='10000000-0000-4000-8000-000000000002';
  const settings={...defaultStorefrontSettings,layout:'appointments' as const,headline:'Reserve a studio visit',products:false,bookings:true,twin:true};
- const profile={userId:ownerUid,createdAt:null,creationKaiMicroPulse:null,creationKaiSource:null,location:null,websiteUrl:null,bookingEnabled:true};
+ const profile={userId:ownerUid,createdAt:null,creationKaiMicroPulse:null,creationKaiSource:null,location:null,websiteUrl:'https://maya.example/shop',bookingEnabled:true};
  const configured={...store,ownerUid,storefront:settings,profile};
  reads.store.mockResolvedValueOnce(configured).mockResolvedValueOnce({...configured,profile:{...profile,bookingEnabled:false},storefront:{...settings,twin:false}});
  const request=new Request('https://bankeiz.com/shop/merchant/');
  const html=await (await handleCounterShopDocument(request,reads)).text();
  expect(html).toContain('data-layout="appointments"');
  expect(html).toContain('Reserve a studio visit');
+ expect(html).toContain('href="/u/merchant/"');
+ expect(html).not.toContain('href="https://maya.example/shop"');
  expect(html).toContain('https://bankeiz.com/book/merchant/');
  expect(html).toContain('https://receiz.com/world/embed/merchant');
  expect(html).not.toContain('class="shop-catalog"');

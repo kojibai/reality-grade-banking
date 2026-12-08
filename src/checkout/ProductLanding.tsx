@@ -5,6 +5,7 @@ import {counterProductTotal,type CounterProductPreview} from '../receiz/counter/
 import {counterProductPath,counterStorePath} from '../receiz/counter/product-links';
 import {ProductGallery} from './ProductGallery';
 import {ShopHeader} from './ShopHeader';
+import {ShopFooter} from './ShopFooter';
 
 export function ProductLanding({linkId,product,embedded=false,selected=[],working=false,error='',unavailable=false,changeSelection,onStart,onRetry}:{
  linkId:string;product:CounterProductPreview|null;embedded?:boolean;selected?:string[];
@@ -25,7 +26,7 @@ export function ProductLanding({linkId,product,embedded=false,selected=[],workin
   ['Delivery',details.shippingRequired?'Shipping available':''],
  ].filter(([,value])=>value):[];
  return <div className="shop-shell">
-  <ShopHeader payment/>
+  <ShopHeader/>
   <main className={`shop-product-layout${product?.images.length?' has-gallery':''}`} aria-busy={working}>
    {product&&<ProductGallery key={product.linkId} linkId={product.linkId} name={product.name} images={product.images}/>}
    <div className="shop-buy-panel">
@@ -63,5 +64,6 @@ export function ProductLanding({linkId,product,embedded=false,selected=[],workin
    {!product&&error&&!unavailable&&<button type="button" className="secondary-button" onClick={onRetry}>Try again</button>}
    </div>
   </main>
+  {product&&!embedded&&<ShopFooter storeHref={counterStorePath(product.username)}/>}
  </div>;
 }

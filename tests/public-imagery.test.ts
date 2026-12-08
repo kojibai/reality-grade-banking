@@ -2,6 +2,7 @@
 import {expect,it} from 'vitest';
 import {publicIllustration,withPublicIllustration} from '../scripts/public-imagery.mjs';
 import {learningPages} from '../src/content/learning-pages.mjs';
+import {audiencePages} from '../src/content/audience-pages.mjs';
 import {businessFitPages} from '../src/content/business-fits.mjs';
 import {portabilityPages} from '../src/content/portability-pages.mjs';
 import {economyPages} from '../src/content/existing-economy.mjs';
@@ -27,4 +28,20 @@ it('adds the scene after guide heading and before the existing article body',()=
  const doc=new DOMParser().parseFromString(withPublicIllustration(before,learningPages.find(page=>page.slug==='payments')),'text/html');
  expect(doc.querySelector('[data-public-imagery]')?.previousElementSibling?.className).toBe('article-heading');
  expect(doc.querySelector('[data-public-imagery]')?.nextElementSibling?.className).toBe('article-layout');
+});
+
+it('gives each For you guide its own registered illustration and matching motion geometry',()=>{
+ const scenes=audiencePages.map(page=>publicIllustration(page));
+ expect(scenes.map(scene=>scene?.key)).toEqual(audiencePages.map(page=>page.visual));
+ expect(new Set(scenes.map(scene=>scene?.src)).size).toBe(audiencePages.length);
+ const hero='<main><div class="article-heading"><h1>Guide</h1></div></main>';
+ for(const page of audiencePages)expect(withPublicIllustration(hero,page)).toContain('viewBox="0 0 1000 875"');
+});
+
+it('uses a distinct receiving sculpture and retires the repeated two-block illustration from the shared renderer',()=>{
+ expect(publicIllustration({path:'/accept/',slug:'accept-the-money'})?.key).toBe('guide-accept-the-money');
+ const formerlyShared=learningPages.filter(page=>['banking-outage','receiving','your-account','payments','get-paid','payment-requests','deposits','messages'].includes(page.slug));
+ expect(formerlyShared).toHaveLength(8);
+ expect(formerlyShared.map(page=>publicIllustration(page)?.key)).toEqual(formerlyShared.map(page=>'guide-'+page.slug));
+ expect(publicIllustration({path:'/another-guide/',slug:'another-guide'})?.key).not.toBe('proof-transfer');
 });

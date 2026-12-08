@@ -27,7 +27,7 @@ it('keeps money, safety, privacy and service terms scoped to their real sources'
  expect(page('in-practice').querySelector('a[href="/in-action/#conversation"]')).not.toBeNull();expect(page('deposit').querySelector('a[href="/"]')).not.toBeNull();
 });
 it.each(['trust','money','deposit','fees','help','about','in-practice','accept-payments','start','privacy','terms'])('gives %s a distinct responsive illustration and price-free sharing story',key=>{
- const p=standardPages.find(p=>p.key===key)!,d=parse(standardContent(p));expect(d.querySelector('[data-standard-art="'+key+'"]')).not.toBeNull();expect(d.querySelector('.st-art-phone svg')?.getAttribute('viewBox')).toBe('0 0 360 620');
+ const p=standardPages.find(p=>p.key===key)!,d=parse(standardContent(p));expect(d.querySelector('[data-standard-art="'+key+'"]')).not.toBeNull();expect([...d.querySelectorAll('.st-process-track li')].map(item=>item.textContent?.trim())).toEqual(p.labels);expect(d.querySelectorAll('.st-process-track')).toHaveLength(1);
  const svg=new DOMParser().parseFromString(shareCardSvg(publicPage(p.path)!),'image/svg+xml');expect(svg.querySelector('parsererror')).toBeNull();expect(svg.documentElement.textContent).not.toMatch(/\$149|\/month|FDIC/);expect(svg.querySelector('[data-standard-art="'+key+'"]')).not.toBeNull();
 });
 

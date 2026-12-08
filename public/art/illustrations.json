@@ -3,6 +3,742 @@
   "notice": "Presentation only; these illustrations carry no identity, proof admission, custody, funds or execution authority.",
   "images": [
     {
+      "key": "audience-people",
+      "src": "/art/audience-people.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: two connected crystal receipts for an everyday shared payment.",
+      "bytes": 119556,
+      "sha256": "59c8a82444df1736c512457bdb36391abda28644d720c2dade05edfe07d355dc",
+      "variants": [
+        {
+          "src": "/art/audience-people-384.webp",
+          "width": 384,
+          "bytes": 22966,
+          "sha256": "9430a8def03e542d58f38cd0400708fb68c4146a3140033362f294ce267e90b3"
+        },
+        {
+          "src": "/art/audience-people-640.webp",
+          "width": 640,
+          "bytes": 49058,
+          "sha256": "ee21ef4d5c49b4fcce0a3d16edf9df69f06d82f74f84a8003e158d242aedc883"
+        }
+      ]
+    },
+    {
+      "key": "audience-businesses",
+      "src": "/art/audience-businesses.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a crystal payment terminal and the receipt it issues.",
+      "bytes": 85226,
+      "sha256": "aa147cebe42b37f7ce3fc837c2e98a1bf946ba001658b6267eb448df931ba8aa",
+      "variants": [
+        {
+          "src": "/art/audience-businesses-384.webp",
+          "width": 384,
+          "bytes": 23428,
+          "sha256": "94f6ec71785a283e7f7f02c428158336454f41b941fc661652db0627866aabfd"
+        },
+        {
+          "src": "/art/audience-businesses-640.webp",
+          "width": 640,
+          "bytes": 48588,
+          "sha256": "141fd172f6e93f4e974a2c3559842b5d33ed759701fd9aa63ac2ca942380d3a2"
+        }
+      ]
+    },
+    {
+      "key": "audience-independent-work",
+      "src": "/art/audience-independent-work.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a finished glass document connected to its sapphire receipt.",
+      "bytes": 113746,
+      "sha256": "afcff0612ec671dd532c4e51ba6f8401f62784df7d21e324f3907963b95bf17e",
+      "variants": [
+        {
+          "src": "/art/audience-independent-work-384.webp",
+          "width": 384,
+          "bytes": 23498,
+          "sha256": "f1110d717da2b4df666d8f64a0baf34bd91fa24a773005d180ca3b1712f74934"
+        },
+        {
+          "src": "/art/audience-independent-work-640.webp",
+          "width": 640,
+          "bytes": 50270,
+          "sha256": "572eb38c9c4b78e58c8dcb79915a253bbf5d897ab0d9e386fa422207038b7937"
+        }
+      ]
+    },
+    {
+      "key": "audience-creators",
+      "src": "/art/audience-creators.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a crystalline record and sleeve carrying an engraved original.",
+      "bytes": 108806,
+      "sha256": "3d76a2630040701e0a5095b5629c22f0a009994ccff95d3de64bbcbc022e2591",
+      "variants": [
+        {
+          "src": "/art/audience-creators-384.webp",
+          "width": 384,
+          "bytes": 26270,
+          "sha256": "3b6df10ac4c8348cad6bd3adbaebf2b2624e6234336afb6a91c20bf568026bb5"
+        },
+        {
+          "src": "/art/audience-creators-640.webp",
+          "width": 640,
+          "bytes": 61254,
+          "sha256": "bbfb054baadb96ba1a7f809a88930b38109330da238234479c90852c1e6efe33"
+        }
+      ]
+    },
+    {
+      "key": "audience-communities",
+      "src": "/art/audience-communities.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: individual glass pieces linked to one shared seal.",
+      "bytes": 103982,
+      "sha256": "2182e8385c02dc6e5b615c627acab79f13267be1384cbe7f388182d57810b48e",
+      "variants": [
+        {
+          "src": "/art/audience-communities-384.webp",
+          "width": 384,
+          "bytes": 23918,
+          "sha256": "bd0ef256b3df2bee7d6dcd321de5c415e328c4072aadd380142ab61925c2aee5"
+        },
+        {
+          "src": "/art/audience-communities-640.webp",
+          "width": 640,
+          "bytes": 53988,
+          "sha256": "43b690d4b7315e79ee6f65b209143e8b2dd8d756c639bfba3600beb63238e8fa"
+        }
+      ]
+    },
+    {
+      "key": "audience-institutions",
+      "src": "/art/audience-institutions.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: an upright sapphire original protected in a clear custody cradle.",
+      "bytes": 83154,
+      "sha256": "4a526239a8acf3cdafc051fccb0301dbc1f55feadeb974be89c511325fbd1a29",
+      "variants": [
+        {
+          "src": "/art/audience-institutions-384.webp",
+          "width": 384,
+          "bytes": 13640,
+          "sha256": "18b25398381dd7e6db76a68dacd09e944165ef38d2741cea10b25b40c20a1908"
+        },
+        {
+          "src": "/art/audience-institutions-640.webp",
+          "width": 640,
+          "bytes": 30118,
+          "sha256": "68ac9308bb5d55f6fead8aa2b3784dd6b90e091ab77d28e8004e43392cc0612d"
+        }
+      ]
+    },
+    {
+      "key": "audience-public-finance",
+      "src": "/art/audience-public-finance.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: an open glass ledger with a payment record connected to its receipt.",
+      "bytes": 109196,
+      "sha256": "ba5702b5606cb1ea5db3015e362d63e97dfa5db94a50c8b1c006d4676272f6cc",
+      "variants": [
+        {
+          "src": "/art/audience-public-finance-384.webp",
+          "width": 384,
+          "bytes": 24836,
+          "sha256": "e7bd8fdd6cdbeb94f2f3939bec89678480cac0ad393ed8a48ae0ba9374b36eb7"
+        },
+        {
+          "src": "/art/audience-public-finance-640.webp",
+          "width": 640,
+          "bytes": 55056,
+          "sha256": "b936832ed6cdd729af33b59a7fb27ee99715ef368c46829429c6397a737575cb"
+        }
+      ]
+    },
+    {
+      "key": "audience-platforms",
+      "src": "/art/audience-platforms.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire keystone linking the two ports of a crystal bridge.",
+      "bytes": 93770,
+      "sha256": "f4a0e59bc8f18f2f4d9923e74fc6c07ae1673aee8912ef4a25b22c124290cbf6",
+      "variants": [
+        {
+          "src": "/art/audience-platforms-384.webp",
+          "width": 384,
+          "bytes": 20918,
+          "sha256": "c06cd6cd5163aa1da9f7284cfa1f5c0b6f094a38a52792fa40266f07d3c7582e"
+        },
+        {
+          "src": "/art/audience-platforms-640.webp",
+          "width": 640,
+          "bytes": 48308,
+          "sha256": "27ef45237ff4c8776f35be4e1e9f4f2ab5b790b3608a31c63e23ec1a68a9e854"
+        }
+      ]
+    },
+    {
+      "key": "guide-banking-outage",
+      "src": "/art/guide-banking-outage.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: an Original note retained in a clear portable case when its outside connection is unavailable.",
+      "bytes": 91252,
+      "sha256": "698370f1b7fa61660aa958ba65bfeec2f7953ba69e1f04d0a97589507f01274a",
+      "variants": [
+        {
+          "src": "/art/guide-banking-outage-384.webp",
+          "width": 384,
+          "bytes": 22230,
+          "sha256": "284e94511eac81d5820fcf6ab241ae0911da83dccd57800cd509897fc9252f7c"
+        },
+        {
+          "src": "/art/guide-banking-outage-640.webp",
+          "width": 640,
+          "bytes": 48494,
+          "sha256": "da6d051ab26bdecafa5a6809031c3e5c7e12032e9b6fd65f847877174588f4ad"
+        }
+      ]
+    },
+    {
+      "key": "guide-receiving",
+      "src": "/art/guide-receiving.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a cobalt original entering a recessed glass receiving tray.",
+      "bytes": 89780,
+      "sha256": "17db921551f4b31056c4922cab2a99ed5d267a4192845084ee1ad9f7f5241c78",
+      "variants": [
+        {
+          "src": "/art/guide-receiving-384.webp",
+          "width": 384,
+          "bytes": 21136,
+          "sha256": "80729b362a417804afe6b9a2183f9461766f750df1ec1a14e3e8b8804c37054a"
+        },
+        {
+          "src": "/art/guide-receiving-640.webp",
+          "width": 640,
+          "bytes": 46574,
+          "sha256": "73fbce319d65ac2ea49d97b120faa4ca42525a10da18cd55d928a9c3f0c3b432"
+        }
+      ]
+    },
+    {
+      "key": "guide-your-account",
+      "src": "/art/guide-your-account.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a glass wallet holding three connected records.",
+      "bytes": 80438,
+      "sha256": "2aa416f92d7e92614f6f1b65709374a1866f8c494a923c599c4eccc011fda066",
+      "variants": [
+        {
+          "src": "/art/guide-your-account-384.webp",
+          "width": 384,
+          "bytes": 20126,
+          "sha256": "ef7bc43851d2abb9b1a4cd80e3821eb08d6e8e80030ccaffba227d8835cb1526"
+        },
+        {
+          "src": "/art/guide-your-account-640.webp",
+          "width": 640,
+          "bytes": 42276,
+          "sha256": "bc146efe3832c9fb4ac2f917757d7bc5e585f9dc863cf6a62eb2b86d30f03dad"
+        }
+      ]
+    },
+    {
+      "key": "guide-payments",
+      "src": "/art/guide-payments.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: one sealed note crossing the glass bridge from sender to recipient.",
+      "bytes": 85144,
+      "sha256": "d1050a205b741e02c90ff39c21da078c3db973e21746ddf52af15dbd0a7a343b",
+      "variants": [
+        {
+          "src": "/art/guide-payments-384.webp",
+          "width": 384,
+          "bytes": 20886,
+          "sha256": "69d0c244398f96d3a18d1ffd3174ac1c6ddadac6d16135255474776fc24a7869"
+        },
+        {
+          "src": "/art/guide-payments-640.webp",
+          "width": 640,
+          "bytes": 44290,
+          "sha256": "e2305b4f7e1cbecc0b25ae813ccaad4e0ead3a1dc6b223cce2ba4224e52cfd77"
+        }
+      ]
+    },
+    {
+      "key": "guide-get-paid",
+      "src": "/art/guide-get-paid.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a finished-job proof connected to its retained payment receipt.",
+      "bytes": 105802,
+      "sha256": "5c8c860053dc8a3b4254f757721dac1423e20c2c8634879a12412085a7f52887",
+      "variants": [
+        {
+          "src": "/art/guide-get-paid-384.webp",
+          "width": 384,
+          "bytes": 25904,
+          "sha256": "c33d51c9a3fe2b7f8205691ccb744b2c43d5c5b446aabbde69c905830d585ea5"
+        },
+        {
+          "src": "/art/guide-get-paid-640.webp",
+          "width": 640,
+          "bytes": 55960,
+          "sha256": "a950aa4512d4215453f590d883eb7b2aa55136a372e8e0963d90f55d2e09b5fa"
+        }
+      ]
+    },
+    {
+      "key": "guide-payment-requests",
+      "src": "/art/guide-payment-requests.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a cobalt request card carried by two connected glass links.",
+      "bytes": 109936,
+      "sha256": "7a089cfa46254a455c87b7c00d2dec53edf1caba09398ced7e2ba70644bd62a1",
+      "variants": [
+        {
+          "src": "/art/guide-payment-requests-384.webp",
+          "width": 384,
+          "bytes": 24522,
+          "sha256": "615551fb09cd696c3d9831a4867bb784cc2961cbf00d57ead55cc6df3f647017"
+        },
+        {
+          "src": "/art/guide-payment-requests-640.webp",
+          "width": 640,
+          "bytes": 55130,
+          "sha256": "4d4acc11b2a0a785ae244775dae57c865f27e583b69e893ad288b65d819220ec"
+        }
+      ]
+    },
+    {
+      "key": "guide-deposits",
+      "src": "/art/guide-deposits.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a held source note entering a sapphire reserve column.",
+      "bytes": 82420,
+      "sha256": "f6c4de7d966c96f55f68cca8f91328d4ad009750ab28ffa5cd1bb7514867decd",
+      "variants": [
+        {
+          "src": "/art/guide-deposits-384.webp",
+          "width": 384,
+          "bytes": 14096,
+          "sha256": "e2073c6b6b34a46876544ebb51dc37a6f7026694d2333a5d095d8146ae372ebc"
+        },
+        {
+          "src": "/art/guide-deposits-640.webp",
+          "width": 640,
+          "bytes": 30014,
+          "sha256": "aa636c7363abe8b9383f9f7184a466ec229742aec1d0646a4347f2198c57ab62"
+        }
+      ]
+    },
+    {
+      "key": "guide-messages",
+      "src": "/art/guide-messages.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: two crystal conversation bubbles that keep the thread connected.",
+      "bytes": 91566,
+      "sha256": "9db0d9bf8276027530407698baf64edb9bc1d4a37eabe29327d96c11d0ab91ef",
+      "variants": [
+        {
+          "src": "/art/guide-messages-384.webp",
+          "width": 384,
+          "bytes": 21552,
+          "sha256": "8944819f7cde3461930a64cd6b61bf76f48a960b7986d3b774a55777a83f8e23"
+        },
+        {
+          "src": "/art/guide-messages-640.webp",
+          "width": 640,
+          "bytes": 47180,
+          "sha256": "e8d735a2ed4c39cd435424569dbc5129ff84ae4e261ab43385da575ec5635661"
+        }
+      ]
+    },
+    {
+      "key": "guide-android",
+      "src": "/art/guide-android.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a Bankeiz glass phone with a current running through its inner screen edge.",
+      "bytes": 114108,
+      "sha256": "b8c14440854db1d35177c76124a96ade49797992b9c87b1615e28412736eb47e",
+      "variants": [
+        {
+          "src": "/art/guide-android-384.webp",
+          "width": 384,
+          "bytes": 19088,
+          "sha256": "d92ea8720d05c1d8ed7003bb8e55ee3d39554313a9c432650b5189fa360fccd5"
+        },
+        {
+          "src": "/art/guide-android-640.webp",
+          "width": 640,
+          "bytes": 41124,
+          "sha256": "db93a6b77bc56e03dc5b56bab994705c999d59f77c9eafb054e5adb5803d6a79"
+        }
+      ]
+    },
+    {
+      "key": "guide-merchant",
+      "src": "/art/guide-merchant.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a shop counter connecting goods, a glass register and a sale record.",
+      "bytes": 101928,
+      "sha256": "d8240ee7248d58d3a2eb06f8588e10cc2f18d22fa8e98b24a3ac6f9ddaac5e12",
+      "variants": [
+        {
+          "src": "/art/guide-merchant-384.webp",
+          "width": 384,
+          "bytes": 25068,
+          "sha256": "6906b37d672fa320e4753b3f2fc3227e3adce564c2c8abca1f6353eba48cd118"
+        },
+        {
+          "src": "/art/guide-merchant-640.webp",
+          "width": 640,
+          "bytes": 54544,
+          "sha256": "f5c096c7793a38c2cfa9e7d47947d51e2e98318effb7f47b5b3feec238904007"
+        }
+      ]
+    },
+    {
+      "key": "guide-meet",
+      "src": "/art/guide-meet.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: two meeting windows connected to a central crystal video lens.",
+      "bytes": 81982,
+      "sha256": "082f02e7cec077d62c81e131d281626763346a7b29184fb9ea39904035cfc398",
+      "variants": [
+        {
+          "src": "/art/guide-meet-384.webp",
+          "width": 384,
+          "bytes": 20096,
+          "sha256": "2d5bc454b4bea0893daf3485c144c5dc8f618bc19aee30e69727d83633719135"
+        },
+        {
+          "src": "/art/guide-meet-640.webp",
+          "width": 640,
+          "bytes": 42706,
+          "sha256": "c8137147d0e35932a64a6088d86c84dfefcf334494e12ac222df74e2ffc5eddf"
+        }
+      ]
+    },
+    {
+      "key": "guide-book",
+      "src": "/art/guide-book.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire calendar with a selected clear appointment tile.",
+      "bytes": 92630,
+      "sha256": "719c180d5830871d9d4c60c9dcc8856ff7c6d828605819fc3290f851caaa2e86",
+      "variants": [
+        {
+          "src": "/art/guide-book-384.webp",
+          "width": 384,
+          "bytes": 23592,
+          "sha256": "04b0f0acad05166a149ac6d5f17e0cf84e61333fcc8f674386586c718534c123"
+        },
+        {
+          "src": "/art/guide-book-640.webp",
+          "width": 640,
+          "bytes": 49660,
+          "sha256": "1644f835ea9a396b1471f8d3a78e4f19198890313d8881559b35edfc9c836035"
+        }
+      ]
+    },
+    {
+      "key": "guide-email",
+      "src": "/art/guide-email.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a letter held in a cobalt envelope with an engraved seal.",
+      "bytes": 116390,
+      "sha256": "129faf2c19eba3a4771a045325a1cf5ea1bd389155c1459a60815353f40804c5",
+      "variants": [
+        {
+          "src": "/art/guide-email-384.webp",
+          "width": 384,
+          "bytes": 24394,
+          "sha256": "1239866fba3c6cc56e99b004f83349a4c60ce6b0df676ac8650948dd3aff17ac"
+        },
+        {
+          "src": "/art/guide-email-640.webp",
+          "width": 640,
+          "bytes": 45918,
+          "sha256": "d7b0d649c2caaefc600e3bee58a053f2e9e297977d5a82d0a94cfdbeca623fd9"
+        }
+      ]
+    },
+    {
+      "key": "guide-pay",
+      "src": "/art/guide-pay.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three glass payment rails that meet one sealed receipt.",
+      "bytes": 115378,
+      "sha256": "c96f0d88b423a6b2d358f64be0fb1636cbd5fa787cfc229f53353c602dadd00f",
+      "variants": [
+        {
+          "src": "/art/guide-pay-384.webp",
+          "width": 384,
+          "bytes": 24108,
+          "sha256": "5d7bb880ced731f6e9ba602862314730b2cf572336f2e565ceff15ea65eec899"
+        },
+        {
+          "src": "/art/guide-pay-640.webp",
+          "width": 640,
+          "bytes": 43200,
+          "sha256": "e189ecbb269d23cbcf21ee955f557d0a7b4a0a8834cc15f705ed1dd139d4c5ab"
+        }
+      ]
+    },
+    {
+      "key": "guide-matter",
+      "src": "/art/guide-matter.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a physical gemstone held inside crystal rails bound to its proof.",
+      "bytes": 104184,
+      "sha256": "d1e346b0c0f30a0e1f19d53cd7a27bcad3b8f0f03d4d1f283be189890c10732d",
+      "variants": [
+        {
+          "src": "/art/guide-matter-384.webp",
+          "width": 384,
+          "bytes": 24554,
+          "sha256": "cdf32b795d80f83947c37e52074e911a4f189e79ff97033beb21d42e0e017adf"
+        },
+        {
+          "src": "/art/guide-matter-640.webp",
+          "width": 640,
+          "bytes": 54576,
+          "sha256": "06fc0dddfc9d4919b390924dc94c6accf21b51b3e73de104737a33bffe79988c"
+        }
+      ]
+    },
+    {
+      "key": "guide-reality-grade-banking",
+      "src": "/art/guide-reality-grade-banking.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a crystal bank seal whose layers remain connected at their edge.",
+      "bytes": 114382,
+      "sha256": "04b1d1b8ded3929a6644649fa6f7bc5265c2dec4e9574efdb368efd8240a6782",
+      "variants": [
+        {
+          "src": "/art/guide-reality-grade-banking-384.webp",
+          "width": 384,
+          "bytes": 17880,
+          "sha256": "3f573be9646e0af0c88789ef5f8ba37c3b06152b2323d3a35af085a036d6fd22"
+        },
+        {
+          "src": "/art/guide-reality-grade-banking-640.webp",
+          "width": 640,
+          "bytes": 38834,
+          "sha256": "11745e7f58678ea5e3660a4cb729e5535dd93a139c688a1f00a92b6eb3b76306"
+        }
+      ]
+    },
+    {
+      "key": "guide-accept-the-money",
+      "src": "/art/guide-accept-the-money.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: an intact sapphire Original entering a clear receiving aperture.",
+      "bytes": 118664,
+      "sha256": "6addd7ab61ef670bd420283544109365d18e997c1a57e6ff84acfd74a4344145",
+      "variants": [
+        {
+          "src": "/art/guide-accept-the-money-384.webp",
+          "width": 384,
+          "bytes": 25358,
+          "sha256": "b0cd20c38326dc3577afff9d060ab3383495b4aeaaa62bbb581b79d92ab29770"
+        },
+        {
+          "src": "/art/guide-accept-the-money-640.webp",
+          "width": 640,
+          "bytes": 48356,
+          "sha256": "df173924c3026e62342c6803c3161fe462a79aafbc5abe54fce78ea06a2a2665"
+        }
+      ]
+    },
+    {
+      "key": "guide-build-independent-bank",
+      "src": "/art/guide-build-independent-bank.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a crystal blueprint connected to its independent bank foundation.",
+      "bytes": 92828,
+      "sha256": "a83ea2547d3c2af2d073e0cb6ff3dccd0dfa0a51e4c86e70ef6e739bb1405f43",
+      "variants": [
+        {
+          "src": "/art/guide-build-independent-bank-384.webp",
+          "width": 384,
+          "bytes": 21954,
+          "sha256": "7fdd1069f8af3947a307a1a2d749bab8b22821a4be7b622d7ad74fc71a1a357d"
+        },
+        {
+          "src": "/art/guide-build-independent-bank-640.webp",
+          "width": 640,
+          "bytes": 46542,
+          "sha256": "8d5a07b5356640e5f3145ed5053a5f3d34d1736174251c96006f7ed5a2b7c66b"
+        }
+      ]
+    },
+    {
+      "key": "guide-get-paid-direct",
+      "src": "/art/guide-get-paid-direct.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire payment sign connected to the kept receipt in its stand.",
+      "bytes": 89412,
+      "sha256": "b7493e02a6e84277d48dcebe3f9b07cecefb1975edfa445d8effe68246422972",
+      "variants": [
+        {
+          "src": "/art/guide-get-paid-direct-384.webp",
+          "width": 384,
+          "bytes": 14694,
+          "sha256": "f05a395cad8add8c15a91a5b8a4a7645702436286d3b2d22e7282d56c7dff6c5"
+        },
+        {
+          "src": "/art/guide-get-paid-direct-640.webp",
+          "width": 640,
+          "bytes": 31410,
+          "sha256": "e9095649fb701185266a15b625bec92c56436f6c8afa3ec6a17d1912e34d5656"
+        }
+      ]
+    },
+    {
+      "key": "guide-proposals",
+      "src": "/art/guide-proposals.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire proposal folio with three options attached to its source spine.",
+      "bytes": 94168,
+      "sha256": "3b3857f62843e71ed88dce6e5408f1f5037f96b1de341af30b1bf8e3ade10860",
+      "variants": [
+        {
+          "src": "/art/guide-proposals-384.webp",
+          "width": 384,
+          "bytes": 22630,
+          "sha256": "ea75308252b55236c587286ec83724edbe7e0d220c07f6376a6691835fd459f1"
+        },
+        {
+          "src": "/art/guide-proposals-640.webp",
+          "width": 640,
+          "bytes": 48064,
+          "sha256": "c7faf4ddbc515dbfcdc5302699a05a4b8875bbad2121de1f93f21ac37493ec53"
+        }
+      ]
+    },
+    {
+      "key": "guide-client-communication",
+      "src": "/art/guide-client-communication.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a glass client brief and a related message joined by one clear binding.",
+      "bytes": 114488,
+      "sha256": "8f39429aec0c78316341faeff5d2b995b6789bec800a537f93b29338dc792fef",
+      "variants": [
+        {
+          "src": "/art/guide-client-communication-384.webp",
+          "width": 384,
+          "bytes": 25406,
+          "sha256": "8263bc8db83302617d12bd18ac4d7457877d41971c28f2c2c80890ed18daf5f8"
+        },
+        {
+          "src": "/art/guide-client-communication-640.webp",
+          "width": 640,
+          "bytes": 44918,
+          "sha256": "ac0510d5776a26bb2527993153e31607e4e2ba45ff8cc471429644d87efe6f55"
+        }
+      ]
+    },
+    {
+      "key": "guide-ai-documents",
+      "src": "/art/guide-ai-documents.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three faceted document pages attached to the same cobalt spine.",
+      "bytes": 77574,
+      "sha256": "c80993e576cf77ab59eb563ce1e0256604f7c53894de2f2fe003fbd8ae7b1dcb",
+      "variants": [
+        {
+          "src": "/art/guide-ai-documents-384.webp",
+          "width": 384,
+          "bytes": 18644,
+          "sha256": "fbf7b22c0d870c67ac487ab8dc78c10e2deae602b224d8aa2bcca02cd550f45c"
+        },
+        {
+          "src": "/art/guide-ai-documents-640.webp",
+          "width": 640,
+          "bytes": 40952,
+          "sha256": "e2741b8d9a2732bbb7113aefbe774830ede1dd39a0e6cf46802baf3b05d0484c"
+        }
+      ]
+    },
+    {
+      "key": "guide-sign-agreements",
+      "src": "/art/guide-sign-agreements.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire seal and a glass agreement joined along an etched signing path.",
+      "bytes": 93952,
+      "sha256": "742129c194d6203803b5f1106bb9336aad4a864d9b92491af9471748ede77a96",
+      "variants": [
+        {
+          "src": "/art/guide-sign-agreements-384.webp",
+          "width": 384,
+          "bytes": 22082,
+          "sha256": "aa679b8cf93425047197fa26c41977e8199ca469cdfca04757500ada98386066"
+        },
+        {
+          "src": "/art/guide-sign-agreements-640.webp",
+          "width": 640,
+          "bytes": 48522,
+          "sha256": "905104a989640d61fb05e56d82adc4a7806a0f40b7b1b239a1e947d9d5094b5b"
+        }
+      ]
+    },
+    {
+      "key": "guide-business-invoices",
+      "src": "/art/guide-business-invoices.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a crystal invoice ledger whose rows connect to a sapphire settlement tab.",
+      "bytes": 82236,
+      "sha256": "fca79c4d8b20fe8295897eed373eec14601fd12716f43b6d9e3910e84f295730",
+      "variants": [
+        {
+          "src": "/art/guide-business-invoices-384.webp",
+          "width": 384,
+          "bytes": 14134,
+          "sha256": "85fc4fd776c08818d56adc58c906bd72cb3f307d07377f1bd9a00ebb1141dd23"
+        },
+        {
+          "src": "/art/guide-business-invoices-640.webp",
+          "width": 640,
+          "bytes": 30620,
+          "sha256": "633abd476f77a96b4af879a5d3fe70773beceeaf6402ecf4fbd4b6dfb9695f08"
+        }
+      ]
+    },
+    {
       "key": "deposit-source",
       "src": "/art/deposit-source.webp",
       "width": 1024,
@@ -45,29 +781,6 @@
           "width": 640,
           "bytes": 54592,
           "sha256": "5c9c7b3136e18be1b35ef578b1acab1a2a49c6d6400167baaeb79be303a2fbd7"
-        }
-      ]
-    },
-    {
-      "key": "proof-transfer",
-      "src": "/art/proof-transfer.webp",
-      "width": 1024,
-      "height": 896,
-      "alt": "Illustration: two proof objects remain connected through one transfer and its source layers.",
-      "bytes": 117786,
-      "sha256": "a504aaee07702e3d14e6cf4ecb92739733c67a8bfe79c3995da526bfe3e91015",
-      "variants": [
-        {
-          "src": "/art/proof-transfer-384.webp",
-          "width": 384,
-          "bytes": 27460,
-          "sha256": "384d7e8d32bb247ca8136c52701eb71b52863fdbe60edfdb5f3306e19e79a361"
-        },
-        {
-          "src": "/art/proof-transfer-640.webp",
-          "width": 640,
-          "bytes": 60588,
-          "sha256": "3872155048dade682a700a32487edaa459d5cdf939c106a98a39101cd34dab2d"
         }
       ]
     },

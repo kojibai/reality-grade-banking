@@ -24,7 +24,7 @@ function appearanceCss(url){
 }
 const entries=new Set([
  'index.html','explore/index.html','discover/index.html','feed/index.html','ledger/index.html',
- 'receipt/index.html','pay/checkout.html','invoice/view.html','vault/index.html','verify/index.html',
+ 'receipt/index.html','pay/checkout.html','pay/shop.html','invoice/view.html','vault/index.html','verify/index.html',
  'conformance/index.html','booking/index.html','meet/room.html','vote/index.html','vote/record.html',
 ].map(path=>fileURLToPath(new URL('../'+path,import.meta.url))));
 

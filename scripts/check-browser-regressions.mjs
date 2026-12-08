@@ -193,6 +193,16 @@ try{
     const illustration=page.getByRole('button',{name:'Pulse the illustration'});
     await illustration.press('Enter');
     await page.waitForFunction(()=>document.querySelector('[data-public-imagery] .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
+    assert.ok(await illustration.evaluate(button=>{
+     const path=button.querySelector('.af-energy path');
+     const view=path.ownerSVGElement.viewBox.baseVal;
+     const point=path.getPointAtLength(path.getTotalLength()/2);
+     const {width,height}=button.getBoundingClientRect();
+     const scale=Math.min(width/view.width,height/view.height);
+     const x=parseFloat(button.style.getPropertyValue('--af-touch-x'))*width/100;
+     const y=parseFloat(button.style.getPropertyValue('--af-touch-y'))*height/100;
+     return Math.hypot(x-width/2-(point.x-view.width/2)*scale,y-height/2-(point.y-view.height/2)*scale)<1;
+    }),'Artwork feedback stays on the glass channel.');
    }
    assert.deepEqual(requests,[],'Reading and using the sample demo should not call Bankeiz APIs');
    results.push({gate:'agentic-finance-and-agent',width,colorScheme});

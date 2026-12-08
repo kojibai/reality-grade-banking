@@ -2,12 +2,12 @@ import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {ArrowRight,ArrowUpRight,CalendarDays,MapPin,Share2,ShoppingBag} from 'lucide-react';
 import {CopyFeedbackIcon,useCopyFeedback} from '../components/CopyFeedback';
 import {formatMoney} from '../core/money';
-import {routeHash} from '../core/routes';
 import {CounterProductError,counterProductImageUrl,readCounterStore,type CounterStorePage} from '../receiz/counter/product-checkout';
 import {counterProductPath,counterStoreUrl} from '../receiz/counter/product-links';
 import {bankBookingLink} from '../receiz/booking-link';
 import {defaultStorefrontSettings} from '../receiz/counter/storefront-settings';
 import {ShopHeader} from './ShopHeader';
+import {ShopFooter} from './ShopFooter';
 import {keepLoadedShopImage,refreshHeldShopFrame} from './shop-first-frame';
 import {StorefrontTwin} from './StorefrontTwin';
 
@@ -88,9 +88,8 @@ export function CounterStorefront({username,initial,embedded=false}:{username:st
      {settings.headline&&<p className="shop-headline">{settings.headline}</p>}
      {store.profile&&<a className="shop-profile-link" href={`/u/${store.username}/`} target={embedded?'_blank':undefined} rel={embedded?'noopener':undefined}>@{store.username}</a>}
      {store.bio&&<p>{store.bio}</p>}
-     {(store.profile?.location||store.profile?.websiteUrl)&&<div className="shop-merchant-meta">
-      {store.profile.location&&<span><MapPin size={15} aria-hidden="true"/>{store.profile.location}</span>}
-      {store.profile.websiteUrl&&<a href={store.profile.websiteUrl} rel="noopener noreferrer" target="_blank">Website<ArrowUpRight size={15} aria-hidden="true"/></a>}
+     {store.profile?.location&&<div className="shop-merchant-meta">
+      <span><MapPin size={15} aria-hidden="true"/>{store.profile.location}</span>
      </div>}
     </div>
     {bookingHref&&<a className="shop-booking" href={bookingHref} target={embedded?'_blank':undefined} rel={embedded?'noopener':undefined}>
@@ -117,10 +116,8 @@ export function CounterStorefront({username,initial,embedded=false}:{username:st
     <h2 id="shop-details">{settings.layout==='appointments'?'Before you book':settings.layout==='food'?'Pickup and delivery':'Store information'}</h2>
     <p>{settings.details}</p>
    </section>}
-   {!embedded&&store.ownerUid&&<footer className="shop-seller-entry">
-    <a href={`/${routeHash('account',{kind:'store',ownerUid:store.ownerUid})}`}>Manage this store <ArrowUpRight size={15} aria-hidden="true"/></a>
-   </footer>}
    {!embedded&&settings.twin&&store.profile&&<StorefrontTwin key={store.ownerUid} username={store.username} seller={store.seller}/>}
   </main>}
+  {!embedded&&store&&<ShopFooter/>}
  </div>;
 }

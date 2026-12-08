@@ -1,0 +1,41 @@
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art) {
+  --diagram-panel: var(--bank-surface-raised,#f6f9ff);
+  --diagram-depth: var(--bank-surface-subtle,#e5edf8);
+  --diagram-edge: var(--bank-line,#aabcd4);
+  --diagram-sheen: var(--bank-info-line,#c6d8ef);
+}
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art)
+  :is(linearGradient[id$="-glass"],linearGradient[id$="-paper"]) stop {
+  stop-color: var(--diagram-depth);
+  stop-opacity: .72;
+}
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art)
+  :is(linearGradient[id$="-glass"],linearGradient[id$="-paper"]) stop:first-child {
+  stop-color: var(--diagram-panel);
+  stop-opacity: .94;
+}
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art)
+  :is(linearGradient[id$="-glass"],linearGradient[id$="-paper"]) stop:last-child {
+  stop-opacity: .96;
+}
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art)
+  :is(linearGradient[id$="-metal"],linearGradient[id$="-edge"],linearGradient[id$="-silver"]) stop {
+  stop-color: var(--diagram-edge);
+}
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art)
+  :is(linearGradient[id$="-metal"],linearGradient[id$="-edge"],linearGradient[id$="-silver"]) stop:first-child {
+  stop-color: var(--diagram-sheen);
+}
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art)
+  :is(rect,path)[stroke="white"] {
+  stroke: var(--diagram-sheen);
+}
+:is([data-outcome-art],[data-economy-art],[data-portability-art],[data-identity-art],[data-together-art],[data-fit-art],[data-twin-art],[data-moment-source],[data-process-art],.learning-scene,.vp-art,.vp-attack-art,.vp-pbi-art)
+  text:is([fill="#24466f"],[fill="#264973"],[fill="#173752"],[fill="#243f62"],[fill="#284d75"]) {
+  fill: var(--bank-text,#24466f);
+}
+
+.learning-scene .scene-edge { stroke: var(--diagram-edge); filter: none; }
+.learning-scene .scene-label { fill: var(--bank-text,#1a304b); }
+.learning-scene .scene-small { fill: var(--bank-text-secondary,#5d718e); }
+.learning-scene .scene-current,.learning-scene .scene-accent { stroke: var(--bank-link,#4168b7); }
