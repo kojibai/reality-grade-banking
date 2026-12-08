@@ -8,6 +8,7 @@ import { learnHeader } from './learn-template.mjs';
 import { learnAssets } from './learn-assets.mjs';
 import {withAppAppearance} from './app-appearance.mjs';
 import {applyPublicMetadata,publicPage} from './public-page-metadata.mjs';
+import {agenticFinanceEntrances} from '../src/content/agentic-finance.mjs';
 import socialImages from '../public/social/manifest.json' with {type:'json'};
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -123,6 +124,8 @@ const homeHtml=(await readFile('dist/index.html','utf8')).replace(/<script id="b
 await writeFile('dist/index.html',homeHtml.replace(navigationPattern,()=>homeBundle+`<script id="bankeiz-home-envelope">${homeReader.text}</script>`));
 for (const path of [...Object.keys(navigation.pages),...Object.keys(navigation.aliases??{})]) {
   if(path==='/legal/'||path==='/feed/'||path==='/discover/')continue;
+  // Agent entrances carry only their immediate destinations and open Legal by link.
+  if(agenticFinanceEntrances.includes(navigation.aliases?.[path]??path))continue;
   const file=`dist${path}index.html`;
   await writeFile(file, (await readFile(file, 'utf8')).replace(navigationPattern, () => bundle));
 }

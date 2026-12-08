@@ -48,7 +48,7 @@ assert.match(financeGuide, /<h1>Agentic finance\.<br><span>Your money\. Your cal
 assert.match(financeGuide, /<footer class="site-footer">[\s\S]*?data-bank-theme-toggle=""/);
 assert.match(financeGuide, /href="\/#account\/messages\/twin"/);
 assert.match(financeGuide, /id="receiz-navigation"/,'The Finance guide carries the shared router for instant Learn navigation.');
-assert.ok(Buffer.byteLength(financeGuide)<2_000_000,'The Finance guide stays under the public HTML budget.');
+assert.ok(Buffer.byteLength(financeGuide)<2_000_000,`The Finance guide is ${Buffer.byteLength(financeGuide)} bytes; keep the complete document below 2 MB.`);
 assert.equal(sitemap.split('<loc>https://bankeiz.com/learn/agentic-finance/</loc>').length-1,1);
 for (const [slug, section] of [['account-access', 'account-access'], ['signing-key', 'device-held-signing']]) {
   const notice = await readFile(`dist/learn/${slug}/index.html`, 'utf8');
