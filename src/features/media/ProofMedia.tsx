@@ -1,7 +1,7 @@
 import {InlineOpening} from '../../components/InlineOpening';
 import {retainedAssetPublicationArtwork} from '../../receiz/asset-publication-adoption';
 import {usePublicObjectArtwork} from './usePublicObjectArtwork';
-import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore,type PointerEvent,type ReactNode} from 'react';
+import {lazy,Suspense,useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore,type PointerEvent,type ReactNode} from 'react';
 import {ArrowUpRight,BookOpen,Check,ChevronLeft,ChevronRight,Download,File,FileText,Image,Maximize2,Music2,Play,ShieldCheck,Video} from 'lucide-react';
 import {openProofMedia,retainedPublicMedia,type MediaFile,type OpenedProofMedia,type ProofMediaSource} from '../../receiz/proof-media';
 import {readPublicProofReading,retainedPublicReading,type ProofReading} from '../../receiz/proof-reading';
@@ -28,15 +28,27 @@ const ProofPdfReader=lazy(()=>import('./ProofPdfReader'));
 const ProofBookReader=lazy(()=>import('./ProofBookReader'));
 const kinds={image:{label:'Image',icon:Image},audio:{label:'Audio',icon:Music2},video:{label:'Video',icon:Video},pdf:{label:'Document',icon:FileText},text:{label:'Reading',icon:FileText},book:{label:'Book',icon:BookOpen},file:{label:'Original file',icon:File}};
 const size=(bytes:number)=>bytes<1024*1024?`${Math.ceil(bytes/1024)} KB`:`${(bytes/1024/1024).toFixed(1)} MB`;
-function ReadFullText({title,text,onRead}:{title:string;text:string;onRead:(opener:HTMLButtonElement)=>void}){
- return <button className="proof-carried-reading" onClick={event=>onRead(event.currentTarget)} aria-label="Read full text"><BookOpen size={16} strokeWidth={1.4}/><span><strong>{title}</strong><span>{text.slice(0,240)}{text.length>240?'…':''}</span></span><ArrowUpRight size={14}/></button>;
+function ReadFullText({title,text,onRead,dialogId}:{title:string;text:string;onRead?:(opener:HTMLButtonElement)=>void;dialogId?:string}){
+ const command=dialogId?{type:'button' as const,command:'show-modal',commandfor:dialogId,'aria-haspopup':'dialog' as const}:{};
+ return <button className="proof-carried-reading" {...command} onClick={event=>{
+  const button=event.currentTarget;
+  if(onRead){onRead(button);return;}
+  if(!dialogId||'commandForElement' in HTMLButtonElement.prototype)return;
+  const dialog=button.ownerDocument.getElementById(dialogId);
+  if(dialog instanceof HTMLDialogElement&&!dialog.open)dialog.showModal();
+ }} aria-label="Read full text"><BookOpen size={16} strokeWidth={1.4}/><span><strong>{title}</strong><span>{text.slice(0,240)}{text.length>240?'…':''}</span></span><ArrowUpRight size={14}/></button>;
 }
 export function PublicCarriedTextReader({title,carriedText}:{title:string;carriedText:PublicCarriedText}){
- const reading=publicCarriedText(carriedText);
- const [opener,setOpener]=useState<HTMLButtonElement|null>(null),[font,setFont]=useState(18);
+ const reading=publicCarriedText(carriedText),dialogId=useId();
+ const [font,setFont]=useState(18);
  if(!reading)return null;
  const label=reading.title??title;
- return <><ReadFullText title={label} text={reading.text} onRead={setOpener}/>{opener&&<ExpandedMedia title={label} label="Carried text" opener={opener} onClose={()=>setOpener(null)}><div className="proof-media-expanded-body"><div className="proof-reading-view"><div className="proof-reading-toolbar"><span>Complete text</span><div><button aria-label="Smaller text" disabled={font<=14} onClick={()=>setFont(font-2)}>A</button><button aria-label="Larger text" disabled={font>=24} onClick={()=>setFont(font+2)}>A</button></div></div><article className="proof-reading-paper" style={{fontSize:font}} tabIndex={0} aria-label={label}><div className="proof-reading-text">{reading.text}</div></article></div></div><footer><span>Public carried text</span></footer></ExpandedMedia>}</>;
+ return <><ReadFullText title={label} text={reading.text} dialogId={dialogId}/>
+  <style>{'html:has(.proof-carried-dialog[open]){overflow:hidden}'}</style>
+  <ExpandedMedia title={label} label="Carried text" nativeDialogId={dialogId} className="proof-carried-dialog">
+   <div className="proof-media-expanded-body"><div className="proof-reading-view"><div className="proof-reading-toolbar"><span>Complete text</span><div><button aria-label="Smaller text" disabled={font<=14} onClick={()=>setFont(font-2)}>A</button><button aria-label="Larger text" disabled={font>=24} onClick={()=>setFont(font+2)}>A</button></div></div><article className="proof-reading-paper" style={{fontSize:font}} tabIndex={0} aria-label={label}><div className="proof-reading-text">{reading.text}</div></article></div></div><footer><span>Public carried text</span></footer>
+  </ExpandedMedia>
+ </>;
 }
 function MediaCanvas({file,url,expanded,position,onPosition,chapter,setChapter,font,setFont,onExpand,artworkUrl,allowDownload=true}:{file:MediaFile;url:string;expanded:boolean;position:React.MutableRefObject<Record<string,number>>;onPosition:(key:string,time:number)=>void;chapter:number;setChapter:(n:number)=>void;font:number;setFont:(n:number)=>void;onExpand:()=>void;artworkUrl?:string|null;allowDownload?:boolean}){
  const [error,setError]=useState(false),mediaKey=file.memberPath??file.filename,paper=useRef<HTMLElement>(null),readingKey='reading:'+file.payloadDigest;

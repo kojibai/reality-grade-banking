@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // Presentation fixtures only; canonical proof verification is tested separately.
+import {renderToString} from 'react-dom/server';
 import{act}from'react';import{createRoot}from'react-dom/client';import{afterEach,expect,it,vi}from'vitest';
 const {open,readPublic,retained}=vi.hoisted(()=>({open:vi.fn(),readPublic:vi.fn(),retained:vi.fn()}));vi.mock('../src/receiz/proof-media',()=>({openProofMedia:open,retainedPublicMedia:retained}));
 vi.mock('../src/receiz/proof-reading',()=>({readPublicProofReading:readPublic,retainedPublicReading:()=>null}));
@@ -12,6 +13,23 @@ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 const source={kind:'held' as const,digest:'a'.repeat(64),filename:'source.receiz',bytes:new Uint8Array([1])};
 const media={artifactDigest:source.digest,files:[{kind:'text',filename:'Essay.html',mimeType:'text/html',bytes:new TextEncoder().encode('<p>Bound text</p>'),payloadDigest:'b'.repeat(64),text:'Bound text'}]};
 afterEach(()=>{open.mockReset();readPublic.mockReset();retained.mockReset();vi.restoreAllMocks();});
+it('emits a working reader command and the entire closed dialog in the initial Moment markup',()=>{
+ const text='The first tap should open this complete essay.';
+ const [item]=parsePublicMarket({ok:true,transport:{publicOriginals:[{
+  id:'profile:artist:bench',receizId:'bench',title:'The Bench',summary:'A place to rest.',
+  profileOriginal:{media:null,hasLongForm:true,longForm:{title:'The Bench',text,sha256Hex:'c'.repeat(64)}},
+ }]}}).items;
+ const html=renderToString(<PublicAssetDetail item={item} readOnly standalone/>);
+ const host=document.createElement('div');
+ host.innerHTML=html;
+ const reader=host.querySelector<HTMLButtonElement>('[aria-label="Read full text"]')!;
+ const dialog=host.querySelector('dialog')!;
+ expect(reader.getAttribute('command')).toBe('show-modal');
+ expect(reader.getAttribute('commandfor')).toBe(dialog.id);
+ expect(dialog.open).toBe(false);
+ expect(dialog.querySelector('article')?.textContent).toBe(text);
+ expect(dialog.querySelector('form')?.getAttribute('method')).toBe('dialog');
+});
 it('opens a text-only Moment’s full essay on its asset page without a separate media source',async()=>{
  const text='The bench was there before anyone asked.\n\nThe complete essay is already carried.';
  const [item]=parsePublicMarket({ok:true,transport:{publicOriginals:[{
