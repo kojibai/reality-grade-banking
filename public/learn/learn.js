@@ -51,13 +51,8 @@
   const learnFirst=event=>{
     const target=event.target;
     const file=!learningReady&&target.closest?.(economyControls)?'economy':target.closest?.(artwork)&&'charged-artwork';
-    if(!file)return;
-    void loadPublic(file).then(ready=>{
-      if(!ready||!target.isConnected)return;
-      if(file==='charged-artwork'&&event.type==='click'){
-        target.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:event.detail,clientX:event.clientX,clientY:event.clientY}));
-      }else target.dispatchEvent(new Event(event.type,{bubbles:true}));
-    });
+    // Preserve the original pointer coordinates when an action beats its module.
+    if(file)void loadPublic(file).then(ready=>{if(ready&&target.isConnected)target.dispatchEvent(new event.constructor(event.type,event));});
   };
   document.addEventListener('click',learnFirst);document.addEventListener('input',learnFirst);
   reducedMotion.addEventListener?.('change', configureMotion);
