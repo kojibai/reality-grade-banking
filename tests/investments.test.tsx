@@ -4,6 +4,7 @@ import {act} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {Investments} from '../src/features/assets/Investments';
 import {parseMarketPortfolio} from '../src/receiz/market-portfolio';
+import {parsePublicMarket} from '../src/receiz/public-market';
 import {portfolioFixture,portfolioUid} from './fixtures/market-portfolio';
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 let root:Root|undefined,element:HTMLDivElement;
@@ -23,6 +24,25 @@ it('filters holdings locally and distinguishes unavailable cost basis from a zer
 it('uses the same unique public asset match for a legacy holding row and its portfolio total',async()=>{
  const p=parseMarketPortfolio(portfolioFixture(),portfolioUid);p.positions=p.positions.slice(0,1);const item={id:'public:work',assetId:'work',title:'A public title',priceUsd:12,chart:[],category:'proof',authority:'projection-only',canTrade:false} as never;
  element=document.createElement('div');document.body.append(element);root=createRoot(element);await act(()=>root!.render(<Investments portfolio={p} items={[item]} active pulse={15000000} history={null} onTrade={()=>{}}/>));expect(element.querySelector('.investment-row')?.textContent).toContain('$30.00');expect(element.querySelector('.investment-summary')?.textContent).toContain('$30.00');
+});
+it('paints the carried Moment card in a holding and its detail without requesting artwork',async()=>{
+ const portfolio=parseMarketPortfolio(portfolioFixture(),portfolioUid);
+ const caption='The bench at the end of the block was still there.';
+ const items=parsePublicMarket({ok:true,transport:{publicOriginals:[{
+  id:'profile:artist:work',receizId:'work',title:'The bench at the end of the block',summary:caption,
+  pulse:'13045461',profileOriginal:{media:null},
+ }]}}).items;
+ expect(items[0].mediaKind).toBe('moment');
+ expect(items[0].artworkUrl).toBeNull();
+ const fetcher=vi.spyOn(globalThis,'fetch');
+ element=document.createElement('div');document.body.append(element);root=createRoot(element);
+ await act(()=>root!.render(<Investments portfolio={portfolio} items={items} active pulse={15000000} history={null} onTrade={()=>{}}/>));
+ const row=element.querySelector<HTMLButtonElement>('.investment-row')!;
+ expect(row.querySelector('.moment-card-quote')?.textContent).toBe(caption);
+ expect(row.textContent).toContain('2.5 shares');
+ await act(()=>row.click());
+ expect(element.querySelector('dialog .investment-detail-heading .moment-card-quote')?.textContent).toBe(caption);
+ expect(fetcher).not.toHaveBeenCalled();
 });
 it('retains account trade history after the final holding has been sold',async()=>{
  const p=parseMarketPortfolio(portfolioFixture(),portfolioUid);p.positions=[];element=document.createElement('div');document.body.append(element);root=createRoot(element);await act(()=>root!.render(<Investments portfolio={p} items={[]} active pulse={15000000} history={null} onTrade={()=>{}}/>));expect(element.querySelectorAll('.investment-row')).toHaveLength(0);expect(element.textContent).toContain('Trade history');expect(element.textContent).toContain('Bought 2.5 shares');
