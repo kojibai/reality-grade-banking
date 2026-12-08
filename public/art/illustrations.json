@@ -739,6 +739,604 @@
       ]
     },
     {
+      "key": "guide-vault-protection",
+      "src": "/art/guide-vault-protection.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire shield enclosing an intact record.",
+      "bytes": 67786,
+      "sha256": "5fc14620fa9503091ab5d9393e6771763e65d6272822c299a3ed29edb11b6b44",
+      "variants": [
+        {
+          "src": "/art/guide-vault-protection-384.webp",
+          "width": 384,
+          "bytes": 16652,
+          "sha256": "cd3873e488b86cfb7fb8c481e1667afad61d9ffba30e27bf8edc988c2f7b7c67"
+        },
+        {
+          "src": "/art/guide-vault-protection-640.webp",
+          "width": 640,
+          "bytes": 35136,
+          "sha256": "2f40a47afbd2673cab61357708657615997947b07033d7cd7f2026ccb7356269"
+        }
+      ]
+    },
+    {
+      "key": "guide-privacy",
+      "src": "/art/guide-privacy.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire privacy shutter surrounding a protected crystal.",
+      "bytes": 62410,
+      "sha256": "e187f601b9a25bebb34e733ab99a0c5544f34a22a52b9a7ca9faac801693e58a",
+      "variants": [
+        {
+          "src": "/art/guide-privacy-384.webp",
+          "width": 384,
+          "bytes": 15594,
+          "sha256": "2285e55e368a5dfd3bb6811980a502b4116ed014b006105ae280a890e880f502"
+        },
+        {
+          "src": "/art/guide-privacy-640.webp",
+          "width": 640,
+          "bytes": 31422,
+          "sha256": "80f94c0fed273b80a3010a0ef292d66a3a7365e1ad1f48f71b6776d363f2d207"
+        }
+      ]
+    },
+    {
+      "key": "guide-security",
+      "src": "/art/guide-security.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: two crystal clasps holding one sapphire seal.",
+      "bytes": 78930,
+      "sha256": "ee296847e67021e91f3f0a26eb5da6ffd5bca783543cadf97249df6ab01c60fc",
+      "variants": [
+        {
+          "src": "/art/guide-security-384.webp",
+          "width": 384,
+          "bytes": 18662,
+          "sha256": "9b38d5449ef7ef119ed98a1920b62a4ef83f90a80ceae5639839d1c208d20dd0"
+        },
+        {
+          "src": "/art/guide-security-640.webp",
+          "width": 640,
+          "bytes": 38004,
+          "sha256": "78a16a7285d42285e95a8bbe9737331e0609873252051743e8d039a1b56deffc"
+        }
+      ]
+    },
+    {
+      "key": "guide-help",
+      "src": "/art/guide-help.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a clear rescue ring with glass spokes joining a sapphire center.",
+      "bytes": 111630,
+      "sha256": "da03f5b22816e912e8804cd98134c7f6e1a40557ec5f8ee4379edf000e70cc12",
+      "variants": [
+        {
+          "src": "/art/guide-help-384.webp",
+          "width": 384,
+          "bytes": 27350,
+          "sha256": "09abdf1200c4ef0f7ba261052ea33bd3aafb7239648b12375742fb4c1572ce10"
+        },
+        {
+          "src": "/art/guide-help-640.webp",
+          "width": 640,
+          "bytes": 59110,
+          "sha256": "aa4379da6ccd05797fcbca7f07ea86a2e12865c84a4fe2e177f3965a573753fb"
+        }
+      ]
+    },
+    {
+      "key": "guide-about",
+      "src": "/art/guide-about.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: the Bankeiz temple cut in optical glass with sapphire columns.",
+      "bytes": 98502,
+      "sha256": "045787e3424f9080b6ee541f0685e5fb453af76a4e395757c6fdf8c6e43ad374",
+      "variants": [
+        {
+          "src": "/art/guide-about-384.webp",
+          "width": 384,
+          "bytes": 23934,
+          "sha256": "1af6f12020b60dc5423a9bccee37adc43a06740d0f0b3ff38ce1373d294f4e9b"
+        },
+        {
+          "src": "/art/guide-about-640.webp",
+          "width": 640,
+          "bytes": 50172,
+          "sha256": "3da4f054c9da3ab1340745306e4899a5a886442847f2a6efb215aff3dbb8f7b8"
+        }
+      ]
+    },
+    {
+      "key": "guide-accept-payments",
+      "src": "/art/guide-accept-payments.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire payment entering a clear receiving aperture.",
+      "bytes": 98738,
+      "sha256": "fbf9f164486c07ee998224ae8007ad93cdf02b667f0e7ddc53a452c004adbd01",
+      "variants": [
+        {
+          "src": "/art/guide-accept-payments-384.webp",
+          "width": 384,
+          "bytes": 23804,
+          "sha256": "30e3a03490f27dce33fa8c7bcd4f2f0c3353944acb234e0756e5325670cadbab"
+        },
+        {
+          "src": "/art/guide-accept-payments-640.webp",
+          "width": 640,
+          "bytes": 50354,
+          "sha256": "884b41620b2faccb4b4592a2208dab62b273a0fe45bc41d0b65d48a3595632c1"
+        }
+      ]
+    },
+    {
+      "key": "guide-deposit",
+      "src": "/art/guide-deposit.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a sapphire note entering its clear deposit channel.",
+      "bytes": 54140,
+      "sha256": "a6dc73245e6982cedab002cda5c0c446e6f05f964e7ad6e99e7aa9c5255302d4",
+      "variants": [
+        {
+          "src": "/art/guide-deposit-384.webp",
+          "width": 384,
+          "bytes": 12650,
+          "sha256": "6b113f1ef5c3113a4f20c11f53cb99a6df1d585fc826de4c9bcb705be644b07c"
+        },
+        {
+          "src": "/art/guide-deposit-640.webp",
+          "width": 640,
+          "bytes": 26330,
+          "sha256": "b3d1da5d12d6881bd49bc0dc8acf1f21a2ee94e03eb28d78b1214f19b85c9513"
+        }
+      ]
+    },
+    {
+      "key": "guide-developers",
+      "src": "/art/guide-developers.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three crystal modules joined along a sapphire circuit.",
+      "bytes": 77264,
+      "sha256": "6ef69a1e3dd7d601113635e27012a542815695aeceb84de2a5feca1e91561bfa",
+      "variants": [
+        {
+          "src": "/art/guide-developers-384.webp",
+          "width": 384,
+          "bytes": 18334,
+          "sha256": "b2dc74036e46dbc4564c34176dc6d98ec452f3328b56c09f2ebc82d8740c2abb"
+        },
+        {
+          "src": "/art/guide-developers-640.webp",
+          "width": 640,
+          "bytes": 37802,
+          "sha256": "7da4012a1694bb19d2d37be53ccc722dd9805049bab79e4a3e7751098826e277"
+        }
+      ]
+    },
+    {
+      "key": "guide-fees",
+      "src": "/art/guide-fees.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a transparent fee scale with an illuminated calibration beam.",
+      "bytes": 73304,
+      "sha256": "724345ed2fddd547edb270e7baf8b69c73a1aa5de48e21eaf7997fce779d5fbc",
+      "variants": [
+        {
+          "src": "/art/guide-fees-384.webp",
+          "width": 384,
+          "bytes": 14414,
+          "sha256": "c2c430b5b2f1fa62ea63f61ce0eaf99568ca562c133eb35caea4a9dfdd2139fe"
+        },
+        {
+          "src": "/art/guide-fees-640.webp",
+          "width": 640,
+          "bytes": 29954,
+          "sha256": "597d40b8289a19ef18625a39313d29f8033ced0ba2a9560d37b4f3f099110c57"
+        }
+      ]
+    },
+    {
+      "key": "guide-in-practice",
+      "src": "/art/guide-in-practice.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three glass steps connected by a luminous inner rail.",
+      "bytes": 65648,
+      "sha256": "15d2382ac982a2188fc0db112925f362b583d414b939d000f40de55f1b5dd71d",
+      "variants": [
+        {
+          "src": "/art/guide-in-practice-384.webp",
+          "width": 384,
+          "bytes": 15402,
+          "sha256": "c156386fa6d655eb6343132189d149010c8edf95f60d779ce00d6647950830a6"
+        },
+        {
+          "src": "/art/guide-in-practice-640.webp",
+          "width": 640,
+          "bytes": 32782,
+          "sha256": "33493897ad16173951c5f80a0ad03d171653a412869809b295c98b16847d83ee"
+        }
+      ]
+    },
+    {
+      "key": "guide-governance",
+      "src": "/art/guide-governance.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three crystal voting weights joined to a common sapphire seal.",
+      "bytes": 114668,
+      "sha256": "e5841865217948cc048497ad3620fbecd25b3273dd8f63b4ce26cbd281fc866e",
+      "variants": [
+        {
+          "src": "/art/guide-governance-384.webp",
+          "width": 384,
+          "bytes": 25764,
+          "sha256": "cf02d736e0780034b566965bc51c0cf0d3bc14a8ab0e4e1f73466c3ea24100b1"
+        },
+        {
+          "src": "/art/guide-governance-640.webp",
+          "width": 640,
+          "bytes": 55884,
+          "sha256": "42b84fd2010984896de0a8e7e8d12ee1a8cc403d404b790e6f5c1f9e71c2d154"
+        }
+      ]
+    },
+    {
+      "key": "guide-glossary",
+      "src": "/art/guide-glossary.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: an open optical-glass book with a cobalt bookmark and luminous spine.",
+      "bytes": 93642,
+      "sha256": "be3d3ed454ff26ce0e915c91440561a18364270974f3888817958befed316d73",
+      "variants": [
+        {
+          "src": "/art/guide-glossary-384.webp",
+          "width": 384,
+          "bytes": 21484,
+          "sha256": "e29098e914e14b6b5056d625a186bb9b8eeeebda11e698260a5025ed8b15e318"
+        },
+        {
+          "src": "/art/guide-glossary-640.webp",
+          "width": 640,
+          "bytes": 46490,
+          "sha256": "25c4b46db132164670ddb6c090be0744ea6c591c4deaabd6327acf687f6dc329"
+        }
+      ]
+    },
+    {
+      "key": "guide-how-value-works",
+      "src": "/art/guide-how-value-works.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a luminous needle crossing a sapphire calibration dial.",
+      "bytes": 71480,
+      "sha256": "ab68394e46866ec59ce183fb6287d1bd226b0cdc49d9b9a226cd3c7edcd62411",
+      "variants": [
+        {
+          "src": "/art/guide-how-value-works-384.webp",
+          "width": 384,
+          "bytes": 17074,
+          "sha256": "0eabfcf80cd628e1734035b3b096dbfc5a7aea8b726bd2f4434a40adac1a6022"
+        },
+        {
+          "src": "/art/guide-how-value-works-640.webp",
+          "width": 640,
+          "bytes": 36024,
+          "sha256": "4c7a8d6bac44bc70dd153f2d28c64f29b0ebcc287dc96ee6b0220fc853041863"
+        }
+      ]
+    },
+    {
+      "key": "guide-proof-native-economy",
+      "src": "/art/guide-proof-native-economy.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three glass exchange pieces connected to a sapphire core.",
+      "bytes": 91266,
+      "sha256": "d72fc8c5c6e19b2f48b817c35e0ba33c75907c533097a7cc92bddd4d8ff02cb9",
+      "variants": [
+        {
+          "src": "/art/guide-proof-native-economy-384.webp",
+          "width": 384,
+          "bytes": 22116,
+          "sha256": "b23fa9cbd274d95090e1b91382492f6ab4b1c6aebe564162f1d61ef941d652f5"
+        },
+        {
+          "src": "/art/guide-proof-native-economy-640.webp",
+          "width": 640,
+          "bytes": 47444,
+          "sha256": "9a05bc158c7655cef2954895756117dcbc03ca0cbffb7fba735633b9c7353a9f"
+        }
+      ]
+    },
+    {
+      "key": "guide-questions",
+      "src": "/art/guide-questions.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: two crystal conversation shapes with a glowing sapphire answer.",
+      "bytes": 88248,
+      "sha256": "35bb861dc84ad8adede61dabddff6076a711787bfe45ba3f2cd4448a1a72bd0c",
+      "variants": [
+        {
+          "src": "/art/guide-questions-384.webp",
+          "width": 384,
+          "bytes": 20650,
+          "sha256": "5ab05b1cbcbf6c13ff6ca36d059c35b4864424382e8bead83d2aa59b35c27c82"
+        },
+        {
+          "src": "/art/guide-questions-640.webp",
+          "width": 640,
+          "bytes": 43208,
+          "sha256": "e9697691866fbdd7335bcaf45c9d7a669193da3cb50e3c9282a3f9b551d88306"
+        }
+      ]
+    },
+    {
+      "key": "guide-receipts",
+      "src": "/art/guide-receipts.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a glass receipt with an illuminated channel to its cobalt seal.",
+      "bytes": 51122,
+      "sha256": "2099a2ce63405a2ea18fa12a10e0ebb8a612a24e429144f8577e7ffd651b44c6",
+      "variants": [
+        {
+          "src": "/art/guide-receipts-384.webp",
+          "width": 384,
+          "bytes": 13350,
+          "sha256": "b81d30dc5cc97fe9ae21aecdccf66cf412c73b5b330655fdbf8eaebab7f1d335"
+        },
+        {
+          "src": "/art/guide-receipts-640.webp",
+          "width": 640,
+          "bytes": 27686,
+          "sha256": "08698d41ac20e943db2f336f388d352d5761cc0894617d661bcfc7d51e58e65e"
+        }
+      ]
+    },
+    {
+      "key": "guide-source-of-funds",
+      "src": "/art/guide-source-of-funds.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three glass sources with current through the selected oldest source.",
+      "bytes": 58472,
+      "sha256": "876b0c412d71f6894f55492b0babf969ef6d816f36bb72fbe05fc9e0870599c3",
+      "variants": [
+        {
+          "src": "/art/guide-source-of-funds-384.webp",
+          "width": 384,
+          "bytes": 14786,
+          "sha256": "59992a2290e1daf4e3f3849a67737d26ca4459524b9b3de40819edf8be60b8b6"
+        },
+        {
+          "src": "/art/guide-source-of-funds-640.webp",
+          "width": 640,
+          "bytes": 30120,
+          "sha256": "48a103d759d5382ae70044af138fac8f023ed1360a50bc7d6665757ae3c86e71"
+        }
+      ]
+    },
+    {
+      "key": "guide-time-and-ordering",
+      "src": "/art/guide-time-and-ordering.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a crystal chronometer with a live track around its bezel.",
+      "bytes": 84260,
+      "sha256": "459ff3367be7cb223d8197c4b463f88c698e09f70ba808bc09fe4f1c0209a7a6",
+      "variants": [
+        {
+          "src": "/art/guide-time-and-ordering-384.webp",
+          "width": 384,
+          "bytes": 20408,
+          "sha256": "70efa691ccc61c2d79f3f921b85f1b5d35675c9380685a19450b32b0152a545a"
+        },
+        {
+          "src": "/art/guide-time-and-ordering-640.webp",
+          "width": 640,
+          "bytes": 43028,
+          "sha256": "3fd3370bceff6e56349735c8f7c2ef8a0d5e700c232896b1be12dfadce200b1f"
+        }
+      ]
+    },
+    {
+      "key": "guide-money",
+      "src": "/art/guide-money.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a cobalt Original Note resting in a clear cradle.",
+      "bytes": 46794,
+      "sha256": "e2bfa40769c9f25ab1d7004e12a9985395a63b715dcc56e6a091ff121379cc0a",
+      "variants": [
+        {
+          "src": "/art/guide-money-384.webp",
+          "width": 384,
+          "bytes": 12494,
+          "sha256": "2ecde717a1a326884cf197e3c258207c2df97ab7a01ec4a158f837ea4b592ac5"
+        },
+        {
+          "src": "/art/guide-money-640.webp",
+          "width": 640,
+          "bytes": 24774,
+          "sha256": "b80720160ed5fb6b021be2f4202bb6b76c445c24d70e54ff51e98c1da4e968d4"
+        }
+      ]
+    },
+    {
+      "key": "guide-releases",
+      "src": "/art/guide-releases.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: three distinct release milestones lighting up a sapphire rail.",
+      "bytes": 61164,
+      "sha256": "1cc143eb89d222de7c4165b38a4465bf95a54fd941c2cf0fd917b296742ef0fc",
+      "variants": [
+        {
+          "src": "/art/guide-releases-384.webp",
+          "width": 384,
+          "bytes": 14934,
+          "sha256": "80e64f6b565058a4c7a2aa4636876b906a58e2d606fa23c8c5e02ce2ac7f5e4d"
+        },
+        {
+          "src": "/art/guide-releases-640.webp",
+          "width": 640,
+          "bytes": 32136,
+          "sha256": "dd7fe065573b35582e013eb4e876e01814fb19ace02ca449258efa7fbf337ede"
+        }
+      ]
+    },
+    {
+      "key": "guide-standards",
+      "src": "/art/guide-standards.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a precise glass ruler passing through a sapphire standard.",
+      "bytes": 60844,
+      "sha256": "536984a08d5f02cc4c719c41896d20a4f569ce6f2da4664bf654d7418cf0b5e0",
+      "variants": [
+        {
+          "src": "/art/guide-standards-384.webp",
+          "width": 384,
+          "bytes": 15808,
+          "sha256": "a0d47df4e413e14fac069ef2afc47d5687237f526463fdea202ee4b3e105e4cb"
+        },
+        {
+          "src": "/art/guide-standards-640.webp",
+          "width": 640,
+          "bytes": 32732,
+          "sha256": "8a41a2bce39db7c49463a2177fcfe8a9acfc3d8eb1b28eaa9d1368d62bd8f6d1"
+        }
+      ]
+    },
+    {
+      "key": "guide-start",
+      "src": "/art/guide-start.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a crystal portal with an illuminated threshold for an approaching Original.",
+      "bytes": 92072,
+      "sha256": "17c04c50fb719c027808055bc8db83ef6a3a584d2fd579e4c22db53177cadd00",
+      "variants": [
+        {
+          "src": "/art/guide-start-384.webp",
+          "width": 384,
+          "bytes": 22162,
+          "sha256": "660fdfd20563b02343e251f326d77a21bc68109054710be4d1cd2585fdcdb0cf"
+        },
+        {
+          "src": "/art/guide-start-640.webp",
+          "width": 640,
+          "bytes": 47090,
+          "sha256": "e3e789059d11f93240ae76e02448bacd8d14b4621130a9fa233a889e7af1fb72"
+        }
+      ]
+    },
+    {
+      "key": "guide-terms",
+      "src": "/art/guide-terms.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a rolled optical-glass agreement with an intact sapphire signature seal.",
+      "bytes": 68416,
+      "sha256": "8fb02327cf73494e376d90eb85b0f507c696f193da787a9d89b2a8694570cc5a",
+      "variants": [
+        {
+          "src": "/art/guide-terms-384.webp",
+          "width": 384,
+          "bytes": 16790,
+          "sha256": "8a8bb4effc394ff486daee90ec9965a42c81c3207851e397de47a44c96f0c972"
+        },
+        {
+          "src": "/art/guide-terms-640.webp",
+          "width": 640,
+          "bytes": 35186,
+          "sha256": "58ef9122037c3f6b4e071d71e5af61d12f93240565b4cceae486c8c7079eac41"
+        }
+      ]
+    },
+    {
+      "key": "guide-trust",
+      "src": "/art/guide-trust.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: two crystal clasps holding a sapphire proof core through a clear handshake.",
+      "bytes": 77626,
+      "sha256": "a014a3173c5a89bf866d1e0c39b677807d17efcabe3c0e246ca3edb68e9a2255",
+      "variants": [
+        {
+          "src": "/art/guide-trust-384.webp",
+          "width": 384,
+          "bytes": 19310,
+          "sha256": "6651178e15210f64cd6509fa7378e802570f8c9a1c773e4c78e26888efc11958"
+        },
+        {
+          "src": "/art/guide-trust-640.webp",
+          "width": 640,
+          "bytes": 39942,
+          "sha256": "edcdd91484612051df547beaa3120a9a4874e83f1e969f3784e7200defe9d81c"
+        }
+      ]
+    },
+    {
+      "key": "guide-memory-crystals",
+      "src": "/art/guide-memory-crystals.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: connected glass plates carrying a sequence of records along one sapphire conduit.",
+      "bytes": 76818,
+      "sha256": "8ebd7d2d37fed88504023f433358aa78190d58093b8ffedd95f9f87786d368dd",
+      "variants": [
+        {
+          "src": "/art/guide-memory-crystals-384.webp",
+          "width": 384,
+          "bytes": 14962,
+          "sha256": "c7a951d89a5f75cad488c14b9201487122e1358e3ed8e96e059627d5a93a5b65"
+        },
+        {
+          "src": "/art/guide-memory-crystals-640.webp",
+          "width": 640,
+          "bytes": 32252,
+          "sha256": "19b7f2f85093dcc02a35040da132660f3a5f57d774cd19229b54877626f9893c"
+        }
+      ]
+    },
+    {
+      "key": "guide-memory-crystals-reopen",
+      "src": "/art/guide-memory-crystals-reopen.webp",
+      "width": 1024,
+      "height": 896,
+      "alt": "Illustration: a portable sapphire record sliding out of a glass reader, with its evidence still connected.",
+      "bytes": 118542,
+      "sha256": "6c25f42928007ea0f4f6a89b69880322d80bf27454fcac891c082861baac0cf1",
+      "variants": [
+        {
+          "src": "/art/guide-memory-crystals-reopen-384.webp",
+          "width": 384,
+          "bytes": 21032,
+          "sha256": "81c3b342297f53aba3ba5173684ab741f4dbba424982e3d52adef259d4a58977"
+        },
+        {
+          "src": "/art/guide-memory-crystals-reopen-640.webp",
+          "width": 640,
+          "bytes": 49318,
+          "sha256": "fad1e90f6613c15896f103441483418676e02cdae251bb4ab3093876d5e339d0"
+        }
+      ]
+    },
+    {
       "key": "deposit-source",
       "src": "/art/deposit-source.webp",
       "width": 1024,

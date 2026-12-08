@@ -63,6 +63,20 @@ async function verifyFilaments(art){
   sample();
  }));
 }
+async function assertPanelContrast(surface, text){
+ const ratio=await surface.evaluate((panel,selector)=>{
+  const rgb=value=>value.match(/[\d.]+/g).map(Number).slice(0,3);
+  const luminance=color=>color.map(channel=>(channel/=255)<=.04045?channel/12.92:((channel+.055)/1.055)**2.4)
+   .reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);
+  const background=luminance(rgb(getComputedStyle(panel).backgroundColor));
+  const colors=[...panel.querySelectorAll(selector)].filter(node=>node.getClientRects().length);
+  return Math.min(...colors.map(node=>{
+   const foreground=luminance(rgb(getComputedStyle(node).color));
+   return (Math.max(background,foreground)+.05)/(Math.min(background,foreground)+.05);
+  }));
+ },text);
+ assert.ok(Number.isFinite(ratio)&&ratio>=4.5,`Panel text contrast for ${text}: ${ratio.toFixed(2)}`);
+}
 let browser,passed=false;
 try{
  browser=await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE?{executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{})});
@@ -88,6 +102,38 @@ try{
    assert.equal(await page.locator('.not-found-glass').evaluate(node=>getComputedStyle(node).transform),'none');
    await page.screenshot({path:resolve(output,'not-found-dark-mobile.png')});
    results.push({gate:'branded-not-found-without-javascript',status:404});
+  }finally{await context.close();}
+ }
+ for(const colorScheme of ['light','dark']){
+  const context=await browser.newContext({viewport:{width:440,height:900},colorScheme,reducedMotion:'reduce',serviceWorkers:'block'});
+  const page=await context.newPage();
+  try{
+   await page.goto(origin+'/email/');
+   const sample=page.locator('.email-demo [data-email-example]');
+   for(const step of ['Conversation','Incoming email','Your reply','Original']){
+    await page.getByRole('button',{name:step,exact:true}).click();
+    await assertPanelContrast(sample,'.bank-messaging-nav>button');
+    if(step==='Original')await assertPanelContrast(sample,'.email-example-original :is(h3,dt,dd,pre)');
+    else await assertPanelContrast(sample,'.email-example-thread :is(strong,small), .bank-thread-messages time');
+   }
+   for(const selector of ['.email-flow-product','.email-everyday-preview']){
+    await assertPanelContrast(page.locator(`${selector} [data-email-example]`),'.bank-messaging-nav>button, .bank-thread-messages time');
+   }
+   await page.goto(origin+'/matter/');
+   const badge=page.locator('.matter-floating-source');
+   await assertPanelContrast(badge,'strong,small');
+   assert.equal(await page.locator('[data-af-scene="digital-matter-scan"] img').count(),2);
+   const art=page.locator('#the-object [data-af-scene="digital-matter-scan"]');
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await verifyFilaments(art);
+   await page.locator('[data-matter-stage="history"]').click();
+   assert.equal(await page.locator('[data-matter-panel="history"]').isVisible(),true);
+   await page.goto(origin+'/learn/source-of-funds/');
+   const diagram=page.locator('svg[data-scene="source-of-funds"]');
+   assert.equal(await diagram.locator('.scene-current').count(),1,'Only the selected source carries the payment');
+   const linked=await diagram.locator('path[stroke-dasharray="3 4"]').getAttribute('d');
+   assert.equal((linked.match(/405 200/g)??[]).length,2,'Available sources meet the selected route');
+   results.push({gate:'illustrative-demo-theme-and-motion',colorScheme});
   }finally{await context.close();}
  }
  for(const [width,colorScheme] of [[390,'light'],[440,'dark'],[1440,'light']]){
@@ -116,21 +162,36 @@ try{
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-af-scene="finance-orbit"] .af-spark')].some(spark=>spark.getAnimations().some(animation=>animation.playState==='running')));
    assert.equal(await art.evaluate(node=>getComputedStyle(node).touchAction),'manipulation');
    assert.equal(await glass.evaluate(node=>getComputedStyle(node).maskImage),'none');
-   assert.match(await glass.evaluate(node=>getComputedStyle(node).backgroundImage),new RegExp('agentic-finance-'+colorScheme+'\\.webp'));
+   assert.equal(await glass.evaluate(node=>getComputedStyle(node).backgroundImage),'none');
+   const orbit=glass.locator('img');
+   const orbitSource=await orbit.evaluate(async image=>{
+    await image.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=image.naturalWidth;
+    canvas.height=image.naturalHeight;
+    const context=canvas.getContext('2d');
+    context.drawImage(image,0,0);
+    const alpha=(x,y)=>context.getImageData(Math.floor(x*(canvas.width-1)),Math.floor(y*(canvas.height-1)),1,1).data[3];
+    return {source:image.currentSrc,edge:[[0,0],[1,0],[0,1],[1,1],[0,.5],[1,.5]].map(([x,y])=>alpha(x,y)),center:alpha(.5,.45)};
+   });
+   assert.match(orbitSource.source,/agentic-finance-orbit(?:-600)?\.webp$/);
+   assert.ok(orbitSource.edge.every(value=>value===0)&&orbitSource.center>200,'The original crystal geometry has transparent edges and a solid engraved center');
    assert.equal(await page.locator('#live-twin [data-af-scene="finance-showcase"] img').getAttribute('src'),'/learn/twin-intelligence/finance-feature.webp');
    if(width===1440){
-    const box=await glass.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    const box=await art.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     await page.mouse.move(x,y);
     await page.mouse.down();
     await page.mouse.move(x+52,y-31,{steps:5});
-    assert.deepEqual(await glass.boundingBox(),box,'The artwork stays in place during pointer movement');
-    assert.equal(await glass.evaluate(node=>getComputedStyle(node).transform),'none');
+    assert.deepEqual(await art.boundingBox(),box,'The interactive hit area stays stationary');
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.af-orbit .af-glass-frame')).transform!=='none');
     await page.mouse.up();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.af-orbit .af-glass-frame')).transform==='none');
    }else{
     const touch=await context.newCDPSession(page);
     const box=await art.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     const before=await page.evaluate(()=>scrollY);
     await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    await page.waitForFunction(()=>document.querySelector('.af-orbit').hasAttribute('data-af-contact'));
     for(let step=1;step<=6;step++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-step*24}]});
     await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await page.waitForFunction(before=>scrollY>before+50,before);
@@ -152,7 +213,7 @@ try{
    assert.match(await example.locator('[data-workflow-turn]').last().textContent(),/Mira/);
    const opposite=colorScheme==='dark'?'light':'dark';
    await appearance.click();
-   assert.match(await art.locator('.af-glass-frame').evaluate(node=>getComputedStyle(node).backgroundImage),new RegExp('agentic-finance-'+opposite+'\\.webp'));
+   assert.equal(await orbit.evaluate(image=>image.currentSrc),orbitSource.source,'Both themes use the same transparent crystal');
    if(width===1440){
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     await page.screenshot({path:resolve(output,'agentic-finance-dark-1440.png')});

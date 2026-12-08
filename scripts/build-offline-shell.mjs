@@ -123,7 +123,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     if(canonicalPath===agenticFinancePage.path||canonicalPath==='/agent/') {
       for(const asset of ['agentic-finance.js','charged-artwork.js','cooperatives.js','cooperative-twin.js','product-walkthrough.js'])urls.add('/learn/'+asset);
     }
-    if(canonicalPath===agenticFinancePage.path)for(const theme of ['light','dark'])urls.add('/learn/agentic-finance-'+theme+'.webp');
+    if(canonicalPath===agenticFinancePage.path)urls.add('/learn/agentic-finance-orbit-600.webp');
     if(canonicalPath==='/agent/')urls.add('/learn/twin-intelligence/finance-brain-600.webp');
     const relationshipGuide=[...proposalPages,...agreementPages,...clientWorkProductPages].some(page=>page.path===canonicalPath);
     if(relationshipGuide){urls.add('/learn/cooperatives.js');urls.add('/learn/cooperative-twin.js');}

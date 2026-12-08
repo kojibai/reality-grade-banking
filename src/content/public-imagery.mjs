@@ -33,6 +33,32 @@ export const publicIllustrations=Object.freeze([
  scene('guide-ai-documents','three faceted document pages attached to the same cobalt spine.'),
  scene('guide-sign-agreements','a sapphire seal and a glass agreement joined along an etched signing path.'),
  scene('guide-business-invoices','a crystal invoice ledger whose rows connect to a sapphire settlement tab.'),
+ scene('guide-vault-protection','a sapphire shield enclosing an intact record.'),
+ scene('guide-privacy','a sapphire privacy shutter surrounding a protected crystal.'),
+ scene('guide-security','two crystal clasps holding one sapphire seal.'),
+ scene('guide-help','a clear rescue ring with glass spokes joining a sapphire center.'),
+ scene('guide-about','the Bankeiz temple cut in optical glass with sapphire columns.'),
+ scene('guide-accept-payments','a sapphire payment entering a clear receiving aperture.'),
+ scene('guide-deposit','a sapphire note entering its clear deposit channel.'),
+ scene('guide-developers','three crystal modules joined along a sapphire circuit.'),
+ scene('guide-fees','a transparent fee scale with an illuminated calibration beam.'),
+ scene('guide-in-practice','three glass steps connected by a luminous inner rail.'),
+ scene('guide-governance','three crystal voting weights joined to a common sapphire seal.'),
+ scene('guide-glossary','an open optical-glass book with a cobalt bookmark and luminous spine.'),
+ scene('guide-how-value-works','a luminous needle crossing a sapphire calibration dial.'),
+ scene('guide-proof-native-economy','three glass exchange pieces connected to a sapphire core.'),
+ scene('guide-questions','two crystal conversation shapes with a glowing sapphire answer.'),
+ scene('guide-receipts','a glass receipt with an illuminated channel to its cobalt seal.'),
+ scene('guide-source-of-funds','three glass sources with current through the selected oldest source.'),
+ scene('guide-time-and-ordering','a crystal chronometer with a live track around its bezel.'),
+ scene('guide-money','a cobalt Original Note resting in a clear cradle.'),
+ scene('guide-releases','three distinct release milestones lighting up a sapphire rail.'),
+ scene('guide-standards','a precise glass ruler passing through a sapphire standard.'),
+ scene('guide-start','a crystal portal with an illuminated threshold for an approaching Original.'),
+ scene('guide-terms','a rolled optical-glass agreement with an intact sapphire signature seal.'),
+ scene('guide-trust','two crystal clasps holding a sapphire proof core through a clear handshake.'),
+ scene('guide-memory-crystals','connected glass plates carrying a sequence of records along one sapphire conduit.'),
+ scene('guide-memory-crystals-reopen','a portable sapphire record sliding out of a glass reader, with its evidence still connected.'),
  scene('deposit-source','a Bitcoin source remains connected to a glass and cobalt proof object.'),
  scene('proof-nft','a collectible original and a portable proof object keep their source relationship.'),
  scene('proof-vault','an original inside a private Vault remains separate from the passkey outside it.'),
@@ -45,24 +71,38 @@ export const publicIllustrations=Object.freeze([
  scene('proof-market','defined ownership slices remain connected to the whole and its source.'),
 ]);
 const byKey=new Map(publicIllustrations.map(scene=>[scene.key,scene]));
+const canonicalArtwork = new Map([
+ ['/vaults/', 'proof-vault'],
+ ['/learn/vaults/', 'proof-vault'],
+ ['/protect/', 'guide-vault-protection'],
+ ['/learn/protect-your-value/', 'guide-vault-protection'],
+ ['/standard/', 'guide-standards'],
+ ['/switch/', 'guide-start'],
+ ['/customers/', 'guide-in-practice'],
+ ['/learn/proof-objects/', 'proof-record'],
+]);
 export function publicIllustration(page){
  if(!page||page.kind==='account-notice'||page.invitation)return null;
  const path=page.path??'',slug=page.slug??'',key=page.key??'',text=(slug+' '+key+' '+(page.title??'')).toLowerCase();
  if(['/','/verify/','/ledger/','/receipt/','/explore/','/schemas/','/legal/','/fit/','/learn/guides/','/guide/'].includes(path)||/^\/(?:vault|u)\//.test(path)||['guides','fit'].includes(slug)||page.moments||page.bankingWalkthrough||page.twinSales&&key==='in-action')return null;
  const get=key=>byKey.get(key);
- const dedicated=get(page.group==='For you'?page.visual:'guide-'+slug);
+ const dedicated=get(canonicalArtwork.get(path)??(page.group==='For you'?page.visual:'guide-'+slug))
+  ??get('guide-'+path.split('/').filter(Boolean).at(-1));
  if(dedicated)return dedicated;
  if(page.portability||/^\/(?:crypto|nfts)\//.test(path))return get(key==='nfts'||slug==='nfts'?'proof-nft':'deposit-source');
- if(/(?:protect|security|signing-key|vault|fraud|recover|privacy)/.test(text))return get('proof-vault');
+ if(slug==='vaults')return get('proof-vault');
+ if(slug==='proof-objects')return get('proof-record');
+ if(slug==='protect-your-value')return get('guide-vault-protection');
+ if(/(?:protect|security|signing-key|vault|fraud|recover|privacy)/.test(text))return get('guide-security');
  if(/(?:receiz-id|identity|\bpbi\b|account-access)/.test(text)||page.identityContinuity)return get('proof-identity');
  if(page.fit||slug==='business'||page.twinSales||page.outcome&&key==='agent')return get('proof-money');
  if(/(?:housing|physical-assets|rights-and-backing|intellectual|creators|workers)/.test(text))return get('proof-assets');
  if(page.economy||page.cooperativeKind||page.together||/cooperative|communit|farmers|grocers|fuel|repairs/.test(text))return get('proof-cooperative');
  if(/(?:global|offline|infrastructure|platform|institution|interoper|cross-border|together)/.test(text))return get('proof-network');
- if(page.group==='History'||/receipt|provenance|source-of-funds|ordering|proof|verification|conformance/.test(text))return get('proof-record');
+ if(page.group==='History'||/receipt|provenance|source-of-funds|ordering|proof|verification|conformance/.test(text))return get('proof-network');
  if(page.group==='Markets'||/market|fraction|ownership|invest|valuation|capitalization/.test(text))return get('proof-market');
  if(page.group==='Assets'||/asset|moment|original/.test(text))return get('proof-assets');
- if(page.group==='Standards'||page.standard)return get('proof-record');
+ if(page.group==='Standards'||page.standard)return get('proof-network');
  if(!path&&!slug&&!page.group)return null;
- return get('proof-record');
+ return get('proof-network');
 }

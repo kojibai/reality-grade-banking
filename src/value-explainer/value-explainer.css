@@ -69,7 +69,7 @@
 .value-detail-body details>summary{font-size:14px;border-bottom:1px solid var(--line)}
 .value-section-intro{max-width:800px;margin-top:22px}
 .value-calculation{padding-top:0}
-.value-workbench{background:var(--ink);border-radius:17px;margin-top:35px;padding:34px;display:grid;grid-template-columns:.8fr 1.2fr;gap:36px;color:var(--paper)}
+.value-workbench{--value-workbench-ink:#eef4ff;background:#14283f;border-radius:17px;margin-top:35px;padding:34px;display:grid;grid-template-columns:.8fr 1.2fr;gap:36px;color:var(--value-workbench-ink)}
 .value-demo-form{border-right:1px solid #52677d;padding-right:35px;display:flex;flex-direction:column;gap:16px}
 .value-field{min-width:0}
 .value-field label{display:block;font-size:13px;line-height:1.6;font-weight:550;letter-spacing:-.015em;margin-bottom:8px}
@@ -78,10 +78,11 @@
 .value-field input:focus-visible,.value-field select:focus-visible,.value-field textarea:focus-visible{outline:2px solid var(--cobalt);outline-offset:3px}
 .value-workbench .value-field{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:15px}
 .value-workbench .value-field label{font-size:14px;font-weight:400;margin:0}
-.value-workbench .value-field input,.value-workbench .value-field select{color:var(--paper);background:#10253c;border-color:#607c9b;padding:11px 13px}
+.value-workbench .value-field label span{color:#b7cbe3}
+.value-workbench .value-field input,.value-workbench .value-field select{color:var(--value-workbench-ink);background:#10253c;border-color:#607c9b;padding:11px 13px}
 .value-button{border:0;border-radius:7px;background:var(--bank-surface-raised,#dce7ff);color:var(--ink);font-family:inherit;font-size:14px;font-weight:600;line-height:1.4;padding:13px 18px;display:flex;align-items:center;justify-content:space-between;gap:20px;cursor:pointer}
 .value-button svg{width:19px;height:19px}
-.value-button:hover{background:white}
+.value-button:hover{background:var(--bank-surface-subtle,#edf2f8)}
 .value-page button:focus-visible,.value-page input[type=range]:focus-visible{outline:2px solid var(--cobalt);outline-offset:5px}
 .value-page button:disabled{opacity:.5;cursor:default}
 .value-page .value-workbench p{color:#b7cbe3}
@@ -114,7 +115,7 @@
 .value-chart text{font-family:inherit;font-size:11px;fill:#b7cbe3}
 .value-chart .value-chart-value{fill:#7e9aff}
 .value-sample-control label{display:flex;justify-content:space-between;gap:15px;font-size:11px;color:#b7cbe3;line-height:1.7}
-.value-sample-control output{color:var(--paper);font-variant-numeric:tabular-nums}
+.value-sample-control output{color:var(--value-workbench-ink);font-variant-numeric:tabular-nums}
 .value-sample-control input{display:block;accent-color:#8aa5ff;width:100%;margin:10px 0 14px;cursor:pointer}
 .value-chart-legend{display:flex;gap:22px;font-size:10px;line-height:1.6;color:#c0d0e4;margin-bottom:10px}
 .value-chart-legend span{display:flex;gap:7px;align-items:center}

@@ -1,5 +1,8 @@
 import {readFileSync} from 'node:fs';
 import {bankMarkSvg} from '../branding/bank-mark.mjs';
+import {publicIllustration,publicIllustrationButton} from './public-imagery.mjs';
+
+const standardsArtwork=publicIllustration({path:'/standards/',slug:'standards'});
 
 // Build-time presentation of the existing contracts. No account or financial runtime.
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -60,7 +63,7 @@ export function realityGradeStandardContent(page,header,footer){
   ['/proof/','THE PROOF INFRASTRUCTURE','Receiz','The Original, verification and existing financial primitives beneath the experience.','Explore Originals and verification'],
   ['/learn/reality-grade-banking/','THE SHARED REQUIREMENTS','Reality-Grade Banking','The evidence and financial continuity every conforming receiver preserves.','Understand the principles'],
  ].map(([href,role,name,copy,action])=>`<a href="${href}"><span>${role}</span><h3>${name}</h3><p>${copy}</p><span class="rgb-relationship-cta">${action}${arrow}</span></a>`).join('')}</div>
- <figure class="rgb-source-art" data-public-imagery="proof-record"><img src="/art/proof-record.webp" width="1024" height="896" loading="lazy" decoding="async" alt="Illustration of an Original, its connected source layers and an inspection lens"><figcaption><h3>The source travels with the result.</h3><p>Keep the exact Original and the evidence required by the receiving role. Independent verification starts with what the object actually carries.</p></figcaption></figure>
+ <figure class="rgb-source-art motion-region" data-public-imagery="${standardsArtwork.key}">${publicIllustrationButton(standardsArtwork,'240px')}<figcaption><h3>The source travels with the result.</h3><p>Keep the exact Original and the evidence required by the receiving role. Independent verification starts with what the object actually carries.</p></figcaption></figure>
  <p class="rgb-statement">The interface can change.<br><span>What makes the value valid stays connected.</span></p>
 </section>
 <section id="requirements" class="rgb-section rgb-soft"><div class="learn-shell">

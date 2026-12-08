@@ -132,7 +132,7 @@
 .institution-scorecard .isc-original-evidence .isc-scope>div{grid-template-columns:220px minmax(0,1fr);border-color:var(--bank-line,#c3dbc9);padding-block:10px}
 .institution-scorecard .isc-original-evidence .isc-recorded-actions{margin:16px 0}
 .institution-scorecard .isc-original-evidence .isc-scope dt{color:var(--bank-text,#37604a)}
-.institution-scorecard .isc-requirements{background:var(--isc-ink);color:var(--isc-paper);padding-block:78px}
+.institution-scorecard .isc-requirements{background:#10263d;color:#eef4ff;padding-block:78px}
 .institution-scorecard .isc-requirements .isc-eyebrow{color:#b7c4ce}
 .institution-scorecard .isc-requirements p{color:#c1ccd5}
 .institution-scorecard .isc-requirement-list{padding:0;list-style:none;margin:43px 0 0}

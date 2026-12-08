@@ -2,28 +2,28 @@
   "schema": "bankeiz.public-social-images.v1",
   "images": {
     "/learn/agentic-finance/": {
-      "url": "/social/agentic-finance-45170741483bba44.png",
+      "url": "/social/agentic-finance-8ca7c6fd72193bac.png",
       "width": 1730,
       "height": 909,
-      "sha256": "45170741483bba4486beac699ac48325143def5768ece67ebeb8bcf74d19d29a",
-      "bytes": 352761,
-      "alt": "Bankeiz Agentic Finance. Electric blue orbits surround a glass proof object engraved with the Bankeiz temple."
+      "sha256": "8ca7c6fd72193bac9c6d887ded7979a8bee752c1e2434d5832b9ff2d02d99ed0",
+      "bytes": 148868,
+      "alt": "Bankeiz. Agentic finance. Your money. Your call. Electric blue rings orbit a glass proof crystal engraved with the Bankeiz mark."
     },
     "/personalized-intelligence/": {
-      "url": "/social/personalized-intelligence-764e24bd42939767.png",
+      "url": "/social/personalized-intelligence-325dcb10d174d3c6.png",
       "width": 1730,
       "height": 909,
-      "sha256": "764e24bd429397672df3bbbe5ad95227a17f963d355f5465d25be5eecad1701f",
-      "bytes": 261761,
-      "alt": "Bankeiz Personalized Intelligence. A blue current flows through overlapping glass with the Bankeiz temple engraved in the center."
+      "sha256": "325dcb10d174d3c68b8903bebad118476cff40fb394bb9c1dbaa57ac9f208bb7",
+      "bytes": 262851,
+      "alt": "Bankeiz. Intelligence that knows you. Blue current moves through the glass folds of a personalized intelligence crystal."
     },
     "/relationship-aware-intelligence/": {
-      "url": "/social/relationship-aware-intelligence-5b23aecb5d78ab1c.png",
+      "url": "/social/relationship-aware-intelligence-a1ec938d7c8ebd74.png",
       "width": 1730,
       "height": 909,
-      "sha256": "5b23aecb5d78ab1c143b94b8b4ba196a47ee260f904be533fbf6973821e7661c",
-      "bytes": 246162,
-      "alt": "Bankeiz Relationship-Aware Intelligence. Three light channels meet in a sapphire prism engraved with the Bankeiz temple."
+      "sha256": "a1ec938d7c8ebd74a26591a50f3120dca079e55b8028ed3b8f16831346aebe3f",
+      "bytes": 239985,
+      "alt": "Bankeiz. Your Twin. In context. Connected channels of electricity illuminate a crystal representing relationship context."
     },
     "/learn/resources/": {
       "url": "/social/client-work-resources-be9b152dfeff9bca.png",
@@ -738,12 +738,12 @@
       "alt": "Reality-Grade Banking. Know the route. Understand the result. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/agent/": {
-      "url": "/social/solution-agent-87d5b76c7a73cf3d.png",
+      "url": "/social/solution-agent-ec4f5974af0adab8.png",
       "width": 1730,
       "height": 909,
-      "sha256": "87d5b76c7a73cf3dd5ed160dde98a9f2b721a38d7cf61516e6009cdd8b688121",
-      "bytes": 554145,
-      "alt": "Your agent. Your agent. Still with you. Spend less time bringing AI up to speed. Three glass frames stay connected around a cobalt crystal."
+      "sha256": "ec4f5974af0adab8761b93171aeb86bf4b0804a38926da810e73b27f99550095",
+      "bytes": 217012,
+      "alt": "Bankeiz. Your agent. Still with you. Neural currents illuminate a cobalt crystal brain engraved with the Bankeiz mark."
     },
     "/fraud/": {
       "url": "/social/solution-fraud-d9ce9fe4ecd4dafb.png",
@@ -1658,12 +1658,12 @@
       "alt": "Bankeiz. Every payment. Connected to source. Trace the payment back to its source. An engraved ledger motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/memory-crystals/": {
-      "url": "/social/memory-crystals-61fffedd48915a4c.png",
+      "url": "/social/memory-crystals-1aa175258f57d0a1.png",
       "width": 1730,
       "height": 909,
-      "sha256": "61fffedd48915a4c2d24b1ff150d8ecbbea4cda785e8b6c80a885cf29aa1ca69",
-      "bytes": 466069,
-      "alt": "Bankeiz. Memory Crystals. The complete picture. Keep the record with its evidence. An engraved ledger motif on layered cobalt, clear glass and navy forms."
+      "sha256": "1aa175258f57d0a153321b4d14dca5e33361b1ac933e6e218b2cb57ec54eefa1",
+      "bytes": 168290,
+      "alt": "Bankeiz. Memory Crystals. The complete picture. Three crystal layers carry their connected records along a sapphire conduit."
     },
     "/learn/time-and-ordering/": {
       "url": "/social/time-and-ordering-a2ea01acdd53b770.png",

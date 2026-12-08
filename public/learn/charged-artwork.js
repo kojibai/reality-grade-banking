@@ -23,6 +23,7 @@ function mountGlassFilaments(button, paths, reduced) {
   const { signal } = controller;
   let width = 0, height = 0, scale = 1, left = 0, top = 0;
   let onscreen = false, request = 0, lastFrame = 0, chargedAt = -Infinity;
+  let contact;
 
   function resize() {
     width = button.clientWidth;
@@ -59,12 +60,17 @@ function mountGlassFilaments(button, paths, reduced) {
         const y = top + point.y * scale + drift;
         const first = Math.abs(point.progress - surge);
         const tail = Math.abs(point.progress - echo) * 1.45;
-        const strength = Math.max(0, 1 - Math.min(first, tail) / (.145 + charge * .065)) ** 2;
+        const traveling = Math.max(0, 1 - Math.min(first, tail) / (.145 + charge * .065)) ** 2;
+        const local = contact
+          ? Math.max(0, 1 - Math.hypot(x / width - contact.x, y / height - contact.y) / .19) ** 2
+            * contact.pressure * (.77 + .23 * Math.sin(phase * 2.4 + time * 35))
+          : 0;
+        const strength = Math.min(1, traveling + local);
         if (previous && strength > .035) {
           ctx.beginPath();
           ctx.moveTo(previous.x, previous.y);
           ctx.lineTo(x, y);
-          ctx.lineWidth = thickness * (4.2 + charge * 1.2);
+          ctx.lineWidth = thickness * (4.2 + charge * 1.2 + local * 2.5);
           ctx.strokeStyle = '#226bff';
           ctx.globalAlpha = strength * .36;
           ctx.stroke();
@@ -76,8 +82,8 @@ function mountGlassFilaments(button, paths, reduced) {
           ctx.strokeStyle = '#e4f9ff';
           ctx.globalAlpha = strength * .88;
           ctx.stroke();
-          if (first < .019 && strength > .55) {
-            const radius = thickness * (4.8 + charge * 3);
+          if ((first < .019 && strength > .55) || (local > .55 && Math.sin(phase * 3) > .74)) {
+            const radius = thickness * (4.8 + charge * 3 + local * 4);
             const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
             light.addColorStop(0, '#f0fcff');
             light.addColorStop(.24, '#74dfffad');
@@ -137,7 +143,55 @@ function mountGlassFilaments(button, paths, reduced) {
     button.removeAttribute('data-af-ready');
   }, { once: true });
 
-  return { signal, charge() { chargedAt = performance.now(); sync(); } };
+  return {
+    signal,
+    charge() { chargedAt = performance.now(); sync(); },
+    setContact(next) { contact = next; },
+  };
+}
+
+function mountReactiveContact(button, filaments, reduced) {
+  let pointer, frame = 0, latest;
+  const options = { passive: true, signal: filaments?.signal };
+
+  function applyContact() {
+    frame = 0;
+    const box = button.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const x = Math.max(0, Math.min(1, (latest.clientX - box.left) / box.width));
+    const y = Math.max(0, Math.min(1, (latest.clientY - box.top) / box.height));
+    const horizontal = x * 2 - 1;
+    const vertical = y * 2 - 1;
+    const pressure = Math.max(.72, Math.min(1, latest.pressure * 1.28));
+    filaments?.setContact({ x, y, pressure });
+    button.style.setProperty('--af-contact-pose',
+      `perspective(650px) translate3d(${horizontal * 4}px, ${vertical * 4}px, 5px) rotateX(${-vertical * 6}deg) rotateY(${horizontal * 7}deg)`);
+  }
+  function release(event) {
+    if (event.pointerId !== pointer) return;
+    pointer = undefined;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    button.removeAttribute('data-af-contact');
+    button.style.removeProperty('--af-contact-pose');
+    filaments?.setContact(undefined);
+  }
+
+  // The button keeps its stationary hit area and native swipe behavior.
+  button.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || reduced.matches) return;
+    pointer = event.pointerId;
+    latest = event;
+    button.setAttribute('data-af-contact', '');
+    applyContact();
+    filaments?.charge();
+  }, options);
+  button.addEventListener('pointermove', event => {
+    if (event.pointerId !== pointer) return;
+    latest = event;
+    if (!frame) frame = requestAnimationFrame(applyContact);
+  }, options);
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, release, options);
 }
 
 function mountChargedArtwork(button) {
@@ -147,6 +201,7 @@ function mountChargedArtwork(button) {
   const paths = [...button.querySelectorAll('.af-energy path[pathLength]')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const filaments = mountGlassFilaments(button, paths, reduced);
+  if (button.hasAttribute('data-af-reactive')) mountReactiveContact(button, filaments, reduced);
   let feedback = [];
 
   button.addEventListener('click', event => {

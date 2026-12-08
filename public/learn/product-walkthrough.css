@@ -24,3 +24,26 @@
 .product-screen .market-view,.product-screen .market-layout,.product-screen .market-layout>div,.product-screen .market-layout>section{min-width:0;max-width:100%}.product-screen .market-layout{display:block}.product-screen .market-cap-amount{font-size:clamp(24px,9cqw,42px);overflow-wrap:anywhere}.product-screen .market-view .filters{max-width:100%;overflow-x:auto}.product-screen .market-rows .asset-row{min-width:0;max-width:100%}
 
 .product-screen .main-panel{width:100%;max-width:100%;min-width:0;box-sizing:border-box}.product-screen .filters{min-width:0;max-width:100%;overflow-x:auto}.product-screen .market-layout>*{min-width:0}
+
+/* Use the filled action treatment in embedded examples regardless of page theme. */
+.product-screen .asset-canvas-next{background:#244dcb;color:#fff}
+/* Keep the illustrative financial cards in the same palette as their host page. */
+.product-screen :is(.daily-money-facts,.daily-money-peer,.daily-money-outcome){
+  background:var(--bank-surface,#fff);
+  border-color:var(--bank-line,#dfe7ed);
+  color:var(--bank-text,#172b45);
+}
+.product-screen :is(.daily-money-facts,.daily-money-outcome) :is(small,dt),
+.product-screen .daily-money-peer small,
+.product-screen .daily-money-outcome>p{color:var(--bank-text-secondary,#52647b)}
+.product-screen .daily-money-facts dd,
+.product-screen .daily-money-peer p,
+.product-screen .daily-money-outcome>strong,
+.product-screen .daily-money-outcome>p b{color:var(--bank-text,#172b45)}
+.product-screen .daily-money-receipt,
+.product-screen .daily-money-native-review{border-color:var(--bank-line,#dfe7ed)}
+.product-screen .daily-money-receipt>summary{color:var(--bank-link,#244cdb)}
+.product-screen .daily-money-receipt>summary svg{color:var(--bank-positive,#227258)}
+
+.product-screen .agent-workflow-record{color:var(--bank-link,#244cdb)}
+.product-screen .agent-workflow-findings strong{color:var(--bank-text,#172b45)}

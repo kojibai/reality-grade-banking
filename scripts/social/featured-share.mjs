@@ -33,3 +33,25 @@ export async function featuredShareCard(scene,font){
  </svg>`;
  return new Resvg(svg,{font}).render().asPng();
 }
+
+// A wide, branded social composition for the transparent intelligence sculptures.
+export function crystalShareSvg({topic, lines, caption}, image){
+ const headlineSize = Math.min(103, Math.floor(905 / (Math.max(...lines.map(line=>line.length)) * .48)));
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="1730" height="909" viewBox="0 0 1730 909">
+  <defs><radialGradient id="light" cx="79%" cy="50%" r="63%">
+    <stop stop-color="#182f5d"/><stop offset="100%" stop-color="#081527"/>
+  </radialGradient></defs>
+  <rect width="1730" height="909" fill="url(#light)"/>
+  <image x="829" y="51" width="900" height="807" href="data:image/png;base64,${image.toString('base64')}"/>
+  <g font-family="Inter" font-weight="600">
+    <svg x="96" y="108" width="51" height="51" viewBox="112 112 288 288" fill="#eef4ff">${bankMarkPaths}</svg>
+    <text x="165" y="146" fill="#eef4ff" font-size="39" letter-spacing="-1.5">Bankeiz</text>
+    <text x="96" y="315" fill="#b5c3ff" font-size="25" letter-spacing="3.5">${escape(topic.toUpperCase())}</text>
+    <g font-size="${headlineSize}" letter-spacing="-4.4">
+      <text x="91" y="438" fill="#f1f5ff">${escape(lines[0])}</text>
+      <text x="91" y="553" fill="#aebfff">${escape(lines[1])}</text>
+    </g>
+  </g>
+  <text x="96" y="671" fill="#c1d0e7" font-family="Inter" font-size="32">${escape(caption)}</text>
+ </svg>`;
+}

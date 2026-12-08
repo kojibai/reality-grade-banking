@@ -16,10 +16,10 @@ const flowIcons = [
 ];
 
 function financeOrbit(){
-  return `<figure class="af-art motion-region" data-af-scene="finance-orbit" aria-label="Interlocking glass rings around a Bankeiz proof crystal.">${['light','dark'].map(theme=>`
-    <button class="af-glass af-orbit af-orbit-${theme}" type="button" data-af-charge data-af-channel-spark aria-label="Pulse the glass sculpture">
-      <span class="af-glass-frame">${chargedArtworkFeedback('finance-orbit-'+theme)}</span>
-    </button>`).join('')}</figure>`;
+  return `<figure class="af-art motion-region" data-af-scene="finance-orbit" aria-label="Interlocking glass rings around a Bankeiz proof crystal.">
+    <button class="af-glass af-orbit" type="button" data-af-charge data-af-channel-spark data-af-reactive aria-label="Pulse the glass sculpture">
+      <span class="af-glass-frame"><img class="af-crystal-image" src="/learn/agentic-finance-orbit.webp" srcset="/learn/agentic-finance-orbit-600.webp 600w, /learn/agentic-finance-orbit.webp 1024w" sizes="(max-width: 800px) 94vw, 49vw" width="1024" height="683" alt="" decoding="async" fetchpriority="high">${chargedArtworkFeedback('finance-orbit')}</span>
+    </button></figure>`;
 }
 
 function paymentFlow() {
