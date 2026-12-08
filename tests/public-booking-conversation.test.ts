@@ -142,7 +142,7 @@ it('renders device words in the same booking reply before native headers and con
  const sent = controller.send();
  await Promise.race([ready, sent]);
  expect(turn?.tentativeOpening).toBe(opening);
- expect(controller.known().messages.at(-1)).toMatchObject({id:turn?.clientAssistantMessageId,body:opening,status:'streaming'});
+ expect(controller.known().messages.at(-1)).toMatchObject({id:turn?.clientAssistantMessageId,body:'',displayBody:opening,status:'streaming'});
  expect(controller.known().bookingConfirmation).toBeNull();
  const full = opening + ' Bring a decision and your first two questions.';
  const frame = (value: unknown) => 'data: '+JSON.stringify(value)+'\n\n';
@@ -177,7 +177,7 @@ it('dispatches to the full Twin even while the device is still generating the op
  const opening = 'Start with one decision.';
  finishOpening(opening);
  await result;
- expect(controller.known().messages.at(-1)).toMatchObject({id:turn.clientAssistantMessageId,body:opening,status:'streaming'});
+ expect(controller.known().messages.at(-1)).toMatchObject({id:turn.clientAssistantMessageId,body:'',displayBody:opening,status:'streaming'});
  const full = opening + ' Then write down who owns the follow-up.';
  finishNative(stream([{type:'reply_delta',messageId:turn.clientAssistantMessageId,delta:'Start with'},
   {type:'reply_delta',messageId:turn.clientAssistantMessageId,delta:' one decision. Then write down who owns the follow-up.'},

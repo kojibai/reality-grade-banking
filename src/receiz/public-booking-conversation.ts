@@ -9,6 +9,7 @@ import {createPublicBookingIdentity,type PublicBookingIdentity,type BookingIdent
 
 export interface PublicBookingMessage {
  id:string;role:'user'|'assistant';body:string;status:'pending'|'streaming'|'accepted'|'interrupted';
+ deviceOpening?:string;displayBody?:string;
 }
 export interface PendingBookingMessage {
  readonly message:string;readonly clientOperationId:string;readonly quoteExpiresAt:string;
@@ -72,6 +73,10 @@ export function createPublicBookingConversation({username,options,request=global
  const operationProofs=new Map<string,Promise<BookingIdentityHeaders>|null>();
  const publish=(patch:Partial<PublicBookingConversationSnapshot>)=>{if(disposed)return;state={...state,...patch};for(const listener of listeners)listener();};
  const reviseMessage=(id:string,patch:Partial<PublicBookingMessage>)=>publish({messages:state.messages.map(row=>row.id===id?{...row,...patch}:row)});
+ const replyText=(held:PublicBookingMessage|undefined,body:string)=>({
+  body,deviceOpening:held?.deviceOpening,
+  displayBody:held?.deviceOpening?openingRuntime?.projectStableTwinReply?.(held.deviceOpening,body):undefined,
+ });
  const assertLive=(pending?:PendingBookingMessage,version=generation)=>{if(disposed||version!==generation||active?.signal.aborted||pending&&state.pending?.clientOperationId!==pending.clientOperationId)throw Error('CONVERSATION_CLOSED');};
  const interrupted=(value:PublicBookingConversationSnapshot):PublicBookingConversationSnapshot=>({...value,busy:false,messages:value.messages.map(row=>row.status==='accepted'?row:{...row,status:'interrupted'})});
  const invalidate=()=>{generation++;active?.abort();active=null;work=null;};
@@ -102,10 +107,10 @@ export function createPublicBookingConversation({username,options,request=global
    // Match the existing native continuity projection: an accepted text may be
    // extended, never shortened by a later bounded memory representation.
    const body=held?.status==='accepted'&&!row.body.startsWith(held.body)?held.body:row.body;
-   incoming.set(alias,{...row,id:alias,role:row.role as 'user'|'assistant',body,status:'accepted'});
+   incoming.set(alias,{...row,id:alias,role:row.role as 'user'|'assistant',...replyText(held,body),status:'accepted'});
   }
   incoming.set(pending.clientUserMessageId,{...rows.get(pending.clientUserMessageId),id:pending.clientUserMessageId,role:'user',body:pending.message,status:'accepted'});
-  incoming.set(pending.clientAssistantMessageId,{...rows.get(pending.clientAssistantMessageId),id:pending.clientAssistantMessageId,role:'assistant',body:reply.message,status:'accepted'});
+  incoming.set(pending.clientAssistantMessageId,{...rows.get(pending.clientAssistantMessageId),id:pending.clientAssistantMessageId,role:'assistant',...replyText(rows.get(pending.clientAssistantMessageId),reply.message),status:'accepted'});
   // Keep held order and DOM identities. Native source order places historical
   // additions before/after their known anchors, including the current turn.
   const order=[...rows.keys()];let nextAnchor:string|undefined;
@@ -139,12 +144,12 @@ export function createPublicBookingConversation({username,options,request=global
    if(value.type==='reply_delta'){
     if(typeof value.delta!=='string')throw Error('RECEIZ_RESULT_UNCONFIRMED');
     streamed+=value.delta;if(streamed.length>2_000_000)throw Error('RECEIZ_RESULT_UNCONFIRMED');
-    const held=state.messages.find(row=>row.id===pending.clientAssistantMessageId)?.body??'';
-    reviseMessage(pending.clientAssistantMessageId,{body:held.startsWith(streamed.trimStart())?held:streamed,status:'streaming'});
+    const held=state.messages.find(row=>row.id===pending.clientAssistantMessageId);
+    reviseMessage(pending.clientAssistantMessageId,{...replyText(held,held?.body.startsWith(streamed.trimStart())?held.body:streamed),status:'streaming'});
    }else if(value.type==='reply_preview'){
     if(typeof value.message!=='string'||value.message.length>2_000_000)throw Error('RECEIZ_RESULT_UNCONFIRMED');
-    const held=state.messages.find(row=>row.id===pending.clientAssistantMessageId)?.body??'';
-    reviseMessage(pending.clientAssistantMessageId,{body:held.startsWith(value.message)?held:value.message,status:'streaming'});
+    const held=state.messages.find(row=>row.id===pending.clientAssistantMessageId);
+    reviseMessage(pending.clientAssistantMessageId,{...replyText(held,held?.body.startsWith(value.message)?held.body:value.message),status:'streaming'});
    }else if(value.type==='reply_done'){accept(value,pending);complete=true;}
   };
   try{
@@ -163,7 +168,7 @@ export function createPublicBookingConversation({username,options,request=global
    if(!text||disposed||generation!==version||active!==controller||controller.signal.aborted||
     state.pending?.clientOperationId!==pending.clientOperationId)return;
    const held=state.messages.find(row=>row.id===pending.clientAssistantMessageId);
-   if(held&&!held.body.trim())reviseMessage(held.id,{body:text,status:'streaming'});
+   if(held&&!held.body.trim()&&!held.deviceOpening)reviseMessage(held.id,{deviceOpening:text,displayBody:text,status:'streaming'});
   };
   showOpening(opening?.ready);
   void opening?.result?.then(showOpening,()=>{});
