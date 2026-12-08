@@ -5,8 +5,8 @@ const illustrationEffects = `<svg viewBox="0 0 1000 667" preserveAspectRatio="no
  <path class="af-grab-bolt" stroke-linecap="round" stroke-linejoin="round"/>
 </svg><span class="af-spark"></span>`;
 
-export function mountChargedArtwork(button) {
-  if (!button || mountedArt.has(button)) return;
+function mountChargedArtwork(button) {
+  if (mountedArt.has(button)) return;
   mountedArt.add(button);
   const frame=button.querySelector('.af-glass-frame');
   if (!frame.querySelector('.af-spark')) frame.insertAdjacentHTML('beforeend',illustrationEffects);
@@ -88,5 +88,5 @@ export function mountChargedArtwork(button) {
 }
 
 export function init() {
-  document.querySelectorAll('[data-public-imagery] [data-af-charge]').forEach(mountChargedArtwork);
+  document.querySelectorAll('[data-af-charge]').forEach(mountChargedArtwork);
 }
