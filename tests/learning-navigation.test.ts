@@ -24,6 +24,9 @@ it('gives agentic finance one Learn destination and links it directly with the A
  expect(metadata[0]).toMatchObject({id:'agentic-finance',title:expect.stringMatching(/^Agentic finance/i)});
  const finance=agenticFinanceContent(()=>'');
  expect(destinations(learnHome())).toContain(path);
+ const foundation=main(learnHome()).querySelector(`#guides a[href="${path}"]`);
+ expect(foundation?.querySelector('.guide-number')?.textContent).toBe('09');
+ expect(foundation?.querySelector('h3')?.textContent).toBe('Agentic finance');
  expect(destinations(learningDirectoryPage()).filter(href=>href===path)).toHaveLength(1);
  expect(destinations(outcomeContent())).toContain(path);
  expect(destinations(finance)).toContain('/agent/');
@@ -35,6 +38,7 @@ it('gives agentic finance one Learn destination and links it directly with the A
  expect(main(finance).querySelector('h1')?.textContent).toBe('Agentic finance.Your money. Your call.');
  expect(main(finance).querySelector('.af-hero-copy p')?.textContent).toContain('what you owe, what you’re owed, and what fits your budget');
  expect(main(finance).querySelector('[data-bank-theme-toggle]')).toBeNull();
+ expect(finance).not.toContain('Touch the glass');
  expect(finance).toMatch(/<footer class="site-footer">[\s\S]*?data-bank-theme-toggle=""/);
 });
 

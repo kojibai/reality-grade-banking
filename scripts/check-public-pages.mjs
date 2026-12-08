@@ -1,7 +1,6 @@
 import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {withAppAppearance} from './app-appearance.mjs';
 import {publicRouteAliases} from '../src/content/public-routes.mjs';
-import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -32,12 +31,23 @@ assert.match(html, /name="twitter:card" content="summary_large_image"/);
 assert.match(html, /rel="canonical" href="https:\/\/bankeiz\.com\/"/);
 assert.equal(image.readUInt32BE(16), 1730); assert.equal(image.readUInt32BE(20), 909); assert.ok(image.length < 5_000_000);
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+const missingPage=await readFile('dist/404.html','utf8');
+assert.match(missingPage,/<title>Page not found \| Bankeiz<\/title>/);
+assert.match(missingPage,/<meta name="robots" content="noindex,follow">/);
+assert.match(missingPage,/<h1>We couldn’t find that page\.<\/h1>/);
+assert.match(missingPage,/<nav class="not-found-actions"[\s\S]*?href="\/"[\s\S]*?href="\/learn\/guides\/"[\s\S]*?<\/nav>/);
+assert.ok(missingPage.includes(siteFooterHtml('/404.html',{learningControls:true})));
+assert.doesNotMatch(missingPage,/<script[^>]+src=|id="receiz-navigation"|account-opening-screen|https:\/\/vercel\.com\/docs\/errors/);
+assert.ok(!sitemap.includes('/404.html'),'The missing-page response has no indexable URL.');
 const financeGuide=await readFile('dist/learn/agentic-finance/index.html','utf8');
 const financeStructured=JSON.parse(financeGuide.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
 assert.equal(financeStructured['@graph'].filter(item=>item['@type']==='Article').length,1);
 assert.equal(financeStructured['@graph'].find(item=>item['@type']==='BreadcrumbList').itemListElement.at(-1).item,'https://bankeiz.com/learn/agentic-finance/');
 assert.match(financeGuide, /<h1>Agentic finance\.<br><span>Your money\. Your call\.<\/span><\/h1>/);
 assert.match(financeGuide, /<footer class="site-footer">[\s\S]*?data-bank-theme-toggle=""/);
+assert.match(financeGuide, /href="\/#account\/messages\/twin"/);
+assert.match(financeGuide, /id="receiz-navigation"/,'The Finance guide carries the shared router for instant Learn navigation.');
+assert.ok(Buffer.byteLength(financeGuide)<2_000_000,'The Finance guide stays under the public HTML budget.');
 assert.equal(sitemap.split('<loc>https://bankeiz.com/learn/agentic-finance/</loc>').length-1,1);
 for (const [slug, section] of [['account-access', 'account-access'], ['signing-key', 'device-held-signing']]) {
   const notice = await readFile(`dist/learn/${slug}/index.html`, 'utf8');
@@ -178,9 +188,8 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     assert.ok(directContent,`Direct ${path} carries the actual complete page.`);
     assert.equal(withoutExampleBanks(directContent),withoutExampleBanks(entry.content),`Direct ${path} retains the exact visible first frame and footer.`);
     assert.deepEqual(logicalExampleBanks(directContent,output),logicalExampleBanks(entry.content,html),`Direct ${path} retains every exact walkthrough destination using only its own shared bank.`);
-    const accountEntrance=path===agenticFinancePage.path?'/#account/messages/twin':'/#account/messages';
     assert.ok(output.includes('src="/learn/learn.js?v='),`Direct ${path} keeps its public runtime.`);
-    assert.ok(output.includes(`href="${accountEntrance}"`),`Direct ${path} keeps its exact native account entrance.`);
+    assert.ok(output.includes('href="/#account/messages"'),`Direct ${path} keeps its exact native account entrance.`);
     assert.equal(entry.content.match(/<header class="learn-header">[\s\S]*?<\/header>/)[0],sharedHeader,`Shared header links differ at ${path}`);
     continue;
   }

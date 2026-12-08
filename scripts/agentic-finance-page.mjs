@@ -18,7 +18,14 @@ const darkOrbits = ['M503 0v667','M242 172C303 103 723 265 788 335C877 480 419 3
 const energyPaths = paths => paths.map(path => `<path d="${path}" pathLength="100"/>`).join('');
 
 export function agenticArtwork() {
-  return `<figure class="af-art motion-region"><button class="af-glass" type="button" data-af-charge aria-label="Pulse the glass sculpture"><span class="af-glass-frame"><svg viewBox="0 0 1000 667" fill="none" aria-hidden="true" class="af-energy"><g class="af-light-rays">${energyPaths(lightOrbits)}</g><g class="af-dark-rays">${energyPaths(darkOrbits)}</g></svg><span class="af-spark"></span></span></button><figcaption>Touch the glass to send a pulse</figcaption></figure>`;
+  return `<figure class="af-art motion-region"><button class="af-glass" type="button" data-af-charge aria-label="Pulse the glass sculpture"><span class="af-glass-frame"><svg viewBox="0 0 1000 667" fill="none" aria-hidden="true" class="af-energy">
+    <g class="af-light-rays">${energyPaths(lightOrbits)}</g><g class="af-dark-rays">${energyPaths(darkOrbits)}</g>
+    <g class="af-branches">
+      <path d="M501 334l-48-34-16 9-27-27-24 2-18-28-33-7-27-23m129 83-31-4-21 16-42-5-23 14"/>
+      <path d="M504 331l42-26 16 7 45-24 16 8 31-17 26 3 28-16 25 5m-80 8 8-22 38-10 19-26"/>
+      <path d="M504 335l19 34-14 14 29 28-5 18 33 33 6 32m-34-83 33 7 15 23 36 12"/>
+    </g><path class="af-grab-bolt" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg><span class="af-spark"></span></span></button></figure>`;
 }
 
 function paymentFlow() {

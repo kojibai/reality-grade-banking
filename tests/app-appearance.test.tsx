@@ -27,7 +27,7 @@ test('Identity appearance follows System, remembers overrides, and clears them w
   await select('Dark');
   expect(root.dataset.bankAppearance).toBe('dark');
   expect(localStorage.getItem(APP_APPEARANCE_KEY)).toBe('dark');
-  expect(meta.content).toBe('#131e2c');
+  expect(meta.content).toBe('#081527');
   delete root.dataset.bankAppearance;
   installAppAppearance(window);
   expect(root.dataset.bankAppearance).toBe('dark');

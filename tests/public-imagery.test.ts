@@ -16,8 +16,10 @@ it('inserts a single transparent image after a complete nested hero, preserves a
  const result=withPublicIllustration(before,{path:'/crypto/',portability:true,key:'crypto',slug:'crypto'});
  const doc=new DOMParser().parseFromString(result,'text/html'),figure=doc.querySelector('[data-public-imagery]')!;
  expect(figure.previousElementSibling?.className).toBe('hero');expect(figure.nextElementSibling?.id).toBe('real-source');
- expect(result.replace(figure.outerHTML,'')).toBe(before);expect(doc.querySelectorAll('[data-native-art]')).toHaveLength(1);
- const img=figure.querySelector('img')!;expect(img.getAttribute('width')).toBe('1024');expect(img.getAttribute('height')).toBe('896');expect(img.getAttribute('loading')).toBe('lazy');expect(img.getAttribute('alt')).toMatch(/illustration/i);expect(figure.querySelector('script,iframe,canvas,button')).toBeNull();
+ expect(result.replace(/<figure class="public-imagery[\s\S]*?<\/figure>/,'')).toBe(before);expect(doc.querySelectorAll('[data-native-art]')).toHaveLength(1);
+ const img=figure.querySelector('img')!;expect(img.getAttribute('width')).toBe('1024');expect(img.getAttribute('height')).toBe('896');expect(img.getAttribute('loading')).toBe('lazy');expect(img.getAttribute('alt')).toMatch(/illustration/i);
+ expect(figure.querySelector('button[data-af-charge]')?.getAttribute('type')).toBe('button');
+ expect(figure.querySelector('script,iframe,canvas')).toBeNull();
  expect(withPublicIllustration(result,{path:'/crypto/',portability:true,key:'crypto'})).toBe(result);
 });
 it('adds the scene after guide heading and before the existing article body',()=>{

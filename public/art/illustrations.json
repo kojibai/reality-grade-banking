@@ -54,20 +54,20 @@
       "width": 1024,
       "height": 896,
       "alt": "Illustration: two proof objects remain connected through one transfer and its source layers.",
-      "bytes": 95856,
-      "sha256": "7a382b440e82a641fe8e896fe1df6cdf1c40e4db5e15a09529f3c6ff5d997b5a",
+      "bytes": 117786,
+      "sha256": "a504aaee07702e3d14e6cf4ecb92739733c67a8bfe79c3995da526bfe3e91015",
       "variants": [
         {
           "src": "/art/proof-transfer-384.webp",
           "width": 384,
-          "bytes": 17362,
-          "sha256": "660122aca833a0d9e0eb54fbcab8168db88692f2125c89bd6e7ce656f99c7a9b"
+          "bytes": 27460,
+          "sha256": "384d7e8d32bb247ca8136c52701eb71b52863fdbe60edfdb5f3306e19e79a361"
         },
         {
           "src": "/art/proof-transfer-640.webp",
           "width": 640,
-          "bytes": 40470,
-          "sha256": "abffa75725b64cb4bd5204e74c4aadece7591f1e838e7e5975ebc8c37ef34f8e"
+          "bytes": 60588,
+          "sha256": "3872155048dade682a700a32487edaa459d5cdf939c106a98a39101cd34dab2d"
         }
       ]
     },
@@ -215,20 +215,20 @@
       "width": 1024,
       "height": 896,
       "alt": "Illustration: one portable Original remains connected across places and experiences built to the standard.",
-      "bytes": 107990,
-      "sha256": "0621109e39af40deb2866ecf1a6a3313670140b346c74eb101857c4fb1793035",
+      "bytes": 110560,
+      "sha256": "8fcf170ff3e8e4c52eef94696a06e02a9c53d3794cc687789d9ded323e7ab40d",
       "variants": [
         {
           "src": "/art/proof-network-384.webp",
           "width": 384,
-          "bytes": 23316,
-          "sha256": "42c632556213540a23b51b302c67c9c01b4d1e1180ab30e053ceeb5f9eda58d3"
+          "bytes": 30802,
+          "sha256": "bfa37f27f82a844b2642fa0e6fcfee5078941f1d6f87b45f0314c06daefd53a3"
         },
         {
           "src": "/art/proof-network-640.webp",
           "width": 640,
-          "bytes": 53202,
-          "sha256": "11a1325a81d54760aeefd495d1b21a17a2be9f26846c702aaa21b28e780f5427"
+          "bytes": 62730,
+          "sha256": "edd8f3e2f1b03a4e6a614251c5ad7e64ce0c1c8937b4370c3cef473f5c8eba04"
         }
       ]
     },

@@ -7,13 +7,6 @@ import {businessFitPages} from '../src/content/business-fits.mjs';
 import {businessContent} from '../scripts/business-page.mjs';
 import {fitContent} from '../scripts/business-fit-pages.mjs';
 // @ts-expect-error Build-only page template.
-import {learnHeader} from '../scripts/learn-template.mjs';
-import {outcomeContent} from '../scripts/outcome-page.mjs';
-// @ts-expect-error Build-only page template.
-import {agenticFinanceContent} from '../scripts/agentic-finance-page.mjs';
-// @ts-expect-error Build-only content module.
-import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
-// @ts-expect-error Build-only page template.
 import {proposalContent} from '../scripts/proposal-pages.mjs';
 // @ts-expect-error Build-only page template.
 import {agreementContent} from '../scripts/agreement-pages.mjs';
@@ -36,8 +29,6 @@ const taskPages=[...proposalPages,...agreementPages,...clientWorkProductPages];
 const marketingPaths:readonly string[]=directMarketingEntryPaths;
 const rawPages=Object.fromEntries([
  ['/business/',businessContent()],
- ['/agent/',outcomeContent()],
- [agenticFinancePage.path,agenticFinanceContent(learnHeader)],
  ...proposalPages.map(page=>[page.path,proposalContent(page)]),
  ...agreementPages.map(page=>[page.path,agreementContent(page)]),
  ...clientWorkProductPages.map(page=>[page.path,clientWorkProductContent(page)]),
@@ -49,9 +40,9 @@ let entries:ReturnType<typeof captureDirectMarketingEntries>,carried:ReturnType<
 beforeAll(()=>{before=JSON.stringify(rawPages);entries=captureDirectMarketingEntries(rawPages);carried=packExampleBanks(rawPages);shared=sharedExamples(carried.shared);});
 
 it('limits independent delivery to the selected marketing owners and leaves application navigation untouched',()=>{
- expect(directMarketingEntryPaths).toHaveLength(42);
- expect(new Set(directMarketingEntryPaths)).toEqual(new Set(['/business/','/agent/',agenticFinancePage.path,...taskPages.map(page=>page.path),...businessFitPages.map(page=>page.path)]));
- for(const path of ['/','/learn/','/learn/guides/','/explore/','/feed/','/ledger/','/fit/'])expect(directMarketingEntryPaths).not.toContain(path);
+ expect(directMarketingEntryPaths).toHaveLength(40);
+ expect(new Set(directMarketingEntryPaths)).toEqual(new Set(['/business/',...taskPages.map(page=>page.path),...businessFitPages.map(page=>page.path)]));
+ for(const path of ['/','/learn/','/learn/guides/','/learn/agentic-finance/','/agent/','/explore/','/feed/','/ledger/','/fit/'])expect(directMarketingEntryPaths).not.toContain(path);
  expect(JSON.stringify(rawPages)).toBe(before);
 });
 
@@ -63,9 +54,7 @@ it.each(marketingPaths)('preserves the first frame and exact example destination
  expect(html.match(/<head>([\s\S]*?)<\/head>/)![1]).toBe(rawPages[path].head);
  const body=html.match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)![1];
  expect(visibleMarkup(body)).toBe(visibleMarkup(rawPages[path].content));
- if(path===agenticFinancePage.path)expect(html).toContain('href="/#account/messages/twin"');
- else if(path==='/agent/')expect(html).toContain(`href="${agenticFinancePage.path}"`);
- else expect(html).toContain('href="/#account/messages"');
+ expect(html).toContain('href="/#account/messages"');
  expect(html).not.toMatch(/receiz-navigation|public-market-seed|public-discovery-seed|public-feed-seed|public-ledger-document-seed|bank-public-market-seed|account-opening-screen/);
  expect(assertDirectMarketingEntry(path,html)).toBeLessThanOrEqual(DIRECT_MARKETING_ENTRY_MAX_BYTES);
 });

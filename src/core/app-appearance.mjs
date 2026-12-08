@@ -1,6 +1,6 @@
 export const APP_APPEARANCE_KEY = 'bankeiz.app.appearance';
 export const APP_APPEARANCE_CHANGE = 'bankeiz:appearance';
-export const APP_APPEARANCE_COLORS = Object.freeze({light:'#fcfbf8',dark:'#131e2c'});
+export const APP_APPEARANCE_COLORS = Object.freeze({light:'#fcfbf8',dark:'#081527'});
 
 /** Also runs as inline entry code before the first frame. Keep browser reads local. */
 export function installAppAppearance(browser, key=APP_APPEARANCE_KEY, eventName=APP_APPEARANCE_CHANGE, colors=APP_APPEARANCE_COLORS, setAppearance=setAppAppearance){

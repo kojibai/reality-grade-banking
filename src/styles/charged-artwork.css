@@ -1,0 +1,39 @@
+.af-glass { display: block; position: relative; width: 100%; aspect-ratio: 3 / 2; padding: 0; border: 0; border-radius: 18px; color: inherit; background: transparent; perspective: 900px; touch-action: none; user-select: none; cursor: grab; }
+.af-glass[data-af-grabbed] { cursor: grabbing; }
+.af-glass-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: inherit;
+  background: var(--af-artwork, none) center / cover no-repeat;
+  mask-image: radial-gradient(ellipse closest-side at center, #000 69%, #000e 78%, transparent 100%);
+  transform: translate3d(var(--af-drag-x, 0px), var(--af-drag-y, 0px), 0) rotateX(var(--af-tilt-y, 0deg)) rotateY(var(--af-tilt-x, 0deg));
+  transition: transform .54s cubic-bezier(.17,.84,.28,1.24);
+  animation: af-float 6.4s ease-in-out infinite;
+}
+.af-glass[data-af-grabbed] .af-glass-frame { transition: none; animation-play-state: paused; }
+.af-energy, .af-spark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.af-energy { filter: drop-shadow(0 0 3px var(--af-spark, #3158ef)) drop-shadow(0 0 10px #4057ff); }
+.af-light-rays { display: var(--af-light); }
+.af-dark-rays { display: var(--af-dark); }
+.af-energy path[pathLength] { stroke: #edf5ff; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 10 90; animation: af-current 4.1s linear infinite; }
+.af-energy path[pathLength]:nth-child(2n) { animation-delay: -2.1s; }
+.af-energy path[pathLength]:nth-child(3n) { animation-delay: -3.3s; }
+.af-branches path { stroke: #b9d3ff; stroke-width: 1.8; animation: af-discharge 7s ease-in-out infinite; }
+.af-branches path:nth-child(2) { animation-delay: -2.2s; }
+.af-branches path:nth-child(3) { animation-delay: -4.6s; }
+.af-grab-bolt { stroke: #f0f9ff; stroke-width: 3; opacity: 0; }
+.af-spark { background: radial-gradient(circle at var(--af-touch-x, 50%) var(--af-touch-y, 50%), #f7fcffdc, #6e96ff75 12%, transparent 36%); opacity: 0; }
+.af-glass[data-af-grabbed] .af-grab-bolt { opacity: .88; }
+.af-glass[data-af-grabbed] .af-spark { opacity: .42; }
+@keyframes af-float { 0%,100% { translate: 0 3px; } 50% { translate: 0 -9px; } }
+@keyframes af-discharge { 0%, 46%, 72%, 100% { opacity: .06; } 52% { opacity: .55; } 59% { opacity: .12; } 65% { opacity: .76; } }
+
+.document-hidden :is(.af-art,.public-imagery) :is(.af-glass-frame, path), .motion-ready :is(.af-art,.public-imagery):not(.in-view) :is(.af-glass-frame, path) { animation-play-state: paused; }
+@keyframes af-current { 0% { stroke-dashoffset: 90; opacity: .2; } 30%, 70% { opacity: .86; } 100% { stroke-dashoffset: -10; opacity: .2; } }
+@media (prefers-reduced-motion: reduce) {
+  .af-glass-frame { animation: none; transition: none; }
+  .af-energy path[pathLength] { animation: none; opacity: .5; }
+  .af-branches, .af-grab-bolt { display: none; }
+}

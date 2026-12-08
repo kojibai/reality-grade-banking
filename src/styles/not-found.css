@@ -1,0 +1,54 @@
+.not-found-surface {
+  --paper: var(--bank-page, #fbfcfe);
+  --ink: var(--bank-text, #14283f);
+  --muted: var(--bank-text-muted, #50647f);
+  --line: var(--bank-line-subtle, #d4dce8);
+  --not-found-link: var(--bank-link, #244cdb);
+  --not-found-art: url('/learn/agentic-finance-light.webp');
+}
+
+.not-found-surface[data-bank-appearance="dark"] {
+  --not-found-art: url('/learn/agentic-finance-dark.webp');
+}
+
+@media (prefers-color-scheme: dark) {
+  .not-found-surface:not([data-bank-appearance]) {
+    --not-found-art: url('/learn/agentic-finance-dark.webp');
+  }
+}
+
+.not-found-surface [data-bank-surface="learn"] { background: var(--paper); color: var(--ink); }
+html.not-found-surface .header-enter { background: var(--bank-surface-raised, #14283f); color: #fff; }
+
+.not-found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(20px, 5vw, 75px);
+  min-height: min(600px, 72svh);
+  padding-block: clamp(48px, 7vw, 104px);
+}
+
+.not-found-code {
+  margin: 0 0 18px;
+  color: var(--not-found-link);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.not-found h1 { max-width: 12ch; margin: 0; font-size: clamp(45px, 6.15vw, 88px); line-height: 1; letter-spacing: -.064em; }
+.not-found-message { max-width: 37ch; margin-top: 24px; color: var(--muted); font-size: clamp(17px, 1.6vw, 23px); }
+.not-found-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin-top: 29px; }
+.not-found-actions .text-action { color: var(--not-found-link); }
+.not-found-glass {
+  margin-inline: -3%;
+  aspect-ratio: 3 / 2;
+  background: var(--not-found-art) center / contain no-repeat;
+  mask-image: radial-gradient(ellipse closest-side at center, #000 69%, #000e 78%, transparent 100%);
+}
+
+@media (max-width: 800px) {
+  .not-found { grid-template-columns: minmax(0, 1fr); padding-block: 50px 25px; }
+  .not-found-glass { width: 100%; max-width: 580px; margin-inline: auto; }
+}

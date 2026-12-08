@@ -1,5 +1,3 @@
-.agentic-guide-link{display:inline-block;margin-inline-start:24px}
-@media(max-width:600px){.agentic-guide-link{display:block;margin:12px 0 0}}
 @font-face{font-family:ReceizFallback;src:local("Arial");size-adjust:100%}
 :root{--learn-header-height:105px;--paper:var(--bank-page,#fbfcfe);--ink:var(--bank-text,#14283f);--cobalt:var(--bank-link,#244cdb);--muted:var(--bank-text-muted,#60738d);--line:var(--bank-line,#d4dce8);--ease:cubic-bezier(.22,1,.36,1);background:var(--paper);color-scheme:light}
 .article-notice-meta{font-size:11px;font-weight:550;line-height:1.6;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:18px}.notice-contents summary{font-size:13px;font-weight:600;cursor:pointer;color:var(--ink);padding-bottom:12px}.notice-contents summary:focus-visible{outline:2px solid var(--cobalt);outline-offset:5px}.notice-contents[open]>nav{margin-top:12px}

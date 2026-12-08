@@ -32,13 +32,35 @@ const server=createServer(async(request,response)=>{
   if(!file.startsWith(directory+'/')){response.writeHead(403).end();return;}
   let bytes=await readFile(file);if(asset)bytes=Buffer.from(assetPreviewHtml(bytes.toString(),selected.id,selected));
   response.setHeader('Content-Type',mime[extname(file)]??'application/octet-stream');response.end(bytes);
- }catch{response.writeHead(404).end();}
+ }catch{
+  if(request.headers['sec-fetch-dest']==='document'){
+   try{
+    const missing=await readFile(resolve(directory,'404.html'));
+    response.writeHead(404,{'Content-Type':'text/html; charset=utf-8'}).end(missing);
+    return;
+   }catch{}
+  }
+  response.writeHead(404).end();
+ }
 });
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve();});});
 const origin=`http://127.0.0.1:${server.address().port}`,results=[];
 let browser,passed=false;
 try{
  browser=await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE?{executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{})});
+ {
+  const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',javaScriptEnabled:false,serviceWorkers:'block'});
+  const page=await context.newPage();
+  try{
+   const response=await page.goto(origin+'/learn/unlisted-page-for-verification/');
+   assert.equal(response.status(),404);
+   assert.equal(await page.getByRole('heading',{name:'We couldn’t find that page.'}).isVisible(),true);
+   assert.equal(await page.getByRole('link',{name:'Back to Bankeiz'}).getAttribute('href'),'/');
+   assert.equal(await page.getByRole('link',{name:'Browse guides'}).getAttribute('href'),'/learn/guides/');
+   await page.screenshot({path:resolve(output,'not-found-dark-mobile.png')});
+   results.push({gate:'branded-not-found-without-javascript',status:404});
+  }finally{await context.close();}
+ }
  for(const [width,colorScheme] of [[390,'light'],[440,'dark'],[1440,'light']]){
   const context=await browser.newContext({viewport:{width,height:900},colorScheme,reducedMotion:'no-preference',hasTouch:width<600,serviceWorkers:'block'});
   const page=await context.newPage(),requests=[];
@@ -49,6 +71,7 @@ try{
   });
   try{
    await page.goto(origin+'/learn/agentic-finance/');
+   const originalDocument=await page.evaluate(()=>performance.timeOrigin);
    assert.equal((await page.locator('.learn-brand').textContent()).trim(),'','The header uses the Bankeiz logo without a wordmark');
    assert.equal(await page.locator('.learn-brand svg').count(),1);
    const appearance=page.locator('footer [data-bank-theme-toggle]');
@@ -60,6 +83,17 @@ try{
    const art=page.locator('[data-af-charge]');
    if(width<600)await art.tap();else await art.click();
    assert.ok(await art.evaluate(node=>node.querySelector('.af-spark').getAnimations().some(animation=>animation.playState==='running')),'Artwork responds to touch or click');
+   assert.equal(await page.locator('.af-art figcaption').count(),0);
+   if(width===1440){
+    const box=await art.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+52,y-31,{steps:5});
+    assert.ok(await art.evaluate(node=>node.hasAttribute('data-af-grabbed')&&parseFloat(node.style.getPropertyValue('--af-drag-x'))>32),'The glass follows a grab');
+    assert.ok(await art.locator('.af-grab-bolt').getAttribute('d'),'The lightning follows the point of contact');
+    await page.mouse.up();
+    assert.equal(await art.evaluate(node=>node.hasAttribute('data-af-grabbed')),false);
+   }
    await page.locator('label[for="finance-review"]').click();
    assert.equal(await page.locator('#finance-review-detail').isVisible(),true);
    assert.equal(await page.locator('#finance-ask-detail').isVisible(),false);
@@ -97,6 +131,23 @@ try{
    }
    await page.getByRole('link',{name:'Explore agentic finance',exact:true}).click();
    await page.waitForURL('**/learn/agentic-finance/');
+   assert.equal(await page.evaluate(()=>performance.timeOrigin),originalDocument,'The Agent round trip keeps the same document.');
+   if(width===1440){
+    const header=page.locator('.learn-header');
+    await header.getByRole('link',{name:'How it works',exact:true}).click();
+    await page.waitForURL('**/learn/#how-it-works');
+    await header.getByRole('link',{name:'The standard',exact:true}).click();
+    await page.waitForURL('**/standards/');
+    await header.getByRole('link',{name:'Guides',exact:true}).click();
+    await page.waitForURL('**/learn/#guides');
+    await page.locator('#guides').getByRole('link',{name:/09 Agentic finance/}).click();
+    await page.waitForURL('**/learn/agentic-finance/');
+    assert.equal(await page.evaluate(()=>performance.timeOrigin),originalDocument,'The header and Foundations use the retained Learn router.');
+    await page.getByRole('link',{name:'Read a payment receipt',exact:true}).click();
+    const illustration=page.getByRole('button',{name:'Pulse the illustration'});
+    await illustration.press('Enter');
+    assert.ok(await illustration.evaluate(node=>node.querySelector('.af-spark').getAnimations().some(animation=>animation.playState==='running')),'Public illustrations share the interactive pulse.');
+   }
    assert.deepEqual(requests,[],'Reading and using the sample demo should not call Bankeiz APIs');
    results.push({gate:'agentic-finance-and-agent',width,colorScheme});
   }finally{await context.close();}
