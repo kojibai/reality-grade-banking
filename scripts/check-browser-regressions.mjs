@@ -47,6 +47,22 @@ const server=createServer(async(request,response)=>{
 });
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve();});});
 const origin=`http://127.0.0.1:${server.address().port}`,results=[];
+async function verifyFilaments(art){
+ await art.scrollIntoViewIfNeeded();
+ await art.locator('.af-filaments').waitFor();
+ await art.evaluate(button=>new Promise((resolve,reject)=>{
+  const canvas=button.querySelector('canvas');
+  const deadline=performance.now()+2500;
+  function sample(){
+   if(button.hasAttribute('data-af-live')){
+    const before=canvas.toDataURL();
+    setTimeout(()=>canvas.toDataURL()!==before?resolve():reject(Error('No change in the glass current')),150);
+   }else if(performance.now()<deadline) requestAnimationFrame(sample);
+   else reject(Error('The in-view glass current did not start'));
+  }
+  sample();
+ }));
+}
 let browser,passed=false;
 try{
  browser=await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE?{executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{})});
@@ -93,13 +109,14 @@ try{
    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),colorScheme);
    assert.equal(await page.locator('.learn-header .header-enter').evaluate(node=>getComputedStyle(node).backgroundColor),colorScheme==='dark'?'rgb(30, 45, 65)':'rgb(20, 40, 63)');
    await page.screenshot({path:resolve(output,`agentic-finance-${colorScheme}-${width}.png`)});
-   const art=page.locator('[data-af-scene="finance"] [data-af-charge]');
+   const art=page.locator('[data-af-scene="finance-brain"] [data-af-charge]');
    const glass=art.locator('.af-glass-frame');
+   await verifyFilaments(art);
    if(width<600)await art.tap();else await art.click();
-   await page.waitForFunction(()=>document.querySelector('.af-art .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
-   assert.equal(await page.locator('.af-art figcaption').count(),0);
+   await page.waitForFunction(()=>document.querySelector('[data-af-scene="finance-brain"] .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
    assert.equal(await art.evaluate(node=>getComputedStyle(node).touchAction),'manipulation');
-   assert.match(await glass.evaluate(node=>getComputedStyle(node).backgroundImage),/agentic-finance-(dark|light)\.webp/);
+   assert.equal(await glass.evaluate(node=>getComputedStyle(node).maskImage),'none');
+   assert.equal(await art.locator('img').getAttribute('src'),'/learn/twin-intelligence/finance-brain.webp');
    if(width===1440){
     const box=await glass.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     await page.mouse.move(x,y);
@@ -169,9 +186,9 @@ try{
     await page.waitForURL('**/standards/');
     await header.getByRole('link',{name:'Guides',exact:true}).click();
     await page.waitForURL('**/learn/#guides');
-    await page.locator('#guides').getByRole('link',{name:/09 Agentic finance/}).click();
+    await page.locator('.ti-pillars').getByRole('link',{name:/^Agentic Finance/}).click();
     await page.waitForURL('**/learn/agentic-finance/');
-    assert.equal(await page.evaluate(()=>performance.timeOrigin),originalDocument,'The header and Foundations use the retained Learn router.');
+    assert.equal(await page.evaluate(()=>performance.timeOrigin),originalDocument,'The header and intelligence pillars use the retained Learn router.');
     await page.getByRole('link',{name:'Read a payment receipt',exact:true}).click();
     const illustration=page.getByRole('button',{name:'Pulse the illustration'});
     await illustration.press('Enter');
@@ -191,14 +208,12 @@ try{
    assert.equal(await page.locator('#receiz-navigation').count(),0,'A fresh guide needs only its own document.');
    const sculpture=page.getByRole('button',{name:'Pulse the glass sculpture'});
    const current=sculpture.locator('.af-energy path').first();
-   const strokeOffset=()=>current.evaluate(path=>getComputedStyle(path).strokeDashoffset);
    await sculpture.scrollIntoViewIfNeeded();
    assert.equal(await current.evaluate(path=>getComputedStyle(path).animationName),'af-current');
    if(javaScriptEnabled){
-    const start=await strokeOffset();
-    await page.waitForFunction(value=>getComputedStyle(document.querySelector('.ti-hero .af-energy path')).strokeDashoffset!==value,start);
+    await verifyFilaments(sculpture);
     await sculpture.press('Enter');
-    await page.waitForFunction(()=>document.querySelector('.ti-art .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
+    await page.waitForFunction(()=>document.querySelector('.ti-hero .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
    }
    const frame=sculpture.locator('.af-glass-frame');
    assert.equal(await frame.evaluate(node=>getComputedStyle(node).transform),'none');
@@ -232,6 +247,68 @@ try{
    await page.locator('.ti-pillars').getByRole('link',{name:/Personalized Intelligence/}).click();
    await page.waitForURL('**/personalized-intelligence/');
    results.push({gate:'intelligence-pillars-and-twin',width,colorScheme,javaScriptEnabled});
+  }finally{await context.close();}
+ }
+ for(const [width,colorScheme] of [[320,'dark'],[440,'dark'],[1280,'light']]){
+  const context=await browser.newContext({viewport:{width,height:895},colorScheme,serviceWorkers:'block'});
+  const page=await context.newPage();
+  try{
+   await page.goto(origin+'/learn/');
+   const pillars=page.locator('.ti-pillars');
+   assert.equal(await pillars.getByRole('link').count(),3);
+   const header=await pillars.locator('.ti-pillar-intro').boundingBox(),rows=await pillars.locator('.ti-pillar-list').boundingBox();
+   if(width<500)assert.ok(rows.y>=header.y+header.height+20,'The pillar heading has room above its links.');
+   else assert.ok(rows.x>=header.x+header.width+24,'Desktop gives the pillar heading its own column.');
+   const paths=['/business/client-management/','/business/invoices/','/proposals/','/client-communication/','/ai-documents/','/sign-agreements/'];
+   for(const path of paths){
+    const response=await page.goto(origin+path);
+    assert.equal(response.status(),200);
+    assert.equal(await page.locator('style[data-public-page-style="client-work-hero"]').count(),1,'One shared hero stylesheet for '+path);
+    const hero=page.locator('.proposal-page-hero');
+    const gaps=await hero.evaluate(section=>{
+     const title=section.querySelector('h1'),lead=section.querySelector('h1+p'),actions=section.querySelector('.proposal-page-actions');
+     const note=section.querySelector('small');
+     return {top:parseFloat(getComputedStyle(section).paddingTop),lead:lead.getBoundingClientRect().top-title.getBoundingClientRect().bottom,actions:actions.getBoundingClientRect().top-lead.getBoundingClientRect().bottom,buttons:parseFloat(getComputedStyle(actions).columnGap),note:note?note.getBoundingClientRect().top-actions.getBoundingClientRect().bottom:20};
+    });
+    assert.ok(gaps.top>=34&&gaps.lead>=12&&gaps.actions>=20&&gaps.buttons>=16&&gaps.note>=14,path+' has distinct heading, lead, action and note spacing: '+JSON.stringify(gaps));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path+' fits '+width+' px');
+    const cards=page.locator('.proposal-page-cards');
+    const spacing=await cards.evaluateAll(sections=>sections.map(section=>{
+     const articles=[...section.querySelectorAll('article')];
+     return {gap:parseFloat(getComputedStyle(section).gap),separators:articles.every(article=>parseFloat(getComputedStyle(article).borderTopWidth)>0)};
+    }));
+    for(const group of spacing)assert.ok(group.gap>=20&&group.separators,path+' keeps the workflow sections visually separate.');
+    if(path.includes('client-management')){
+     const art=page.locator('[data-af-scene="client-management"] [data-af-charge]');
+     await verifyFilaments(art);
+     assert.equal(await art.locator('.af-glass-frame').evaluate(frame=>getComputedStyle(frame).transform),'none');
+     await page.getByRole('link',{name:'Try a client example'}).click();
+     await page.waitForURL('**/#client-workflow');
+     assert.equal(await page.locator('#client-workflow [data-client-work-root]').count(),1);
+     const timeOrigin=await page.evaluate(()=>performance.timeOrigin);
+     const packets=[];
+     const guide=page.locator('.site-footer a[href="/guide/"]');
+     const packet=/\/learn\/footer-navigation-[a-f0-9]+\/guide\.json$/;
+     page.on('request',request=>{if(packet.test(request.url()))packets.push(request.url());});
+     const preparation=page.waitForResponse(response=>packet.test(response.url())&&response.ok());
+     await guide.scrollIntoViewIfNeeded();
+     await (await preparation).finished();
+     await page.waitForFunction(()=>Boolean(document.getElementById('receiz-navigation')));
+     const navigation=await guide.evaluate(link=>{
+      link.click();
+      return {path:location.pathname,heading:document.querySelector('main h1')?.textContent};
+     });
+     assert.equal(navigation.path,'/guide/','The prepared footer tap changes route synchronously.');
+     assert.ok(navigation.heading,'The exact destination heading is visible on tap.');
+     assert.equal(await page.evaluate(()=>performance.timeOrigin),timeOrigin,'A footer link keeps the current browser document.');
+     assert.ok(await page.locator('main h1').isVisible());
+     assert.equal(packets.length,1,'Footer navigation prepares each immutable payload once.');
+     await page.goBack();
+     await page.waitForURL('**/business/client-management/#client-workflow');
+     assert.equal(await page.evaluate(()=>performance.timeOrigin),timeOrigin);
+    }
+   }
+   results.push({gate:'shared-client-work-and-pillar-spacing',width,colorScheme,pages:paths.length});
   }finally{await context.close();}
  }
  for(const colorScheme of ['dark','light']){
@@ -272,7 +349,7 @@ try{
     if(width===390){
      await page.emulateMedia({reducedMotion:'no-preference'});
      const button=sculpture.getByRole('button');
-     await button.scrollIntoViewIfNeeded();
+     await verifyFilaments(button);
      await button.press('Enter');
      await page.waitForFunction(()=>document.querySelector('[data-af-scene="twin-brain"] .af-spark').getAnimations().some(animation=>animation.playState==='running'));
      assert.equal(await button.evaluate(node=>getComputedStyle(node).touchAction),'manipulation');

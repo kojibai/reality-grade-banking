@@ -6,9 +6,6 @@ html:has([data-agentic-surface]) {
   --af-copy: var(--af-theme-copy, #4f6380);
   --af-edge: var(--af-theme-edge, #cbd7e9);
   --af-accent: var(--af-theme-accent, #244cdb);
-  --af-artwork: var(--af-theme-artwork, url('/learn/agentic-finance-light.webp'));
-  --af-light: var(--af-theme-light, inline);
-  --af-dark: var(--af-theme-dark, none);
   --af-spark: var(--af-theme-spark, #244cff);
   --af-entry: var(--af-theme-entry, #14283f);
   --paper: var(--af-surface);
@@ -22,15 +19,13 @@ html:has([data-agentic-surface]) {
   html:not([data-bank-appearance]):has([data-agentic-surface]) {
     --af-theme-surface: #081527; --af-theme-panel: #102039; --af-theme-text: #eef4ff;
     --af-theme-copy: #b1c2dc; --af-theme-edge: #344c6a; --af-theme-accent: #aabaff;
-    --af-theme-artwork: url('/learn/agentic-finance-dark.webp'); --af-theme-light: none;
-    --af-theme-dark: inline; --af-theme-spark: #a4beff; --af-theme-scheme: dark; --af-theme-entry: #1e2d41;
+    --af-theme-spark: #a4beff; --af-theme-scheme: dark; --af-theme-entry: #1e2d41;
   }
 }
 html[data-bank-appearance="dark"]:has([data-agentic-surface]) {
   --af-theme-surface: #081527; --af-theme-panel: #102039; --af-theme-text: #eef4ff;
   --af-theme-copy: #b1c2dc; --af-theme-edge: #344c6a; --af-theme-accent: #aabaff;
-  --af-theme-artwork: url('/learn/agentic-finance-dark.webp'); --af-theme-light: none;
-  --af-theme-dark: inline; --af-theme-spark: #a4beff; --af-theme-scheme: dark; --af-theme-entry: #1e2d41;
+  --af-theme-spark: #a4beff; --af-theme-scheme: dark; --af-theme-entry: #1e2d41;
 }
 
 .agentic-finance, .outcome-page[data-outcome-page="agent"] { --coop-ink: var(--af-text); --coop-muted: var(--af-copy); --coop-blue: var(--af-accent); background: var(--af-surface); color: var(--af-text); }

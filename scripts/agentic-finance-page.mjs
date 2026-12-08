@@ -15,11 +15,8 @@ const flowIcons = [
   icon('M8 8h8m-8 4h8m-8 4h4M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-3.5-2.5L12 21l-3.5-2.5L5 21Z'),
 ];
 
-export function agenticArtwork(scene = 'finance') {
-  const crystal = scene === 'agent'
-    ? '<img class="af-crystal-image" src="/learn/agent-crystal.webp" width="1200" height="800" alt="" decoding="async">'
-    : '';
-  return `<figure class="af-art motion-region" data-af-scene="${scene}"><button class="af-glass" type="button" data-af-charge aria-label="Pulse the glass sculpture"><span class="af-glass-frame">${crystal}${chargedArtworkFeedback(scene)}</span></button></figure>`;
+export function agenticArtwork(){
+  return `<figure class="af-art motion-region" data-af-scene="agent"><button class="af-glass" type="button" data-af-charge aria-label="Pulse the glass sculpture"><span class="af-glass-frame"><img class="af-crystal-image" src="/learn/agent-crystal.webp" width="1200" height="800" alt="" decoding="async">${chargedArtworkFeedback('agent')}</span></button></figure>`;
 }
 
 function paymentFlow() {
@@ -69,13 +66,17 @@ function financeConversation() {
 
 export function agenticFinanceContent(learnHeader) {
   return `${learnHeader()}<main id="main" class="agentic-finance cooperative-suite" data-agentic-surface data-public-script="agentic-finance"><article>
-  <section class="learn-shell af-hero"><div class="af-hero-copy"><h1>${agenticFinancePage.headline[0]}<br><span>${agenticFinancePage.headline[1]}</span></h1><p>${agenticFinancePage.intro}</p><div class="af-actions"><a class="learn-button button-cobalt" href="#demo">Try a money task ${arrow}</a><a class="text-action" href="#payment-flow">See how it works ${down}</a><a class="text-action" href="#live-twin" data-intelligence-twin>Meet your Twin ${arrow}</a></div></div><div class="af-hero-media">${agenticArtwork()}</div></section>
+  <section class="learn-shell af-hero"><div class="af-hero-copy"><h1>${agenticFinancePage.headline[0]}<br><span>${agenticFinancePage.headline[1]}</span></h1><p>${agenticFinancePage.intro}</p><div class="af-actions"><a class="learn-button button-cobalt" href="#demo">Try a money task ${arrow}</a><a class="text-action" href="#payment-flow">See how it works ${down}</a><a class="text-action" href="#live-twin" data-intelligence-twin>Meet your Twin ${arrow}</a></div></div><div class="af-hero-media">${intelligenceArtwork({
+    scene:'finance-brain',
+    src:'/learn/twin-intelligence/finance-brain.webp',
+    alt:'A surge flows out of a crystal brain into a proof tile engraved with the Bankeiz temple.',
+  },true)}</div></section>
   ${paymentFlow()}
   <section class="learn-shell af-section af-demo" id="demo">${dailyMoneyWalkthrough({id:'agentic-finance-demo',title:'Try a money decision.'})}</section>
   <section class="af-live" id="live-twin"><div class="learn-shell af-section"><div class="ti-illustrated"><div><h2>Bring your own scenario.</h2><p class="af-lead">Ask the live AI to work out what’s outstanding, walk through a supplier payment, or see if a purchase fits after upcoming bills.</p></div>${intelligenceArtwork({
     scene:'finance-showcase',
     src:'/learn/twin-intelligence/finance-feature.webp',
-    alt:'Blue currents orbit a faceted crystal with the Bankeiz temple engraved in its center.',
+    alt:'Separate records send light into a sapphire crystal brain to inform a money decision.',
   })}</div>${financeConversation()}<a class="text-action af-account-link" href="/#account/messages/twin">Try it with your own account ${arrow}</a></div></section>
   <section class="learn-shell af-section af-question-section" id="questions"><h2>Agentic finance, explained.</h2><div>${agenticFinanceQuestions.map(([question, answer]) => `<details><summary>${question}</summary><p>${answer}</p></details>`).join('')}</div></section>
   <section class="learn-shell af-section af-related"><div><h2>Pick up where you left off.</h2><p>Keep client conversations, agreements, and payments together so you can get on with the work.</p><a class="learn-button button-cobalt" href="/agent/">Explore the agent ${arrow}</a></div><nav aria-label="Related guides"><a href="/learn/payments/">How payments work ${arrow}</a><a href="/learn/receipts/">Read a payment receipt ${arrow}</a><a href="/ledger/">Explore the public Ledger ${arrow}</a></nav></section>

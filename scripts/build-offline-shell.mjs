@@ -121,8 +121,9 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     if (path === '/vote/' && pages[path]) continue;
     const canonicalPath=canonicalPublicPath(path),cooperative=canonicalPath===bankingPage.path||canonicalPath==='/agent/'||[...portabilityPages,...economyPages,...cooperativePages,...togetherPages,...twinSalesPages].some(page=>page.path===canonicalPath);
     if(canonicalPath===agenticFinancePage.path||canonicalPath==='/agent/') {
-      for(const asset of ['agentic-finance.js','charged-artwork.js','agentic-finance-light.webp','agentic-finance-dark.webp','cooperatives.js','cooperative-twin.js','product-walkthrough.js'])urls.add('/learn/'+asset);
+      for(const asset of ['agentic-finance.js','charged-artwork.js','cooperatives.js','cooperative-twin.js','product-walkthrough.js'])urls.add('/learn/'+asset);
     }
+    if(canonicalPath===agenticFinancePage.path)urls.add('/learn/twin-intelligence/finance-brain-600.webp');
     const relationshipGuide=[...proposalPages,...agreementPages,...clientWorkProductPages].some(page=>page.path===canonicalPath);
     if(relationshipGuide){urls.add('/learn/cooperatives.js');urls.add('/learn/cooperative-twin.js');}
     if(relationshipGuide&&canonicalPath!=='/sign-agreements/'){urls.add('/learn/product-walkthrough.js');urls.add('/learn/proposal-example.pdf');}
@@ -147,6 +148,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     if(canonicalPath===matterPage.path){urls.add('/learn/matter.js');urls.add('/learn/product-walkthrough.js');}
     const intelligenceGuide=intelligenceGuides.find(page=>page.path===canonicalPath);
     if(intelligenceGuide)urls.add(intelligenceGuide.artwork.replace('.webp','-600.webp'));
+    if(canonicalPath==='/business/client-management/')urls.add('/learn/twin-intelligence/client-management-600.webp');
     if(canonicalPath==='/your-twin/')urls.add('/learn/twin-intelligence/twin-brain-600.webp');
     const knownGuide=!!intelligenceGuide||[agenticFinancePage.path,governanceGuide.path,'/invitation/','/registry/','/build/','/accept/','/pay/',bookingGuidePage.path,emailGuidePage.path,matterPage.path].includes(canonicalPath)||canonicalPath===momentsPage.path||canonicalPath===meetingPage.path||standardPages.some(page=>page.path===canonicalPath)||outcomePages.some(page=>page.path===canonicalPath)||['/merchant/','/protect/','/vaults/','/id/','/guide/'].includes(canonicalPath)||cooperative||path==='/business/'||canonicalPath===directoryPage.path||businessFitPages.some(page=>page.path===path)||path==='/learn/guides/'||learningPages.some(page=>learningPath(page)===path),category=assetCategories.some(item=>item.path===path);
     if(canonicalPath===directoryPage.path)urls.add('/learn/business-fit.js');
@@ -164,7 +166,8 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
   for (const path of ['/index.html', ...Object.keys(navigation.pages)]) {
     if (path === androidDownloadPath) continue;
     const html = await readFile(resolve(root, path.slice(1) + (path.endsWith('/') ? 'index.html' : '')), 'utf8');
-    if(html.includes('data-public-imagery='))urls.add('/learn/charged-artwork.js');
+    if(html.includes('data-af-charge'))urls.add('/learn/charged-artwork.js');
+    if(html.includes('data-footer-navigation'))urls.add('/learn/footer-navigation.js');
     for (const match of html.matchAll(/(?:href|src)="(\/(?:learn\/)[^"<>]+)"/g)) {
       const url = new URL(match[1], 'https://bankeiz.com');
       if (/\.(css|js|webp|png|svg)$/.test(url.pathname)) urls.add(url.pathname + url.search);

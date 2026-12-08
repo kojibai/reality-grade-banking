@@ -16,13 +16,16 @@ function twinActions(){
 
 export function intelligencePillars(currentPath){
   return `<nav class="learn-shell ti-pillars" aria-labelledby="twin-pillars-title">
-    <h2 id="twin-pillars-title">Intelligence that knows you. Understands your relationships. Works toward your goals.</h2>
-    <div class="ti-pillar-list">${pillars.map(pillar=>{
+    <div class="ti-pillar-intro">
+      <h2 id="twin-pillars-title">${currentPath?'Explore Twin intelligence':'Intelligence that knows you.'}</h2>
+      ${currentPath?'':'<p>Understands your relationships. Works toward your goals.</p>'}
+    </div>
+    <ul class="ti-pillar-list" role="list">${pillars.map(pillar=>{
       const content=`<div><strong>${esc(pillar.title)}</strong><span>${esc(pillar.statement)}</span></div>`;
       return pillar.path===currentPath
-        ? `<div class="ti-pillar" aria-current="page">${content}</div>`
-        : `<a class="ti-pillar" href="${pillar.path}">${content}${arrow}</a>`;
-    }).join('')}</div>
+        ? `<li><div class="ti-pillar" aria-current="page">${content}</div></li>`
+        : `<li><a class="ti-pillar" href="${pillar.path}">${content}${arrow}</a></li>`;
+    }).join('')}</ul>
   </nav>`;
 }
 

@@ -17,21 +17,21 @@
   overflow: hidden;
   isolation: isolate;
   border-radius: inherit;
-  background: var(--af-artwork, none) center / cover no-repeat;
   mask-image: radial-gradient(ellipse closest-side at center, #000 69%, #000e 78%, transparent 100%);
 }
 [data-af-scene="agent"] .af-glass-frame { background: none; mask-image: none; }
-.af-crystal-image, .af-energy, .af-spark {
+.af-crystal-image, .af-energy, .af-spark, .af-filaments {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
+.af-filaments { display:block; }
+[data-af-live] .af-energy { visibility:hidden; }
+[data-af-live] .af-energy path[pathLength] { animation-play-state:paused; }
 .af-crystal-image { display: block; object-fit: contain; }
 .af-energy { filter: drop-shadow(0 0 3px var(--af-spark, #3158ef)); }
-.af-light-rays { display: var(--af-light); }
-.af-dark-rays { display: var(--af-dark); }
 .af-energy path[pathLength] {
   stroke: var(--af-current-color, #edf5ff);
   stroke-width: 2.5;

@@ -1,9 +1,152 @@
+// Adapt Kojib's live-glass filaments to the authored channels in each brain.
+function mountGlassFilaments(button, paths, reduced) {
+  const svg = paths[0]?.ownerSVGElement;
+  if (!svg?.classList.contains('af-energy--filaments') || !window.IntersectionObserver || !window.ResizeObserver) return;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  canvas.className = 'af-filaments';
+  canvas.setAttribute('aria-hidden', 'true');
+  svg.after(canvas);
+
+  const traces = paths.map(path => {
+    const length = path.getTotalLength();
+    const segments = Math.max(12, Math.min(70, Math.ceil(length / 5)));
+    return Array.from({ length: segments + 1 }, (_, index) => {
+      const progress = index / segments;
+      const { x, y } = path.getPointAtLength(length * progress);
+      return { x, y, progress };
+    });
+  });
+  const { width: viewWidth, height: viewHeight } = svg.viewBox.baseVal;
+  const controller = new AbortController();
+  const { signal } = controller;
+  let width = 0, height = 0, scale = 1, left = 0, top = 0;
+  let onscreen = false, request = 0, lastFrame = 0, chargedAt = -Infinity;
+
+  function resize() {
+    width = button.clientWidth;
+    height = button.clientHeight;
+    if (!width || !height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    scale = Math.min(width / viewWidth, height / viewHeight);
+    left = (width - viewWidth * scale) / 2;
+    top = (height - viewHeight * scale) / 2;
+  }
+
+  function draw(now) {
+    const time = now / 1000;
+    const charge = Math.max(0, 1 - (now - chargedAt) / 1100);
+    const thickness = Math.min(1.45, Math.max(.7, width / 350));
+    ctx.clearRect(0, 0, width, height);
+
+    for (const [index, points] of traces.entries()) {
+      const speed = time * (.54 + index * .045);
+      const wave = Math.sin(speed * 2 + Math.sin(time * .39 + index));
+      const cycle = speed + wave * .11 + index * .23 + charge * .12;
+      const surge = cycle - Math.floor(cycle);
+      const echo = (surge + .27 + .05 * Math.sin(time + index)) % 1;
+      let previous;
+      for (const point of points) {
+        const phase = point.progress * 16 - time * 5.2 + index;
+        const drift = (.9 + charge * .8) * Math.sin(phase) * Math.sin(point.progress * Math.PI);
+        const x = left + point.x * scale + drift * .65;
+        const y = top + point.y * scale + drift;
+        const first = Math.abs(point.progress - surge);
+        const tail = Math.abs(point.progress - echo) * 1.45;
+        const strength = Math.max(0, 1 - Math.min(first, tail) / (.145 + charge * .065)) ** 2;
+        if (previous && strength > .035) {
+          ctx.beginPath();
+          ctx.moveTo(previous.x, previous.y);
+          ctx.lineTo(x, y);
+          ctx.lineWidth = thickness * (4.2 + charge * 1.2);
+          ctx.strokeStyle = '#226bff';
+          ctx.globalAlpha = strength * .36;
+          ctx.stroke();
+          ctx.lineWidth = thickness * 2.2;
+          ctx.strokeStyle = '#41bcff';
+          ctx.globalAlpha = strength * .44;
+          ctx.stroke();
+          ctx.lineWidth = thickness;
+          ctx.strokeStyle = '#e4f9ff';
+          ctx.globalAlpha = strength * .88;
+          ctx.stroke();
+          if (first < .019 && strength > .55) {
+            const radius = thickness * (4.8 + charge * 3);
+            const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
+            light.addColorStop(0, '#f0fcff');
+            light.addColorStop(.24, '#74dfffad');
+            light.addColorStop(1, '#298bff00');
+            ctx.globalAlpha = strength * .64;
+            ctx.fillStyle = light;
+            ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+          }
+        }
+        previous = { x, y };
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (!button.hasAttribute('data-af-live')) button.setAttribute('data-af-live', '');
+  }
+
+  function stop() {
+    cancelAnimationFrame(request);
+    request = 0;
+    button.removeAttribute('data-af-live');
+    ctx.clearRect(0, 0, width, height);
+  }
+  function available() {
+    return onscreen && button.isConnected && !document.hidden && !reduced.matches;
+  }
+  function frame(now) {
+    request = 0;
+    if (!available()) return stop();
+    if (width && height && now - lastFrame >= 28) {
+      draw(now);
+      lastFrame = now;
+    }
+    request = requestAnimationFrame(frame);
+  }
+  function sync() {
+    if (!available()) return stop();
+    if (!request) request = requestAnimationFrame(frame);
+  }
+
+  const sizing = new ResizeObserver(resize);
+  const visibility = new IntersectionObserver(([entry]) => {
+    onscreen = entry.isIntersecting;
+    sync();
+  }, { threshold: .12 });
+  sizing.observe(button);
+  visibility.observe(button);
+  document.addEventListener('visibilitychange', sync, { signal });
+  reduced.addEventListener('change', sync, { signal });
+  window.addEventListener('receiz-learn:page', () => {
+    if (!button.isConnected) controller.abort();
+  }, { signal });
+  signal.addEventListener('abort', () => {
+    sizing.disconnect();
+    visibility.disconnect();
+    stop();
+    canvas.remove();
+    button.removeAttribute('data-af-ready');
+  }, { once: true });
+
+  return { signal, charge() { chargedAt = performance.now(); sync(); } };
+}
+
 function mountChargedArtwork(button) {
   if (button.hasAttribute('data-af-ready')) return;
   const spark = button.querySelector('.af-spark');
   if (!spark) return;
   const paths = [...button.querySelectorAll('.af-energy path[pathLength]')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const filaments = mountGlassFilaments(button, paths, reduced);
   let feedback = [];
 
   button.addEventListener('click', event => {
@@ -19,7 +162,8 @@ function mountChargedArtwork(button) {
       reduced.matches ? [{opacity:.55},{opacity:.55}] : [{opacity:.86},{opacity:0}],
       {duration:reduced.matches ? 240 : 660, easing:'ease-out'},
     )];
-    if (reduced.matches) return;
+    filaments?.charge();
+    if (reduced.matches || filaments) return;
     for (const [index, path] of paths.entries()) {
       feedback.push(path.animate([
         {strokeDasharray:'16 84',strokeDashoffset:95,opacity:.35},
@@ -27,7 +171,7 @@ function mountChargedArtwork(button) {
         {strokeDasharray:'12 88',strokeDashoffset:-5,opacity:0},
       ], {duration:760, delay:(index%4)*34, easing:'ease-out'}));
     }
-  });
+  }, { signal: filaments?.signal });
   button.dataset.afReady = '';
 }
 

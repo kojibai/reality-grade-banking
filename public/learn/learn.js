@@ -86,11 +86,12 @@
 // All public guides and legal notices are preloaded, public build output. Keep the mounted
 // account DOM and device session when entering/returning from the guides.
 (() => {
-  const element = document.getElementById('receiz-navigation');
-  if (!element?.firstChild) return;
-  const openedNavigation=element.openEnvelope?.()??(typeof __bankNavigationEnvelope!=='undefined'?__bankNavigationEnvelope.decodeNavigationEnvelope(element.textContent):{navigation:JSON.parse(element.textContent),shared:''});
+  const decode = text => typeof __bankNavigationEnvelope!=='undefined'
+    ? __bankNavigationEnvelope.decodeNavigationEnvelope(text)
+    : {navigation:JSON.parse(text),shared:''};
+  const install = (element, openedNavigation) => {
   if(openedNavigation.shared&&!document.querySelector('template[data-shared-example-views]')){const template=document.createElement('template');template.innerHTML=openedNavigation.shared;document.body.append(template.content);}
-  const { pages, bank, aliases={}, styles:sharedStyleBlocks=[], reserved=['api','asset','assets','auth','docs','market','native','offline','source'] } = openedNavigation.navigation;
+  const { pages, bank={styles:[]}, aliases={}, styles:sharedStyleBlocks=[], reserved=['api','asset','assets','auth','docs','market','native','offline','source'] } = openedNavigation.navigation;
   let {learnCss} = openedNavigation.navigation;
   // The parsed catalog is retained below; do not retain a second multi-megabyte
   // serialized copy in the document throughout every public workspace.
@@ -109,6 +110,8 @@
   let publicRoot = document.getElementById('public-learn-root'), bankRoot = document.getElementById('root');
   let bankLoaded = !!bankRoot, bankUrl = '/', bankFocus = null;
   let bankLoading = null;
+  const bankAvailable=()=>bank.entry||bankLoaded;
+  const attached=(selector,property,url)=>document.head.querySelector(selector+'['+property+'='+CSS.escape(url)+']');
   const pathname = path => aliases[path=path.endsWith('/')?path:path+'/']||(path==='/explorer/'?'/explore/':path==='/observatory/'?'/analytics/':path);
   const assetMetadata=new Map(),assetEntries=new Map();
   const profileNames=new Set(reserved);
@@ -223,10 +226,10 @@
     const css = bank.css;
     const critical = document.getElementById('bankeiz-opening-critical'); if (critical) critical.media = on ? 'all' : 'not all';
     for (const url of on&&css?Object.keys(css):bank.styles) {
-      let embedded = [...document.head.querySelectorAll('style[data-bank-stylesheet]')].find(item => item.dataset.bankStylesheet === url);
+      let embedded = attached('style','data-bank-stylesheet',url);
       if (!embedded && on && css?.[url]) { embedded = document.createElement('style'); embedded.dataset.bankStylesheet = url; embedded.textContent = css[url]; document.head.append(embedded); }
       if (embedded) { embedded.media = on ? 'all' : 'not all'; continue; }
-      let link = [...document.head.querySelectorAll('link[rel="stylesheet"]')].find(item => item.getAttribute('href') === url);
+      let link = attached('link[rel=stylesheet]','href',url);
       if (!link && on) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = url; document.head.append(link); }
       if (link) link.disabled = !on;
     }
@@ -241,7 +244,7 @@
   };
   addEventListener('bankeiz:request-bank-runtime', event => {
     const request = event.detail;
-    if (!request || typeof request.resolve !== 'function' || typeof request.reject !== 'function') return;
+    if (!bankAvailable() || !request || typeof request.resolve !== 'function' || typeof request.reject !== 'function') return;
     request.handled = true;
     void ensureBankRuntime().then(request.resolve, request.reject);
   });
@@ -332,7 +335,7 @@
   addEventListener('bankeiz:navigate-bank', event => {
     const request = event.detail;
     if (!request || typeof request.hash !== 'string' || request.hash.length > 2048 || !/^#(?:account|market|assets|ledger)(?:\/[^\s?#]*)?$/.test(request.hash)) return;
-    if (!bankRoot && !pageAt(location.pathname) && location.pathname !== '/') return;
+    if (!bankAvailable() || !bankRoot && !pageAt(location.pathname) && location.pathname !== '/') return;
     request.handled = true;
     navigate('/' + request.hash);
   });
@@ -344,7 +347,7 @@
       event.preventDefault();url.pathname=path;void import('/learn/discover.js').then(module=>module.init(pages,navigate)?.(url)).catch(()=>{});
       return;
     }
-    if(!page&&url.pathname!=='/'||!current&&location.pathname!=='/')return;
+    if(url.pathname==='/'&&!bankAvailable()||!page&&url.pathname!=='/'||!current&&location.pathname!=='/')return;
     if (path === currentPath && page) {
       if (url.hash) {
         // An explicit repeat click must reach the existing destination even when
@@ -373,9 +376,14 @@
     const page = pageAt(url.pathname), entry = page?.entry || (url.pathname === '/' ? bank.entry : null);
     if (url.pathname.replace(/\/$/,'')==='/analytics')return;
     if (!entry || page?.runtime && loaded.has(page.runtime) || url.pathname === '/' && bankLoaded) return;
-    if ([...document.head.querySelectorAll('link[rel="modulepreload"]')].some(node => node.getAttribute('href') === entry)) return;
+    if (attached('link[rel=modulepreload]','href',entry)) return;
     const code = document.createElement('link'); code.rel = 'modulepreload'; code.href = entry; document.head.append(code);
   };
   document.addEventListener('pointerover', preload, { passive: true });
   document.addEventListener('focusin', preload);
+  return { navigate, pages, pathname, aliases, bank, runtimeRoots, bankAvailable };
+  };
+  const initial = document.getElementById('receiz-navigation');
+  const router = initial?.firstChild && install(initial,initial.openEnvelope?.()??decode(initial.textContent));
+  if(document.documentElement.dataset.footerNavigation)void import('/learn/footer-navigation.js').then(module=>module.init(router,install,decode)).catch(()=>{});
 })();

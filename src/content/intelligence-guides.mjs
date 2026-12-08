@@ -17,8 +17,8 @@ export const intelligenceGuides = [
       'Meet your Twin. An intelligent counterpart connected to your identity, your context, and your economic life.',
     ],
     artwork: '/learn/twin-intelligence/personalized.webp',
-    artAlt: 'A cobalt current passes through layered glass engraved with the Bankeiz temple.',
-    featureArt: {scene: 'personalized-showcase', src: '/learn/twin-intelligence/personalized-feature.webp', alt: 'One blue current continues through overlapping glass layers around the engraved Bankeiz temple.'},
+    artAlt: 'Four points of light converge inside a crystal brain engraved with the Bankeiz temple.',
+    featureArt: {scene: 'personalized-showcase', src: '/learn/twin-intelligence/personalized-feature.webp', alt: 'A blue current builds through layers of retained memories and into an engraved crystal brain.'},
     shareLines: ['Intelligence', 'that knows you.'],
     shareCaption: 'Your life. Your context. Your intelligence.',
     example: {
@@ -54,8 +54,8 @@ export const intelligenceGuides = [
       'Why should your intelligence? Meet a Twin that understands the relationship behind the conversation.',
     ],
     artwork: '/learn/twin-intelligence/relationship.webp',
-    artAlt: 'Three glass prisms carry separate currents from a sapphire center engraved with the Bankeiz mark.',
-    featureArt: {scene: 'relationship-showcase', src: '/learn/twin-intelligence/relationship-feature.webp', alt: 'Three separate channels of light meet in one sapphire prism engraved with the Bankeiz temple.'},
+    artAlt: 'Separate currents meet inside the blue and clear hemispheres of an engraved crystal brain.',
+    featureArt: {scene: 'relationship-showcase', src: '/learn/twin-intelligence/relationship-feature.webp', alt: 'Two crystal brains keep their own currents, with one strand of light passing through a shared glass bridge.'},
     shareLines: ['Your Twin.', 'In context.'],
     shareCaption: 'One identity. Many relationships.',
     example: {

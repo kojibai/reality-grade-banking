@@ -245,6 +245,9 @@ for(const page of publicPages){
   if(!attributes.includes('data-business-checkout')&&!/^\s*Get Business\b/.test(label))continue;
   assert.ok(attributes.includes('data-business-checkout')&&attributes.includes(`href="${businessOffer.checkoutHref}"`),`Business checkout on ${page.path}: ${link.slice(0,160)}`);
  }
+ if(/class="learn-shell proposal-page-hero(?: |")/.test(html)){
+  assert.equal((head.match(/data-public-page-style="client-work-hero"/g)??[]).length,1,`Shared hero stylesheet attached to ${page.path}`);
+ }
  assert.equal((head.match(/<title>/g)??[]).length,1,`Single title: ${page.path}`);assert.ok(head.includes(`<title>${escapeMetadata(page.title)}</title>`));
  assert.equal((head.match(/rel="canonical"/g)??[]).length,page.template?0:1);if(!page.template)assert.ok(head.includes(`rel="canonical" href="${url}"`));
  assert.ok(head.includes(`name="description" content="${escapeMetadata(page.description)}"`));

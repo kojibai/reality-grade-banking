@@ -23,10 +23,11 @@ it('gives agentic finance one Learn destination and links it directly with the A
  expect(metadata).toHaveLength(1);
  expect(metadata[0]).toMatchObject({id:'agentic-finance',title:expect.stringMatching(/^Agentic finance/i)});
  const finance=agenticFinanceContent(()=>'');
- expect(destinations(learnHome())).toContain(path);
- const foundation=main(learnHome()).querySelector(`#guides a[href="${path}"]`);
- expect(foundation?.querySelector('.guide-number')?.textContent).toBe('09');
- expect(foundation?.querySelector('h3')?.textContent).toBe('Agentic finance');
+ const home=main(learnHome());
+ const links=home.querySelectorAll(`a[href="${path}"]`);
+ expect(links).toHaveLength(1);
+ expect(links[0].closest('.ti-pillars')).not.toBeNull();
+ expect(links[0].querySelector('strong')?.textContent).toBe('Agentic Finance');
  expect(destinations(learningDirectoryPage()).filter(href=>href===path)).toHaveLength(1);
  expect(destinations(outcomeContent())).toContain(path);
  expect(destinations(finance)).toContain('/agent/');
