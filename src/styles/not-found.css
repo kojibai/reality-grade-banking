@@ -4,17 +4,6 @@
   --muted: var(--bank-text-muted, #50647f);
   --line: var(--bank-line-subtle, #d4dce8);
   --not-found-link: var(--bank-link, #244cdb);
-  --not-found-art: url('/learn/agentic-finance-light.webp');
-}
-
-.not-found-surface[data-bank-appearance="dark"] {
-  --not-found-art: url('/learn/agentic-finance-dark.webp');
-}
-
-@media (prefers-color-scheme: dark) {
-  .not-found-surface:not([data-bank-appearance]) {
-    --not-found-art: url('/learn/agentic-finance-dark.webp');
-  }
 }
 
 .not-found-surface [data-bank-surface="learn"] { background: var(--paper); color: var(--ink); }
@@ -42,13 +31,23 @@ html.not-found-surface .header-enter { background: var(--bank-surface-raised, #1
 .not-found-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin-top: 29px; }
 .not-found-actions .text-action { color: var(--not-found-link); }
 .not-found-glass {
+  position: relative;
   margin-inline: -3%;
   aspect-ratio: 3 / 2;
-  background: var(--not-found-art) center / contain no-repeat;
-  mask-image: radial-gradient(ellipse closest-side at center, #000 69%, #000e 78%, transparent 100%);
+  --af-spark: #426bff;
+  --af-current-color: #d1e7ff;
+  --af-discharge-color: #7ba3ff;
 }
 
 @media (max-width: 800px) {
   .not-found { grid-template-columns: minmax(0, 1fr); padding-block: 50px 25px; }
   .not-found-glass { width: 100%; max-width: 580px; margin-inline: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .not-found-glass .af-energy path[pathLength] {
+    stroke-dasharray: 42 58;
+    animation-duration: 1.8s;
+  }
+  .not-found-glass .af-branches path { animation-duration: 3.3s; }
 }

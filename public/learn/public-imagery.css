@@ -10,7 +10,7 @@
   isolation: isolate;
   overflow: clip;
 }
-.public-imagery .public-imagery-charge { height: 100%; aspect-ratio: auto; touch-action: pan-y; }
+.public-imagery .public-imagery-charge { height: 100%; aspect-ratio: auto; }
 .public-imagery .public-imagery-charge:focus-visible { outline: 2px solid var(--bank-link, #244cdb); outline-offset: -4px; }
 .public-imagery .af-glass-frame {
   background: none;
@@ -19,7 +19,6 @@
   mask-composite: intersect;
 }
 .public-imagery .af-energy { opacity: .52; }
-.public-imagery [data-af-grabbed] .af-energy { opacity: .98; }
 .public-imagery img {
   display: block;
   width: 100%;

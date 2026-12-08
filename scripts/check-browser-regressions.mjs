@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile,rm} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
 import {chromium} from 'playwright';
 import {Resvg} from '@resvg/resvg-js';
 import {togetherPages} from '../src/content/together.mjs';
@@ -57,6 +58,17 @@ try{
    assert.equal(await page.getByRole('heading',{name:'We couldn’t find that page.'}).isVisible(),true);
    assert.equal(await page.getByRole('link',{name:'Back to Bankeiz'}).getAttribute('href'),'/');
    assert.equal(await page.getByRole('link',{name:'Browse guides'}).getAttribute('href'),'/learn/guides/');
+   assert.equal(await page.locator('.not-found-glass img').getAttribute('src'),'/learn/not-found-crystal.webp');
+   const lightning=page.locator('.not-found-glass .af-energy path[pathLength]').first();
+   const readOffset=()=>lightning.evaluate(node=>getComputedStyle(node).strokeDashoffset);
+   const initialOffset=await readOffset();
+   let offset=initialOffset;
+   for(let sample=0;sample<20&&offset===initialOffset;sample++){
+    await delay(25);
+    offset=await readOffset();
+   }
+   assert.notEqual(offset,initialOffset,'Electricity moves even with JavaScript disabled');
+   assert.equal(await page.locator('.not-found-glass').evaluate(node=>getComputedStyle(node).transform),'none');
    await page.screenshot({path:resolve(output,'not-found-dark-mobile.png')});
    results.push({gate:'branded-not-found-without-javascript',status:404});
   }finally{await context.close();}
@@ -80,19 +92,30 @@ try{
    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),colorScheme);
    assert.equal(await page.locator('.learn-header .header-enter').evaluate(node=>getComputedStyle(node).backgroundColor),colorScheme==='dark'?'rgb(30, 45, 65)':'rgb(20, 40, 63)');
    await page.screenshot({path:resolve(output,`agentic-finance-${colorScheme}-${width}.png`)});
-   const art=page.locator('[data-af-charge]');
+   const art=page.locator('[data-af-scene="finance"] [data-af-charge]');
+   const glass=art.locator('.af-glass-frame');
    if(width<600)await art.tap();else await art.click();
-   assert.ok(await art.evaluate(node=>node.querySelector('.af-spark').getAnimations().some(animation=>animation.playState==='running')),'Artwork responds to touch or click');
+   await page.waitForFunction(()=>document.querySelector('.af-art .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
    assert.equal(await page.locator('.af-art figcaption').count(),0);
+   assert.equal(await art.evaluate(node=>getComputedStyle(node).touchAction),'manipulation');
+   assert.match(await glass.evaluate(node=>getComputedStyle(node).backgroundImage),/agentic-finance-(dark|light)\.webp/);
    if(width===1440){
-    const box=await art.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    const box=await glass.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     await page.mouse.move(x,y);
     await page.mouse.down();
     await page.mouse.move(x+52,y-31,{steps:5});
-    assert.ok(await art.evaluate(node=>node.hasAttribute('data-af-grabbed')&&parseFloat(node.style.getPropertyValue('--af-drag-x'))>32),'The glass follows a grab');
-    assert.ok(await art.locator('.af-grab-bolt').getAttribute('d'),'The lightning follows the point of contact');
+    assert.deepEqual(await glass.boundingBox(),box,'The artwork stays in place during pointer movement');
+    assert.equal(await glass.evaluate(node=>getComputedStyle(node).transform),'none');
     await page.mouse.up();
-    assert.equal(await art.evaluate(node=>node.hasAttribute('data-af-grabbed')),false);
+   }else{
+    const touch=await context.newCDPSession(page);
+    const box=await art.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    const before=await page.evaluate(()=>scrollY);
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for(let step=1;step<=6;step++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-step*24}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.waitForFunction(before=>scrollY>before+50,before);
+    await touch.detach();
    }
    await page.locator('label[for="finance-review"]').click();
    assert.equal(await page.locator('#finance-review-detail').isVisible(),true);
@@ -117,6 +140,11 @@ try{
    await page.getByRole('link',{name:'Explore the agent',exact:true}).click();
    await page.waitForURL('**/agent/');
    assert.equal((await page.locator('.learn-brand').textContent()).trim(),'','Agent keeps the shared logo-only header');
+   const agentArt=page.locator('[data-af-scene="agent"] [data-af-charge]');
+   assert.equal(await agentArt.locator('img').getAttribute('src'),'/learn/agent-crystal.webp');
+   if(width<600)await agentArt.tap();else await agentArt.click();
+   await page.waitForFunction(()=>document.querySelector('[data-af-scene="agent"] .af-spark')?.getAnimations().some(animation=>animation.playState==='running'));
+   assert.equal(await agentArt.locator('.af-glass-frame').evaluate(node=>getComputedStyle(node).transform),'none');
    await appearance.waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.bankAppearance),opposite);
    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).colorScheme),opposite);

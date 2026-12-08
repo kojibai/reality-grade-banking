@@ -2,6 +2,7 @@ import { agenticFinancePage, agenticFinanceQuestions, agenticFinanceSteps } from
 import { dailyMoneyWalkthrough } from './product-walkthrough.mjs';
 import { siteFooterHtml } from './site-footer.mjs';
 import { cooperativeConversation } from './twin-conversation.mjs';
+import { chargedArtworkFeedback } from './charged-artwork.mjs';
 
 const icon = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 const arrow = icon('M7 17 17 7M7 7h10v10');
@@ -13,19 +14,11 @@ const flowIcons = [
   icon('M8 8h8m-8 4h8m-8 4h4M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-3.5-2.5L12 21l-3.5-2.5L5 21Z'),
 ];
 
-const lightOrbits = ['M500 0v667','M217 277C240 222 715 205 780 279C825 352 234 361 217 277Z','M205 491C175 392 535 24 753 49C931 68 652 408 401 500C305 543 228 546 205 491Z','M222 119C266 53 642 208 649 315C652 349 468 302 325 228C232 180 201 151 222 119Z'];
-const darkOrbits = ['M503 0v667','M242 172C303 103 723 265 788 335C877 480 419 397 268 275C225 240 215 208 242 172Z','M314 528C225 445 338 197 460 78C567 -16 675 52 660 183C647 292 519 502 407 552C363 570 329 553 314 528Z'];
-const energyPaths = paths => paths.map(path => `<path d="${path}" pathLength="100"/>`).join('');
-
-export function agenticArtwork() {
-  return `<figure class="af-art motion-region"><button class="af-glass" type="button" data-af-charge aria-label="Pulse the glass sculpture"><span class="af-glass-frame"><svg viewBox="0 0 1000 667" fill="none" aria-hidden="true" class="af-energy">
-    <g class="af-light-rays">${energyPaths(lightOrbits)}</g><g class="af-dark-rays">${energyPaths(darkOrbits)}</g>
-    <g class="af-branches">
-      <path d="M501 334l-48-34-16 9-27-27-24 2-18-28-33-7-27-23m129 83-31-4-21 16-42-5-23 14"/>
-      <path d="M504 331l42-26 16 7 45-24 16 8 31-17 26 3 28-16 25 5m-80 8 8-22 38-10 19-26"/>
-      <path d="M504 335l19 34-14 14 29 28-5 18 33 33 6 32m-34-83 33 7 15 23 36 12"/>
-    </g><path class="af-grab-bolt" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg><span class="af-spark"></span></span></button></figure>`;
+export function agenticArtwork(scene = 'finance') {
+  const crystal = scene === 'agent'
+    ? '<img class="af-crystal-image" src="/learn/agent-crystal.webp" width="1200" height="800" alt="" decoding="async">'
+    : '';
+  return `<figure class="af-art motion-region" data-af-scene="${scene}"><button class="af-glass" type="button" data-af-charge aria-label="Pulse the glass sculpture"><span class="af-glass-frame">${crystal}${chargedArtworkFeedback(scene)}</span></button></figure>`;
 }
 
 function paymentFlow() {
