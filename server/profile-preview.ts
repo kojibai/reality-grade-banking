@@ -12,14 +12,13 @@ import {fullReceivingProfileName,fullReceivingProfilePath,readPublicProfileAlias
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 function profilePageTemplate(html:string){
  const template=profileNavigationHtml(html).replace(/<title>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi,'').replace(/<link\b[^>]*(?:rel="canonical"|data-public-reading="(?:html|text)")[^>]*>/gi,'').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'');
- const entry=template.match(/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="(?:\/assets\/explore-[^"]+\.js|\/src\/public-explorer\/main\.tsx)")[^>]*><\/script>/i)?.[0];
+ const entry=template.match(/<script\b(?=[^>]*\btype="module")(?=[^>]*\bsrc="(\/assets\/explore-[\w.-]+\.js|\/src\/public-explorer\/main\.tsx)")[^>]*><\/script>/i);
  if(!entry)return template;
- const asyncEntry=/\basync(?:\s|>)/.test(entry)?entry:entry.replace('type="module"','type="module" async');
- const start=asyncEntry.includes('data-public-runtime-entry=')?asyncEntry:asyncEntry.replace('></script>',' data-public-runtime-entry="explore"></script>');
- // Fetch the browser entry alongside the inline stylesheet and carried HTML.
- // The entry still attaches to the existing rendered profile and exact seed.
+ // Start the same module alongside the carried HTML without making its
+ // dependency graph a prerequisite for the document's load event.
+ const start=`<script type="module" async data-public-runtime-entry="explore">void import(${JSON.stringify(entry[1])});</script>`;
  const style=/<style\b[^>]*\bdata-public-page-style="explore"/i;
- return style.test(template)?template.replace(entry,'').replace(style,match=>start+match):template.replace(entry,start);
+ return style.test(template)?template.replace(entry[0],'').replace(style,match=>start+match):template.replace(entry[0],start);
 }
 export function profilePreviewHtml(html:string,username:string,profile:PublicProfile|null,error?:string,content?:string,carryFamily=false,compiledPublicName?:string,carryProfile=false){
  const publicUsername=publicProfileUsername(username,profile?.receivingUsername??compiledPublicName);
