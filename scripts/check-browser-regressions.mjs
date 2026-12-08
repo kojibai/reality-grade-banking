@@ -250,7 +250,7 @@ try{
   }finally{await context.close();}
  }
  for(const [width,colorScheme] of [[320,'dark'],[440,'dark'],[1280,'light']]){
-  const context=await browser.newContext({viewport:{width,height:895},colorScheme,serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:{width,height:895},colorScheme,hasTouch:width<500,serviceWorkers:'block'});
   const page=await context.newPage();
   try{
    await page.goto(origin+'/learn/');
@@ -306,6 +306,21 @@ try{
      await page.goBack();
      await page.waitForURL('**/business/client-management/#client-workflow');
      assert.equal(await page.evaluate(()=>performance.timeOrigin),timeOrigin);
+     if(width===440){
+      // A slow background request must never hold the original link action.
+      await page.route(packet,()=>{});
+      await page.goto(origin+path);
+      const coldOrigin=await page.evaluate(()=>performance.timeOrigin);
+      const pending=page.waitForRequest(request=>packet.test(request.url()));
+      await guide.scrollIntoViewIfNeeded();
+      await pending;
+      const opening=page.waitForRequest(request=>request.isNavigationRequest()&&request.url()===origin+'/guide/');
+      await guide.tap();
+      await opening;
+      await page.waitForURL('**/guide/');
+      assert.notEqual(await page.evaluate(()=>performance.timeOrigin),coldOrigin,'A cold footer tap starts the original document navigation while preparation is pending.');
+      await page.unroute(packet);
+     }
     }
    }
    results.push({gate:'shared-client-work-and-pillar-spacing',width,colorScheme,pages:paths.length});

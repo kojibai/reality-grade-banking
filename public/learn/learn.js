@@ -89,7 +89,7 @@
   const decode = text => typeof __bankNavigationEnvelope!=='undefined'
     ? __bankNavigationEnvelope.decodeNavigationEnvelope(text)
     : {navigation:JSON.parse(text),shared:''};
-  const install = (element, openedNavigation) => {
+  const installNavigation = (element, openedNavigation) => {
   if(openedNavigation.shared&&!document.querySelector('template[data-shared-example-views]')){const template=document.createElement('template');template.innerHTML=openedNavigation.shared;document.body.append(template.content);}
   const { pages, bank={styles:[]}, aliases={}, styles:sharedStyleBlocks=[], reserved=['api','asset','assets','auth','docs','market','native','offline','source'] } = openedNavigation.navigation;
   let {learnCss} = openedNavigation.navigation;
@@ -111,7 +111,6 @@
   let bankLoaded = !!bankRoot, bankUrl = '/', bankFocus = null;
   let bankLoading = null;
   const bankAvailable=()=>bank.entry||bankLoaded;
-  const attached=(selector,property,url)=>document.head.querySelector(selector+'['+property+'='+CSS.escape(url)+']');
   const pathname = path => aliases[path=path.endsWith('/')?path:path+'/']||(path==='/explorer/'?'/explore/':path==='/observatory/'?'/analytics/':path);
   const assetMetadata=new Map(),assetEntries=new Map();
   const profileNames=new Set(reserved);
@@ -226,10 +225,10 @@
     const css = bank.css;
     const critical = document.getElementById('bankeiz-opening-critical'); if (critical) critical.media = on ? 'all' : 'not all';
     for (const url of on&&css?Object.keys(css):bank.styles) {
-      let embedded = attached('style','data-bank-stylesheet',url);
+      let embedded = [...document.head.querySelectorAll('style[data-bank-stylesheet]')].find(item => item.dataset.bankStylesheet === url);
       if (!embedded && on && css?.[url]) { embedded = document.createElement('style'); embedded.dataset.bankStylesheet = url; embedded.textContent = css[url]; document.head.append(embedded); }
       if (embedded) { embedded.media = on ? 'all' : 'not all'; continue; }
-      let link = attached('link[rel=stylesheet]','href',url);
+      let link = [...document.head.querySelectorAll('link[rel="stylesheet"]')].find(item => item.getAttribute('href') === url);
       if (!link && on) { link = document.createElement('link'); link.rel = 'stylesheet'; link.href = url; document.head.append(link); }
       if (link) link.disabled = !on;
     }
@@ -376,14 +375,14 @@
     const page = pageAt(url.pathname), entry = page?.entry || (url.pathname === '/' ? bank.entry : null);
     if (url.pathname.replace(/\/$/,'')==='/analytics')return;
     if (!entry || page?.runtime && loaded.has(page.runtime) || url.pathname === '/' && bankLoaded) return;
-    if (attached('link[rel=modulepreload]','href',entry)) return;
+    if ([...document.head.querySelectorAll('link[rel="modulepreload"]')].some(node => node.getAttribute('href') === entry)) return;
     const code = document.createElement('link'); code.rel = 'modulepreload'; code.href = entry; document.head.append(code);
   };
   document.addEventListener('pointerover', preload, { passive: true });
   document.addEventListener('focusin', preload);
-  return { navigate, pages, pathname, aliases, bank, runtimeRoots, bankAvailable };
+  return { pages, pathname, aliases, bank, runtimeRoots, bankAvailable };
   };
   const initial = document.getElementById('receiz-navigation');
-  const router = initial?.firstChild && install(initial,initial.openEnvelope?.()??decode(initial.textContent));
-  if(document.documentElement.dataset.footerNavigation)void import('/learn/footer-navigation.js').then(module=>module.init(router,install,decode)).catch(()=>{});
+  const router = initial?.firstChild && installNavigation(initial,initial.openEnvelope?.()??decode(initial.textContent));
+  if(document.documentElement.dataset.footerNavigation)void import('/learn/footer-navigation.js').then(module=>module.init(router,installNavigation,decode)).catch(()=>{});
 })();

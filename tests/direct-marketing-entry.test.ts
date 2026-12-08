@@ -77,7 +77,7 @@ it('shares the Business examples locally and starts interactivity before reading
  expect(Buffer.byteLength(business)).toBeLessThan(Buffer.byteLength(rawPages['/business/'].content)-500_000);
  const runtime=readFileSync('public/learn/learn.js','utf8');
  expect(runtime.indexOf("loadPublic('client-work-demo')")).toBeLessThan(runtime.indexOf("getElementById('receiz-navigation')"));
- expect(runtime).toContain("initial?.firstChild && install(initial");
+ expect(runtime).toContain("initial?.firstChild && installNavigation(initial");
  expect(runtime).not.toContain("if (!element?.textContent) return;");
 });
 

@@ -1,5 +1,5 @@
-// Warm only the selected public footer destination. The existing retained
-// navigator continues to own selection, exact page styles and browser history.
+// Warm nearby footer destinations. The existing router opens held pages,
+// and a cold link keeps its immediate native browser action.
 export function init(router, install, decode) {
   const packetUrl = document.documentElement.dataset.footerNavigation;
   if (!/^\/learn\/footer-navigation-[a-f0-9]{16}\/$/.test(packetUrl??'')) return;
@@ -28,10 +28,9 @@ export function init(router, install, decode) {
     document.body.append(marker);
     router=install(marker,opened);
   }
-  let selection = 0;
   const key = path => path.replace(/^\/|\/$/g,'').replaceAll('/','~')||'bank';
   const prepare = (path,priority='auto') => {
-    if(hasPage(path))return Promise.resolve(router);
+    if(hasPage(path))return Promise.resolve();
     const file=key(path);
     if(!/^[a-z0-9~-]+$/.test(file))return Promise.resolve();
     if(!preparing.has(file)){
@@ -42,7 +41,6 @@ export function init(router, install, decode) {
         const opened=decode(text);
         if(router)accept(opened.navigation);
         else start(opened);
-        return router;
       }).catch(()=>{}).finally(()=>preparing.delete(file));
       preparing.set(file,request);
     }
@@ -95,16 +93,4 @@ export function init(router, install, decode) {
   document.addEventListener('pointerover',prepareFromIntent,{passive:true});
   document.addEventListener('focusin',prepareFromIntent);
   document.addEventListener('touchstart',prepareFromIntent,{passive:true});
-  document.addEventListener('click',event=>{
-    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    const url=footerLink(event);
-    if(!url||hasPage(url.pathname))return;
-    event.preventDefault();
-    const selected=++selection,from=location.href;
-    void prepare(url.pathname).then(active=>{
-      if(selected!==selection||location.href!==from)return;
-      if(active&&hasPage(url.pathname))active.navigate(url.pathname+url.hash);
-      else location.assign(url.href);
-    });
-  },{capture:true});
 }
