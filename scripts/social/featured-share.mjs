@@ -1,24 +1,23 @@
-import sharp from 'sharp';
 import {Resvg} from '@resvg/resvg-js';
 import {readFile} from 'node:fs/promises';
 import {bankMarkPaths} from '../../branding/bank-mark.mjs';
 
 const scene=(topic,lines,caption,image,alt,theme='navy')=>({topic,lines,caption,image,alt,theme});
 export const featuredShareScenes=Object.freeze({
- 'solution-agent':scene('Your agent',['Your agent.','Still with you.'],'Spend less time bringing AI up to speed.','../../public/art/proof-network.webp','Three glass frames stay connected around a cobalt crystal.'),
- learn:scene('The foundations',['Your value.','Connected.'],'Explore how Bankeiz works.','../../public/art/proof-transfer.webp','An electric blue connection joins two glass Originals.','paper'),
- business:scene('Bankeiz Business',['Less money admin.','More control.'],'Clients, work, and payments in one place.','./business-glass.webp','Blue current moves through layers of precise optical glass.'),
- vaults:scene('Your Vaults',['Yours to hold.','Yours to unlock.'],'Keep your money, assets, and their proof.','../../public/art/proof-vault.webp','A glass vault shelters its Original, with a key outside.'),
- 'solution-proof':scene('Proof objects',['Open the proof.','See the source.'],'Evidence you can carry and inspect.','../../public/art/proof-record.webp','A glass record and a clear inspection lens.','paper'),
- payments:scene('Payments',['Make the payment.','Keep the receipt.'],'See who was paid, how much, and when.','../../public/art/proof-money.webp','A cobalt bank mark and connected financial records.','paper'),
- guides:scene('Bankeiz guides',['The complete','picture.'],'Banking, assets, markets, history, and standards.','../../public/art/proof-assets.webp','A collection of assets connected to a glass Original.','paper'),
+ 'solution-agent':scene('Your agent',['Your agent.','Still with you.'],'Spend less time bringing AI up to speed.','proof-network','Three glass frames stay connected around a cobalt crystal.'),
+ learn:scene('The foundations',['Your value.','Connected.'],'Explore how Bankeiz works.','proof-transfer','An electric blue connection joins two glass Originals.','paper'),
+ business:scene('Bankeiz Business',['Less money admin.','More control.'],'Clients, work, and payments in one place.','business-glass','Blue current moves through layers of precise optical glass.'),
+ vaults:scene('Your Vaults',['Yours to hold.','Yours to unlock.'],'Keep your money, assets, and their proof.','proof-vault','A glass vault shelters its Original, with a key outside.'),
+ 'solution-proof':scene('Proof objects',['Open the proof.','See the source.'],'Evidence you can carry and inspect.','proof-record','A glass record and a clear inspection lens.','paper'),
+ payments:scene('Payments',['Make the payment.','Keep the receipt.'],'See who was paid, how much, and when.','proof-money','A cobalt bank mark and connected financial records.','paper'),
+ guides:scene('Bankeiz guides',['The complete','picture.'],'Banking, assets, markets, history, and standards.','proof-assets','A collection of assets connected to a glass Original.','paper'),
 });
 const escape=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 
 export async function featuredShareCard(scene,font){
  const dark=scene.theme==='navy',ink=dark?'#f1f5ff':'#122641',accent=dark?'#aabaff':'#234dc8',copy=dark?'#b6c8e9':'#425879';
- const asset=await readFile(new URL(scene.image,import.meta.url));
- const image=await sharp(asset).png().toBuffer();
+ // Compose the same prepared PNG layer on every host.
+ const image=await readFile(new URL('./featured/'+scene.image+'.png',import.meta.url));
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1730" height="909" viewBox="0 0 1730 909">
   <defs><radialGradient id="room" cx="76%" cy="48%" r="69%">
     <stop stop-color="${dark?'#17325e':'#e3edff'}"/><stop offset="100%" stop-color="${dark?'#081527':'#f8faff'}"/>
@@ -32,6 +31,5 @@ export async function featuredShareCard(scene,font){
   </g>
   <text x="94" y="666" fill="${copy}" font-family="Inter" font-size="34">${escape(scene.caption)}</text>
  </svg>`;
- const rendered=new Resvg(svg,{font}).render().asPng();
- return sharp(rendered).png({palette:true,colours:256,dither:.42,compressionLevel:9}).toBuffer();
+ return new Resvg(svg,{font}).render().asPng();
 }
