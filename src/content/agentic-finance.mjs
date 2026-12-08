@@ -8,6 +8,11 @@ export const agenticFinancePage = {
   intro: 'Know what you owe, what you’re owed, and what fits your budget. Decide when money moves. Keep a record you can check for yourself.',
 };
 
+export const agenticFinanceEntrances = Object.freeze(['/agent/', agenticFinancePage.path]);
+export const agenticFinanceNavigationPaths = Object.freeze([
+  ...agenticFinanceEntrances, '/learn/', '/standards/', '/learn/guides/', '/learn/payments/', '/learn/receipts/',
+]);
+
 export const agenticFinanceSteps = [
   ['ask', 'Ask', 'Get clear on what needs doing.', 'Find out what is due, whether a payment already arrived, or how a new expense fits alongside upcoming bills. The AI uses the records you have given it permission to see.'],
   ['review', 'Review', 'See the exact action before it happens.', 'Check the resolved recipient, destination, amount and purpose. Compare the proposed payment with the underlying records and resolve any discrepancy before approving.'],

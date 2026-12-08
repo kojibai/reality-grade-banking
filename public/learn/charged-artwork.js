@@ -1,8 +1,15 @@
 const mountedArt = new WeakSet();
+const illustrationEffects = `<svg viewBox="0 0 1000 667" preserveAspectRatio="none" fill="none" aria-hidden="true" class="af-energy">
+ <path pathLength="100" d="M238 408C319 481 675 475 764 361"/><path pathLength="100" d="M275 381C345 256 647 208 735 299"/>
+ <g class="af-branches"><path d="M502 333l45-20 15 7 38-20 14 7 34-15"/><path d="M502 333l-32 22-17-7-30 18-18-3-30 24"/></g>
+ <path class="af-grab-bolt" stroke-linecap="round" stroke-linejoin="round"/>
+</svg><span class="af-spark"></span>`;
 
 export function mountChargedArtwork(button) {
   if (!button || mountedArt.has(button)) return;
   mountedArt.add(button);
+  const frame=button.querySelector('.af-glass-frame');
+  if (!frame.querySelector('.af-spark')) frame.insertAdjacentHTML('beforeend',illustrationEffects);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const spark = button.querySelector('.af-spark');
   const bolt = button.querySelector('.af-grab-bolt');

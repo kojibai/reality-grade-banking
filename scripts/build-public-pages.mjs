@@ -32,7 +32,7 @@ import {institutionScorecardPage,institutionScorecardContent} from './institutio
 import {outcomePages,outcomeContent} from './outcome-page.mjs';
 import {agenticFinanceContent} from './agentic-finance-page.mjs';
 import {renderNotFoundPage} from './not-found-page.mjs';
-import {agenticFinancePage} from '../src/content/agentic-finance.mjs';
+import {agenticFinanceEntrances,agenticFinanceNavigationPaths,agenticFinancePage} from '../src/content/agentic-finance.mjs';
 import {identityContinuityPage,identityContinuityContent} from './identity-continuity-page.mjs';
 import {twinSalesPages,twinPageContent} from './twin-page.mjs';
 import {togetherPages,togetherContent} from './together-page.mjs';
@@ -283,6 +283,9 @@ const bankCss = Object.fromEntries(await Promise.all(bankStyles.map(async url =>
 const bankContent = bankHtml.match(/<div id="root">([\s\S]*?)<\/div><noscript>/)[1];
 const bankHead = bankHtml.match(/<head>([\s\S]+)<\/head>/)[1];
 const directMarketingEntries=captureDirectMarketingEntries(publicPages);
+// These direct public entrance documents use the same retained router and
+// exact public pages. Carry the Learn destinations they open immediately.
+const agents=packExampleBanks(Object.fromEntries(agenticFinanceNavigationPaths.map(path=>[path,publicPages[path]])));
 const exampleBanks=packExampleBanks(publicPages);Object.assign(publicPages,exampleBanks.pages);
 const navigationPages=Object.fromEntries(Object.entries(publicPages).map(([path,page])=>[path,path==='/feed/'?{...page,content:''}:page]));
 const bankRuntime={head:bankHead,entry:bankEntry,styles:privateBankStyles,content:bankContent};
@@ -290,6 +293,7 @@ const navigation={reserved:feedState.profileNames,pages:navigationPages,aliases:
 const installedAppearance=bankAppearanceHead();
 const compactStaticNavigation=input=>compactNavigation(input,{installedAppearance});
 const bundle=navigationScript(compactStaticNavigation({...navigation,bank:{...bankRuntime,css:bankCss}}),exampleBanks.shared);
+const agentBundle=navigationScript(compactStaticNavigation({...navigation,pages:agents.pages,bank:{...bankRuntime,css:bankCss}}),agents.shared);
 // The home document already embeds every exact Bank sheet below. The router
 // toggles those nodes on return; only cold public entrances need carried copies.
 // Learn's scoped styles enter with the held guide, so keep them in the same
@@ -335,8 +339,10 @@ for (const [path, page] of Object.entries(documents)) {
   const discoverBundle=page.runtime==='discover'?navigationScript(compactStaticNavigation({reserved:feedState.profileNames,pages:{...navigationMetadata,'/feed/':publicPages['/feed/'],'/discover/':{...publicPages['/discover/'],content:''},...discoveryWorkspacePages},aliases:{'/explorer/':'/explore/'},bank:{head:bankHead,entry:bankEntry,styles:privateBankStyles,css:bankCss,content:bankContent}})):null;
   const feedHtml=['feed','discover'].includes(page.runtime)?earlyPublicRuntimeDocument(runtimeHtml).replace('</head>',`<script src="${jsUrl}" defer></script></head>`).replace('</body>',()=>`${discoverBundle??feedBundle}</body>`):null;
   const canonicalPath=publicRouteAliases[path]??path;
+  const agentEntrance=agenticFinanceEntrances.includes(canonicalPath);
+  const visiblePage=agentEntrance?agents.pages[canonicalPath]:page;
   const directMarketing=directMarketingEntries.get(canonicalPath);
-  const document=withReadingLink(directMarketing ? withAppAppearance(directMarketing) : feedHtml??(runtimeHtml ? runtimeDocumentHtml(runtimeHtml,page.runtime) : withAppAppearance(`<!doctype html><html lang="en" class="learn-surface"><head>${page.head}</head><body data-bank-surface="learn"><div id="public-learn-root">${page.content}</div>${bundle}</body></html>`)),path);
+  const document=withReadingLink(directMarketing ? withAppAppearance(directMarketing) : feedHtml??(runtimeHtml ? runtimeDocumentHtml(runtimeHtml,page.runtime) : withAppAppearance(`<!doctype html><html lang="en" class="learn-surface"><head>${visiblePage.head}</head><body data-bank-surface="learn"><div id="public-learn-root">${visiblePage.content}</div>${agentEntrance?agentBundle:bundle}</body></html>`)),path);
   if(directMarketing)assertDirectMarketingEntry(canonicalPath,document);
   await writeFile(`dist${path}index.html`,document);
 }

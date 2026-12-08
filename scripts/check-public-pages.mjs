@@ -1,6 +1,7 @@
 import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {withAppAppearance} from './app-appearance.mjs';
 import {publicRouteAliases} from '../src/content/public-routes.mjs';
+import {agenticFinanceEntrances,agenticFinanceNavigationPaths} from '../src/content/agentic-finance.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -179,6 +180,22 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
   const routeHtml=await readFile(`dist${path}index.html`,'utf8');
   const output = await readFile(`dist${path}index.html`, 'utf8');
   if(entry.content.includes('class="site-footer"'))assert.ok(entry.content.includes(expectedFooter(path,entry.head)),`Carried footer differs at ${path}`);
+  if(agenticFinanceEntrances.includes(path)){
+    const retained=expandNavigation(decodeNavigationEnvelope(output.match(navigationPattern)[1]).navigation);
+    assert.deepEqual(new Set(Object.keys(retained.pages)),new Set(agenticFinanceNavigationPaths));
+    assert.deepEqual(retained.bank.css,coldBankCss,'The Agent entrances carry the exact Bank styles.');
+    const first=output.match(/<div id="public-learn-root">([\s\S]*?)<\/div><script id="receiz-navigation"/)?.[1];
+    assert.ok(first,`Direct ${path} carries its actual page before the router.`);
+    assert.equal(first,retained.pages[path].content,`Cold and retained ${path} match.`);
+    for(const target of agenticFinanceNavigationPaths){
+      const local=retained.pages[target],complete=navigation.pages[target];
+      assert.equal(local.head,complete.head,`The retained ${target} head matches the main navigation.`);
+      assert.equal(withoutExampleBanks(local.content),withoutExampleBanks(complete.content));
+      assert.deepEqual(logicalExampleBanks(local.content,output),logicalExampleBanks(complete.content,html));
+    }
+    assert.ok(Buffer.byteLength(output)<2_000_000,`Direct ${path} stays under the public HTML budget.`);
+    continue;
+  }
   if(directMarketingPaths.has(path)){
     directMarketingSizes.push({path,bytes:assertDirectMarketingEntry(path,output)});
     const directHead=output.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<link\b[^>]*\bdata-public-reading="(?:html|text)"[^>]*>/g,'');
