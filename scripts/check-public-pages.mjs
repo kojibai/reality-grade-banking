@@ -147,7 +147,7 @@ assert.ok(navigation.bank.content.includes('class="account-opening-geometry"'),'
 for(const url of navigation.bank.styles)assert.ok(coldBankCss[url],'Every Bank-owned sheet stays available on a cold public return.');
 assert.deepEqual(navigation.aliases,publicRouteAliases,'Retained navigation carries the public document aliases');
 const guideThemeChecks = [
-  [['/nfts/','/crypto/','/your-twin/','/action/','/cooperatives/'], [
+  [['/nfts/','/crypto/','/your-twin/','/action/','/coops/'], [
     ['.coop-twin-suggestions button','--bank-surface-raised'],
     ['.coop-conversation :is(input:not([type=checkbox]),textarea)','--bank-field'],
     ['.coop-twin-slots button','--bank-surface-raised'],
@@ -165,7 +165,8 @@ const guideThemeChecks = [
 ];
 for (const [paths, checks] of guideThemeChecks) {
   for (const path of paths) {
-    const head = navigation.pages[path].head;
+    const document = await readFile('dist' + path + 'index.html', 'utf8');
+    const head = document.split('</head>', 1)[0];
     for (const [selector, token] of checks) {
       const start = head.indexOf(selector + '{');
       assert.ok(start >= 0, path + ' carries the ' + selector + ' style on entry.');
