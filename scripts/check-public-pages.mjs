@@ -146,6 +146,35 @@ assert.ok(navigation.pages['/explore/'].head.includes('.ledger-proof-details')&&
 assert.ok(navigation.bank.content.includes('class="account-opening-geometry"'),'Cold Bank navigation carries its actual opening artwork');
 for(const url of navigation.bank.styles)assert.ok(coldBankCss[url],'Every Bank-owned sheet stays available on a cold public return.');
 assert.deepEqual(navigation.aliases,publicRouteAliases,'Retained navigation carries the public document aliases');
+const guideThemeChecks = [
+  [['/nfts/','/crypto/','/your-twin/','/action/','/cooperatives/'], [
+    ['.coop-twin-suggestions button','--bank-surface-raised'],
+    ['.coop-conversation :is(input:not([type=checkbox]),textarea)','--bank-field'],
+    ['.coop-twin-slots button','--bank-surface-raised'],
+  ]],
+  [['/nfts/','/crypto/'], [['.pt-tint','--bank-surface-subtle']]],
+  [['/meet/'], [
+    ['.meet-continuity','--bank-surface-subtle'],
+    ['.meet-continuity-flow i','--bank-surface-raised'],
+  ]],
+  [['/id/'], [['.id-app','--bank-surface-raised']]],
+  [['/economy/'], [
+    ['.ec-interface-tabs button[aria-selected=true]','--bank-surface-raised'],
+    ['.ec-theme-personal .ec-app-next','--bank-surface-subtle'],
+  ]],
+];
+for (const [paths, checks] of guideThemeChecks) {
+  for (const path of paths) {
+    const head = navigation.pages[path].head;
+    for (const [selector, token] of checks) {
+      const start = head.indexOf(selector + '{');
+      assert.ok(start >= 0, path + ' carries the ' + selector + ' style on entry.');
+      const rule = head.slice(start, head.indexOf('}', start));
+      assert.match(rule, new RegExp('background:[^;}]*var\\(' + token + '[,)]'), path + ' uses the shared appearance for ' + selector + '.');
+    }
+  }
+}
+
 const expectedFooter=(path,head)=>siteFooterHtml(path,{learningControls:head.includes('data-public-page-style="footer-appearance"')});
 for(const [alias,path] of Object.entries(publicRouteAliases)){
  const legacy=await readFile(`dist${alias}index.html`,'utf8'),canonical=await readFile(`dist${path}index.html`,'utf8');
