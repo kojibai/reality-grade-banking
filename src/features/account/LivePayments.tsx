@@ -88,12 +88,6 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   return <div className="receive-options">
     <h1 className="sheet-hero receive-heading">Your value has a home.</h1>
     <p className="body-copy receive-intro">Share a link or show this QR code.</p>
-    <div className="receive-top-actions" role="group" aria-label="Receive tools">
-      <button type="button" className="text-button note-action" onClick={()=>setNoteMode(true)}>Deposit note</button>
-      <button type="button" className="text-button note-action" onClick={()=>setCounterMode(true)}>Counter</button>
-      {identity.merchantCounter&&<button type="button" className="text-button note-action" onClick={()=>setStoreMode(true)}>Store</button>}
-      <button type="button" className="text-button note-action" onClick={()=>setInvoiceMode(true)}>Invoice</button>
-    </div>
     <div className="segmented receive-link-modes" role="group" aria-label="Payment link type"><button type="button" aria-pressed={linkMode==='send'} className={linkMode==='send'?'active':''} onClick={()=>setLinkMode('send')}>Send link</button><button type="button" aria-pressed={linkMode==='checkout'} className={linkMode==='checkout'?'active':''} onClick={()=>setLinkMode('checkout')}>Checkout link</button></div>
     <div className="receiving-card receive-payment-card">{request.path ? <svg viewBox="0 0 61 61" className="payment-qr" role="img" aria-label="Your payment QR"><rect width="61" height="61" fill="#fff" /><path d={request.path} fill="#142d50" /></svg> : <ShieldCheck size={45} />}<span>Your receiving address</span><strong className="receiving-coordinate">{coordinate||(receivingPending?'Preparing Receiz ID…':'Receiz ID unavailable')}</strong></div>
     {request.link&&<div className="receive-payment-link">
@@ -105,6 +99,12 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
       </div>
     </div>}
     {active&&identity.fundedWallet&&<FundedWalletReceive key={'nearby-wallet:'+identity.binding.artifactSha256} identity={identity} offline={offline} onRefresh={onRefresh}/>}
+    <div className="receive-top-actions" role="group" aria-label="Receive tools">
+      <button type="button" className="text-button note-action" onClick={()=>setNoteMode(true)}>Deposit note</button>
+      <button type="button" className="text-button note-action" onClick={()=>setCounterMode(true)}>Counter</button>
+      {identity.merchantCounter&&<button type="button" className="text-button note-action" onClick={()=>setStoreMode(true)}>Store</button>}
+      <button type="button" className="text-button note-action" onClick={()=>setInvoiceMode(true)}>Invoice</button>
+    </div>
     <AmountInput label="Request amount (optional)" value={amount} onChange={setAmount} dollars />
     {!receivingPending && receivingError && <p role="alert" className="error-message">{receivingError}</p>}
     {identity.prepareReceivingUsername&&!receivingPending&&!coordinate&&<button className="secondary-button" onClick={()=>setReceivingAttempt(value=>value+1)}>Try receiving ID again</button>}
