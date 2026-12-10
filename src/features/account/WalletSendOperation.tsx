@@ -1,6 +1,6 @@
 import {InlineOpening} from '../../components/InlineOpening';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {ArrowLeft,ArrowRight,Check,ShieldCheck} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Check} from 'lucide-react';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import type {WalletSend,WalletSendOutcome,WalletSendReview} from '../../receiz/wallet-send';
 import type {FundedWalletReview} from '../../receiz/funded-wallet';
@@ -9,6 +9,7 @@ import {BANK_WALLET_SEND_CONSENT} from '../../receiz/config';
 import {identityRecordCopy} from '../../content/identity-record-copy.mjs';
 import {formatMoney,formatUnits} from '../../core/money';
 import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
+import './wallet-send.css';
 
 export function WalletSendRecovery({identity,onRefresh=()=>{},pendingActions=true}:{identity:OpenIdentity;onRefresh?:()=>void;pendingActions?:boolean}){
  const [outcome,setOutcome]=useState<WalletSendOutcome|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),generation=useRef(0),running=useRef(false);
@@ -90,13 +91,25 @@ export function WalletSendOperation({identity,input,inputKey,onRefresh,children,
  }
  if(outcome)return <WalletPaymentResult outcome={outcome} busy={busy} onCheck={()=>void check()} onCancel={()=>void cancel()} onAgain={()=>{setOutcome(null);setApproved(false);}}>{identity&&<WalletSendRecovery key={outcome.status} identity={identity} onRefresh={onRefresh} pendingActions={false}/>} {diagnostics}</WalletPaymentResult>;
  if(review)return <WalletPaymentReview review={review} approved={approved} busy={busy} onApprove={setApproved} onSend={()=>void send()} onEdit={()=>{api.current?.discard(review);held.current=null;setReview(null);setApproved(false);}}>{diagnostics}</WalletPaymentReview>;
- return <><fieldset className="native-operation-fields" disabled={busy}>{children}</fieldset><div className="note-box"><ShieldCheck size={18}/><p>Review the recipient and amount before approving your payment.</p></div><details className="transaction-proof-details"><summary>Wallet access</summary><p className="small-copy">{identityRecordCopy(BANK_WALLET_SEND_CONSENT)}</p></details>
-  {secondaryAction&&<fieldset className="native-operation-fields" disabled={busy}>{secondaryAction}</fieldset>}<button className="primary-button" disabled={busy||!ready} onClick={()=>void prepare()}>{busy?'Checking payment…':'Review payment'}<ArrowRight size={17}/></button>{diagnostics}</>;
+ return <>
+  <fieldset className="native-operation-fields" disabled={busy}>{children}</fieldset>
+  <button className="primary-button" disabled={busy||!ready} onClick={()=>void prepare()}>{busy?'Checking payment…':'Review payment'}<ArrowRight size={17}/></button>
+  {diagnostics}
+  <details className="transaction-proof-details"><summary>Wallet access</summary><p className="small-copy">{identityRecordCopy(BANK_WALLET_SEND_CONSENT)}</p></details>
+  {secondaryAction&&<fieldset className="native-operation-fields" disabled={busy}>{secondaryAction}</fieldset>}
+ </>;
 }
 
 /** Shared presentation only. Financial authority remains in WalletSendOperation. */
-export function WalletPaymentReview({review,approved,busy,onApprove,onSend,onEdit,children,offline=false,deferred=false,nearby=false}:{review:Pick<WalletSendReview,'recipientLabel'|'amountUsdCents'|'note'>&{connectUsdCents?:string;quote?:Pick<WalletSendReview['quote'],'amountPhiMicro'|'settledUsdCents'|'ecosystemUsdCents'>};offline?:boolean;deferred?:boolean;nearby?:boolean;approved:boolean;busy:boolean;onApprove(value:boolean):void;onSend():void;onEdit():void;children?:ReactNode}){return <section className="native-operation-review"><h1 className="sheet-hero">Review payment.</h1><div className="detail-list">
-  <div><span>Recipient</span><strong>{review.recipientLabel}</strong></div><div><span>You send</span><strong>{formatMoney(review.amountUsdCents)}</strong></div>
+export function WalletPaymentReview({review,approved,busy,onApprove,onSend,onEdit,children,offline=false,deferred=false,nearby=false}:{review:Pick<WalletSendReview,'recipientLabel'|'amountUsdCents'|'note'>&{connectUsdCents?:string;quote?:Pick<WalletSendReview['quote'],'amountPhiMicro'|'settledUsdCents'|'ecosystemUsdCents'>};offline?:boolean;deferred?:boolean;nearby?:boolean;approved:boolean;busy:boolean;onApprove(value:boolean):void;onSend():void;onEdit():void;children?:ReactNode}){
+ const amount=formatMoney(review.amountUsdCents);
+ return <section className="native-operation-review wallet-payment-review">
+  <h1 className="sheet-hero">Review payment.</h1>
+  <dl className="wallet-payment-summary">
+    <div><dt>You send</dt><dd>{amount}</dd></div>
+    <div><dt>Recipient</dt><dd>{review.recipientLabel}</dd></div>
+  </dl>
+  <div className="detail-list wallet-payment-breakdown">
   {review.connectUsdCents&&<>
     <div><span>Available offline</span><strong>{formatMoney(String(BigInt(review.amountUsdCents)-BigInt(review.connectUsdCents)))}</strong></div>
     <div><span>After confirmation</span><strong>{formatMoney(review.connectUsdCents)}</strong></div>
@@ -107,8 +120,8 @@ export function WalletPaymentReview({review,approved,busy,onApprove,onSend,onEdi
   {BigInt(review.quote.settledUsdCents)>0n&&BigInt(review.quote.ecosystemUsdCents)>0n&&<><div><span>Reserve</span><strong>{formatMoney(review.quote.settledUsdCents)}</strong></div><div><span>Settlement</span><strong>{formatMoney(review.quote.ecosystemUsdCents)}</strong></div></>}</>}
   {review.note&&<div><span>Payment memo</span><strong className="send-public-note">{review.note}</strong></div>}
   <div><span>Fee</span><strong>$0.00</strong></div></div>
-  <p className="body-copy small-copy">{review.connectUsdCents?'The recipient gets one payment QR. The regular balance portion is charged after they connect and confirm.':nearby?'The recipient can save the payment now. The Wallet balance is charged when they connect and the payment is confirmed.':deferred?'Wallet will use your balance when you reconnect. The dollar amount stays fixed.':offline?'The signed Wallet Source fixes the payment amount and its funding.':'Reserve is used first; Settlement covers the remainder. The dollar amount is fixed. Wallet computes the Φ amount and funding split from your current account when you send.'}</p>
-  <label className="consent-option"><input type="checkbox" checked={approved} disabled={busy} onChange={event=>onApprove(event.target.checked)}/><span>I approve sending {formatMoney(review.amountUsdCents)} to {review.recipientLabel} using my {review.connectUsdCents?'Offline Cash and Wallet balance':nearby?'Wallet balance':deferred?'balance when I reconnect':offline?'funded Wallet balance':'balance and a card payment for any amount needed'}{review.note?', and publishing the memo shown above':''}.</span></label>
+  <p className="body-copy small-copy">{review.connectUsdCents?'The recipient gets one payment QR. The regular balance portion is charged after they connect and confirm.':nearby?'The recipient can save the payment now. The Wallet balance is charged when they connect and the payment is confirmed.':deferred?'Wallet will use your balance when you reconnect. The dollar amount stays fixed.':offline?'The signed Wallet Source fixes the payment amount and its funding.':'Your dollar amount is fixed. When you send, Wallet calculates the Φ amount and uses Reserve first, then Settlement for the remainder.'}</p>
+  <label className="consent-option"><input type="checkbox" checked={approved} disabled={busy} onChange={event=>onApprove(event.target.checked)}/><span>I approve sending {amount} to {review.recipientLabel} using my {review.connectUsdCents?'Offline Cash and Wallet balance':nearby?'Wallet balance':deferred?'balance when I reconnect':offline?'funded Wallet balance':'balance and a card payment for any amount needed'}{review.note?', and publishing the memo shown above':''}.</span></label>
   <button className="primary-button" disabled={busy||!approved} onClick={onSend}>{busy?'Sending payment…':'Send payment'}<ArrowRight size={17}/></button>
   <button className="secondary-button" disabled={busy} onClick={onEdit}>Edit details</button>{children}</section>;
 }

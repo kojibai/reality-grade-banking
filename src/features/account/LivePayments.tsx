@@ -170,7 +170,6 @@ export function LiveSend({ identity, active = true, onRefresh = () => {}, initia
   }
   if (noteMode && identity) return <OfflineNotes identity={identity} mode={noteMode} onBack={() => setNoteMode(null)} backLabel="Back to payment" onRefresh={onRefresh} onUseSendNearby={identity.nearbyWalletReceive?useSendNearby:undefined} />;
   const choices = <>
-    {identity && mode === 'value' && <button type="button" className="text-button note-action" onClick={() => setNoteMode('create')}>Create note</button>}
     <div className={`segmented${mode === 'value' ? '' : ' send-ownership-mode'}`} role="group" aria-label="Send type">
       <button type="button" className={mode === 'value' ? 'active' : ''} aria-pressed={mode === 'value'} onClick={() => setMode('value')}>Send money</button>
       <button type="button" className={mode === 'asset' ? 'active' : ''} aria-pressed={mode === 'asset'} onClick={() => setMode('asset')}>Send ownership</button>
@@ -196,10 +195,14 @@ export function LiveSend({ identity, active = true, onRefresh = () => {}, initia
     show(review:FundedWalletReview){setFundedReview({identity,review});},
   }:undefined;
   const fields=<>
-    {nearbyGuide?<><h1 className="sheet-hero">Send nearby.</h1><p className="body-copy small-copy" role="status">Scan the recipient’s QR from their Receive screen. Then show them your payment QR. They can save the payment offline and spend the regular-balance portion after they connect to confirm.</p></>:<h1 className="sheet-hero">Move money.<br />Send it anywhere.</h1>}
+    <div className="send-form-heading">
+      <h1 className="sheet-hero">{nearbyGuide?'Send nearby.':'Move money. Send it anywhere.'}</h1>
+      {identity&&<button type="button" className="text-button send-create-note" onClick={()=>setNoteMode('create')}>Create note</button>}
+    </div>
+    {nearbyGuide&&<p className="body-copy small-copy" role="status">Scan the recipient’s QR from their Receive screen. Then show them your payment QR. They can save the payment offline and spend the regular-balance portion after they connect to confirm.</p>}
     <AmountInput label="Amount to send" value={amount} onChange={setAmount} dollars />
     <div className="send-recipient"><RecipientInput allowEmail identity={identity} value={recipient} onChange={value=>{if(nearbyGuide)setKeepOffline(false);setNearby(false);setScannedAccount(undefined);setSelectedRecipient(undefined);setRecipient(value);}} onSelect={person=>{if(nearbyGuide)setKeepOffline(false);setNearby(false);setScannedAccount(undefined);setSelectedRecipient(person);setRecipient(person.username);}}/><PaymentScanner compact onRequest={request=>applyPaymentRequest(request,false)} onCameraRequest={request=>applyPaymentRequest(request,true)}/></div>
-    <details className="send-note-field"><summary>Add a memo <span>Optional</span></summary><label className="form-field"><span>Payment memo</span><textarea aria-label="Payment memo" aria-describedby={noteHint} value={sendNote} onChange={event=>setSendNote(event.target.value)} maxLength={280} rows={2} placeholder="What is this payment for?"/><small id={noteHint}>This memo is included with your payment in the public Ledger.</small></label></details>
+    <details className="send-note-field"><summary>Add a memo <span>Optional</span></summary><label className="form-field"><span>Payment memo</span><small id={noteHint}>This memo is included with your payment in the public Ledger.</small><textarea aria-label="Payment memo" aria-describedby={noteHint} value={sendNote} onChange={event=>setSendNote(event.target.value)} maxLength={280} rows={2} placeholder="What is this payment for?"/></label></details>
   </>;
   return <>{choices}{useFunded?<FundedWalletSend key={identity!.binding.artifactSha256} identity={identity!} request={()=>{setKeepOffline(true);return {...request(),nearby};}} recipientLabel={selectedRecipient?.displayName??recipient} preferNearby={offline&&!!identity!.deferredWalletSend} onRefresh={onRefresh} initialReview={initialReview} onEdit={returnToSend} onNext={returnToSend}>{fields}</FundedWalletSend>:
   <WalletSendOperation identity={identity} inputKey={JSON.stringify([recipientCoordinate,amount,sendNote])} input={request} fundedReview={checkFunded} onRefresh={onRefresh} secondaryAction={identity&&<>{nearbyAccount&&identity.deferredWalletSend&&<button type="button" className="text-button" onClick={()=>{setNearby(true);setKeepOffline(true);}}>Recipient offline? Create a payment QR</button>}
