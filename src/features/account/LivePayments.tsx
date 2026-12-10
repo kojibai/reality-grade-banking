@@ -51,7 +51,7 @@ const Counter=lazy(()=>import('./MerchantCounter').then(module=>({default:module
 
 export function LiveReceive({ identity, onRefresh = () => {}, active = true, initialLinkMode='send', initialToolsMode='button', linkedPayment, onLinkedPaymentSaved }: { identity: OpenIdentity; onRefresh?: () => void; active?: boolean; initialLinkMode?:'send'|'checkout';initialToolsMode?:'button'|'checkout';linkedPayment?:string;onLinkedPaymentSaved?:()=>void }) {
   const offline=useSyncExternalStore(subscribeConnection,deviceOffline,()=>false);
-  const receiveOptionsHeading=useId(),receiveBusinessHeading=useId();
+  const receiveOptionsHeading=useId();
   const [noteMode, setNoteMode] = useState(false),[counterMode,setCounterMode]=useState(false),[invoiceMode,setInvoiceMode]=useState(false),[storeMode,setStoreMode]=useState(false);
   const [linkMode,setLinkMode]=useState<'send'|'checkout'>(initialLinkMode);
   const heldName=useSyncExternalStore(subscribeReceivingName,()=>publicAccountUsername(identity.knownReceivingUsername?.()),()=>null);
@@ -88,6 +88,11 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   return <div className="receive-options">
     <h1 className="sheet-hero receive-heading">Receive money</h1>
     <p className="body-copy receive-intro">Share a link or show this QR code.</p>
+    <section className="receive-business-actions" aria-label="For your business">
+      <button type="button" className="text-button" onClick={()=>setInvoiceMode(true)}>Invoice</button>
+      <button type="button" className="text-button" onClick={()=>setCounterMode(true)}>Counter</button>
+      {identity.merchantCounter&&<button type="button" className="text-button" onClick={()=>setStoreMode(true)}>Store</button>}
+    </section>
     <div className="segmented receive-link-modes" role="group" aria-label="Payment link type"><button type="button" aria-pressed={linkMode==='send'} className={linkMode==='send'?'active':''} onClick={()=>setLinkMode('send')}>Send link</button><button type="button" aria-pressed={linkMode==='checkout'} className={linkMode==='checkout'?'active':''} onClick={()=>setLinkMode('checkout')}>Checkout link</button></div>
     <div className="receiving-card receive-payment-card">{request.path ? <svg viewBox="0 0 61 61" className="payment-qr" role="img" aria-label="Your payment QR"><rect width="61" height="61" fill="#fff" /><path d={request.path} fill="#142d50" /></svg> : <ShieldCheck size={45} />}<span>Your receiving address</span><strong className="receiving-coordinate">{coordinate||(receivingPending?'Preparing Receiz ID…':'Receiz ID unavailable')}</strong></div>
     {request.link&&<div className="receive-payment-link">
@@ -116,15 +121,7 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
       {active&&identity.witnessedWallet&&<WitnessedWalletEntrance key={'witnessed-wallet:'+identity.binding.artifactSha256} identity={identity} onRefresh={onRefresh}/>}
     </section>
 
-    <section className="receive-section" aria-labelledby={receiveBusinessHeading}>
-      <h2 id={receiveBusinessHeading}>For your business</h2>
-      <div className="receive-business-actions">
-        <button type="button" className="secondary-button" onClick={()=>setInvoiceMode(true)}>Invoice</button>
-        <button type="button" className="secondary-button" onClick={()=>setCounterMode(true)}>Counter</button>
-        {identity.merchantCounter&&<button type="button" className="secondary-button" onClick={()=>setStoreMode(true)}>Store</button>}
-      </div>
-      <PaymentTools username={canonical} amount={amount} initialMode={initialToolsMode}/>
-    </section>
+    <PaymentTools username={canonical} amount={amount} initialMode={initialToolsMode}/>
   </div>;
 }
 
