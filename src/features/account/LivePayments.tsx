@@ -86,7 +86,7 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   if(counterMode)return <Suspense fallback={<p className="body-copy"><InlineOpening label="Preparing Counter"/></p>}><Counter identity={identity} visible={active} onBack={()=>setCounterMode(false)}/></Suspense>;
   if (noteMode) return <OfflineNotes identity={identity} mode="deposit" allowCurrencyNotes onBack={() => setNoteMode(false)} onRefresh={onRefresh} />;
   return <div className="receive-options">
-    <h1 className="sheet-hero receive-heading">Receive money</h1>
+    <h1 className="sheet-hero receive-heading">Your value has a home.</h1>
     <p className="body-copy receive-intro">Share a link or show this QR code.</p>
     <div className="receive-top-actions" role="group" aria-label="Receive tools">
       <button type="button" className="text-button note-action" onClick={()=>setNoteMode(true)}>Deposit note</button>

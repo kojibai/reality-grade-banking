@@ -145,7 +145,7 @@
 .receiving-card .receiving-coordinate { font-size: 12px; max-width: 100%; overflow-wrap: anywhere; letter-spacing: 0; text-align: center; }
 .payment-link { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; user-select: all; margin: 18px 0; }
 .receive-top-actions{gap:8px;margin:0 0 2px}.receive-top-actions .note-action{min-height:28px;margin:0;padding:4px 6px;font-size:11px}
-.receive-heading{font-size:clamp(25px,6vw,32px);line-height:1.15;letter-spacing:-.8px;margin:2px 0 6px}
+.receive-heading{font-size:clamp(19px,5.6vw,24px);line-height:1.15;letter-spacing:-.6px;margin:3px 0 6px}
 .receive-intro{font-size:13px;line-height:1.45;margin:0 0 10px}
 .receive-link-modes{padding:3px;margin:0}.receive-link-modes button{min-height:40px;padding:6px;font-size:12px}
 .receive-payment-card{padding:12px;gap:6px;margin-top:10px}.receive-payment-card .payment-qr{width:min(100%,164px)}
