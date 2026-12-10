@@ -1,17 +1,18 @@
-import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {priceText} from '../receiz/counter/domain';
 import {
  CounterProductError,readCounterProduct,retainCounterProductOrder,
  retainedCounterProductOrder,startCounterProductOrder,type CounterProductOrder,type CounterProductPreview,
 } from '../receiz/counter/product-checkout';
 import type {CheckoutIdentitySession} from './checkout-identity';
-import {HostedCheckout} from './HostedCheckout';
 import {ProductLanding} from './ProductLanding';
 import {refreshHeldShopFrame} from './shop-first-frame';
 
-type ProductCheckoutProps={linkId:string;initial?:CounterProductPreview}&({embedded:true;identitySession?:never;attemptId?:never}|
- {embedded?:false;identitySession:CheckoutIdentitySession;attemptId?:string});
-export function ProductCheckout({linkId,attemptId,identitySession,embedded=false,initial}:ProductCheckoutProps){
+const HostedCheckout=lazy(()=>import('./HostedCheckout').then(module=>({default:module.HostedCheckout})));
+
+type ProductCheckoutProps={linkId:string;initial?:CounterProductPreview}&({embedded:true;identitySession?:never;attemptId?:never;profileFrame?:never}|
+ {embedded?:false;identitySession:CheckoutIdentitySession;attemptId?:string;profileFrame?:boolean});
+export function ProductCheckout({linkId,attemptId,identitySession,embedded=false,initial,profileFrame=false}:ProductCheckoutProps){
  const attempt=useRef(attemptId),starting=useRef(false);
  const [product,setProduct]=useState<CounterProductPreview|null>(initial??null);
  const [order,setOrder]=useState<{value:CounterProductOrder;held:boolean}|null>(null);
@@ -65,6 +66,7 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
     url.searchParams.set('order',id);
     history.replaceState(history.state,'',url);
     attempt.current=id;
+    if(profileFrame)parent.postMessage({type:'bankeiz:profile-shop-attempt',path:url.pathname+url.search},location.origin);
    }
    const selection={linkId,attemptId:attempt.current};
    try{
@@ -85,9 +87,11 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
  if(order&&identitySession){
   const {request,terms,status}=order.value;
   const {digest:_,...fixedSale}=request;
-  return <HostedCheckout identitySession={identitySession}
-   request={{username:fixedSale.username,amount:priceText(fixedSale.amountUsdCents),fixedSale,counter:true}}
-   product={terms} initialCounterStatus={order.held?undefined:status}/>;
+  return <Suspense fallback={<main className="checkout-opening"><h1>Opening checkout…</h1></main>}>
+   <HostedCheckout identitySession={identitySession}
+    request={{username:fixedSale.username,amount:priceText(fixedSale.amountUsdCents),fixedSale,counter:true}}
+    product={terms} initialCounterStatus={order.held?undefined:status}/>
+  </Suspense>;
  }
  return <ProductLanding linkId={linkId} product={product} embedded={embedded} selected={selected}
   working={working} error={error} unavailable={unavailable} changeSelection={setSelected}

@@ -27,6 +27,21 @@ it('starts a ready Business booking in a focused conversation without another re
  expect(host.querySelector('[data-booking-manual]')?.hasAttribute('hidden')).toBe(true);
  expect(request).toHaveBeenCalledOnce();expect(fetcher).not.toHaveBeenCalled();
 });
+it('opens a Kojib booking link with an editable draft and no automatic reply',async()=>{
+ const previous=location.href,draft='I’d like to discuss licensing Coherent. What times are available?';
+ history.replaceState(history.state,'','/book/bjklock/#'+new URLSearchParams({draft}));
+ try{
+  const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+  const {host,request}=await mount('ready'),chat=host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Your reply"]')!;
+  expect(chat.value).toBe(draft);
+  await fill(chat,'I’d prefer Tuesday.');
+  await act(async()=>window.dispatchEvent(new MessageEvent('message',{origin:'https://example.com',data:{type:'bankeiz:booking-draft',draft:'Replacement'}})));
+  expect(chat.value).toBe('I’d prefer Tuesday.');
+  expect(request).toHaveBeenCalledOnce();
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{history.replaceState(history.state,'',previous);}
+});
+
 it.each([undefined,'unavailable','unknown'] as const)('preserves the existing calendar for %s capability',async state=>{
  const{host,request}=await mount(state);expect(host.querySelector('textarea[aria-label="Your reply"]')).toBeNull();expect(host.querySelector('[data-slot-start]')).not.toBeNull();expect(host.textContent).toContain('Good things start');expect(request).toHaveBeenCalledOnce();
 });

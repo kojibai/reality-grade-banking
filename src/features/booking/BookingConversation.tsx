@@ -11,6 +11,26 @@ type Service=ReturnType<typeof createPublicBooking>;
 export default function BookingConversation({service,source,children,onPayment,paymentHandledId,onResume,identityRevision=0}:{service:Service;source:BookingAvailability;children:ReactNode;onPayment?(request:PublicTwinBookingPaymentRequest):void;paymentHandledId?:string|null;onResume?():void;identityRevision?:number}){
  const [controller]=useState(()=>createPublicBookingConversation({username:service.username,options:service.linkOptions(),ownerUserId:source.owner.userId}));
  const state=useSyncExternalStore(controller.subscribe,controller.known,controller.known);
+ const suggested=useRef('');
+ useEffect(()=>{
+  if(service.username!=='bjklock')return;
+  const apply=(value:unknown)=>{
+   const current=controller.known();
+   if(typeof value!=='string'||value.length>500||current.pending||current.busy||current.draft&&current.draft!==suggested.current)return;
+   const draft=value.replace(/\s+/g,' ').trim();
+   if(/[\p{Cc}\p{Cf}]/u.test(draft))return;
+   suggested.current=draft;
+   if(draft!==current.draft)controller.setDraft(draft);
+  };
+  const params=new URLSearchParams(window.location.hash.slice(1));
+  if(params.getAll('draft').length===1)apply(params.get('draft'));
+  const receive=(event:MessageEvent)=>{
+   if(window.parent!==window&&event.source===window.parent&&event.origin==='https://kojib.com'&&event.data?.type==='bankeiz:booking-draft')apply(event.data.draft);
+  };
+  window.addEventListener('message',receive);
+  if(window.parent!==window)window.parent.postMessage({type:'bankeiz:booking-draft-ready'},'https://kojib.com');
+  return()=>window.removeEventListener('message',receive);
+ },[controller,service.username]);
  const [manual,setManual]=useState(false),transcript=useRef<HTMLDivElement>(null),composer=useRef<HTMLTextAreaElement>(null),manualPanel=useRef<HTMLElement>(null),back=useRef<HTMLButtonElement>(null),choose=useRef<HTMLButtonElement>(null),following=useRef(true),mounted=useRef(false),wasManual=useRef(false);
  useEffect(()=>{mounted.current=true;controller.warmIdentity();return()=>{mounted.current=false;queueMicrotask(()=>{if(!mounted.current)controller.dispose();});};},[controller]);
  useEffect(()=>{if(identityRevision)controller.refreshIdentity();},[controller,identityRevision]);

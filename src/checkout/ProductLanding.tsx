@@ -3,6 +3,7 @@ import {formatMoney} from '../core/money';
 import {profileUsernameLabel} from '../receiz/account-name';
 import {counterProductTotal,type CounterProductPreview} from '../receiz/counter/product-checkout';
 import {counterProductPath,counterStorePath} from '../receiz/counter/product-links';
+import {ProductDescription} from './ProductDescription';
 import {ProductGallery} from './ProductGallery';
 import {ShopHeader} from './ShopHeader';
 import {ShopFooter} from './ShopFooter';
@@ -26,13 +27,13 @@ export function ProductLanding({linkId,product,embedded=false,selected=[],workin
   ['Delivery',details.shippingRequired?'Shipping available':''],
  ].filter(([,value])=>value):[];
  return <div className="shop-shell">
-  <ShopHeader/>
+  <ShopHeader storeHref={!embedded&&product?counterStorePath(product.username):undefined}/>
   <main className={`shop-product-layout${product?.images.length?' has-gallery':''}`} aria-busy={working}>
    {product&&<ProductGallery key={product.linkId} linkId={product.linkId} name={product.name} images={product.images}/>}
    <div className="shop-buy-panel">
    {product?<header className="checkout-recipient">
     <h1>{product.name}</h1>
-    <p>Sold by <a className="shop-seller" href={counterStorePath(product.username)} target={embedded?'_blank':undefined} rel={embedded?'noopener':undefined}>{product.seller||profileUsernameLabel(product.username)}</a></p>
+    <p>Sold by <a className="shop-seller" data-shop-route href={counterStorePath(product.username)} target={embedded?'_blank':undefined} rel={embedded?'noopener':undefined}>{product.seller||profileUsernameLabel(product.username)}</a></p>
    </header>:<header className="checkout-recipient"><h1>{unavailable?'This offering is unavailable.':error?'Checkout could not open.':'Opening the offering…'}</h1></header>}
    {product&&!unavailable&&<>
     {!embedded&&product.modifiers.map(group=><fieldset key={group.id} className="checkout-product-options" disabled={working||!product.available}>
@@ -55,7 +56,7 @@ export function ProductLanding({linkId,product,embedded=false,selected=[],workin
     <button className="primary-button" disabled={!product.available||!choicesReady||working||total===null} onClick={onStart}>
      {working?'Starting checkout…':product.available?'Start checkout':'Out of stock'}<ArrowRight size={16}/>
     </button>}
-    {product.description&&<p className="checkout-product-description">{product.description}</p>}
+    {product.description&&<ProductDescription value={product.description}/>}
     {!!specifications.length&&<details className="shop-product-information"><summary>Product details<ChevronRight size={17}/></summary>
      <dl>{specifications.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
     </details>}

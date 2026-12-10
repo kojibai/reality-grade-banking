@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
-import {Suspense} from 'react';
 import {renderToString} from 'react-dom/server';
 import {ProductLanding} from '../src/checkout/ProductLanding';
+import {ShopJourney} from '../src/checkout/ShopJourney';
 import {CounterStorefront} from '../src/checkout/CounterStorefront';
 import {CounterProductError,counterProductImageUrl,readCounterProduct,readCounterStore} from '../src/receiz/counter/product-checkout';
 import {counterProductEmbedRoute,counterProductId,counterProductUrl,counterStoreEmbedRoute,counterStoreRoute,counterStoreUrl} from '../src/receiz/counter/product-links';
@@ -49,13 +49,13 @@ export async function handleCounterShopDocument(request:Request,source:ShopReade
    const [html,listing]=await Promise.all([page,source.store(username,undefined,request.signal,upstream)]);
    const store=listing.profile?{...listing,...publicProfileArtwork({...listing.profile,username,avatarUrl:listing.avatarUrl,bannerUrl:listing.bannerUrl})}:listing;
    const art=store.bannerUrl??store.avatarUrl;
-   return new Response(renderShop(html,<CounterStorefront username={username} initial={store} embedded={embedded}/>,store,
+   return new Response(renderShop(html,embedded?<CounterStorefront username={username} initial={store} embedded/>:<ShopJourney initialRoute={{kind:'store',username}} firstStore={store}/>,store,
     store.seller+' · Bankeiz Store',store.bio,canonical,art),documentOptions('store:'+username,opts));
   }
   const [html,product]=await Promise.all([page,source.product({linkId:linkId!,signal:request.signal},upstream)]);
   if(product.kind!=='product')throw Error('Unexpected public checkout response.');
   const art=product.images[0]&&counterProductImageUrl(product.linkId,product.images[0]);
-  return new Response(renderShop(html,<Suspense><ProductLanding linkId={product.linkId} product={product} embedded={embedded}/></Suspense>,product,
+  return new Response(renderShop(html,embedded?<ProductLanding linkId={product.linkId} product={product} embedded/>:<ShopJourney initialRoute={{kind:'product',linkId:product.linkId}} firstProduct={product}/>,product,
    product.name+' · Bankeiz',product.description,canonical,art),documentOptions('product:'+linkId,opts));
  }catch(cause){
   const unavailable=cause instanceof CounterProductError&&['merchant_counter_product_unavailable','merchant_counter_store_unavailable'].includes(cause.code);

@@ -34,6 +34,13 @@ export function createCheckoutIdentitySession(deps:IdentityEntry){
   recoverPbi:(expectedEmail?:string)=>select(()=>{if(!deps.recover)throw Error('PBI recovery is unavailable here.');if(expectedEmail&&!current)throw Error('CHECKOUT_CURRENT_IDENTITY_REQUIRED');return deps.recover(current,expectedEmail);}),
   close(){if(closed)return;closed=true;current?.dispose();current=null;}};
 }
+export function createProductIdentitySession(){
+ return createCheckoutIdentitySession({
+  restore:async()=> (await import('../receiz/native-identity')).restoreNativeIdentity(),
+  create:async consent=> (await import('../receiz/native-identity')).createNativeIdentity(consent),
+  importIdentity:async(file,phrase,consent)=> (await import('../receiz/native-identity')).importNativeIdentity(file,phrase,consent),
+ });
+}
 export async function checkoutIdentitySession(){
  const native=await import('../receiz/native-identity');
  return createCheckoutIdentitySession({restore:native.restoreNativeIdentity,create:native.createNativeIdentity,importIdentity:(file,phrase,consent,current,expectedEmail)=>current&&expectedEmail?import('./checkout-account').then(module=>module.importCheckoutIdentityRecord(current,file,phrase,expectedEmail)):native.importNativeIdentity(file,phrase,consent),
