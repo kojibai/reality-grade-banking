@@ -5,14 +5,14 @@ import {
  retainedCounterProductOrder,startCounterProductOrder,type CounterProductOrder,type CounterProductPreview,
 } from '../receiz/counter/product-checkout';
 import type {CheckoutIdentitySession} from './checkout-identity';
-import {ProductLanding} from './ProductLanding';
+import {ProductLanding,type StoreProductListing} from './ProductLanding';
 import {refreshHeldShopFrame} from './shop-first-frame';
 
 const HostedCheckout=lazy(()=>import('./HostedCheckout').then(module=>({default:module.HostedCheckout})));
 
-type ProductCheckoutProps={linkId:string;initial?:CounterProductPreview}&({embedded:true;identitySession?:never;attemptId?:never;profileFrame?:never}|
- {embedded?:false;identitySession:CheckoutIdentitySession;attemptId?:string;profileFrame?:boolean});
-export function ProductCheckout({linkId,attemptId,identitySession,embedded=false,initial,profileFrame=false}:ProductCheckoutProps){
+type ProductCheckoutProps={linkId:string;initial?:CounterProductPreview}&({embedded:true;identitySession?:never;attemptId?:never;profileFrame?:never;listing?:never;onAttempt?:never}|
+ {embedded?:false;identitySession:CheckoutIdentitySession;attemptId?:string;profileFrame?:boolean;listing?:StoreProductListing;onAttempt?:(attemptId:string)=>void});
+export function ProductCheckout({linkId,attemptId,identitySession,embedded=false,initial,profileFrame=false,listing,onAttempt}:ProductCheckoutProps){
  const attempt=useRef(attemptId),starting=useRef(false);
  const [product,setProduct]=useState<CounterProductPreview|null>(initial??null);
  const [order,setOrder]=useState<{value:CounterProductOrder;held:boolean}|null>(null);
@@ -20,7 +20,14 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
  const [error,setError]=useState(''),[unavailable,setUnavailable]=useState(false);
  const [working,setWorking]=useState(false),[retry,setRetry]=useState(0);
 
+ function requireListingOwner(value:CounterProductPreview|CounterProductOrder){
+  if(listing&&(value.kind==='order'?value.request.recipientUserId!==listing.ownerUid:value.username!==listing.username)){
+   throw new CounterProductError('merchant_counter_product_unavailable');
+  }
+ }
+
  function accept(value:CounterProductOrder){
+  requireListingOwner(value);
   retainCounterProductOrder(value);
   setOrder({value,held:false});
  }
@@ -45,28 +52,32 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
   void (async()=>{
    const held=await retainedCounterProductOrder(selection);
    if(abort.signal.aborted)return;
-   if(held){setOrder({value:held,held:true});return;}
+   if(held){requireListingOwner(held);setOrder({value:held,held:true});return;}
    const value=await readCounterProduct(selection);
    if(abort.signal.aborted)return;
    if(value.kind==='order')accept(value);
-   else setProduct(value);
+   else{requireListingOwner(value);setProduct(value);}
   })().catch(cause=>{if(!abort.signal.aborted)showError(cause);});
   return ()=>abort.abort();
  },[linkId,retry,initial]);
 
  const title=order?.value.terms.name??product?.name;
- useEffect(()=>{if(title)document.title=`${title} · Bankeiz`;},[title]);
+ useEffect(()=>{if(title&&!listing)document.title=`${title} · Bankeiz`;},[title,listing]);
 
  async function start(){
   if(embedded||!product||starting.current)return;
   starting.current=true;setWorking(true);setError('');
   try{
    if(!attempt.current){
-    const id=crypto.randomUUID(),url=new URL(location.href);
-    url.searchParams.set('order',id);
-    history.replaceState(history.state,'',url);
+    const id=crypto.randomUUID();
+    if(onAttempt)onAttempt(id);
+    else{
+     const url=new URL(location.href);
+     url.searchParams.set('order',id);
+     history.replaceState(history.state,'',url);
+     if(profileFrame)parent.postMessage({type:'bankeiz:profile-shop-attempt',path:url.pathname+url.search},location.origin);
+    }
     attempt.current=id;
-    if(profileFrame)parent.postMessage({type:'bankeiz:profile-shop-attempt',path:url.pathname+url.search},location.origin);
    }
    const selection={linkId,attemptId:attempt.current};
    try{
@@ -75,6 +86,7 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
     if(cause instanceof CounterProductError&&['merchant_counter_product_changed','merchant_counter_stock_unavailable'].includes(cause.code)){
      const latest=await readCounterProduct(selection);
      if(latest.kind==='order'){accept(latest);return;}
+     requireListingOwner(latest);
      if(latest.basis!==product.basis)setSelected([]);
      setProduct(latest);
     }
@@ -93,7 +105,7 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
     product={terms} initialCounterStatus={order.held?undefined:status}/>
   </Suspense>;
  }
- return <ProductLanding linkId={linkId} product={product} embedded={embedded} selected={selected}
+ return <ProductLanding linkId={linkId} product={product} listing={listing} embedded={embedded} selected={selected}
   working={working} error={error} unavailable={unavailable} changeSelection={setSelected}
   onStart={()=>void start()} onRetry={()=>{setError('');setRetry(value=>value+1);}}/>;
 }

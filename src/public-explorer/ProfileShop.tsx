@@ -1,14 +1,13 @@
 import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ShoppingBag} from 'lucide-react';
 import {Sheet} from '../components/Sheet';
-import {parseProductCheckoutEntry} from '../receiz/checkout-request';
-import {counterProductPath,counterStorePath,counterStoreUrl,counterStoreUsername} from '../receiz/counter/product-links';
+import {counterStorePath,counterStoreUrl,counterStoreUsername} from '../receiz/counter/product-links';
 import type {CounterStorePage} from '../receiz/counter/product-checkout';
 import type {PublicProfile} from '../receiz/public-profile';
 
-const Store=lazy(async()=>{
- const [store]=await Promise.all([import('../checkout/CounterStorefront'),import('../checkout/product-checkout.css')]);
- return {default:store.CounterStorefront};
+const Shop=lazy(async()=>{
+ const [journey]=await Promise.all([import('../checkout/ShopJourney'),import('../checkout/product-checkout.css')]);
+ return {default:journey.ProfileShopJourney};
 });
 
 function hasPublishedShop(profile:PublicProfile){
@@ -21,12 +20,12 @@ function hasPublishedShop(profile:PublicProfile){
 }
 
 export function ProfileShop({profile,active}:{profile:PublicProfile;active:boolean}){
- const catalog=useRef<HTMLDivElement>(null),scroll=useRef(0),focused=useRef<HTMLElement|null>(null);
- const checkout=useRef<HTMLIFrameElement>(null),attempts=useRef(new Map<string,string>());
+ const content=useRef<HTMLDivElement>(null),scroll=useRef(0),focused=useRef<HTMLElement|null>(null);
+ const attempts=useRef(new Map<string,string>());
  const [store,setStore]=useState<CounterStorePage|null>(null);
  const [error,setError]=useState(false);
  const linkedShop=hasPublishedShop(profile);
- const [open,setOpen]=useState(false),[product,setProduct]=useState<string|null>(null);
+ const [open,setOpen]=useState(false),[product,setProduct]=useState<CounterStorePage['offers'][number]|null>(null);
  useEffect(()=>{
   if(!linkedShop||!open||!active||store)return;
   const controller=new AbortController();
@@ -42,33 +41,20 @@ export function ProfileShop({profile,active}:{profile:PublicProfile;active:boole
  },[linkedShop,open,active,profile.username,profile.userId,store]);
 
  useLayoutEffect(()=>{
-  const body=catalog.current?.parentElement;
+  const body=content.current?.parentElement;
   if(!open||!body||!active)return;
   body.scrollTop=product?0:scroll.current;
-  if(!product&&focused.current?.isConnected)focused.current.focus({preventScroll:true});
+  const target=product?body.querySelector<HTMLElement>('.profile-shop-product h1'):focused.current;
+  if(target?.isConnected){
+   if(product)target.tabIndex=-1;
+   target.focus({preventScroll:true});
+  }
  },[product,open,active]);
 
- useEffect(()=>{
-  if(!product)return;
-  function receive(event:MessageEvent){
-   if(event.origin!==location.origin||event.source!==checkout.current?.contentWindow)return;
-   if(event.data?.type==='bankeiz:profile-shop-return'&&event.data.path===counterStorePath(profile.username)){
-    setProduct(null);
-   }else if(event.data?.type==='bankeiz:profile-shop-attempt'&&typeof event.data.path==='string'&&event.data.path.length<200){
-    try{
-     const entry=parseProductCheckoutEntry(event.data.path,location.origin);
-     if(entry?.linkId===product&&entry.attemptId)attempts.current.set(product,entry.attemptId);
-    }catch{/* The only accepted continuation is a canonical native order URL. */}
-   }
-  }
-  addEventListener('message',receive);
-  return()=>removeEventListener('message',receive);
- },[product,profile.username]);
-
- function selectProduct(linkId:string,event:React.MouseEvent<HTMLAnchorElement>){
-  scroll.current=catalog.current?.parentElement?.scrollTop??0;
+ function selectProduct(offer:CounterStorePage['offers'][number],event:React.MouseEvent<HTMLAnchorElement>){
+  scroll.current=content.current?.parentElement?.scrollTop??0;
   focused.current=event.currentTarget;
-  setProduct(linkId);
+  setProduct(offer);
  }
 
  if(!linkedShop||!open&&store&&(!store.offers.length||store.storefront?.products===false))return null;
@@ -80,15 +66,19 @@ export function ProfileShop({profile,active}:{profile:PublicProfile;active:boole
   </button>
   {open&&<Sheet className="profile-shop-sheet" active={active} title={product?'Product':`${profile.displayName}’s shop`}
    navigation={product?'back':'close'} onClose={()=>product?setProduct(null):setOpen(false)}>
-   <div ref={catalog} hidden={Boolean(product)} className="profile-shop-catalog">
+   <div ref={content}>
     {store?.offers.length&&store.storefront?.products!==false?
-     <Suspense fallback={<p role="status">Opening shop…</p>}><Store username={store.username} initial={store} profile onProduct={selectProduct}/></Suspense>:
+     <Suspense fallback={<p role="status" className="profile-shop-status">Opening shop…</p>}>
+      <Shop store={store} listing={product?{offer:product,seller:store.seller,username:store.username,ownerUid:profile.userId}:undefined}
+       attemptId={product?attempts.current.get(product.linkId):undefined}
+       onProduct={selectProduct} onAttempt={attemptId=>{if(product)attempts.current.set(product.linkId,attemptId);}}
+       onReturn={()=>setProduct(null)}/>
+     </Suspense>:
      <div className="profile-shop-status">
       <p role="status">{error?'This shop could not be opened.':store?'No products are available.':'Opening shop…'}</p>
       {error&&<a href={storePath}>Visit store</a>}
      </div>}
    </div>
-   {product&&<iframe ref={checkout} title="Bankeiz product and checkout" src={counterProductPath(product)+(attempts.current.has(product)?'?order='+attempts.current.get(product):'')} allow="payment" className="profile-shop-product"/>}
   </Sheet>}
  </>;
 }

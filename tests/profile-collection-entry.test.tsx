@@ -11,7 +11,8 @@ afterEach(()=>{vi.restoreAllMocks();forgetPublicProfile('alexmorgan');});
 
 it('shows Shop as its own profile action alongside Calendar, with public assets retained and no startup read',async()=>{
  const parsed=parsePublicProfile(profileFixture(),'alexmorgan');
- const profile={...parsed,bookingEnabled:true,links:[{label:'Shop',url:'https://bankeiz.com/shop/alexmorgan/'}]};
+ const profile={...parsed,bookingEnabled:true,links:[{label:'Shop',url:'https://bankeiz.com/shop/alexmorgan/'}],
+  socialLinks:[{label:'GitHub',url:'https://github.com/alexmorgan'}]};
  const host=document.createElement('div');
  document.body.append(host);
  const root=createRoot(host);
@@ -22,6 +23,9 @@ it('shows Shop as its own profile action alongside Calendar, with public assets 
   expect(host.querySelector('.profile-hero > .profile-shop-icon')).not.toBeNull();
   expect(host.querySelector('.profile-hero > .profile-booking-icon')).not.toBeNull();
   expect(host.querySelector('.profile-collection-icon')).toBeNull();
+  const secondaryTools=host.querySelector('.profile-secondary-tools');
+  expect(secondaryTools?.querySelectorAll('.profile-social-links a')).toHaveLength(1);
+  expect(secondaryTools?.querySelectorAll('.profile-activity-tools button')).toHaveLength(2);
   expect(host.querySelector('.profile-tabs')?.textContent).toContain('Assets');
   expect(host.querySelector('.profile-tabs')?.textContent).toContain('Public Activity');
   expect(fetcher).not.toHaveBeenCalled();

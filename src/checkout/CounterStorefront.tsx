@@ -26,7 +26,7 @@ const catalogTitles={retail:'Products',appointments:'Products',food:'Menu',digit
 
 export function CounterStorefront({username,initial,embedded=false,profile=false,onProduct,activeView=true}:{
  username:string;initial?:CounterStorePage;embedded?:boolean;profile?:boolean;
- onProduct?:(linkId:string,event:MouseEvent<HTMLAnchorElement>)=>void;activeView?:boolean;
+ onProduct?:(offer:CounterStorePage['offers'][number],event:MouseEvent<HTMLAnchorElement>)=>void;activeView?:boolean;
 }){
  const id=useId();
  const [search,setSearch]=useState(''),[searchOpen,setSearchOpen]=useState(false);
@@ -182,7 +182,7 @@ export function CounterStorefront({username,initial,embedded=false,profile=false
     {matching.length?<ul className="shop-grid">{matching.map((offer,index)=>
      <li key={offer.itemId}>
       <a className="shop-offer" href={counterProductPath(offer.linkId)} data-shop-route onClick={event=>{
-       if(onProduct&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onProduct(offer.linkId,event);}
+       if(onProduct&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onProduct(offer,event);}
       }} target={embedded?'_blank':undefined} rel="noopener">
        <div className="shop-offer-picture">{offer.image?<img src={counterProductImageUrl(offer.linkId,offer.image)}
         alt={offer.image.alt} loading={index<2?'eager':'lazy'} referrerPolicy="no-referrer" ref={keepLoadedShopImage} onLoad={event=>keepLoadedShopImage(event.currentTarget)}/>:<ShoppingBag size={27} aria-hidden="true"/>}</div>

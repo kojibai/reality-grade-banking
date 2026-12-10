@@ -1,15 +1,19 @@
 import {ArrowRight,ChevronRight} from 'lucide-react';
 import {formatMoney} from '../core/money';
 import {profileUsernameLabel} from '../receiz/account-name';
-import {counterProductTotal,type CounterProductPreview} from '../receiz/counter/product-checkout';
+import {counterProductTotal,type CounterProductPreview,type CounterStorePage} from '../receiz/counter/product-checkout';
 import {counterProductPath,counterStorePath} from '../receiz/counter/product-links';
 import {ProductDescription} from './ProductDescription';
 import {ProductGallery} from './ProductGallery';
 import {ShopHeader} from './ShopHeader';
 import {ShopFooter} from './ShopFooter';
 
-export function ProductLanding({linkId,product,embedded=false,selected=[],working=false,error='',unavailable=false,changeSelection,onStart,onRetry}:{
- linkId:string;product:CounterProductPreview|null;embedded?:boolean;selected?:string[];
+export type StoreProductListing={
+ offer:CounterStorePage['offers'][number];seller:string;username:string;ownerUid:string;
+};
+
+export function ProductLanding({linkId,product,listing,embedded=false,selected=[],working=false,error='',unavailable=false,changeSelection,onStart,onRetry}:{
+ linkId:string;product:CounterProductPreview|null;listing?:StoreProductListing;embedded?:boolean;selected?:string[];
  working?:boolean;error?:string;unavailable?:boolean;
  changeSelection?:(select:(previous:string[])=>string[])=>void;onStart?:()=>void;onRetry?:()=>void;
 }){
@@ -26,15 +30,25 @@ export function ProductLanding({linkId,product,embedded=false,selected=[],workin
   ['Service duration',details.durationMinutes&&`${details.durationMinutes} min`],
   ['Delivery',details.shippingRequired?'Shipping available':''],
  ].filter(([,value])=>value):[];
+ const name=product?.name??(!unavailable?listing?.offer.name:undefined);
+ const username=product?.username??listing?.username;
+ const seller=product?.seller??listing?.seller;
+ const image=listing?.offer.image;
+ const images=product?.images??(image?[image]:[]);
+ const ProductView=listing?'section':'main';
  return <div className="shop-shell">
-  <ShopHeader storeHref={!embedded&&product?counterStorePath(product.username):undefined}/>
-  <main className={`shop-product-layout${product?.images.length?' has-gallery':''}`} aria-busy={working}>
-   {product&&<ProductGallery key={product.linkId} linkId={product.linkId} name={product.name} images={product.images}/>}
+  {!listing&&<ShopHeader storeHref={!embedded&&product?counterStorePath(product.username):undefined}/>}
+  <ProductView className={`shop-product-layout${images.length?' has-gallery':''}`} aria-busy={working||!!listing&&!product&&!error}>
+   {name&&<ProductGallery key={linkId} linkId={linkId} name={name} images={images}/>}
    <div className="shop-buy-panel">
-   {product?<header className="checkout-recipient">
-    <h1>{product.name}</h1>
-    <p>Sold by <a className="shop-seller" data-shop-route href={counterStorePath(product.username)} target={embedded?'_blank':undefined} rel={embedded?'noopener':undefined}>{product.seller||profileUsernameLabel(product.username)}</a></p>
+   {name&&username?<header className="checkout-recipient">
+    <h1>{name}</h1>
+    <p>Sold by <a className="shop-seller" data-shop-route href={counterStorePath(username)} target={embedded?'_blank':undefined} rel={embedded?'noopener':undefined}>{seller||profileUsernameLabel(username)}</a></p>
    </header>:<header className="checkout-recipient"><h1>{unavailable?'This offering is unavailable.':error?'Checkout could not open.':'Opening the offering…'}</h1></header>}
+   {listing&&!product&&!unavailable&&<>
+    <div className="shop-price-row">{listing.offer.variantName&&<span>{listing.offer.variantName}</span>}<strong className="checkout-review-amount">{formatMoney(listing.offer.amountUsdCents)}</strong></div>
+    {!error&&<button type="button" className="primary-button" disabled>{listing.offer.available?'Loading product details…':'Out of stock'}</button>}
+   </>}
    {product&&!unavailable&&<>
     {!embedded&&product.modifiers.map(group=><fieldset key={group.id} className="checkout-product-options" disabled={working||!product.available}>
      <legend>{group.name}{group.required?' (required)':''}</legend>
@@ -64,7 +78,7 @@ export function ProductLanding({linkId,product,embedded=false,selected=[],workin
    {error&&<p className="checkout-error" role="alert">{error}</p>}
    {!product&&error&&!unavailable&&<button type="button" className="secondary-button" onClick={onRetry}>Try again</button>}
    </div>
-  </main>
+  </ProductView>
   {product&&!embedded&&<ShopFooter storeHref={counterStorePath(product.username)}/>}
  </div>;
 }

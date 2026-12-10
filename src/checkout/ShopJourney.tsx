@@ -1,10 +1,11 @@
 import {useEffect,useLayoutEffect,useRef,useState,type MouseEvent} from 'react';
 import {parseProductCheckoutEntry} from '../receiz/checkout-request';
 import {readCounterProduct,readCounterStore,type CounterProductPreview,type CounterStorePage} from '../receiz/counter/product-checkout';
-import {counterStoreRoute} from '../receiz/counter/product-links';
+import {counterStorePath,counterStoreRoute} from '../receiz/counter/product-links';
 import {CounterStorefront} from './CounterStorefront';
 import {createProductIdentitySession} from './checkout-identity';
 import {ProductCheckout} from './ProductCheckout';
+import type {StoreProductListing} from './ProductLanding';
 
 type ShopRoute={kind:'store';username:string}|NonNullable<ReturnType<typeof parseProductCheckoutEntry>>;
 
@@ -108,8 +109,36 @@ export function ShopJourney({initialRoute,firstStore,firstProduct,profileFrame=f
  </div>;
 }
 
-function ProductJourney({route,initial,profileFrame}:{route:Extract<ShopRoute,{kind:'product'}>;initial?:CounterProductPreview;profileFrame:boolean}){
+export function ProfileShopJourney({store,listing,attemptId,onProduct,onAttempt,onReturn}:{
+ store:CounterStorePage;listing?:StoreProductListing;attemptId?:string;
+ onProduct:(offer:CounterStorePage['offers'][number],event:MouseEvent<HTMLAnchorElement>)=>void;
+ onAttempt:(attemptId:string)=>void;onReturn:()=>void;
+}){
+ function returnToStore(event:MouseEvent<HTMLDivElement>){
+  const anchor=(event.target as Element).closest<HTMLAnchorElement>('a[data-shop-route]');
+  if(!anchor||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||anchor.target)return;
+  if(anchor.origin!==location.origin||anchor.pathname!==counterStorePath(store.username)||anchor.search||anchor.hash)return;
+  event.preventDefault();
+  onReturn();
+ }
+
+ return <>
+  <div className="profile-shop-catalog" hidden={!!listing}>
+   <CounterStorefront username={store.username} initial={store} activeView={!listing} profile onProduct={onProduct}/>
+  </div>
+  {listing&&<div className="profile-shop-product" onClick={returnToStore}>
+   <ProductJourney key={listing.offer.linkId} route={{kind:'product',linkId:listing.offer.linkId,attemptId}}
+    listing={listing} onAttempt={onAttempt}/>
+  </div>}
+ </>;
+}
+
+function ProductJourney({route,initial,profileFrame=false,listing,onAttempt}:{
+ route:Extract<ShopRoute,{kind:'product'}>;initial?:CounterProductPreview;profileFrame?:boolean;
+ listing?:StoreProductListing;onAttempt?:(attemptId:string)=>void;
+}){
  const [session]=useState(createProductIdentitySession);
  useEffect(()=>()=>session.close(),[session]);
- return <ProductCheckout linkId={route.linkId} attemptId={route.attemptId} initial={initial} identitySession={session} profileFrame={profileFrame}/>;
+ return <ProductCheckout linkId={route.linkId} attemptId={route.attemptId} initial={initial} identitySession={session}
+  profileFrame={profileFrame} listing={listing} onAttempt={onAttempt}/>;
 }
