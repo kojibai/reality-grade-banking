@@ -9,7 +9,7 @@ import {publicPage} from '../scripts/public-page-metadata.mjs';
 import {learningPages} from '../src/content/learning-pages.mjs';
 it('presents an actionable monthly offer and direct existing-account purchase intent without private scripts',()=>{
  const html=businessContent(),doc=new DOMParser().parseFromString(html,'text/html');
- expect(doc.querySelector('h1')?.textContent).toBe('Less money admin.More room to run your business.');
+ expect(doc.querySelector('h1')?.textContent).toBe('From client brief to payment');
  expect(doc.querySelector('.business-price')?.textContent).toContain('$149');
  expect(doc.querySelector('a[data-business-checkout]')?.getAttribute('href')).toBe(businessOffer.checkoutHref);
  expect(doc.body.textContent).toContain('7,500');expect(doc.body.textContent).toContain('$1,499/year');
@@ -41,15 +41,13 @@ it('connects free participation to the paid offer without describing fiat fundin
 it('makes the monthly value concrete and keeps metered usage in billing details',()=>{
  const doc=new DOMParser().parseFromString(businessContent(),'text/html');
  const hero=doc.querySelector('.business-hero')!;
- expect(hero.textContent).toContain('Keep the client brief, agreed work, document review, delivery and next conversation connected in Messages');
- expect(hero.textContent).toContain('Make payment requests and follow-ups less work');
- expect(hero.textContent).toContain('Understand what came in, what went out and what needs attention');
- expect(hero.textContent).toContain('Spend less time on financial admin');
+ expect(hero.textContent).toContain('Keep proposals, payments and delivery in the same client conversation');
+ expect(hero.querySelector('.business-offer ul')).toBeNull();
+ expect(hero.querySelector('.business-intro a')?.getAttribute('href')).toBe('#client-workspace');
+ expect(doc.querySelector('#client-workspace [data-client-work-root]')).not.toBeNull();
  expect(hero.textContent).not.toMatch(/credits|7,500|Creator AI/);
- expect(hero.textContent).toContain('Open Workspace to work with your Twin');
- expect(hero.textContent).toContain('recent context you choose');
- expect(hero.textContent).toContain('Edit the details yourself');
- expect(hero.textContent).toContain('real signing, booking and payment use their existing approval steps');
+ expect(hero.textContent).toContain('your Twin can draft documents using the context you choose');
+ expect(hero.textContent).toContain('AI replies are labeled, and you approve signing, bookings and payments');
  expect(doc.querySelector('.business-terms')?.textContent).toContain('Opens your agent. Creates a Receiz ID if needed. Review before paying.');
  expect(doc.querySelector('.business-existing')?.getAttribute('href')).toBe('/#account/messages');
  expect(doc.querySelector('.business-workflow')?.textContent).toContain('available history');
