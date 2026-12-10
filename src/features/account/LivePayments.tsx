@@ -88,11 +88,12 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   return <div className="receive-options">
     <h1 className="sheet-hero receive-heading">Receive money</h1>
     <p className="body-copy receive-intro">Share a link or show this QR code.</p>
-    <section className="receive-business-actions" aria-label="For your business">
-      <button type="button" className="text-button" onClick={()=>setInvoiceMode(true)}>Invoice</button>
-      <button type="button" className="text-button" onClick={()=>setCounterMode(true)}>Counter</button>
-      {identity.merchantCounter&&<button type="button" className="text-button" onClick={()=>setStoreMode(true)}>Store</button>}
-    </section>
+    <div className="receive-top-actions" role="group" aria-label="Receive tools">
+      <button type="button" className="text-button note-action" onClick={()=>setNoteMode(true)}>Deposit note</button>
+      <button type="button" className="text-button note-action" onClick={()=>setCounterMode(true)}>Counter</button>
+      {identity.merchantCounter&&<button type="button" className="text-button note-action" onClick={()=>setStoreMode(true)}>Store</button>}
+      <button type="button" className="text-button note-action" onClick={()=>setInvoiceMode(true)}>Invoice</button>
+    </div>
     <div className="segmented receive-link-modes" role="group" aria-label="Payment link type"><button type="button" aria-pressed={linkMode==='send'} className={linkMode==='send'?'active':''} onClick={()=>setLinkMode('send')}>Send link</button><button type="button" aria-pressed={linkMode==='checkout'} className={linkMode==='checkout'?'active':''} onClick={()=>setLinkMode('checkout')}>Checkout link</button></div>
     <div className="receiving-card receive-payment-card">{request.path ? <svg viewBox="0 0 61 61" className="payment-qr" role="img" aria-label="Your payment QR"><rect width="61" height="61" fill="#fff" /><path d={request.path} fill="#142d50" /></svg> : <ShieldCheck size={45} />}<span>Your receiving address</span><strong className="receiving-coordinate">{coordinate||(receivingPending?'Preparing Receiz ID…':'Receiz ID unavailable')}</strong></div>
     {request.link&&<div className="receive-payment-link">
@@ -113,7 +114,6 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
 
     <section className="receive-section" aria-labelledby={receiveOptionsHeading}>
       <h2 id={receiveOptionsHeading}>Other receiving options</h2>
-      <button type="button" className="text-button note-action" onClick={()=>setNoteMode(true)}>Deposit note</button>
       <div className="dual-actions"><button className="secondary-button" aria-label={addressCopy.copied?(amount?'Payment request copied':'Address copied'):(amount?'Copy payment request':'Copy address')} disabled={!request.link} onClick={() => void copy()}><CopyFeedbackIcon copied={addressCopy.copied}/>{amount?'Copy payment request':'Copy address'}</button><button className="secondary-button" disabled={!request.link || busy} onClick={() => void writeTag()}><Radio size={17} />{busy ? 'Hold tag nearby…' : 'Set up NFC tag'}</button></div>
       {busy && <button className="text-button" onClick={() => { nfc.current?.abort(); setBusy(false); setNotice('NFC setup cancelled. Your account is unchanged.'); }}>Cancel NFC operation</button>}
       {tagWritten && <button className="secondary-button" disabled={busy} onClick={() => void verifyTag()}>Verify NFC tag</button>}
