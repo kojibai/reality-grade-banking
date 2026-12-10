@@ -112,9 +112,9 @@ try{
    assert.equal(new URL(page.url()).pathname,'/analytics/');
    assert.deepEqual(documents,[from]);
    const header=scope.locator('.obs-header');
-   assert.equal(await header.getByRole('link',{name:'Discover people and their work'}).count(),1);
-   assert.equal(await header.locator('a[href="/analytics/"]').count(),0);
-   assert.deepEqual(await header.locator('nav a').evaluateAll(links=>links.map(link=>link.pathname)),['/explore/','/market-cap/','/ledger/','/learn/','/discover/']);
+   assert.equal(await header.getByRole('link',{name:'Discover',exact:true}).count(),1);
+   assert.equal(await header.locator('a[href="/analytics/"]').getAttribute('aria-current'),'location');
+   assert.deepEqual(await header.locator('nav a').evaluateAll(links=>links.map(link=>link.pathname)),['/discover/','/explore/','/analytics/','/ledger/','/learn/','/market-cap/']);
    assert.deepEqual(await scope.locator('.profile-footer nav a').evaluateAll(links=>links.map(link=>link.pathname)),['/vote/','/conformance/','/standards/','/legal/']);
    assert.equal(await scope.locator('#obs-profiles tbody tr').count(),8);
    assert.equal(await scope.getByLabel('Profiles per page').inputValue(),'8');

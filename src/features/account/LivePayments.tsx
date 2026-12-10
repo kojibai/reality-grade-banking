@@ -51,6 +51,7 @@ const Counter=lazy(()=>import('./MerchantCounter').then(module=>({default:module
 
 export function LiveReceive({ identity, onRefresh = () => {}, active = true, initialLinkMode='send', initialToolsMode='button', linkedPayment, onLinkedPaymentSaved }: { identity: OpenIdentity; onRefresh?: () => void; active?: boolean; initialLinkMode?:'send'|'checkout';initialToolsMode?:'button'|'checkout';linkedPayment?:string;onLinkedPaymentSaved?:()=>void }) {
   const offline=useSyncExternalStore(subscribeConnection,deviceOffline,()=>false);
+  const receiveOptionsHeading=useId(),receiveBusinessHeading=useId();
   const [noteMode, setNoteMode] = useState(false),[counterMode,setCounterMode]=useState(false),[invoiceMode,setInvoiceMode]=useState(false),[storeMode,setStoreMode]=useState(false);
   const [linkMode,setLinkMode]=useState<'send'|'checkout'>(initialLinkMode);
   const heldName=useSyncExternalStore(subscribeReceivingName,()=>publicAccountUsername(identity.knownReceivingUsername?.()),()=>null);
@@ -84,15 +85,47 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   if(invoiceMode)return <Suspense fallback={<p className="body-copy" role="status">Opening invoice editor…</p>}><Invoice identity={identity} active={active} onBack={()=>setInvoiceMode(false)}/></Suspense>;
   if(counterMode)return <Suspense fallback={<p className="body-copy"><InlineOpening label="Preparing Counter"/></p>}><Counter identity={identity} visible={active} onBack={()=>setCounterMode(false)}/></Suspense>;
   if (noteMode) return <OfflineNotes identity={identity} mode="deposit" allowCurrencyNotes onBack={() => setNoteMode(false)} onRefresh={onRefresh} />;
-  return <div className="receive-options"><div className="receive-top-actions" role="group" aria-label="Receive tools">
-    <button type="button" className="text-button note-action" onClick={()=>setNoteMode(true)}>Deposit note</button>
-    <button type="button" className="text-button note-action" onClick={()=>setCounterMode(true)}>Counter</button>
-    {identity.merchantCounter&&<button type="button" className="text-button note-action" onClick={()=>setStoreMode(true)}>Store</button>}
-    <button type="button" className="text-button note-action" onClick={()=>setInvoiceMode(true)}>Invoice</button>
-  </div><h1 className="sheet-hero receive-heading">Your value has a home.</h1><p className="body-copy receive-intro">Receive money or asset ownership directly into your account.</p><div className="segmented receive-link-modes" role="group" aria-label="Payment link type"><button type="button" aria-pressed={linkMode==='send'} className={linkMode==='send'?'active':''} onClick={()=>setLinkMode('send')}>Send link</button><button type="button" aria-pressed={linkMode==='checkout'} className={linkMode==='checkout'?'active':''} onClick={()=>setLinkMode('checkout')}>Checkout link</button></div><div className="receiving-card receive-payment-card">{request.path ? <svg viewBox="0 0 61 61" className="payment-qr" role="img" aria-label="Your payment QR"><rect width="61" height="61" fill="#fff" /><path d={request.path} fill="#142d50" /></svg> : <ShieldCheck size={45} />}<span>Your receiving address</span><strong className="receiving-coordinate">{coordinate||(receivingPending?'Preparing Receiz ID…':'Receiz ID unavailable')}</strong></div><p className="body-copy small-copy receive-hint">{linkMode==='checkout'?'A dedicated page to pay you by card, balance or Note. No signup step.':'Opens your address in the bank’s Send flow.'}</p><AmountInput label="Request amount (optional)" value={amount} onChange={setAmount} dollars />{!receivingPending && receivingError && <p role="alert" className="error-message">{receivingError}</p>}{identity.prepareReceivingUsername&&!receivingPending&&!coordinate&&<button className="secondary-button" onClick={()=>setReceivingAttempt(value=>value+1)}>Try receiving ID again</button>}<button className="primary-button" disabled={!request.link} onClick={() => void share()}><Share2 size={17} />{amount?'Share payment request':'Share payment link'}</button><div className="dual-actions"><button className="secondary-button" aria-label={addressCopy.copied?(amount?'Payment request copied':'Address copied'):(amount?'Copy payment request':'Copy address')} disabled={!request.link} onClick={() => void copy()}><CopyFeedbackIcon copied={addressCopy.copied}/>{amount?'Copy payment request':'Copy address'}</button><button className="secondary-button" disabled={!request.link || busy} onClick={() => void writeTag()}><Radio size={17} />{busy ? 'Hold tag nearby…' : 'Set up NFC tag'}</button></div>{busy && <button className="text-button" onClick={() => { nfc.current?.abort(); setBusy(false); setNotice('NFC setup cancelled. Your account is unchanged.'); }}>Cancel NFC operation</button>}{tagWritten && <button className="secondary-button" disabled={busy} onClick={() => void verifyTag()}>Verify NFC tag</button>}{tagHelp&&<div className="nfc-manual-url"><p className="body-copy small-copy">Write this URL record in your NFC tag writer. Test the tag with another phone before sharing it.</p><code className="payment-link">{request.nfcUrl}</code><button aria-label={nfcCopy.copied?'NFC URL copied':'Copy NFC URL'} disabled={!request.nfcUrl} className="text-button" onClick={()=>void navigator.clipboard.writeText(request.nfcUrl).then(()=>{nfcCopy.confirm();setNotice('');}).catch(()=>{nfcCopy.clear();setNotice('Select and copy the NFC URL above.');})}><CopyFeedbackIcon copied={nfcCopy.copied}/>Copy NFC URL</button></div>}{request.link && <div className="receive-payment-link"><span>Your payment link</span><div><a className="payment-link" href={request.link}>{request.link.replace(/^https:\/\//,'')}</a><button type="button" className="icon-button receive-link-copy" aria-label={linkCopied?'Payment link copied':'Copy payment link'} data-copied={linkCopied} onClick={()=>void copyLink()}><CopyFeedbackIcon copied={linkCopied} size={16}/></button></div></div>}
+  return <div className="receive-options">
+    <h1 className="sheet-hero receive-heading">Receive money</h1>
+    <p className="body-copy receive-intro">Share a link or show this QR code.</p>
+    <div className="segmented receive-link-modes" role="group" aria-label="Payment link type"><button type="button" aria-pressed={linkMode==='send'} className={linkMode==='send'?'active':''} onClick={()=>setLinkMode('send')}>Send link</button><button type="button" aria-pressed={linkMode==='checkout'} className={linkMode==='checkout'?'active':''} onClick={()=>setLinkMode('checkout')}>Checkout link</button></div>
+    <div className="receiving-card receive-payment-card">{request.path ? <svg viewBox="0 0 61 61" className="payment-qr" role="img" aria-label="Your payment QR"><rect width="61" height="61" fill="#fff" /><path d={request.path} fill="#142d50" /></svg> : <ShieldCheck size={45} />}<span>Your receiving address</span><strong className="receiving-coordinate">{coordinate||(receivingPending?'Preparing Receiz ID…':'Receiz ID unavailable')}</strong></div>
+    {request.link&&<div className="receive-payment-link">
+      <div>
+        <a className="payment-link" href={request.link}>{request.link.replace(/^https:\/\//,'')}</a>
+        <button type="button" className="text-button receive-link-copy" aria-label={linkCopied?'Payment link copied':'Copy payment link'} data-copied={linkCopied} onClick={()=>void copyLink()}>
+          <CopyFeedbackIcon copied={linkCopied} size={15}/>{linkCopied?'Copied':'Copy link'}
+        </button>
+      </div>
+    </div>}
     {active&&identity.fundedWallet&&<FundedWalletReceive key={'nearby-wallet:'+identity.binding.artifactSha256} identity={identity} offline={offline} onRefresh={onRefresh}/>}
-    {active&&identity.witnessedWallet&&<WitnessedWalletEntrance key={'witnessed-wallet:'+identity.binding.artifactSha256} identity={identity} onRefresh={onRefresh}/>}
-    <PaymentTools username={canonical} amount={amount} initialMode={initialToolsMode}/>{notice && <p className="body-copy" role="status">{notice}</p>}<div className="note-box"><ShieldCheck size={18} /><p>Scanning or tapping opens your selected payment page. The payer reviews and approves the recipient and amount.</p></div></div>;
+    <AmountInput label="Request amount (optional)" value={amount} onChange={setAmount} dollars />
+    {!receivingPending && receivingError && <p role="alert" className="error-message">{receivingError}</p>}
+    {identity.prepareReceivingUsername&&!receivingPending&&!coordinate&&<button className="secondary-button" onClick={()=>setReceivingAttempt(value=>value+1)}>Try receiving ID again</button>}
+    <button className="primary-button" disabled={!request.link} onClick={() => void share()}><Share2 size={17} />{amount?'Share payment request':'Share payment link'}</button>
+    <p className="body-copy small-copy receive-hint">{linkMode==='checkout'?'The payer reviews and pays by card, balance or Note.':'Send opens with your address filled in. The payer reviews before sending money or ownership.'}</p>
+    {notice&&<p className="body-copy" role="status">{notice}</p>}
+
+    <section className="receive-section" aria-labelledby={receiveOptionsHeading}>
+      <h2 id={receiveOptionsHeading}>Other receiving options</h2>
+      <button type="button" className="text-button note-action" onClick={()=>setNoteMode(true)}>Deposit note</button>
+      <div className="dual-actions"><button className="secondary-button" aria-label={addressCopy.copied?(amount?'Payment request copied':'Address copied'):(amount?'Copy payment request':'Copy address')} disabled={!request.link} onClick={() => void copy()}><CopyFeedbackIcon copied={addressCopy.copied}/>{amount?'Copy payment request':'Copy address'}</button><button className="secondary-button" disabled={!request.link || busy} onClick={() => void writeTag()}><Radio size={17} />{busy ? 'Hold tag nearby…' : 'Set up NFC tag'}</button></div>
+      {busy && <button className="text-button" onClick={() => { nfc.current?.abort(); setBusy(false); setNotice('NFC setup cancelled. Your account is unchanged.'); }}>Cancel NFC operation</button>}
+      {tagWritten && <button className="secondary-button" disabled={busy} onClick={() => void verifyTag()}>Verify NFC tag</button>}
+      {tagHelp&&<div className="nfc-manual-url"><p className="body-copy small-copy">Write this URL record in your NFC tag writer. Test the tag with another phone before sharing it.</p><code className="payment-link">{request.nfcUrl}</code><button aria-label={nfcCopy.copied?'NFC URL copied':'Copy NFC URL'} disabled={!request.nfcUrl} className="text-button" onClick={()=>void navigator.clipboard.writeText(request.nfcUrl).then(()=>{nfcCopy.confirm();setNotice('');}).catch(()=>{nfcCopy.clear();setNotice('Select and copy the NFC URL above.');})}><CopyFeedbackIcon copied={nfcCopy.copied}/>Copy NFC URL</button></div>}
+      {active&&identity.witnessedWallet&&<WitnessedWalletEntrance key={'witnessed-wallet:'+identity.binding.artifactSha256} identity={identity} onRefresh={onRefresh}/>}
+    </section>
+
+    <section className="receive-section" aria-labelledby={receiveBusinessHeading}>
+      <h2 id={receiveBusinessHeading}>For your business</h2>
+      <div className="receive-business-actions">
+        <button type="button" className="secondary-button" onClick={()=>setInvoiceMode(true)}>Invoice</button>
+        <button type="button" className="secondary-button" onClick={()=>setCounterMode(true)}>Counter</button>
+        {identity.merchantCounter&&<button type="button" className="secondary-button" onClick={()=>setStoreMode(true)}>Store</button>}
+      </div>
+      <PaymentTools username={canonical} amount={amount} initialMode={initialToolsMode}/>
+    </section>
+  </div>;
 }
 
 export function LiveSend({ identity, active = true, onRefresh = () => {}, initialRequest, initialRecipient, initialMemo='', initialNearbyGuide, marketItems, showcase, onClose: _onClose }: { identity?: OpenIdentity; active?: boolean; onRefresh?: () => void; wallet: SharedWallet | null; marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; initialRequest?: PaymentRequest | null;initialMemo?:string; initialNearbyGuide?:{amount?:string}; initialRecipient?: {userId:string;username:string;displayName?:string}; onClose: () => void }) {

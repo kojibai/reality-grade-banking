@@ -1,0 +1,29 @@
+.public-navigation {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  column-gap:clamp(12px,2.25vw,28px);
+}
+.public-navigation a {
+  display:inline-flex;
+  align-items:center;
+  min-height:36px;
+  padding:0 2px;
+  font-size:clamp(12px,1.25vw,14px);
+  font-weight:550;
+  color:var(--bank-text-secondary,#42566e);
+  border-bottom:2px solid transparent;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.public-navigation a:is(:hover,[aria-current]) {
+  color:var(--bank-link,#244dcb);
+}
+.public-navigation a[aria-current] {
+  border-bottom-color:currentColor;
+}
+.public-navigation a:focus-visible {
+  outline:2px solid var(--bank-link,#244dcb);
+  outline-offset:2px;
+  border-radius:3px;
+}

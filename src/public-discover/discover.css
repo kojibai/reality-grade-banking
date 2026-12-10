@@ -10,8 +10,5 @@ body[data-bank-surface="discover"]{background:var(--bank-page,#fcfbf8)}.discover
 @media(prefers-reduced-motion:reduce){.discover-search-tools{transition:none}}
 
 .discover-header{min-height:44px}
-.discover-workspaces{display:flex;align-items:center;gap:clamp(10px,2.3vw,24px);margin-inline:clamp(8px,2vw,22px) auto}
-.discover-workspaces a{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;color:var(--bank-text-secondary,#42566e);text-decoration:none;font-size:clamp(12px,1.6vw,14px);font-weight:550}
-.discover-workspaces a:hover,.discover-workspaces a:focus-visible{color:var(--bank-link,#254bd8)}
-.discover-workspaces a:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:3px}
-@media(max-width:380px){.discover-workspaces{gap:4px;margin-inline:4px auto}.discover-workspaces a{padding-inline:1px}.discover-header>div{gap:6px}}
+.discover-workspaces{margin-inline:clamp(12px,4vw,36px) auto}
+@media(max-width:560px){.discover-header{height:auto;display:grid;grid-template-columns:1fr auto;row-gap:4px}.discover-workspaces{grid-column:1/-1;grid-row:2;margin-inline:0}.discover-header>div{grid-column:2;grid-row:1;gap:8px}}
