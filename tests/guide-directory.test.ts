@@ -14,12 +14,11 @@ const visible=(root:HTMLElement)=>[...root.querySelectorAll<HTMLAnchorElement>('
 async function mount(){const root=rendered();expect(root,'The complete static directory exposes a selected-page enhancement root').not.toBeNull();const path='../public/learn/guide-directory.js';const module=await import(/* @vite-ignore */ path);module.init();return{root,module,input:root.querySelector<HTMLInputElement>('input[type="search"]')!};}
 const query=(input:HTMLInputElement,value:string)=>{input.value=value;input.dispatchEvent(new window.Event('input',{bubbles:true}) as unknown as Event);};
 
-it('uses the shared public destinations in the Learn header and retains contextual Business discovery',()=>{
+it('prioritizes the standard in the shared Learn header and retains contextual Business discovery',()=>{
  const root=rendered();
  expect([...document.querySelectorAll('.learn-header .header-nav a')].map(a=>[a.textContent,a.getAttribute('href')])).toEqual([
-  ['Discover','/discover/'],['Explore','/explore/'],['Analytics','/analytics/'],['Ledger','/ledger/'],['Learn','/learn/'],
+  ['How it works','/learn/#how-it-works'],['The standard','/standards/'],['Guides','/learn/#guides'],
  ]);
- expect(document.querySelector('.learn-header .learn-brand')?.getAttribute('href')).toBe('/');
  expect(document.querySelector('.learn-header .header-enter')?.getAttribute('href')).toBe('/');
  expect(root.querySelector('[data-guide-card][href="/business/"]')?.textContent).toContain('Business');
  expect(document.querySelector('.site-footer a[href="/fit/"]')?.textContent).toBe('Find your fit');

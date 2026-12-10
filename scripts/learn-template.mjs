@@ -11,7 +11,6 @@ import {portabilityPages} from '../src/content/portability-pages.mjs';
 import {standardPages} from '../src/content/standard-pages.mjs';
 import {outcomePages} from '../src/content/outcome-pages.mjs';
 import {bankMarkSvg} from '../branding/bank-mark.mjs';
-import {publicDestinations} from '../src/components/public-navigation.mjs';
 // Public, static learning surfaces. No account state or application runtime is loaded here.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -88,8 +87,8 @@ const reserve = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const layers = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>';
 
 export function learnHeader() {
-  const links=publicDestinations.map(({href,label})=>`<a href="${href}"${href==='/learn/'?' aria-current="location"':''}>${label}</a>`).join('');
-  return `<a class="skip-link" href="#main">Skip to content</a><header class="learn-header"><div class="learn-shell header-inner"><a class="learn-brand" href="/" aria-label="${brandText(branding.applicationName)} home">${bankMarkSvg}</a><nav class="header-nav" aria-label="Main navigation">${links}</nav><a class="learn-button button-ink header-enter" href="/">Enter bank ${arrow}</a></div><div class="reading-progress" aria-hidden="true"></div></header>`;
+  const base = '/learn/';
+  return `<a class="skip-link" href="#main">Skip to content</a><header class="learn-header"><div class="learn-shell header-inner"><a class="learn-brand" href="/learn/" aria-label="${brandText(branding.applicationName)} Learn">${bankMarkSvg}</a><nav class="header-nav" aria-label="Learn navigation"><a href="${base}#how-it-works">How it works</a><a href="/standards/">The standard</a><a href="${base}#guides">Guides</a></nav><a class="learn-button button-ink header-enter" href="/">Enter bank ${arrow}</a></div><div class="reading-progress" aria-hidden="true"></div></header>`;
 }
 
 const flowPaths = [
@@ -107,7 +106,7 @@ const noteShowcase = `<div class="article-notes motion-region"><div class="notes
 
 export function learnHome() {
   return `${learnHeader()}<main id="main" data-coop><section class="learn-hero learn-shell motion-region"><div class="hero-copy"><h1>Your money.<br><span>Your choice.</span></h1><p>Send, receive and use your money. Its Original carries the record of where it came from, who owns it and how it moved.</p><div class="hero-actions"><a class="learn-button button-cobalt" href="/">Enter bank ${arrow}</a><a class="text-action" href="#how-it-works">See how it works ${down}</a></div></div><div class="hero-art" aria-hidden="true"><div class="glass-shadow"></div><img class="proof-glass" src="/learn/proof-glass.webp" width="1000" height="1000" alt="" decoding="async" fetchpriority="high"></div><div class="hero-footnote"><span>Your value should carry its proof.</span><span>Hold it. Move it. Put it to work.</span></div></section>
-  <nav class="learn-shell value-note learn-topics" aria-label="Learn topics"><a href="#how-it-works">How it works</a><a href="/standards/">The standard</a><a href="#guides">Guides</a><a href="/guide/">User guide</a></nav>
+  <nav class="learn-shell value-note" aria-label="Practical help"><a href="/guide/">Have a task in mind? Follow the user guide ↗</a></nav>
   <section id="how-it-works" class="learn-shell possibilities motion-region"><div class="possibility-copy reveal"><h2>Same familiar actions.<br><span>Entirely new possibilities.</span></h2><p>A proof object keeps the asset, its ownership, and its history connected.</p></div><div class="reveal flow-wrap">${flow}</div></section>
   <div class="learn-shell">${productWalkthrough({id:'learn-banking',compact:true})}</div>
   <div class="learn-shell value-note reveal">Your money moves. Its proof stays with it.</div>
