@@ -32,7 +32,11 @@ it('uses the existing logo in the top navigation and keeps the name in the foote
  expect(doc.querySelector('header a[href="/business/"]')).toBeNull();
 });
 it('connects free participation to the paid offer without describing fiat funding as destruction',()=>{
- const home=learnHome();expect(home).toContain('Your money.');expect(home).toContain('Its Original carries the record of where it came from, who owns it and how it moved.');expect(home).toContain('href="/business/"');
+ const home = new DOMParser().parseFromString(learnHome(), 'text/html');
+ const hero = home.querySelector('.learn-hero .hero-copy')!;
+ expect(hero.querySelector('h1')?.textContent).toContain('Your money.');
+ expect(hero.querySelector('p')?.textContent).toBe('Use your money the moment you’re paid. Its proof travels with it, so you can show where it came from, prove it’s yours and follow how it moved.');
+ expect(home.querySelector('a[href="/business/"]')).not.toBeNull();
  const economy=learningPages.find(page=>page.slug==='proof-native-economy')!;
  expect(JSON.stringify(economy)).toContain('Carry the history with the asset and keep the evidence with the payment.');
  expect(JSON.stringify(learningPages.find(page=>page.slug==='deposits'))).toContain('Bring your money into proof');
