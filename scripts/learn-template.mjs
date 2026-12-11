@@ -40,7 +40,7 @@ const solutionGuides=[
  {...emailGuidePage,group:'Banking'},
  {...bookingGuidePage,group:'Banking'},
  {...institutionScorecardPage},
- {slug:'accept-the-money',path:'/accept/',group:'Standards',title:'Accept the money',description:'Experience payment providers and proof-native receiving side by side. Follow value into its next payment.'},
+ {slug:'accept-the-money',path:'/accept/',group:'Standards',title:'Accept the money',description:'Compare how a payment arrives and how you can verify it. Follow value into its next payment.'},
  {slug:'build-independent-bank',path:'/build/',group:'Standards',title:'Build your own bank',description:'Build an independent bank, wallet or merchant receiver. Follow the proof, receiving requirements and existing SDK.'},
  {...paymentGuidePage,group:'Banking',title:'The payment experience'},
  {...matterPage,group:'Assets'},
@@ -115,10 +115,10 @@ export function learnHome() {
   <section id="your-identity" class="learn-shell identity-section motion-region"><div class="identity-copy reveal"><h2>Your identity.<br>In your hands.</h2><p>Your identity opens your account.<br>Your signing key stays on your device.</p><a class="underlined-action" href="/learn/receiz-id/">Understand your Identity Record ${arrow}</a></div><div class="identity-diagram reveal"><div class="identity-mark" aria-hidden="true">${fingerprint}</div><div class="identity-points"><div><h3>Device-held signing</h3><p>Your signing key stays on your device.</p></div><div><h3>Exact sealed sources</h3><p>Linked to verifiable originals.</p></div><div><h3>Inspectable continuity</h3><p>A clear, traceable history you can review.</p></div></div><svg viewBox="0 0 560 340" aria-hidden="true"><path d="M192 88 254 18h45M206 170l48-30h45M204 248l50 40h45"/><circle cx="192" cy="88" r="4"/><circle cx="206" cy="170" r="4"/><circle cx="204" cy="248" r="4"/></svg></div></section>
   <section id="guides" class="learn-shell guide-section"><div class="reveal"><p class="section-intro">Go a little deeper.</p><h2>The foundations.</h2></div><div class="guide-list">${[
     ['01','Your identity','Open your account and keep your value and history connected. Your signing key stays with you.','receiz-id'],
-    ['02','Proof objects & ownership','Understand the original source, ownership, and the possibilities of physical custody.','proof-objects'],
+    ['02','Prove what you own','See how to verify what you own and follow its history, including for physical assets.','proof-objects'],
     ['03','Where your funds come from','One account. Complete source records. Money that carries its proof.','reserve-and-settlement'],
     ['04','Why an Original has value','See how a sealed origin carries intrinsic value, how its own PBI signature unlocks access, and how to reproduce the calculation.','how-value-works'],
-    ['05','Your Vaults','Hold your money and originals separately. Share the proof without sharing access.','/vaults/'],
+    ['05','Your Vaults','Hold your money and records separately. Share proof without sharing access.','/vaults/'],
     ['06','Protect your value','See the protection behind separate Vault authority and optional passkey encryption.','/protect/'],
     ['07','The cooperative economy','Put what your members already produce to work through defined rights and connected proof.','/coops/'],
     ['08','Governance','Follow a real proposal from the founding charter to the public ballot.','governance'],

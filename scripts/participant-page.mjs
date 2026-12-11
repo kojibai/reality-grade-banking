@@ -7,7 +7,7 @@ export { participantPage } from "../src/content/participant-page.mjs";
 
 const workflows = [
   { id: 'get-paid', name: 'Get paid', title: 'Give the next payment its context.', state: 'Customer identity · Verifiable payment record', detail: 'A business can use the same participant identity and give the customer a payment record they can keep and verify.', href: '/pay/', link: 'Explore Bankeiz Pay' },
-  { id: 'keep', name: 'Keep the Original', title: 'Hold the complete record.', state: 'Participant-held Original · Proof history', detail: 'The participant can keep the exact sealed Original with its carried evidence. The transaction remains inspectable when they open it in another compatible reader.', href: '/proof/', link: 'Open the proof' },
+  { id: 'keep', name: 'Keep the Original', title: 'Hold the complete record.', state: 'Your saved record · Verified history', detail: 'The participant can keep the exact sealed Original with its carried evidence. The transaction remains inspectable when they open it in another compatible reader.', href: '/proof/', link: 'Open the proof' },
   { id: 'verify', name: 'Verify elsewhere', title: 'Use the payment evidence in the next workflow.', state: 'Same Original · Independent verification', detail: 'An authorized recipient can inspect the exact Original. The next business can start with evidence already created while keeping its own operations and decisions independent.', href: '/verify/', link: 'Explore independent verification' },
 ];
 
@@ -60,8 +60,8 @@ export function participantContent() {
       <div class="pt-actions"><a class="learn-button button-cobalt" href="#workflow">See how it works</a><a href="#watch">Watch the narrated explainer</a></div></div>
       <figure class="pt-hero-figure" aria-label="Separate service accounts and databases compared with independent experiences around one participant-held Original">
         <div class="pt-visual-isolated"><h2>App-owned records</h2><div><span>Account</span><span>History</span><span>Database</span></div><p>Repeat at every new service.</p></div>
-        <div class="pt-visual-native"><h2>Participant-held Originals</h2><div><span>Bankeiz Pay</span><span>Your Vault</span><span>Verifier</span></div>
-        <p class="pt-source">Receiz ID · Original · Verified history</p></div>
+        <div class="pt-visual-native"><h2>Records customers can keep</h2><div><span>Bankeiz Pay</span><span>Your Vault</span><span>Verifier</span></div>
+        <p class="pt-source">Receiz ID · Payment record · Verified history</p></div>
       </figure>
     </div>
     ${publicNetwork()}
@@ -109,7 +109,7 @@ export function participantContent() {
     <header><p class="pt-eyebrow">For existing products</p><h2>Make today’s customer history useful in the next product.</h2>
     <p>Every app-only account and payment record makes a future transition harder. Start with one workflow while you can choose the scope, prove continuity, and give customers a reason to bring their state to your next experience.</p></header>
     <div class="pt-action-band pt-migration"><div><h3>Bring one workflow to the call.</h3>
-    <p>We’ll help map your existing accounts, source records, and permissions, preserve held Originals, and qualify what customers can carry into a second compatible application.</p>
+    <p>We’ll help map your existing accounts, records, and permissions so customers can use their verified history in a second compatible app.</p>
     <ol><li>Identify the first cross-platform workflow.</li><li>Map the authorized legacy records and verify the held proof.</li><li>Test participant continuity before expanding the rollout.</li></ol></div>
     <div class="pt-actions"><a class="learn-button button-cobalt" href="/book/bjklock/">Schedule a migration session</a><a href="https://kojib.com/technology/identity/#delivery">See Kojib integration pricing</a></div></div>
   </section>
