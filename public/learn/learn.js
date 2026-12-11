@@ -3,17 +3,56 @@
   const root = document.documentElement;
 
 
-  // The browser can load posters and default captions even for a closed video.
-  // Activate the native player only when its disclosure is first opened.
+  const filmDisclosure = '[data-learn-film]';
   const activateFilm = disclosure => {
-    if (!disclosure.open || !disclosure.matches('details[data-learn-film]')) return;
     const template = disclosure.querySelector('template');
     if (template) template.replaceWith(template.content);
+    const video = disclosure.querySelector('video');
+    const media = video?.dataset.filmSrc;
+    if (media) {
+      const captions = video.querySelector('track');
+      captions.src = media + '.en.vtt';
+      captions.track.mode = 'showing';
+      video.src = media + '.mp4';
+    }
+    return video;
   };
-  document.addEventListener('toggle', event => {
-    if (event.target instanceof HTMLDetailsElement) activateFilm(event.target);
+  // Open and play in the same user gesture, including native keyboard activation.
+  // The asynchronous toggle event is too late for iOS to authorize audible playback.
+  document.addEventListener('click', event => {
+    const control = event.target.closest?.('summary,[data-watch-guide-film]');
+    if (!control || event.defaultPrevented) return;
+    const disclosure = control.parentElement;
+    let video;
+    if (disclosure.matches(filmDisclosure)) {
+      if (disclosure.open) {
+        disclosure.querySelector('video')?.pause();
+        return;
+      }
+      event.preventDefault();
+      disclosure.open = true;
+      video = activateFilm(disclosure);
+    } else if (control.hash && !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) {
+      const film = document.getElementById(control.hash.slice(1));
+      if (film) video = activateFilm(film);
+    }
+    void video?.play().catch(() => {});
+  });
+  document.querySelectorAll(filmDisclosure + '[open]').forEach(activateFilm);
+
+  let activeFilm;
+  document.addEventListener('play', event => {
+    const video = event.target;
+    if (!video.matches?.('[data-guide-film-player]') || activeFilm === video) return;
+    activeFilm?.pause();
+    delete video.dataset.filmSrc;
+    activeFilm = video;
   }, true);
-  document.querySelectorAll('details[data-learn-film][open]').forEach(activateFilm);
+  addEventListener('receiz-bank:surface', () => {
+    if (activeFilm?.isConnected && !activeFilm.closest('[hidden]')) return;
+    activeFilm?.pause();
+    activeFilm = null;
+  });
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let revealObserver;

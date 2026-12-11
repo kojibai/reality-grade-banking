@@ -57,7 +57,7 @@ export function participantContent() {
     <div class="pt-hero-grid">
       <div><p class="pt-eyebrow">One Object. Unlimited Experiences.</p><h1>A new experience.<br><em>The same customer.</em></h1>
       <p class="pt-intro">People can arrive with their identity, money, assets, and verified history. Build the next financial experience around what they already carry.</p>
-      <div class="pt-actions"><a class="learn-button button-cobalt" href="#workflow">See how it works</a><a href="#watch">Watch the narrated explainer</a></div></div>
+      <div class="pt-actions"><a class="learn-button button-cobalt" href="#workflow">See how it works</a><a href="#watch" data-watch-guide-film>Watch the narrated explainer</a></div></div>
       <figure class="pt-hero-figure" aria-label="Separate service accounts and databases compared with independent experiences around one participant-held Original">
         <div class="pt-visual-isolated"><h2>App-owned records</h2><div><span>Account</span><span>History</span><span>Database</span></div><p>Repeat at every new service.</p></div>
         <div class="pt-visual-native"><h2>Records customers can keep</h2><div><span>Bankeiz Pay</span><span>Your Vault</span><span>Verifier</span></div>
@@ -70,8 +70,8 @@ export function participantContent() {
   <section class="learn-shell pt-section" id="watch">
     <div class="pt-film">
       <div><p class="pt-eyebrow">From one app to an ecosystem</p><h2>Build around people who already exist.</h2><p>See how carrying identity, ownership, and work changes the beginning of every new product.</p></div>
-      <video controls playsinline preload="none" width="1280" height="720" poster="/participant-media/participant-poster.webp" aria-label="One Object. Unlimited Experiences. A narrated Bankeiz explainer">
-        <source src="/participant-media/participant.mp4" type="video/mp4"><track kind="captions" srclang="en" label="English" src="/participant-media/participant.en.vtt">
+      <video data-guide-film-player data-film-src="/participant-media/participant" src="/participant-media/participant.mp4" controls playsinline preload="none" width="1280" height="720" poster="/participant-media/participant-poster.webp" aria-label="One Object. Unlimited Experiences. A narrated Bankeiz explainer">
+        <track kind="captions" srclang="en" label="English" src="/participant-media/participant.en.vtt" default>
       </video>
     </div>
   </section>
