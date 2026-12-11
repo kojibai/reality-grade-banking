@@ -14,6 +14,7 @@ export function init(router, install, decode) {
   // retained without mounting the shared router before navigation intent.
   let index = router ? null : document.getElementById('bank-public-route-index');
   let staged;
+  const directWorkExample = !router && document.querySelector('[data-client-work-root]');
   function heldNavigation(){
     return router??(staged??={pages:index?JSON.parse(index.textContent):{},aliases:{},bank:{styles:[]}});
   }
@@ -72,7 +73,12 @@ export function init(router, install, decode) {
   function destination(link){
     if(!link||link.download||link.target&&link.target!=='_self')return;
     const url=new URL(link.href,location.href);
-    if(url.origin===location.origin&&!url.search&&url.pathname!==location.pathname&&!independent.has(url.pathname))return url;
+    if(url.origin!==location.origin||url.search||url.pathname===location.pathname||independent.has(url.pathname))return;
+    // Direct Work examples keep their related documents and checkout native.
+    // A previously retained Learn session already owns its router.
+    if(!router&&(link.hasAttribute('data-business-checkout')||
+      directWorkExample&&!link.closest('.site-footer')&&routes.has(url.pathname.replace(/\/?$/,'/'))))return;
+    return url;
   }
   const footerLink = event => event.target.closest?.('.site-footer a[href]');
   function observeFooter(){

@@ -105,12 +105,12 @@ const flow = `<div class="proof-flow" role="img" aria-label="Money, physical ass
 
 const noteShowcase = `<div class="article-notes motion-region"><div class="notes-gallery notes-gallery-single"><figure class="note-specimen reveal"><img src="/learn/settlement-note.webp" width="1620" height="972" style="width:100%;max-width:100%;height:auto" loading="lazy" decoding="async" alt="Unissued $100 Settlement Note specimen, carrying its funded amount and source composition"><figcaption><h3>Your money. In one Settlement Note.</h3><span>The money and its proof travel together.</span></figcaption></figure></div><p class="specimen-caption">Illustrative $100 design. Unissued specimen, with no spendable value. The original preserves its exact funded units and source history.</p><div class="note-benefits reveal"><div><span>01</span><h3>Ready to give.</h3><p>Start with a completed Note addressed to the recipient. Its Original carries the amount, source and accepted handover.</p></div><div><span>02</span><h3>Pass it directly.</h3><p>Deliver the complete Original person to person using an offline file transfer. Either person can carry it without opening a banking application.</p></div><div><span>03</span><h3>Keep the money and proof.</h3><p>The recipient keeps the addressed Note and its complete history. Banking applications provide convenient tools for verification, account deposits and managing what comes next.</p></div></div></div>`;
 
-export function learnFilm(file, title) {
-  const media = `/films/${file}`;
-  const poster = `${media}.webp`;
-  const video = native => `<video data-guide-film-player controls playsinline preload="none" poster="${poster}" width="1280" height="720" aria-label="${title}" ${native ? `src="${media}.mp4"` : `data-film-src="${media}"`}><track kind="captions" ${native ? `src="${media}.en.vtt"` : ''} srclang="en" label="English" default></video>`;
-  const playIcon = '<span class="learn-film-play" aria-hidden="true">&#9654;</span>';
-  return `<details class="learn-film" data-learn-film><summary>${playIcon}<span>${title}</span></summary><template>${video(false)}</template><noscript data-guide-film-fallback>${video(true)}</noscript></details>`;
+export function learnFilm(file, title, { media = `/films/${file}`, poster = `${media}.webp` } = {}) {
+  const video = native => `<video data-guide-film-player controls playsinline preload="none" poster="${poster}" aria-label="${title}" ${native ? `src="${media}.mp4"` : `data-film-src="${media}"`}><track kind="captions" ${native ? `src="${media}.en.vtt"` : ''} srclang="en" label="English" default></video>`;
+  return `<details class="learn-film" data-learn-film>
+    <summary><span class="learn-film-copy"><span class="learn-film-play" aria-hidden="true"></span><span class="learn-film-title"><span class="learn-film-watch">Watch the film</span><span class="learn-film-close">Close film</span><strong>${title}</strong></span></span><img class="learn-film-poster" src="${poster}" alt="" width="1280" height="720" loading="lazy" decoding="async"></summary>
+    <div class="learn-film-player"><template>${video(false)}</template><noscript data-guide-film-fallback>${video(true)}</noscript></div>
+  </details>`;
 }
 
 export function learnHome() {

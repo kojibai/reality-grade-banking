@@ -1,6 +1,6 @@
 import {agentWorkflowMoment,dailyMoneyWalkthrough} from './product-walkthrough.mjs';
 import {clientWorkDemo} from './client-work-demo.mjs';
-import {learnHeader} from './learn-template.mjs';
+import {learnFilm,learnHeader} from './learn-template.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import {businessOffer,businessBenefits,businessQuestions} from '../src/content/business-offer.mjs';
 import {businessScene} from './business-scene.mjs';
@@ -20,6 +20,7 @@ export function businessContent(){return `${learnHeader()}<main id="main" class=
   ${businessPriceCard([])}
  </section>
  <section class="learn-shell business-hero-visual" aria-label="From your money records to a clear next step">${businessScene('context',['Your payments & commitments','The full picture, together','A clear next money move'],{eager:true})}<a class="business-text-link" href="/fit/">See it for your kind of business${arrow}</a></section>
+ <section class="learn-shell learn-films" aria-label="Business film">${learnFilm('bankeiz-business-studio','Room for the next project')}</section>
  <section id="how-it-works" class="learn-shell business-workflow"><h2>Ask about your money.<br>Leave with a useful next step.</h2><ol>
   <li><span aria-hidden="true">01</span><h3>Bring one money question</h3><p>What is this payment for? What still needs following up? Can this expense fit? Ask naturally. Your available payment records and conversation history give the answer its starting point.</p></li>
   <li><span aria-hidden="true">02</span><h3>Get the picture together</h3><p>Connect the amount to the client, the work and the available history. Work through your cash position and the questions that need an answer.</p></li>

@@ -9,7 +9,7 @@
     if (template) template.replaceWith(template.content);
     const video = disclosure.querySelector('video');
     const media = video?.dataset.filmSrc;
-    if (media) {
+    if (media && !video.hasAttribute("src")) {
       const captions = video.querySelector('track');
       captions.src = media + '.en.vtt';
       captions.track.mode = 'showing';
@@ -33,8 +33,14 @@
       disclosure.open = true;
       video = activateFilm(disclosure);
     } else if (control.hash && !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) {
-      const film = document.getElementById(control.hash.slice(1));
-      if (film) video = activateFilm(film);
+      const section = document.getElementById(control.hash.slice(1));
+      const film = section?.querySelector(filmDisclosure);
+      if (film) {
+        film.open = true;
+        video = activateFilm(film);
+      } else if (section) {
+        video = activateFilm(section);
+      }
     }
     void video?.play().catch(() => {});
   });

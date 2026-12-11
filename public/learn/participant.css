@@ -59,7 +59,6 @@
 .pt-section header p:last-child, .pt-film div p:last-child, .pt-close p:last-of-type { margin-top: 10px; color: var(--pt-muted); }
 .pt-film { grid-template-columns: .7fr 1.3fr; }
 .pt-film h2 { font-size: clamp(1.9rem, 3.5vw, 3rem); }
-.pt-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--pt-line); border-radius: 12px; background: #13271e; }
 
 .pt-workflow { padding: clamp(10px, 2.2vw, 24px); margin: 20px 0 0; min-inline-size: 0; }
 .pt-workflow legend { padding-inline: 6px; font-size: .86rem; font-weight: 670; }

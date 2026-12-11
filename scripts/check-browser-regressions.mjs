@@ -411,6 +411,26 @@ try{
   const page=await context.newPage();
   try{
    await page.goto(origin+'/learn/earn-from-originals/');
+   const scene=page.locator('.originals-time-scene');
+   const timeline=await scene.evaluate(panel=>{
+    const thread=panel.querySelector('.originals-time-thread').getBoundingClientRect();
+    const labels=[...panel.querySelectorAll('.originals-time-label')];
+    const expectedColors=['--bank-surface','--bank-surface-raised'].map(token=>{
+     const probe=document.createElement('span');
+     probe.style.color='var('+token+')';
+     panel.append(probe);
+     const color=getComputedStyle(probe).color;
+     probe.remove();
+     return color;
+    });
+    const gradient=getComputedStyle(panel).backgroundImage;
+    return {
+     labelsAreUnfilled:labels.every(label=>getComputedStyle(label).backgroundColor==='rgba(0, 0, 0, 0)'),
+     threadClearsLabels:labels[0].getBoundingClientRect().bottom<thread.top&&thread.bottom<labels[1].getBoundingClientRect().top,
+     hasThemeGradient:expectedColors.every(color=>gradient.includes(color))
+    };
+   });
+   assert.deepEqual(timeline,{labelsAreUnfilled:true,threadClearsLabels:true,hasThemeGradient:true},'The mobile timeline must paint with theme colors, clear labels, and a connector confined to the gap.');
    const chain=page.locator('.originals-value-chain');
    assert.deepEqual(await chain.locator('strong').allTextContents(),['Seal','Accrue','Sign','Unlock']);
    const steps=await chain.locator('div > span').evaluateAll(badges=>badges.map(badge=>{

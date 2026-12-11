@@ -1,4 +1,4 @@
-import { learnHeader } from './learn-template.mjs';
+import { learnFilm, learnHeader } from './learn-template.mjs';
 import { siteFooterHtml } from './site-footer.mjs';
 import { PUBLIC_PROFILE_GROWTH_START } from '../src/observatory/profile-growth-window.mjs';
 import directory from '../src/observatory/public-directory.json' with { type: 'json' };
@@ -70,9 +70,9 @@ export function participantContent() {
   <section class="learn-shell pt-section" id="watch">
     <div class="pt-film">
       <div><p class="pt-eyebrow">From one app to an ecosystem</p><h2>Build around people who already exist.</h2><p>See how carrying identity, ownership, and work changes the beginning of every new product.</p></div>
-      <video data-guide-film-player data-film-src="/participant-media/participant" src="/participant-media/participant.mp4" controls playsinline preload="none" width="1280" height="720" poster="/participant-media/participant-poster.webp" aria-label="One Object. Unlimited Experiences. A narrated Bankeiz explainer">
-        <track kind="captions" srclang="en" label="English" src="/participant-media/participant.en.vtt" default>
-      </video>
+      ${learnFilm('participant', 'One Object. Unlimited Experiences.', {
+        media: '/participant-media/participant', poster: '/participant-media/participant-poster.webp',
+      })}
     </div>
   </section>
 

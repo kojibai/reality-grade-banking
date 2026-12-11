@@ -518,7 +518,7 @@ it('explains the full Business value to a regular unpaid agent question in custo
  try{
   await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Help with the work I need to finish');await f.submit();
   const reply=f.host.querySelector('.bank-twin-access-reply')!;
-  for(const outcome of ['Know where your money stands','Make getting paid less work','Get the money admin off your evening','Work through the next money move','Keep clients moving while you work','compatible apps','$149/month'])expect(reply.textContent).toContain(outcome);
+  for(const outcome of ['Know where your money stands','Make getting paid less work','Get the money admin off your evening','Work through the next money move','Keep clients moving while you work','connected across conforming apps','$149/month'])expect(reply.textContent).toContain(outcome);
   expect(reply.textContent).toContain('same account');expect(reply.textContent).toContain('supported value stay free');
   expect(f.api.twin.ask).not.toHaveBeenCalled();
  }finally{f.unmount();}
