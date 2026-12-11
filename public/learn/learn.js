@@ -2,6 +2,19 @@
 (() => {
   const root = document.documentElement;
 
+
+  // The browser can load posters and default captions even for a closed video.
+  // Activate the native player only when its disclosure is first opened.
+  const activateFilm = disclosure => {
+    if (!disclosure.open || !disclosure.matches('details[data-learn-film]')) return;
+    const template = disclosure.querySelector('template');
+    if (template) template.replaceWith(template.content);
+  };
+  document.addEventListener('toggle', event => {
+    if (event.target instanceof HTMLDetailsElement) activateFilm(event.target);
+  }, true);
+  document.querySelectorAll('details[data-learn-film][open]').forEach(activateFilm);
+
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let revealObserver;
   let motionObserver;
