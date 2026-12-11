@@ -15,7 +15,7 @@ export function OfflineCashOptions({notice,canSendNearby,onSendNearby}:{notice:W
     {(sendNearby||notice.support)&&<details><summary>{notice.support?'Offline Cash setup options':'Offline Cash setup details'}</summary>
       {sendNearby&&<p><strong>{notice.title}</strong> {notice.message}</p>}
       {notice.support&&<>
-        <p>Offline Cash lets people with compatible devices receive and spend it again while they’re still offline.</p>
+        <p>Offline Cash lets people with devices that meet the Offline Cash requirements receive and spend it again while they’re still offline.</p>
         <ul>
           <li>Try your device’s built-in authenticator in an up-to-date browser, or <a href="/conformance/#device-evidence">check a device or NFC security key</a> you already have. The check shows what the authenticator provides.</li>
           <li>Ask your browser or device provider to support {notice.support.requirement}. <a href="/conformance/#request-platform-support">See the platform requirements</a>.</li>

@@ -8,7 +8,7 @@ export { participantPage } from "../src/content/participant-page.mjs";
 const workflows = [
   { id: 'get-paid', name: 'Get paid', title: 'Put the payment to work.', state: 'Customer identity · Verifiable payment record', detail: 'Use the identity the customer already carries. They receive a payment record they can keep and verify themselves.', href: '/pay/', link: 'Explore Bankeiz Pay' },
   { id: 'keep', name: 'Keep the Original', title: 'Hold the complete record.', state: 'Your saved record · Verified history', detail: 'Keep the complete sealed payment record, with its proof still inside. You can carry the file anywhere and verify it directly from the Original.', href: '/proof/', link: 'Open the proof' },
-  { id: 'verify', name: 'Verify elsewhere', title: 'Use the payment evidence in the next workflow.', state: 'Same Original · Independent verification', detail: 'Share the Original with someone you choose. They can check the evidence directly and use it to make their own decision.', href: '/verify/', link: 'Explore independent verification' },
+  { id: 'verify', name: 'Verify elsewhere', title: 'Use the payment evidence in the next workflow.', state: 'Same Original · Independent verification', detail: 'Share the Original with someone you choose. A conforming reader checks the evidence from the file under the published Receiz proof rules. They can use it to make their own decision.', href: '/verify/', link: 'Explore independent verification' },
 ];
 
 const comparison = [
@@ -86,7 +86,7 @@ export function participantContent() {
         ${workflows.map(workflow => `<article class="pt-workflow-card" data-workflow="${workflow.id}"><h3>${workflow.title}</h3><p>${workflow.detail}</p><p class="pt-workflow-state">${workflow.state}</p><a href="${workflow.href}">${workflow.link}</a></article>`).join('')}
       </div>
     </fieldset>
-    <p class="pt-note">Illustrative workflow. A signing key proves control of Receiz ID. People choose what private information to share. They authorize financial actions separately.</p>
+    <p class="pt-note">Illustrative workflow. A signing key proves control of Receiz ID. People choose what private information to share and authorize financial actions separately. <a href="/conformance/">See the conformance checks.</a></p>
   </div></section>
 
   <section class="learn-shell pt-section" id="compare">

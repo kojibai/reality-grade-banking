@@ -82,7 +82,7 @@ export function ProofPortabilityPanel({ identity }: { identity: OpenIdentity }) 
     {review && <section className="proof-import-review" aria-label="Verified proof import review">
       <div className="section-heading"><h3><FileCheck2 size={17} />{review.items.length} verified {review.items.length === 1 ? 'proof' : 'proofs'}</h3><span className="muted">{(review.totalBytes / 1024).toLocaleString(undefined, { maximumFractionDigits: 0 })} KB</span></div>
       <ul className="proof-import-items">{review.items.map(item => <li key={item.digest}><strong>{item.title}</strong><span>{item.filename}</span>{item.operationId && <code>{item.operationId}</code>}</li>)}</ul>
-      <p className="body-copy small-copy">Import keeps the exact verified originals on this device and restores compatible account history. It does not move funds, replace pending transactions or restore note custody.</p>
+      <p className="body-copy small-copy">Import keeps the exact verified originals on this device and restores the verified account history it carries. It does not move funds, replace pending transactions or restore note custody.</p>
       <button className="primary-button" disabled={busy || !review.items.length} onClick={() => void run(async (lib, current) => {
         const result = await lib.retain(review); if (!current()) return;
         const history = result.accountHistory === 'restored' ? ' Verified account history restored.' : result.accountHistory === 'retained' ? ' Account originals saved as evidence; the current account view is unchanged.' : '';

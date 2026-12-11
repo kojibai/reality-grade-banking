@@ -118,7 +118,7 @@ function TwinAccessReply({onUpgrade,business=false}:{onUpgrade():void;business?:
     <li><strong>Make getting paid less work.</strong> Prepare a clear payment request, client response or follow-up with the work and available payment history in view.</li>
     <li><strong>Get the money admin off your evening.</strong> Turn the records you bring into a useful summary, working document or handover you can review.</li>
     <li><strong>Work through the next money move.</strong> Compare an upcoming cost or prepare a supported payment to people or employees. Review the recipient, amount and action before approving it.</li>
-    <li><strong>Keep clients moving while you work.</strong> Set up answers to payment questions, your domain and team routes. Keep the supported context connected across compatible apps.</li>
+    <li><strong>Keep clients moving while you work.</strong> Set up answers to payment questions, your domain and team routes. Keep the supported context connected across conforming apps.</li>
   </ul><p>Ask here with the background you choose. Set up your agent, client payment answers, domain and team routes in the same account. Keep your ID, messages and history. Core banking remains available; Business is an optional addition for the extra money work.</p><p><strong>Business — $149/month.</strong> Renews monthly until cancelled. Review the plan before paying. Your core proof objects, ownership and supported value stay free.</p><button type="button" onClick={onUpgrade}>{business?'Get Business — $149/month':'Explore Business'}<ArrowUpRight size={16}/></button></div>;
 }
 function ConversationAvatar({row,owner}:{row:ChatConversation;owner:string}){

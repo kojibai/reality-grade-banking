@@ -10,36 +10,43 @@ export function init(router, install, decode) {
   let leaving = false;
   const visibleLearn = () => !leaving&&!document.hidden&&document.body.dataset.bankSurface==='learn';
   const independent = new Set(['/docs/','/learn/resources/','/legal/']);
-  const hasPage = path => {
-    const page=router?.pages[router.pathname(path)];
-    return path==='/'?Boolean(router?.bankAvailable()):Boolean(page&&(page.content||router.runtimeRoots.has(page.runtime)));
-  };
-  function accept(held){
-    for(const [path,page] of Object.entries(held.pages)){
-      if(!router.pages[path]||!router.pages[path].content&&!router.runtimeRoots.has(page.runtime))router.pages[path]=page;
-    }
-    Object.assign(router.aliases,held.aliases);
-    if(held.bank&&!router.bank.entry)Object.assign(router.bank,held.bank);
+  // Keep cold guide entries on their own document. Warmed packets can be
+  // retained without mounting the shared router before navigation intent.
+  let index = router ? null : document.getElementById('bank-public-route-index');
+  let staged;
+  function heldNavigation(){
+    return router??(staged??={pages:index?JSON.parse(index.textContent):{},aliases:{},bank:{styles:[]}});
   }
-  function start(opened){
+  const hasPage = path => {
+    const held=router??staged;
+    const key=path.endsWith('/')?path:path+'/';
+    const page=held?.pages[router?.pathname(path)??held.aliases[key]??key];
+    return key==='/'?Boolean(router?router.bankAvailable():held?.bank.entry):Boolean(page&&(page.content||router?.runtimeRoots.has(page.runtime)));
+  };
+  function accept(incoming){
+    const held=heldNavigation();
+    for(const [path,page] of Object.entries(incoming.pages)){
+      if(!held.pages[path]||!held.pages[path].content&&!router?.runtimeRoots.has(page.runtime))held.pages[path]=page;
+    }
+    Object.assign(held.aliases,incoming.aliases);
+    if(incoming.bank&&!held.bank.entry)Object.assign(held.bank,incoming.bank);
+  }
+  function start(){
+    if(router)return;
     const root=document.getElementById('public-learn-root');
     if(!root)return;
     const current=new URL(document.querySelector('link[rel="canonical"]')?.href??location.href).pathname;
     const canonical=current.endsWith('/')?current:current+'/';
-    opened.navigation.pages[canonical]??={head:document.head.innerHTML,content:root.innerHTML};
+    const navigation=heldNavigation();
+    navigation.pages[canonical]??={head:document.head.innerHTML,content:root.innerHTML};
     const marker=document.createElement('script');
     marker.id='receiz-navigation';
     marker.type='application/json';
     document.body.append(marker);
-    router=install(marker,opened);
-  }
-  if(!router){
-    const index=document.getElementById('bank-public-route-index');
-    if(index){
-      const pages=JSON.parse(index.textContent);
-      start({navigation:{pages},shared:''});
-      index.remove();
-    }
+    router=install(marker,{navigation,shared:''});
+    index?.remove();
+    index=null;
+    staged=undefined;
   }
   const key = path => path.replace(/^\/|\/$/g,'').replaceAll('/','~')||'bank';
   function prepare(path, priority='auto'){
@@ -55,9 +62,7 @@ export function init(router, install, decode) {
       return response.text();
     }).then(text=>{
       if(signal.aborted||!visibleLearn())return false;
-      const opened=decode(text);
-      if(router)accept(opened.navigation);
-      else start(opened);
+      accept(decode(text).navigation);
       return hasPage(path);
     }).catch(()=>false).finally(()=>{if(preparing.get(file)?.controller===controller)preparing.delete(file);});
     preparing.set(file,{controller,result});
@@ -118,7 +123,20 @@ export function init(router, install, decode) {
   document.addEventListener('click',event=>{
     if(!visibleLearn()||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
     const url=destination(event.target.closest?.('a[href]'));
-    if(!url||url.pathname!=='/'&&!routes.has(url.pathname.replace(/\/?$/,'/'))||hasPage(url.pathname))return;
+    if(!url)return;
+    const path=url.pathname.replace(/\/?$/,'/');
+    const opensPacket=path==='/'||routes.has(path);
+    if(opensPacket&&footerLink(event)&&!hasPage(path)){
+      // A cold footer tap keeps its native action while preparation is pending.
+      cancelPreparation();
+      return;
+    }
+    if(!router){
+      const runtimePath=path==='/explorer/'?'/explore/':path==='/observatory/'?'/analytics/':path;
+      if(!opensPacket&&!heldNavigation().pages[runtimePath])return;
+      start();
+    }
+    if(!opensPacket||hasPage(path))return;
     event.preventDefault();
     void open(url,location.href,++navigationAttempt);
   },{capture:true});
@@ -126,7 +144,12 @@ export function init(router, install, decode) {
     if(event.pointerType==='touch')return;
     const link=event.target.closest?.('a[href]');
     const url=destination(link);
-    if(url&&(url.pathname==='/'||routes.has(url.pathname.replace(/\/?$/,'/'))||footerLink(event)))void prepare(url.pathname);
+    if(!url)return;
+    const path=url.pathname.replace(/\/?$/,'/');
+    const opensPacket=path==='/'||routes.has(path);
+    const footer=footerLink(event);
+    if(event.type==='focusin'&&footer&&opensPacket)start();
+    if(opensPacket||footer)void prepare(path);
   }
   document.addEventListener('pointerover',prepareFromIntent,{passive:true});
   document.addEventListener('focusin',prepareFromIntent);

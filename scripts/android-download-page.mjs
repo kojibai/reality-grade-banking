@@ -39,7 +39,7 @@ export function androidDownloadContent(release) {
     <a href="#nearby">Pay nearby with your balance</a></nav></aside>
     <article class="article-content">${install}
     <section id="offline-cash"><h2>Offline Cash on Android</h2>
-    <p>On supported phones, Bankeiz can use built-in secure hardware for Offline Cash. Your phone checks for that capability during setup. Offline Cash can be sent to another compatible device and spent again while both people are offline.</p></section>
+    <p>On supported phones, Bankeiz can use built-in secure hardware for Offline Cash. Your phone checks for that capability during setup. Offline Cash can be sent to another device with Offline Cash support and spent again while both people are offline.</p></section>
     <section id="nearby"><h2>Pay nearby with your balance</h2>
     <p>You can also share a nearby payment from your regular balance. The recipient can save the payment offline and connect when they’re ready to spend it.</p>
     <p><a href="/learn/offline-banking/">Read the offline banking guide</a></p>
