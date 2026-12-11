@@ -56,3 +56,16 @@ it('retains the four relationship guides, actual walkthrough and sample PDF thro
   for(const [url,bytes] of [['/learn/product-walkthrough.js',runtime],['/learn/proposal-example.pdf',sample]] as const)expect(report.resources.find(row=>row.url===url)).toEqual({url,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
  }finally{await f.dispose();}
 });
+
+it('retains the exact standalone participant page without prefetching its explainer',async()=>{
+ const f=await fixture();try{
+  await f.put('index.html','<script id="receiz-navigation" type="application/json">'+JSON.stringify({pages:{'/participant/':{content:'Unlimited Experiences'}}})+'</script>');
+  const html='<main>Unlimited Experiences<video preload="none" src="/participant-media/participant.mp4"></video></main>';
+  await f.put('participant/index.html',html);
+  const report=await buildOfflineShell(f.root,{fixed:[],renderBuildFile:f.renderBuildFile});
+  expect(report.pages['/participant']).toBe('/participant/');
+  expect(report.pages['/participant/']).toBe('/participant/');
+  expect(report.resources.find(row=>row.url==='/participant/')).toEqual({url:'/participant/',bytes:Buffer.byteLength(html),sha256:createHash('sha256').update(html).digest('hex')});
+  expect(report.resources.some(row=>row.url.startsWith('/participant-media/'))).toBe(false);
+ }finally{await f.dispose();}
+});

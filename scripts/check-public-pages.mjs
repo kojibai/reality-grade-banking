@@ -205,7 +205,7 @@ assert.equal(navigation.pages['/vault/'],undefined,'Marketing Vaults must never 
 assert.ok(navigation.pages['/legal/'], 'Legal notices must use the retained public header too');
 assert.ok(navigation.pages['/schemas/'], 'The complete schema reference must be carried for document-free public navigation');
 const sharedHeader = navigation.pages['/learn/'].content.match(/<header class="learn-header">[\s\S]*?<\/header>/)[0];
-const directMarketingPaths=new Set(directMarketingEntryPaths),directMarketingSizes=[];
+const directMarketingPaths=new Set([...directMarketingEntryPaths,...standaloneMarketingEntryPaths]),directMarketingSizes=[];
 const decodeExampleText=value=>value.replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&');
 const withoutExampleBanks=value=>value.replace(/<template data-(?:shared-)?example-views>[^<]*<\/template>/g,'');
 function logicalExampleBanks(content,sharedDocument){
@@ -247,7 +247,11 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     const directHead=output.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<link\b[^>]*\bdata-public-reading="(?:html|text)"[^>]*>/g,'');
     const expectedHead=withAppAppearance(`<head>${entry.head}</head>`).slice(6,-7);
     assert.equal(directHead,expectedHead,`Direct ${path} keeps the selected head and installs appearance before paint.`);
-    const directContent=output.match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)?.[1];
+    const routeIndexPattern=/<script id="bank-public-route-index" type="application\/json">([^<]+)<\/script><\/body>/;
+    const runtimeIndex=JSON.parse(output.match(routeIndexPattern)?.[1]??'null');
+    assert.equal(runtimeIndex?.['/analytics/']?.entry,navigation.pages['/analytics/'].entry,`Direct ${path} carries the Analytics runtime entry.`);
+    assert.ok(Object.values(runtimeIndex).every(target=>target.entry&&target.runtime&&target.head===''&&target.content===''),`Direct ${path} keeps only runtime coordinates in its route index.`);
+    const directContent=output.replace(routeIndexPattern,'</body>').match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)?.[1];
     assert.ok(directContent,`Direct ${path} carries the actual complete page.`);
     assert.equal(withoutExampleBanks(directContent),withoutExampleBanks(entry.content),`Direct ${path} retains the exact visible first frame and footer.`);
     assert.deepEqual(logicalExampleBanks(directContent,output),logicalExampleBanks(entry.content,html),`Direct ${path} retains every exact walkthrough destination using only its own shared bank.`);
@@ -255,8 +259,8 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     if(intelligenceGuide){
       assert.ok(output.includes(`href="${personalTwin}"`)&&output.includes(`href="${twinExperience}"`),`Direct ${path} opens the actual Twin.`);
       assert.ok(output.includes(`src="${intelligenceGuide.artwork}"`),`Direct ${path} carries its own responsive art.`);
-    }else assert.ok(output.includes('href="/#account/messages"'),`Direct ${path} keeps its exact native account entrance.`);
-    assert.equal(entry.content.match(/<header class="learn-header">[\s\S]*?<\/header>/)[0],sharedHeader,`Shared header links differ at ${path}`);
+    }else if(!standaloneMarketingEntryPaths.includes(path)) assert.ok(output.includes('href="/#account/messages"'),`Direct ${path} keeps its exact native account entrance.`);
+    if(!standaloneMarketingEntryPaths.includes(path)) assert.equal(entry.content.match(/<header class="learn-header">[\s\S]*?<\/header>/)[0],sharedHeader,`Shared header links differ at ${path}`);
     continue;
   }
   const opened=decodeNavigationEnvelope(output.match(navigationPattern)[1]);

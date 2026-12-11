@@ -1,4 +1,5 @@
 import {androidDownloadPath} from '../src/content/android-download.mjs';
+import {standaloneMarketingEntryPaths} from './direct-marketing-entry.mjs';
 import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {bookingGuidePage} from '../src/content/booking-guide.mjs';
 import {emailGuidePage} from '../src/content/email-guide.mjs';
@@ -153,7 +154,8 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     if(canonicalPath==='/your-twin/')urls.add('/learn/twin-intelligence/twin-brain-600.webp');
     const knownGuide=!!intelligenceGuide||[agenticFinancePage.path,governanceGuide.path,'/invitation/','/registry/','/build/','/accept/','/pay/',bookingGuidePage.path,emailGuidePage.path,matterPage.path].includes(canonicalPath)||canonicalPath===momentsPage.path||canonicalPath===meetingPage.path||standardPages.some(page=>page.path===canonicalPath)||outcomePages.some(page=>page.path===canonicalPath)||['/merchant/','/protect/','/vaults/','/id/','/guide/'].includes(canonicalPath)||cooperative||path==='/business/'||canonicalPath===directoryPage.path||businessFitPages.some(page=>page.path===path)||path==='/learn/guides/'||learningPages.some(page=>learningPath(page)===path),category=assetCategories.some(item=>item.path===path);
     if(canonicalPath===directoryPage.path)urls.add('/learn/business-fit.js');
-    if (!/^\/learn\/(?:[a-z0-9-]+\/)?$/.test(path) && !['/legal/','/schemas/','/discover/','/feed/','/explore/','/ledger/','/analytics/','/verify/','/receipt/'].includes(path)&&!knownGuide&&!relationshipGuide&&!category) throw Error('OFFLINE_PUBLIC_ROUTE_INVALID');
+    const standaloneGuide=standaloneMarketingEntryPaths.includes(canonicalPath);
+    if (!standaloneGuide && !/^\/learn\/(?:[a-z0-9-]+\/)?$/.test(path) && !['/legal/','/schemas/','/discover/','/feed/','/explore/','/ledger/','/analytics/','/verify/','/receipt/'].includes(path)&&!knownGuide&&!relationshipGuide&&!category) throw Error('OFFLINE_PUBLIC_ROUTE_INVALID:'+path);
     // Each retained document already carries the complete public catalog.
     // New routes reuse an existing shell instead of installing dozens of
     // identical copies of that catalog and all its embedded workspace CSS.

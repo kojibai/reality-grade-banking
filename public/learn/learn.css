@@ -43,3 +43,11 @@
 .learning-directory>h1{font-size:clamp(40px,6vw,74px);letter-spacing:-.045em;margin:22px 0 28px;line-height:1.08}
 
 .notes-gallery-single{grid-template-columns:minmax(0,1fr)!important;max-width:730px;margin-inline:auto}
+
+.learn-films{display:grid;gap:8px;margin-block:20px 28px}
+.learn-film{min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--bank-surface-raised,var(--paper))}
+.learn-film summary{display:flex;align-items:center;gap:11px;width:fit-content;min-height:44px;padding:4px 14px;color:var(--ink);cursor:pointer;font-size:.92rem;font-weight:650;list-style:none}
+.learn-film summary::-webkit-details-marker{display:none}
+.learn-film summary:focus-visible{outline:2px solid var(--cobalt);outline-offset:-2px;border-radius:12px}
+.learn-film summary span{flex:none;color:var(--cobalt);font-size:.75rem}
+.learn-film video{display:block;width:calc(100% - 24px);height:auto;margin:0 12px 12px;border-radius:8px;background:#07152e}

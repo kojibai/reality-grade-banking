@@ -90,7 +90,7 @@ export function participantContent() {
   </div></section>
 
   <section class="learn-shell pt-section" id="compare">
-    <header><p class="pt-eyebrow">The cost of a silo</p><h2>Every new app can carry years of extra work.</h2><p>Traditional login can recognize a returning account. The business still needs recovery, access controls, record retention, and a database it can keep running. As the business grows, so do those obligations.</p></header>
+    <header><p class="pt-eyebrow">The cost of a silo</p><h2>Every new app can carry years of extra work.</h2><p>An isolated app can recognize a returning account. The business still needs recovery, access controls, record retention, and a database it can keep running. As the business grows, so do those obligations.</p></header>
     <div class="pt-table-frame"><table><thead><tr><th scope="col">Business decision</th><th scope="col">Isolated app</th><th scope="col">Receiz-native app</th></tr></thead>
     <tbody>${comparison.map(([label, old, next]) => `<tr><th scope="row">${label}</th><td>${old}</td><td>${next}</td></tr>`).join('')}</tbody></table></div>
   </section>
