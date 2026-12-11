@@ -1,6 +1,7 @@
 import {combineLedgerSnapshot, publicLedgerProofSnapshot} from '../receiz/public-ledger-snapshot';
 import {loadPublicNetworkSeed} from '../receiz/public-network-cache';
-import {prepareShippedCatalog} from '../receiz/usePublicMarket';
+import {prepareShippedCatalog,readShippedSportsSnapshot} from '../receiz/usePublicMarket';
+import {mergePublicSports} from '../receiz/public-sports';
 import {preparePublicMarketDocumentSeed} from '../receiz/public-market-document-seed';
 import {heldProofCatalog} from '../receiz/usePublicNetwork';
 import {projectCollectibleSealCoordinates} from './circulation-history';
@@ -20,13 +21,14 @@ export async function openAnalyticsNavigationSeed(frame:AnalyticsNavigationSeed)
     if(carried?.complete && carried.revision===frame.revision && carried.observedAt===frame.observedAt)return carried;
     return prepareShippedCatalog();
   };
-  const [ledger,items] = await Promise.all([loadPublicNetworkSeed(),catalog()]);
+  const path=frame.path??'observatory';
+  const [ledger,items,sports] = await Promise.all([loadPublicNetworkSeed(),catalog(),path==='observatory'?readShippedSportsSnapshot():null]);
   if(!ledger || !items.complete || items.revision!==frame.revision || items.observedAt!==frame.observedAt)
     throw Error('The saved Analytics data could not be opened.');
   const financial = {...ledger,records:ledger.records.filter(row=>row.source!=='proofs'),coverage:ledger.coverage.filter(row=>row.source!=='proofs')};
   const directory = {revision:frame.revision,observedAt:frame.observedAt,publicProfileHeadsRevision:frame.publicProfileHeadsRevision,
     publicProfileHeads:items.publicProfileHeads,publicProfileHeadRefusals:items.publicProfileHeadRefusals,
-    collectibleSealCoordinates:projectCollectibleSealCoordinates(items)};
-  return {schema:'bank.public-ledger.document.v1',path:frame.path??'observatory',generation:frame.generation,locale:frame.locale,timeZone:frame.timeZone,
+    ...(sports?{collectibleSealCoordinates:projectCollectibleSealCoordinates(mergePublicSports(items,sports))}:{})};
+  return {schema:'bank.public-ledger.document.v1',path,generation:frame.generation,locale:frame.locale,timeZone:frame.timeZone,
     directory,snapshot:combineLedgerSnapshot(financial,publicLedgerProofSnapshot(items,financial))};
 }

@@ -105,24 +105,21 @@ const flow = `<div class="proof-flow" role="img" aria-label="Money, physical ass
 
 const noteShowcase = `<div class="article-notes motion-region"><div class="notes-gallery notes-gallery-single"><figure class="note-specimen reveal"><img src="/learn/settlement-note.webp" width="1620" height="972" style="width:100%;max-width:100%;height:auto" loading="lazy" decoding="async" alt="Unissued $100 Settlement Note specimen, carrying its funded amount and source composition"><figcaption><h3>Your money. In one Settlement Note.</h3><span>The money and its proof travel together.</span></figcaption></figure></div><p class="specimen-caption">Illustrative $100 design. Unissued specimen, with no spendable value. The original preserves its exact funded units and source history.</p><div class="note-benefits reveal"><div><span>01</span><h3>Ready to give.</h3><p>Start with a completed Note addressed to the recipient. Its Original carries the amount, source and accepted handover.</p></div><div><span>02</span><h3>Pass it directly.</h3><p>Deliver the complete Original person to person using an offline file transfer. Either person can carry it without opening a banking application.</p></div><div><span>03</span><h3>Keep the money and proof.</h3><p>The recipient keeps the addressed Note and its complete history. Banking applications provide convenient tools for verification, account deposits and managing what comes next.</p></div></div></div>`;
 
-export function learnFilm(file, title, format) {
+export function learnFilm(file, title) {
   const media = `/films/${file}`;
   const poster = `${media}.webp`;
   const video = native => `<video data-guide-film-player controls playsinline preload="none" poster="${poster}" width="1280" height="720" aria-label="${title}" ${native ? `src="${media}.mp4"` : `data-film-src="${media}"`}><track kind="captions" ${native ? `src="${media}.en.vtt"` : ''} srclang="en" label="English" default></video>`;
   const playIcon = '<span class="learn-film-play" aria-hidden="true">&#9654;</span>';
-  const preview = format
-    ? `<span class="learn-film-poster"><img src="${poster}" width="1280" height="720" alt="" loading="lazy" decoding="async">${playIcon}</span><span class="learn-film-caption"><small>${format}</small><strong>${title}</strong></span>`
-    : playIcon + title;
-  return `<details class="learn-film${format ? ' learn-film-card' : ''}" data-learn-film><summary>${preview}</summary><template>${video(false)}</template><noscript data-guide-film-fallback>${video(true)}</noscript></details>`;
+  return `<details class="learn-film" data-learn-film><summary>${playIcon}<span>${title}</span></summary><template>${video(false)}</template><noscript data-guide-film-fallback>${video(true)}</noscript></details>`;
 }
 
 export function learnHome() {
-  return `${learnHeader()}<main id="main" data-coop><section class="learn-hero learn-shell motion-region"><div class="hero-copy"><h1>Your money.<br><span>Your choice.</span></h1><p>Send, receive and use your money. Its Original carries the record of where it came from, who owns it and how it moved.</p><div class="hero-actions"><a class="learn-button button-cobalt" href="/">Enter bank ${arrow}</a><a class="text-action" href="#how-it-works">See how it works ${down}</a></div></div><div class="hero-art" aria-hidden="true"><div class="glass-shadow"></div><img class="proof-glass" src="/learn/proof-glass.webp" width="1000" height="1000" alt="" decoding="async" fetchpriority="high"></div><div class="hero-footnote"><span>Your value should carry its proof.</span><span>Hold it. Move it. Put it to work.</span></div></section>
+  return `${learnHeader()}<main id="main" data-coop><section class="learn-hero learn-shell motion-region"><div class="hero-copy"><h1>Your money.<br><span>Your choice.</span></h1><p>Use your money the moment you’re paid. Its proof travels with it, so you can show where it came from, prove it’s yours and follow how it moved.</p><div class="hero-actions"><a class="learn-button button-cobalt" href="/">Enter bank ${arrow}</a><a class="text-action" href="#how-it-works">See how it works ${down}</a></div></div><div class="hero-art" aria-hidden="true"><div class="glass-shadow"></div><img class="proof-glass" src="/learn/proof-glass.webp" width="1000" height="1000" alt="" decoding="async" fetchpriority="high"></div><div class="hero-footnote"><span>Your value should carry its proof.</span><span>Hold it. Move it. Put it to work.</span></div></section>
   <nav class="learn-shell value-note" aria-label="Practical help"><a href="/guide/">Have a task in mind? Follow the user guide ↗</a></nav>
   <section id="how-it-works" class="learn-shell possibilities motion-region"><div class="possibility-copy reveal"><h2>Same familiar actions.<br><span>Entirely new possibilities.</span></h2><p>A proof object keeps the asset, its ownership, and its history connected.</p></div><div class="reveal flow-wrap">${flow}</div></section>
-  <section class="learn-shell learn-films learn-film-cards" aria-label="Learn films">
-    ${learnFilm('bankeiz-learn', 'Why the record goes with the money', 'Short film')}
-    ${learnFilm('bankeiz-payment-record', 'How to read a payment record', 'Walkthrough')}
+  <section class="learn-shell learn-films" aria-label="Learn films">
+    ${learnFilm('bankeiz-learn', 'Put your money to work')}
+    ${learnFilm('bankeiz-payment-record', 'See where your money came from')}
   </section>
   <div class="learn-shell">${productWalkthrough({id:'learn-banking',compact:true})}</div>
   <div class="learn-shell value-note reveal">Your money moves. Its proof stays with it.</div>

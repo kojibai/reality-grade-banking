@@ -47,8 +47,8 @@ function agentWorkflow(){
 }
 const filmsByOutcome={
  'get-paid':{label:'Get paid films',films:[
-  ['bankeiz-get-paid','Why send a clear payment request?'],
-  ['bankeiz-share-a-checkout-link','How to share a checkout link'],
+  ['bankeiz-get-paid','Get paid. Keep moving.'],
+  ['bankeiz-share-a-checkout-link','Give customers one link to pay'],
  ]},
  proof:{label:'Proof inspection films',films:[
   ['bankeiz-open-the-proof','Why open the Original?'],

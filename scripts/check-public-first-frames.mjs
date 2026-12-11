@@ -113,8 +113,8 @@ try{
    assert.deepEqual(documents,[from]);
    const header=scope.locator('.obs-header');
    assert.equal(await header.getByRole('link',{name:'Discover',exact:true}).count(),1);
-   assert.equal(await header.locator('a[href="/analytics/"]').getAttribute('aria-current'),'location');
-   assert.deepEqual(await header.locator('nav a').evaluateAll(links=>links.map(link=>link.pathname)),['/discover/','/explore/','/analytics/','/ledger/','/learn/','/market-cap/']);
+   assert.equal(await header.locator('a[href="/analytics/"]').count(),0,'The active Analytics page is omitted from its menu');
+   assert.deepEqual(await header.locator('nav a').evaluateAll(links=>links.map(link=>link.pathname)),['/discover/','/explore/','/ledger/','/learn/','/market-cap/']);
    assert.deepEqual(await scope.locator('.profile-footer nav a').evaluateAll(links=>links.map(link=>link.pathname)),['/vote/','/conformance/','/standards/','/legal/']);
    assert.equal(await scope.locator('#obs-profiles tbody tr').count(),8);
    assert.equal(await scope.getByLabel('Profiles per page').inputValue(),'8');
@@ -175,7 +175,12 @@ try{
    assert.ok(await tape.evaluate(el=>el.scrollWidth<=el.clientWidth+1));await inspectTrade.click();assert.equal(await drawer.count(),0);
    await tape.getByRole('button',{name:'Previous page'}).click();assert.equal(await tradeRows.first().innerText(),latest);
    assert.ok(await scope.locator('#obs-profiles table').evaluate(table=>getComputedStyle(table.tHead.rows[0].cells[1]).textAlign===getComputedStyle(table.tBodies[0].rows[0].cells[1]).textAlign));
-   assert.deepEqual(errors,[]);results.push({page:from+' to Analytics',completeBeforeRuntime:true,retainedDOM:true,documentReads:documents.length-1,inlineAssetProof:true});
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   await header.getByRole('link',{name:'Ledger',exact:true}).click();
+   await page.locator('.public-ledger-row').first().waitFor();
+   assert.equal(new URL(page.url()).pathname,'/ledger/');
+   assert.deepEqual(documents,[from],'Analytics opens the complete Ledger without replacing the document');
+   assert.deepEqual(errors,[]);results.push({page:from+' to Analytics to Ledger',completeBeforeRuntime:true,retainedDOM:true,documentReads:documents.length-1,inlineAssetProof:true});
   }finally{releaseEntry();await ctx.close();}
  }
  for(const [landing,viaAnalytics] of [['/ledger/',false],['/ledger/',true],['/analytics/',false],['/discover/',false]]){

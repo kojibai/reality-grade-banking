@@ -86,6 +86,19 @@ subscribeAssetPublicationAdmissions((accepted,snapshot)=>{const before=readPubli
 function exposePublicCatalog(){const marker=document.getElementById('receiz-navigation');if(marker)Object.assign(marker,{publicMarketCatalog:readPublicCatalog,subscribePublicMarketCatalog:subscribeCatalog});}
 if(typeof document!=='undefined'){void prepareCarriedBankCatalog().then(()=>{const prepared=preparedBankCatalogState();if(!prepared.bareCatalog&&!prepared.value&&!prepared.carried)return;const before=retainedCatalog;readPublicCatalog();if(before!==retainedCatalog)for(const listener of catalogListeners)listener();});exposePublicCatalog();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',exposePublicCatalog,{once:true});}
 let shippedCatalog:Promise<PublicMarketCatalog>|undefined,shippedSports:Promise<void>|undefined;
+let shippedSportsSnapshot:Promise<unknown>|undefined;
+
+/** Share the published collectible input between prepared Analytics and the live Market reader. */
+export function readShippedSportsSnapshot():Promise<unknown>{
+  if(shippedSportsSnapshot)return shippedSportsSnapshot;
+  const attempt=fetch('/receiz-public-sports.json',{credentials:'omit'}).then(response=>{
+    if(!response.ok)throw Error('Public collectible snapshot unavailable.');
+    return response.json();
+  });
+  shippedSportsSnapshot=attempt;
+  void attempt.catch(()=>{if(shippedSportsSnapshot===attempt)shippedSportsSnapshot=undefined;});
+  return attempt;
+}
 /** Shipped inputs belong to this document, not to a mounted surface. Parse and
  * adopt each once; closing one consumer cannot cancel another's preparation. */
 export function prepareShippedCatalog():Promise<PublicMarketCatalog>{
@@ -115,9 +128,7 @@ function prepareShippedSports():Promise<void>{
   const attempt=(async()=>{
     const restored=retainedSports?null:await restorePublicSportsInput();
     if(restored){retainedSports=restored;const before=readPublicCatalog(),selected=publishPublicCatalog(current=>current?mergePublicSports(current,restored):current);if(before&&selected)reusePublicMarketResponse(before,selected);return;}
-    const response=await fetch('/receiz-public-sports.json',{credentials:'omit'});
-    if(!response.ok)throw Error('Public collectible snapshot unavailable.');
-    const data=await response.json(),next=retainedSports?retainPublicSportsInput(data,retainedSports):data;
+    const data=await readShippedSportsSnapshot(),next=retainedSports?retainPublicSportsInput(data,retainedSports):data;
     if(next===retainedSports)return;retainedSports=next;const before=readPublicCatalog(),selected=publishPublicCatalog(current=>current?mergePublicSports(current,next):current);if(before&&selected)reusePublicMarketResponse(before,selected);retainSelectedPublicSportsInput(next);
   })();
   shippedSports=attempt;void attempt.catch(()=>{if(shippedSports===attempt)shippedSports=undefined;});return attempt;

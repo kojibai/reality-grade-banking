@@ -14,7 +14,22 @@ it('adds five distinct canonical outcome pages without redirecting or replacing 
 it.each(['agent','fraud','recover','get-paid','proof'])('keeps %s useful, inspectable and discoverable with unique price-free art',key=>{
  const p=outcomePages.find(p=>p.key===key)!;expect(p.visualLabels).toHaveLength(3);expect(p).not.toHaveProperty('visual');const doc=parse(outcomeContent(p));expect(doc.querySelectorAll('main section').length).toBeGreaterThanOrEqual(6);const heroScene=key==='agent'?'finance-brain':'outcome-'+key;expect(doc.querySelector('.op-hero [data-af-scene="'+heroScene+'"] img')).not.toBeNull();expect(doc.querySelector('[data-outcome-art]')).toBeNull();
  if(key!=='agent')expect([...doc.querySelectorAll('.op-crystal-labels strong')].map(label=>label.textContent)).toEqual(p.visualLabels);
- expect(doc.querySelector('canvas,iframe,video')).toBeNull();expect(doc.querySelector('main')?.textContent).toContain('Illustrative');expect(doc.querySelectorAll('main details').length).toBeGreaterThanOrEqual(3);
+ expect(doc.querySelector('canvas,iframe')).toBeNull();
+ const films=[...doc.querySelectorAll<HTMLDetailsElement>('details[data-learn-film]')];
+ expect(films).toHaveLength(key==='get-paid'||key==='proof'?2:0);
+ expect([...doc.querySelectorAll('video')].filter(video=>!video.closest('noscript'))).toHaveLength(0);
+ for(const film of films){
+  expect(film.open).toBe(false);
+  const template=film.querySelector('template');
+  const player=template?.content.querySelector('video');
+  expect(player?.hasAttribute('src')).toBe(false);
+  expect(player?.getAttribute('preload')).toBe('none');
+  expect(player?.querySelector('track')?.hasAttribute('src')).toBe(false);
+  const fallback=film.querySelector('noscript > video');
+  expect(fallback?.getAttribute('src')).toMatch(/^\/films\/.+\.mp4$/);
+  expect(fallback?.querySelector('track[default]')?.getAttribute('src')).toMatch(/\.en\.vtt$/);
+ }
+ expect(doc.querySelector('main')?.textContent).toContain('Illustrative');expect(doc.querySelectorAll('main details').length).toBeGreaterThanOrEqual(3);
  expect(doc.querySelector('footer a[href="'+p.path+'"]')).toBeNull();expect(parse(siteFooterHtml('/learn/')).querySelector('a[href="'+p.path+'"]')).not.toBeNull();
  const svg=new DOMParser().parseFromString(shareCardSvg(publicPage(p.path)!),'image/svg+xml');expect(svg.querySelector('parsererror')).toBeNull();expect(svg.querySelector('[data-outcome-art="'+key+'"]')).not.toBeNull();expect(svg.documentElement.textContent).not.toMatch(/\$|149|\/month/i);
 });
