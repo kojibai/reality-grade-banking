@@ -415,9 +415,10 @@ try{
    const timeline=await scene.evaluate(panel=>{
     const thread=panel.querySelector('.originals-time-thread').getBoundingClientRect();
     const labels=[...panel.querySelectorAll('.originals-time-label')];
-    const expectedColors=['--bank-surface','--bank-surface-raised'].map(token=>{
+    const colors=['var(--bank-surface,#fbfcfe)','var(--bank-surface-raised,#f3f6fd)'];
+    const expectedColors=colors.map(colorToken=>{
      const probe=document.createElement('span');
-     probe.style.color='var('+token+')';
+     probe.style.color=colorToken;
      panel.append(probe);
      const color=getComputedStyle(probe).color;
      probe.remove();

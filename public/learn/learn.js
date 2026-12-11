@@ -6,10 +6,10 @@
   const filmDisclosure = '[data-learn-film]';
   const activateFilm = disclosure => {
     const template = disclosure.querySelector('template');
-    if (template) template.replaceWith(template.content);
+    template?.replaceWith(template.content);
     const video = disclosure.querySelector('video');
     const media = video?.dataset.filmSrc;
-    if (media && !video.hasAttribute("src")) {
+    if (media && !video.src) {
       const captions = video.querySelector('track');
       captions.src = media + '.en.vtt';
       captions.track.mode = 'showing';
@@ -35,23 +35,17 @@
     } else if (control.hash && !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) {
       const section = document.getElementById(control.hash.slice(1));
       const film = section?.querySelector(filmDisclosure);
-      if (film) {
-        film.open = true;
-        video = activateFilm(film);
-      } else if (section) {
-        video = activateFilm(section);
-      }
+      if (film) film.open = true;
+      if (section) video = activateFilm(film ?? section);
     }
     void video?.play().catch(() => {});
   });
-  document.querySelectorAll(filmDisclosure + '[open]').forEach(activateFilm);
 
   let activeFilm;
   document.addEventListener('play', event => {
     const video = event.target;
     if (!video.matches?.('[data-guide-film-player]') || activeFilm === video) return;
     activeFilm?.pause();
-    delete video.dataset.filmSrc;
     activeFilm = video;
   }, true);
   addEventListener('receiz-bank:surface', () => {

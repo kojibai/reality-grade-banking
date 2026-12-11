@@ -75,3 +75,18 @@ it('uses the held Original to render the full first response while the saved fra
   expect(liveDocument).toHaveBeenCalledExactlyOnceWith(sourceId);
   expect(catalog).not.toHaveBeenCalled();
 });
+
+it('gives an unavailable Original a complete anonymous notice without fabricating proof or caching absence',async()=>{
+  const item=vi.fn(async()=>null);
+  const response=await handleAssetPreview(new Request('https://bankeiz.com'+assetPagePath(sourceId)),{
+    page:async()=>template,item,image:async()=>new Uint8Array(),
+  });
+  const html=await response.text();
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(html).toContain('class="public-asset-unavailable"');
+  expect(html).toContain('This asset isn’t available yet');
+  expect(html).toContain('If the Original was just published, check back in a few minutes.');
+  expect(html).toContain('href="/explore/">Explore public Originals');
+  expect(html).not.toContain('id="public-asset-seed"');
+  expect(item).toHaveBeenCalledExactlyOnceWith(sourceId);
+});

@@ -5,3 +5,28 @@
 @media(max-width:350px){
   .public-explorer .market-explorer-tools::before{inset-inline:-16px}
 }
+
+.public-asset-unavailable {
+  max-width: 38rem;
+  margin: clamp(36px, 8vw, 96px) auto;
+  padding: clamp(24px, 5vw, 44px);
+  color: var(--bank-text, #14283f);
+  background: var(--bank-surface-raised, #f1f5fb);
+  border: 1px solid var(--bank-line, #d4dce8);
+  border-radius: 20px;
+}
+.public-asset-unavailable h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+.public-asset-unavailable p {
+  color: var(--bank-text-secondary, #506580);
+  margin: 12px 0 22px;
+  line-height: 1.6;
+}
+.public-asset-unavailable a {
+  color: var(--bank-link, #244cdb);
+  text-underline-offset: .22em;
+}

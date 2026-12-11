@@ -3,6 +3,11 @@ import type {PublicMarketItem} from './public-market';
 import {compatibleShareInventory,mergeShareInventory} from './market-share-inventory.js';
 import {publicAssetEmbed,publicAssetMediaMetadata} from './public-asset-embed.js';
 const held=new Map<string,{item:PublicMarketItem}>();
+export const publicAssetUnavailable = {
+ title: 'This asset isn’t available yet',
+ body: 'If the Original was just published, check back in a few minutes.',
+ link: 'Explore public Originals',
+};
 export function assetPagePath(id:string){return `/asset/${encodeURIComponent(id)}/`;}
 export function assetPageId(path:string):string|null{
  const match=/^\/asset\/([^/]+)\/?$/.exec(path);if(!match)return null;
