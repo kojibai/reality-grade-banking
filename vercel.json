@@ -973,6 +973,14 @@
       "destination": "/proof/index.html"
     },
     {
+      "source": "/participant",
+      "destination": "/participant/index.html"
+    },
+    {
+      "source": "/participant/",
+      "destination": "/participant/index.html"
+    },
+    {
       "source": "/id",
       "destination": "/id/index.html"
     },

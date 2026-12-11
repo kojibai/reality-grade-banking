@@ -15,6 +15,7 @@ import {economyPages} from '../src/content/existing-economy.mjs';
 import {standardPages} from '../src/content/standard-pages.mjs';
 import {outcomePages} from '../src/content/outcome-pages.mjs';
 import {identityContinuityPage} from '../src/content/identity-continuity.mjs';
+import {participantPage} from '../src/content/participant-page.mjs';
 import {twinSalesPages} from '../src/content/twin-pages.mjs';
 import {togetherPages} from '../src/content/together.mjs';
 import {bankMarkSvg} from '../branding/bank-mark.mjs';
@@ -63,6 +64,7 @@ export const publicPages = [
  ...standardPages.map(page=>({path:page.path,id:'standard-'+page.key,siteName:standardSite,title:page.title+' | Reality-Grade Banking',description:page.description,lines:page.lines,caption:'The standard of the proof-native economy.',motif:'layers'})),
  ...outcomePages.map(page=>({path:page.path,id:'solution-'+page.key,siteName:page.key==='agent'?'Bankeiz':standardSite,title:page.title+' | '+(page.key==='agent'?'Bankeiz':standardSite),description:page.description,lines:page.lines,caption:page.promise,motif:'layers'})),
  {path:identityContinuityPage.path,id:'identity-continuity',title:identityContinuityPage.title+' | Bankeiz',description:identityContinuityPage.description,lines:identityContinuityPage.lines,caption:'Authentication opens the door. Continuity brings your identity with you.',motif:'key'},
+ {...participantPage,id:'participant',title:participantPage.title+' | Bankeiz',motif:'layers'},
  ...twinSalesPages.map(page=>({path:page.path,id:page.slug,title:page.title+' | Bankeiz',description:page.description,lines:page.lines,caption:'Client payment questions. Connected context. Less financial admin.',motif:'bank'})),
  ...togetherPages.map(page=>({path:page.path,id:page.slug,siteName:standardSite,title:page.title+' | Reality-Grade Banking',description:page.description,lines:page.lines,caption:'Your source. Your ownership. Our next possibility.',motif:'globe'})),
   {path:protectionPage.path,id:'protect-your-value',title:protectionPage.title+' | Bankeiz',description:protectionPage.description,lines:['Prove it’s yours.','Keep it yours.'],caption:'Share proof without sharing access.',motif:'key'},

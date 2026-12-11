@@ -86,9 +86,12 @@ const money = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const reserve = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5H3ZM3 21h18M5 18V11M10 18V11M14 18V11M19 18V11"/></svg>';
 const layers = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>';
 
-export function learnHeader() {
+export function learnHeader({ appearanceToggle = false } = {}) {
+  const theme = appearanceToggle ? '<button type="button" class="pt-theme-toggle" data-bank-theme-toggle aria-label="Change color mode"><span aria-hidden="true" class="pt-theme-light">☼</span><span aria-hidden="true" class="pt-theme-dark">◐</span></button>' : '';
   const base = '/learn/';
-  return `<a class="skip-link" href="#main">Skip to content</a><header class="learn-header"><div class="learn-shell header-inner"><a class="learn-brand" href="/learn/" aria-label="${brandText(branding.applicationName)} Learn">${bankMarkSvg}</a><nav class="header-nav" aria-label="Learn navigation"><a href="${base}#how-it-works">How it works</a><a href="/standards/">The standard</a><a href="${base}#guides">Guides</a></nav><a class="learn-button button-ink header-enter" href="/">Enter bank ${arrow}</a></div><div class="reading-progress" aria-hidden="true"></div></header>`;
+  const enter = `<a class="learn-button button-ink header-enter" href="/">Enter bank ${arrow}</a>`;
+  const actions = appearanceToggle ? `<div class="pt-header-actions">${theme}${enter}</div>` : enter;
+  return `<a class="skip-link" href="#main">Skip to content</a><header class="learn-header"><div class="learn-shell header-inner"><a class="learn-brand" href="/learn/" aria-label="${brandText(branding.applicationName)} Learn">${bankMarkSvg}</a><nav class="header-nav" aria-label="Learn navigation"><a href="${base}#how-it-works">How it works</a><a href="/standards/">The standard</a><a href="${base}#guides">Guides</a></nav>${actions}</div><div class="reading-progress" aria-hidden="true"></div></header>`;
 }
 
 const flowPaths = [

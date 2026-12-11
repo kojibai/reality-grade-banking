@@ -12,7 +12,7 @@ import {createHash} from 'node:crypto';
 import { phoneLaunchTargets } from './build-launch-images.mjs';
 import {publicPages,publicOrigin,escapeMetadata} from './public-page-metadata.mjs';
 import {checkClientWorkLibrary} from './check-client-work-library.mjs';
-import {directMarketingEntryPaths,assertDirectMarketingEntry} from './direct-marketing-entry.mjs';
+import {directMarketingEntryPaths,assertDirectMarketingEntry,standaloneMarketingEntryPaths} from './direct-marketing-entry.mjs';
 import socialImages from '../public/social/manifest.json' with {type:'json'};
 const html = await readFile('dist/index.html', 'utf8'), image = await readFile('dist/receiz-bank-share.png');
 await checkClientWorkLibrary();
@@ -34,6 +34,18 @@ assert.match(html, /name="twitter:card" content="summary_large_image"/);
 assert.match(html, /rel="canonical" href="https:\/\/bankeiz\.com\/"/);
 assert.equal(image.readUInt32BE(16), 1730); assert.equal(image.readUInt32BE(20), 909); assert.ok(image.length < 5_000_000);
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+for(const path of standaloneMarketingEntryPaths){
+  const page=await readFile(`dist${path}index.html`,'utf8');
+  assertDirectMarketingEntry(path,page);
+  assert.ok(sitemap.includes(publicOrigin+path));
+  assert.match(page,/data-participant-network="https:\/\/receiz\.com\/api\/profile\/public-directory\/count"/);
+  assert.match(page,/<video[^>]+controls/);
+  assert.match(page,/kind="captions"/);
+  assert.match(page,/3,000,000/);
+  assert.match(page,/data-bank-theme-toggle/);
+  assert.ok(page.includes('href="/book/bjklock/"'));
+  assert.match(page,/href="https:\/\/receiz\.com\/participant#costs"/);
+}
 const missingPage=await readFile('dist/404.html','utf8');
 assert.match(missingPage,/<title>Page not found \| Bankeiz<\/title>/);
 assert.match(missingPage,/<meta name="robots" content="noindex,follow">/);
