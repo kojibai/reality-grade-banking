@@ -30,8 +30,8 @@ for(;;){
     if(!match||card.isPrivate!==false||match.username!==card.username||match.updatedAt!==card.updatedAt||ids.has(card.userId)||handles.has(card.username))throw Error('Ambiguous public directory card');
     ids.add(card.userId);handles.add(card.username);
     // The display needs only the fields the public card already publishes.
-    const {userId,username,displayName,createdAt,updatedAt,isPrivate}=card;
-    cards.push({userId,username,displayName,createdAt,updatedAt,isPrivate});
+    const {userId,username,displayName,createdAt,creationKaiMicroPulse,creationKaiSource,updatedAt,isPrivate}=card;
+    cards.push({userId,username,displayName,createdAt,creationKaiMicroPulse,creationKaiSource,updatedAt,isPrivate});
   }
   if(data.nextCursor===null)break;
   if(typeof data.nextCursor!=='string'||data.nextCursor<=previous)throw Error('Public directory cursor did not advance');

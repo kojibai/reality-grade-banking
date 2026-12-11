@@ -4,8 +4,8 @@ import {compatibleShareInventory,mergeShareInventory} from './market-share-inven
 import {publicAssetEmbed,publicAssetMediaMetadata} from './public-asset-embed.js';
 const held=new Map<string,{item:PublicMarketItem}>();
 export const publicAssetUnavailable = {
- title: 'This asset isn’t available yet',
- body: 'If the Original was just published, check back in a few minutes.',
+ title: 'This asset is not in the available public collection yet.',
+ body: 'Its original source remains authoritative.',
  link: 'Explore public Originals',
 };
 export function assetPagePath(id:string){return `/asset/${encodeURIComponent(id)}/`;}

@@ -84,8 +84,9 @@ it('gives an unavailable Original a complete anonymous notice without fabricatin
   const html=await response.text();
   expect(response.headers.get('cache-control')).toBe('no-store');
   expect(html).toContain('class="public-asset-unavailable"');
-  expect(html).toContain('This asset isn’t available yet');
-  expect(html).toContain('If the Original was just published, check back in a few minutes.');
+  expect(html).toContain(`data-public-asset-unavailable="${encodeURIComponent(sourceId)}"`);
+  expect(html).toContain('This asset is not in the available public collection yet.');
+  expect(html).toContain('Its original source remains authoritative.');
   expect(html).toContain('href="/explore/">Explore public Originals');
   expect(html).not.toContain('id="public-asset-seed"');
   expect(item).toHaveBeenCalledExactlyOnceWith(sourceId);

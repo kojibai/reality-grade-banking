@@ -20,23 +20,38 @@ it('never declares an Original absent from a historical, pending or failed colle
   for(const status of ['loading','stale','error']){
    selected.catalog={items:[],complete:true,revision:'historical',observedAt:null,sourceCount:0};selected.status=status;
    await act(async()=>root.render(<PublicExplorer active={false}/>));
-   expect(host.textContent).not.toContain('not in the available public collection');
+   expect(host.textContent).not.toContain('This asset is not in the available public collection yet.');
    expect(host.textContent).not.toContain('being resolved');
   }
   selected.status='live';selected.catalog={...selected.catalog!,complete:false};
-  await act(async()=>root.render(<PublicExplorer active={false}/>));expect(host.textContent).not.toContain('not in the available public collection');
+  await act(async()=>root.render(<PublicExplorer active={false}/>));expect(host.textContent).not.toContain('This asset is not in the available public collection yet.');
   expect(fetcher).not.toHaveBeenCalled();
   selected.catalog={...selected.catalog!,items:[item],complete:true};
   await act(async()=>root.render(<PublicExplorer active={false}/>));
-  expect(host.querySelector('.asset-detail-heading')?.textContent).toContain(item.title);expect(host.textContent).not.toContain('not in the available public collection');
+  expect(host.querySelector('.asset-detail-heading')?.textContent).toContain(item.title);expect(host.textContent).not.toContain('This asset is not in the available public collection yet.');
  }finally{await act(async()=>root.unmount());}
 });
-it('retains the genuine complete live collection absence message',async()=>{
+it('shows the publication notice only after the complete live collection confirms absence',async()=>{
  selected.catalog={items:[],complete:true,revision:'selected',observedAt:null,sourceCount:0};selected.status='live';
  history.replaceState(null,'','/asset/genuinely-missing-original/');const host=document.createElement('div');
- const view=createRoot(host);try{await act(async()=>view.render(<PublicExplorer active={false}/>));expect(host.textContent).toContain('not in the available public collection');}finally{await act(async()=>view.unmount());}
+ const view=createRoot(host);try{await act(async()=>view.render(<PublicExplorer active={false}/>));expect(host.textContent).toContain('This asset is not in the available public collection yet.');expect(host.textContent).toContain('Its original source remains authoritative.');}finally{await act(async()=>view.unmount());}
 });
 
+
+it('retains a cold asset notice while its exact entry is open without marking unrelated entries absent',async()=>{
+ selected.catalog=null;selected.status='error';
+ const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+ const host=document.createElement('div'),root=createRoot(host),id='entry-with-saved-notice';
+ try{
+  history.replaceState(null,'','/asset/'+id+'/');
+  await act(async()=>root.render(<PublicExplorer active={false} unavailableAssetId={id}/>));
+  expect(host.textContent).toContain('This asset is not in the available public collection yet.');
+  history.replaceState(null,'','/asset/another-entry/');
+  await act(async()=>root.render(<PublicExplorer active={false} unavailableAssetId={id}/>));
+  expect(host.textContent).not.toContain('This asset is not in the available public collection yet.');
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());}
+});
 
 it('advances the actual asset page to its exact PBI receipt while the remaining Market data stays held',async()=>{
  const base=parsePublicProfile(profileFixture(),'alexmorgan').items[0];
