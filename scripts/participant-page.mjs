@@ -6,16 +6,16 @@ import directory from '../src/observatory/public-directory.json' with { type: 'j
 export { participantPage } from "../src/content/participant-page.mjs";
 
 const workflows = [
-  { id: 'get-paid', name: 'Get paid', title: 'Give the next payment its context.', state: 'Customer identity · Verifiable payment record', detail: 'A business can use the same participant identity and give the customer a payment record they can keep and verify.', href: '/pay/', link: 'Explore Bankeiz Pay' },
-  { id: 'keep', name: 'Keep the Original', title: 'Hold the complete record.', state: 'Your saved record · Verified history', detail: 'The participant can keep the exact sealed Original with its carried evidence. The transaction remains inspectable when they open it in another compatible reader.', href: '/proof/', link: 'Open the proof' },
-  { id: 'verify', name: 'Verify elsewhere', title: 'Use the payment evidence in the next workflow.', state: 'Same Original · Independent verification', detail: 'An authorized recipient can inspect the exact Original. The next business can start with evidence already created while keeping its own operations and decisions independent.', href: '/verify/', link: 'Explore independent verification' },
+  { id: 'get-paid', name: 'Get paid', title: 'Put the payment to work.', state: 'Customer identity · Verifiable payment record', detail: 'Use the identity the customer already carries. They receive a payment record they can keep and verify themselves.', href: '/pay/', link: 'Explore Bankeiz Pay' },
+  { id: 'keep', name: 'Keep the Original', title: 'Hold the complete record.', state: 'Your saved record · Verified history', detail: 'Keep the complete sealed payment record, with its proof still inside. You can carry the file anywhere and verify it directly from the Original.', href: '/proof/', link: 'Open the proof' },
+  { id: 'verify', name: 'Verify elsewhere', title: 'Use the payment evidence in the next workflow.', state: 'Same Original · Independent verification', detail: 'Share the Original with someone you choose. They can check the evidence directly and use it to make their own decision.', href: '/verify/', link: 'Explore independent verification' },
 ];
 
 const comparison = [
-  ['Onboarding', 'Open another account, provide the same details, and start a new history.', 'Recognize an existing Receiz ID and project the authorized proof that comes with it.'],
-  ['Payment records', 'Find and export records from the service where the payment happened.', 'Keep the original payment record and open it in a compatible verifier.'],
+  ['Onboarding', 'Open another account, provide the same details, and start a new history.', 'Recognize their Receiz ID and use the proof they choose to share.'],
+  ['Payment records', 'Find and export records from the service where the payment happened.', 'Keep the original payment record and verify it straight from the file.'],
   ['Retention', 'Every switch puts some accumulated work at risk.', 'People return for useful services and keep the records they can carry.'],
-  ['Acquisition', 'Each product builds its own separate audience.', 'Each business can reach participants introduced by other compatible experiences.'],
+  ['Acquisition', 'Each product builds its own separate audience.', 'Each business can reach people already using other products built on Receiz.'],
   ['Operations', 'Each app maintains its own authoritative account and record stores.', 'Reuse identity and proof primitives. Keep operating work focused on the product.'],
 ];
 
@@ -47,7 +47,7 @@ function publicNetwork() {
     <div class="pt-chart-scrub"><input data-network-chart-slider type="range" min="0" max="${points.length-1}" value="${points.length-1}" aria-label="Inspect public profiles by month" aria-valuetext="${last.count.toLocaleString('en-US')} public profiles through ${month.format(end)}"/>
     <output data-network-chart-reading><time datetime="${last.month}">${month.format(end)}</time> · <b>${last.count.toLocaleString('en-US')}</b> public profiles</output></div>
     <p>Public profiles dated ${month.format(start)}–${month.format(end)}</p><a href="/analytics/#obs-growth">Explore network growth in Analytics</a></div>
-    <small>Public profiles show the visible part of the Receiz network. Each participant chooses which compatible products to use.</small>
+    <small>These are the public profiles in the Receiz network. People choose where to use their identity and what to share.</small>
   </participant-network-reading>`;
 }
 
@@ -86,7 +86,7 @@ export function participantContent() {
         ${workflows.map(workflow => `<article class="pt-workflow-card" data-workflow="${workflow.id}"><h3>${workflow.title}</h3><p>${workflow.detail}</p><p class="pt-workflow-state">${workflow.state}</p><a href="${workflow.href}">${workflow.link}</a></article>`).join('')}
       </div>
     </fieldset>
-    <p class="pt-note">Illustrative workflow. A signing key proves control of Receiz ID. Access to private state and authorization of a financial action follow their own permissions.</p>
+    <p class="pt-note">Illustrative workflow. A signing key proves control of Receiz ID. People choose what private information to share. They authorize financial actions separately.</p>
   </div></section>
 
   <section class="learn-shell pt-section" id="compare">
@@ -96,10 +96,10 @@ export function participantContent() {
   </section>
 
   <section class="pt-band" id="growth"><div class="learn-shell pt-section">
-    <header><p class="pt-eyebrow">Collective growth. Individual ownership.</p><h2>Businesses can grow together and stay independent.</h2><p>A merchant, a wallet, a marketplace, and a financial tool can each attract their own audiences. Their participants can put the state they carry to work in the next compatible product. A payments business can launch a focused new service without folding it into an already complex product.</p></header>
+    <header><p class="pt-eyebrow">Collective growth. Individual ownership.</p><h2>Businesses can grow together and stay independent.</h2><p>A merchant, a wallet, a marketplace, and a financial tool can each attract their own audiences. Customers can use the identity and proof they already carry across products built on Receiz. A payments business can launch a focused new service without folding it into an already complex product.</p></header>
     <div class="pt-growth">
       <div><strong>15,000,000</strong><h3>Separate app-account relationships</h3><p>Five isolated products each serve the same three million people.</p></div>
-      <div><strong>3,000,000</strong><h3>Portable participants</h3><p>Five compatible products give the same people more ways to use what they already hold.</p></div>
+      <div><strong>3,000,000</strong><h3>Portable participants</h3><p>Five products built on Receiz give the same people more ways to use what they already hold.</p></div>
     </div>
     <p class="pt-note">Illustrative scale model. Each product serves the same three million people. Compare this projection with the observed public network above.</p>
     <div class="pt-action-band"><div><h3>Put a price on duplicated acquisition and infrastructure.</h3><p>Model how the economics change as more businesses enter the ecosystem.</p></div><a class="learn-button button-cobalt" href="https://receiz.com/participant#costs">Try the calculators</a></div>
@@ -109,12 +109,12 @@ export function participantContent() {
     <header><p class="pt-eyebrow">For existing products</p><h2>Make today’s customer history useful in the next product.</h2>
     <p>Every app-only account and payment record makes a future transition harder. Start with one workflow while you can choose the scope, prove continuity, and give customers a reason to bring their state to your next experience.</p></header>
     <div class="pt-action-band pt-migration"><div><h3>Bring one workflow to the call.</h3>
-    <p>We’ll help map your existing accounts, records, and permissions so customers can use their verified history in a second compatible app.</p>
+    <p>We’ll help connect your existing records to Receiz so customers can bring the history they choose to share into your next app.</p>
     <ol><li>Identify the first cross-platform workflow.</li><li>Map the authorized legacy records and verify the held proof.</li><li>Test participant continuity before expanding the rollout.</li></ol></div>
     <div class="pt-actions"><a class="learn-button button-cobalt" href="/book/bjklock/">Schedule a migration session</a><a href="https://kojib.com/technology/identity/#delivery">See Kojib integration pricing</a></div></div>
   </section>
 
-  <section class="pt-close"><div class="learn-shell"><p class="pt-eyebrow">Growth without captivity</p><h2>Make participation worth coming back for.</h2><p>Businesses can keep their brands and built relationships. People can keep the Originals and verified history they hold. Each new experience can make the rest of the ecosystem more useful.</p>
+  <section class="pt-close"><div class="learn-shell"><p class="pt-eyebrow">Collective growth. Individual ownership.</p><h2>Make participation worth coming back for.</h2><p>Businesses keep their brands and customer relationships. People keep their Originals and verified history. Every new experience gives them one more reason to bring what they own.</p>
   <div class="pt-actions"><a class="learn-button button-cobalt" href="/build/">Build your own bank</a><a class="learn-button button-ink" href="/developers/">Explore developer resources</a><a href="https://receiz.com/participant">Build with Receiz ID and portable Originals</a></div>
   </div></section>
   </main>${siteFooterHtml('/participant/')}`;
