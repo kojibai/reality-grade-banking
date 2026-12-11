@@ -37,8 +37,8 @@ function publicNetwork() {
   }).join('');
   const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
   const month = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
-  return `<participant-network-reading role="complementary" class="pt-network" data-participant-network="https://receiz.com/api/profile/public-directory/count" aria-label="Observed public Receiz profiles">
-    <div><p class="pt-eyebrow">Public network</p><p class="pt-total"><strong data-network-count>${total.toLocaleString('en-US')}</strong> public profiles</p>
+  return `<participant-network-reading role="complementary" class="pt-network" data-participant-network="https://receiz.com/api/profile/public-directory/count" data-network-stream="/api/bank/public-profile-directory/stream" aria-label="Observed public Receiz profiles">
+    <div><p class="pt-eyebrow">Public network</p><p class="pt-total"><strong data-network-count aria-live="polite">${total.toLocaleString('en-US')}</strong> public profiles</p>
     <p><span data-network-status>Directory snapshot</span> · <time data-network-observed-at datetime="${directory.observedAt}">${date.format(Date.parse(directory.observedAt))}</time></p></div>
     <div><svg viewBox="0 0 600 125" preserveAspectRatio="none" role="img" aria-label="Published profile creation history"><path class="pt-gridline" d="M10 30H590M10 71H590M10 112H590"/><path class="pt-area" d="${line}V125H10Z"/><path class="pt-line" d="${line}"/></svg>
     <p>Published history · ${month.format(start)}–${month.format(end)}</p><a href="/analytics/#obs-growth">Explore network growth in Analytics</a></div>

@@ -39,6 +39,7 @@ for(const path of standaloneMarketingEntryPaths){
   assertDirectMarketingEntry(path,page);
   assert.ok(sitemap.includes(publicOrigin+path));
   assert.match(page,/data-participant-network="https:\/\/receiz\.com\/api\/profile\/public-directory\/count"/);
+  assert.ok(page.includes('data-network-stream="/api/bank/public-profile-directory/stream"'));
   assert.match(page,/<video[^>]+controls/);
   assert.match(page,/kind="captions"/);
   assert.match(page,/3,000,000/);
