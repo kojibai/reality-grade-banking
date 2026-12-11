@@ -64,10 +64,10 @@ const PublicRow=memo(function PublicRow({record,valueSource,relations,capture,ex
   </article>;
 });
 
-type LedgerProps = {active?:boolean;initialSnapshot?:PublicNetworkCache;initialDirectory?:ObservatoryDirectory;initialMarketHistory?:import('../receiz/market-projection/history').MarketHistorySnapshot;initialHref?:string;initialFilter?:ActivityCategory;initialFormat?:{locale:string;timeZone:string}};
+type LedgerProps = {active?:boolean;initialSnapshot?:PublicNetworkCache;initialDirectory?:ObservatoryDirectory;initialMarketHistory?:import('../receiz/market-projection/history').MarketHistorySnapshot;initialHref?:string;mountedBeforeNavigationFrom?:string;initialFilter?:ActivityCategory;initialFormat?:{locale:string;timeZone:string}};
 function observatoryPath(path:string){return /^\/(?:analytics|observatory)(?:\/index\.html|\/)?$/.test(path);}
 export function PublicLedgerApp(props:LedgerProps){
-  const path=usePublicRuntimePath(props.initialHref?new URL(props.initialHref,'https://bankeiz.com').pathname:undefined);
+  const path=usePublicRuntimePath(props.initialHref?new URL(props.initialHref,'https://bankeiz.com').pathname:undefined,props.mountedBeforeNavigationFrom);
   const observing=observatoryPath(path);
   const visitedLedger=useRef(!observing),visitedObservatory=useRef(observing);
   const [captured,setCaptured]=useState<PublicLedgerFileReview|null>(null);

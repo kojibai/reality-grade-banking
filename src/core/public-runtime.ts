@@ -1,4 +1,4 @@
-import {useSyncExternalStore} from 'react';
+import {useCallback,useRef,useSyncExternalStore} from 'react';
 import {flushSync} from 'react-dom';
 
 export type PublicRuntime='ledger'|'explore'|'verify'|'conformance'|'receipt'|'feed'|'discover'|'vote';
@@ -14,14 +14,20 @@ function subscribeToPublicLocation(notify:()=>void){
  return()=>{removeEventListener('popstate',changed);removeEventListener('receiz-bank:surface',changed);};
 }
 
-/** An early tap can select a different route while the carried document is
- * hydrating. The browser path is the snapshot, including missed events. */
-export function usePublicRuntimePath(initialPath?:string){
- const current=()=>location.pathname;
- return useSyncExternalStore(subscribeToPublicLocation,current,()=>initialPath??(typeof location==='undefined'?'/':current()));
+/** Hydrate from the carried path and then observe the browser path. A held
+ * destination prepared before navigation owns its first frame until the router
+ * commits or the browser moves away from its origin. */
+export function usePublicRuntimePath(initialPath?:string,mountedBeforeNavigationFrom?:string){
+ const pending=useRef(mountedBeforeNavigationFrom);
+ const subscribe=useCallback((notify:()=>void)=>subscribeToPublicLocation(()=>{
+  pending.current=undefined;
+  notify();
+ }),[]);
+ const current=()=>initialPath&&pending.current===location.pathname?initialPath:location.pathname;
+ return useSyncExternalStore(subscribe,current,()=>initialPath??(typeof location==='undefined'?'/':current()));
 }
 
 /** Hidden retained workspaces keep their state while suspending live work. */
 export function usePublicRuntimeActive(name:PublicRuntime):boolean {
- return useSyncExternalStore(subscribeToPublicLocation,()=>!publicRuntimeRoot(name).hidden,()=>true);
+ return useSyncExternalStore(subscribeToPublicLocation,()=>!publicRuntimeRoot(name).hidden,()=>false);
 }

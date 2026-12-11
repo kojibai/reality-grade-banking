@@ -27,7 +27,7 @@ const privateBankStyles=bankOwnedStyles(bankStyles,{host:{name:'PublicAssetTrade
 
 it('carries the existing small Discover body beside Bank while Feed stays lightweight',()=>{
  const builderStatements=['navigationPages=','bankRuntime=','navigation=','bundle=','bankBundle='].map(statement).join('\n');
- const [bundle,bankBundle]=new Function('navigationScript','publicPages','compactNavigation','bankAppearanceHead','feedState','publicRouteAliases','bankHead','bankEntry','bankStyles','privateBankStyles','bankCss','bankContent','exampleBanks','publicCss',staticNavigationStatements+builderStatements+';return [bundle,bankBundle];')(navigationScript,pages,compactNavigation,bankAppearanceHead,{profileNames:[]},{},'<title>Bank</title>','/assets/bank-held.js',bankStyles,privateBankStyles,bankCss,'Frozen Bank content',{shared:''},'html.learn-surface{color:navy}');
+ const [bundle,bankBundle]=new Function('navigationScript','publicPages','compactNavigation','bankAppearanceHead','feedState','publicRouteAliases','bankHead','bankEntry','bankStyles','privateBankStyles','bankCss','bankContent','exampleBanks','publicCss',staticNavigationStatements+builderStatements+';return [bundle,bankBundle];')(navigationScript,pages,compactNavigation,bankAppearanceHead,{profileNames:[]},{},'<title>Bank</title>','/assets/bank-held.js',bankStyles,privateBankStyles,bankCss,'Frozen Bank content',{pages,shared:''},'html.learn-surface{color:navy}');
  const value=read(bundle),discover=value.pages['/discover/'];
  expect(discover).toMatchObject({runtime:'discover',entry:'/assets/discover-held.js',title:'Discover | Bankeiz'});
  expect(expand(discover.head,value.styles)).toBe(discoverHead);
@@ -42,7 +42,7 @@ it('carries the existing small Discover body beside Bank while Feed stays lightw
 });
 
 it('keeps the exact Discover descriptor in workspace metadata while static guide hashes stay compact',()=>{
- const value=new Function('publicPages','createHash','sharedExampleSha256',statement('navigationMetadata=')+';return navigationMetadata;')(pages,createHash,'a'.repeat(64));
+ const value=new Function('exampleBanks','createHash','sharedExampleSha256',statement('navigationMetadata=')+';return navigationMetadata;')({pages},createHash,'a'.repeat(64));
  expect(value['/discover/']).toMatchObject({runtime:'discover',entry:'/assets/discover-held.js',head:discoverHead,content:pages['/discover/'].content});
  expect(value['/feed/']).toMatchObject({runtime:'feed',entry:'/assets/feed-held.js',head:feedHead,content:''});
  expect(value['/learn/guide/']).toMatchObject({content:'',head:'',headLength:53,headSha256:createHash('sha256').update(pages['/learn/guide/'].head).digest('hex'),contentSha256:createHash('sha256').update('<main>Unvisited static guide</main>').digest('hex')});
@@ -70,7 +70,7 @@ it('carries Discover unchanged on a cold profile with no Bank family, while unre
 });
 
 it('retains Discover metadata without duplicate body in immersive Feed and Discover documents, preserving global carried content',()=>{
- const metadata=new Function('publicPages','createHash','sharedExampleSha256',statement('navigationMetadata=')+';return navigationMetadata;')(pages,createHash,'a'.repeat(64));
+ const metadata=new Function('exampleBanks','createHash','sharedExampleSha256',statement('navigationMetadata=')+';return navigationMetadata;')({pages},createHash,'a'.repeat(64));
  const workspaces={
   '/explore/':pages['/explore/'],
   '/ledger/':{runtime:'ledger',head:'<title>Ledger</title>',content:'Held ledger'},

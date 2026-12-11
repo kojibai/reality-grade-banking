@@ -17,14 +17,14 @@ import '../styles/app.css';
 import '../styles/features.css';
 import {publicRuntimeRoot,usePublicRuntimeActive} from '../core/public-runtime';
 type ProfileOpening=CarriedProfileFrame&{completion:Promise<boolean>};
-type ExplorerDocument={opening?:ProfileOpening;asset?:PublicMarketItem;frame?:PublicFirstFrame;profileSource?:boolean;prepared:PublicMarketDocumentSeed|null;path?:string;reconcilePath?:boolean};
-function PublicExplorerRoot({prepared,path,reconcilePath=false,asset,frame,profileSource=false,opening}:ExplorerDocument){
+type ExplorerDocument={opening?:ProfileOpening;asset?:PublicMarketItem;frame?:PublicFirstFrame;profileSource?:boolean;prepared:PublicMarketDocumentSeed|null;path?:string;mountedBeforeNavigationFrom?:string;reconcilePath?:boolean};
+function PublicExplorerRoot({prepared,path,mountedBeforeNavigationFrom,reconcilePath=false,asset,frame,profileSource=false,opening}:ExplorerDocument){
  const active=usePublicRuntimeActive('explore'),[initial,setInitial]=useState(!!prepared||!!asset||profileSource),entryPath=prepared?path??'/'+prepared.path+'/':undefined;
  useEffect(()=>{setInitial(false);if(!reconcilePath||!entryPath||entryPath===location.pathname)return;let alive=true;queueMicrotask(()=>{if(alive)dispatchEvent(new Event('receiz-bank:surface'));});return()=>{alive=false;};},[]);
  const [openingProfile,setOpeningProfile]=useState(opening?.profile);
  useEffect(()=>{if(!opening)return;let alive=true;void opening.completion.then(adopted=>{if(alive&&adopted)setOpeningProfile(undefined);});return()=>{alive=false;};},[opening]);
  const preparedHistory=prepared?publicMarketDocumentHistory(prepared):undefined,preparedSource=profileSource?{catalog:null,historyCatalog:null,pulse:frame!.pulse,quoteStatus:'stale' as const,sportsStatus:'missing' as const,status:'stale' as const,error:null,refresh:async()=>{}}:prepared||asset?{catalog:prepared?.catalog??null,historyCatalog:prepared?.catalog??null,pulse:prepared?.asOfPulse??frame!.pulse,quoteStatus:'stale' as const,sportsStatus:prepared?.catalog.items.some(item=>item.category==='sports')?'retained' as const:'missing' as const,status:'stale' as const,error:null,refresh:async()=>{}}:undefined;
- return <PublicDocumentCapabilitiesContext.Provider value={initial?{intersectionObserver:false}:undefined}><PublicDocumentFormatContext.Provider value={initial?(profileSource?frame:prepared?.format??frame):undefined}><PublicDocumentPulseContext.Provider value={initial&&(asset||profileSource)?frame?.pulse:undefined}><PublicExplorer active={active&&!initial} openingProfile={openingProfile} initialPath={profileSource?path:prepared?path??'/'+prepared.path+'/':undefined} initialSource={initial?preparedSource:undefined} initialVisibleCount={prepared?.visibleCount} initialHistory={preparedHistory} initialAsset={initial?asset:undefined} initialAsOfPulse={initial?(profileSource?frame?.pulse:prepared?.asOfPulse??frame?.pulse):undefined}/></PublicDocumentPulseContext.Provider></PublicDocumentFormatContext.Provider></PublicDocumentCapabilitiesContext.Provider>;
+ return <PublicDocumentCapabilitiesContext.Provider value={initial?{intersectionObserver:false}:undefined}><PublicDocumentFormatContext.Provider value={initial?(profileSource?frame:prepared?.format??frame):undefined}><PublicDocumentPulseContext.Provider value={initial&&(asset||profileSource)?frame?.pulse:undefined}><PublicExplorer active={active&&!initial} openingProfile={openingProfile} mountedBeforeNavigationFrom={mountedBeforeNavigationFrom} initialPath={profileSource?path:prepared?path??'/'+prepared.path+'/':undefined} initialSource={initial?preparedSource:undefined} initialVisibleCount={prepared?.visibleCount} initialHistory={preparedHistory} initialAsset={initial?asset:undefined} initialAsOfPulse={initial?(profileSource?frame?.pulse:prepared?.asOfPulse??frame?.pulse):undefined}/></PublicDocumentPulseContext.Provider></PublicDocumentFormatContext.Provider></PublicDocumentCapabilitiesContext.Provider>;
 }
 // Only the actual HTML module entry is a boot display. Router imports are
 // later accepted documents and must supersede pending historical cache reads.
@@ -36,7 +36,7 @@ const preparingRoots=new WeakMap<HTMLElement,Promise<Root|undefined>>();
 export function mountHeldPublicDocument(root:HTMLElement,held:PublicMarketDocumentSeed,path='/explore/'){
  const state=preparedBankCatalogState();
  if(root.dataset.publicRuntime!=='explore'||(state.value??state.carried)?.seed!==held)throw Error('PUBLIC_MARKET_HELD_SOURCE_MISSING');
- if(!roots.has(root))flushSync(()=>{const renderer=createRoot(root,{identifierPrefix:'public-explore-'});roots.set(root,renderer);renderer.render(<StrictMode><PublicExplorerRoot prepared={held} path={path}/></StrictMode>);});
+ if(!roots.has(root))flushSync(()=>{const renderer=createRoot(root,{identifierPrefix:'public-explore-'});roots.set(root,renderer);renderer.render(<StrictMode><PublicExplorerRoot prepared={held} path={path} mountedBeforeNavigationFrom={location.pathname}/></StrictMode>);});
  return roots.get(root)!;
 }
 function publicDocumentSeedElement(root:HTMLElement){
