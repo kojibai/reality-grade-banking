@@ -1,6 +1,7 @@
-import {networkCollectibleSealTimes,datedIssuances} from './circulation-history';
-import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
-import {ArrowDown, ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play} from 'lucide-react';
+import {chartScrub,ChartTooltip} from './ChartScrub';
+import {projectDatedAssetInventory,issuanceTimeline} from './circulation-history';
+import {useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import {ArrowDown, ArrowUpRight, ChartArea, ChartColumn, ChartNoAxesCombined, ChevronLeft, ChevronRight, Pause, Play} from 'lucide-react';
 import {ObservatoryHeader} from './ObservatoryHeader';
 import {ProfileFooter} from '../public-explorer/ProfileFooter';
 import {formatMoney} from '../core/money';
@@ -37,14 +38,14 @@ const clock = new Intl.DateTimeFormat('en-GB', {hour:'2-digit',minute:'2-digit',
 type Network = ReturnType<typeof usePublicNetwork>;
 
 const noSubscription=()=>()=>{};
-function MarketReadings({source,onOpen}: {onOpen:(metric:Headline)=>void;source:ReturnType<typeof useMarketCapitalization>['source']}) {
+function MarketReadings({source,datedAssets,onOpen}: {onOpen:(metric:Headline)=>void;source:ReturnType<typeof useMarketCapitalization>['source'];datedAssets:number}) {
   const cap = source?.shareCapitalization;
   const priced = cap && (cap.covered > 0 || cap.complete && cap.listed === 0);
   return <>
     <button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>onOpen('cap')}><span>Global market cap <ArrowUpRight/></span>
       <strong title={priced ? formatMoney(cap.usdCents) : undefined}>{priced ? '$' + compact.format(BigInt(cap.usdCents) / 100n) : '—'}</strong></button>
     <button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>onOpen('assets')}><span>Assets <ArrowUpRight/></span>
-      <strong>{source ? num.format(source.marketAssetsPriced + source.cardsInCirculation) : '—'}</strong></button>
+      <strong>{datedAssets ? num.format(datedAssets) : '—'}</strong></button>
   </>;
 }
 
@@ -99,22 +100,51 @@ function CarriedActivityHistory({buckets,total,actions}:{buckets:readonly (reado
   </section>;
 }
 
+const activityViews=[
+  {id:'activity',label:'Activity area',Icon:ChartArea},
+  {id:'bars',label:'Interval bars',Icon:ChartColumn},
+  {id:'cumulative',label:'Cumulative activity',Icon:ChartNoAxesCombined},
+] as const;
+
 function ActivityPlot({plot, selection, onSelect, period}: {plot:ReturnType<typeof activityWindow>; selection:number; onSelect:(i:number)=>void; period:Period}) {
-  const max = Math.max(1, ...plot.buckets.map(bucket=>bucket.length));
-  const magnitude = 10 ** Math.floor(Math.log10(max));
-  const top = ([1,2,4,5,8,10].find(candidate=>candidate*magnitude>=max) ?? 10)*magnitude;
+  const [view,setView]=useState<(typeof activityViews)[number]['id']>('activity');
+  const fillId=useId();
+  const geometry=useMemo(()=>{
+    let sum=0;
+    const values=plot.buckets.map(bucket=>view==='cumulative'?(sum+=bucket.length):bucket.length);
+    const peak=Math.max(1,...values);
+    const magnitude=10**Math.floor(Math.log10(peak));
+    const top=([1,2,4,5,8,10].find(n=>n*magnitude>=peak)??10)*magnitude;
+    const samples=values.map((value,i)=>({x:100*(i+.5)/values.length,y:100-100*value/top}));
+    const first=samples[0],last=samples.at(-1)!;
+    const line=view==='cumulative'
+      ? 'M0 100'+samples.map(p=>'H'+p.x+'V'+p.y).join('')+'H100'
+      : 'M0 '+first.y+samples.map(p=>'L'+p.x+' '+p.y).join('')+'L100 '+last.y;
+    return {values,top,line,area:line+'V100H0Z',samples};
+  },[plot.buckets,view]);
+  const {values,top,line,area,samples}=geometry;
   const ticks = [...new Set([0,1,2,3,4].map(n=>Math.round(top * n / 4)))];
   const densityMax = Math.max(1,...plot.density);
   const interval = plot.width < 3_600_000 ? num.format(plot.width / 60_000) + ' min' : plot.width < 86_400_000 ? num.format(plot.width / 3_600_000) + ' hours' : num.format(plot.width / 86_400_000) + ' days';
-  const describe = (i:number) => day.format(Math.min(plot.end,plot.start+i*plot.width))+' '+clock.format(Math.min(plot.end,plot.start+i*plot.width))+' UTC · '+num.format(plot.buckets[i].length)+(plot.buckets[i].length===1?' record':' records');
+  const amount=(i:number)=>num.format(values[i])+(view==='cumulative'?' total':values[i]===1?' record':' records');
+  const describe = (i:number) => day.format(Math.min(plot.end,plot.start+i*plot.width))+' '+clock.format(Math.min(plot.end,plot.start+i*plot.width))+' UTC · '+amount(i);
   return <div className="obs-plot">
-    <div className="obs-axis-caption"><span>Records per {interval}</span><output>{describe(selection)}</output></div>
+    <div className="obs-axis-caption"><span>{view==='cumulative'?'Records in this window':<>Records per {interval}</>}</span>
+      <div className="obs-activity-views" role="group" aria-label="Network pulse chart view">
+        {activityViews.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-pressed={view===id}
+          onClick={()=>setView(id)}><Icon size={13} aria-hidden="true"/></button>)}
+      </div></div>
     <div className="obs-plot-grid"><div className="obs-axis">{ticks.map(t=><span key={t} style={{bottom:(t/top*100)+'%'}}>{num.format(t)}</span>)}</div>
-      <div className="obs-field" role="slider" aria-label="Activity interval" tabIndex={0} aria-valuemin={1} aria-valuemax={plot.buckets.length} aria-valuenow={selection+1} aria-valuetext={describe(selection)}
+      <div className="obs-field obs-scrub-field" role="slider" aria-label="Activity interval" tabIndex={0} aria-valuemin={1} aria-valuemax={plot.buckets.length} aria-valuenow={selection+1} aria-valuetext={describe(selection)}
         onKeyDown={event=>{const moves:Record<string,number>={ArrowLeft:selection-1,ArrowRight:selection+1,End:plot.buckets.length-1,Home:0};if(event.key in moves){event.preventDefault();onSelect(Math.max(0,Math.min(plot.buckets.length-1,moves[event.key])));}}}
-        onPointerDown={event=>{const bounds=event.currentTarget.getBoundingClientRect();event.currentTarget.focus();onSelect(Math.max(0,Math.min(plot.buckets.length-1,Math.floor((event.clientX-bounds.left)/bounds.width*plot.buckets.length))));}}>
+        {...chartScrub(fraction=>onSelect(Math.min(plot.buckets.length-1,Math.floor(fraction*plot.buckets.length))))}>
         {ticks.map(t=><i className="obs-rule" key={t} style={{bottom:(t/top*100)+'%'}}/>)}
-        <div className="obs-bars" aria-hidden="true">{plot.buckets.map((bucket,i)=><span key={plot.start+i*plot.width} className={i===selection?'selected':''} data-occupied={bucket.length?true:undefined}><i style={{height:(bucket.length/top*100)+'%'}}/></span>)}</div>
+        <ChartTooltip x={100*(selection+.5)/plot.buckets.length} value={amount(selection)}
+          at={Math.min(plot.end,plot.start+selection*plot.width)}/>
+        {view==='bars'?<div className="obs-bars" aria-hidden="true">{plot.buckets.map((bucket,i)=><span key={plot.start+i*plot.width} className={i===selection?'selected':''} data-occupied={bucket.length?true:undefined}><i style={{height:(bucket.length/top*100)+'%'}}/></span>)}</div>:
+          <><svg className="obs-activity-area" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id={fillId} x1="0%" y1="0%" x2="0%" y2="100%"><stop stopColor="var(--obs-cyan)" stopOpacity={.28}/><stop offset="100%" stopColor="var(--obs-cyan)" stopOpacity={.03}/></linearGradient></defs><path fill={'url(#'+fillId+')'} d={area}/><path className="obs-activity-line" d={line}/></svg>
+          <i className="obs-chart-guide" style={{left:samples[selection].x+'%'}}/><i className="obs-headline-dot" style={{left:samples[selection].x+'%',top:samples[selection].y+'%'}}/></>}
+
       </div>
     </div>
     <div className="obs-ticks">{Array.from({length:5},(_,i)=>{
@@ -192,20 +222,12 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
   },[sourceStream]);
   const stream=useMemo(()=>filter?sourceStream.filter(event=>event.record.kind===filter):sourceStream,[sourceStream,filter]);
   const capture=Date.parse(network.capturedAt??'');
-  const inventoryTotal=pricing?pricing.marketAssetsPriced+pricing.cardsInCirculation:undefined;
-  const inventoryTime=Date.parse(pricing?.generatedAt??catalog.observedAt??'');
-  const inventoryThrough=Number.isFinite(inventoryTime)?inventoryTime:undefined;
+  const inventory=useMemo(()=>projectDatedAssetInventory(catalog,displaySource,initialDirectory),[catalog,displaySource,initialDirectory]);
+  const inventoryTotal=inventory.collectibles.length+inventory.originals.length+inventory.profiles.length;
   const headlinePoints=useMemo(():HistoryPoint[]=>{
     if(headline==='cap')return valuation.allTimePoints.map(p=>({at:Date.parse(p.at),value:Number(p.usdCents)/100}));
     if(headline==='hours')return audienceSeries.seconds;
-    if(headline==='assets'&&inventoryThrough!==undefined){
-      const carriedSeals = initialDirectory?.collectibleSealTimes;
-      const selectedSeals = networkCollectibleSealTimes(catalog,displaySource);
-      const dated = datedIssuances(catalog,selectedSeals,inventoryThrough,displaySource);
-      if (!carriedSeals) return dated;
-      const retained = datedIssuances(catalog,carriedSeals,inventoryThrough);
-      return (dated.at(-1)?.value??0)>=(retained.at(-1)?.value??0)?dated:retained;
-    }
+    if(headline==='assets')return issuanceTimeline(inventory);
     if(headline==='ledger'){
       const counts=new Map<number,number>();
       for(const source of PUBLIC_SOURCES){
@@ -219,7 +241,7 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
       });
     }
     return [];
-  },[headline,valuation.allTimePoints,audienceSeries,catalog,initialDirectory,inventoryThrough,displaySource,index,network.sources,capture]);
+  },[headline,valuation.allTimePoints,audienceSeries,inventory,index,network.sources,capture]);
   const asOf=state.observedAt??(Number.isFinite(capture)?capture:null);
   const future=useMemo(()=>asOf===null?[]:stream.filter(point=>point.time>asOf),[asOf,stream]);
   const historyAsOf=state.historyObservedAt??asOf;
@@ -230,7 +252,7 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
   const selected=plot.buckets[focus], start=Math.min(plot.end,plot.start+focus*plot.width);
   const total=PUBLIC_SOURCES.reduce((n,s)=>n+index.counts[s],0);
   const covered=PUBLIC_SOURCES.filter(s=>index.counts[s]>0 || network.sources[s].complete).length;
-  const pick=(i:number)=>{setPaused(anchor);setPicked(plot.start+i*plot.width);setLimit(8);};
+  const pick=(i:number)=>{const at=plot.start+i*plot.width;if(picked===at)return;setPaused(anchor);setPicked(at);setLimit(8);};
   const moveWindow=(direction:number)=>{
     if(!historyAsOf || anchor===null || period==='All')return;
     const next=anchor+direction*(plot.end-plot.start+1);
@@ -248,11 +270,11 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
   return <div className="observatory"><ObservatoryHeader active={active}/>
     <main><section className="obs-engine"><div className="obs-inner">
       <div className="obs-title"><h1>Analytics</h1><span className={'obs-status'+(showingRecords?' has-records':'')}><i aria-hidden="true"/><span className="obs-status-full">{status}</span><span className="obs-status-small">{status}</span></span></div>
-      <div className="obs-readings"><MarketReadings source={pricing} onOpen={setHeadline}/><button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>setHeadline('hours')}><span>Witnessed hours <ArrowUpRight/></span><strong>{overview?.seconds.value!=null?new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(overview.seconds.value/3600):'—'}</strong></button><button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>setHeadline('ledger')}><span>Public records <ArrowUpRight/></span><strong>{covered?num.format(total):'—'}</strong></button></div>
+      <div className="obs-readings"><MarketReadings source={pricing} datedAssets={inventoryTotal} onOpen={setHeadline}/><button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>setHeadline('hours')}><span>Witnessed hours <ArrowUpRight/></span><strong>{overview?.seconds.value!=null?new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(overview.seconds.value/3600):'—'}</strong></button><button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>setHeadline('ledger')}><span>Public records <ArrowUpRight/></span><strong>{covered?num.format(total):'—'}</strong></button></div>
       {active&&headline&&<HeadlineHistory key={headline} metric={headline} detail={headline==='cap'
         ? (pricing?.shareCapitalization ? num.format(pricing.shareCapitalization.covered)+' of '+num.format(pricing.shareCapitalization.listed)+' assets included'+(valuation.status==='live'?'':' · retained pricing') : 'Pricing unavailable')
-        : headline==='assets'&&pricing ? num.format(pricing.marketAssetsPriced)+' priced assets · '+num.format(pricing.cardsInCirculation)+' circulating collectibles'
-        : headline==='ledger' ? covered+' of '+PUBLIC_SOURCES.length+' sources represented' : undefined} points={headlinePoints} through={headline==='assets'?inventoryThrough:undefined} inventoryTotal={inventoryTotal} onClose={()=>setHeadline(null)}/>}
+        : headline==='assets' ? num.format(inventory.profiles.length)+' profile Originals · '+num.format(inventory.originals.length)+' published Originals · '+num.format(inventory.collectibles.length)+' dated collectibles'
+        : headline==='ledger' ? covered+' of '+PUBLIC_SOURCES.length+' sources represented' : undefined} points={headlinePoints} onClose={()=>setHeadline(null)}/>}
       <div className="obs-chart-head" id="obs-pulse"><div><h2>Network pulse</h2><p>{anchor ? <><b>{num.format(plot.total)}</b> {source==='actions'?(plot.total===1?'public action':'public actions'):(plot.total===1?'public record':'public records')} · {day.format(plot.start)} – {fullDate.format(anchor)} · UTC</> : 'Awaiting dated public records'}</p></div>
         <div className="obs-controls"><div className="obs-period" aria-label="Chart range">{periods.map(p=><button key={p} aria-pressed={period===p} onClick={()=>{setPeriod(p);setPaused(null);setPicked(null);setLimit(8);}}>{p}</button>)}</div>
         <button className="obs-follow" aria-pressed={following} onClick={()=>{setPaused(following?anchor:null);setPicked(null);setLimit(8);}} disabled={!anchor}>{following?<Pause/>:<Play/>}{following?'Following latest':'Follow latest'}</button></div></div>
@@ -265,7 +287,7 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
       <a href="#observatory-records">Inspect records <ArrowDown/></a></div>
       <div><p className="obs-label">Continuity</p><h3>Carried history</h3><p>{hasHistory?'Inspect the records and evidence carried in this '+(historyBucket===null?'range.':'interval.'):'Choose an interval with recorded activity.'}</p>{hasHistory?<button type="button" className="obs-detail-action" aria-expanded={historyOpen} aria-controls="obs-history" onClick={()=>setHistoryOpen(open=>!open)}>{historyOpen?'Close history':'Open history'} <ArrowDown/></button>:<a href="/ledger/">Open Ledger <ArrowUpRight/></a>}</div></section>
     {historyOpen&&hasHistory&&<CarriedActivityHistory key={source+':'+filter+':'+period+':'+(picked??'range')+':'+(paused??'live')} buckets={historyBucket===null?plot.buckets:[selected]} total={historyTotal} actions={index.streams.actions}/>}
-    <NetworkAtlas active={active} audienceSeries={audienceSeries} catalog={catalog} directoryAssets={directoryAssets} data={overview} records={network.records} executions={index.executions} actions={index.streams.actions}
+    <NetworkAtlas active={active} inventory={inventory} audienceSeries={audienceSeries} catalog={catalog} directoryAssets={directoryAssets} data={overview} records={network.records} executions={index.executions} actions={index.streams.actions}
       actionsAsOf={network.sources.actions.observedAt??(Number.isFinite(capture)?capture:null)} onInspectAction={inspectAction}/>
     <CapitalHistory points={points} period={capPeriod} onPeriod={setCapPeriod}/>
     <section className="obs-composition obs-inner" aria-label="Public source coverage"><div className="obs-section-head"><div><p className="obs-label">Public Ledger</p><h2>Network health</h2></div><a href="/ledger/">Explore Ledger <ArrowUpRight/></a></div>

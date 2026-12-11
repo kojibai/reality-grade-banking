@@ -1,3 +1,4 @@
+import {chartPointIndex,chartScrub,ChartInspector,ChartTooltip} from './ChartScrub';
 import {useEffect,useMemo,useState} from 'react';
 import {visibleHistory} from './circulation-history';
 import {periodBounds,periods,type Period} from './activity';
@@ -96,7 +97,9 @@ function PublicationChart({series,metric}:{series:ReturnType<typeof useAudienceS
     </div>
     <div className="obs-observation-plot" aria-label={metrics[metric]+' publication history'}>
       <div className="obs-observation-y"><span>{number.format(high)}</span><span>0</span></div>
-      <div className="obs-observation-field"><svg className="obs-published-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={line}/></svg>{rows.map((p,i)=><button type="button" key={p.at} aria-pressed={i===selection}
+      <div className="obs-observation-field obs-scrub-field" {...chartScrub(fraction=>setPicked(rows[chartPointIndex(rows,first+(last-first)*fraction)].observation.at))}>
+        {picked!==null&&<ChartTooltip x={x(rows[selection].at)} value={number.format(rows[selection].value)+' '+metrics[metric].toLowerCase()} at={rows[selection].at}/>}
+        <svg className="obs-published-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={line}/></svg>{rows.map((p,i)=><button type="button" key={p.at} aria-pressed={i===selection}
         aria-label={p.observation.at+' · '+number.format(p.value)+' '+metrics[metric].toLowerCase()+' · '+p.observation[metric].covered+' profiles'}
         onClick={()=>setPicked(p.observation.at)} style={{left:x(p.at)+'%',bottom:(p.value/high*86+7)+'%'}}/>)}</div>
     </div>
@@ -123,6 +126,6 @@ export function AudienceSpark({points,label,publications=false}:{points:readonly
   if(!points.length)return null;
   const first=points[0],last=points[points.length-1],min=Math.min(...points.map(p=>p.value)),max=Math.max(...points.map(p=>p.value));
   const path=points.map((p,i)=>{const x=100*(p.at-first.at)/Math.max(1,last.at-first.at),y=max===min?22:39-35*(p.value-min)/(max-min);return i?(publications?'L'+x.toFixed(2)+','+y.toFixed(2):'H'+x.toFixed(2)+'V'+y.toFixed(2)):'M0,'+y.toFixed(2);}).join('');
-  return <div className="obs-audience-spark"><svg viewBox="0 0 100 42" preserveAspectRatio="none" role="img" aria-label={label+' from '+date.format(first.at)+' to '+date.format(last.at)+', '+number.format(first.value)+' to '+number.format(last.value)}>
-    <path className="obs-wallet-area" d={path+' V42 H0 Z'}/><path className="obs-wallet-series" d={path}/></svg><small>{publications&&'Published · '}{date.format(first.at)} – {date.format(last.at)}</small></div>;
+  return <div className="obs-audience-spark"><ChartInspector points={points.map(p=>({at:p.at,value:number.format(p.value)}))} label={label} dayOnly={!publications}><svg viewBox="0 0 100 42" preserveAspectRatio="none" role="img" aria-label={label+' from '+date.format(first.at)+' to '+date.format(last.at)+', '+number.format(first.value)+' to '+number.format(last.value)}>
+    <path className="obs-wallet-area" d={path+' V42 H0 Z'}/><path className="obs-wallet-series" d={path}/></svg></ChartInspector><small>{publications&&'Published · '}{date.format(first.at)} – {date.format(last.at)}</small></div>;
 }

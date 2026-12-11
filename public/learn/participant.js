@@ -3,6 +3,54 @@ const date = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
 });
 
+const chartMonth = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", year: "numeric" });
+
+function bindNetworkChart(host, signal) {
+  const chart = host.querySelector("[data-network-chart]");
+  if (!chart) return;
+  const series = JSON.parse(chart.dataset.networkChart);
+  if (series.length < 2) return;
+  const slider = host.querySelector("[data-network-chart-slider]");
+  const reading = host.querySelector("[data-network-chart-reading]");
+  const cursor = chart.querySelector("[data-network-chart-marker]");
+  const dot = chart.querySelector("[data-network-chart-dot]");
+  const first = Date.parse(series[0].month + "-01");
+  const span = Date.parse(series.at(-1).month + "-01") - first;
+  const margin = Number(chart.dataset.chartMargin);
+  const baseline = Number(chart.dataset.chartBaseline);
+  const origin = chart.viewBox.baseVal.width - 2 * margin;
+  const selected = index => {
+    const point = series[index];
+    const month = chartMonth.format(Date.parse(point.month + "-01"));
+    const count = number.format(point.count);
+    const x = margin + origin * (Date.parse(point.month + "-01") - first) / span;
+    cursor.setAttribute("x1", x);
+    cursor.setAttribute("x2", x);
+    dot.setAttribute("cx", x);
+    dot.setAttribute("cy", baseline - (baseline - 12) * point.count / series.at(-1).count);
+    slider.value = index;
+    slider.setAttribute("aria-valuetext", count + " public profiles through " + month);
+    reading.querySelector("time").dateTime = point.month;
+    reading.querySelector("time").textContent = month;
+    reading.querySelector("b").textContent = count;
+  };
+  const scrub = event => {
+    const box = chart.getBoundingClientRect();
+    const x = (event.clientX - box.left) * chart.viewBox.baseVal.width / box.width;
+    const instant = first + span * Math.max(0, Math.min(1, (x - margin) / origin));
+    const next = series.findIndex(point => Date.parse(point.month + "-01") > instant);
+    selected(next === -1 ? series.length - 1 : Math.max(0, next - 1));
+  };
+  slider.addEventListener("input", () => selected(Number(slider.value)), {signal});
+  chart.addEventListener("pointerdown", event => {
+    chart.setPointerCapture(event.pointerId);
+    scrub(event);
+  }, {signal});
+  chart.addEventListener("pointermove", event => {
+    if (chart.hasPointerCapture(event.pointerId)) scrub(event);
+  }, {signal});
+}
+
 class ParticipantNetworkReading extends HTMLElement {
   async refresh(directoryChanged = false) {
     if (!this.isConnected || document.visibilityState !== "visible") return;
@@ -95,6 +143,8 @@ class ParticipantNetworkReading extends HTMLElement {
   };
 
   connectedCallback() {
+    this.chartEvents = new AbortController();
+    bindNetworkChart(this, this.chartEvents.signal);
     queueMicrotask(this.update);
     window.addEventListener("online", this.update);
     document.addEventListener("visibilitychange", this.update);
@@ -102,6 +152,7 @@ class ParticipantNetworkReading extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.chartEvents?.abort();
     this.closeStream();
     this.request?.abort();
     this.request = undefined;

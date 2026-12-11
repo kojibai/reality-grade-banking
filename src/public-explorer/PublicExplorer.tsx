@@ -11,10 +11,10 @@ import {BankMark} from '../components/BankMark';
 import {PublicNavigation} from '../components/PublicNavigation';
 import {KaiKlok} from '../components/KaiKlok';
 import {Market} from '../features/market/Market';
-import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {useRef,useSyncExternalStore} from 'react';
 import {ProfileAvatar} from '../components/ProfileAvatar';
 import {readAccountAppearance,subscribeAccountAppearance} from '../receiz/account-appearance';
-import {flushSync} from 'react-dom';
+import {usePublicRuntimePath} from '../core/public-runtime';
 import {assetCategories,learningPages} from '../content/learning-pages.mjs';
 import {usePublicMarket} from '../receiz/usePublicMarket';
 import {assetPageId,assetPageSeed,retainedPublicAsset,retainAssetOwnerPortrait,selectPublicAsset} from '../receiz/public-asset-page';
@@ -27,12 +27,8 @@ import '../styles/source-links.css';
 /** Public browsing stays separate. An explicit trade opens the existing bank
  * account owner in place; rendering public assets never opens custody. */
 type InitialPublicMarket={openingProfile?:PublicProfile;initialAsset?:PublicMarketItem;initialPath?:string;initialSource?:ReturnType<typeof usePublicMarket>;initialVisibleCount?:number;initialAsOfPulse?:number;initialHistory?:MarketHistorySnapshot};
-function ExplorerContents({active=true,openingProfile,initialPath,initialSource,initialVisibleCount,initialAsOfPulse,initialHistory,initialAsset}:{active?:boolean}&InitialPublicMarket){
+function ExplorerContents({active=true,path,openingProfile,initialSource,initialVisibleCount,initialAsOfPulse,initialHistory,initialAsset}:{active?:boolean;path:string}&InitialPublicMarket){
  const appearance=useSyncExternalStore(subscribeAccountAppearance,readAccountAppearance,()=>null);
- const [path,setPath]=useState(()=>initialPath??location.pathname);
- // Commit the destination before the public router restores scroll. Otherwise
- // browser scroll anchoring can follow the old catalog into the asset's footer.
- useEffect(()=>{const change=()=>flushSync(()=>setPath(location.pathname));addEventListener('popstate',change);addEventListener('receiz-bank:surface',change);return()=>{removeEventListener('popstate',change);removeEventListener('receiz-bank:surface',change);};},[]);
  const id=assetPageId(path),profile=profilePageUsername(path),collectionPath=(path.replace(/\/$/,'')+'/').replace(/^\/explorer\//,'/explore/'),collection=collectionPath==='/explore/'||collectionPath==='/market-cap/'||assetCategories.some(category=>category.path===collectionPath);
  const profilePages=useRef<string[]>([]),retainMarket=useRef(collection),returnPath=useRef('/explore/');if(profile&&!profilePages.current.includes(profile)){profilePages.current.push(profile);if(profilePages.current.length>4)profilePages.current.shift();}if(collection)retainMarket.current=true;if(!id)returnPath.current=path;
  const marketPath=useRef(id?'/explore/':collectionPath);if(collection)marketPath.current=collectionPath;
@@ -45,6 +41,6 @@ function ExplorerContents({active=true,openingProfile,initialPath,initialSource,
 }
 
 export function PublicExplorer({active=true,openingProfile,initialPath,initialSource,initialVisibleCount,initialAsOfPulse,initialHistory,initialAsset}:{active?:boolean}&InitialPublicMarket){
- const[path,setPath]=useState(()=>initialPath??location.pathname);useEffect(()=>{const change=()=>setPath(location.pathname);addEventListener('popstate',change);addEventListener('receiz-bank:surface',change);return()=>{removeEventListener('popstate',change);removeEventListener('receiz-bank:surface',change);};},[]);
- const token=certificatePageToken(path);return token?<PublicCertificateShell><Suspense fallback={<CertificateOpening/>}><CertificatePage key={token} token={token} active={active}/></Suspense></PublicCertificateShell>:<ExplorerContents active={active} openingProfile={openingProfile} initialPath={initialPath} initialSource={initialSource} initialVisibleCount={initialVisibleCount} initialAsOfPulse={initialAsOfPulse} initialHistory={initialHistory} initialAsset={initialAsset}/>;
+ const path=usePublicRuntimePath(initialPath);
+ const token=certificatePageToken(path);return token?<PublicCertificateShell><Suspense fallback={<CertificateOpening/>}><CertificatePage key={token} token={token} active={active}/></Suspense></PublicCertificateShell>:<ExplorerContents active={active} path={path} openingProfile={openingProfile} initialSource={initialSource} initialVisibleCount={initialVisibleCount} initialAsOfPulse={initialAsOfPulse} initialHistory={initialHistory} initialAsset={initialAsset}/>;
 }

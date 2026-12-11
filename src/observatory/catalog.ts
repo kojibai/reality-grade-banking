@@ -140,12 +140,12 @@ export function observeCatalog(catalog:PublicMarketCatalog,audience?:Observatory
   return {profiles,observedAt:recent?.observedAt??catalog.observedAt,views:sum('views'),plays:sum('plays'),seconds:sum('seconds')};
 }
 
-export function growthSeries(dates: readonly (string|null)[], since?: string) {
+export function growthSeries(dates: readonly (string|number|null)[], since?: string) {
   const start = since ? Date.parse(since) : -Infinity;
   const days = new Map<number, number>();
   const months = new Map<string, number>();
   for (const date of dates) {
-    const at = Date.parse(date ?? '');
+    const at = typeof date==='number'?date:Date.parse(date ?? '');
     if (!Number.isFinite(at) || at < start) continue;
     const day = Math.floor(at / 86_400_000) * 86_400_000;
     days.set(day, (days.get(day) ?? 0) + 1);

@@ -1,3 +1,4 @@
+import {chartScrub,ChartTooltip} from './ChartScrub';
 import {useMemo,useState} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {formatMoney} from '../core/money';
@@ -47,16 +48,17 @@ function TradingPlot({view,metric,selected,onSelect}:{view:Window;metric:Metric;
   const unavailable=metric==='price'&&geometry.low===undefined;
   return <div className="obs-trading-plot">
     <div className="obs-trading-title"><h3>{heading}</h3><span>{metric==='price'?'USD / share':metric==='volume'?'USD before fees':'Trade count'}</span></div>
-    <div className="obs-trading-field" role="slider" tabIndex={0} aria-label={'Inspect '+heading.toLowerCase()} aria-valuemin={1} aria-valuemax={buckets.length} aria-valuenow={(selected??buckets.length-1)+1}
+    <div className="obs-trading-field obs-scrub-field" role="slider" tabIndex={0} aria-label={'Inspect '+heading.toLowerCase()} aria-valuemin={1} aria-valuemax={buckets.length} aria-valuenow={(selected??buckets.length-1)+1}
       aria-valuetext={at===null?'Full period':date.format(at)+' '+clock.format(at)+' UTC'}
-      onPointerMove={event=>{if(event.pointerType==='mouse'){const rect=event.currentTarget.getBoundingClientRect();onSelect(Math.max(0,Math.min(buckets.length-1,Math.floor((event.clientX-rect.left)/rect.width*buckets.length))));}}}
-      onPointerDown={event=>{const rect=event.currentTarget.getBoundingClientRect();onSelect(Math.max(0,Math.min(buckets.length-1,Math.floor((event.clientX-rect.left)/rect.width*buckets.length))));}}
+      {...chartScrub(fraction=>onSelect(Math.min(buckets.length-1,Math.floor(fraction*buckets.length))))}
       onKeyDown={event=>{const i=selected??buckets.length-1;if(['ArrowLeft','ArrowRight','Home','End','Escape'].includes(event.key)){event.preventDefault();onSelect(event.key==='Escape'?null:event.key==='Home'?0:event.key==='End'?buckets.length-1:Math.max(0,Math.min(buckets.length-1,i+(event.key==='ArrowLeft'?-1:1))));}}}>
       <svg viewBox="0 0 600 94" preserveAspectRatio="none" role="img" aria-label={heading+' by interval'}>
         {[6,47,89].map(y=><line key={y} x1="0" x2="600" y1={y} y2={y} className="obs-trading-rule"/>)}
         {metric==='price'?(['up','down'] as const).map(k=><path key={k} className={'obs-candle '+k} d={geometry.candles[k]}/>):sides.map(s=><path key={s} className={'obs-trade-'+s} d={geometry.paths[s]}/>)}
         {selected!==null&&<line className="obs-trading-cursor" x1={(selected+.5)*600/buckets.length} x2={(selected+.5)*600/buckets.length} y1="0" y2="94"/>}
       </svg>
+      {point&&at!==null&&selected!==null&&<ChartTooltip x={100*(selected+.5)/buckets.length} at={at}
+        value={metric==='price'?(point.candle?dollars(point.candle.close)+' close':'No price'):metric==='volume'?(point.buy.priced+point.sell.priced?dollars(point.buy.volume+point.sell.volume):'No valued trades'):(point.buy.count+point.sell.count).toLocaleString('en-US')+' trades'}/>}
       {unavailable&&<small>No execution prices in this period</small>}
     </div>
     <div className="obs-trading-axis"><span>{view.end-view.start<=86400000?clock.format(view.start):date.format(view.start)}</span><span>{metric==='price'?geometry.low!==undefined&&geometry.high!==undefined?dollars(geometry.low)+' – '+dollars(geometry.high):'—':'Peak '+format(geometry.peak)}</span><span>{view.end-view.start<=86400000?clock.format(view.end):date.format(view.end)}</span></div>

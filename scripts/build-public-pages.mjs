@@ -19,7 +19,7 @@ import {momentsPage,momentsContent} from './moments-page.mjs';
 import {originalsQualificationContent} from './originals-qualification-template.mjs';
 import {writeOriginalsQualificationAssets} from './originals-qualification-assets.mjs';
 import {packExampleBanks} from './product-preview-bank.mjs';
-import {captureDirectMarketingEntries,assertDirectMarketingEntry,standaloneMarketingEntryPaths} from './direct-marketing-entry.mjs';
+import {captureDirectMarketingEntries,assertDirectMarketingEntry} from './direct-marketing-entry.mjs';
 import {withPublicIllustration} from './public-imagery.mjs';
 import {crystallizePublicDiagrams} from './crystal-diagrams.mjs';
 import {meetingPage,meetingContent,meetingPreviewCss} from './meeting-page.mjs';
@@ -206,7 +206,8 @@ for (const page of pages) {
   const receivingOutput=page.receiving||page.invitation?output.replace('</head>',`<style data-public-page-style="receiving">${receivingCss}</style></head>`):output;
   const styledOutput=page.slug==='governance'?output.replace('</head>',`<style data-public-page-style="governance-guide">${governanceGuideCss}</style></head>`):page.institutionScorecard?output.replace('</head>',`<style data-public-page-style="institution-scorecard">${institutionScorecardCss}</style></head>`):receivingOutput;
   const agentOutput=agentSurface?styledOutput.replace('</head>',`<style data-public-page-style="agentic-finance">${page===agenticFinancePage?cooperativeCss:''}${agenticCss}</style></head>`):styledOutput;
-  const participantOutput=page===participantPage?agentOutput.replace('</head>', '<link rel="stylesheet" href="/learn/agentic-finance.css"><link rel="stylesheet" href="/learn/participant.css"></head>'):agentOutput;
+  const participantOutput=page===participantPage?agentOutput.replace('</head>', `<style data-public-page-style="participant">${agenticCss}
+${await readFile('public/learn/participant.css','utf8')}</style></head>`):agentOutput;
   const metadata=publicPage(path),document=applyPublicMetadata(participantOutput,metadata,socialImages.images[path]);
   publicPages[path] = { title: metadata.title, content, head: document.match(/<head>([\s\S]+)<\/head>/)[1]+(content.includes('class="site-footer"')?footerAppearanceStyle:'') };
 }
@@ -298,6 +299,7 @@ const directMarketingEntries=captureDirectMarketingEntries(publicPages);
 const footerTargets=new Set([...footerGroups.flatMap(group=>group.links),...footerNotices]
  .map(([,href])=>href).filter(path=>path.startsWith('/')));
 footerTargets.add('/learn/reality-grade-banking/');
+for(const [path,page] of Object.entries(publicPages))if(!page.runtime)footerTargets.add(path);
 const footerPages=Object.fromEntries([...footerTargets].flatMap(path=>{
  const canonical=publicRouteAliases[path]??path;
  return publicPages[canonical]?[ [path,{canonical,page:publicPages[canonical]}] ]:[];
@@ -305,12 +307,12 @@ const footerPages=Object.fromEntries([...footerTargets].flatMap(path=>{
 // These direct public entrance documents use the same retained router and
 // exact public pages. Carry the Learn destinations they open immediately.
 const agents=packExampleBanks(Object.fromEntries(agenticFinanceNavigationPaths.map(path=>[path,publicPages[path]])));
-const sharedPublicPages=Object.fromEntries(Object.entries(publicPages).filter(([path])=>!standaloneMarketingEntryPaths.includes(path)));
-const exampleBanks=packExampleBanks(sharedPublicPages);Object.assign(publicPages,exampleBanks.pages);
+const exampleBanks=packExampleBanks(publicPages);Object.assign(publicPages,exampleBanks.pages);
 const navigationPages=Object.fromEntries(Object.entries(exampleBanks.pages).map(([path,page])=>[path,path==='/feed/'?{...page,content:''}:page]));
 const bankRuntime={head:bankHead,entry:bankEntry,styles:privateBankStyles,content:bankContent};
 const navigation={reserved:feedState.profileNames,pages:navigationPages,aliases:publicRouteAliases};
 const footerKey=path=>path.slice(1,-1).replaceAll('/','~')||'bank';
+const footerStaticPaths=Object.entries(footerPages).filter(([,value])=>!value.page.runtime).map(([path])=>path);
 const footerPackets=Object.fromEntries(Object.entries(footerPages).map(([path,{canonical,page}])=>[
  footerKey(path),JSON.stringify(encodeNavigationEnvelope({pages:{[canonical]:page},aliases:path===canonical?{}:{[path]:canonical}})),
 ]));
@@ -356,6 +358,13 @@ const runtimeDocumentHtml=(html,runtime)=>withBankStatusBarSurface(earlyPublicRu
 await writeFile('dist/discover/navigation.json',JSON.stringify(publicPages['/discover/']));
 const sharedExampleSha256=createHash('sha256').update(exampleBanks.shared).digest('hex');
 const navigationMetadata=Object.fromEntries(Object.entries(exampleBanks.pages).map(([path,page])=>[path,path==='/discover/'?page:{...page,content:'',...(!page.runtime?{title:undefined}:{}),...(path==='/analytics/'||!['explore','ledger','feed','discover'].includes(page.runtime)?{head:''}:{}),...(!page.runtime?{head:'',headSha256:createHash('sha256').update(page.head).digest('hex'),headLength:page.head.length,contentSha256:createHash('sha256').update(page.content).digest('hex'),...(page.content.includes('data-example-views')?{sharedExampleSha256}:{})}:{})}]));
+const standaloneRuntimePaths=['/explore/','/market-cap/','/analytics/','/ledger/','/ledger/proofs/','/discover/','/feed/',...assetCategories.map(category=>category.path)];
+const standaloneRuntimePages=Object.fromEntries(standaloneRuntimePaths.flatMap(path=>{
+ const page=navigationMetadata[path]??(path==='/ledger/proofs/'?navigationMetadata['/ledger/']:null);
+ return page?.runtime&&page.entry?[[path,{runtime:page.runtime,entry:page.entry,head:'',content:'',...(page.analyticsSeed?{analyticsSeed:page.analyticsSeed}:{})}]]:[];
+}));
+const standaloneRouteIndex='<script id="bank-public-route-index" type="application/json">'+JSON.stringify(standaloneRuntimePages).replaceAll('<','\\u003c')+'</script>';
+
 const discoveryWorkspacePages={
  '/analytics/':publicPages['/analytics/'],
  '/vote/':publicPages['/vote/'],
@@ -375,7 +384,7 @@ for (const [path, page] of Object.entries(documents)) {
   const directMarketing=directMarketingEntries.get(canonicalPath);
   const document=withReadingLink(directMarketing ? withAppAppearance(directMarketing) : feedHtml??(runtimeHtml ? runtimeDocumentHtml(runtimeHtml,page.runtime) : withAppAppearance(`<!doctype html><html lang="en" class="learn-surface"><head>${visiblePage.head}</head><body data-bank-surface="learn"><div id="public-learn-root">${visiblePage.content}</div>${agentEntrance?agentBundle:bundle}</body></html>`)),path);
   const output=directMarketing||agentEntrance
-    ? document.replace('<html ',`<html data-footer-navigation="${footerNavigationUrl}" `)
+    ? document.replace('<html ',`<html data-footer-navigation="${footerNavigationUrl}" data-learn-navigation="${footerStaticPaths.join(' ')}" `).replace('</body>',()=>standaloneRouteIndex+'</body>')
     : document;
   if(directMarketing)assertDirectMarketingEntry(canonicalPath,output);
   await writeFile(`dist${path}index.html`,output);

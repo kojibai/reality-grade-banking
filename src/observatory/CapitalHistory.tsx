@@ -1,3 +1,4 @@
+import {ChartInspector} from './ChartScrub';
 import {ArrowUpRight} from 'lucide-react';
 import {CHART_PERIODS,sampleChartIndices,type ChartPeriod} from '../core/chart-history';
 import {formatMoney} from '../core/money';
@@ -15,6 +16,6 @@ export function CapitalHistory({points,period,onPeriod}:{points:readonly Capital
   return <section className="obs-economy obs-inner" id="obs-economy"><div className="obs-section-head"><div><p className="obs-label">Economy</p><h2>Market capitalization</h2></div><a href="/market-cap/">Market Cap <ArrowUpRight/></a></div>
     <div className="obs-cap-period" aria-label="Market capitalization range">{[...CHART_PERIODS.slice(1),'ALL' as const].map(p=><button key={p} aria-pressed={period===p} onClick={()=>onPeriod(p)}>{p==='ALL'?'All time':p}</button>)}</div>
     {points.length>0?<div className="obs-cap-plot"><div><span>High ${abbreviated.format(max)}</span><span>Low ${abbreviated.format(min)}</span></div>
-      <svg viewBox="0 0 800 100" preserveAspectRatio="none" role="img" aria-label={'Market capitalization from '+day.format(start)+' to '+day.format(end)+', closing at '+formatMoney(points.at(-1)!.usdCents)}>{[4,51,98].map(y=><line key={y} x1="0" x2="800" y1={y} y2={y}/>)}<path d={path}/></svg>
+      <ChartInspector key={period} points={points.map((point,i)=>({at:times[i],value:formatMoney(point.usdCents)}))} label="Market capitalization" nearest><svg viewBox="0 0 800 100" preserveAspectRatio="none" role="img" aria-label={'Market capitalization from '+day.format(start)+' to '+day.format(end)+', closing at '+formatMoney(points.at(-1)!.usdCents)}>{[4,51,98].map(y=><line key={y} x1="0" x2="800" y1={y} y2={y}/>)}<path d={path}/></svg></ChartInspector>
       <div><time>{label(start)}</time><time>{label(end)}</time></div></div>:<p>Market history is unavailable for this period.</p>}</section>;
 }

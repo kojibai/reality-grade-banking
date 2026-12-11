@@ -1,3 +1,4 @@
+import {chartScrub,ChartTooltip,ChartInspector} from './ChartScrub';
 import {useMemo,useState} from 'react';
 import {useNetworkTraffic,type AppContribution,type TrafficObservation} from './network-traffic';
 
@@ -53,13 +54,13 @@ function TrafficChart({days,observedAt}:{days:TrafficObservation['days'];observe
     <div className="obs-traffic-tools"><div className="obs-cap-period" role="group" aria-label="Web traffic range">{(Object.keys(ranges) as (keyof typeof ranges)[]).map(r=><button key={r} aria-pressed={r===range} onClick={()=>{setRange(r);setPicked(null);}}>{r}</button>)}</div>
       <div className="obs-filters"><label>Page group <select aria-label="Traffic page group" value={route} onChange={e=>{setRoute(e.target.value);setPicked(null);}}><option value="">All routes</option>{allRoutes.map(name=><option key={name}>{name}</option>)}</select></label></div></div>
     <div className="obs-traffic-plot"><div className="obs-traffic-axis"><span>{number.format(scale)}</span><span>0</span></div>
-      <svg viewBox="0 0 600 90" preserveAspectRatio="none" role="img" aria-label={'Recorded page renders by UTC day for '+(route||'all Receiz routes')+', '+formatDay(points[0].day)+' through '+formatDay(points.at(-1)!.day)}
-        onPointerMove={e=>{if(e.pointerType!=='mouse')return;const box=e.currentTarget.getBoundingClientRect();inspect(Math.floor((e.clientX-box.left)*points.length/box.width));}}
-        onClick={e=>{const box=e.currentTarget.getBoundingClientRect();inspect(Math.floor((e.clientX-box.left)*points.length/box.width));}}>
+      <div className="obs-scrub-frame" {...chartScrub(fraction=>inspect(Math.floor(fraction*points.length)))}>
+      {picked!==null&&<ChartTooltip x={x(selected)/6} at={Date.parse(selectedPoint.day)} value={selectedPoint.value===null?'No report':number.format(selectedPoint.value)+' renders'} dayOnly/>}
+      <svg viewBox="0 0 600 90" preserveAspectRatio="none" role="img" aria-label={'Recorded page renders by UTC day for '+(route||'all Receiz routes')+', '+formatDay(points[0].day)+' through '+formatDay(points.at(-1)!.day)}>
         {[4,46,88].map(t=><line key={t} x1="0" x2="600" y1={t} y2={t}/>)}
         {points.map((p,i)=>p.value!==null&&<rect key={p.day} x={600*i/points.length} y={y(p.value)} width={600/points.length*.89} height={88-y(p.value)} className={i===selected?'selected':''}/>)}
         <line className="marker" x1={x(selected)} x2={x(selected)} y1="1" y2="89"/>
-      </svg></div>
+      </svg></div></div>
     <div className="obs-traffic-dates"><time>{formatDay(points[0].day)}</time><time>{formatDay(points.at(-1)!.day)}</time></div>
     <div className="obs-traffic-inspect"><label htmlFor="traffic-day">Inspect day</label><input id="traffic-day" type="range" min={0} max={points.length-1} value={selected} aria-valuetext={formatDay(points[selected].day)} onChange={e=>inspect(Number(e.target.value))}/>
       <output>{formatDay(selectedPoint.day)} · {selectedPoint.value===null?'No report':number.format(selectedPoint.value)+' renders'}</output></div>
@@ -96,10 +97,10 @@ function AppActivityChart({app,observedAt}:{app:AppContribution;observedAt:strin
   const first=Date.parse(app.registered),last=Date.parse(observedAt.slice(0,10));
   const start=Math.min(first,Date.parse(app.days[0][0])),span=Math.max(1,last-start);
   let n=0;
-  const points=app.days.map(([day,...counts])=>({x:600*(Date.parse(day)-start)/span,count:n+=total(counts)}));
-  const path='M0,64'+points.map(p=>'H'+p.x.toFixed(2)+'V'+(64-60*p.count/n).toFixed(2)).join('')+'H600';
-  return <><svg className="obs-app-chart" viewBox="0 0 600 68" preserveAspectRatio="none" role="img" aria-label={app.name+', '+number.format(n)+' cumulative app-attributed records'}>
-    <path className="obs-wallet-area" d={path+'V68H0Z'}/><path className="obs-wallet-series" d={path}/></svg>
+  const points=app.days.map(([day,...counts])=>({at:Date.parse(day),count:n+=total(counts)}));
+  const path='M0,64'+points.map(p=>'H'+(600*(p.at-start)/span).toFixed(2)+'V'+(64-60*p.count/n).toFixed(2)).join('')+'H600';
+  return <><ChartInspector key={app.name} points={[{at:start,value:"0"},...points.map(p=>({at:p.at,value:number.format(p.count)}))]} label={app.name+" activity"} start={start} end={last} dayOnly><svg className="obs-app-chart" viewBox="0 0 600 68" preserveAspectRatio="none" role="img" aria-label={app.name+', '+number.format(n)+' cumulative app-attributed records'}>
+    <path className="obs-wallet-area" d={path+'V68H0Z'}/><path className="obs-wallet-series" d={path}/></svg></ChartInspector>
     <div className="obs-traffic-dates"><time>{date.format(start)}</time><time>{date.format(last)}</time></div></>;
 }
 

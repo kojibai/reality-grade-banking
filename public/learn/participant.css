@@ -113,3 +113,9 @@ html:has(.bank-participant) .site-footer .site-footer-theme { display: inline-fl
 .pt-migration > div:first-child { max-width: 66ch; }
 .pt-migration ol { margin-block: 12px 0; padding-inline-start: 1.2rem; color: var(--pt-muted); }
 .pt-migration .pt-actions { margin-top: 3px; }
+
+.pt-network [data-network-chart]{touch-action:pan-y;cursor:ew-resize;overflow:visible}
+.pt-network [data-network-chart-marker]{stroke:currentColor;stroke-dasharray:3 4;stroke-opacity:.6;vector-effect:non-scaling-stroke}
+.pt-network [data-network-chart-dot]{fill:currentColor}
+.pt-chart-scrub{display:grid;gap:.25rem;margin-block:.3rem .65rem;font-size:.82rem}
+.pt-chart-scrub input{width:100%;margin:0;accent-color:currentColor}

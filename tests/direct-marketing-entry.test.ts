@@ -7,6 +7,8 @@ import {businessFitPages} from '../src/content/business-fits.mjs';
 // @ts-expect-error Build-only guide data.
 import {intelligenceGuides,twinExperience} from '../src/content/intelligence-guides.mjs';
 import {businessContent} from '../scripts/business-page.mjs';
+// @ts-expect-error Build-only page template.
+import {participantContent} from '../scripts/participant-page.mjs';
 import {fitContent} from '../scripts/business-fit-pages.mjs';
 // @ts-expect-error Build-only page template.
 import {intelligenceContent} from '../scripts/intelligence-pages.mjs';
@@ -34,6 +36,7 @@ const marketingPaths:readonly string[]=directMarketingEntryPaths;
 const guides:readonly {path:string;artwork:string;featureArt:{src:string}}[]=intelligenceGuides;
 const rawPages=Object.fromEntries([
  ['/business/',businessContent()],
+ ['/participant/',participantContent()],
  ...proposalPages.map(page=>[page.path,proposalContent(page)]),
  ...agreementPages.map(page=>[page.path,agreementContent(page)]),
  ...clientWorkProductPages.map(page=>[page.path,clientWorkProductContent(page)]),

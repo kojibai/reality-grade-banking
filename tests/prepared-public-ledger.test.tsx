@@ -13,6 +13,10 @@ import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
 import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire';
 import {parsePublicNetworkPage} from '../src/receiz/public-network';
 import {ledgerRecordedTime} from '../src/receiz/ledger-inspection';
+import {projectDatedAssetInventory} from '../src/observatory/circulation-history';
+import {documentCatalog} from '../src/observatory/catalog';
+import {shippedObservatoryDirectory} from '../src/observatory/directory';
+import {retainPublicProfileHeaders} from '../src/receiz/public-market';
 import {shippedMarketHistory} from '../src/receiz/market-projection/useMarketCapitalization';
 const target='imported-'+('c'.repeat(64)),title='New accepted public Original';
 const member=(id:string,label:string)=>({id:'profile:artist:'+id,receizId:id,title:label,visibility:'public',ownerUsername:'artist',createdAt:'2026-11-02T13:42:03.000Z',pulse:'14955302',profileOriginal:{hasPbiSignature:true,pbiReceiptHash:'e'.repeat(64),media:{kind:'image',originalDownloadSha256Hex:'a'.repeat(64)},verifyPath:'/v/20261102_0942/21188918/14955302?c=rpb2.carried'}});
@@ -52,17 +56,28 @@ describe('prepared public Ledger',()=>{
   expect(fetch).not.toHaveBeenCalled();
  });
  it('carries the selected Market history into Analytics first paint and reuses it on hydration',async()=>{
+  history.replaceState({},'', '/analytics/');
   const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('NO_NETWORK'));
-  const base=input(),shipped=shippedMarketHistory(),history={...shipped,summary:{...shipped.summary,marketAssetsPriced:1,cardsInCirculation:9999}};
-  const material=JSON.stringify({...JSON.parse(base.material),history,marketPrepared:{schema:'bank.public-market.prepared.v1',asOfPulse:history.summary.serverPulse}});
+  const base=input(),shipped=shippedMarketHistory(),marketHistory={...shipped,summary:{...shipped.summary,marketAssetsPriced:1,cardsInCirculation:9999}};
+  const material=JSON.stringify({...JSON.parse(base.material),history:marketHistory,marketPrepared:{schema:'bank.public-market.prepared.v1',asOfPulse:marketHistory.summary.serverPulse}});
   document.body.innerHTML=await renderPreparedDependentDocument({...base,path:'observatory',material,generation:createHash('sha256').update(material).digest('hex')});
   const seed=(await readPublicLedgerDocumentSeed())!,container=document.querySelector('#public-ledger-root')!;
-  const headline=[...container.querySelectorAll('.obs-reading')][1];expect(headline.textContent).toContain('10,000');
-  expect(seed.marketHistory?.summary).toEqual(history.summary);
+  const headline=[...container.querySelectorAll('.obs-reading')][1];
+  const inventory=projectDatedAssetInventory(retainPublicProfileHeaders(documentCatalog(seed.snapshot,seed.directory)!,shippedObservatoryDirectory()));
+  expect(headline.querySelector('strong')?.textContent).toBe((inventory.originals.length+inventory.collectibles.length+inventory.profiles.length).toLocaleString('en-US'));
+  expect(headline.textContent).not.toContain('10,000');
+  expect(seed.marketHistory?.summary).toEqual(marketHistory.summary);
   const errors:unknown[]=[];let root!:ReturnType<typeof hydrateRoot>;
   await act(async()=>{root=hydrateRoot(container,createElement('div',{},createElement(PublicLedgerApp,{active:false,initialSnapshot:seed.snapshot,initialDirectory:seed.directory,initialMarketHistory:seed.marketHistory,initialHref:'https://bankeiz.com/analytics/',initialFormat:seed})),{identifierPrefix:'public-ledger-',onRecoverableError:error=>errors.push(error)});});
-  try{expect(errors).toEqual([]);expect([...container.querySelectorAll('.obs-reading')][1]).toBe(headline);expect(fetch).not.toHaveBeenCalled();}
-  finally{await act(async()=>root.unmount());}
+  try{
+    expect(errors).toEqual([]);
+    expect([...container.querySelectorAll('.obs-reading')][1]).toBe(headline);
+    await act(async()=>{history.pushState({},'', '/ledger/');window.dispatchEvent(new Event('receiz-bank:surface'));});
+    expect(container.querySelector('.public-ledger-page:not([hidden]) .public-ledger-records')?.textContent).toContain('Money Transfer');
+    expect(container.querySelector('.public-ledger-header a[href="/ledger/"]')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  }
+  finally{await act(async()=>root.unmount());history.replaceState({},'', '/');}
  });
  it.each([false,true])('carries the new proof before JavaScript, keeps existing financial history and requires no reads (%s)',async gzip=>{
   const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('NO_NETWORK'));const html=await renderPreparedDependentDocument(input(gzip));document.body.innerHTML=html;

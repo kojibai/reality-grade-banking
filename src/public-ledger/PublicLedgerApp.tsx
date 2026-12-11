@@ -1,3 +1,4 @@
+import {usePublicRuntimePath} from '../core/public-runtime';
 import {readPublicCurrencyActivity,type PublicCurrencyActivity} from '../receiz/currency-ledger-view';
 import {ledgerCurrencyListing} from '../receiz/ledger-currency';
 import {CurrencyMarketPrice} from '../features/market/CurrencyMarketPrice';
@@ -6,7 +7,6 @@ import {currencyActivitySummary} from '../features/market/CurrencyPriceHistory';
 import {documentCatalog} from '../observatory/catalog';
 import type {ObservatoryDirectory} from '../receiz/public-ledger-document-seed';
 import {Observatory} from '../observatory/Observatory';
-import {flushSync} from 'react-dom';
 import {initialLedgerReceipt,readLedgerReceiptSelection,receiptLedgerSource} from '../receiz/receipt-snapshot';
 import type {LedgerReceipt} from '../receiz/ledger-receipts';
 import type {PublicNetworkCache} from '../receiz/public-network-cache';
@@ -67,17 +67,14 @@ const PublicRow=memo(function PublicRow({record,valueSource,relations,capture,ex
 type LedgerProps = {active?:boolean;initialSnapshot?:PublicNetworkCache;initialDirectory?:ObservatoryDirectory;initialMarketHistory?:import('../receiz/market-projection/history').MarketHistorySnapshot;initialHref?:string;initialFilter?:ActivityCategory;initialFormat?:{locale:string;timeZone:string}};
 function observatoryPath(path:string){return /^\/(?:analytics|observatory)(?:\/index\.html|\/)?$/.test(path);}
 export function PublicLedgerApp(props:LedgerProps){
-  const [observing,setObserving]=useState(()=>observatoryPath(props.initialHref?new URL(props.initialHref,'https://bankeiz.com').pathname:typeof location==='undefined'?'':location.pathname));
+  const path=usePublicRuntimePath(props.initialHref?new URL(props.initialHref,'https://bankeiz.com').pathname:undefined);
+  const observing=observatoryPath(path);
   const visitedLedger=useRef(!observing),visitedObservatory=useRef(observing);
   const [captured,setCaptured]=useState<PublicLedgerFileReview|null>(null);
   const active=props.active??true;
   const network=usePublicNetwork(active&&(observing||!captured?.archive),props.initialSnapshot,true,documentCatalog(props.initialSnapshot,props.initialDirectory));
-  useEffect(()=>{
-    const change=()=>{const next=observatoryPath(location.pathname);if(next)visitedObservatory.current=true;else if(/^\/ledger(?:\/|$)/.test(location.pathname))visitedLedger.current=true;flushSync(()=>setObserving(next));};
-    if(observatoryPath(location.pathname)!==observing)change();
-    addEventListener('popstate',change);addEventListener('receiz-bank:surface',change);
-    return()=>{removeEventListener('popstate',change);removeEventListener('receiz-bank:surface',change);};
-  },[]);
+  if(observing)visitedObservatory.current=true;
+  else if(/^\/ledger(?:\/|$)/.test(path))visitedLedger.current=true;
   return <>{visitedLedger.current&&<div hidden={observing} inert={observing}><LedgerContents {...props} active={active&&!observing} liveLedger={network} captured={captured} setCaptured={setCaptured}/></div>}
     {visitedObservatory.current&&<div hidden={!observing} inert={!observing}><Observatory initialDirectory={props.initialDirectory} initialSnapshot={props.initialSnapshot} initialMarketHistory={props.initialMarketHistory} network={network} active={active&&observing}/></div>}</>;
 }
@@ -131,7 +128,7 @@ function LedgerContents({active=true,initialHref,initialFilter='all',initialForm
   // Coverage counts represented feeds, not whether their latest pagination
   // finished. A partial refresh cannot erase a feed's already retained rows.
   const coveredSources=PUBLIC_SOURCES.filter(source=>representedSources.has(source)||ledger.sources[source]?.complete).length;
-  return <div className="public-ledger-page"><a className="public-ledger-skip" href="#ledger-main">Skip to public ledger</a><header className="public-ledger-header"><a className="public-ledger-brand" href="/" aria-label="Bankeiz home"><BankMark/></a><span>Public Ledger</span><PublicNavigation current="/ledger/"/></header>
+  return <div className="public-ledger-page"><a className="public-ledger-skip" href="#ledger-main">Skip to public ledger</a><header className="public-ledger-header"><a className="public-ledger-brand" href="/" aria-label="Bankeiz home"><BankMark/></a><span>Public Ledger</span><PublicNavigation current="/ledger/" omitCurrent/></header>
     <main id="ledger-main"><section className="public-ledger-hero"><h1>History. In the open.</h1><p>Inspect transactions, ownership changes, and the proofs they carry.</p></section>
       <section className="public-ledger-summary" aria-label="Loaded public records"><div><span>Public records</span><strong>{publicRecords?publicRecords.toLocaleString(initialFormat?.locale):'—'}</strong></div><div><span>Transactions &amp; transfers</span><strong>{ledger.records.length?transactions.toLocaleString(initialFormat?.locale):'—'}</strong></div><div title="Public feeds represented in retained records or successfully read. Earlier history and current refresh progress are separate."><span>Source coverage</span><strong>{coveredSources} <small>/ {PUBLIC_SOURCES.length}</small></strong></div><div className="public-ledger-observation"><span className={`public-ledger-status ${live?'is-live':''}`}><i/>{live?'Public sources current':ledger.bootstrap?'Opening retained history':'Retained public history'}</span><p>{ledger.capturedAt&&!live?`Captured ${new Date(ledger.capturedAt).toLocaleDateString(initialFormat?.locale,initialFormat?{timeZone:initialFormat.timeZone}:undefined)}`:'Original proofs remain authoritative.'}</p></div></section>
       <div className="public-ledger-value-clock"><span>{archive?'Values in this saved Ledger':valueSource?`Valuation ☤KAI ${valueSource.evaluationPulse??valueSource.source.serverPulse}`:'Opening value sources…'}</span><a href="/learn/how-value-works/">Valuation rules<ArrowUpRight size={12}/></a></div>{archive&&<p className="public-ledger-captured" role="status"><span>Captured Ledger · {archive.records.length.toLocaleString(initialFormat?.locale)} sealed records</span><button onClick={()=>{setCaptured(null);setShown(60);}}>Return to live Ledger</button></p>}<LedgerProofControls initialHref={initialHref} ledger={{...ledger,valueSource,...archive?{displayValues:archive.displayValues}:{}}} onOpenArchive={review=>{setCaptured(review);setFilter('all');setSearch('');setShown(60);}}/><section className="public-ledger-workspace" aria-label="Public activity"><div ref={scrollAnchor} data-ledger-scroll-anchor aria-hidden="true"/><div className={'public-ledger-tools'+(scrollTools.away?' is-away':'')} onFocusCapture={scrollTools.reveal}><div className="public-ledger-toolbar"><nav aria-label="Activity type">{ACTIVITY_FILTERS.filter(value=>value!=='currencies'||hasCurrencies).map(value=><button key={value} aria-pressed={activeFilter===value} onClick={()=>{setFilter(value);setShown(60);}}>{value==='all'?'All activity':value[0].toUpperCase()+value.slice(1)}</button>)}</nav><button className="public-ledger-refresh" onClick={()=>void ledger.refresh()} disabled={!!archive||busy||ledger.bootstrap} aria-label="Refresh public activity" title="Refresh"><RefreshCw size={16} className={busy?'is-spinning':''}/></button></div><div className="public-ledger-search"><Search size={16}/><input aria-label="Search public activity" placeholder="Search activity, records or coordinates" value={search} onChange={event=>{setSearch(event.target.value);setShown(60);}}/><span>{records.length.toLocaleString(initialFormat?.locale)} records</span></div></div>

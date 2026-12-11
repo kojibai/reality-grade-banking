@@ -6,14 +6,14 @@ import directory from '../src/observatory/public-directory.json' with { type: 'j
 export { participantPage } from "../src/content/participant-page.mjs";
 
 const workflows = [
-  { id: 'get-paid', name: 'Get paid', title: 'Give the next payment its context.', state: 'Customer identity · Payment Original', detail: 'A business can use the same participant identity and give the customer an Original they can hold after payment.', href: '/pay/', link: 'Explore Bankeiz Pay' },
+  { id: 'get-paid', name: 'Get paid', title: 'Give the next payment its context.', state: 'Customer identity · Verifiable payment record', detail: 'A business can use the same participant identity and give the customer a payment record they can keep and verify.', href: '/pay/', link: 'Explore Bankeiz Pay' },
   { id: 'keep', name: 'Keep the Original', title: 'Hold the complete record.', state: 'Participant-held Original · Proof history', detail: 'The participant can keep the exact sealed Original with its carried evidence. The transaction remains inspectable when they open it in another compatible reader.', href: '/proof/', link: 'Open the proof' },
   { id: 'verify', name: 'Verify elsewhere', title: 'Use the payment evidence in the next workflow.', state: 'Same Original · Independent verification', detail: 'An authorized recipient can inspect the exact Original. The next business can start with evidence already created while keeping its own operations and decisions independent.', href: '/verify/', link: 'Explore independent verification' },
 ];
 
 const comparison = [
   ['Onboarding', 'Open another account, provide the same details, and start a new history.', 'Recognize an existing Receiz ID and project the authorized proof that comes with it.'],
-  ['Payment records', 'Find and export records from the service where the payment happened.', 'Hold the exact payment Original and bring it to a compatible verifier.'],
+  ['Payment records', 'Find and export records from the service where the payment happened.', 'Keep the original payment record and open it in a compatible verifier.'],
   ['Retention', 'Every switch puts some accumulated work at risk.', 'People return for useful services and keep the records they can carry.'],
   ['Acquisition', 'Each product builds its own separate audience.', 'Each business can reach participants introduced by other compatible experiences.'],
   ['Operations', 'Each app maintains its own authoritative account and record stores.', 'Reuse identity and proof primitives. Keep operating work focused on the product.'],
@@ -38,11 +38,14 @@ function publicNetwork() {
     return index === 0 ? `M${x},${y}` : `H${x}V${y}`;
   }).join('');
   const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+  const last = points.at(-1);
   const month = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
   return `<participant-network-reading role="complementary" class="pt-network" data-participant-network="https://receiz.com/api/profile/public-directory/count" data-network-stream="/api/bank/public-profile-directory/stream" aria-label="Observed public Receiz profiles">
     <div><p class="pt-eyebrow">Public network</p><p class="pt-total"><strong data-network-count aria-live="polite">${profiles.size.toLocaleString('en-US')}</strong> public profiles</p>
     <p><span data-network-status>Directory snapshot</span> · <time data-network-observed-at datetime="${directory.observedAt}">${date.format(Date.parse(directory.observedAt))}</time></p></div>
-    <div><svg viewBox="0 0 600 125" preserveAspectRatio="none" role="img" aria-label="Cumulative public profiles with recorded dates since February 2026"><path class="pt-gridline" d="M10 30H590M10 71H590M10 112H590"/><path class="pt-area" d="${line}V125H10Z"/><path class="pt-line" d="${line}"/></svg>
+    <div><svg viewBox="0 0 600 125" preserveAspectRatio="none" role="img" aria-label="Cumulative public profiles with recorded dates since February 2026" data-network-chart='${JSON.stringify(points)}' data-chart-margin="10" data-chart-baseline="112"><path class="pt-gridline" d="M10 30H590M10 71H590M10 112H590"/><path class="pt-area" d="${line}V125H10Z"/><path class="pt-line" d="${line}"/><line data-network-chart-marker x1="590" x2="590" y1="8" y2="112"/><circle data-network-chart-dot cx="590" cy="12" r="4"/></svg>
+    <div class="pt-chart-scrub"><input data-network-chart-slider type="range" min="0" max="${points.length-1}" value="${points.length-1}" aria-label="Inspect public profiles by month" aria-valuetext="${last.count.toLocaleString('en-US')} public profiles through ${month.format(end)}"/>
+    <output data-network-chart-reading><time datetime="${last.month}">${month.format(end)}</time> · <b>${last.count.toLocaleString('en-US')}</b> public profiles</output></div>
     <p>Public profiles dated ${month.format(start)}–${month.format(end)}</p><a href="/analytics/#obs-growth">Explore network growth in Analytics</a></div>
     <small>Public profiles show the visible part of the Receiz network. Each participant chooses which compatible products to use.</small>
   </participant-network-reading>`;
@@ -53,7 +56,7 @@ export function participantContent() {
   <section class="pt-hero"><div class="learn-shell">
     <div class="pt-hero-grid">
       <div><p class="pt-eyebrow">One Object. Unlimited Experiences.</p><h1>A new experience.<br><em>The same customer.</em></h1>
-      <p class="pt-intro">People can arrive with identity, ownership, and verified payment history. Build the next financial experience around what they already carry.</p>
+      <p class="pt-intro">People can arrive with their identity, money, assets, and verified history. Build the next financial experience around what they already carry.</p>
       <div class="pt-actions"><a class="learn-button button-cobalt" href="#workflow">See how it works</a><a href="#watch">Watch the narrated explainer</a></div></div>
       <figure class="pt-hero-figure" aria-label="Separate service accounts and databases compared with independent experiences around one participant-held Original">
         <div class="pt-visual-isolated"><h2>App-owned records</h2><div><span>Account</span><span>History</span><span>Database</span></div><p>Repeat at every new service.</p></div>
@@ -74,7 +77,7 @@ export function participantContent() {
   </section>
 
   <section class="pt-band" id="workflow"><div class="learn-shell pt-section">
-    <header><p class="pt-eyebrow">One participant · three workflows</p><h2>The experience changes. The Original carries forward.</h2><p>Follow a payment from the moment it’s made to an independent review. The participant’s identity and proof-bearing record stay with them.</p></header>
+    <header><p class="pt-eyebrow">One participant · three workflows</p><h2>The experience changes. The Original carries forward.</h2><p>Follow a payment from the moment it’s made to an independent review. Its Original is the record the person keeps and can verify elsewhere.</p></header>
     <fieldset class="pt-workflow">
       <legend>Choose a workflow</legend>
       ${workflows.map((workflow, index) => `<label class="pt-choice"><input type="radio" name="bank-participant-workflow" value="${workflow.id}"${index === 0 ? ' checked' : ''}>${workflow.name}</label>`).join('')}

@@ -55,7 +55,7 @@ try{
   const initialTotal=Number((await page.locator('.obs-reading').last().locator('strong').innerText()).replaceAll(',',''));
   assert.ok(initialTotal>0);
   assert.equal(await page.locator('.obs-status-full').innerText(),'Showing public records');
-  assert.ok(await page.locator('.obs-bars i').count()>0);
+  assert.ok(await page.locator('.obs-activity-line').count()>0);
   assert.ok(await page.getByRole('heading',{name:'Audience',exact:true}).isVisible());
   assert.ok(Number((await page.locator('#obs-audience .obs-audience-grid strong').last().innerText()).replaceAll(',',''))>0);
   initialProfiles=Number((await page.locator('#obs-audience .obs-audience-grid strong').first().innerText()).replaceAll(',',''));
@@ -155,6 +155,7 @@ try{
   assert.match(ledgerRecordUrl,/graph%3A/);
 
   await kindFilter.selectOption('');
+  await page.getByRole('button',{name:'Interval bars',exact:true}).click();
   assert.ok(await page.locator('.obs-bars [data-occupied]').count()>1,'Graph history spans multiple dated intervals');
   const selectedOriginals=JSON.parse(await readFile(new URL('../public/receiz-public-market.json',import.meta.url),'utf8')).transport.publicOriginals;
   const graphPulses=new Map(ledgerSeed.records.filter(row=>row.source==='graph'&&row.kind==='market-asset').map(row=>[row.sourceId,row.pulse]));
@@ -188,7 +189,7 @@ try{
     await trigger.click();
     const dialog=page.getByRole('dialog',{name,exact:true});
     await dialog.getByRole('img',{name:new RegExp(name+' history')}).waitFor();
-    assert.ok(await dialog.getByText([/assets included|Pricing unavailable/,/circulating collectibles/,/viewing and streaming hours/,/sources represented/][i]).isVisible());
+    assert.ok(await dialog.getByText([/assets included|Pricing unavailable/,/dated collectibles/,/viewing and streaming hours/,/sources represented/][i]).isVisible());
     assert.equal(await dialog.getByRole('link').getAttribute('href'),['/market-cap/','/explore/','#obs-audience','/ledger/'][i]);
     assert.ok((await dialog.locator('.obs-headline-line').getAttribute('d')).length>4);
     assert.ok(await dialog.locator('h2').evaluate(h=>h.offsetHeight<2*parseFloat(getComputedStyle(h).lineHeight)),'Full metric title fits on one line');
@@ -196,8 +197,9 @@ try{
     if(name==='Assets in circulation'){
       assert.equal(await dialog.getByRole('img').count(),1);
       assert.equal(await dialog.getByRole('button',{name:/^Inventory on/}).count(),0);
-      assert.equal(await dialog.locator('.obs-headline-reading small').innerText(),'Published inventory');
+      assert.equal(await dialog.locator('.obs-headline-reading small').innerText(),'By exact issuance coordinate');
       assert.equal(await dialog.locator('.obs-headline-reading strong').innerText(),await trigger.locator('strong').innerText());
+      assert.match(await dialog.locator('.obs-headline-reading time').getAttribute('datetime'),/\.\d{3}Z$/);
       for(const range of ['1H','24H','7D','30D','90D','1Y','All time']){
         await dialog.getByRole('button',{name:range,exact:true}).click();
         const extent=await dialog.locator('.obs-headline-line').evaluate(path=>{const box=path.getBBox();return [box.x,box.x+box.width];});
@@ -215,7 +217,7 @@ try{
     }
     if(name==='Assets in circulation'||name==='Witnessed hours'){
       const commands=await dialog.locator('.obs-headline-line').getAttribute('d');
-      assert.equal((commands.match(/V/g)??[]).length,Number(await dialog.getByRole('slider').getAttribute('max'))-(name==='Assets in circulation'?1:0),'Each dated change is drawn. The current inventory observation has no inferred issuance date.');
+      assert.equal((commands.match(/V/g)??[]).length,Number(await dialog.getByRole('slider').getAttribute('max')),'Each carried issuance is drawn at its recorded coordinate.');
     }
     await dialog.getByRole('button',{name:'7D',exact:true}).click();
     await dialog.getByRole('button',{name:'All time'}).click();

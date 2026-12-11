@@ -1,5 +1,5 @@
 import {retainHeldLedgerCurrency} from './held-ledger-currency';
-import {networkCollectibleSealTimes} from '../src/observatory/circulation-history';
+import {projectCollectibleSealCoordinates} from '../src/observatory/circulation-history';
 import {mergePublicSports} from '../src/receiz/public-sports';
 import {prepareSelectedPublicReferenceCatalog} from './public-reference-state';
 import {compressedCatalog,preparedExploreFrame} from './public-market-document';
@@ -102,10 +102,10 @@ export async function renderPreparedDependentDocument({material,generation,path,
  const input=JSON.parse(material);
  const market=exploreFrame??(input.schema==='bank.public-market.render-material.refs.v1'||input.history&&input.marketPrepared?await preparedExploreFrame(material,generation):null);
  const directory=observatoryDirectory(catalog);
- if(path==='observatory'||market){
+ if(path==='observatory'){
   const sports=collectibleCatalog||market?null:await readSports();
   const inventory=collectibleCatalog??market?.seed.catalog??(sports?mergePublicSports({...catalog,items:[],sourceCount:0},sports):null);
-  if(inventory)directory.collectibleSealTimes=networkCollectibleSealTimes(inventory);
+  if(inventory)directory.collectibleSealCoordinates=projectCollectibleSealCoordinates(inventory);
  }
  const marketHistory=path==='observatory'?market?.history:undefined;
  const format=new Intl.DateTimeFormat().resolvedOptions(),seed:PublicLedgerDocumentSeed={schema:'bank.public-ledger.document.v1',generation,path:path as PublicLedgerDocumentSeed['path'],locale:format.locale,timeZone:format.timeZone,snapshot,...(directory?{directory}:{}),...(marketHistory?{marketHistory}:{})};

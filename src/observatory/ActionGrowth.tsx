@@ -1,3 +1,4 @@
+import {ChartInspector} from './ChartScrub';
 import {useMemo,useState} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {cumulativeActions,periodBounds,periods,type Period,type TimedRecord} from './activity';
@@ -67,10 +68,10 @@ export function ActionGrowth({actions,asOf,onInspect}:{actions:readonly TimedRec
       return <div className="obs-growth" key={key}>
         <button className="obs-growth-inspect" aria-label={'Inspect '+label+' in Network pulse'} onClick={()=>onInspect(key,period)}>{label}<ArrowUpRight size={15}/></button>
         <strong>{number.format(series.total)}</strong><small>+{number.format(series.added)} in range</small>
-        <svg viewBox="0 0 600 94" preserveAspectRatio="none" role="img" aria-label={label+', '+series.added+' dated records in range, '+series.total+' cumulative'}>
+        <ChartInspector key={period} points={series.points.map(p=>({at:p.at,value:number.format(p.count)}))} label={label}><svg viewBox="0 0 600 94" preserveAspectRatio="none" role="img" aria-label={label+', '+series.added+' dated records in range, '+series.total+' cumulative'}>
           {[2,46,90].map(y=><line key={y} x1="0" x2="600" y1={y} y2={y}/>)}
           <path className="obs-area" d={path+' V94 H0 Z'}/><path className="obs-line" d={path}/>
-        </svg><div><time>{axis.format(start)}</time><time>{axis.format(end)}</time></div>
+        </svg></ChartInspector><div><time>{axis.format(start)}</time><time>{axis.format(end)}</time></div>
       </div>;
     })}</div>
     <details className="obs-traffic-detail"><summary>Actions by Receiz service · {services.length} in range</summary><div className="obs-service-list">{services.map(group=><details key={group.name}><summary>{group.name} · {number.format(group.total)}</summary><ul>{group.counts.map(([action,count])=><li key={action}>{action}<b>{number.format(count)}</b></li>)}</ul></details>)}</div></details>

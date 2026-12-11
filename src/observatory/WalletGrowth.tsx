@@ -1,3 +1,4 @@
+import {chartPointIndex,chartScrub,ChartTooltip} from './ChartScrub';
 import {useState} from 'react';
 import {formatMoney} from '../core/money';
 import type {walletActivity,WalletPoint} from './wallet';
@@ -24,12 +25,13 @@ export function WalletGrowth({wallets}:{wallets:ReturnType<typeof walletActivity
     const max=last?Math.max(1,Number(last[tile.key]),tile.secondary?Number(last[tile.secondary]):0):1;
     const x=last&&first&&selected?100*(selected.at-first.at)/Math.max(1,last.at-first.at):0;
     return <div key={tile.key}><h3>{tile.title}</h3><strong>{tile.value}</strong><small>{tile.caption}</small>
-    {last&&first&&selected&&<><svg className="obs-wallet-chart" viewBox="0 0 100 48" preserveAspectRatio="none" role="img" aria-label={tile.title+', '+date.format(first.at)+' through '+date.format(last.at)+'. Latest dated total '+count(last,tile.key)+(tile.secondary?' minted, '+count(last,tile.secondary)+' claimed':'')}>
+    {last&&first&&selected&&<><div className="obs-scrub-frame" {...chartScrub(fraction=>setPicked(chartPointIndex(points,first.at+(last.at-first.at)*fraction)))}>
+    <svg className="obs-wallet-chart" viewBox="0 0 100 48" preserveAspectRatio="none" role="img" aria-label={tile.title+', '+date.format(first.at)+' through '+date.format(last.at)+'. Latest dated total '+count(last,tile.key)+(tile.secondary?' minted, '+count(last,tile.secondary)+' claimed':'')}>
       {[2,24,46].map(y=><line key={y} x1="0" x2="100" y1={y} y2={y}/>)}
       <path className="obs-wallet-area" d={seriesPath(points,tile.key,max)+' V48 H0 Z'}/><path className="obs-wallet-series" d={seriesPath(points,tile.key,max)}/>
       {tile.secondary&&<path className="obs-wallet-second" d={seriesPath(points,tile.secondary,max)}/>}
       {picked!==null&&<line className="obs-wallet-marker" x1={x} x2={x} y1="0" y2="48"/>}
-    </svg>{tile.secondary&&<div className="obs-chart-legend"><span>Minted</span><span>Claimed</span></div>}
+    </svg>{picked!==null&&<ChartTooltip x={x} value={count(selected,tile.key)+(tile.secondary?' / '+count(selected,tile.secondary):'')} at={selected.at}/>}</div>{tile.secondary&&<div className="obs-chart-legend"><span>Minted</span><span>Claimed</span></div>}
     {picked!==null&&<output>{count(selected,tile.key)}{tile.secondary?' / '+count(selected,tile.secondary):''} · {date.format(selected.at)}</output>}</>}</div>;
   })}</div>
   {last&&first&&selected&&<div className="obs-wallet-history-control"><label htmlFor="wallet-history-index">Inspect wallet history</label><input id="wallet-history-index" type="range" min={0} max={points.length-1} value={index} aria-valuetext={date.format(selected.at)} onChange={e=>setPicked(Number(e.target.value))}/><span>{date.format(first.at)} – {date.format(last.at)} UTC</span>{picked!==null&&<button onClick={()=>setPicked(null)}>Latest</button>}</div>}

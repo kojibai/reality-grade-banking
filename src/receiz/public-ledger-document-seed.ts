@@ -6,8 +6,9 @@ import type {PublicMarketCatalog} from './public-market';
 import {mergePublicRecords} from './public-network';
 import {parseMarketHistory,SHARE_MARKET_HISTORY_POLICY,type MarketHistorySnapshot} from './market-projection/history';
 import {packMarketHistory} from './market-projection/history-wire';
+import type {CollectibleSealCoordinate} from '../observatory/circulation-history';
 
-export type ObservatoryDirectory=Pick<PublicMarketCatalog,'publicProfileHeads'|'publicProfileHeadRefusals'|'publicProfileHeadsRevision'|'revision'|'observedAt'>&{collectibleSealTimes?:number[];audience?:{observedAt:string;heads:ReturnType<typeof readPublicProfileHeads>}};
+export type ObservatoryDirectory=Pick<PublicMarketCatalog,'publicProfileHeads'|'publicProfileHeadRefusals'|'publicProfileHeadsRevision'|'revision'|'observedAt'>&{collectibleSealTimes?:number[];collectibleSealCoordinates?:CollectibleSealCoordinate[];audience?:{observedAt:string;heads:ReturnType<typeof readPublicProfileHeads>}};
 export type PublicLedgerDocumentSeed=Readonly<{schema:'bank.public-ledger.document.v1';generation:string;path:'ledger'|'ledger/proofs'|'observatory';locale:string;timeZone:string;directory?:ObservatoryDirectory;snapshot:PublicNetworkCache;marketHistory?:MarketHistorySnapshot}>;
 export type PublicLedgerCompressedSnapshot=Readonly<{gzipB64u:string;bytes:number}>;
 // The existing public Ledger archive delivery capacities. This is a display
@@ -37,7 +38,13 @@ export function readPublicLedgerDocumentSeed(doc:Document|undefined=typeof docum
   const audience=typeof raw?.audience?.observedAt==='string'&&Number.isFinite(Date.parse(raw.audience.observedAt))?{observedAt:raw.audience.observedAt,heads:readPublicProfileHeads(raw.audience.heads)}:undefined;
   const seals=raw?.collectibleSealTimes;
   const collectibleSealTimes=Array.isArray(seals)&&seals.length<=100000&&seals.every((at,index)=>Number.isSafeInteger(at)&&at>=0&&at<=8.64e15&&(!index||at>=seals[index-1]))?seals:undefined;
-  const directory=raw&&typeof raw.revision==='string' ? {audience,collectibleSealTimes,revision:raw.revision,observedAt:typeof raw.observedAt==='string'?raw.observedAt:null,publicProfileHeads:readPublicProfileHeads(raw.publicProfileHeads),publicProfileHeadRefusals:readPublicProfileHeadRefusals(raw.publicProfileHeadRefusals),publicProfileHeadsRevision:typeof raw.publicProfileHeadsRevision==='string'?raw.publicProfileHeadsRevision:undefined} : undefined;
+  const inputCoordinates=raw?.collectibleSealCoordinates;
+  const coordinateIds=new Set<string>();
+  const collectibleSealCoordinates=Array.isArray(inputCoordinates)&&inputCoordinates.length<=100000&&inputCoordinates.every(row=>{
+   if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||!/^rsc_[a-f0-9]{16}$/.test(row[0])||!Number.isSafeInteger(row[1])||row[1]<0||row[1]>8.64e15||coordinateIds.has(row[0]))return false;
+   coordinateIds.add(row[0]);return true;
+  })?inputCoordinates as CollectibleSealCoordinate[]:undefined;
+  const directory=raw&&typeof raw.revision==='string' ? {audience,collectibleSealTimes,collectibleSealCoordinates,revision:raw.revision,observedAt:typeof raw.observedAt==='string'?raw.observedAt:null,publicProfileHeads:readPublicProfileHeads(raw.publicProfileHeads),publicProfileHeadRefusals:readPublicProfileHeadRefusals(raw.publicProfileHeadRefusals),publicProfileHeadsRevision:typeof raw.publicProfileHeadsRevision==='string'?raw.publicProfileHeadsRevision:undefined} : undefined;
   let marketHistory:MarketHistorySnapshot|undefined;
   if(value.path==='observatory'&&value.marketHistory){
    try{const selected=parseMarketHistory(value.marketHistory);if(selected.historyPolicy===SHARE_MARKET_HISTORY_POLICY)marketHistory=selected;}

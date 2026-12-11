@@ -1,9 +1,11 @@
 // Warm nearby footer destinations. The existing router opens held pages,
-// and a cold link keeps its immediate native browser action.
+// and the same retained router accepts the exact destination on first intent.
 export function init(router, install, decode) {
   const packetUrl = document.documentElement.dataset.footerNavigation;
   if (!/^\/learn\/footer-navigation-[a-f0-9]{16}\/$/.test(packetUrl??'')) return;
   const preparing = new Map();
+  const routes = new Set((document.documentElement.dataset.learnNavigation??'').split(' ').filter(Boolean));
+  let navigationAttempt = 0;
   let observer;
   let leaving = false;
   const visibleLearn = () => !leaving&&!document.hidden&&document.body.dataset.bankSurface==='learn';
@@ -31,23 +33,35 @@ export function init(router, install, decode) {
     document.body.append(marker);
     router=install(marker,opened);
   }
+  if(!router){
+    const index=document.getElementById('bank-public-route-index');
+    if(index){
+      const pages=JSON.parse(index.textContent);
+      start({navigation:{pages},shared:''});
+      index.remove();
+    }
+  }
   const key = path => path.replace(/^\/|\/$/g,'').replaceAll('/','~')||'bank';
   function prepare(path, priority='auto'){
-    if(!visibleLearn()||hasPage(path)||preparing.size>=(priority==='low'?1:2))return;
+    if(hasPage(path))return Promise.resolve(true);
     const file=key(path);
-    if(!/^[a-z0-9~-]+$/.test(file)||preparing.has(file))return;
+    const prior=preparing.get(file);
+    if(prior)return prior.result;
+    if(!visibleLearn()||!(/^[a-z0-9~-]+$/.test(file))||priority==='low'&&preparing.size||priority==='auto'&&preparing.size>=2)return Promise.resolve(false);
     const controller=new AbortController();
     const {signal}=controller;
-    preparing.set(file,controller);
-    void fetch(packetUrl+file+'.json',{priority,signal,cache:'force-cache'}).then(response=>{
-      if(!response.ok)throw Error('Public footer destination is unavailable');
+    const result=fetch(packetUrl+file+'.json',{priority,signal,cache:'force-cache'}).then(response=>{
+      if(!response.ok)throw Error('Public destination is unavailable');
       return response.text();
     }).then(text=>{
-      if(signal.aborted||!visibleLearn())return;
+      if(signal.aborted||!visibleLearn())return false;
       const opened=decode(text);
       if(router)accept(opened.navigation);
       else start(opened);
-    }).catch(()=>{}).finally(()=>{if(preparing.get(file)===controller)preparing.delete(file);});
+      return hasPage(path);
+    }).catch(()=>false).finally(()=>{if(preparing.get(file)?.controller===controller)preparing.delete(file);});
+    preparing.set(file,{controller,result});
+    return result;
   }
 
   function destination(link){
@@ -84,23 +98,35 @@ export function init(router, install, decode) {
   function cancelPreparation(){
     leaving=true;
     observer?.disconnect();
-    for(const controller of preparing.values())controller.abort();
+    for(const {controller} of preparing.values())controller.abort();
     preparing.clear();
   }
   addEventListener('pagehide',cancelPreparation);
   addEventListener('pageshow',event=>{if(event.persisted){leaving=false;observeFooter();}});
+  function open(url,from,attempt){
+    const path=url.pathname.replace(/\/?$/,'/');
+    return prepare(path,'high').then(ready=>{
+      if(attempt!==navigationAttempt||location.href!==from)return;
+      document.getElementById('public-navigation-status')?.remove();
+      if(ready){document.getElementById('receiz-navigation')?.navigate(path+url.hash);return;}
+      const status=document.createElement('p'),retry=document.createElement('button');
+      status.id='public-navigation-status';status.setAttribute('role','status');status.textContent='This page could not open. ';
+      retry.textContent='Try again';retry.onclick=()=>{status.remove();void open(url,from,++navigationAttempt);};
+      status.append(retry);(document.querySelector('main')??document.body).append(status);
+    });
+  }
   document.addEventListener('click',event=>{
-    // Cancellation only. Always leave an unprepared link's default action intact.
     if(!visibleLearn()||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    const link=footerLink(event);
-    if(!link||link.download||link.target&&link.target!=='_self')return;
-    const url=destination(link);
-    if(!url||!hasPage(url.pathname))cancelPreparation();
-  },{capture:true,passive:true});
+    const url=destination(event.target.closest?.('a[href]'));
+    if(!url||url.pathname!=='/'&&!routes.has(url.pathname.replace(/\/?$/,'/'))||hasPage(url.pathname))return;
+    event.preventDefault();
+    void open(url,location.href,++navigationAttempt);
+  },{capture:true});
   function prepareFromIntent(event){
     if(event.pointerType==='touch')return;
-    const url=destination(footerLink(event));
-    if(url)prepare(url.pathname);
+    const link=event.target.closest?.('a[href]');
+    const url=destination(link);
+    if(url&&(url.pathname==='/'||routes.has(url.pathname.replace(/\/?$/,'/'))||footerLink(event)))void prepare(url.pathname);
   }
   document.addEventListener('pointerover',prepareFromIntent,{passive:true});
   document.addEventListener('focusin',prepareFromIntent);
