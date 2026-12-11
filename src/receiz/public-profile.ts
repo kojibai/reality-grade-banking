@@ -1,6 +1,6 @@
 import type {PublicShowcaseRelease} from './public-showcase-release.js';
 import {publicProfileArtwork} from './profile-artwork.js';
-import {publicAccountDisplayName,publicProfileUsername} from './account-name.js';
+import {profilePagePath,profileUsername,publicAccountDisplayName,publicProfileUsername} from './account-name.js';
 import {curatePublicProfileHead,publicProfileHeaderDisplayBasis,readPublicProfileHeader,type PublicProfileHead,type PublicProfileHeader} from './public-profile-header.js';
 import {copyPublicProfileHeader,storedPublicHead,retainStoredPublicHead,retainStoredPublicHeader,forgetStoredPublicHead} from './public-head-cache.js';
 import {afterPublicNavigationReady} from '../core/public-document-entry.js';
@@ -9,14 +9,7 @@ import {parsePublicMarket,type PublicMarketItem,type PublicMarketCatalog} from '
 import {profileAvatarUrl,rememberObservedProfilePortrait,forgetObservedProfilePortrait} from './profile-avatar.js';
 import {retainRecipientPortrait,forgetRecipientPortrait} from './recipient-portrait.js';
 
-const names=/^[a-z0-9_]{3,24}$/;
-export const publicProfileReservedNames=['vote','participant','build','accept','receive','receiving','invitation','merchant','discover','feed','moments','meet','book','email','banking','guide','action','crypto','nft','nfts','economy','farmers','fuel','repairs','grocers','housing','workers','trust','money','deposit','fees','help','about','customers','switch','start','privacy','terms','docs','standard','standards','agent','agents','fraud','recover','proof','together','cooperate','protect','vaults','fit','coops','cooperatives','business','pay','api','asset','assets','auth','conformance','registry','explore','explorer','learn','legal','ledger','analytics','observatory','market','market-cap','native','offline','receipt','source','verify','u'] as const;
-const reserved=new Set<string>(publicProfileReservedNames);
-export const profileUsername=(value:unknown):string|null=>typeof value==='string'&&(names.test(value)||/^receiz_[a-z0-9]{18}$/.test(value))?value:null;
-export function profilePagePath(username:string){if(!profileUsername(username))throw Error('PROFILE_USERNAME_INVALID');return reserved.has(username)?`/u/${username}/`:`/${username}/`;}
-export function profilePageUsername(path:string):string|null{
- const match=/^\/(?:u\/)?([a-z0-9_]+)\/?$/.exec(path);if(!match||!profileUsername(match[1])||!path.startsWith('/u/')&&reserved.has(match[1]))return null;return match[1];
-}
+export {profilePagePath,profilePageUsername,profileUsername,publicProfileReservedNames} from './account-name.js';
 export function publicProfileMovement(current:number|null,previous:number|null){return current!==null&&previous!==null&&Number.isFinite(current)&&Number.isFinite(previous)&&current>=0&&previous>0?(current/previous-1)*100:null;}
 export interface PublicProfile extends PublicProfileHeader {items:PublicMarketItem[];nextCursor:string|null;resolvedReceivingUsername?:string;publicShowcaseRelease?:PublicShowcaseRelease;}
 export type {PublicProfileHeader} from './public-profile-header.js';

@@ -53,3 +53,20 @@ it('rejects an external or unbound alias redirect',async()=>{
  let calls=0;const unbound=createPublicProfileReader(async()=>++calls===1?new Response(null,{status:307,headers:{location:`/api/profile/${legacy}?surface=public-route&representation=collection-v2`}}):Response.json(value));
  await expect(unbound(full)).rejects.toThrow('PROFILE_IDENTITY_MISMATCH');
 });
+
+it('copies and shares only the canonical public profile URL from a legacy entrance',async()=>{
+ const originalPath=location.pathname;
+ history.replaceState(null,'','/u/'+legacy+'/');
+ cleanup.push(()=>history.replaceState(null,'',originalPath));
+ const clipboard={writeText:vi.fn(async()=>{})},share=vi.fn(async()=>{});
+ vi.stubGlobal('navigator',{clipboard,share});
+ const held=catalog(),source={catalog:held,historyCatalog:held,status:'stale',pulse:15000000,quoteStatus:'stale',sportsStatus:'missing',error:null,refresh:async()=>{}} as React.ComponentProps<typeof PublicProfilePage>['source'];
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ cleanup.push(()=>{act(()=>root.unmount());host.remove();});
+ await act(async()=>root.render(<PublicProfilePage username={legacy} source={source} active={false}/>));
+ await act(async()=>host.querySelector<HTMLButtonElement>('button[aria-label="Copy profile link"]')!.click());
+ await act(async()=>host.querySelector<HTMLButtonElement>('button[aria-label="Share profile"]')!.click());
+ const url=location.origin+'/'+full+'/';
+ expect(clipboard.writeText).toHaveBeenCalledExactlyOnceWith(url);
+ expect(share).toHaveBeenCalledExactlyOnceWith({title:'Alex Morgan',url});
+});

@@ -1,3 +1,4 @@
+import {profilePagePath} from '../src/receiz/account-name.js';
 import type {ReceivingInvitation} from '../src/adoption/invitation';
 import {readInvitationSnapshot} from '../src/adoption/invitation-snapshot';
 
@@ -21,7 +22,7 @@ export function invitationPreviewHtml(template:string,invitation:ReceivingInvita
  let html=template.replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name|property)\s*=\s*["'](?:description|robots|referrer|og:[^"']+|twitter:[^"']+)["'][^>]*>/gi,'').replace(/<link\b[^>]*rel\s*=\s*["']canonical["'][^>]*>/gi,'').replace(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi,'').replace(/<\/head>/i,()=>tags+'</head>');
  html=html.replace(/<section\b([^>]*\bdata-receiving-entry(?=\s|=|>)[^>]*)>/,(_match,attrs:string)=>`<section${attributes(attrs,true)}>`).replace(/<section\b([^>]*\bdata-receiving-invitation(?=\s|=|>)[^>]*)>/,(_match,attrs:string)=>`<section${attributes(attrs,false)}>`);
  html=leaf(html,'p','recipient',invitation.recipientName?'Prepared for '+invitation.recipientName:'');html=leaf(html,'p','sender',invitation.senderName?'From '+invitation.senderName:'');html=leaf(html,'p','message',invitation.message);
- html=leaf(html,'a','sender-profile',invitation.senderUsername?'View @'+invitation.senderUsername+'’s profile':'',invitation.senderUsername?` href="/u/${escape(invitation.senderUsername)}/"`:'');
+ html=leaf(html,'a','sender-profile',invitation.senderUsername?'View @'+invitation.senderUsername+'’s profile':'',invitation.senderUsername?` href="${escape(profilePagePath(invitation.senderUsername))}"`:'');
  const rows:Array<[string,string]>=[];
  if(invitation.amountUsdCents){const cents=BigInt(invitation.amountUsdCents);rows.push(['Proposed payment','$'+(cents/100n).toLocaleString('en-US')+'.'+String(cents%100n).padStart(2,'0')]);}
  if(invitation.purpose)rows.push(['Purpose',invitation.purpose]);if(invitation.institution)rows.push(['Institution',invitation.institution.name]);

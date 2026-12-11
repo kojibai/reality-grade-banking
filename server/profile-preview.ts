@@ -50,7 +50,14 @@ type Dependencies={header?:typeof readPublicProfileHeader;image?:(profile:Awaite
 export async function handleProfilePreview(request:Request,deps?:Dependencies){
  const url=new URL(request.url),imagePath=url.pathname.endsWith('/og.png')?url.pathname.slice(0,-6):null,image=imagePath!==null||url.searchParams.get('image')==='1',username=url.pathname.replace(/\/$/,'')==='/api/profile'?profileUsername(url.searchParams.get('username'))??fullReceivingProfileName(url.searchParams.get('username')):profilePageUsername(imagePath??url.pathname)??fullReceivingProfilePath(imagePath??url.pathname),headers={'Cache-Control':'no-store, no-transform','Content-Type':image?'image/png':'text/html; charset=utf-8','Content-Disposition':'inline','X-Content-Type-Options':'nosniff'};
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});
- if(!username||url.hash||[...url.searchParams.keys()].some(key=>!isShareTrackingKey(key)&&(!['username',...(image?['image']:[])].includes(key)||url.searchParams.getAll(key).length!==1))||url.searchParams.has('username')&&url.searchParams.get('username')!==username||url.searchParams.has('image')&&url.searchParams.get('image')!=='1')return new Response('Profile not found.',{status:404,headers});
+ if(!username||url.hash||[...url.searchParams.keys()].some(key=>!isShareTrackingKey(key)&&(!['username',...(image?['image']:['legacyAlias'])].includes(key)||url.searchParams.getAll(key).length!==1))||url.searchParams.has('username')&&url.searchParams.get('username')!==username||url.searchParams.has('image')&&url.searchParams.get('image')!=='1'||url.searchParams.has('legacyAlias')&&url.searchParams.get('legacyAlias')!=='1')return new Response('Profile not found.',{status:404,headers});
+ if(!image&&(url.pathname.startsWith('/u/')||url.searchParams.get('legacyAlias')==='1')&&profileUsername(username)){
+  const path=profilePagePath(username);
+  if(!path.startsWith('/u/')){
+   const tracking=new URLSearchParams([...url.searchParams].filter(([key])=>isShareTrackingKey(key))).toString();
+   return new Response(null,{status:308,headers:{...headers,Location:path+(tracking?'?'+tracking:'')}});
+  }
+ }
  // Social image work has its own request. It never joins HTML or Source first paint.
  if(image){
   if(request.method==='HEAD')return new Response(null,{headers});

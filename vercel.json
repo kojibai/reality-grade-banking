@@ -1314,11 +1314,11 @@
     },
     {
       "source": "/u/:username(receiz_[a-z0-9]{18})/",
-      "destination": "/api/profile?username=:username"
+      "destination": "/api/profile?username=:username&legacyAlias=1"
     },
     {
       "source": "/u/:username(receiz_[a-z0-9]{18})",
-      "destination": "/api/profile?username=:username"
+      "destination": "/api/profile?username=:username&legacyAlias=1"
     },
     {
       "source": "/:username(receiz_[a-z0-9]{18})/",
@@ -1330,11 +1330,11 @@
     },
     {
       "source": "/u/:username([a-z0-9_]{3,24})/",
-      "destination": "/api/profile?username=:username"
+      "destination": "/api/profile?username=:username&legacyAlias=1"
     },
     {
       "source": "/u/:username([a-z0-9_]{3,24})",
-      "destination": "/api/profile?username=:username"
+      "destination": "/api/profile?username=:username&legacyAlias=1"
     },
     {
       "source": "/:username([a-z0-9_]{3,24})/",

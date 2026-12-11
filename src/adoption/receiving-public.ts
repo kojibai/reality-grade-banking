@@ -1,3 +1,4 @@
+import {profilePagePath} from '../receiz/account-name.js';
 import {readReceivingInvitation,receivingInvitationUrl,institutionRequest,RECEIVING_MESSAGE,type ReceivingInvitation} from './invitation';
 import {initialInvitationSnapshot,invitationSnapshotDigest,invitationSnapshotUrl} from './invitation-snapshot';
 import {parsePaymentRequest} from '../receiz/payment-request';
@@ -10,7 +11,7 @@ function paint(root:HTMLElement,invalid=false){
  const card=field(root,'invitation');card.hidden=!retained;text(root,'message',retained?.message??'');text(root,'sender',retained?.senderName?'From '+retained.senderName:'');const details=field(root,'details');details.replaceChildren();
  const entry=root.querySelector<HTMLElement>('[data-receiving-entry]');if(entry)entry.hidden=Boolean(retained);
  text(root,'recipient',retained?.recipientName?'Prepared for '+retained.recipientName:'');
- const profile=root.querySelector<HTMLAnchorElement>('[data-receiving-sender-profile]');if(profile){profile.hidden=!retained?.senderUsername;if(retained?.senderUsername){profile.setAttribute('href','/u/'+retained.senderUsername+'/');profile.textContent='View @'+retained.senderUsername+'’s profile';}else{profile.removeAttribute('href');profile.textContent='';}}
+ const profile=root.querySelector<HTMLAnchorElement>('[data-receiving-sender-profile]');if(profile){profile.hidden=!retained?.senderUsername;if(retained?.senderUsername){profile.setAttribute('href',profilePagePath(retained.senderUsername));profile.textContent='View @'+retained.senderUsername+'’s profile';}else{profile.removeAttribute('href');profile.textContent='';}}
  const pair=(label:string,value:string)=>{const row=document.createElement('div'),term=document.createElement('dt'),description=document.createElement('dd');term.textContent=label;description.textContent=value;row.append(term,description);details.append(row);};
  if(retained?.amountUsdCents)pair('Proposed payment',amount(retained.amountUsdCents));if(retained?.purpose)pair('Purpose',retained.purpose);if(retained?.institution)pair('Institution',retained.institution.name);details.hidden=!details.childNodes.length;
  text(root,'institution-context',retained?.institution?'Receiving context: '+retained.institution.name:'');const input=field(root,'institution-name') as HTMLInputElement;input.value=retained?.institution?.name??'';

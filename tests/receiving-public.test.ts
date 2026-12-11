@@ -34,7 +34,7 @@ it('opens a dedicated personal invitation with sender profile and reviewed conte
  const root=document.querySelector<HTMLElement>('[data-receiving-invitation-page]')!;
  expect(root.querySelector<HTMLElement>('[data-receiving-invitation]')!.hidden).toBe(false);expect(root.querySelector<HTMLElement>('[data-receiving-entry]')!.hidden).toBe(true);
  expect(root.querySelector('[data-receiving-recipient]')?.textContent).toContain('Alex Stone');expect(root.querySelector('[data-receiving-sender]')?.textContent).toContain('Mira Lane');
- const profile=root.querySelector<HTMLAnchorElement>('[data-receiving-sender-profile]')!;expect(profile.getAttribute('href')).toBe('/u/mira/');expect(profile.textContent).toContain('@mira');
+ const profile=root.querySelector<HTMLAnchorElement>('[data-receiving-sender-profile]')!;expect(profile.getAttribute('href')).toBe('/mira/');expect(profile.textContent).toContain('@mira');
  expect(root.querySelector('[data-receiving-details]')?.textContent).toContain('$250.00');expect(root.querySelector('[data-receiving-message]')?.textContent).toBe(RECEIVING_MESSAGE);
  const assessment=root.querySelector<HTMLAnchorElement>('[data-receiving-assess]')!;expect(new URL(assessment.href).pathname).toBe('/conformance/');expect(readReceivingInvitation(new URL(assessment.href).hash)).toEqual({schema:'bankeiz.receiving-invitation.v1',message:RECEIVING_MESSAGE,institution:personal.institution});
  expect(root.querySelectorAll('[data-receiving-independent-step]')).toHaveLength(4);expect(root.textContent).toContain('atomic');expect(location.hash).toBe('');expect(history.state).toBeNull();expect(fetch).not.toHaveBeenCalled();
