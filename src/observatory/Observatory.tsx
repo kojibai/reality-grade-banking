@@ -199,9 +199,12 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
     if(headline==='cap')return valuation.allTimePoints.map(p=>({at:Date.parse(p.at),value:Number(p.usdCents)/100}));
     if(headline==='hours')return audienceSeries.seconds;
     if(headline==='assets'&&inventoryThrough!==undefined){
-      const seals=catalog.sportsCoverage==='complete'&&catalog.sportsSealedBirthsObservedAt
-        ?networkCollectibleSealTimes(catalog):initialDirectory?.collectibleSealTimes??networkCollectibleSealTimes(catalog);
-      return datedIssuances(catalog,seals,inventoryThrough);
+      const carriedSeals = initialDirectory?.collectibleSealTimes;
+      const selectedSeals = networkCollectibleSealTimes(catalog,displaySource);
+      const dated = datedIssuances(catalog,selectedSeals,inventoryThrough,displaySource);
+      if (!carriedSeals) return dated;
+      const retained = datedIssuances(catalog,carriedSeals,inventoryThrough);
+      return (dated.at(-1)?.value??0)>=(retained.at(-1)?.value??0)?dated:retained;
     }
     if(headline==='ledger'){
       const counts=new Map<number,number>();
@@ -216,7 +219,7 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
       });
     }
     return [];
-  },[headline,valuation.allTimePoints,audienceSeries,catalog,initialDirectory,inventoryThrough,index,network.sources,capture]);
+  },[headline,valuation.allTimePoints,audienceSeries,catalog,initialDirectory,inventoryThrough,displaySource,index,network.sources,capture]);
   const asOf=state.observedAt??(Number.isFinite(capture)?capture:null);
   const future=useMemo(()=>asOf===null?[]:stream.filter(point=>point.time>asOf),[asOf,stream]);
   const historyAsOf=state.historyObservedAt??asOf;

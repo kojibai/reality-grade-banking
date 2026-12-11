@@ -19,6 +19,8 @@ import {WalletGrowth} from './WalletGrowth';
 import {walletActivity} from './wallet';
 import {growthSeries, type observeCatalog} from './catalog';
 
+import {PUBLIC_PROFILE_GROWTH_START} from './profile-growth-window.mjs';
+
 const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
 const date=new Intl.DateTimeFormat('en-US',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
 const monthLabel=new Intl.DateTimeFormat('en-US',{year:'numeric',month:'long',timeZone:'UTC'});
@@ -81,7 +83,7 @@ export const NetworkAtlas=memo(function NetworkAtlas({active,catalog,directoryAs
   const [inspected,setInspected]=useState<string|null>(null);
   const wallets=useMemo(()=>walletActivity(records),[records]);
   const [profileSize,setProfileSize]=useState(pageSize);
-  const profileGrowth=useMemo(()=>growthSeries(data?.profiles.map(p=>p.createdAt)??[]),[data]);
+  const profileGrowth=useMemo(()=>growthSeries(data?.profiles.map(p=>p.createdAt)??[],PUBLIC_PROFILE_GROWTH_START),[data]);
   const profileSeries=useMemo(()=>profileGrowth?.points.map(p=>({at:p.at,value:p.count}))??[],[profileGrowth]);
   const trends=[profileSeries,audienceSeries.views,audienceSeries.plays,audienceSeries.seconds];
   const sealGrowth=useMemo(()=>growthSeries(catalog?.items.filter(item=>item.category==='proof').map(item=>item.sealedAt)??[]),[catalog]);
@@ -100,7 +102,7 @@ export const NetworkAtlas=memo(function NetworkAtlas({active,catalog,directoryAs
         ['Stream plays',show(data?.plays.value??null),(data?.plays.covered??0)+' profiles reporting plays'],
         ['Witnessed hours',hours(data?.seconds.value??null),'Viewing and streaming time combined'],
       ] as const).map(([label,value,caption],i)=><div key={label}><h3>{label}</h3><strong>{value}</strong><small>{caption}</small><AudienceSpark points={trends[i]} label={label} publications={i>0}/></div>)}</div><AudienceHistory overview={data} series={audienceSeries}/></section>
-    <section id="obs-growth"><div className="obs-section-head"><div><p className="obs-label">Receiz network</p><h2>Network growth</h2></div></div><NetworkTraffic active={active}/><div className="obs-growth-grid"><Growth label="Profiles by creation date" series={profileGrowth} unit="public profiles"/><Growth label="Originals by seal date" series={sealGrowth} unit="Originals"/></div><ActionGrowth actions={actions} asOf={actionsAsOf} onInspect={onInspectAction}/></section>
+    <section id="obs-growth"><div className="obs-section-head"><div><p className="obs-label">Receiz network</p><h2>Network growth</h2></div></div><NetworkTraffic active={active}/><div className="obs-growth-grid"><Growth label="Public profiles dated since Feb 2026" series={profileGrowth} unit="public profiles"/><Growth label="Originals by seal date" series={sealGrowth} unit="Originals"/></div><ActionGrowth actions={actions} asOf={actionsAsOf} onInspect={onInspectAction}/></section>
     <TradingActivity executions={executions} asOf={actionsAsOf}/>
     <section id="obs-wallets"><div className="obs-section-head"><div><p className="obs-label">Public wallet ledger</p><h2>Wallet activity</h2></div><a href="/ledger/">Ledger <ArrowUpRight/></a></div>
       <WalletGrowth wallets={wallets}/></section>

@@ -1,5 +1,6 @@
 import { learnHeader } from './learn-template.mjs';
 import { siteFooterHtml } from './site-footer.mjs';
+import { PUBLIC_PROFILE_GROWTH_START } from '../src/observatory/profile-growth-window.mjs';
 import directory from '../src/observatory/public-directory.json' with { type: 'json' };
 
 export { participantPage } from "../src/content/participant-page.mjs";
@@ -20,9 +21,10 @@ const comparison = [
 
 function publicNetwork() {
   const days = new Map();
-  for (const profile of new Map(directory.cards.map(card => [card.userId, card])).values()) {
+  const profiles = new Map(directory.cards.map(card => [card.userId, card]));
+  for (const profile of profiles.values()) {
     const month = profile.createdAt?.slice(0, 7);
-    if (month) days.set(month, (days.get(month) ?? 0) + 1);
+    if (month && month >= PUBLIC_PROFILE_GROWTH_START.slice(0, 7)) days.set(month, (days.get(month) ?? 0) + 1);
   }
   const months = [...days].sort(([a], [b]) => a.localeCompare(b));
   const at = month => Date.parse(month + '-01');
@@ -38,19 +40,19 @@ function publicNetwork() {
   const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
   const month = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
   return `<participant-network-reading role="complementary" class="pt-network" data-participant-network="https://receiz.com/api/profile/public-directory/count" data-network-stream="/api/bank/public-profile-directory/stream" aria-label="Observed public Receiz profiles">
-    <div><p class="pt-eyebrow">Public network</p><p class="pt-total"><strong data-network-count aria-live="polite">${total.toLocaleString('en-US')}</strong> public profiles</p>
+    <div><p class="pt-eyebrow">Public network</p><p class="pt-total"><strong data-network-count aria-live="polite">${profiles.size.toLocaleString('en-US')}</strong> public profiles</p>
     <p><span data-network-status>Directory snapshot</span> · <time data-network-observed-at datetime="${directory.observedAt}">${date.format(Date.parse(directory.observedAt))}</time></p></div>
-    <div><svg viewBox="0 0 600 125" preserveAspectRatio="none" role="img" aria-label="Published profile creation history"><path class="pt-gridline" d="M10 30H590M10 71H590M10 112H590"/><path class="pt-area" d="${line}V125H10Z"/><path class="pt-line" d="${line}"/></svg>
-    <p>Published history · ${month.format(start)}–${month.format(end)}</p><a href="/analytics/#obs-growth">Explore network growth in Analytics</a></div>
+    <div><svg viewBox="0 0 600 125" preserveAspectRatio="none" role="img" aria-label="Cumulative public profiles with recorded dates since February 2026"><path class="pt-gridline" d="M10 30H590M10 71H590M10 112H590"/><path class="pt-area" d="${line}V125H10Z"/><path class="pt-line" d="${line}"/></svg>
+    <p>Public profiles dated ${month.format(start)}–${month.format(end)}</p><a href="/analytics/#obs-growth">Explore network growth in Analytics</a></div>
     <small>Public profiles show the visible part of the Receiz network. Each participant chooses which compatible products to use.</small>
   </participant-network-reading>`;
 }
 
 export function participantContent() {
-  return `${learnHeader({ appearanceToggle: true })}<main id="main" class="bank-participant" data-agentic-surface data-public-script="participant">
+  return `${learnHeader()}<main id="main" class="bank-participant" data-agentic-surface data-public-script="participant">
   <section class="pt-hero"><div class="learn-shell">
     <div class="pt-hero-grid">
-      <div><p class="pt-eyebrow">Bankeiz · The Participant Layer</p><h1>A new experience.<br><em>The same customer.</em></h1>
+      <div><p class="pt-eyebrow">One Object. Unlimited Experiences.</p><h1>A new experience.<br><em>The same customer.</em></h1>
       <p class="pt-intro">People can arrive with identity, ownership, and verified payment history. Build the next financial experience around what they already carry.</p>
       <div class="pt-actions"><a class="learn-button button-cobalt" href="#workflow">See how it works</a><a href="#watch">Watch the narrated explainer</a></div></div>
       <figure class="pt-hero-figure" aria-label="Separate service accounts and databases compared with independent experiences around one participant-held Original">
@@ -65,7 +67,7 @@ export function participantContent() {
   <section class="learn-shell pt-section" id="watch">
     <div class="pt-film">
       <div><p class="pt-eyebrow">From one app to an ecosystem</p><h2>Build around people who already exist.</h2><p>See how carrying identity, ownership, and work changes the beginning of every new product.</p></div>
-      <video controls playsinline preload="none" width="1280" height="720" poster="/participant-media/participant-poster.webp" aria-label="The Participant Layer, a narrated Receiz explainer">
+      <video controls playsinline preload="none" width="1280" height="720" poster="/participant-media/participant-poster.webp" aria-label="One Object. Unlimited Experiences. A narrated Bankeiz explainer">
         <source src="/participant-media/participant.mp4" type="video/mp4"><track kind="captions" srclang="en" label="English" src="/participant-media/participant.en.vtt">
       </video>
     </div>
@@ -110,7 +112,7 @@ export function participantContent() {
   </section>
 
   <section class="pt-close"><div class="learn-shell"><p class="pt-eyebrow">Growth without captivity</p><h2>Make participation worth coming back for.</h2><p>Businesses can keep their brands and built relationships. People can keep the Originals and verified history they hold. Each new experience can make the rest of the ecosystem more useful.</p>
-  <div class="pt-actions"><a class="learn-button button-cobalt" href="/build/">Build your own bank</a><a class="learn-button button-ink" href="/developers/">Explore developer resources</a><a href="https://receiz.com/participant">See the Receiz Participant Layer</a></div>
+  <div class="pt-actions"><a class="learn-button button-cobalt" href="/build/">Build your own bank</a><a class="learn-button button-ink" href="/developers/">Explore developer resources</a><a href="https://receiz.com/participant">Build with Receiz ID and portable Originals</a></div>
   </div></section>
   </main>${siteFooterHtml('/participant/')}`;
 }

@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {NetworkAtlas} from '../src/observatory/NetworkAtlas';
 import {CollectibleActivity} from '../src/observatory/CollectibleActivity';
 import {observeCatalog,growthSeries} from '../src/observatory/catalog';
+import {PUBLIC_PROFILE_GROWTH_START} from '../src/observatory/profile-growth-window.mjs';
 import {collectibleActivity} from '../src/observatory/collectible-transfers';
 import type {PublicRecord} from '../src/receiz/public-network';
 import {walletActivity} from '../src/observatory/wallet';
@@ -154,4 +155,10 @@ describe('Observatory directory, audience and wallet coverage',()=>{
     const {records}=parsePublicNetworkPage('wallet',{ok:true,rows});
     expect(walletActivity(records)).toMatchObject({volume:'50800',pricedTransfers:4,sizes:{average:12700n,median:5250n,p90:40000n,largest:40000n}});
   });
+});
+
+it('keeps Kai genesis coordinates out of the displayed profile growth window',()=>{
+ const series=growthSeries(['2024-05-10T06:45:41.888Z','2026-02-11','2026-02-11','2026-03-01'],PUBLIC_PROFILE_GROWTH_START);
+ expect(series?.first).toBe(Date.parse('2026-02-11'));
+ expect(series?.points.map(point=>point.count)).toEqual([2,3]);
 });

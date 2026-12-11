@@ -107,35 +107,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .pt-workflow-card { animation: none !important; } }
 
-.pt-theme-toggle {
-  display: inline-grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  flex: 0 0 auto;
-  border: 1px solid var(--af-edge);
-  border-radius: 8px;
-  background: var(--af-panel);
-  color: var(--af-text);
-  font: 1.3rem/1 system-ui, sans-serif;
-  cursor: pointer;
-}
-.pt-theme-toggle:focus-visible { outline: 2px solid var(--af-accent); outline-offset: 3px; }
-.pt-theme-dark { display: none; }
-html[data-bank-appearance="dark"] .pt-theme-light { display: none; }
-html[data-bank-appearance="dark"] .pt-theme-dark { display: inline; }
 html:has(.bank-participant) .site-footer .site-footer-theme { display: inline-flex; }
-@media (prefers-color-scheme: dark) {
-  html:not([data-bank-appearance]) .pt-theme-light { display: none; }
-  html:not([data-bank-appearance]) .pt-theme-dark { display: inline; }
-}
-
-.pt-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; justify-self: end; }
-.pt-header-actions .header-enter { display: inline-flex; }
-@media (max-width: 650px) {
-  .pt-header-actions { gap: 7px; }
-  .pt-header-actions .header-enter { min-height: 43px; padding: 8px 12px; }
-}
 
 .pt-migration { align-items: start; }
 .pt-migration > div:first-child { max-width: 66ch; }

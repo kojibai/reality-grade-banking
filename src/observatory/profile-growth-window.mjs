@@ -1,0 +1,1 @@
+export const PUBLIC_PROFILE_GROWTH_START = '2026-02-01';

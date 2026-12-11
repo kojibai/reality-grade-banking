@@ -86,12 +86,10 @@ const money = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const reserve = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5H3ZM3 21h18M5 18V11M10 18V11M14 18V11M19 18V11"/></svg>';
 const layers = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>';
 
-export function learnHeader({ appearanceToggle = false } = {}) {
-  const theme = appearanceToggle ? '<button type="button" class="pt-theme-toggle" data-bank-theme-toggle aria-label="Change color mode"><span aria-hidden="true" class="pt-theme-light">☼</span><span aria-hidden="true" class="pt-theme-dark">◐</span></button>' : '';
+export function learnHeader() {
   const base = '/learn/';
   const enter = `<a class="learn-button button-ink header-enter" href="/">Enter bank ${arrow}</a>`;
-  const actions = appearanceToggle ? `<div class="pt-header-actions">${theme}${enter}</div>` : enter;
-  return `<a class="skip-link" href="#main">Skip to content</a><header class="learn-header"><div class="learn-shell header-inner"><a class="learn-brand" href="/learn/" aria-label="${brandText(branding.applicationName)} Learn">${bankMarkSvg}</a><nav class="header-nav" aria-label="Learn navigation"><a href="${base}#how-it-works">How it works</a><a href="/standards/">The standard</a><a href="${base}#guides">Guides</a></nav>${actions}</div><div class="reading-progress" aria-hidden="true"></div></header>`;
+  return `<a class="skip-link" href="#main">Skip to content</a><header class="learn-header"><div class="learn-shell header-inner"><a class="learn-brand" href="/learn/" aria-label="${brandText(branding.applicationName)} Learn">${bankMarkSvg}</a><nav class="header-nav" aria-label="Learn navigation"><a href="${base}#how-it-works">How it works</a><a href="/standards/">The standard</a><a href="${base}#guides">Guides</a></nav>${enter}</div><div class="reading-progress" aria-hidden="true"></div></header>`;
 }
 
 const flowPaths = [
@@ -123,7 +121,8 @@ export function learnHome() {
     ['05','Your Vaults','Hold your money and originals separately. Share the proof without sharing access.','/vaults/'],
     ['06','Protect your value','See the protection behind separate Vault authority and optional passkey encryption.','/protect/'],
     ['07','The cooperative economy','Put what your members already produce to work through defined rights and connected proof.','/coops/'],
-    ['08','Governance','Follow a real proposal from the founding charter to the public ballot.','governance']
+    ['08','Governance','Follow a real proposal from the founding charter to the public ballot.','governance'],
+    ['09','Unlimited Experiences','Give existing customers a new way to use their identity, payment Originals and history.','/participant/']
   ].map(([number,title,copy,slug])=>`<a class="guide-row reveal" href="${slug.startsWith('/')?slug:'/learn/'+slug+'/'}"><span class="guide-number">${number}</span><div><h3>${title}</h3><p>${copy}</p></div>${arrow}</a>`).join('')}</div><a class="underlined-action" href="/learn/guides/">Browse all guides ${arrow}</a></section>
   ${intelligencePillars()}
   <section class="learn-shell learn-business-offer"><div><h2>Less time managing money.<br>More time running your business.</h2><p>Know what came in, what went out and what needs attention. Prepare payment requests, follow-ups and the next money decision with the client, the work and the record together.</p></div><div><strong>Less chasing. Less financial admin.</strong><p>Ask your agent to work through the money question, prepare the next step and keep the useful context for later. Set up answers and payment routes so repeat client questions take less of your day.</p><small>Your account, originals and supported value stay available without Business. This optional addition supplies extra financial intelligence, automation and business tools.</small><a class="learn-button button-cobalt" href="/business/">See what Business takes off your plate ${arrow}</a></div></section>
@@ -136,7 +135,7 @@ export function learnArticle(page, pages, escape) {
   if(page.slug==='governance')return governanceGuideContent(page,learnHeader(),siteFooterHtml('/learn/governance/'),arrow,escape);
   const notice = page.kind === 'account-notice';
   const contents = `<nav aria-label="On this page"><span>On this page</span>${page.sections.map(([heading])=>`<a href="#${sectionId(heading)}">${escape(heading)}</a>`).join('')}</nav>`;
-  const related = page.related?.map(path=>({path,title:pages.find(item=>learningPath(item)===path)?.title??({'/explore/':'Explore assets','/conformance/#note-continuity':'The Note continuity standard','/conformance/':'Conformance','/schemas/':'Schemas and reference','/verify/':'Verify a proof','/ledger/':'Public Ledger'}[path]??path)}))??pages.filter(item => item.slug && item.slug !== page.slug && (!notice || item.kind === 'account-notice')).slice(0,3);
+  const related = page.related?.map(path=>({path,title:pages.find(item=>learningPath(item)===path)?.title??({'/explore/':'Explore assets','/conformance/#note-continuity':'The Note continuity standard','/conformance/':'Conformance','/schemas/':'Schemas and reference','/verify/':'Verify a proof','/ledger/':'Public Ledger','/participant/':'Build on the identity and Originals people already carry'}[path]??path)}))??pages.filter(item => item.slug && item.slug !== page.slug && (!notice || item.kind === 'account-notice')).slice(0,3);
   for(const path of relatedSolutions[page.slug]??[]){
     if(related.some(item=>(item.path??learningPath(item))===path))continue;
     const solution=solutionGuides.find(item=>item.path===path);

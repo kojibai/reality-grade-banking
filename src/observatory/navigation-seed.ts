@@ -26,7 +26,7 @@ export async function openAnalyticsNavigationSeed(frame:AnalyticsNavigationSeed)
   const financial = {...ledger,records:ledger.records.filter(row=>row.source!=='proofs'),coverage:ledger.coverage.filter(row=>row.source!=='proofs')};
   const directory = {revision:frame.revision,observedAt:frame.observedAt,publicProfileHeadsRevision:frame.publicProfileHeadsRevision,
     publicProfileHeads:items.publicProfileHeads,publicProfileHeadRefusals:items.publicProfileHeadRefusals,
-    ...(items.sportsCoverage==='complete'?{collectibleSealTimes:networkCollectibleSealTimes(items)}:{})};
+    collectibleSealTimes:networkCollectibleSealTimes(items)};
   return {schema:'bank.public-ledger.document.v1',path:frame.path??'observatory',generation:frame.generation,locale:frame.locale,timeZone:frame.timeZone,
     directory,snapshot:combineLedgerSnapshot(financial,publicLedgerProofSnapshot(items,financial))};
 }
