@@ -1,5 +1,75 @@
 // Generated from the existing public snapshot. Display metadata only; no request or proof authority.
 export const publicAssetTitles:Readonly<Record<string,readonly [string,string,string]>>={
+ "profile:bjklock:imported-69d86258c7407c9224ade21b6c344fe2a4d1f65a9e537588bf6675b13b3082b1": [
+  "imported-69d86258c7407c9224ade21b6c344fe2a4d1f65a9e537588bf6675b13b3082b1",
+  "226c32d5f51ce485a84d3f5022340cb6ccb6b9aba402d37e78189b41f6e321ff",
+  "WHY WOULD I EXCHANGE PROOF FOR DEBT?"
+ ],
+ "profile:bjklock:imported-ba652b396fe4ce3966b9139d538068ca2967dfd19e1ca19f59cbb2276afe40ff": [
+  "imported-ba652b396fe4ce3966b9139d538068ca2967dfd19e1ca19f59cbb2276afe40ff",
+  "cdde4737c8b35cebdc76f01da4caf90108c0f540a91e672d2489d4760e017e38",
+  "CONGRATULATIONS. AI BUILT YOUR APP. NOW WHAT?"
+ ],
+ "profile:bjklock:imported-d35a5b2d889322522f4f4c508ed54e8288de79641f97ad38315c16e6fc573fcc": [
+  "imported-d35a5b2d889322522f4f4c508ed54e8288de79641f97ad38315c16e6fc573fcc",
+  "502f8a620668cf6acf821e70fb7128329097f39ace85b60bce622120e7dd52f6",
+  "THE ONLY BUSINESS ADVICE YOU WILL EVER NEED."
+ ],
+ "profile:bjklock:imported-7d264239ef7abcecd1d931b6c304c1ae714895dc876839c57728adf29bc8e3e8": [
+  "imported-7d264239ef7abcecd1d931b6c304c1ae714895dc876839c57728adf29bc8e3e8",
+  "4f58fffc88d7cdf06a4c015635f41a0a6f49153bc6187d7229baaa4591c82700",
+  "HISTORY HAS NO MERCY FOR THE ARROGANT."
+ ],
+ "profile:bjklock:imported-d833ba56eb58b41f736222d539cad869806bd029e3aa062f74a42e50e33b67c1": [
+  "imported-d833ba56eb58b41f736222d539cad869806bd029e3aa062f74a42e50e33b67c1",
+  "e7f6aa22611f3bc39da18ada742606f9098d951ede451ff5823aa3bc67878e63",
+  "YOU QUANTUM-PROOFED THE PIPE. WHAT ABOUT THE SHIT FLOWING THROUGH IT?"
+ ],
+ "profile:bjklock:imported-5aa0625bdf989c58966dd1b5dc3862eda12ce2f45fe51de8bddcc1ff8214c864": [
+  "imported-5aa0625bdf989c58966dd1b5dc3862eda12ce2f45fe51de8bddcc1ff8214c864",
+  "e63a03f2b0530b79ae18486686b76235a7d51f5c36de4d8017871b064b3ddade",
+  "FUNDING FOR WHAT?"
+ ],
+ "profile:bjklock:imported-ae569574609a300f9943c63b12dbe3676beae493db7681eb2a86e28eb206e34e": [
+  "imported-ae569574609a300f9943c63b12dbe3676beae493db7681eb2a86e28eb206e34e",
+  "55ca1e36b656a8c0f08952ae07afb45f3b6d96a75f114a2d758718fb41993e94",
+  "THE MACHINE WAS SUPPOSED TO FREE THE HUMAN"
+ ],
+ "profile:bjklock:imported-2e1950ef3b8b3a10a952d393cde48ae898f4bb99db795d314e4156ef5629a7ec": [
+  "imported-2e1950ef3b8b3a10a952d393cde48ae898f4bb99db795d314e4156ef5629a7ec",
+  "e8c4a74bbe913bac07cffb8ede32e6a160b838c2afc4d726e26ece1b79d60879",
+  "BUILD YOUR OWN ECONOMY"
+ ],
+ "profile:bjklock:imported-fa5164a1c600cd30590731683f63d301530887902c3f137bb3274aff0dcdd14f": [
+  "imported-fa5164a1c600cd30590731683f63d301530887902c3f137bb3274aff0dcdd14f",
+  "3ce3630a47930eb745a74853f879ad4d14892d46deacca462b35b796da8bc810",
+  "IT STILL COUNTS"
+ ],
+ "profile:bjklock:imported-864bb10ee06c73d43a522e74c2bd87e4dba35453318f13a656451038f86451e4": [
+  "imported-864bb10ee06c73d43a522e74c2bd87e4dba35453318f13a656451038f86451e4",
+  "041f591cac81616aa604f48690c0c22ff9a987c43e695b041dfa33e03d6b4e89",
+  "I AM GOING TO HELP PEOPLE BUILD THEIR OWN ECONOMIES"
+ ],
+ "profile:bjklock:imported-fa465bdfb0f812749648d386930579454e65e9357b5daa4d114c730cd6fbd927": [
+  "imported-fa465bdfb0f812749648d386930579454e65e9357b5daa4d114c730cd6fbd927",
+  "eb15a989ab3b06fb02f3990f833e9d81996121dfa969319d2244b6408eaec5a9",
+  "I SPENT YEARS BUILDING INDEPENDENCE. THIS MORNING I REMEMBERED WHAT IT WAS FOR."
+ ],
+ "profile:bjklock:imported-801fc61c88d88ff936f96a94d543a2b2d91eba11b780331a6532342e1b56331e": [
+  "imported-801fc61c88d88ff936f96a94d543a2b2d91eba11b780331a6532342e1b56331e",
+  "ed8eae92d362d17e007ea48df3af8273c59422488c8c0b3eae96476045b2600a",
+  "Spotlight Credit"
+ ],
+ "profile:bjklock:imported-0c6be1fa120f02def2856e830051bce73e8d9215b62f24591cccc2436435ac14": [
+  "imported-0c6be1fa120f02def2856e830051bce73e8d9215b62f24591cccc2436435ac14",
+  "e781c2de9dcf263928a019e06e0bd7a4e338835c1be589969cc369acc8fae651",
+  "THE CRUCIBLE WAS NEVER A SECRET"
+ ],
+ "profile:bjklock:imported-f492e9a19ed7cd7bd1817783f2dee02480d68a7b48b8ca6c4eb3e3cad360e8aa": [
+  "imported-f492e9a19ed7cd7bd1817783f2dee02480d68a7b48b8ca6c4eb3e3cad360e8aa",
+  "f3efc65e69d9278742b3f8356a5cceb9517e73a28bb8baef1fe3330a5e978f95",
+  "IF YOU CAN DO IT, WHY DO YOU NEED ME TO BELIEVE YOU?"
+ ],
  "profile:bjklock:imported-2b20cf0848d384dbb5ac016e5b73465f80a2835ff96654ba7589d11d1724e326": [
   "imported-2b20cf0848d384dbb5ac016e5b73465f80a2835ff96654ba7589d11d1724e326",
   "9d26e9fec4f74b542d842a0b254cd7f51f304fa5915a3628ab656c0d684f32e3",
@@ -2474,12 +2544,24 @@ export const publicProfileArtwork:Readonly<Record<string,readonly string[]>>={
   "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F8237c1ec-3c7a-463c-bcc7-41c51346edb7%2F20260430204810_08cd85c96e7e7a8a8eec.png"
  ],
  "bjklock": [
-  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%226cda59efbe5074e20721d8ad624a1ca895b3054c1a74152610652e950e7b247a%22%2C%22byteLength%22%3A54365%2C%22bytes%22%3A%7B%22byteLength%22%3A54365%2C%22contentByteLength%22%3A54365%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%226cda59efbe5074e20721d8ad624a1ca895b3054c1a74152610652e950e7b247a%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=0210effb-211e-4a24-b127-7f489ca0b685",
-  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22ded042507a1d1eac0e7e5953e76452c445edf10445a3926a2eea30708a469258%22%2C%22byteLength%22%3A61448%2C%22bytes%22%3A%7B%22byteLength%22%3A61448%2C%22contentByteLength%22%3A61448%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22ded042507a1d1eac0e7e5953e76452c445edf10445a3926a2eea30708a469258%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Fvnd.receiz.bundle%2Bjson%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&payload=1",
-  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22aa0bbbe1e3b62e45c4125db354dac248dcedb3c17f7250422818747fe961cba8%22%2C%22byteLength%22%3A58813%2C%22bytes%22%3A%7B%22byteLength%22%3A58813%2C%22contentByteLength%22%3A58813%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22aa0bbbe1e3b62e45c4125db354dac248dcedb3c17f7250422818747fe961cba8%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Fvnd.receiz.bundle%2Bjson%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&payload=1",
-  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22ea1ac75145e828fdf2873ce40790d566579b32a967093ff457c6aa4c21a8621f%22%2C%22byteLength%22%3A36896%2C%22bytes%22%3A%7B%22byteLength%22%3A36896%2C%22contentByteLength%22%3A36896%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22ea1ac75145e828fdf2873ce40790d566579b32a967093ff457c6aa4c21a8621f%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Fvnd.receiz.bundle%2Bjson%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&payload=1",
-  "https://receiz.com/api/proof-material/packages/cdded50ef884cb9202b815155063e4efaf9393057ee2ebc34ace8fdf2b717712/artifact",
-  "https://receiz.com/api/proof-material/packages/d1c5afeb743fd851bcafca59d9158415c3be5ac57fd28c30bbea591dc758a6d4/artifact"
+  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22a5b51c87f685d504449365c04267cf3543ae994851edbdde28b783737f0941e1%22%2C%22byteLength%22%3A90555%2C%22bytes%22%3A%7B%22byteLength%22%3A90555%2C%22contentByteLength%22%3A90555%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22a5b51c87f685d504449365c04267cf3543ae994851edbdde28b783737f0941e1%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=936c894d-942b-4b7d-8c70-adda5549d5b4",
+  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%2214fd01cac0a714b00f97f57b8e5596b622cad8097037a9d67b8719ec6616a2c2%22%2C%22byteLength%22%3A36023%2C%22bytes%22%3A%7B%22byteLength%22%3A36023%2C%22contentByteLength%22%3A36023%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%2214fd01cac0a714b00f97f57b8e5596b622cad8097037a9d67b8719ec6616a2c2%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=d4afc789-2a4b-41f1-b567-f00bb0f071f7",
+  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22df91a7aa2b21693192abd6ad11ec704f7357fbd36147733cf57658a085a90115%22%2C%22byteLength%22%3A23522%2C%22bytes%22%3A%7B%22byteLength%22%3A23522%2C%22contentByteLength%22%3A23522%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22df91a7aa2b21693192abd6ad11ec704f7357fbd36147733cf57658a085a90115%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Fvnd.receiz.bundle%2Bjson%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=a82c0687-f4c7-4aa6-b1de-2c5af9616d6b",
+  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22e64be35d6d61ae711b2a44c9b1558f4acb20bc611ec8861e24609c12ecc38092%22%2C%22byteLength%22%3A33956%2C%22bytes%22%3A%7B%22byteLength%22%3A33956%2C%22contentByteLength%22%3A33956%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22e64be35d6d61ae711b2a44c9b1558f4acb20bc611ec8861e24609c12ecc38092%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Fvnd.receiz.bundle%2Bjson%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=7f5e5d39-2b8c-41a8-b5f6-77278683f7d5",
+  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22620953e05f946b7b94421925b118718911b9e567f302d8e5139221d35314a1b3%22%2C%22byteLength%22%3A33897%2C%22bytes%22%3A%7B%22byteLength%22%3A33897%2C%22contentByteLength%22%3A33897%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22620953e05f946b7b94421925b118718911b9e567f302d8e5139221d35314a1b3%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=e1841453-0723-44c2-8d41-2ed68497d3e6",
+  "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%2233ab8afa9a0e4d0baea50d8ae4df4712b43ecade3ac7290bd36c0d123fe1efc0%22%2C%22byteLength%22%3A48462%2C%22bytes%22%3A%7B%22byteLength%22%3A48462%2C%22contentByteLength%22%3A48462%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%2233ab8afa9a0e4d0baea50d8ae4df4712b43ecade3ac7290bd36c0d123fe1efc0%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=bed29ceb-6432-4f92-aca5-38cf11720be4"
+ ],
+ "coherent": [
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2Ff2da7cf0-f748-4260-bcca-11df306b411f%2Fbanner%2F20261207172953_a8b298ad670ca9557be0.webp",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2Ff2da7cf0-f748-4260-bcca-11df306b411f%2Favatar%2F20261207172652_81d068ac5d42c09d08fd.webp"
+ ],
+ "eric": [
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20261202225640_d83b644e1c08f367befc.webp",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Favatar%2F20261202225629_e61c8d3215ac665c0481.webp",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20261202224639_d83b644e1c08f367befc.webp",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20261202222117_d83b644e1c08f367befc.webp",
+  "https://receiz.com/api/profile/originals/media?receizId=9f113e16-e3fc-4a24-bc32-e0efaf068b5f&slot=preview",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20260328154334_8394d8bb49d812bdf0ea.webp"
  ],
  "cadence": [
   "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F28d34eaa-76f4-4cef-8ac8-bced08718cf2%2Fbanner%2F20261116013918_88a47cd3e5d4d39ecde3.webp",
@@ -4225,12 +4307,6 @@ export const publicProfileArtwork:Readonly<Record<string,readonly string[]>>={
  "uploadsmoke20260405": [
   "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F47d17366-3559-409c-b712-79b75ec27743%2F20260416200341_87c2b9eb794166819ec2.jpg",
   "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F47d17366-3559-409c-b712-79b75ec27743%2F20260406003325_87c2b9eb794166819ec2.jpg"
- ],
- "eric": [
-  "https://receiz.com/api/profile/originals/media?receizId=9f113e16-e3fc-4a24-bc32-e0efaf068b5f&slot=preview",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20260328154334_8394d8bb49d812bdf0ea.webp",
-  "https://receiz.com/api/profile/originals/media?receizId=1e4bf87f-2e54-45a9-b255-71e7bc96614c&slot=preview",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Favatar%2F20260328145825_fb011b4e62949294577b.webp"
  ],
  "receiz_0991a4d88f6e": [
   "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F145523eb-cb1b-4f1c-9f77-fa656679a6c5%2Favatar%2F20260312214149_7fd13ed6a38099e338c0.webp"

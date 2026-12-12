@@ -1,0 +1,57 @@
+name: Refresh published Original pages
+
+on:
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-original-snapshot
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      # Publication already saves the exact live frame. Promote changed
+      # selections into the ordinary package independently of page openings.
+      - name: Advance the held selection and both histories together
+        id: selection
+        run: |
+          node scripts/seed-public-market.mjs --membership-only --selected
+          if ! git diff --quiet -- public/receiz-public-market.json; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check held history, first frames and inventory
+        if: steps.selection.outputs.changed == 'true'
+        run: |
+          node scripts/build-asset-title-index.mjs --check
+          npm test -- --maxWorkers=1 tests/public-market-seed-history-continuity.test.ts tests/live-asset-first-frame.test.ts tests/profile-growth.test.ts tests/profile-current-cap.test.tsx
+      - name: Verify every saved frame and the delivery budgets before promotion
+        if: steps.selection.outputs.changed == 'true'
+        run: npm run build
+      - name: Publish the checked selection only if main has not advanced
+        if: steps.selection.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- public/receiz-public-{market,chart-history,share-chart-history}.json src/content/public-asset-titles.ts
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh published Original pages and retained histories'
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main

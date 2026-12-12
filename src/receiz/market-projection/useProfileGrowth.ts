@@ -1,3 +1,4 @@
+import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../currency-ledger-view';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {PublicMarketCatalog,PublicMarketItem} from '../public-market';
 import {compatibleShareInventory,mergeShareInventory} from '../market-share-inventory';
@@ -28,11 +29,14 @@ export function carryProfileShares(items:PublicMarketItem[],rows:ProfileGrowthRo
  rows.forEach((row,index)=>{
   const item=items[index],held=previous.get(item.id);
   // Contradictory catalog observations stay withheld.
-  if(!held||held===row.shareInventory||!row.shareInventory&&offered.has(item.assetId))return;
+  if(row.currency||!held||held===row.shareInventory||!row.shareInventory&&offered.has(item.assetId))return;
   const next=mergeShareInventory(compatibleShareInventory(item,held),row.shareInventory??null);
   if(next)row.shareInventory=next;
  });
 }
+
+const pricesChanged=(rows:ProfileGrowthRow[])=>rows.some(({currency:c})=>
+ !!c&&heldCurrencyPriceHistory(c.id,c.symbol)!==c.prices);
 
 type PreparedProfile={source:MarketCapSource|null;catalog:PublicMarketCatalog|null;rows:ProfileGrowthRow[];history:ProfileGrowthHistory};
 // Exactly one latest prepared view per retained immutable collection. A
@@ -42,7 +46,8 @@ const preparedProfiles=new WeakMap<PublicMarketItem[],PreparedProfile>();
 /** Prepare one bounded local curve off the UI thread. No source read or clock;
  * subsequent visible updates calculate only moving window edges. */
 export function useProfileGrowth(items:PublicMarketItem[],source:MarketCapSource|null,pulse:number,active:boolean,opened:boolean,catalog:PublicMarketCatalog|null=null){
- const known=preparedProfiles.get(items),reused=known?.source===source&&known.catalog===catalog?known:null;
+ const [priceRevision,refreshPrices]=useState(0);
+ const reused=useMemo(()=>{const known=preparedProfiles.get(items);return known?.source===source&&known.catalog===catalog&&!pricesChanged(known.rows)?known:null;},[items,source,catalog,priceRevision]);
  const [inputs,setInputs]=useState<{items:PublicMarketItem[];source:MarketCapSource|null;catalog:PublicMarketCatalog|null}|null>(()=>reused?{items,source,catalog}:null);
  if(opened&&(!inputs||inputs.items!==items||inputs.source!==source||inputs.catalog!==catalog))setInputs({items,source,catalog});
  // First paint does not wait for aggregate chart preparation. The existing
@@ -52,11 +57,18 @@ export function useProfileGrowth(items:PublicMarketItem[],source:MarketCapSource
  const rows=useMemo(()=>{
   if(!inputs)return null;
   const known=preparedProfiles.get(inputs.items);
-  if(known?.source===inputs.source&&known.catalog===inputs.catalog)return known.rows;
+  if(known?.source===inputs.source&&known.catalog===inputs.catalog&&!pricesChanged(known.rows))return known.rows;
   const next=profileGrowthRows(inputs.items,inputs.source,inputs.catalog);
   if(next&&completed.current)carryProfileShares(inputs.items,next,completed.current,inputs.catalog);
   return next;
- },[inputs]),worker=useRef<Worker|null>(null),request=useRef(0),busy=useRef(false),queued=useRef<number|null>(null),held=useRef<ProfileGrowthHistory|null>(reused?.history??null),heldRows=useRef<ProfileGrowthRow[]|null>(reused?.rows??null),send=useRef<()=>void>(()=>{}),latest=useRef(pulse);
+ },[inputs,priceRevision]),worker=useRef<Worker|null>(null),request=useRef(0),busy=useRef(false),queued=useRef<number|null>(null),held=useRef<ProfileGrowthHistory|null>(reused?.history??null),heldRows=useRef<ProfileGrowthRow[]|null>(reused?.rows??null),send=useRef<()=>void>(()=>{}),latest=useRef(pulse);
+ useEffect(()=>{
+  if(!active||!rows?.some(row=>row.currency))return;
+  const update=()=>{if(pricesChanged(rows))refreshPrices(n=>n+1);};
+  const unsubscribe=subscribeCurrencyPriceHistory(update);
+  update();
+  return unsubscribe;
+ },[active,rows]);
  const processing=useRef<number|null>(null);
  latest.current=pulse;
  const [published,setPublished]=useState<{items:PublicMarketItem[];rows:ProfileGrowthRow[];history:ProfileGrowthHistory}|null>(()=>reused?{items,rows:reused.rows,history:reused.history}:null),[unavailable,setUnavailable]=useState(false);

@@ -25,7 +25,9 @@ export function compactNavigation(input, {installedAppearance} = {}) {
   // the browser joins only a visited destination, never the whole catalog.
   // Preserve complete carried JSON (including authored text) as one exact span.
   // Keep repeated source-link prefixes together instead of repeating their attributes.
-  const counts=new Map(),parts=value=>value.split(/(<script\b[^>]*\btype\s*=\s*["\']application\/json["\'][^>]*>[\s\S]*?<\/script>|<(?:link|script)\b[^>]*?\b(?:href|src)\s*=\s*["\'])/gi).flatMap((part,index)=>index%2?[part]:part.split(/([{},"<>])/g));
+  // The chart line and area share every step. Intern the run before the
+  // area closes so even paths longer than the gzip window travel once.
+  const counts=new Map(),parts=value=>value.split(/(<script\b[^>]*\btype\s*=\s*["\']application\/json["\'][^>]*>[\s\S]*?<\/script>|<(?:link|script)\b[^>]*?\b(?:href|src)\s*=\s*["\'])/gi).flatMap((part,index)=>index%2?[part]:part.split(/([{},"<>]| H[0-9. HV]{40,}[0-9])/g));
   for(const page of [...Object.values(input.pages),input.bank])for(const value of [page.content,page.head])if(typeof value==='string')for(const part of parts(value))if(part.length>=8)counts.set(part,(counts.get(part)??0)+1);
   const content=value=>{
     if(typeof value!=='string')return value;

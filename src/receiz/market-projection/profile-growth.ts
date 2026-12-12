@@ -1,3 +1,4 @@
+import {currencyContribution,profileCurrency,type ProfileCurrency} from './profile-currency';
 import {CHART_PERIODS,sampleChartIndices,type ChartPeriod} from '../../core/chart-history';
 import type {PublicMarketCatalog,PublicMarketItem} from '../public-market';
 import {profileMarketInputs,type PublicShareInventory} from '../market-share-inventory';
@@ -6,9 +7,9 @@ import {publicAssetPulseSeed} from './asset';
 import type {MarketCapSource,MarketPulseSeed} from './source';
 import {marketPeriodPulses,marketPulseTime,publicSigilQuoteAtPulse} from './project';
 
-export interface ProfileGrowthRow {seed:MarketPulseSeed;birthUsd:number;shareInventory?:PublicShareInventory}
+export interface ProfileGrowthRow {seed:MarketPulseSeed;birthUsd:number;currency?:ProfileCurrency;shareInventory?:PublicShareInventory}
 export interface ProfileGrowthPoint {pulse:number;at:string;percent:number;usd:number;assets:number;basisUsd?:number;capitalizationUsdCents?:string|null;coveredCapitalization?:{usdCents:string;assets:number}}
-export interface ProfileValueCalculation {usd:number;phi:number;usdPerPhi:number;capitalization:ShareCapitalizationCalculation|null}
+export interface ProfileValueCalculation {usd:number;phi:number;usdPerPhi:number;currency?:ReturnType<typeof currencyContribution>;capitalization:ShareCapitalizationCalculation|null}
 export interface ProfileStartingCalculation {openingUsd:number;openingBirthPrefixUsd:number;currentBirthPrefixUsd:number}
 export interface ProfileGrowthHistory {basis:string;pulse:number;series:Record<ChartPeriod,ProfileGrowthPoint[]>;calculation?:{current:ProfileValueCalculation[];startingUsd:Record<ChartPeriod,number[]>;summationOrder?:number[];startingTotals?:Record<ChartPeriod,ProfileStartingCalculation>}}
 // A worker owns one immutable input revision until it receives a new rows
@@ -24,7 +25,8 @@ export function profileGrowthRows(items:PublicMarketItem[],source:MarketCapSourc
  try{return items.map(item=>{
   const {quote,shareInventory}=inputs(item);
   const seed=publicAssetPulseSeed(quote?{...item,livePulseSeed:quote.livePulseSeed??item.livePulseSeed}:item,source);if(!seed)throw Error('Missing public valuation');
-  const birthUsd=publicSigilQuoteAtPulse(seed,seed.claimPulse).priceUsd;if(!Number.isFinite(birthUsd)||birthUsd<=0)throw Error('Missing birth value');return {seed,birthUsd,...(shareInventory?{shareInventory}:{})};
+  const birthUsd=publicSigilQuoteAtPulse(seed,seed.claimPulse).priceUsd;if(!Number.isFinite(birthUsd)||birthUsd<=0)throw Error('Missing birth value');if(item.nativeAsset?.currency)return {seed,birthUsd,currency:profileCurrency(item.nativeAsset)};
+  return {seed,birthUsd,...(shareInventory?{shareInventory}:{})};
  });}catch{return null;}
 }
 /** Run in the existing projection worker. Assets enter at their own creation
@@ -34,6 +36,13 @@ export async function buildProfileGrowth(rows:ProfileGrowthRow[],pulse:number,pr
  if(!rows.length||rows.length>10_000||!Number.isSafeInteger(pulse)||pulse<0||pulse>1e10||rows.some(row=>row.seed.kind!=='sigil'||!Number.isSafeInteger(row.seed.claimPulse)||row.seed.claimPulse<0||row.seed.claimPulse>pulse||!Number.isFinite(row.birthUsd)||row.birthUsd<=0))throw Error('Collection growth source unavailable');
  const basis=await profileBasis(rows);
  const reuse=previous?.basis===basis&&previous.pulse<=pulse?previous:null;if(reuse?.pulse===pulse)return reuse;
+ const nativeIds=new Set<string>();
+ for(const row of rows){
+  const id=row.currency?.id??row.shareInventory?.nativeAssetId;
+  if(!id)continue;
+  if(nativeIds.has(id))throw Error('Duplicate native profile valuation');
+  nativeIds.add(id);
+ }
  const ordered=rows.map((row,index)=>({...row,index})).sort((a,b)=>a.seed.claimPulse-b.seed.claimPulse),capitalization=ordered.map(row=>{
   const inventory=row.shareInventory;if(!inventory)return null;
   const resolve=prepareShareCapitalizationAtPulse(inventory),first=inventory.releaseCapitalization?.kaiUPulse??inventory.capitalizationHistory?.[0]?.kaiUPulse;
@@ -46,12 +55,13 @@ export async function buildProfileGrowth(rows:ProfileGrowthRow[],pulse:number,pr
  const births=[0];for(const row of ordered)births.push(births.at(-1)!+row.birthUsd);
  // Capture only the existing opening and current evaluations. The sampled
  // curve carries no per-object copies, and opening a disclosure prices nothing.
- const point=async(at:number)=>{let value=memo.get(at);if(!value){let usd=0,assets=0,cap=0n,covered=0,gap=false;const bases=openings.has(at)?rows.map(row=>row.birthUsd):null;for(const row of ordered){if(row.seed.claimPulse>at)break;const quote=publicSigilQuoteAtPulse(row.seed,at),price=quote.priceUsd;usd+=price;if(bases)bases[row.index]=price;let calculation:ShareCapitalizationCalculation|null=null;const cents=capitalization[assets]?.(at,String(Math.round(price*100)),at===pulse?value=>{calculation=value;}:undefined);if(cents===null||cents===undefined){
+ const point=async(at:number)=>{let value=memo.get(at);if(!value){let usd=0,assets=0,cap=0n,covered=0,gap=false;const bases=openings.has(at)?rows.map(row=>row.birthUsd):null;for(const row of ordered){if(row.seed.claimPulse>at)break;const quote=publicSigilQuoteAtPulse(row.seed,at),price=quote.priceUsd;usd+=price;if(bases)bases[row.index]=price;let calculation:ShareCapitalizationCalculation|null=null;const currency=row.currency?currencyContribution(row.currency,at===pulse?undefined:at):undefined;
+   const cents=currency?.usdCents??capitalization[assets]?.(at,String(Math.round(price*100)),at===pulse?value=>{calculation=value;}:undefined);if(cents===null||cents===undefined){
     // An inventory with an unknown earlier interval cannot enter midway
     // through a curve as if new shares had been issued.
-    if(row.shareInventory)gap=true;
+    if(row.shareInventory||row.currency)gap=true;
    }else{cap+=BigInt(cents);covered++;}
-   if(at===pulse)current[row.index]={usd:price,phi:quote.pricePhi,usdPerPhi:quote.quoteUsdPerPhi,capitalization:calculation};assets++;}if(bases)starting.set(at,bases);value={usd,assets,capitalizationUsdCents:covered===assets?cap.toString():null};
+   if(at===pulse)current[row.index]={usd:price,phi:quote.pricePhi,usdPerPhi:quote.quoteUsdPerPhi,capitalization:calculation,...(currency?{currency}:{})};assets++;}if(bases)starting.set(at,bases);value={usd,assets,capitalizationUsdCents:covered===assets?cap.toString():null};
    if(!gap&&covered>0&&covered<assets)value.coveredCapitalization={usdCents:cap.toString(),assets:covered};
    memo.set(at,value);await yieldSample();}return {pulse:at,at:new Date(marketPulseTime(at)).toISOString(),percent:NaN,...value};};
  for(const period of CHART_PERIODS){

@@ -30,3 +30,35 @@ it('plots recorded shares with explicit coverage when a new Original has no inve
  expect(host!.textContent).not.toContain('Current Market cap');
  expect(request).not.toHaveBeenCalled();
 });
+
+it('includes a one-unit currency once in current cap and every supported period without waiting for a read',async()=>{
+ const {buildProfileGrowth,profileGrowthRows}=await import('../src/receiz/market-projection/profile-growth');
+ const {retainCurrencyPriceHistory}=await import('../src/receiz/currency-ledger-view');
+ const request=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('offline'));
+ const nativeAsset={id:'a'.repeat(64),issuanceSourceSha256:'b'.repeat(64),headSourceSha256:'b'.repeat(64),publicCertificateSha256:'c'.repeat(64),
+  currency:{symbol:'SPT',priceUsdCentsPerUnit:'3',supplyMicro:'1000000'}};
+ const seed={kind:'sigil',claimPulse:15000000,beat:2,stepIndex:3,creatorVerified:true};
+ const item={...parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'spt',receizId:'spt',title:'Spotlight Credit',pulse:'15000000',livePulseSeed:seed,valueUsd:6747.40}]}}).items[0],nativeAsset};
+ const collection=[generic(),item];
+ expect(currentCap(collection)).toBe('1403');
+ expect(currentCap([...collection,{...item,id:'alias'}])).toBe('1403');
+ expect(currentCap([item,{...item,nativeAsset:{...nativeAsset,issuanceSourceSha256:'e'.repeat(64)}}])).toBeNull();
+ const opening=profileGrowthRows([item],null)!;
+ const first=(await buildProfileGrowth(opening,15000100))!;
+ expect(first.series.ALL.every(p=>p.capitalizationUsdCents==='3')).toBe(true);
+ retainCurrencyPriceHistory({id:'profile-cap',history:['issue','quote'],artifact:'quote'},new Map([[nativeAsset.id+':SPT',[{at:'2026-11-01T00:00:00Z',usdCents:'6',kaiUPulse:'15000050000000'}]]]));
+ const rows=profileGrowthRows([item],null)!;
+ const updated=(await buildProfileGrowth(rows,15000100,first))!;
+ expect(updated.basis).not.toBe(first.basis);
+ expect(currentCap([item])).toBe('6');
+ for(const period of CHART_PERIODS){
+  const series=updated.series[period];
+  expect(series[0].capitalizationUsdCents).toBe('3');
+  expect(series.at(-1)?.capitalizationUsdCents).toBe('6');
+  for(const point of series)expect(point.capitalizationUsdCents).toBe(point.pulse<15000050?'3':'6');
+ }
+ await render(updated,null);
+ expect(host!.querySelector('.profile-history-amount')?.textContent).toBe('$0.06');
+ expect(host!.querySelector('.profile-history-change')?.textContent).toContain('+100%');
+ expect(request).not.toHaveBeenCalled();
+});

@@ -1,3 +1,4 @@
+import {currencyContribution,profileCurrency} from '../receiz/market-projection/profile-currency';
 import type {PublicMarketCatalog,PublicMarketItem} from '../receiz/public-market';
 import type {MarketCapSource} from '../receiz/market-projection/source';
 import {publicAssetPulseSeed} from '../receiz/market-projection/asset';
@@ -40,12 +41,28 @@ export function profileCollectionReturn(items:PublicMarketItem[],source:MarketCa
  * supply; the existing selector handles canonical duplicates and conflicts. */
 export function profileCollectionCapitalization(items:PublicMarketItem[]):string|null{
  if(!items.length)return null;
- const bound:PublicMarketItem[]=[];
+ const bound:PublicMarketItem[]=[],native=new Map<string,PublicMarketItem>();
+ let currencies=0n;
  for(const item of items){
+  const asset=item.nativeAsset;
+  if(asset){
+   const prior=native.get(asset.id)?.nativeAsset;
+   if(prior&&(prior.currency||asset.currency)){
+    if(!prior.currency||!asset.currency||prior.issuanceSourceSha256!==asset.issuanceSourceSha256||
+     prior.headSourceSha256!==asset.headSourceSha256||prior.currency.symbol!==asset.currency.symbol||
+     prior.currency.supplyMicro!==asset.currency.supplyMicro||prior.currency.priceUsdCentsPerUnit!==asset.currency.priceUsdCentsPerUnit)return null;
+    continue;
+   }
+   native.set(asset.id,item);
+   if(asset.currency){
+    currencies+=BigInt(currencyContribution(profileCurrency(asset))!.usdCents);
+    continue;
+   }
+  }
   if(item.priceUsd===null||!Number.isFinite(item.priceUsd)||item.priceUsd<0||!Number.isSafeInteger(Math.round(item.priceUsd*100)))return null;
   const shareInventory=compatibleShareInventory(item,item.shareInventory);if(!shareInventory)return null;
   bound.push(shareInventory===item.shareInventory?item:{...item,shareInventory});
  }
  const result=publicShareCapitalization({items:bound,complete:true,revision:'',observedAt:null,sourceCount:bound.length});
- return result.complete?result.usdCents:null;
+ return result.complete?(BigInt(result.usdCents)+currencies).toString():null;
 }

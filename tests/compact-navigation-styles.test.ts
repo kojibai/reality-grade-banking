@@ -100,3 +100,12 @@ it('installs the carried Learn stylesheet once before revealing a guide from Ban
   expect(fetcher).not.toHaveBeenCalled();
  }finally{scroll.mockRestore();document.body.innerHTML='';history.replaceState({},'','/');}
 });
+
+it('carries long line and fill coordinates once and restores the exact SVG',()=>{
+ const steps=Array.from({length:5000},(_,i)=>' H'+(i/100)+' V'+(100-i/100)).join('');
+ const svg='<svg><path d="M12,112'+steps+' L308,124 L12,124 Z"/><path d="M12,112'+steps+'"/></svg>';
+ const packed=compactNavigation({pages:{'/explore/':{title:'Explore',head:'',content:svg}},bank:{head:'',content:''}});
+ const parts=packed.pages['/explore/'].content;
+ expect(packed.styles.filter(part=>part===steps)).toHaveLength(1);
+ expect(Array.isArray(parts)&&parts.map(part=>typeof part==='number'?packed.styles[part]:part).join('')).toBe(svg);
+});

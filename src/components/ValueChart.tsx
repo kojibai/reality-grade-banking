@@ -1,6 +1,8 @@
 import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { CHART_PERIODS, sampleChartIndices, type ChartPeriod, type ChartTimeRange } from '../core/chart-history';
 export type { ChartPeriod } from '../core/chart-history';
+// Format SVG coordinates only. Inspection retains full precision and every step.
+const plot = (value:number) => Math.round(value * 1000) / 1000;
 type ChartPoint={index:number;x:number;y:number};
 function nearestPoint(points:readonly ChartPoint[],target:number,axis:'x'|'index'):ChartPoint{
   let lo=0,hi=points.length-1;
@@ -24,7 +26,7 @@ export function ValueChart({ values, times, timeRange, compact = false, color = 
     const points = indices.map(index => ({ index, x: x(index), y: y(index) }));
     // One observation is a current-value reference line, not an invented
     // earlier observation. Its timestamp and inspection remain unchanged.
-    const path = points.length === 1 ? `M${pad},${points[0].y} L${width-pad},${points[0].y}` : points.map((point, i) => i === 0 ? `M${point.x},${point.y}` : interpolation==='step'?`H${point.x} V${point.y}`:`C${(points[i - 1].x + point.x) / 2},${points[i - 1].y} ${(points[i - 1].x + point.x) / 2},${point.y} ${point.x},${point.y}`).join(' ');
+    const path = points.length === 1 ? `M${pad},${points[0].y} L${width-pad},${points[0].y}` : points.map((point, i) => i === 0 ? `M${point.x},${point.y}` : interpolation==='step'?`H${plot(point.x)} V${plot(point.y)}`:`C${(points[i - 1].x + point.x) / 2},${points[i - 1].y} ${(points[i - 1].x + point.x) / 2},${point.y} ${point.x},${point.y}`).join(' ');
     return { points, path, timed, start, end, x, y };
   }, [values, times, timeRange, compact, height, pad,interpolation]);
   if (!geometry) return <div className="chart-empty">Value history will appear here.</div>;

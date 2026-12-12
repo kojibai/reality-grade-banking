@@ -145,8 +145,18 @@ const assetResponse=await asset.fetch(new Request('https://bankeiz.com/api/asset
 assert.equal(assetResponse.status,200);const assetHtml=await assetResponse.text(),assetSeeds=[...assetHtml.matchAll(/<script id="public-asset-seed" type="application\\/json">([\\s\\S]*?)<\\/script>/g)];
 assert.equal(assetSeeds.length,1,'Asset preview carries exactly its own selected asset seed.');const selectedAsset=JSON.parse(assetSeeds[0][1]);assert.equal(selectedAsset.id,assetId);assert.ok(assetHtml.includes('data-public-asset-rendered'));assert.ok(assetHtml.includes('class="public-asset-page"'));assert.ok(!assetHtml.includes('<main class="public-entry-placeholder">'));
 // The cold renderer used across builds must match the independently shipped frame.
-const frameKey=createHash('sha256').update(assetId).digest('hex');
-const shipped=JSON.parse(gunzipSync(await readFile('server/asset-runtime/pages/'+frameKey+'.json.gz')).toString());
+const frameFor=async id=>{
+ const key=createHash('sha256').update(id).digest('hex');
+ const frame=JSON.parse(gunzipSync(await readFile('server/asset-runtime/pages/'+key+'.json.gz')).toString());
+ assert.equal(frame.schema,'bank.public-asset.first-frame.v1');
+ assert.equal(frame.item?.id,id);
+ assert.ok(frame.content,'Missing Original markup for '+id);
+ return frame;
+};
+const originals=market.transport.publicOriginals;
+for(let i=0;i<originals.length;i+=16)await Promise.all(originals.slice(i,i+16).map(row=>frameFor(row.id)));
+console.log('Verified directly addressable saved frames for all '+originals.length+' published Originals.');
+const shipped=await frameFor(assetId);
 const {renderAcceptedAssetFrame}=await import('./server/profile-runtime/prepared-asset-document.mjs');
 assert.equal(renderAcceptedAssetFrame(selectedAsset,shipped.frame).content===shipped.content,true,'Reopening an Original must render the exact shipped markup.');
 const escape=value=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

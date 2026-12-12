@@ -46,6 +46,13 @@ it('renders every temporal step instead of moving omitted transitions to a later
   act(()=>root.render(<ValueChart values={values} times={values.map(value=>value*1000)} interpolation="step"/>));
   const line=host.querySelector('path[fill="none"]')!.getAttribute('d')!;
   expect((line.match(/H/g)??[]).length).toBe(values.length-1);
+  const coordinates=Array.from(line.matchAll(/H([\d.]+) V([\d.]+)/g));
+  expect(coordinates).toHaveLength(values.length-1);
+  coordinates.forEach(([,x,y],i)=>{
+   const fraction=(i+1)/(values.length-1);
+   expect(Math.abs(Number(x)-(12+296*fraction))).toBeLessThanOrEqual(0.000501);
+   expect(Math.abs(Number(y)-(112-100*fraction))).toBeLessThanOrEqual(0.000501);
+  });
  }finally{act(()=>root.unmount());}
 });
 it('keeps the inspection marker on a displayed line vertex after long-history sampling',()=>{
