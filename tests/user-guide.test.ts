@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import {expect,it,vi} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import type {PreviewServer} from 'vite';
 import {docsArticles,docsOrigin} from '../src/content/banking-docs.mjs';
 import {publicPage,publicPages,applyPublicMetadata} from '../scripts/public-page-metadata.mjs';
@@ -39,7 +39,16 @@ it('renders practical task controls and all canonical chapters without copying t
    ['receipt-walkthrough', 'bankeiz-receipt-record'],
    ['account-walkthrough', 'bankeiz-check-received-payment'],
  ];
- expect(main.querySelectorAll('[data-learn-film]')).toHaveLength(films.length);
+ const filmPlayers=[...main.querySelectorAll<HTMLTemplateElement>('[data-learn-film] template')].map(template=>template.content.querySelector('video')!);
+ const sources=filmPlayers.map(player=>player.getAttribute('data-film-src'));
+ const shipped=readdirSync('public/films').filter(file=>file.endsWith('.mp4')).map(file=>'/films/'+file.slice(0,-4));
+ expect(sources).toHaveLength(shipped.length+1);
+ expect(new Set(sources)).toEqual(new Set([...shipped,'/participant-media/participant']));
+ for(const player of filmPlayers){
+  expect(player.hasAttribute('src')).toBe(false);
+  expect(player.getAttribute('preload')).toBe('none');
+  expect(player.querySelector('track[default]')?.hasAttribute('src')).toBe(false);
+ }
  for (const [id, file] of films) {
    const source = `/films/${file}`;
    const film = main.querySelector(`#${id} [data-learn-film]`)!;
@@ -68,6 +77,7 @@ it('carries page-only styles through the existing builder and keeps tours discov
  // @ts-expect-error Static Banking template is standalone ESM.
  const {bankingContent}=await import('../scripts/banking-page.mjs');
  expect(parse(learnHome()).querySelector('main a[href="/guide/"]')).not.toBeNull();expect(parse(bankingContent()).querySelector('main a[href="/guide/"]')).not.toBeNull();
+ expect(parse(learnHome()).querySelector('main a[href="/guide/#guide-films"]')?.textContent).toContain('Browse films and walkthroughs');
  expect(learnHome()).toContain('data-product-walkthrough="learn-banking"');expect(bankingContent()).toContain('id="walkthrough"');
  expect(guideContent()).not.toContain('data-example-views');
 });

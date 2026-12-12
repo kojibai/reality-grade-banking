@@ -40,7 +40,7 @@ function EditHost({active}:{active:boolean}){
  if(!edit)return null;
  return edit.kind==='create-asset'?<AssetCreationSheet active={active} onClose={()=>closeProfileEdit(edit.id)}><div ref={slot}/></AssetCreationSheet>:<Sheet title="Edit profile" onClose={()=>closeProfileEdit(edit.id)}><div ref={slot}/></Sheet>;
 }
-export function PublicProfilePage({username,source,active,initialProfile}:{username:string;source:ReturnType<typeof usePublicMarket>;active:boolean;initialProfile?:PublicProfile}){
+export function PublicProfilePage({username,source,active,initialProfile,openingValuationPulse}:{username:string;source:ReturnType<typeof usePublicMarket>;active:boolean;initialProfile?:PublicProfile;openingValuationPulse?:number}){
  const format=useContext(PublicDocumentFormatContext);
  username=heldPublicProfileUsername(username,source.historyCatalog??source.catalog);
  const [booking,setBooking]=useState<'unopened'|'open'|'closed'>('unopened');
@@ -74,7 +74,11 @@ export function PublicProfilePage({username,source,active,initialProfile}:{usern
  // The public source already selects profile visibility. Keep that complete
  // collection for display without changing any object's signing metadata.
  const originals=profile?.items??emptyItems;
- const items=useMemo(()=>originals.length?profileCollectionPrices(originals,source.catalog,pricingSource,source.pulse??receizKaiNow().pulse):emptyItems,[originals,source.catalog,source.pulse,pricingSource]);
+ // The saved opening frame already carries the same price and daily change.
+ // Once a newer pulse or market input arrives, use the normal projection.
+ const useOpeningValues=!!initialProfile&&profile===initialProfile&&openingValuationPulse!==undefined
+  &&openingValuationPulse===source.pulse&&!source.catalog&&!pricingSource;
+ const items=useMemo(()=>useOpeningValues||!originals.length?originals:profileCollectionPrices(originals,source.catalog,pricingSource,source.pulse??receizKaiNow().pulse),[originals,source.catalog,source.pulse,pricingSource,useOpeningValues]);
  const collectionSummary=useMemo(()=>profile&&!profile.nextCursor?profileCollectionSummary(items,pricingSource,growthPeriod):null,[profile,items,pricingSource,growthPeriod]),totalReturn=collectionSummary?.returnPct??null;
  const completeProfile=!!profile&&!profile.nextCursor,currentCapitalizationUsdCents=useMemo(()=>growthOpen&&completeProfile?profileCollectionCapitalization(items):null,[growthOpen,completeProfile,items]);
  const growth=useProfileGrowth(originals,pricingSource,source.pulse??receizKaiNow().pulse,active&&!!profile&&!profile.nextCursor,growthOpen,source.historyCatalog??source.catalog);

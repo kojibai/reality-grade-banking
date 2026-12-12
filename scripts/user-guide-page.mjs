@@ -10,16 +10,59 @@ const walkthroughs = [
   { id:'account-walkthrough', file:'bankeiz-check-received-payment', title:'Check a received payment', description:'Open your Ledger, choose Received, and inspect the payment without leaving your account.' },
 ];
 
+const filmTopics = [
+  { id:'film-payments', title:'Money and payments', films:[
+    ['bankeiz-learn','Put your money to work'],
+    ['bankeiz-payment-record','See where your money came from'],
+    ['bankeiz-payment-review','Send with confidence. Get paid for real.'],
+    ['bankeiz-review-before-sending','Know exactly what you’re sending'],
+    ['bankeiz-payment-confidence','Know before you approve'],
+    ['bankeiz-get-paid','Get paid. Keep moving.'],
+    ['bankeiz-share-a-checkout-link','Give customers one link to pay'],
+    ['bankeiz-follow-the-next-payment','Follow the next payment'],
+    ['bankeiz-offline-banking','The market can keep moving'],
+    ['bankeiz-check-held-note','Check a held Note offline'],
+  ]},
+  { id:'film-work', title:'Work and customers', films:[
+    ['participant','One Object. Unlimited Experiences.',{media:'/participant-media/participant',poster:'/participant-media/participant-poster.webp'}],
+    ['bankeiz-business-studio','Room for the next project'],
+    ['bankeiz-client-workspace','Draft a proposal from a conversation'],
+    ['bankeiz-agent-story','Pick up where the work left off'],
+    ['bankeiz-agent-walkthrough','Review an example before you approve'],
+    ['bankeiz-book','Make time for the conversation'],
+    ['bankeiz-choose-a-time','Choose an available time'],
+  ]},
+  { id:'film-originals', title:'Originals and proof', films:[
+    ['bankeiz-earn-from-originals','Make what comes next'],
+    ['bankeiz-sign-and-inspect-an-original','Sign and inspect an Original'],
+    ['bankeiz-how-value-works','A value you can check'],
+    ['bankeiz-replay-a-calculation','Verify and replay a calculation'],
+    ['bankeiz-open-the-proof','Why open the Original?'],
+    ['bankeiz-inspect-a-public-original','How to inspect a public Original'],
+    ['bankeiz-spot-a-changed-copy','Spot a changed copy'],
+  ]},
+  { id:'film-identity', title:'Identity and Vaults', films:[
+    ['bankeiz-identity-in-hand','New device. Same way to get paid'],
+    ['bankeiz-recovery-story','Bring yourself with you'],
+    ['bankeiz-recovery-walkthrough','Begin recovery with your saved Identity Record'],
+    ['bankeiz-vault-story','Take what’s yours with you'],
+    ['bankeiz-vault-walkthrough','Save and reopen a private Vault'],
+    ['bankeiz-protect-a-vault','Protect a Vault and keep a recovery file'],
+  ]},
+];
+
 function guideFilms() {
   return `<section id="guide-films" class="guide-section" aria-labelledby="guide-films-title">
-    <h2 id="guide-films-title">See what one link can do.</h2>
+    <h2 id="guide-films-title">Films and walkthroughs</h2>
+    <nav class="guide-tours" aria-label="Film topics"><a href="#guide-walkthroughs">Use the product</a>${filmTopics.map(({id,title})=>`<a href="#${id}">${title}</a>`).join('')}</nav>
+    <h3>See what one link can do.</h3>
     <p>Let customers discover your work, shop, book time and pay from the profile you share. The Originals you show carry their own history.</p>
     <div class="learn-films guide-story">${learnFilm('bankeiz-let-the-work-open-doors', 'Your business, in one link.')}</div>
   </section>
-  <section class="guide-section" aria-labelledby="walkthroughs-title">
+  <section id="guide-walkthroughs" class="guide-section" aria-labelledby="walkthroughs-title">
     <h2 id="walkthroughs-title">Follow the actual screens.</h2>
     <div class="guide-task-grid guide-walkthroughs">${walkthroughs.map(({id,file,title,description})=>`<article id="${id}" class="learn-films"><p>${esc(description)}</p>${learnFilm(file,esc(title))}</article>`).join('')}</div>
-  </section>`;
+  </section>${filmTopics.map(({id,title,films})=>`<section id="${id}" class="guide-section" aria-labelledby="${id}-title"><h2 id="${id}-title">${title}</h2><div class="guide-task-grid guide-walkthroughs">${films.map(([file,filmTitle,options])=>learnFilm(file,esc(filmTitle),options)).join('')}</div></section>`).join('')}`;
 }
 
 export const guideStyles=`

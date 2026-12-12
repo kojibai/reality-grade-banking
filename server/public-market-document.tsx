@@ -120,8 +120,8 @@ export async function renderPublicMarketDocument({material,generation,template,p
 export async function renderPreparedProfileDocument({material,generation,template,path,renderBuild}:PublicMarketRenderInput):Promise<string>{
  if(!path||!/^profile\/[a-z0-9_]{3,24}$/.test(path)||Buffer.byteLength(material)>32*1024*1024||!/^[a-f0-9]{64}$/.test(generation)||createHash('sha256').update(material).digest('hex')!==generation)throw Error('PUBLIC_MARKET_RENDER_INPUT_INVALID');
  const state=await prepare(material,generation),{catalog}=state,username=path.slice('profile/'.length),profile=selectHeldPublicProfile(username,catalog);
- const items=catalog.items.filter(item=>item.category==='proof'&&item.ownerUsername===username);
- if(!profile||profile.nextCursor||profile.stats.originals!==items.length||profile.items.length!==items.length||profile.items.some(item=>!items.some(row=>row.id===item.id)))throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
+ const items=catalog.items.filter(item=>item.category==='proof'&&item.ownerUsername===username),ids=new Set(items.map(item=>item.id));
+ if(!profile||profile.nextCursor||profile.stats.originals!==items.length||profile.items.length!==items.length||profile.items.some(item=>!ids.has(item.id)))throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
  // New owners use the same real view, carried family and hydration boundary
  // as compiled profiles. A profile-only SSR replica cannot replace that family.
  const selected={...state,generation,path:'explore',profileUsername:username,compressCatalog:compressedCatalog(catalog).large};

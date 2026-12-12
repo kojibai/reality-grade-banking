@@ -10,7 +10,7 @@ import { fetchPublicMarket,observePublicMarketMembership, refusesPublicMarketSel
 import {prepareMarketDisplaySource,useMarketDisplaySource,adoptMarketDisplaySource} from './market-projection/display-source';
 import {publicCatalogAtPulse} from './market-projection/catalog-prices';
 
-import {acceptDiscoveredPublicAssets,mergeAdmittedPublicAssets,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,publishDiscoveredPublicCatalog} from './asset-publication-adoption';
+import {acceptDiscoveredPublicAssets,assetPublicationFreshnessHint,mergeAdmittedPublicAssets,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,publishDiscoveredPublicCatalog} from './asset-publication-adoption';
 function adoptCatalog(catalog:PublicMarketCatalog|null){const next=mergeAdmittedPublicAssets(catalog??{items:[],complete:false,revision:'local-admission',observedAt:null,sourceCount:0});return catalog||next.items.length?next:null;}
 export const PUBLIC_MARKET_CACHE_KEY = 'receiz-bank-public-discovery-v2';
 // Public workspaces share the settled source already in this document. Optional
@@ -140,6 +140,15 @@ function prepareShippedSports():Promise<void>{
   })();
   shippedSports=attempt;void attempt.catch(()=>{if(shippedSports===attempt)shippedSports=undefined;});return attempt;
 }
+/** Use the directory's existing conditional request for a held family.
+ * Newly published local Sources still use their exact delivery hint. */
+function selectedMembershipObservation(catalog:PublicMarketCatalog|null,signal:AbortSignal):Promise<PublicMarketCatalog|null>{
+ const afterPublication=assetPublicationFreshnessHint();
+ if(!afterPublication&&catalog?.complete&&/^(?:[a-f0-9]{64}|\d+:[a-f0-9]{16})$/.test(catalog.revision)){
+  return observePublicMarketMembership(catalog.revision,catalog.publicProfileHeadsRevision);
+ }
+ return fetchPublicMarket(signal,afterPublication);
+}
 export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null, prepareProfileDisplay=false, hasCarriedProfileFrame=false) {
   const preparedSnapshot=useSyncExternalStore(active||displayActive?subscribePreparedBankCatalog:inactiveCatalog,preparedBankCatalogState,preparedBankCatalogState);
   const pricingSource=useMarketDisplaySource(),[pulse,setPulse]=useState(()=>receizKaiNow().pulse);
@@ -219,9 +228,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     const quotesAttempt=refreshQuotes(pendingMarketChange.current);
     const previousMembership=readPublicCatalog();
     // The selected generation and the native fallback both share the directory's conditional read.
-    const membershipRead=previousMembership?.complete&&/^(?:[a-f0-9]{64}|\d+:[a-f0-9]{16})$/.test(previousMembership.revision)
-      ?observePublicMarketMembership(previousMembership.revision,previousMembership.publicProfileHeadsRevision).then(next=>next??previousMembership)
-      :fetchPublicMarket(controller.signal);
+    const membershipRead=selectedMembershipObservation(previousMembership,controller.signal).then(next=>next??previousMembership);
     const membershipAttempt = membershipRead.then(value=>({value,error:null}),cause=>({value:null,error:cause instanceof Error?cause.message:'The public Market could not be refreshed.'})).then(membership=>{
       if(!currentAttempt())return;const next=membership.value,quotes=readRetainedPublicQuotes()?.snapshot??latestQuotes.current;if(!next?.complete)lastRefreshFailed=true;
       const before=readPublicCatalog();
@@ -257,8 +264,9 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
       if(document.visibilityState!=='visible'||controller||Date.now()-lastRefreshAt<refreshInterval)return;
       controller=new AbortController();const request=controller,family=adoptedCarried;
       lastRefreshAt=Date.now();
-      void fetchPublicMarket(request.signal).then(catalog=>{
-        if(!request.signal.aborted&&family===adoptedCarried)publishDiscoveredPublicCatalog(catalog);
+      const previous=readPublicCatalog();
+      void selectedMembershipObservation(previous,request.signal).then(catalog=>{
+        if(catalog&&!request.signal.aborted&&family===adoptedCarried)publishDiscoveredPublicCatalog(catalog);
       }).catch(()=>{}).finally(()=>{if(controller===request)controller=null;});
     };
     const timer=setInterval(append,refreshInterval);
