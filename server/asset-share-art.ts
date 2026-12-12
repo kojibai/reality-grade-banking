@@ -35,15 +35,30 @@ function ellipsis(value: string, width: number, size: number, weight = 600): str
   return characters.slice(0, low).join('').trimEnd() + '…';
 }
 
-function titleLines(title: string): string[] {
-  if (textWidth(title, 100) <= 900) return [title];
-  const words = title.split(' ');
-  let split = 0, first = '';
-  while (split < words.length && textWidth((first + ' ' + words[split]).trim(), 100) <= 900) {
-    first = (first + ' ' + words[split++]).trim();
+function titleLayout(title: string) {
+  const width = 900, baseSize = 100;
+  const wholeWidth = textWidth(title, baseSize);
+  if (wholeWidth <= width) return {lines: [title], size: baseSize};
+
+  // Balance the title around word boundaries. A long unbroken title can wrap
+  // between complete graphemes without discarding any of the source text.
+  const lineCount = wholeWidth <= 3.2 * width ? 2 : 3;
+  const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+  let remaining = Array.from(graphemes.segment(title), ({segment}) => segment);
+  const lines: string[] = [];
+  for (let count = lineCount; count > 1; count--) {
+    const center = Math.round(remaining.length / count);
+    const nextSpace = [remaining.lastIndexOf(' ', center), remaining.indexOf(' ', center)]
+      .filter(index => index > 0 && Math.abs(index - center) <= center / 4)
+      .sort((a, b) => Math.abs(a - center) - Math.abs(b - center))[0];
+    const end = nextSpace ?? center;
+    lines.push(remaining.slice(0, end).join('').trim());
+    remaining = remaining.slice(end);
   }
-  if (!first) return [ellipsis(title, 900, 100)];
-  return [first, ellipsis(words.slice(split).join(' '), 900, 100)];
+  lines.push(remaining.join('').trim());
+  const widest = Math.max(...lines.map(line => textWidth(line, baseSize)));
+  const size = Math.min(baseSize, baseSize * (width - 5) / Math.max(1, widest));
+  return {lines, size};
 }
 
 function ownership(item: PublicMarketItem): {label: string; value: string} {
@@ -60,7 +75,9 @@ function ownership(item: PublicMarketItem): {label: string; value: string} {
 export function assetShareCardSvg(item: PublicMarketItem, cover:string|null=null): string {
   cover=cover&&cover.length<=2*1024*1024&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(cover)?cover:null;
   const title = clean(item.title) || 'Untitled asset', category = marketContentLabel(item);
-  const lines = titleLines(title.slice(0, 256));
+  const {lines, size} = titleLayout(title);
+  const lineStep = Math.min(lines.length === 3 ? 86 : 111, size * 1.11);
+  const titleBaseline = lines.length === 1 ? 435 : 460.5 - (lines.length - 1) * lineStep / 2;
   const value = item.priceUsd !== null && Number.isFinite(item.priceUsd) && item.priceUsd >= 0
     ? new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 20}).format(item.priceUsd)
     : 'Value unavailable';
@@ -86,7 +103,7 @@ ${cover?'<clipPath id="album-cover"><rect x="18" y="33" width="384" height="384"
 <rect x="76" y="103" width="105" height="105" rx="23" fill="url(#navy)"/><svg x="92" y="118" width="73" height="73" viewBox="112 112 288 288" fill="#ffffff">${bank}</svg>
 <text x="207" y="182" font-family="Inter" font-weight="600" font-size="67" letter-spacing="-2.7" fill="#09203f">Bankeiz</text>
 <rect x="78" y="273" width="5" height="27" rx="2.5" fill="#245bdc"/><text x="99" y="296" font-family="Inter" font-size="25" font-weight="400" fill="#304c70">${escape(category)}</text>
-<g font-family="Inter" font-weight="600" font-size="100" letter-spacing="-4" fill="#09203f">${lines.map((line, index) => `<text x="74" y="${lines.length === 1 ? 435 : 405 + index * 111}">${escape(line)}</text>`).join('')}</g>
+<g id="asset-card-heading" font-family="Inter" font-weight="600" font-size="${size}" letter-spacing="${-.04 * size}" fill="#09203f">${lines.map((line, index) => `<text x="74" y="${titleBaseline + index * lineStep}">${escape(line)}</text>`).join('')}</g>
 <path d="M78 572H954" stroke="#cbd5e3" stroke-width="1.5"/>
 <text x="78" y="629" font-family="Inter" font-size="25" font-weight="400" letter-spacing="-.4" fill="#4b6380">Market Value</text>
 <text x="74" y="724" font-family="Inter" font-size="${valueSize}" font-weight="600" letter-spacing="${-.04 * valueSize}" fill="#09203f">${escape(value)}</text>

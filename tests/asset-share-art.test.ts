@@ -54,6 +54,19 @@ it('escapes source text and avoids embedding remote media or source locators', (
   expect(svg).not.toContain('<image');
 });
 
+it.each([
+  'THE ONLY BUSINESS ADVICE YOU WILL EVER NEED.',
+  'The beginning of a much longer Original title that should remain present through its final words',
+  'W'.repeat(280),
+])('fits the full visible title on the social image: %s', title => {
+  const heading = card({title}).match(/<g id="asset-card-heading".*?>(.*?)<\/g>/)?.[1] ?? '';
+  const lines = Array.from(heading.matchAll(/<text[^>]*>(.*?)<\/text>/g), ([, line]) => line);
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.join('').replaceAll(' ', '')).toBe(title.replaceAll(' ', ''));
+  expect(lines[0]).toBeTruthy();
+  expect(heading).not.toContain('…');
+});
+
 it('renders a complete deterministic social PNG from metadata alone', async () => {
   const png = Buffer.from(await renderAssetImage(original));
   expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
