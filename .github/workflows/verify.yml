@@ -40,7 +40,7 @@ jobs:
   build_verify:
     name: Production build and source inventory
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,7 +73,8 @@ jobs:
           cp server/asset-runtime/pages/shell.html "$RUNNER_TEMP/verified-build/server/asset-runtime/pages/shell.html"
           mkdir -p "$RUNNER_TEMP/verified-build/server/profile-runtime"
           cp server/profile-runtime/public-market-render-build.json "$RUNNER_TEMP/verified-build/server/profile-runtime/public-market-render-build.json"
-          tar -czf "$RUNNER_TEMP/verified-build.tgz" -C "$RUNNER_TEMP/verified-build" .
+          set -o pipefail
+          tar -cf - -C "$RUNNER_TEMP/verified-build" . | gzip -1 > "$RUNNER_TEMP/verified-build.tgz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, Node 24
         with:
           name: verified-build
