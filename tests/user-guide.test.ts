@@ -31,7 +31,31 @@ it('renders practical task controls and all canonical chapters without copying t
  const chapters=[...main.querySelectorAll<HTMLAnchorElement>('[data-guide-article]')];expect(chapters).toHaveLength(48);
  expect(new Set(chapters.map(a=>a.getAttribute('href')))).toEqual(new Set(docsArticles.map(a=>docsOrigin+'/'+a.slug+'/')));
  for(const href of ['/learn/','/banking/','#guide-money','#guide-people','#guide-business','#guide-protection','#guide-manual'])expect(main.querySelector(`a[href="${href}"]`),href).not.toBeNull();
- expect(main.querySelector('script,iframe,form,canvas,video')).toBeNull();expect(html).not.toMatch(/\/api\/|type="module"|data-coop|data-product-walkthrough/);
+ expect(main.querySelector('script,iframe,form,canvas')).toBeNull();
+ const films = [
+   ['guide-films', 'bankeiz-let-the-work-open-doors'],
+   ['profile-walkthrough', 'bankeiz-public-profile'],
+   ['original-walkthrough', 'bankeiz-public-original'],
+   ['receipt-walkthrough', 'bankeiz-receipt-record'],
+   ['account-walkthrough', 'bankeiz-check-received-payment'],
+ ];
+ expect(main.querySelectorAll('[data-learn-film]')).toHaveLength(films.length);
+ for (const [id, file] of films) {
+   const source = `/films/${file}`;
+   const film = main.querySelector(`#${id} [data-learn-film]`)!;
+   const template = film.querySelector('template')!;
+   const player = template.content.querySelector('video')!;
+   expect(player.getAttribute('data-film-src')).toBe(source);
+   expect(player.hasAttribute('src')).toBe(false);
+   expect(player.getAttribute('preload')).toBe('none');
+   expect(player.querySelector('track[default]')?.hasAttribute('src')).toBe(false);
+   const fallback = film.querySelector('noscript video')!;
+   expect(fallback.getAttribute('src')).toBe(`${source}.mp4`);
+   expect(fallback.getAttribute('preload')).toBe('none');
+   expect(fallback.querySelector('track[default]')?.getAttribute('src')).toBe(`${source}.en.vtt`);
+ }
+ expect([...main.querySelectorAll('video')].every(player=>player.closest('noscript')!==null)).toBe(true);
+ expect(html).not.toMatch(/\/api\/|type="module"|data-coop|data-product-walkthrough/);
  expect(guideStyles).toContain('@media');expect(guideStyles).not.toMatch(/@import|url\(/);
 });
 it('carries page-only styles through the existing builder and keeps tours discoverable and unchanged',async()=>{
