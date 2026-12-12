@@ -43,7 +43,7 @@ try{
  for(const name of ['receiz-public-capitalization.json','receiz-public-ledger.json.gz.bin'])await copyFile(resolve(root,'public',name),resolve(stage,'public',name));
  const program=`
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';import {gzipSync} from 'node:zlib';import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';import {gzipSync,gunzipSync} from 'node:zlib';import {readFile} from 'node:fs/promises';
 const {profileFixture}=await import('./tests/fixtures/public-profile.js');
 const hasExploreRows=html=>/<[a-z][^>]*\\bclass="[^"]*\\basset-row\\b/i.test(html);
 const noExploreCatalog=(html,label)=>{assert.ok(!hasExploreRows(html),label+' must replace Explore rows.');assert.ok(!html.includes('id="public-market-seed"'),label+' must not carry the Explore seed.');assert.ok(!html.includes('bank.public-market.document.v1'),label+' must not carry the Explore catalog packet.');};
@@ -144,6 +144,11 @@ assert.equal(typeof assetId,'string');
 const assetResponse=await asset.fetch(new Request('https://bankeiz.com/api/asset?asset='+encodeURIComponent(assetId),{headers:{accept:'text/html','user-agent':'Browser smoke check'}}));
 assert.equal(assetResponse.status,200);const assetHtml=await assetResponse.text(),assetSeeds=[...assetHtml.matchAll(/<script id="public-asset-seed" type="application\\/json">([\\s\\S]*?)<\\/script>/g)];
 assert.equal(assetSeeds.length,1,'Asset preview carries exactly its own selected asset seed.');const selectedAsset=JSON.parse(assetSeeds[0][1]);assert.equal(selectedAsset.id,assetId);assert.ok(assetHtml.includes('data-public-asset-rendered'));assert.ok(assetHtml.includes('class="public-asset-page"'));assert.ok(!assetHtml.includes('<main class="public-entry-placeholder">'));
+// The cold renderer used across builds must match the independently shipped frame.
+const frameKey=createHash('sha256').update(assetId).digest('hex');
+const shipped=JSON.parse(gunzipSync(await readFile('server/asset-runtime/pages/'+frameKey+'.json.gz')).toString());
+const {renderAcceptedAssetFrame}=await import('./server/profile-runtime/prepared-asset-document.mjs');
+assert.equal(renderAcceptedAssetFrame(selectedAsset,shipped.frame).content===shipped.content,true,'Reopening an Original must render the exact shipped markup.');
 const escape=value=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 assert.ok(assetHtml.replaceAll('&#x27;','&#39;').includes('<h1>'+escape(selectedAsset.title)+'</h1>'),'Asset preview renders its selected title.');assert.ok(assetHtml.includes('aria-label="Asset navigation"'));assert.ok(!assetHtml.includes('id="public-profile-seed"'));noExploreCatalog(assetHtml,'Asset preview');assert.equal(calls,3,'A shipped asset preview must not request a profile or catalog.');
 const {firstFrameReceiptPath}=await import('./tests/browser/first-frame-receipt.mjs'),{default:receiptApi}=await import('./api/receipt.js');
