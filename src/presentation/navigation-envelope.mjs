@@ -8,7 +8,14 @@ export function decodeNavigationEnvelope(input,readBytes){
  const value=typeof input==='string'?JSON.parse(input):input;if(!readBytes&&value?.format!==FORMAT)return {navigation:value,shared:''};
  const fail=()=>{throw Error('NAVIGATION_ENVELOPE_INVALID');};
  if(!Number.isSafeInteger(value.decodedBytes)||value.decodedBytes<1||value.decodedBytes>MAX_BYTES||typeof value.data!=='string'||!value.data||value.data.length>MAX_BYTES||!readBytes&&!/^[A-Za-z0-9_-]+$/.test(value.data))return fail();
- const bytes=readBytes?readBytes(value):Uint8Array.from(atob(value.data.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+ let bytes;
+ if(readBytes)bytes=readBytes(value);
+ else if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(value.data,{alphabet:'base64url'});
+ else{
+  const binary=atob(value.data.replaceAll('-','+').replaceAll('_','/'));
+  bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ }
  if(bytes.length<18||bytes[0]!==31||bytes[1]!==139||new DataView(bytes.buffer).getUint32(bytes.length-4,true)!==value.decodedBytes)return fail();
  const decoded=gunzipSync(bytes,{out:new Uint8Array(value.decodedBytes)});if(decoded.length!==value.decodedBytes)return fail();
  const packet=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(decoded)),{navigation,sharedExamples,dictionary,flatTokens}=packet;
@@ -16,6 +23,15 @@ export function decodeNavigationEnvelope(input,readBytes){
  const token=(part,index)=>typeof part==='string'||Number.isSafeInteger(part)&&(part>=0||-part-1<index&&part<0);
  for(let i=0;i<dictionary.length;i++)if(!Array.isArray(dictionary[i])||dictionary[i].length!==2||!dictionary[i].every(part=>token(part,i)))return fail();
  let total=0;
- for(const row of navigationArrays(navigation,sharedExamples)){const restored=[],stack=[...row].reverse();while(stack.length){const part=stack.pop();if(!token(part,dictionary.length))return fail();if(typeof part==='number'&&part<0){const pair=dictionary[-part-1];stack.push(pair[1],pair[0]);}else{if(++total>flatTokens)return fail();restored.push(part);}}row.length=0;for(const part of restored)row.push(part);}
+ // Consume each packed row once. Reuse its array for the expanded tokens.
+ for(const row of navigationArrays(navigation,sharedExamples)){
+  const stack=row.slice().reverse();row.length=0;
+  while(stack.length){
+   const part=stack.pop();if(!token(part,dictionary.length))return fail();
+   if(typeof part==='number'&&part<0){
+    const pair=dictionary[-part-1];stack.push(pair[1],pair[0]);
+   }else{if(++total>flatTokens)return fail();row.push(part);}
+  }
+ }
  if(total!==flatTokens)return fail();return {navigation,shared:sharedExampleMarkup(sharedExamples)};
 }

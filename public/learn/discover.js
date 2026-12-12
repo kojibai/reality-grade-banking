@@ -66,7 +66,16 @@ async function load(path,previous,build){
    head=raw.slice(0,previous.headLength);
    if(await sha(head)!==previous.headSha256)throw Error('DISCOVERY_DOCUMENT_INVALID');
   }
-  if(previous.sharedExampleSha256){shared=globalThis.__bankNavigationEnvelope?.decodeNavigationEnvelope(doc.getElementById('receiz-navigation')?.textContent??'{}').shared||(text.match(/<template data-shared-example-views>[^<]*<\/template>/)?.[0]??'');if(await sha(shared)!==previous.sharedExampleSha256)throw Error('DISCOVERY_DOCUMENT_INVALID');}
+  if(previous.sharedExampleSha256){
+   // The current guide may already carry the exact example table. A
+   // different release must still pass the destination's own digest.
+   const held=document.querySelector('template[data-shared-example-views]')?.outerHTML.replace('<template data-shared-example-views="">','<template data-shared-example-views>');
+   if(held&&await sha(held)===previous.sharedExampleSha256)shared=held;
+   else{
+    shared=globalThis.__bankNavigationEnvelope?.decodeNavigationEnvelope(doc.getElementById('receiz-navigation')?.textContent??'{}').shared||(text.match(/<template data-shared-example-views>[^<]*<\/template>/)?.[0]??'');
+    if(await sha(shared)!==previous.sharedExampleSha256)throw Error('DISCOVERY_DOCUMENT_INVALID');
+   }
+  }
  }
 
  if(values||path==='/analytics/'){

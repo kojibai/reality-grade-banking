@@ -32,6 +32,20 @@ function inspectSeed(value:unknown):PublicMarketDocumentSeed|null{
   new Intl.DateTimeFormat(seed.format.locale,{timeZone:seed.format.timeZone});return seed;
  }catch{return null;}
 }
+// Overlapping document and saved-view reads can carry the exact same gzip
+// packet. Share only its decode, never a route, generation or selection.
+// Release the string and the promise on settlement, including failures.
+let openingCatalog:{data:string;size:number;result:Promise<PublicMarketCatalog>}|undefined;
+function openCatalog(packet:unknown){
+ const {gzipB64u:data,bytes:size}=packet as {gzipB64u:string;bytes:number};
+ const current=openingCatalog;
+ if(current&&current.size===size&&current.data===data)return current.result;
+ const result=decodePublicDocumentGzip(packet,{raw:32*1024*1024,gzip:8*1024*1024})
+  .then(bytes=>unpackPublicCatalogArtwork(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))))
+  .finally(()=>{if(openingCatalog?.result===result)openingCatalog=undefined;});
+ openingCatalog={data,size,result};
+ return result;
+}
 /** Same v1 display parser for an inert saved data document. It executes no
  * HTML or script and supplies no ownership/financial admission. */
 async function preparePublicMarketSeedValue(input:unknown):Promise<PublicMarketDocumentSeed|null>{
@@ -39,8 +53,7 @@ async function preparePublicMarketSeedValue(input:unknown):Promise<PublicMarketD
   const value=input as PublicMarketDocumentSeed&{catalogGzip?:unknown};
   if(value?.catalogGzip!==undefined){
    if(Object.hasOwn(value,'catalog'))return null;
-   const bytes=await decodePublicDocumentGzip(value.catalogGzip,{raw:32*1024*1024,gzip:8*1024*1024});
-   value.catalog=unpackPublicCatalogArtwork(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));delete value.catalogGzip;
+   value.catalog=await openCatalog(value.catalogGzip);delete value.catalogGzip;
   }
   return inspectSeed(value);
  }catch{return null;}
@@ -53,7 +66,7 @@ export async function preparePublicMarketSeedText(text:string):Promise<PublicMar
 function readSeedInput(element:Element,text:string):SeedRead{
  const held=readSeeds.get(element);if(held?.text===text)return held;
  let input:SeedRead;
- try{const value=JSON.parse(text);input={text,seed:inspectSeed(value),...(value?.catalogGzip!==undefined?{packet:value}:{})};}catch{input={text,seed:null};}
+ try{const value=JSON.parse(text);input=value?.catalogGzip!==undefined?{text,seed:null,packet:value}:{text,seed:inspectSeed(value)};}catch{input={text,seed:null};}
  readSeeds.set(element,input);return input;
 }
 export function readPublicMarketDocumentSeed(doc:Pick<Document,'getElementById'>|undefined=typeof document==='undefined'?undefined:document):PublicMarketDocumentSeed|null{

@@ -37,3 +37,15 @@ it('stores the home navigation in fewer HTML-safe characters with the same exact
  expect(()=>decodeNavigationEnvelope({...home,data:'#####'+home.data.slice(5)})).toThrow('NAVIGATION_ENVELOPE_INVALID');
  expect(()=>decodeNavigationEnvelope({...home,compressedBytes:0})).toThrow('NAVIGATION_ENVELOPE_INVALID');
 });
+
+it('restores the same exact navigation on browsers without native base64 decoding',()=>{
+ const nav=fixture(),encoded=encodeNavigationEnvelope(nav,'');
+ const native=Object.getOwnPropertyDescriptor(Uint8Array,'fromBase64');
+ try{
+  Object.defineProperty(Uint8Array,'fromBase64',{configurable:true,value:undefined});
+  expect(decodeNavigationEnvelope(encoded).navigation).toEqual(nav);
+ }finally{
+  if(native)Object.defineProperty(Uint8Array,'fromBase64',native);
+  else Reflect.deleteProperty(Uint8Array,'fromBase64');
+ }
+});
