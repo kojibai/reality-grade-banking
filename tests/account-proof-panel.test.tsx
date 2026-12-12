@@ -48,3 +48,19 @@ it('abandons a pending review when the open identity changes', async () => {
     expect(host.textContent).not.toContain('Save shareable proof');
   } finally { act(() => root.unmount()); }
 });
+
+it('keeps an incomplete private export behind a separately labeled recovery action', async () => {
+  const exportBackup = vi.fn().mockRejectedValue(Error('PROOF_BACKUP_ACCOUNT_SOURCE_REQUIRED'));
+  const identity = { proofLibrary: async () => ({ exportBackup }) } as unknown as OpenIdentity;
+  const host = document.createElement('div'), root = createRoot(host);
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+  try {
+    await act(async () => root.render(<ProofPortabilityPanel identity={identity} />));
+    const backup = [...host.querySelectorAll('button')].find(button => button.textContent === 'Save private proof backup')!;
+    await act(async () => backup.click());
+    expect(exportBackup).toHaveBeenCalledExactlyOnceWith({ requireAccountSource: true });
+    expect(download).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('No full backup was saved.');
+    expect(host.textContent).toContain('Save available proofs');
+  } finally { act(() => root.unmount()); download.mockRestore(); }
+});

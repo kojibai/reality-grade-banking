@@ -1,6 +1,6 @@
 import {InlineOpening} from '../components/InlineOpening';
 import {lazy,Suspense,useEffect,useLayoutEffect,useState} from 'react';
-import {ArrowLeft,ArrowUpRight,ChevronDown} from 'lucide-react';
+import {ArrowLeft,ArrowUpRight,ChevronDown,ChevronRight,Play} from 'lucide-react';
 import type {PublicMarketItem} from '../receiz/public-market';
 import {AssetPageLinks} from '../components/AssetPageLinks';
 import {PublicAssetDetail} from '../features/market/PublicAssetDetail';
@@ -30,5 +30,14 @@ export function PublicAssetPage({item,returnPath='/explore/'}:{item:PublicMarket
   beginPublicAssetTrade({itemId:item.id,title:item.title,side,fromCurrencyLink:true});
  },[item]);
  return <article className="public-asset-page"><nav className="public-asset-top" aria-label="Asset navigation"><a href={destination.path}><ArrowLeft size={15}/>{destination.label}</a><AssetPageLinks item={item} standalone/></nav><div className="public-asset-category">{marketContentLabel(item)} · Public original{item.nativeAsset?.currency&&
-   <a className="public-currency-voting" href={currencyGovernancePath(item.nativeAsset.id)}>Public voting <ArrowUpRight size={14}/></a>}</div><PublicAssetDetail item={item} standalone onTrade={side=>beginPublicAssetTrade({itemId:item.id,side,title:item.title})} onCurrencyGovernance={item.nativeAsset?.currency?.issuerControls?charterArtwork=>beginPublicCurrencyGovernance({currencyAssetId:item.nativeAsset!.id,title:item.title,charterArtwork}):undefined}/><details className="public-asset-evidence" onToggle={event=>setDepth(event.currentTarget.open)}><summary>History &amp; original evidence<ChevronDown size={17}/></summary>{depth&&<Suspense fallback={<p className="body-copy small-copy"><InlineOpening label="Preparing the evidence reader"/></p>}><AssetEvidence item={item}/></Suspense>}</details><nav className="public-asset-bottom" aria-label="Understand this asset"><a href="/learn/ownership/">Ownership</a><a href="/learn/how-value-works/">Valuation method</a><a href="/learn/asset-rights-and-backing/">Rights &amp; backing</a><a href="/guide/#original-walkthrough">Original walkthrough</a></nav><PublicAssetTradeHost/></article>;
+   <a className="public-currency-voting" href={currencyGovernancePath(item.nativeAsset.id)}>Public voting <ArrowUpRight size={14}/></a>}</div><PublicAssetDetail item={item} standalone onTrade={side=>beginPublicAssetTrade({itemId:item.id,side,title:item.title})} onCurrencyGovernance={item.nativeAsset?.currency?.issuerControls?charterArtwork=>beginPublicCurrencyGovernance({currencyAssetId:item.nativeAsset!.id,title:item.title,charterArtwork}):undefined}/><details className="public-asset-evidence" onToggle={event=>setDepth(event.currentTarget.open)}><summary>History &amp; original evidence<ChevronDown size={17}/></summary>{depth&&<Suspense fallback={<p className="body-copy small-copy"><InlineOpening label="Preparing the evidence reader"/></p>}><AssetEvidence item={item}/></Suspense>}</details>
+  <nav className="public-asset-bottom" aria-label="Understand this asset">
+   <h2>Understand this asset</h2>
+   <div className="public-asset-guide-links">
+    <a href="/learn/ownership/"><span>Ownership</span><ChevronRight size={14} aria-hidden="true"/></a>
+    <a href="/learn/how-value-works/"><span>Valuation method</span><ChevronRight size={14} aria-hidden="true"/></a>
+    <a href="/learn/asset-rights-and-backing/"><span>Rights &amp; backing</span><ChevronRight size={14} aria-hidden="true"/></a>
+    <a className="public-asset-guide-film" href="/guide/#original-walkthrough"><span>Original walkthrough</span><Play size={14} aria-hidden="true"/></a>
+   </div>
+  </nav><PublicAssetTradeHost/></article>;
 }

@@ -4,7 +4,9 @@ Open your Receiz ID panel in Bankeiz and expand **Account proofs & receipts**. T
 
 ## Save your proofs
 
-**Save private proof backup** downloads a private `bankeiz.proof-backup.v1` JSON collection containing the exact owned originals and asset definitions held on this device, verified transaction recovery evidence, and retained note images and completed deposit receipts. The collection is bound to the opened identity and application. Every original is reopened by its v129 verifier before export; a filename, claimed balance, digest or transport envelope is never proof admission.
+**Save private proof backup** includes a verified account statement and the exact Originals, asset definitions, transaction recovery evidence, and Note receipts held on this device. The statement carries Reserve, Settlement, holdings and the complete verified transaction history through its signed account head. Bankeiz reuses the verified statement already held, or opens the existing current account source when needed. The sealed collection remains bound to the opened identity and application.
+
+If the complete statement cannot be opened, Bankeiz offers **Save available proofs** as a separate recovery archive. It can preserve individual proofs without a balance statement. When reopening either file, the import review displays the carried balance and history if a verified account statement is present.
 
 Keep this downloaded file secure: it contains private proof data and is not password encrypted. Imported custody is encrypted at rest with the device's nonextractable wrapping key. The download does not include that key, an unlock phrase, permission tokens, unfinished payment attempts or hardware-bound note credentials. Back up the Identity Seal separately using the existing **Back up my Identity Seal** control.
 

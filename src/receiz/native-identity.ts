@@ -3074,9 +3074,13 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     readNotes: async () => [...await(await import('./note-proof-portability')).readRetainedNoteProofs({ keyId: binding.keyId, read: () => loadOfflineNoteState(binding), restore: digest => loadOfflineNoteBlob(binding, digest) }),
       ...(await localConnectedNotes().savedNotes()).map(note=>({kind:'note-image' as const,filename:`note-${note.noteId}.png`,bytes:note.image})),
       ...(await localReceivedNotes().list()).map(note=>({kind:'note-deposit' as const,filename:`note-${note.status==='received'?'received':'deposit'}-${note.noteId}.receiz.json`,bytes:note.proofBytes}))],
-    readAccount: async () => {
+    readAccount: async requireAccountSource => {
       const uid = accountUid ?? carriedAccountUid ?? knownWallet?.wallet.userId;
-      const proof = localLedger.knownOriginal?.(uid) ?? await localLedger.original(uid);
+      const proof = requireAccountSource
+        ? await accountProof({ refreshIfSuperseded: true }).catch(cause => {
+          throw new Error('PROOF_BACKUP_ACCOUNT_SOURCE_REQUIRED', { cause });
+        })
+        : localLedger.knownOriginal?.(uid) ?? await localLedger.original(uid);
       noteOpen();
       if (!proof) return [];
       const { heldAccountProofOriginal } = await import('./account-proof');

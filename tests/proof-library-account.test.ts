@@ -35,6 +35,18 @@ it('backs up the exact retained account original and restores only after explici
  // An imported original and its retained-ledger copy are one backup member.
  expect(JSON.parse(new TextDecoder().decode((await s.api.exportBackup()).bytes)).sources).toHaveLength(1);
 });
+it('requires the selected complete statement even when historical account evidence is already archived',async()=>{
+ const s=setup();
+ const readAccount=vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([s.source]);
+ const api=createProofLibrary({binding,assertOpen(){},readOwned:async()=>[],readArchive:async()=>[s.source],readAccount,readRecoveries:async()=>[],readNotes:async()=>[],commit:s.commit});
+ await expect(api.exportBackup({requireAccountSource:true})).rejects.toThrow('PROOF_BACKUP_ACCOUNT_SOURCE_REQUIRED');
+ const backup=await api.exportBackup({requireAccountSource:true});
+ expect(readAccount.mock.calls).toEqual([[true],[true]]);
+ const review=await api.inspect(new File([new Uint8Array(backup.bytes)],backup.filename));
+ expect(review.items).toHaveLength(1);
+ expect(review.accountStatements).toEqual([s.proof]);
+ expect(s.commit).not.toHaveBeenCalled();
+});
 it('retains verified evidence when compatible account projection cannot be restored',async()=>{
  const s=setup();s.restoreAccounts.mockRejectedValueOnce(Error('ACCOUNT_PROOF_CONTINUITY_MISMATCH'));
  const review=await s.api.inspect(new File([new Uint8Array(s.source.bytes)],s.source.filename));

@@ -9,10 +9,10 @@ import type { VerifiedAccountProof } from './account-proof';
 export type ProofKind = 'owned-source' | 'received-original' | 'account-source' | 'execution-recovery' | 'note-image' | 'note-deposit' | 'payment-receipt' | 'asset-receipt' | 'original-piece';
 export interface ProofSource { kind: ProofKind; filename: string; bytes: Uint8Array; }
 export interface ProofSummary { kind: ProofKind; digest: string; filename: string; title: string; size: number; operationId?: string; participantCount?: number; }
-export interface ProofReview { items: readonly ProofSummary[]; totalBytes: number; }
+export interface ProofReview { items: readonly ProofSummary[]; totalBytes: number; accountStatements?: readonly VerifiedAccountProof[]; }
 export interface ProofRetention { added: number; alreadyHeld: number; accountHistory?: 'restored' | 'retained'; }
 export interface ProofLibrary {
-  exportBackup(): Promise<{ bytes: Uint8Array; filename: string }>;
+  exportBackup(options?: Readonly<{ requireAccountSource?: boolean }>): Promise<{ bytes: Uint8Array; filename: string }>;
   inspect(file: File): Promise<ProofReview>;
   retain(review: ProofReview): Promise<ProofRetention>;
   list(): Promise<readonly ProofSummary[]>;
@@ -51,7 +51,7 @@ export function createProofLibrary(input: {
   readArchive(): Promise<ProofSource[]>;
   readRecoveries(): Promise<ProofSource[]>;
   readNotes(): Promise<ProofSource[]>;
-  readAccount?(): Promise<ProofSource[]>;
+  readAccount?(requireAccountSource?: boolean): Promise<ProofSource[]>;
   commit(sources: ProofSource[]): Promise<ProofRetention>;
   restoreAccounts?(proofs: readonly VerifiedAccountProof[]): Promise<boolean>;
   sealRecordExport?:(input:import('./record-proof-export').RecordProofExportInput)=>Promise<File>;
@@ -153,11 +153,18 @@ export function createProofLibrary(input: {
     }
     return { held, summaries, accounts, totalBytes: held.reduce((n, value) => n + value.bytes.length, 0) };
   }
-  async function exportBackup() {
+  async function exportBackup({ requireAccountSource = false }: Readonly<{ requireAccountSource?: boolean }> = {}) {
     input.assertOpen();
     // Start independent retained-source reads together; consume in the same
     // family/error order and keep every canonical admission below unchanged.
-    const reads = [() => input.readOwned(), () => input.readArchive(), () => input.readRecoveries(), () => input.readNotes(), () => input.readAccount?.() ?? []]
+    const readAccount = async () => {
+      const account = await input.readAccount?.(requireAccountSource) ?? [];
+      if (requireAccountSource && !account.some(source => source.kind === 'account-source')) {
+        throw Error('PROOF_BACKUP_ACCOUNT_SOURCE_REQUIRED');
+      }
+      return account;
+    };
+    const reads = [() => input.readOwned(), () => input.readArchive(), () => input.readRecoveries(), () => input.readNotes(), readAccount]
       .map(async read => { try { return { value: await read() }; } catch (error) { return { error }; } });
     const sources: ProofSource[] = [];
     for (const read of reads) { const result = await read; if ('error' in result) throw result.error; sources.push(...result.value); }
@@ -223,7 +230,10 @@ export function createProofLibrary(input: {
       sources=[{kind,filename:file.name,bytes}];
     }
     const accepted = await admit(sources,new Map([[await proofDigest(bytes),file]]));
-    const review = Object.freeze({ items: Object.freeze(accepted.summaries), totalBytes: accepted.totalBytes });
+    const review = Object.freeze({
+      items: Object.freeze(accepted.summaries), totalBytes: accepted.totalBytes,
+      accountStatements: Object.freeze([...new Map(accepted.accounts.map(proof => [proof.sourceDigest, proof])).values()]),
+    });
     reviews.set(review, { sources: accepted.held, accounts: accepted.accounts }); return review;
   }
   async function retain(review: ProofReview) {
