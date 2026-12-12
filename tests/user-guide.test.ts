@@ -31,7 +31,13 @@ it('renders practical task controls and all canonical chapters without copying t
  const chapters=[...main.querySelectorAll<HTMLAnchorElement>('[data-guide-article]')];expect(chapters).toHaveLength(48);
  expect(new Set(chapters.map(a=>a.getAttribute('href')))).toEqual(new Set(docsArticles.map(a=>docsOrigin+'/'+a.slug+'/')));
  for(const href of ['/learn/','/banking/','#guide-money','#guide-people','#guide-business','#guide-protection','#guide-manual'])expect(main.querySelector(`a[href="${href}"]`),href).not.toBeNull();
- expect(main.querySelector('script,iframe,form,canvas')).toBeNull();
+ expect(main.querySelector('script,iframe,canvas')).toBeNull();
+ const search=main.querySelector('form[data-film-search][role="search"][inert]');
+ expect(search).not.toBeNull();
+ expect([...main.querySelectorAll('form')]).toEqual([search]);
+ expect(search?.hasAttribute('action')).toBe(false);
+ expect(search?.querySelectorAll('input')).toHaveLength(1);
+ expect(search?.querySelector('input[type="search"]:not([name])')).not.toBeNull();
  const films = [
    ['guide-films', 'bankeiz-let-the-work-open-doors'],
    ['profile-walkthrough', 'bankeiz-public-profile'],
