@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {handleAssetPreview,assetPreviewHtml} from '../server/asset-preview';
+import {handleAssetPreview,assetPreviewHtml,prepareAssetPageTemplate} from '../server/asset-preview';
 import {handleReceiptPreview} from '../server/receipt-preview';
 import {parsePublicMarket} from '../src/receiz/public-market';
 import {completeLedgerReceipt} from '../src/receiz/ledger-receipts';
@@ -46,4 +46,25 @@ it('keeps asset HEAD, PNG and player requests outside HTML preparation',async()=
 it('keeps receipt HEAD and PNG outside HTML preparation',async()=>{
  const page=vi.fn(async()=>template),image=vi.fn(async()=>new Uint8Array([1]));ports.snapshot.mockResolvedValue(receipt);const url='https://bankeiz.com/receipt/'+'d'.repeat(64)+'/';
  await handleReceiptPreview(new Request(url,{method:'HEAD'}),{page,image});expect(ports.snapshot).not.toHaveBeenCalled();await handleReceiptPreview(new Request(url+'?image=1'),{page,image});expect(page).not.toHaveBeenCalled();expect(image).toHaveBeenCalledOnce();
+});
+
+it('reuses the deployment shell without carrying another Original or Explore rows into an asset',()=>{
+ const style='<style>.example {display:block}</style>';
+ const nav='<noscript>Read offline</noscript><script id="receiz-navigation">{"legal":true}</script>';
+ const shell=prepareAssetPageTemplate('<html><head><title>Explore</title></head><body><div id="public-explore-root"><main>'+style+'Other public rows</main></div>'+nav+'</body></html>');
+ const first=assetPreviewHtml(shell,asset.id,asset);
+ const second=assetPreviewHtml(shell,'profile:artist:other',null);
+ for(const page of [first,second]){
+  expect(page).toContain(style);
+  expect(page).toContain('<noscript>Read offline</noscript>');
+  expect(page).not.toContain('Other public rows');
+  expect(page).not.toContain('<title>Explore</title>');
+  expect(page.match(/id="receiz-navigation"/g)).toHaveLength(1);
+ }
+ expect(first).toContain('<h1>Exact Original</h1>');
+ expect(first.match(/id="public-asset-seed"/g)).toHaveLength(1);
+ expect(second).not.toContain('Exact Original');
+ expect(second).not.toContain('public-asset-seed');
+ expect(second).toContain('data-public-asset-unavailable');
+ expect(assetPreviewHtml(shell,asset.id,asset)).toEqual(first);
 });

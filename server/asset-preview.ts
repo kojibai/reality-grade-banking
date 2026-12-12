@@ -57,18 +57,42 @@ async function liveAssetFirstFrame(id:string){
  return readPublicOriginalPresentation(coordinate.username,coordinate.originalId,build).catch(()=>({item:null,document:null}));
 }
 const assetCatalogScript=/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>\s*/g;
-let assetPageTemplate:Promise<string>|undefined;
-function readAssetPageTemplate():Promise<string>{
+type AssetTemplate = ReturnType<typeof prepareAssetPageTemplate>;
+let assetPageTemplate:Promise<AssetTemplate>|undefined;
+function readAssetPageTemplate(){
  // Reuse the deployment's presentation shell. Current Original selection
  // still runs for each document and never comes from this template.
  return assetPageTemplate??=(import('node:fs/promises')
   .then(({readFile})=>readFile('server/asset-runtime/pages/shell.html','utf8'))
+  .then(prepareAssetPageTemplate)
   .catch(error=>{assetPageTemplate=undefined;throw error;}));
 }
 
 const olderBrowserReading = `<script>if(!('commandForElement'in HTMLButtonElement.prototype))addEventListener('click',event=>{const button=event.target.closest?.('button.proof-carried-reading[commandfor]');if(!button)return;const dialog=document.getElementById(button.getAttribute('commandfor'));if(dialog instanceof HTMLDialogElement&&!dialog.open)dialog.showModal()});</script>`;
 
-export function assetPreviewHtml(html:string,id:string,item:PublicMarketItem|null,document?:AssetFirstFrame|null){
+// Split only deployment-owned HTML. Never rescan an Original's content as
+// template markup, and never retain its identity or seed between requests.
+export function prepareAssetPageTemplate(html:string){
+ const shell=html.replace(assetCatalogScript,'').replace(/<title>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi,'').replace(/<link\b[^>]*(?:rel="canonical"|data-public-reading="(?:html|text)")[^>]*>/gi,'').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'');
+ const head=shell.indexOf('</head>');
+ const nav=shell.indexOf('<script id="receiz-navigation"');
+ const root=/(<div id="public-explore-root"[^>]*>)(?:<main[^>]*>\s*(<style>[\s\S]*?<\/style>))?[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?<script id="receiz-navigation")/.exec(shell);
+ if(head<0||nav<head||!root||root.index<head){
+  // Minimal development templates may omit the Explorer root or navigation.
+  return (meta:string,_attributes:string,_content:string,seed:string)=>shell
+   .replace('</head>',()=>meta+'</head>')
+   .replace('<script id="receiz-navigation"',()=>seed+'<script id="receiz-navigation"');
+ }
+ const beforeHead=shell.slice(0,head);
+ const beforeAttributes=shell.slice(head,root.index+root[1].length-1);
+ const afterAttributes='>'+(root[2]??'');
+ const afterContent=shell.slice(root.index+root[0].length-root[3].length,nav);
+ const navigation=shell.slice(nav);
+ return (meta:string,attributes:string,content:string,seed:string)=>
+  beforeHead+meta+beforeAttributes+attributes+afterAttributes+content+afterContent+seed+navigation;
+}
+
+export function assetPreviewHtml(html:string|AssetTemplate,id:string,item:PublicMarketItem|null,document?:AssetFirstFrame|null){
  const path=assetPagePath(id),canonical='https://bankeiz.com'+path,title=(item?.title??publicAssetUnavailable.title)+' | Bankeiz',description=(item?item.summary||'Inspect this asset, its media, ownership, valuation and original evidence.':publicAssetUnavailable.body).replace(/[\x00-\x1f\x7f]/g,' ').slice(0,300),image=canonical+'og.png';
  const embed=publicAssetEmbed(item),kind=embed?.kind,discovery=embed?`<link rel="alternate" type="application/json+oembed" href="${escape('https://bankeiz.com/oembed?'+new URLSearchParams({url:canonical,format:'json'}))}" title="${escape(item!.title)}">`:'';
  const mediaTags=embed?`<meta name="twitter:player" content="${escape(embed.playerUrl)}"><meta name="twitter:player:width" content="${embed.width}"><meta name="twitter:player:height" content="${embed.height}">${embed.stream?`<meta property="og:${kind}" content="${escape(embed.stream.url)}"><meta property="og:${kind}:secure_url" content="${escape(embed.stream.url)}"><meta name="twitter:player:stream" content="${escape(embed.stream.url)}">${embed.stream.mimeType?`<meta property="og:${kind}:type" content="${escape(embed.stream.mimeType)}"><meta name="twitter:player:stream:content_type" content="${escape(embed.stream.mimeType)}">`:''}`:''}`:'';
@@ -81,11 +105,9 @@ export function assetPreviewHtml(html:string,id:string,item:PublicMarketItem|nul
  const ownerByline=owner?`<a class="asset-profile-byline" href="${escape(profilePagePath(owner))}">${portrait?`<span class="profile-avatar" aria-hidden="true"><img src="${escape(portrait)}" alt="" width="30" height="30" loading="eager" decoding="async" referrerpolicy="no-referrer" draggable="false"></span>`:''}<span>Owner<span>@${escape(owner)}</span></span></a>`:'';
  const seed=item?`<script id="public-asset-seed" type="application/json">${JSON.stringify(item).replaceAll('<','\\u003c')}</script>`:'';
  const initial=`<main class="public-entry-placeholder"><nav aria-label="Asset navigation"><a href="/" aria-label="Bankeiz home">${bankMarkSvg}</a><a href="/explore/">Explore</a><a href="/learn/proof-objects/">About ownership</a></nav>${item?`<p>${escape(marketContentLabel(item))}</p><h1>${escape(item.title)}</h1>${ownerByline}${cover}<p>${escape(description)}</p>${item.sourceUrl?`<a href="${escape(item.sourceUrl)}">Original public source ↗</a>`:''}`:`<section class="public-asset-unavailable" aria-labelledby="public-asset-unavailable-title"><h1 id="public-asset-unavailable-title">${escape(publicAssetUnavailable.title)}</h1><p>${escape(description)}</p><a href="/explore/">${escape(publicAssetUnavailable.link)}</a></section>`}</main>`;
- const withoutSeed=html.replace(assetCatalogScript,'');
- return withoutSeed.replace(/<title>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi,'').replace(/<link\b[^>]*(?:rel="canonical"|data-public-reading="(?:html|text)")[^>]*>/gi,'').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'').replace('</head>',()=>tags+mediaTags+discovery+coverHint+portraitHint+(item?publicReadingLinks('asset',id):'')+(document?.content.includes('proof-carried-dialog')?olderBrowserReading:'')+'</head>').replace(/(<div id="public-explore-root"[^>]*>)(?:<main[^>]*>\s*(<style>[\s\S]*?<\/style>))?[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?<script id="receiz-navigation")/,(_whole,start,style,end)=>{
-  const attributes=!item?` data-public-asset-unavailable="${escape(encodeURIComponent(id))}"`:document?` data-public-first-frame="${escape(JSON.stringify(document.frame))}" data-public-asset-rendered`:'';
-  return start.replace('>',`${attributes}>`)+(style??'')+(item&&document?document.content:initial)+end;
- }).replace('<script id="receiz-navigation"',()=>seed+'<script id="receiz-navigation"');
+ const render=typeof html==='string'?prepareAssetPageTemplate(html):html;
+ const attributes=!item?` data-public-asset-unavailable="${escape(encodeURIComponent(id))}"`:document?` data-public-first-frame="${escape(JSON.stringify(document.frame))}" data-public-asset-rendered`:'';
+ return render(tags+mediaTags+discovery+coverHint+portraitHint+(item?publicReadingLinks('asset',id):'')+(document?.content.includes('proof-carried-dialog')?olderBrowserReading:''),attributes,item&&document?document.content:initial,seed);
 }
 async function readAssetFirstFrame(id:string):Promise<AssetFirstFrame|null>{
  const {readFile}=await import('node:fs/promises'),key=createHash('sha256').update(id).digest('hex');
