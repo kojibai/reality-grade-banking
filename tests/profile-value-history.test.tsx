@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {act} from 'react';
+import {retainsProfileCollection} from '../src/receiz/market-projection/useProfileGrowth';
 import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
 import {ProfileGrowthPeek} from '../src/public-explorer/ProfileGrowthPeek';
@@ -95,4 +96,19 @@ it('updates already-open calculation disclosures from the new shared result with
  await act(async()=>render(result(15000001,151)));
  expect(host.querySelector('.profile-history-amount')?.textContent).toBe('$151.00');expect(exact.open).toBe(true);expect(basis.open).toBe(true);expect(host.querySelector('.profile-calculation-details details')).toBe(exact);
  expect(exact.textContent).toContain('15000001');expect(exact.textContent).toContain('(151 ÷ 100 − 1) × 100 = 51%');expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('holds a chart only through an exact owner-bound append',()=>{
+ const first=parsePublicProfile(profileFixture(),'alexmorgan').items[0];
+ const row={...first,originalDigest:'e'.repeat(64),ownerIdentity:{userId:'owner',username:'alexmorgan',createdAt:'2026-10-01T00:00:00Z'}};
+ const add={...row,id:'added',assetId:'added'};
+ expect(retainsProfileCollection([row],[add,{...row}])).toBe(true);
+ const legacy={...row,originalDigest:null,hasPbiSignature:true,pbiReceiptHash:'a'.repeat(64)};
+ expect(retainsProfileCollection([legacy],[add,{...legacy}])).toBe(true);
+ expect(retainsProfileCollection([legacy],[add,{...legacy,pbiReceiptHash:'b'.repeat(64)}])).toBe(false);
+ expect(retainsProfileCollection([legacy],[add,{...legacy,hasPbiSignature:false}])).toBe(false);
+ expect(retainsProfileCollection([legacy],[add,{...legacy,originalDigest:row.originalDigest}])).toBe(false);
+ expect(retainsProfileCollection([row],[add])).toBe(false);
+ expect(retainsProfileCollection([row],[{...row,originalDigest:'b'.repeat(64)}])).toBe(false);
+ expect(retainsProfileCollection([row],[{...row,ownerIdentity:{...row.ownerIdentity,userId:'other'}}])).toBe(false);
 });

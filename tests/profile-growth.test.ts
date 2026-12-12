@@ -1,4 +1,5 @@
 import {expect,it,vi} from 'vitest';
+import {carryProfileShares} from '../src/receiz/market-projection/useProfileGrowth';
 import {parsePublicMarket} from '../src/receiz/public-market';
 import {CHART_PERIODS} from '../src/core/chart-history';
 import {buildProfileGrowth,profileGrowthRows} from '../src/receiz/market-projection/profile-growth';
@@ -79,4 +80,29 @@ it('retains the exact current quote and period contributions for independent ari
  const next=(await buildProfileGrowth(rows,15001001,history))!;
  expect(next.calculation!.current).toHaveLength(2);
  expect(next.calculation!.current[0].usd).not.toBe(history.calculation!.current[0].usd);
+});
+
+it('opening growth after an append cannot replace newer held quantities with the older catalog',async()=>{
+ const inventory=(index:number,at:string,quantity:string):PublicShareInventory=>({
+  schema:'receiz.market.share-inventory.v1',marketItemId:items[index].id,assetId:items[index].assetId,family:'generic',
+  quantityScope:'canonical-asset',observedAtKaiUPulse:at,outstandingShareQuantityMicro:quantity,positionsMicro:quantity,
+  certificatesMicro:'0',reservedBuyMicro:'0',availableShareQuantityMicro:'0',availability:'quote-capacity'
+ });
+ const held=items.map((item,i)=>({...item,shareInventory:inventory(i,'15000002000000','5000000')}));
+ const old={items:[{...items[0],shareInventory:inventory(0,'15000001000000','1000000')}]} as PublicMarketCatalog;
+ const cap=async(catalog:PublicMarketCatalog)=>{
+  const rows=profileGrowthRows(held,null,catalog)!;
+  const projected=profileCollectionPrices(held,catalog,null,15001000);
+  expect(rows.map(row=>row.shareInventory)).toEqual(projected.map(row=>row.shareInventory));
+  const history=await buildProfileGrowth(rows,15001000);
+  return history!.calculation!.current.map(row=>row.capitalization?.quantityMicro);
+ };
+ expect(await cap(old)).toEqual(['5000000','5000000']);
+ const prior={items,rows:profileGrowthRows(held,null)!},thin=profileGrowthRows(items,null,old)!;
+ carryProfileShares(items,thin,prior,old);
+ expect(thin.map(row=>row.shareInventory?.outstandingShareQuantityMicro)).toEqual(['5000000','5000000']);
+ const append=await buildProfileGrowth(profileGrowthRows([held[0],items[1]],null)!,15001000);
+ expect(append!.series.ALL.at(-1)?.capitalizationUsdCents).toBeNull();
+ expect(append!.series.ALL.at(-1)?.coveredCapitalization?.assets).toBe(1);
+ expect(await cap({items:[{...items[0],shareInventory:inventory(0,'15000003000000','0')}]} as PublicMarketCatalog)).toEqual(['0','5000000']);
 });

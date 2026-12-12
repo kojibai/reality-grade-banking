@@ -1,4 +1,4 @@
-import type {PublicMarketItem} from './public-market';
+import type {PublicMarketItem,PublicMarketCatalog} from './public-market';
 import type {PublicMarketPricingItem,PublicMarketPricingCatalog} from './market-projection/pricing-inputs';
 /** Public display observations only. These fields neither issue ownership nor authorize a trade. */
 export type PublicShareInventory=Readonly<{
@@ -130,4 +130,20 @@ export function compatibleShareInventory(item:PublicMarketPricingItem,inventory:
 export function marketCapitalizationQuantity(inventory:PublicShareInventory):string|null{
  if(inventory.family==='native')return inventory.outstandingShareQuantityMicro;
  return inventory.availableShareQuantityMicro===null?null:(BigInt(inventory.outstandingShareQuantityMicro)+BigInt(inventory.availableShareQuantityMicro)).toString();
+}
+
+/** The profile and its history price each Original locally. A missing
+ * catalog price cannot erase its independently bound share observation. */
+export function profileMarketInputs(catalog:PublicMarketCatalog|null){
+ const current=new Map(catalog?.items.map(item=>[item.assetId,item]));
+ const inventories=new Map(publicCapitalizationAssets(catalog,{requirePrice:false}).items.map(item=>[item.assetId,item.shareInventory]));
+ const supplied=new Set(catalog?.items.filter(item=>item.shareInventory).map(item=>item.assetId));
+ return (item:PublicMarketItem)=>{
+  const quote=current.get(item.assetId),selected=inventories.get(item.assetId);
+  const held=compatibleShareInventory(item,item.shareInventory);
+  const shareInventory=selected===undefined
+   ?supplied.has(item.assetId)?undefined:held
+   :selected===held?held:mergeShareInventory(held,compatibleShareInventory(item,selected)??null);
+  return {quote: item.originalDigest&&quote?.originalDigest===item.originalDigest?quote:undefined,shareInventory};
+ };
 }

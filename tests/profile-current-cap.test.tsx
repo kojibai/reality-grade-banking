@@ -14,3 +14,19 @@ it('uses canonical generic capacity and preserves a real zero amount',()=>{expec
 it('counts issued native supply once while preserving exact native issuance binding',()=>{const item=generic(),binding={id:'a'.repeat(64),issuanceSourceSha256:'b'.repeat(64),headSourceSha256:'c'.repeat(64),publicCertificateSha256:'d'.repeat(64)};item.nativeAsset=binding;item.shareInventory={schema:'receiz.market.share-inventory.v1',marketItemId:item.id,assetId:item.assetId,family:'native',observedAtKaiUPulse:'15000000000000',outstandingShareQuantityMicro:'10000000',availableShareQuantityMicro:'4000000',availability:'open-offers',nativeAssetId:binding.id,issuanceSourceSha256:binding.issuanceSourceSha256,sourceHeadSha256:binding.headSourceSha256};expect(currentCap([item])).toBe('2000');expect(currentCap([{...item,nativeAsset:{...binding,issuanceSourceSha256:'e'.repeat(64)}}])).toBeNull();});
 it.each(['missing','different-asset','unknown-availability','invalid-price','conflict'])('refuses a partial or conflicting current total (%s)',kind=>{const first=generic(),second=generic('b');if(kind==='missing')second.shareInventory=undefined;if(kind==='different-asset')second.shareInventory={...second.shareInventory!,assetId:'foreign'};if(kind==='unknown-availability')second.shareInventory={...second.shareInventory!,availableShareQuantityMicro:null};if(kind==='invalid-price')second.priceUsd=null;const items=kind==='conflict'?[first,{...first,id:'alias',shareInventory:{...first.shareInventory!,marketItemId:'alias',outstandingShareQuantityMicro:'1000000',positionsMicro:'1000000'}}]:[first,second];expect(currentCap(items)).toBeNull();});
 it.skipIf(!process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE||!process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE)('returns the exact complete current cap for all612 actual held BJ Klock rows, and refuses one missing newest inventory',()=>{const membershipPath=process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE,quotePath=process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE;expect(membershipPath).toBeTruthy();expect(quotePath).toBeTruthy();const catalog=parsePublicMarket(JSON.parse(readFileSync(membershipPath!,'utf8')),JSON.parse(readFileSync(quotePath!,'utf8'))),items=catalog.items.filter(x=>x.ownerUsername==='bjklock');expect(items).toHaveLength(612);expect(items.every(x=>x.shareInventory)).toBe(true);const expected=items.reduce((sum,item)=>sum+(BigInt(Math.round(item.priceUsd!*100))*(BigInt(item.shareInventory!.outstandingShareQuantityMicro)+BigInt(item.shareInventory!.availableShareQuantityMicro!))+500000n)/1000000n,0n).toString();expect(currentCap(items)).toBe(expected);expect(currentCap(items.map((x,i)=>i?x:{...x,shareInventory:undefined}))).toBeNull();expect(items.every(x=>x.authority==='projection-only'&&!x.canTrade)).toBe(true);});
+it('plots recorded shares with explicit coverage when a new Original has no inventory',async()=>{
+ const history=saved(null);
+ for(const series of Object.values(history.series)){
+  series[0].capitalizationUsdCents='900';
+  series[1].assets=2;
+  series[1].coveredCapitalization={usdCents:'1100',assets:1};
+ }
+ const request=vi.spyOn(globalThis,'fetch');
+ await render(history,null);
+ expect(host!.querySelector('.value-chart')).not.toBeNull();
+ expect(host!.querySelector('.profile-history-caption')?.textContent).toContain('1 of 2 Originals');
+ expect(host!.querySelector('.profile-history-amount')?.textContent).toBe('$11.00');
+ expect(host!.querySelector('.profile-history-change')).toBeNull();
+ expect(host!.textContent).not.toContain('Current Market cap');
+ expect(request).not.toHaveBeenCalled();
+});

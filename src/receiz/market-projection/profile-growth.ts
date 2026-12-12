@@ -1,13 +1,13 @@
 import {CHART_PERIODS,sampleChartIndices,type ChartPeriod} from '../../core/chart-history';
 import type {PublicMarketCatalog,PublicMarketItem} from '../public-market';
-import {compatibleShareInventory,publicCapitalizationAssets,type PublicShareInventory} from '../market-share-inventory';
+import {profileMarketInputs,type PublicShareInventory} from '../market-share-inventory';
 import {prepareShareCapitalizationAtPulse,type ShareCapitalizationCalculation} from '../market-share-chart';
 import {publicAssetPulseSeed} from './asset';
 import type {MarketCapSource,MarketPulseSeed} from './source';
 import {marketPeriodPulses,marketPulseTime,publicSigilQuoteAtPulse} from './project';
 
 export interface ProfileGrowthRow {seed:MarketPulseSeed;birthUsd:number;shareInventory?:PublicShareInventory}
-export interface ProfileGrowthPoint {pulse:number;at:string;percent:number;usd:number;assets:number;basisUsd?:number;capitalizationUsdCents?:string|null}
+export interface ProfileGrowthPoint {pulse:number;at:string;percent:number;usd:number;assets:number;basisUsd?:number;capitalizationUsdCents?:string|null;coveredCapitalization?:{usdCents:string;assets:number}}
 export interface ProfileValueCalculation {usd:number;phi:number;usdPerPhi:number;capitalization:ShareCapitalizationCalculation|null}
 export interface ProfileStartingCalculation {openingUsd:number;openingBirthPrefixUsd:number;currentBirthPrefixUsd:number}
 export interface ProfileGrowthHistory {basis:string;pulse:number;series:Record<ChartPeriod,ProfileGrowthPoint[]>;calculation?:{current:ProfileValueCalculation[];startingUsd:Record<ChartPeriod,number[]>;summationOrder?:number[];startingTotals?:Record<ChartPeriod,ProfileStartingCalculation>}}
@@ -20,16 +20,10 @@ function profileBasis(rows:ProfileGrowthRow[]){
 /** Whole current collection, using only each artifact's bound public operands. */
 export function profileGrowthRows(items:PublicMarketItem[],source:MarketCapSource|null,catalog:PublicMarketCatalog|null=null):ProfileGrowthRow[]|null{
  if(!items.length)return null;
- const current=new Map(catalog?.items.map(item=>[item.assetId,item]));
- const inventories=new Map(publicCapitalizationAssets(catalog).items.map(item=>[item.assetId,item.shareInventory]));
- const supplied=new Set(catalog?.items.filter(item=>item.shareInventory).map(item=>item.assetId));
+ const inputs=profileMarketInputs(catalog);
  try{return items.map(item=>{
-  const quote=current.get(item.assetId),same=!!item.originalDigest&&quote?.originalDigest===item.originalDigest;
-  // Share supply belongs to the canonical asset, rather than its latest media
-  // export. An appended file digest must not hide that same asset's held tape.
-  // Native inventory still requires its exact issuance binding in this reader.
-  const selected=inventories.get(item.assetId),shareInventory=selected?compatibleShareInventory(item,selected):supplied.has(item.assetId)?undefined:compatibleShareInventory(item,item.shareInventory);
-  const seed=publicAssetPulseSeed(same?{...item,livePulseSeed:quote.livePulseSeed??item.livePulseSeed}:item,source);if(!seed)throw Error('Missing public valuation');
+  const {quote,shareInventory}=inputs(item);
+  const seed=publicAssetPulseSeed(quote?{...item,livePulseSeed:quote.livePulseSeed??item.livePulseSeed}:item,source);if(!seed)throw Error('Missing public valuation');
   const birthUsd=publicSigilQuoteAtPulse(seed,seed.claimPulse).priceUsd;if(!Number.isFinite(birthUsd)||birthUsd<=0)throw Error('Missing birth value');return {seed,birthUsd,...(shareInventory?{shareInventory}:{})};
  });}catch{return null;}
 }
@@ -45,14 +39,21 @@ export async function buildProfileGrowth(rows:ProfileGrowthRow[],pulse:number,pr
   const resolve=prepareShareCapitalizationAtPulse(inventory),first=inventory.releaseCapitalization?.kaiUPulse??inventory.capitalizationHistory?.[0]?.kaiUPulse;
   // Without a release record, an earlier unknown capacity is not zero.
   return (at:number,price:string,explain?:(value:ShareCapitalizationCalculation)=>void)=>inventory.family==='generic'&&BigInt(at)*1000000n<=BigInt(inventory.observedAtKaiUPulse)&&(!first||BigInt(at)*1000000n<BigInt(first))?null:resolve(at,price,explain);
- }),firstIssuancePulse=ordered[0].seed.claimPulse,memo=new Map<number,{usd:number;assets:number;capitalizationUsdCents:string|null}>(),series={}as ProfileGrowthHistory['series'];
+ }),firstIssuancePulse=ordered[0].seed.claimPulse,memo=new Map<number,Pick<ProfileGrowthPoint,'usd'|'assets'|'capitalizationUsdCents'|'coveredCapitalization'>>(),series={}as ProfileGrowthHistory['series'];
  const samples=Object.fromEntries(CHART_PERIODS.map(period=>[period,marketPeriodPulses({firstIssuancePulse,serverPulse:pulse},period,64)]))as Record<ChartPeriod,number[]>;
  const openings=new Set(CHART_PERIODS.map(period=>samples[period][0])),starting=new Map<number,number[]>(),startingUsd={}as Record<ChartPeriod,number[]>;
  const current:ProfileValueCalculation[]=[],startingTotals={}as Record<ChartPeriod,ProfileStartingCalculation>;
  const births=[0];for(const row of ordered)births.push(births.at(-1)!+row.birthUsd);
  // Capture only the existing opening and current evaluations. The sampled
  // curve carries no per-object copies, and opening a disclosure prices nothing.
- const point=async(at:number)=>{let value=memo.get(at);if(!value){let usd=0,assets=0,cap=0n,complete=true;const bases=openings.has(at)?rows.map(row=>row.birthUsd):null;for(const row of ordered){if(row.seed.claimPulse>at)break;const quote=publicSigilQuoteAtPulse(row.seed,at),price=quote.priceUsd;usd+=price;if(bases)bases[row.index]=price;let calculation:ShareCapitalizationCalculation|null=null;const cents=capitalization[assets]?.(at,String(Math.round(price*100)),at===pulse?value=>{calculation=value;}:undefined);if(cents===null||cents===undefined)complete=false;else cap+=BigInt(cents);if(at===pulse)current[row.index]={usd:price,phi:quote.pricePhi,usdPerPhi:quote.quoteUsdPerPhi,capitalization:calculation};assets++;}if(bases)starting.set(at,bases);value={usd,assets,capitalizationUsdCents:complete?cap.toString():null};memo.set(at,value);await yieldSample();}return {pulse:at,at:new Date(marketPulseTime(at)).toISOString(),percent:NaN,...value};};
+ const point=async(at:number)=>{let value=memo.get(at);if(!value){let usd=0,assets=0,cap=0n,covered=0,gap=false;const bases=openings.has(at)?rows.map(row=>row.birthUsd):null;for(const row of ordered){if(row.seed.claimPulse>at)break;const quote=publicSigilQuoteAtPulse(row.seed,at),price=quote.priceUsd;usd+=price;if(bases)bases[row.index]=price;let calculation:ShareCapitalizationCalculation|null=null;const cents=capitalization[assets]?.(at,String(Math.round(price*100)),at===pulse?value=>{calculation=value;}:undefined);if(cents===null||cents===undefined){
+    // An inventory with an unknown earlier interval cannot enter midway
+    // through a curve as if new shares had been issued.
+    if(row.shareInventory)gap=true;
+   }else{cap+=BigInt(cents);covered++;}
+   if(at===pulse)current[row.index]={usd:price,phi:quote.pricePhi,usdPerPhi:quote.quoteUsdPerPhi,capitalization:calculation};assets++;}if(bases)starting.set(at,bases);value={usd,assets,capitalizationUsdCents:covered===assets?cap.toString():null};
+   if(!gap&&covered>0&&covered<assets)value.coveredCapitalization={usdCents:cap.toString(),assets:covered};
+   memo.set(at,value);await yieldSample();}return {pulse:at,at:new Date(marketPulseTime(at)).toISOString(),percent:NaN,...value};};
  for(const period of CHART_PERIODS){
   if(!continuing())return null;
   const pulses=samples[period];
