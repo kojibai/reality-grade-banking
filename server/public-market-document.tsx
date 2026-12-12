@@ -16,6 +16,7 @@ import {PUBLIC_MARKET_PREPARED_PATHS} from '../src/receiz/prepared-public-page-p
 import {profilePagePath,profilePageUsername,selectHeldPublicProfile,type PublicProfile} from '../src/receiz/public-profile';
 import {profileCollectionPrices} from '../src/public-explorer/profile-prices';
 import {profilePreviewHtml} from './profile-preview';
+export {buildProfileShell} from './profile-preview';
 
 export const publicMarketPreparedPaths=PUBLIC_MARKET_PREPARED_PATHS;
 export type PublicMarketRenderInput={material:string;generation:string;template:string;path?:string;renderBuild?:string};

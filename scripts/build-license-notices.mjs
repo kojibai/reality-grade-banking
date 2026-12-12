@@ -127,7 +127,13 @@ for (const path of [...Object.keys(navigation.pages),...Object.keys(navigation.a
   // Agent entrances carry only their immediate destinations and open Legal by link.
   if(agenticFinanceEntrances.includes(navigation.aliases?.[path]??path))continue;
   const file=`dist${path}index.html`;
-  await writeFile(file, (await readFile(file, 'utf8')).replace(navigationPattern, () => bundle));
+  const output=(await readFile(file,'utf8')).replace(navigationPattern,()=>bundle);
+  await writeFile(file,output);
+  // Profile navigation must include the final Legal destination.
+  if(path==='/explore/'){
+    const {buildProfileShell}=await import('../server/profile-runtime/public-market-document.mjs');
+    await writeFile('server/profile-runtime/profile-pages/shell.txt',buildProfileShell(output));
+  }
 }
 // Feed/Discover keep lightweight known destinations, including final Legal.
 for(const file of ['dist/feed/index.html','dist/discover/index.html']){

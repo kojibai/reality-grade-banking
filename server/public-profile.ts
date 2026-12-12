@@ -130,7 +130,7 @@ export function createPublicOriginalReader(fetchImpl:typeof fetch=fetch,project:
 export const readPublicOriginal=createPublicOriginalReader();
 /** One anonymous exact read yields the saved frame or the usual Original.
  * Older providers can still return their existing viewer response. */
-export async function readPublicOriginalPresentation(username:string,originalId:string,build:string,fetchImpl:typeof fetch=fetch){
+async function loadOriginalPresentation(username:string,originalId:string,build:string,fetchImpl:typeof fetch){
  const response=await publicOriginalResponse(fetchImpl,username,originalId,build);
  if(!response.ok){await response.body?.cancel().catch(()=>{});return {item:null,document:null};}
  const body=await readBody(response),id=`profile:${username}:${originalId}`;
@@ -142,6 +142,23 @@ export async function readPublicOriginalPresentation(username:string,originalId:
   return {item:document.item,document:frameBuild===build?document:null};
  }
  return {item:parsePublicOriginal(body,username,originalId),document:null};
+}
+// Collapse overlapping anonymous reads only. A subsequent request must
+// observe newly published shares, ownership changes and withdrawals.
+type PresentationRead=ReturnType<typeof loadOriginalPresentation>;
+const presentationReads=new WeakMap<typeof fetch,Map<string,PresentationRead>>();
+export function readPublicOriginalPresentation(username:string,originalId:string,build:string,fetchImpl:typeof fetch=fetch){
+ let pending=presentationReads.get(fetchImpl);
+ if(!pending){
+  pending=new Map();
+  presentationReads.set(fetchImpl,pending);
+ }
+ const key=JSON.stringify([username,originalId,build]);
+ const held=pending.get(key);
+ if(held)return held;
+ const attempt=loadOriginalPresentation(username,originalId,build,fetchImpl).finally(()=>pending.delete(key));
+ pending.set(key,attempt);
+ return attempt;
 }
 const portraitReads=new Map<string,Promise<{username:string;avatarUrl:string|null}>>();
 function readPublicPortrait(username:string){

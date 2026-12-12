@@ -91,6 +91,10 @@ const {preparePublicMarketState}=await import('./server/profile-runtime/public-p
 const heldResponse=await explore.fetch(new Request('https://bankeiz.com/api/explore?prepare=input',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({selectionKey:'a'.repeat(64),projectHeldOperand:'membership'})}));
 assert.equal(heldResponse.status,200,'Default held-family preparation must run from the emitted function, not a test injection.');const heldPacket=await heldResponse.json();assert.equal(heldPacket.schema,'bank.public-market.operand.v1');assert.equal(heldPacket.heldFamily.proofCount,heldPacket.body.transport.publicMembership.itemCount);assert.ok(heldPacket.heldFamily.proofCount>0);assert.equal(calls,0);assert.equal(materialCalls,1,'Held bootstrap must not rediscover public Source.');
 const {default:profile}=await import('./api/profile.js');
+const profileShell=await readFile('server/profile-runtime/profile-pages/shell.txt','utf8');
+const {buildProfileShell}=await import('./server/profile-preview.js');
+assert.equal(catalogScripts(profileShell).length,0,'The profile template must not duplicate the shared catalog.');
+assert.ok(profileShell===buildProfileShell(exploreTemplate),'Profile navigation must match the deployed Explore template byte for byte.');
 assert.equal((await profile.fetch(new Request('https://bankeiz.com/api/profile?username=alexmorgan',{method:'HEAD'}))).status,200);
 assert.equal(calls,0,'HEAD must not request a profile.');
 assert.equal((await profile.fetch(new Request('https://bankeiz.com/alexmorgan/og.png',{method:'HEAD'}))).status,200);

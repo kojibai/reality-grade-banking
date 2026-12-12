@@ -104,3 +104,17 @@ it('gives an unavailable Original a complete anonymous notice without fabricatin
   expect(html).not.toContain('id="public-asset-seed"');
   expect(item).toHaveBeenCalledExactlyOnceWith(sourceId);
 });
+
+it('shares only concurrent reads of the same anonymous Original and releases failures and refusals',async()=>{
+  const exact=vi.fn<typeof fetch>(async()=>new Response(null,{status:403}));
+  const read=(id='one',version=build)=>readPublicOriginalPresentation('bjklock',id,version,exact);
+  const pair=await Promise.all([read(),read(),read('two'),read('one','c'.repeat(64))]);
+  expect(exact).toHaveBeenCalledTimes(3);
+  expect(pair[0]).toEqual({item:null,document:null});
+  expect(pair[1]).toBe(pair[0]);
+  exact.mockRejectedValueOnce(Error('unavailable'));
+  await expect(Promise.all([read(),read()])).rejects.toThrow('unavailable');
+  expect(exact).toHaveBeenCalledTimes(4);
+  await read();
+  expect(exact).toHaveBeenCalledTimes(5);
+});

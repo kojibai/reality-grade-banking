@@ -9,9 +9,10 @@ export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export async function sourceFiles() {
   const paths = [];
   async function visit(path) {
-    // Reproduced after the final legal navigation is written. Archiving this
-    // derived cache coordinate would make the source-download URL circular.
-    if (path === 'server/profile-runtime/public-market-render-build.json') return;
+    // Both outputs are rebuilt from the final legal navigation, which includes
+    // the source-download URL. Including either would make its digest circular.
+    if (path === 'server/profile-runtime/public-market-render-build.json'
+      || path === 'server/profile-runtime/profile-pages/shell.txt') return;
     // Android's local Gradle outputs and machine settings are not release source.
     if (path.startsWith('native/android/') && /(?:^|\/)(?:\.gradle|build|local\.properties)$/.test(path)) return;
     const stat = await lstat(path);

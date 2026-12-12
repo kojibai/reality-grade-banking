@@ -4,6 +4,7 @@ import {isShareTrackingKey} from './share-tracking.js';
 import {publicProfileSocialImage,profilePagePath,profilePageUsername,profileUsername,type PublicProfile} from '../src/receiz/public-profile.js';
 import {readPublicProfile,readPublicProfileHeader,PublicProfileError} from './public-profile.js';
 import {resolve} from 'node:path';
+import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {publicReadingLinks} from './public-reading-links.js';
 import {profileNavigationHtml} from './profile-navigation.js';
@@ -20,7 +21,38 @@ function profilePageTemplate(html:string){
  const style=/<style\b[^>]*\bdata-public-page-style="explore"/i;
  return style.test(template)?template.replace(entry[0],'').replace(style,match=>start+match):template.replace(entry[0],start);
 }
-export function profilePreviewHtml(html:string,username:string,profile:PublicProfile|null,error?:string,content?:string,carryFamily=false,compiledPublicName?:string,carryProfile=false){
+function prepareProfileShell(html:string,built?:string){
+ let family='';
+ const withoutSeed=html.replace(/(<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>)\s*/g,(_,script)=>{
+  if(!family)family=script;
+  return '';
+ });
+ const generation=family.match(/<script id="public-market-seed" type="application\/json">([^<]{1,512})/)?.[1].match(/"generation":"([a-f0-9]{64})"/)?.[1];
+ // The navigation depends only on the template, never on the owner or catalog.
+ const digest=createHash('sha256').update(withoutSeed).digest('hex');
+ const prepared=built?.startsWith(digest+'\n')?built.slice(digest.length+1):profilePageTemplate(withoutSeed);
+ return {prepared,family,generation,navigationSeed:html.includes('<script id="receiz-navigation"'),digest};
+}
+export function buildProfileShell(html:string){
+ const {digest,prepared}=prepareProfileShell(html);
+ return digest+'\n'+prepared;
+}
+type ProfileShell=ReturnType<typeof prepareProfileShell>;
+
+// Only the immutable deployment template is shared. Select the owner,
+// compiled fragment and any later public delivery on every request.
+let bundledShell:Promise<ProfileShell>|undefined;
+function readProfileShell(){
+ return bundledShell??=import('node:fs/promises')
+  .then(({readFile})=>Promise.all([
+   readFile('dist/explore/index.html','utf8'),
+   readFile('server/profile-runtime/profile-pages/shell.txt','utf8').catch(()=>undefined),
+  ]))
+  .then(([html,built])=>prepareProfileShell(html,built))
+  .catch(error=>{bundledShell=undefined;throw error;});
+}
+
+export function profilePreviewHtml(html:string|ProfileShell,username:string,profile:PublicProfile|null,error?:string,content?:string,carryFamily=false,compiledPublicName?:string,carryProfile=false){
  const publicUsername=publicProfileUsername(username,profile?.receivingUsername??compiledPublicName);
  const name=profile?.displayName?.trim()||'Profile',title=name+' | Bankeiz',description=profile?.bio??`Explore @${publicUsername}'s public assets and activity.`,canonical='https://bankeiz.com'+profilePagePath(publicUsername);
  const socialImage=profile||content?publicProfileSocialImage({username,receivingUsername:profile?.receivingUsername??compiledPublicName}):null;
@@ -33,20 +65,20 @@ export function profilePreviewHtml(html:string,username:string,profile:PublicPro
  const seed=profile&&(!carryFamily||carryProfile)?`<script id="public-profile-seed" type="application/json">${JSON.stringify(profile).replaceAll('<','\\u003c')}</script>`:error?`<script id="public-profile-error" type="application/json">${JSON.stringify({username,code:error,at:Date.now()})}</script>`:'';
  const images=[...new Set([profile?.bannerUrl,profile?.avatarUrl,...(profile?.items.slice(0,2).map(item=>item.artworkUrl)??[])].filter((value):value is string=>!!value&&!value.startsWith('data:')))];
  const hints=images.map((src,index)=>`<link rel="preload" as="image" href="${escape(src)}" referrerpolicy="no-referrer"${src.includes('/api/proof-material/packages/')?' crossorigin="anonymous"':''}${index<2?' fetchpriority="high"':''}>`).join('');
- const navigationSeed=html.includes('<script id="receiz-navigation"');
+ const shell=typeof html==='string'?prepareProfileShell(html):html;
+ const {navigationSeed,prepared}=shell;
  // Only genuinely missing compiled profiles use the existing page chrome;
  // known profiles arrive as their actual HTML, without a transition screen.
  const initial=content??`<div class="console public-explorer is-profile"><header class="app-header"><a class="bank-home-mark" href="/" aria-label="Bankeiz home">${bankMarkSvg}</a><div class="header-tools"><a href="/discover/" class="icon-button" aria-label="Discover people and their work" title="Discover"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a class="avatar explorer-account" href="/" aria-label="Open your account"><span class="profile-avatar" aria-hidden="true"><span>ID</span></span></a></div></header><main class="main-panel" id="explorer-main"><section class="public-profile-page" aria-label="Public profile"></section></main></div>`;
- const family=carryFamily?html.match(/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>/)?.[0]??'':'';
- const withoutSeed=html.replace(/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>\s*/g,'');
- const prepared=profilePageTemplate(withoutSeed),charset=/<meta\s+charset\s*=\s*["'][^"']+["']\s*\/?>/i;
+ const family=carryFamily?shell.family:'';
+ const charset=/<meta\s+charset\s*=\s*["'][^"']+["']\s*\/?>/i;
  const tagged=charset.test(prepared)?prepared.replace(charset,match=>match+tags):prepared.replace(/<head\b[^>]*>/i,match=>match+tags);
  return tagged
  .replace('</head>',()=>hints+(profile?publicReadingLinks('profile',username):'')+'</head>').replace(/(<div id="public-explore-root"[^>]*>)[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?<script id="receiz-navigation")/,(_whole,start,end)=>(family||profile&&content?start.replace('>',` data-public-profile-entry="${username}"${content?' data-public-profile-rendered="true"':''}${profile&&(!carryFamily||carryProfile)?' data-public-profile-source="true"':''}${frame?' data-public-first-frame="'+escape(frame)+'"':''}>`):start)+initial+end).replace(navigationSeed?'<script id="receiz-navigation"':'</body>',()=>(opening??'')+family+seed+(navigationSeed?'<script id="receiz-navigation"':'</body>'));
 }
 export async function prepareProfileDocument(){const path=pathToFileURL(resolve('server/profile-runtime/profile-document.mjs')).href;return import(/* @vite-ignore */ path);}
 export async function renderProfileDocument(profile:PublicProfile):Promise<string>{return(await prepareProfileDocument()).renderPublicProfile(profile);}
-type Dependencies={header?:typeof readPublicProfileHeader;image?:(profile:Awaited<ReturnType<typeof readPublicProfileHeader>>)=>Promise<Uint8Array>;profile:typeof readPublicProfile;page():Promise<string>;render?:(profile:PublicProfile)=>Promise<string>;prepareRender?:()=>Promise<unknown>;profileContent?:(username:string)=>Promise<string|null>;alias?:(username:string)=>Promise<string|null>;missingDocument?:(username:string)=>Promise<Response>};
+type Dependencies={header?:typeof readPublicProfileHeader;image?:(profile:Awaited<ReturnType<typeof readPublicProfileHeader>>)=>Promise<Uint8Array>;profile:typeof readPublicProfile;page():Promise<string|ProfileShell>;render?:(profile:PublicProfile)=>Promise<string>;prepareRender?:()=>Promise<unknown>;profileContent?:(username:string)=>Promise<string|null>;alias?:(username:string)=>Promise<string|null>;missingDocument?:(username:string)=>Promise<Response>};
 export async function handleProfilePreview(request:Request,deps?:Dependencies){
  const url=new URL(request.url),imagePath=url.pathname.endsWith('/og.png')?url.pathname.slice(0,-6):null,image=imagePath!==null||url.searchParams.get('image')==='1',username=url.pathname.replace(/\/$/,'')==='/api/profile'?profileUsername(url.searchParams.get('username'))??fullReceivingProfileName(url.searchParams.get('username')):profilePageUsername(imagePath??url.pathname)??fullReceivingProfilePath(imagePath??url.pathname),headers={'Cache-Control':'no-store, no-transform','Content-Type':image?'image/png':'text/html; charset=utf-8','Content-Disposition':'inline','X-Content-Type-Options':'nosniff'};
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});
@@ -83,7 +115,7 @@ export async function handleProfilePreview(request:Request,deps?:Dependencies){
  const dependencies:Dependencies=deps??{profile:readPublicProfile,
   // The held complete family opens synchronously with the static interface.
   // A visit does not check another server document before displaying it.
-  page:async()=>(await import('node:fs/promises')).readFile('dist/explore/index.html','utf8'),
+  page:readProfileShell,
   profileContent:async name=>{try{return await(await import('node:fs/promises')).readFile('server/profile-runtime/profile-pages/'+name+'.html','utf8');}catch{return null;}},
   render:renderProfileDocument,prepareRender:prepareProfileDocument,
   missingDocument:async name=>{const target=new URL('/api/explore',url.origin);target.searchParams.set('path','profile/'+name);return(await import('./prepared-public-market.js')).handlePreparedPublicMarket(new Request(target,{signal:request.signal,headers:{accept:'text/html'}}));}};
@@ -91,9 +123,14 @@ export async function handleProfilePreview(request:Request,deps?:Dependencies){
  if(!browser&&fullReceivingProfileName(username)){const redirect=await resolveAlias();if(redirect)return redirect;}
  const renderer=browser?undefined:dependencies.prepareRender?.();void renderer?.catch(()=>{});
  const source=browser?null:dependencies.profile(username).then(async profile=>{await renderer;return {profile,content:await dependencies.render?.(profile),error:null};}).catch(error=>({profile:null,content:undefined,error}));
- let html:string;try{html=await dependencies.page();}catch{return new Response('This profile could not be opened. Please try again.',{status:503,headers});}
+ let html:ProfileShell;
+ try{
+  const page=await dependencies.page();
+  html=typeof page==='string'?prepareProfileShell(page):page;
+ }catch{return new Response('This profile could not be opened. Please try again.',{status:503,headers});}
  if(!source){
-  let routeName=username,content=await compiled,match=content?.match(/^<!-- bank\.profile\.document\.v1 ([a-f0-9]{64}) ([a-z0-9_]{3,24})(?: ([a-z0-9]{18}))? -->/),generation=html.match(/<script id="public-market-seed" type="application\/json">([^<]{1,512})/)?.[1].match(/"generation":"([a-f0-9]{64})"/)?.[1];
+  let routeName=username,content=await compiled,match=content?.match(/^<!-- bank\.profile\.document\.v1 ([a-f0-9]{64}) ([a-z0-9_]{3,24})(?: ([a-z0-9]{18}))? -->/);
+  const {generation}=html;
   let selected=match&&match[1]===generation&&match[2]===routeName?content!.slice(match[0].length):undefined;
   const fullName=fullReceivingProfileName(username)?.replace(/^receiz_/,'');
   const readSaved=async (name:string)=>{
