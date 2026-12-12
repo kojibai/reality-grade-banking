@@ -53,7 +53,9 @@ it('reads only the reviewed fragment locally, clears its URL/state and retains i
  const assessment=document.querySelector<HTMLAnchorElement>('[data-receiving-assess]')!,context=readReceivingInvitation(new URL(assessment.href).hash);expect(new URL(assessment.href).pathname).toBe('/conformance/');expect(context).toEqual({schema:'bankeiz.receiving-invitation.v1',message:RECEIVING_MESSAGE,institution:payload.institution});expect(JSON.stringify(context)).not.toContain(payload.senderName);expect(JSON.stringify(context)).not.toContain(payload.purpose);expect(JSON.stringify(context)).not.toContain(payload.amountUsdCents);
 });
 it('renders invitation strings as text and refuses malformed/private payloads without an account or request',()=>{
- const message='<img src="https://attacker.invalid/x" onerror="alert(1)">',hash=new URL(receivingInvitationUrl({...payload,message})).hash,root=render(hash);expect(root.querySelector('[data-receiving-message]')?.textContent).toBe(message);expect(root.querySelector('img')).toBeNull();
+ const message='<img src="https://attacker.invalid/x" onerror="alert(1)">',hash=new URL(receivingInvitationUrl({...payload,message})).hash,root=render(hash);expect(root.querySelector('[data-receiving-message]')?.textContent).toBe(message);
+ const poster=root.querySelector('img.learn-film-poster[src="/films/bankeiz-receive-directly.webp"]');
+ expect([...root.querySelectorAll('img')]).toEqual([poster]);
  render('#invite=not-valid');expect(location.hash).toBe('');expect(document.querySelector('[data-receiving-message]')?.textContent).toBe('');expect(document.querySelector('[data-receiving-status]')?.textContent).toContain('receive directly');
  const privatePayload=Buffer.from(JSON.stringify({...payload,email:'private@example.test'}),'utf8').toString('base64url');render('#invite='+privatePayload);expect(document.body.textContent).not.toContain('private@example.test');
 });
