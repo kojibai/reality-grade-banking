@@ -41,7 +41,7 @@ it('abandons a pending review when the open identity changes', async () => {
   try {
     await act(async () => root.render(<ProofPortabilityPanel identity={first} />));
     await act(async () => [...host.querySelectorAll('button')].find(v => v.textContent === 'Review account proof')!.click());
-    expect(accountProof).toHaveBeenCalledTimes(1);
+    expect(accountProof).toHaveBeenCalledExactlyOnceWith({ refreshIfSuperseded: true });
     await act(async () => root.render(<ProofPortabilityPanel identity={next} />));
     await act(async () => complete({ statement: { account: { receizId: 'wrong.receiz.id' } } } as unknown as VerifiedAccountProof));
     expect(host.textContent).not.toContain('wrong.receiz.id'); expect(host.textContent).not.toContain('could not be verified');

@@ -20,7 +20,7 @@ export function AccountProofPanel({ identity }: { identity: OpenIdentity }) {
     if (imageUrl.current) URL.revokeObjectURL(imageUrl.current); imageUrl.current = '';
     try {
       if (!identity.accountProof) throw Error('ACCOUNT_PROOF_SOURCE_UNAVAILABLE');
-      const next = await identity.accountProof();
+      const next = await identity.accountProof({ refreshIfSuperseded: true });
       if (!isVerifiedAccountProof(next)) throw Error('ACCOUNT_PROOF_VERIFIED_SOURCE_REQUIRED');
       if (ticket === generation.current) setProof(next);
     } catch (cause) { if (ticket === generation.current) setError(accountProofError(cause)); }

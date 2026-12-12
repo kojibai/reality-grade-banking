@@ -163,7 +163,7 @@ it('reuses the already-opened proof capability without storage, history, network
  p.known=observation('600','100000002');p.knownOriginal.mockReturnValue(proof);p.original.mockRejectedValue(Error('STORAGE_REOPEN_FORBIDDEN'));p.proof.mockRejectedValue(Error('NETWORK_FORBIDDEN'));
  const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
  try{
-  expect(await identity.accountProof!()).toBe(proof);expect(await identity.accountProof!()).toBe(proof);
+  expect(await identity.accountProof!({refreshIfSuperseded:true})).toBe(proof);expect(await identity.accountProof!()).toBe(proof);
   expect(p.original).not.toHaveBeenCalled();expect(p.proof).not.toHaveBeenCalled();expect(p.request).not.toHaveBeenCalled();expect(p.retain).not.toHaveBeenCalled();
   identity.dispose();await expect(identity.accountProof!()).rejects.toThrow('IDENTITY_CLOSED');
  }finally{identity.dispose();}
@@ -181,6 +181,31 @@ it('refuses a held proof when a different exact financial source is already know
  const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
  try{await expect(identity.accountProof!()).rejects.toThrow('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');expect(p.proof).not.toHaveBeenCalled();expect(p.request).not.toHaveBeenCalled();}
  finally{identity.dispose();}
+});
+it('reviews one verified successor when the retained statement trails the known account source',async()=>{
+ const currentProof={...proof,sourceDigest:'c'.repeat(64)};
+ const current={...observation(),wallet:{...observation().wallet,balanceSourceSha256:currentProof.sourceDigest}};
+ p.known=current;p.knownOriginal.mockReturnValue(proof);
+ p.proof.mockImplementationOnce(async({request})=>{await request('/api/connect/account-proof');return currentProof;});
+ p.retain.mockResolvedValue({proof:currentProof,observation:current});
+ const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ try{
+  await expect(identity.accountProof!({refreshIfSuperseded:true})).resolves.toBe(currentProof);
+  expect(p.request).toHaveBeenCalledExactlyOnceWith('/api/connect/account-proof',{method:'GET'});
+  expect(p.retain).toHaveBeenCalledExactlyOnceWith(currentProof,'bound-user');
+  expect(identity.knownWallet()?.wallet.balanceSourceSha256).toBe(currentProof.sourceDigest);
+ }finally{identity.dispose();}
+});
+it('keeps the newer source and refuses a replay of the same older statement during review',async()=>{
+ const current={...observation(),wallet:{...observation().wallet,balanceSourceSha256:'c'.repeat(64)}};
+ p.known=current;p.knownOriginal.mockReturnValue(proof);
+ const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ try{
+  await expect(identity.accountProof!({refreshIfSuperseded:true})).rejects.toThrow('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');
+  expect(p.proof).toHaveBeenCalledTimes(1);
+  expect(p.retain).not.toHaveBeenCalled();
+  expect(identity.knownWallet()?.wallet.balanceSourceSha256).toBe(current.wallet.balanceSourceSha256);
+ }finally{identity.dispose();}
 });
 it('retains the authenticated full source and paints its newer same-account balance',async()=>{
  p.known=observation('1000','100000001');

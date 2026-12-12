@@ -131,7 +131,7 @@ export interface OpenIdentity {
   nearbyWalletReceive?: () => Promise<import('./wallet-nearby-receive').NearbyWalletReceive>;
   deferredWalletSend?: () => Promise<import('./wallet-send-deferred').DeferredWalletSend>;
   operations?: () => Promise<import('./bank-operations').BankOperations>;
-  accountProof?: () => Promise<import('./account-proof').VerifiedAccountProof>;
+  accountProof?: (options?: Readonly<{refreshIfSuperseded?: boolean}>) => Promise<import('./account-proof').VerifiedAccountProof>;
   retainAccountArtifactSource?: (file:File) => Promise<string>;
   accountProofSharing?: () => Promise<import('./account-proof-sharing').AccountProofSharing>;
   proofLibrary?: () => Promise<import('./proof-library').ProofLibrary>;
@@ -3246,24 +3246,26 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     },
   })).catch(error => { operationsPromise = undefined; throw error; });
   const assertPublicAccountSource=()=>{if(hasLocalWalletHead())throw Error('ACCOUNT_PROOF_LOCAL_CUSTODY_SOURCE_REQUIRED');};
-  async function accountProof() {
+  async function accountProof({refreshIfSuperseded = false}: Readonly<{refreshIfSuperseded?: boolean}> = {}) {
     assertPublicAccountSource();
-    const assertOpen=()=>{if(lifetime.signal.aborted)throw Error('ACCOUNT_PROOF_IDENTITY_CLOSED');};
-    const expectedAccount=()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??undefined;
-    const qualifyHeld=(proof:import('./account-proof').VerifiedAccountProof)=>{
-      assertOpen();assertPublicAccountSource();
-      const current=knownWallet?.wallet.balanceSourceSha256;
-      if(current&&current!==proof.sourceDigest)throw Error('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');
-      return proof;
-    };
+    const assertOpen = () => { if (lifetime.signal.aborted) throw Error('ACCOUNT_PROOF_IDENTITY_CLOSED'); };
+    const expectedAccount = () => accountUid ?? carriedAccountUid ?? knownWallet?.wallet.userId ?? undefined;
     assertOpen();
-    const known=localLedger.knownOriginal?.(expectedAccount());
-    if(known)return qualifyHeld(known);
-    // Startup may already be opening this exact protected original. Reuse its
-    // canonical handle before considering another read or a transport grant.
-    await restoringLedger;assertOpen();assertPublicAccountSource();
-    const retained=localLedger.knownOriginal?.(expectedAccount())??await localLedger.original(expectedAccount());
-    if(retained)return qualifyHeld(retained);
+    let heldProof = localLedger.knownOriginal?.(expectedAccount()) ?? null;
+    if (!heldProof) {
+      // Startup may already be opening this exact protected Original.
+      await restoringLedger;
+      assertOpen();
+      assertPublicAccountSource();
+      heldProof = localLedger.knownOriginal?.(expectedAccount()) ?? await localLedger.original(expectedAccount());
+      assertOpen();
+      assertPublicAccountSource();
+    }
+    const selectedDigest = knownWallet?.wallet.balanceSourceSha256;
+    if (heldProof) {
+      if (!selectedDigest || selectedDigest === heldProof.sourceDigest) return heldProof;
+      if (!refreshIfSuperseded) throw Error('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');
+    }
     const module = await import('./account-proof');
     const before=knownWallet,revision=walletRevision;
     const proof=await module.readAccountProof({owner:binding,assertOpen,request:async path=>{
@@ -3273,9 +3275,24 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       return current.request(path,{method:'GET'});
     }});
     assertPublicAccountSource();
-    if(['bankeiz.public-account-statement.v2','bankeiz.public-account-statement.v3','bankeiz.public-account-statement.v4'].includes(proof.statement.schema)&&accountUid){
+    const nativeStatement = ['bankeiz.public-account-statement.v2','bankeiz.public-account-statement.v3','bankeiz.public-account-statement.v4'].includes(proof.statement.schema);
+    const assertReviewSuccessor = () => {
+      if (!heldProof) return;
+      if (proof.sourceDigest === heldProof.sourceDigest) throw Error('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');
+      const current = knownWallet?.wallet;
+      if (current?.balanceSourceSha256 === proof.sourceDigest) return;
+      const selectionChanged = walletRevision !== revision || current?.balanceSourceSha256 !== selectedDigest;
+      const precedesWallet = current?.kaiUpulse && BigInt(proof.statement.checkpoint.kaiUPulse) < BigInt(current.kaiUpulse);
+      if (selectionChanged || precedesWallet) throw Error('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');
+    };
+    if (heldProof && (!nativeStatement || !accountUid)) throw Error('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');
+    assertReviewSuccessor();
+    if(nativeStatement&&accountUid){
       try{
         const retained=await localLedger.retain(proof,accountUid);assertOpen();
+        assertPublicAccountSource();
+        assertReviewSuccessor();
+        if (heldProof && retained.proof.sourceDigest !== proof.sourceDigest) throw Error('ACCOUNT_PROOF_HELD_SOURCE_SUPERSEDED');
         if(retained.proof.sourceDigest===proof.sourceDigest&&walletRevision===revision&&knownWallet===before&&canAdoptAccountLedgerObservation(before,retained.observation)){
           const observation=mergeAccountLedgerObservation(before,retained.observation);
           if(observation!==before){
@@ -3288,7 +3305,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         }
       }catch(cause){
         ledgerProofBasis=null;
-        if(cause instanceof Error&&/ACCOUNT_PROOF_CONTINUITY_MISMATCH|ACCOUNT_LEDGER_ACCOUNT_MISMATCH|ACCOUNT_LEDGER_OWNER_MISMATCH/.test(cause.message))throw cause;
+        if(heldProof||cause instanceof Error&&/ACCOUNT_PROOF_CONTINUITY_MISMATCH|ACCOUNT_LEDGER_ACCOUNT_MISMATCH|ACCOUNT_LEDGER_OWNER_MISMATCH/.test(cause.message))throw cause;
         // Failure to retain an optional copy cannot erase an existing balance
         // or change the independently verified original returned to its reader.
       }
