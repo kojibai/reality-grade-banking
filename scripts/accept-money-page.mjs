@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import {learnHeader} from './learn-template.mjs';
+import {learnFilm,learnHeader} from './learn-template.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import {comparisonSteps,evidenceLayers,economyPeople,formatMoney} from '../public/learn/accept-money-model.js';
 
@@ -38,6 +38,8 @@ export function acceptMoneyContent(){return `${learnHeader()}<main id="main" cla
  <div class="am-hero-diagrams">${architecture()}${architecture(true)}</div>
  <div class="am-hero-foot"><span>This is a different architecture for what happens after payment.</span><a href="#difference" aria-label="Continue to interactive payment comparison">Scroll to experience it ↓</a></div>
 </section>
+
+<section class="am-shell learn-films" aria-label="Restaurant payment walkthrough">${learnFilm('bankeiz-follow-the-next-payment','Follow the next payment')}${link('#economy','Try the restaurant example')}</section>
 
 <section id="difference" class="am-section am-soft"><div class="am-shell">
  ${heading('01 / Same payment. Different architecture.','What happens<br>after payment?','A restaurant receives $250. Follow the same commercial transaction through two different receiving systems.')}

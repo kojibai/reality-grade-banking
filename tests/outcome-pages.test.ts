@@ -11,23 +11,33 @@ it('adds five distinct canonical outcome pages without redirecting or replacing 
  for(const p of outcomePages){expect(publicPage(p.path)?.id).toBe('solution-'+p.key);expect(publicPage(p.path.slice(0,-1))).toBe(publicPage(p.path));expect(parse(outcomeContent(p)).querySelector('h1')?.textContent?.trim()).toBeTruthy();}
  expect(publicPages.filter(page=>outcomePages.some(outcome=>outcome.path===page.path)).map(page=>page.path)).toEqual(outcomePages.map(page=>page.path));for(const path of ['/guide/','/id/','/protect/','/vaults/','/your-twin/','/in-action/','/learn/get-paid/','/learn/proof-objects/'])expect(publicPage(path)).toBeDefined();
 });
-it.each(['agent','fraud','recover','get-paid','proof'])('keeps %s useful, inspectable and discoverable with unique price-free art',key=>{
+const outcomeFilms = {
+ agent: ['bankeiz-agent-story','bankeiz-agent-walkthrough'],
+ fraud: ['bankeiz-payment-confidence','bankeiz-spot-a-changed-copy'],
+ recover: ['bankeiz-recovery-story','bankeiz-recovery-walkthrough'],
+ 'get-paid': ['bankeiz-get-paid','bankeiz-share-a-checkout-link'],
+ proof: ['bankeiz-open-the-proof','bankeiz-inspect-a-public-original'],
+} as const;
+it.each(Object.keys(outcomeFilms) as (keyof typeof outcomeFilms)[])('keeps %s useful, inspectable and discoverable with unique price-free art',key=>{
  const p=outcomePages.find(p=>p.key===key)!;expect(p.visualLabels).toHaveLength(3);expect(p).not.toHaveProperty('visual');const doc=parse(outcomeContent(p));expect(doc.querySelectorAll('main section').length).toBeGreaterThanOrEqual(6);const heroScene=key==='agent'?'finance-brain':'outcome-'+key;expect(doc.querySelector('.op-hero [data-af-scene="'+heroScene+'"] img')).not.toBeNull();expect(doc.querySelector('[data-outcome-art]')).toBeNull();
  if(key!=='agent')expect([...doc.querySelectorAll('.op-crystal-labels strong')].map(label=>label.textContent)).toEqual(p.visualLabels);
  expect(doc.querySelector('canvas,iframe')).toBeNull();
  const films=[...doc.querySelectorAll<HTMLDetailsElement>('details[data-learn-film]')];
- expect(films).toHaveLength(key==='get-paid'||key==='proof'?2:0);
+ const expectedFilms=outcomeFilms[key];
+ expect(films).toHaveLength(expectedFilms.length);
  expect([...doc.querySelectorAll('video')].filter(video=>!video.closest('noscript'))).toHaveLength(0);
- for(const film of films){
+ for(const [index,film] of films.entries()){
+  const media='/films/'+expectedFilms[index];
   expect(film.open).toBe(false);
   const template=film.querySelector('template');
   const player=template?.content.querySelector('video');
+  expect(player?.getAttribute('data-film-src')).toBe(media);
   expect(player?.hasAttribute('src')).toBe(false);
   expect(player?.getAttribute('preload')).toBe('none');
   expect(player?.querySelector('track')?.hasAttribute('src')).toBe(false);
   const fallback=film.querySelector('noscript > video');
-  expect(fallback?.getAttribute('src')).toMatch(/^\/films\/.+\.mp4$/);
-  expect(fallback?.querySelector('track[default]')?.getAttribute('src')).toMatch(/\.en\.vtt$/);
+  expect(fallback?.getAttribute('src')).toBe(media+'.mp4');
+  expect(fallback?.querySelector('track[default]')?.getAttribute('src')).toBe(media+'.en.vtt');
  }
  expect(doc.querySelector('main')?.textContent).toContain('Illustrative');expect(doc.querySelectorAll('main details').length).toBeGreaterThanOrEqual(3);
  expect(doc.querySelector('footer a[href="'+p.path+'"]')).toBeNull();expect(parse(siteFooterHtml('/learn/')).querySelector('a[href="'+p.path+'"]')).not.toBeNull();
