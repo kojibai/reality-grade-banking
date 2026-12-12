@@ -277,7 +277,8 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
   }
   const opened=decodeNavigationEnvelope(output.match(navigationPattern)[1]);
   assert.deepEqual(opened.shared?[opened.shared]:routeHtml.match(sharedExamplePattern),sharedExampleBank,`Cold ${path} keeps the same shared walkthrough destinations`);
-  assert.deepEqual(opened.navigation, carriedNavigation, `Public navigation differs at ${path}`);
+  if(entry.runtime)assert.ok(!output.includes('<link rel="stylesheet" href="/learn/learn.css'),path+' must paint without loading Learn styles.');
+  assert.deepEqual(opened.navigation, entry.runtime?{...carriedNavigation,learnCss}:carriedNavigation, `Public navigation differs at ${path}`);
   if (path === '/schemas/') {
     assert.ok(entry.content.includes('class="schema-header"'),'Reference retains its own existing header');
     assert.ok(entry.head.includes('<style data-public-page-style="schemas">'),'Reference styles travel with the carried page');

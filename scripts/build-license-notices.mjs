@@ -99,7 +99,7 @@ const readNavigation=async file=>{
  const opened=decodeNavigationEnvelope(packet);
  return {...opened,shared:opened.shared||html.match(/<template data-shared-example-views>[^<]*<\/template>/)?.[0]||''};
 };
-const [home,publicEntry]=await Promise.all([readNavigation('dist/index.html'),readNavigation('dist/learn/index.html')]);
+const [home,publicEntry,runtimeEntry]=await Promise.all([readNavigation('dist/index.html'),readNavigation('dist/learn/index.html'),readNavigation('dist/explore/index.html')]);
 const legalPage={
   head: publicLegalHtml.match(/<head>([\s\S]*?)<\/head>/)[1],
   content: publicLegalHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1],
@@ -108,7 +108,7 @@ const patchLegal=({navigation,shared},options)=>{
  navigation.pages['/legal/']=legalPage;
  return writeNavigationScript(navigation,shared,options);
 };
-const bundle=patchLegal(publicEntry),homeBundle=patchLegal(home,{preferSmaller:true,compactText:true}),navigation=publicEntry.navigation;
+const bundle=patchLegal(publicEntry),runtimeBundle=patchLegal(runtimeEntry),homeBundle=patchLegal(home,{preferSmaller:true,compactText:true}),navigation=publicEntry.navigation;
 // Attach the compact decoder only to the home document. The shared router
 // reads it at the ordinary decode point, with no extra asset or stylesheet request.
 const {outputFiles:[homeReader]}=await build({
@@ -127,12 +127,16 @@ for (const path of [...Object.keys(navigation.pages),...Object.keys(navigation.a
   // Agent entrances carry only their immediate destinations and open Legal by link.
   if(agenticFinanceEntrances.includes(navigation.aliases?.[path]??path))continue;
   const file=`dist${path}index.html`;
-  const output=(await readFile(file,'utf8')).replace(navigationPattern,()=>bundle);
+  const runtime=navigation.pages[navigation.aliases?.[path]??path]?.runtime;
+  const output=(await readFile(file,'utf8')).replace(navigationPattern,()=>runtime?runtimeBundle:bundle);
   await writeFile(file,output);
   // Profile navigation must include the final Legal destination.
   if(path==='/explore/'){
     const {buildProfileShell}=await import('../server/profile-runtime/public-market-document.mjs');
     await writeFile('server/profile-runtime/profile-pages/shell.txt',buildProfileShell(output));
+    // Both shells must carry the final Legal destination. A standalone
+    // Original selects its own exact frame without reading the Explore seed.
+    await writeFile('server/asset-runtime/pages/shell.html',output.replace(/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>\s*/g,''));
   }
 }
 // Feed/Discover keep lightweight known destinations, including final Legal.

@@ -62,8 +62,7 @@ function readAssetPageTemplate():Promise<string>{
  // Reuse the deployment's presentation shell. Current Original selection
  // still runs for each document and never comes from this template.
  return assetPageTemplate??=(import('node:fs/promises')
-  .then(({readFile})=>readFile('dist/explore/index.html','utf8'))
-  .then(html=>html.replace(assetCatalogScript,''))
+  .then(({readFile})=>readFile('server/asset-runtime/pages/shell.html','utf8'))
   .catch(error=>{assetPageTemplate=undefined;throw error;}));
 }
 

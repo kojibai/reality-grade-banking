@@ -57,3 +57,28 @@ it('keeps an explicit complete withdrawal selected when older shipped hints fini
  await old.finish();expect(view.read().historyCatalog?.items).toEqual([]);expect(view.read().historyCatalog?.complete).toBe(true);
  expect(old.fetcher.mock.calls.some(([path])=>String(path).startsWith('/api/'))).toBe(false);
 });
+
+it('observes a direct Original without the shipped collection and expands once on Explore handoff',async()=>{
+ const {usePublicMarket}=await import('../src/receiz/usePublicMarket');
+ const calls:string[]=[],signals:AbortSignal[]=[];
+ vi.stubGlobal('fetch',(path:RequestInfo|URL,init?:RequestInit)=>{
+   calls.push(String(path));
+   if(String(path).includes('/membership')&&init?.signal)signals.push(init.signal);
+   return new Promise<Response>(()=>{});
+ });
+ function Entry({single}:{single:boolean}){
+   usePublicMarket(true,true,single?'profile:artist:imported-c':null,false,false,single);
+   return null;
+ }
+ const root=createRoot(document.createElement('div'));roots.push(root);
+ await act(async()=>root.render(<Entry single/>));
+ expect(calls).toContain('/api/bank/public-market/membership');
+ expect(calls.some(path=>path.startsWith('/api/bank/public-market/quotes'))).toBe(true);
+ expect(calls).not.toContain('/receiz-public-market.json');
+ expect(calls).not.toContain('/receiz-public-sports.json');
+ await act(async()=>root.render(<Entry single={false}/>));
+ expect(calls.filter(path=>path==='/receiz-public-market.json')).toHaveLength(1);
+ expect(calls.filter(path=>path==='/receiz-public-sports.json')).toHaveLength(1);
+ expect(signals).toHaveLength(1);
+ expect(signals[0].aborted).toBe(false);
+});

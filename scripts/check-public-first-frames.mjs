@@ -76,6 +76,11 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),interactive=await context.newPage(),pending=[],errors=[];let entryReady;const entryRequested=new Promise(resolve=>{entryReady=resolve;});
   try{
    interactive.on('pageerror',error=>errors.push(error.message));interactive.on('console',message=>{if(message.type()==='error'&&/hydrat|didn't match|server rendered|react.dev\/errors\/(?:418|423|425)/i.test(message.text()))errors.push(message.text());});
+   const redundant=[];
+   if(item.name==='asset')interactive.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if(['/learn/learn.css','/receiz-public-market.json','/receiz-public-sports.json','/api/bank/public-market/sports'].includes(path))redundant.push(path);
+   });
    const bookingReads=[];
    if(item.name==='booking')interactive.on('request',request=>{
     const url=new URL(request.url());
@@ -90,6 +95,11 @@ try{
    await interactive.waitForFunction(selector=>{const node=document.querySelector(selector);return !!node&&Object.keys(node).some(key=>key.startsWith('__reactFiber$'));},item.selector,{timeout:15000});
    assert.equal(await interactive.evaluate(selector=>window.firstFrameNode===document.querySelector(selector),item.selector),true,item.name+' must hydrate its existing DOM');assert.deepEqual(errors,[],item.name+' hydration errors');
    if(item.name==='booking')assert.deepEqual(bookingReads,['GET ?slotMinutes=30&timezone=UTC'],'Hydration must reuse the opening availability request');
+   if(item.name==='asset'){
+    await interactive.waitForLoadState('domcontentloaded');
+    await interactive.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    assert.deepEqual(redundant,[],'An already rendered Original must not launch unrelated catalog or guide reads.');
+   }
    results.push({page:item.name,actualHTMLBeforeJavaScript:true,inlineStyles:true,APIsStalled:true,retainedDOM:true,errors});
   }finally{await context.close();}
  }

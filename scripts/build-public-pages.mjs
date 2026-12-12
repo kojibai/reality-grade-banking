@@ -353,7 +353,11 @@ const loader=await readFile('public/learn/discover.js','utf8');
 const marker='/* guideIndex */null';
 if(!loader.includes(marker))throw Error('GUIDE_INDEX_MISSING');
 await writeFile('dist/learn/discover.js',loader.replace(marker,()=>JSON.stringify({base:footerNavigationUrl,digests:guideDigests})));
-const bundle=navigationScript(compactStaticNavigation({...navigation,bank:{...bankRuntime,css:bankCss}}),exampleBanks.shared);
+const publicNavigation=compactStaticNavigation({...navigation,bank:{...bankRuntime,css:bankCss}});
+const bundle=navigationScript(publicNavigation,exampleBanks.shared);
+// Runtime entrances already inline their own styles. Carry Learn for its
+// first navigation, as Bank does, without blocking public first paint.
+const runtimeBundle=navigationScript({...publicNavigation,learnCss:publicCss},exampleBanks.shared);
 const agentBundle=navigationScript(compactStaticNavigation({...navigation,pages:agents.pages,bank:{...bankRuntime,css:bankCss}}),agents.shared);
 // The home document already embeds every exact Bank sheet below. The router
 // toggles those nodes on return; only cold public entrances need carried copies.
@@ -382,7 +386,7 @@ const explorePacketDigest=createHash('sha256').update(explorePacket).digest('hex
 await mkdir('dist/explore/data',{recursive:true});
 await writeFile('dist/explore/data/'+explorePacketDigest+'.json',explorePacket);
 const ledgerExploreFrame='<template id="ledger-explore-frame" data-generation="'+exploreDestination.seed.generation+'" data-packet="'+explorePacketDigest+'">'+exploreDestination.content+'</template>';
-const runtimeDocumentHtml=(html,runtime)=>withBankStatusBarSurface(earlyPublicRuntimeDocument(html).replace('<body>',`<body data-bank-surface="${runtime}">`).replace('</head>',`<link rel="stylesheet" href="${cssUrl}"><script src="${jsUrl}" defer></script>${valueBoot}</head>`).replace('</body>', ()=>(runtime==='ledger'?ledgerExploreFrame:'')+bundle+'</body>'));
+const runtimeDocumentHtml=(html,runtime)=>withBankStatusBarSurface(earlyPublicRuntimeDocument(html).replace('<body>',`<body data-bank-surface="${runtime}">`).replace('</head>',`<script src="${jsUrl}" defer></script>${valueBoot}</head>`).replace('</body>', ()=>(runtime==='ledger'?ledgerExploreFrame:'')+runtimeBundle+'</body>'));
 await writeFile('dist/discover/navigation.json',JSON.stringify(publicPages['/discover/']));
 const sharedExampleSha256=createHash('sha256').update(exampleBanks.shared).digest('hex');
 const navigationMetadata=Object.fromEntries(Object.entries(exampleBanks.pages).map(([path,page])=>[path,path==='/discover/'?page:{...page,content:'',...(!page.runtime?{title:undefined}:{}),...(path==='/analytics/'||!['explore','ledger','feed','discover'].includes(page.runtime)?{head:''}:{}),...(!page.runtime?{head:'',headSha256:createHash('sha256').update(page.head).digest('hex'),headLength:page.head.length,contentSha256:createHash('sha256').update(page.content).digest('hex'),...(page.content.includes('data-example-views')?{sharedExampleSha256}:{})}:{})}]));

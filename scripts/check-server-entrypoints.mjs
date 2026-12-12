@@ -51,6 +51,8 @@ const catalogScripts=html=>[...html.matchAll(/<script id="public-market-seed" ty
 const exploreTemplate=await readFile('dist/explore/index.html','utf8');
 assert.ok(hasExploreRows(exploreTemplate),'Preview smoke must use actual compiled Explore rows.');
 const exploreSeeds=catalogScripts(exploreTemplate);assert.equal(exploreSeeds.length,1,'Preview smoke must use exactly one actual compiled catalog seed.');
+const assetShell=await readFile('server/asset-runtime/pages/shell.html','utf8');
+assert.equal(assetShell===exploreTemplate.replace(/<script id="public-market-seed" type="application\\/json">[\\s\\S]*?<\\/script>\\s*/g,''),true,'The packaged asset template must match Explore with only the catalog removed.');
 let calls=0,certificateCalls=0,materialCalls=0,profileStatus=200,manifestCalls=0,coverCalls=0,manifestStatus=200,foreignManifest=false;
 const membership={ok:true,transport:{publicMembership:{version:1,source:'canonical-complete',scope:'whole-market-visible-showcase',isComplete:true,itemCount:0,revision:'plain-node-display'},publicOriginals:[]}};
 const ledgerHeads={actions:{count:'0',lastSeq:'0'},wallet:{count:'0',lastKaiUpulse:null}},heldMaterial=JSON.stringify({publicDisplayPolicy:'bank.public-market.curated-display.v3',membership,preparedLedger:{schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:'unchanged-display-packet-not-decoded',heads:ledgerHeads}}),materialGeneration=createHash('sha256').update(heldMaterial).digest('hex');

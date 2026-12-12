@@ -149,7 +149,7 @@ function selectedMembershipObservation(catalog:PublicMarketCatalog|null,signal:A
  }
  return fetchPublicMarket(signal,afterPublication);
 }
-export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null, prepareProfileDisplay=false, hasCarriedProfileFrame=false) {
+export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null, prepareProfileDisplay=false, hasCarriedProfileFrame=false, standaloneProof=false) {
   const preparedSnapshot=useSyncExternalStore(active||displayActive?subscribePreparedBankCatalog:inactiveCatalog,preparedBankCatalogState,preparedBankCatalogState);
   const pricingSource=useMarketDisplaySource(),[pulse,setPulse]=useState(()=>receizKaiNow().pulse);
   // Profile display subscribes to existing public state without activating
@@ -213,11 +213,32 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
       else setSportsStatus(retainedSports?'retained':'missing');
     }).finally(()=>{if(sportsRunning.current===cards)sportsRunning.current=null;});
   },[setCatalog]);
+  // A direct Original already carries its exact display. Keep membership,
+  // quotes and owner updates live. Start collection-only reads on handoff
+  // without cancelling in-flight observations of the same public family.
+  const proofOnly=useRef(standaloneProof);
+  const prepareMissingHints=useCallback(()=>{
+    const held=readPublicCatalog(),family=preparedBankCatalogState().value??preparedBankCatalogState().carried;
+    if(!proofOnly.current&&held&&!preparedDocument&&(!family||family.seed.catalog!==held)){
+      if(held.items.some(item=>item.category==='proof'&&(!item.shareInventory||item.mediaKind===undefined)))void prepareShippedCatalog().catch(()=>{});
+      if(held.sportsCoverage!=='complete'||held.items.some(item=>item.category==='sports'&&!item.sealedAt))void prepareShippedSports().then(()=>{if(retainedSports)setSportsStatus(current=>current==='fresh'?current:'retained');}).catch(()=>{});
+    }
+  },[]);
+  useEffect(()=>{
+    if(!active)return;
+    const expanding=proofOnly.current&&!standaloneProof;
+    proofOnly.current=standaloneProof;
+    if(!expanding||preparedBankCatalogState().bootstrapping)return;
+    const held=readPublicCatalog();
+    if(held?.complete)prepareMissingHints();
+    else{void prepareShippedCatalog().catch(()=>{});void prepareShippedSports().catch(()=>{});}
+    if(held?.sportsCoverage!=='complete')refreshSports();
+  },[active,standaloneProof,refreshSports,prepareMissingHints]);
   const refresh = useCallback(async (quotesOnly=false) => {
     if(quotesOnly){await refreshQuotes(pendingMarketChange.current);return;}
     if (running.current) return;
     lastRefreshAt=Date.now();lastRefreshFailed=false;
-    if(!readPublicCatalog()?.complete){void prepareShippedSports().catch(()=>{});void prepareShippedCatalog().catch(()=>{});}
+    if(!proofOnly.current&&!readPublicCatalog()?.complete){void prepareShippedSports().catch(()=>{});void prepareShippedCatalog().catch(()=>{});}
     // Prepare pricing operands beside discovery, before an object is opened.
     // The overview and direct-object paths share this same read and cache.
     void prepareMarketDisplaySource();
@@ -250,7 +271,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
       setStatus(next?.complete?'live':'stale');
       updateRefreshError({membership:next?.complete?null:membership.error??'The public collection is incomplete. Keeping the last complete collection.'});
     });
-    refreshSports();
+    if(!proofOnly.current)refreshSports();
     await Promise.allSettled([membershipAttempt,quotesAttempt]);
     if (running.current === controller) running.current = null;
   }, [refreshQuotes,refreshSports,updateRefreshError]);
@@ -277,14 +298,8 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
   useEffect(() => {
     if (!active) return;
     let alive=true;
-    const prepared=preparedBankCatalogState(),bank=preparedBankCatalogEnabled()||!!prepared.value||!!prepared.carried;
+    const prepared=preparedBankCatalogState();
     const age=Date.now()-lastRefreshAt,heldFamily=(!!prepared.value||!!prepared.carried||readPublicCatalog()?.complete===true)&&lastRefreshAt>0;
-    const prepareMissingHints=()=>{const held=readPublicCatalog(),family=preparedBankCatalogState().value??preparedBankCatalogState().carried;
-      if(held&&!preparedDocument&&(!family||family.seed.catalog!==held)){
-        if(held.items.some(item=>item.category==='proof'&&(!item.shareInventory||item.mediaKind===undefined)))void prepareShippedCatalog().catch(()=>{});
-        if(held.sportsCoverage!=='complete'||held.items.some(item=>item.category==='sports'&&!item.sealedAt))void prepareShippedSports().then(()=>{if(alive&&retainedSports)setSportsStatus(current=>current==='fresh'?current:'retained');}).catch(()=>{});
-      }
-    };
     if(!prepared.bootstrapping)prepareMissingHints();
     if(prepared.bootstrapping){
       // Available held state renders immediately; local restore only
@@ -292,12 +307,10 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
       void prepareCarriedBankCatalog().then(value=>{if(!alive)return;prepareMissingHints();if(value||readPublicCatalog()?.complete&&lastRefreshAt>0&&Date.now()-lastRefreshAt<refreshInterval){readPublicCatalog();setStatus('stale');}else void refresh();});
     }else if(heldFamily){
       if(age<0||age>=refreshInterval)void refresh();
-    }else if(bank&&!(prepared.phase==='fallback'&&!prepared.value)&&readPublicCatalog()?.revision!=='local-admission'){
-      void refresh();
     }else{
-    void prepareShippedSports().then(()=>{if(alive&&retainedSports)setSportsStatus(current=>current==='fresh'?current:'retained');}).catch(()=>{});
-    void prepareShippedCatalog().catch(()=>{});
-    void refresh();
+      // refresh() seeds absent inputs itself. A complete family with no
+      // observation clock only needs the missing hints prepared above.
+      void refresh();
     }
     let timer:ReturnType<typeof setTimeout>;
     const poll=()=>{const age=Date.now()-lastRefreshAt;if(lastRefreshAt>0&&age>=0&&age<refreshInterval){timer=setTimeout(poll,refreshInterval-age);return;}if(document.visibilityState==='visible'&&!preparedBankCatalogState().bootstrapping)void refresh();timer=setTimeout(poll,refreshInterval);};
@@ -306,14 +319,14 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
       if(document.visibilityState!=='visible')return;
       if(pendingMarketChange.current||quoteFailed.current&&!lastRefreshFailed){void refresh(true);return;}
       if(preparedBankCatalogState().bootstrapping)return;
-      if(sportsFailed.current||readPublicCatalog()?.sportsCoverage==='missing')refreshSports();
+      if(!proofOnly.current&&(sportsFailed.current||readPublicCatalog()?.sportsCoverage==='missing'))refreshSports();
       const age=Date.now()-lastRefreshAt,prepared=preparedBankCatalogState();
       if(lastRefreshAt>0&&age>=0&&age<refreshInterval&&!lastRefreshFailed&&prepared.phase!=='fallback'&&readPublicCatalog()?.complete)return;
       void refresh();
     };
     document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake);
     return () => { alive=false;clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); running.current?.abort(); running.current = null;quoteRead.current?.controller.abort();quoteRead.current=null;sportsRunning.current?.abort();sportsRunning.current=null; };
-  }, [active, refresh,refreshSports]);
+  }, [active, refresh,refreshSports,prepareMissingHints]);
   useEffect(()=>{if(!displayActive)return;const update=()=>{if(document.visibilityState==='visible')setPulse(previous=>Math.max(previous,receizKaiNow().pulse));};update();const timer=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('pageshow',update);window.addEventListener('focus',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);window.removeEventListener('focus',update);};},[displayActive]);
   const pricedCatalog=useMemo(()=>active&&displayActive?publicCatalogAtPulse(catalog,pricingSource,pulse,selectedItemId):catalog,[catalog,pricingSource,pulse,active,displayActive,selectedItemId]);
   const prepared=preparedBankCatalogEnabled()||preparedSnapshot.value||preparedSnapshot.carried?preparedSnapshot:null,family=prepared?.value??prepared?.carried;

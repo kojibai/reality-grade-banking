@@ -34,7 +34,8 @@ function ExplorerContents({active=true,path,openingProfile,initialSource,initial
  const marketPath=useRef(id?'/explore/':collectionPath);if(collection)marketPath.current=collectionPath;
  const category=assetCategories.find(item=>item.path===marketPath.current),cap=collectionPath==='/market-cap/',guide=learningPages.find(page=>page.slug==='global-market-cap')!;
  const held=id?(initialAsset?.id===id?selectPublicAsset(initialAsset,retainedPublicAsset(id),false):assetPageSeed(id)):null;
- const readSource=usePublicMarket(active&&!profile,active,id,!!profile,!!openingProfile),source=initialSource??readSource;
+ const standaloneProof=held?.category==='proof'&&!retainMarket.current;
+ const readSource=usePublicMarket(active&&!profile,active,id,!!profile,!!openingProfile,standaloneProof),source=initialSource??readSource;
  const refreshed=id?source.catalog?.items.find(item=>item.id===id):null,candidate=selectPublicAsset(held,refreshed,source.status==='live');
  const item=candidate?retainPublicMomentManifest(retainAssetOwnerPortrait(candidate,held),held??undefined):null;
  const unavailable=!!id&&(id===unavailableAssetId||source.status==='live'&&source.catalog?.complete);
