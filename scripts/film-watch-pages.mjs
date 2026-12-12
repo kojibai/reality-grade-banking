@@ -19,7 +19,7 @@ function captionParagraphs(vtt){
 
 export async function writeFilmWatchPages({outdir,origin,films}){
  const metadata=JSON.parse(await readFile(new URL('./film-watch-metadata.json',import.meta.url),'utf8'));
- const paths=[],entries=[];
+ const paths=[],entries=[],search={};
  for(const {file,title,options} of films){
   if(!/^[a-z0-9-]+$/.test(file)||!title||paths.includes(filmWatchPath(file)))throw Error('INVALID_FILM_WATCH_ENTRY');
   const {published,durationSeconds}=metadata[file]??{};
@@ -28,6 +28,7 @@ export async function writeFilmWatchPages({outdir,origin,films}){
   const paragraphs=captionParagraphs(await readFile('public'+media+'.en.vtt','utf8'));
   if(!paragraphs.length)throw Error('FILM_WATCH_TRANSCRIPT_MISSING: '+file);
   const description=paragraphs.slice(0,3).join(' ');
+  search[file]=paragraphs.join(' ');
   const path=filmWatchPath(file),canonical=origin+path,video=origin+media+'.mp4',thumbnail=origin+poster;
   const data={'@context':'https://schema.org','@type':'VideoObject',name:title,description,thumbnailUrl:[thumbnail],uploadDate:published,duration:'PT'+durationSeconds+'S',contentUrl:video,inLanguage:'en',url:canonical};
   const schema=JSON.stringify(data).replaceAll('<','\\u003c');
@@ -47,6 +48,7 @@ export async function writeFilmWatchPages({outdir,origin,films}){
   paths.push(path);
   entries.push('<url><loc>'+canonical+'</loc><video:video><video:thumbnail_loc>'+thumbnail+'</video:thumbnail_loc><video:title>'+text+'</video:title><video:description>'+summary+'</video:description><video:content_loc>'+video+'</video:content_loc><video:duration>'+durationSeconds+'</video:duration><video:publication_date>'+published+'</video:publication_date></video:video></url>');
  }
+ await writeFile(join(outdir,'guide/films/search.json'),JSON.stringify(search)+'\n');
  await writeFile(join(outdir,'video-sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">'+entries.join('')+'</urlset>');
  return paths;
 }

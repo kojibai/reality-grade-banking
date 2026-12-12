@@ -1,10 +1,18 @@
 {
+  "bankeiz-add-a-store-product": {
+    "published": "2026-12-12",
+    "durationSeconds": 18
+  },
   "bankeiz-agent-story": {
     "published": "2026-12-11",
     "durationSeconds": 23
   },
   "bankeiz-agent-walkthrough": {
     "published": "2026-12-11",
+    "durationSeconds": 20
+  },
+  "bankeiz-ask-your-twin": {
+    "published": "2026-12-12",
     "durationSeconds": 20
   },
   "bankeiz-book": {
@@ -23,6 +31,10 @@
     "published": "2026-12-11",
     "durationSeconds": 11
   },
+  "bankeiz-set-booking-hours": {
+    "published": "2026-12-12",
+    "durationSeconds": 20
+  },
   "bankeiz-choose-a-time": {
     "published": "2026-12-11",
     "durationSeconds": 14
@@ -30,6 +42,10 @@
   "bankeiz-client-workspace": {
     "published": "2026-12-11",
     "durationSeconds": 20
+  },
+  "bankeiz-create-an-original": {
+    "published": "2026-12-12",
+    "durationSeconds": 25
   },
   "bankeiz-earn-from-originals": {
     "published": "2026-12-11",
@@ -99,6 +115,10 @@
     "published": "2026-12-11",
     "durationSeconds": 19
   },
+  "bankeiz-publish-a-store-product": {
+    "published": "2026-12-12",
+    "durationSeconds": 23
+  },
   "bankeiz-receipt-record": {
     "published": "2026-12-11",
     "durationSeconds": 18
@@ -118,6 +138,10 @@
   "bankeiz-review-before-sending": {
     "published": "2026-12-11",
     "durationSeconds": 24
+  },
+  "bankeiz-set-up-your-twin": {
+    "published": "2026-12-12",
+    "durationSeconds": 20
   },
   "bankeiz-share-a-checkout-link": {
     "published": "2026-12-11",

@@ -159,6 +159,7 @@ export function learnArticle(page, pages, escape) {
   return `${learnHeader()}<main id="main" class="learn-shell article-main"${['messages','get-paid','payments','your-account'].includes(page.slug)?' data-coop':''}>
     <a class="article-back text-action" href="${notice ? '/' : '/learn/guides/'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>${notice ? 'Back to bank' : 'All guides'}</a>
     <div class="article-heading">${notice ? `<div class="article-notice-meta">Account information · Updated ${escape(page.updated)}</div>` : `<div class="learning-eyebrow">${escape(page.group??'Learn')} · The complete picture</div>`}<h1>${escape(page.title)}</h1><p>${escape(page.intro)}</p></div>
+    ${page.slug==='creating-an-asset'?`<section id="create-an-original" class="learn-films" aria-label="Create an Original walkthrough">${learnFilm('bankeiz-create-an-original','Create an Original')}</section>`:''}
     ${page.slug==='receiz-id'?`<section class="learn-films" aria-label="Identity Record film">${learnFilm('bankeiz-identity-in-hand','New device. Same way to get paid')}</section>`:''}
     ${page.slug==='offline-banking'?`<section class="learn-films" aria-label="Offline banking films">${learnFilm('bankeiz-offline-banking','The market can keep moving')}${learnFilm('bankeiz-check-held-note','Check a held Note offline')}</section>`:''}
     ${page.visual?learningVisual(page,escape):''}
