@@ -26,14 +26,15 @@ const bankStyles=['/assets/bank.css','/assets/public-host.css'],bankCss={'/asset
 const privateBankStyles=bankOwnedStyles(bankStyles,{host:{name:'PublicAssetTradeHost',file:'assets/public-host.js',css:['assets/public-host.css']}});
 
 it('carries the existing small Discover body beside Bank while Feed stays lightweight',()=>{
- const builderStatements=['navigationPages=','bankRuntime=','navigation=','bundle=','bankBundle='].map(statement).join('\n');
- const [bundle,bankBundle]=new Function('navigationScript','publicPages','compactNavigation','bankAppearanceHead','feedState','publicRouteAliases','bankHead','bankEntry','bankStyles','privateBankStyles','bankCss','bankContent','exampleBanks','publicCss',staticNavigationStatements+builderStatements+';return [bundle,bankBundle];')(navigationScript,pages,compactNavigation,bankAppearanceHead,{profileNames:[]},{},'<title>Bank</title>','/assets/bank-held.js',bankStyles,privateBankStyles,bankCss,'Frozen Bank content',{pages,shared:''},'html.learn-surface{color:navy}');
+ const builderStatements=['navigationPages=','bankRuntime=','navigation=','publicNavigation=','bundle=','runtimeBundle=','bankBundle='].map(statement).join('\n');
+ const [bundle,runtimeBundle,bankBundle]=new Function('navigationScript','publicPages','compactNavigation','bankAppearanceHead','feedState','publicRouteAliases','bankHead','bankEntry','bankStyles','privateBankStyles','bankCss','bankContent','exampleBanks','publicCss',staticNavigationStatements+builderStatements+';return [bundle,runtimeBundle,bankBundle];')(navigationScript,pages,compactNavigation,bankAppearanceHead,{profileNames:[]},{},'<title>Bank</title>','/assets/bank-held.js',bankStyles,privateBankStyles,bankCss,'Frozen Bank content',{pages,shared:''},'html.learn-surface{color:navy}');
  const value=read(bundle),discover=value.pages['/discover/'];
  expect(discover).toMatchObject({runtime:'discover',entry:'/assets/discover-held.js',title:'Discover | Bankeiz'});
  expect(expand(discover.head,value.styles)).toBe(discoverHead);
  expect(expand(discover.content,value.styles)).toBe(pages['/discover/'].content);expect(value.pages['/feed/']).toMatchObject({runtime:'feed',entry:'/assets/feed-held.js',content:''});expect(expand(value.pages['/feed/'].head,value.styles)).toBe(feedHead);expect(bundle).not.toContain('Older Feed body');
  expect(expand(value.bank.content,value.styles)).toBe('Frozen Bank content');expect(expand(value.pages['/learn/guide/'].content,value.styles)).toBe('<main>Unvisited static guide</main>');
  expect(value.bank.styles).toEqual(['/assets/bank.css']);expect(Object.keys(value.bank.css)).toEqual(bankStyles);
+ expect(read(runtimeBundle)).toEqual({...value,learnCss:'html.learn-surface{color:navy}'});
  const home=read(bankBundle);
  expect(home.learnCss).toBe('html.learn-surface{color:navy}');expect(value.learnCss).toBeUndefined();
  expect(home.bank.css).toBeUndefined();expect(home.bank.styles).toEqual(value.bank.styles);
