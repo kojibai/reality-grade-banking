@@ -14,6 +14,11 @@
 
 ## Read public content without running the app
 - [Public reading directory](https://bankeiz.com/read/public/)
+- [Machine-readable page index and text links](https://bankeiz.com/read/public/index.json)
+- [Conformance without the interactive console](https://bankeiz.com/read/pages/conformance/index.txt)
+- [Conformance requirements and coverage JSON](https://bankeiz.com/read/pages/conformance/coverage.json)
+- [Conformance protocol JSON](https://bankeiz.com/read/pages/conformance/protocol.json)
+- [Film watch pages and transcripts](https://bankeiz.com/video-sitemap.xml)
 - [All public Originals and their owners](https://bankeiz.com/read/catalog/)
 - [Retained public Ledger evidence](https://bankeiz.com/read/ledger/)
 - Reading pages contain ordinary links and have an index.txt text counterpart. App pages advertise their reading view with rel=alternate.

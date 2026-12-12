@@ -24,7 +24,8 @@ import {withPublicIllustration} from './public-imagery.mjs';
 import {crystallizePublicDiagrams} from './crystal-diagrams.mjs';
 import {meetingPage,meetingContent,meetingPreviewCss} from './meeting-page.mjs';
 import {bankingPage,bankingContent} from './banking-page.mjs';
-import {guidePage,guideContent,guideStyles} from './user-guide-page.mjs';
+import {guidePage,guideFilmEntries,guideContent,guideStyles} from './user-guide-page.mjs';
+import {writeFilmWatchPages} from './film-watch-pages.mjs';
 import {productPreviewCss} from './product-walkthrough.mjs';
 import {portabilityPages,portabilityContent} from './portability-page.mjs';
 import {economyPages,economyContent} from './economy-page.mjs';
@@ -418,7 +419,8 @@ const libraryResult=await writeClientWorkLibrary({outdir:'dist',pages:clientWork
 console.log(`Built ${libraryResult.pages} complete static client-work resources and ${libraryResult.downloads} usable text downloads, without app startup payloads.`);
 await mkdir('dist/ledger/proofs',{recursive:true});
 await writeFile('dist/ledger/proofs/index.html',runtimeDocumentHtml(runtimeDocuments.get('/ledger/proofs/'),'ledger'));
-const urls = [...metadataPages.filter(page=>!page.noindex).map(page=>page.path),'/analytics/','/vote/',...assetPaths];
+const filmPaths=await writeFilmWatchPages({outdir:'dist',origin,films:guideFilmEntries});
+const urls = [...metadataPages.filter(page=>!page.noindex).map(page=>page.path),'/analytics/','/vote/',...assetPaths,...filmPaths];
 if(urls.length>50000)throw Error('SITEMAP_PARTITION_REQUIRED');
 // Omit lastmod rather than claiming that a build or a live pulse rewrote every
 // guide. Canonical publication dates can be added when they are source-backed.

@@ -485,6 +485,14 @@
       "destination": "/guide/index.html"
     },
     {
+      "source": "/guide/films/:film([a-z0-9-]+)/",
+      "destination": "/guide/films/:film/index.html"
+    },
+    {
+      "source": "/guide/films/:film([a-z0-9-]+)",
+      "destination": "/guide/films/:film/index.html"
+    },
+    {
       "source": "/banking",
       "destination": "/banking/index.html"
     },

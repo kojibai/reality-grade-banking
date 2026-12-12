@@ -1,5 +1,5 @@
 import {Window} from 'happy-dom';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {copyFile,mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {READING_PAGE_SIZE,createReadingDocument,escapeReading,readingLink,readingLinks,readingParagraph,renderReadingDocument,publicCatalogReading,publicLedgerReading} from '../server/public-reading-document.ts';
 
@@ -41,18 +41,34 @@ export async function writePublicReadingPages({outdir,pages,catalog,ledger}){
   // Alternate reading representations keep their application canonical and links.
   if(document.canonical==='https://bankeiz.com'+path)sitemapPaths.push(path);
  };
- const guideLinks=[];
+ const guideLinks=[],publicPages=[];
+ const conformanceResources=[
+  {file:'coverage.json',source:'src/conformance/coverage.json',label:'Conformance requirements and coverage'},
+  {file:'protocol.json',source:'institution/conformance-protocol.json',label:'Conformance protocol'},
+ ];
+ const conformanceLinks=conformanceResources.map(({file,label})=>({label,href:'/read/pages/conformance/'+file}));
  for(const [path,page]of Object.entries(pages)){
   const canonical='https://bankeiz.com'+path,body=readingPageContent(page.content,canonical),reading='/read/pages'+path;
-  await write(reading,createReadingDocument(page.title,page.description??'',canonical,[body,readingLinks('Public source directories',[{label:'All public Originals',href:'/read/catalog/'},{label:'Retained public Ledger',href:'/read/ledger/'}]) ]));
+  const resources=path==='/conformance/'?[readingLinks('Conformance in JSON',conformanceLinks)]:[];
+  await write(reading,createReadingDocument(page.title,page.description??'',canonical,[body,...resources,readingLinks('Public source directories',[{label:'All public Originals',href:'/read/catalog/'},{label:'Retained public Ledger',href:'/read/ledger/'}]) ]));
+  if(resources.length)await Promise.all(conformanceResources.map(({file,source})=>copyFile(source,join(outdir,reading,file))));
   guideLinks.push({label:page.title,href:reading});
+  publicPages.push({title:page.title,canonical,html:'https://bankeiz.com'+reading,text:'https://bankeiz.com'+reading+'index.txt'});
  }
  for(let page=1;page<=Math.max(1,Math.ceil(catalog.items.length/READING_PAGE_SIZE));page++)await write('/read/catalog/'+(page===1?'':page+'/'),publicCatalogReading(catalog.items,catalog.observedAt,page));
  for(let page=1;page<=Math.max(1,Math.ceil(ledger.records.length/READING_PAGE_SIZE));page++)await write('/read/ledger/'+(page===1?'':page+'/'),publicLedgerReading(ledger.records,ledger.capturedAt,page));
  await write('/read/public/',createReadingDocument('Bankeiz public reading','Public text, source observations and evidence without running the account app.','https://bankeiz.com/read/public/',[
   readingParagraph('Open a named Original for its complete carried public text, price observation, valuation inputs, proof references and permitted material links. Private identities, accounts and receipts are not part of this directory.'),
-  readingLinks('Public content',[{label:'Public Originals and owners',href:'/read/catalog/'},{label:'Public Ledger capture',href:'/read/ledger/'}]),readingLinks('Public pages',guideLinks),
+  readingLinks('Public content',[{label:'Public Originals and owners',href:'/read/catalog/'},{label:'Public Ledger capture',href:'/read/ledger/'},{label:'Machine-readable page index',href:'/read/public/index.json'},...conformanceLinks]),readingLinks('Public pages',guideLinks),
  ]));
+ await writeFile(join(outdir,'read/public/index.json'),JSON.stringify({
+  schema:'bankeiz.public-reading-index.v1',
+  pages:publicPages,
+  originals:'https://bankeiz.com/read/catalog/',
+  ledger:'https://bankeiz.com/read/ledger/',
+  conformance:conformanceLinks.map(({label,href})=>({label,url:'https://bankeiz.com'+href})),
+  videos:'https://bankeiz.com/video-sitemap.xml',
+ })+'\n');
  await writeFile(join(outdir,'reading-sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+sitemapPaths.map(path=>`<url><loc>https://bankeiz.com${escapeReading(path)}</loc></url>`).join('')+'</urlset>');
  return{pages:paths.length,assets:catalog.items.length,publicRecords:ledger.records.length};
 }

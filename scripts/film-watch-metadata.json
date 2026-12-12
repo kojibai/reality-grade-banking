@@ -1,0 +1,146 @@
+{
+  "bankeiz-agent-story": {
+    "published": "2026-12-11",
+    "durationSeconds": 23
+  },
+  "bankeiz-agent-walkthrough": {
+    "published": "2026-12-11",
+    "durationSeconds": 20
+  },
+  "bankeiz-book": {
+    "published": "2026-12-11",
+    "durationSeconds": 26
+  },
+  "bankeiz-business-studio": {
+    "published": "2026-12-11",
+    "durationSeconds": 22
+  },
+  "bankeiz-check-held-note": {
+    "published": "2026-12-11",
+    "durationSeconds": 14
+  },
+  "bankeiz-check-received-payment": {
+    "published": "2026-12-11",
+    "durationSeconds": 11
+  },
+  "bankeiz-choose-a-time": {
+    "published": "2026-12-11",
+    "durationSeconds": 14
+  },
+  "bankeiz-client-workspace": {
+    "published": "2026-12-11",
+    "durationSeconds": 20
+  },
+  "bankeiz-earn-from-originals": {
+    "published": "2026-12-11",
+    "durationSeconds": 28
+  },
+  "bankeiz-follow-the-next-payment": {
+    "published": "2026-12-11",
+    "durationSeconds": 25
+  },
+  "bankeiz-get-paid": {
+    "published": "2026-12-11",
+    "durationSeconds": 27
+  },
+  "bankeiz-how-value-works": {
+    "published": "2026-12-11",
+    "durationSeconds": 34
+  },
+  "bankeiz-identity-in-hand": {
+    "published": "2026-12-11",
+    "durationSeconds": 19
+  },
+  "bankeiz-inspect-a-public-original": {
+    "published": "2026-12-11",
+    "durationSeconds": 31
+  },
+  "bankeiz-learn": {
+    "published": "2026-12-11",
+    "durationSeconds": 34
+  },
+  "bankeiz-let-the-work-open-doors": {
+    "published": "2026-12-11",
+    "durationSeconds": 20
+  },
+  "bankeiz-offline-banking": {
+    "published": "2026-12-11",
+    "durationSeconds": 25
+  },
+  "bankeiz-open-the-proof": {
+    "published": "2026-12-11",
+    "durationSeconds": 32
+  },
+  "bankeiz-payment-confidence": {
+    "published": "2026-12-11",
+    "durationSeconds": 22
+  },
+  "bankeiz-payment-record": {
+    "published": "2026-12-11",
+    "durationSeconds": 14
+  },
+  "bankeiz-payment-review": {
+    "published": "2026-12-11",
+    "durationSeconds": 21
+  },
+  "bankeiz-protect-a-vault": {
+    "published": "2026-12-11",
+    "durationSeconds": 21
+  },
+  "bankeiz-public-original": {
+    "published": "2026-12-11",
+    "durationSeconds": 17
+  },
+  "bankeiz-public-profile": {
+    "published": "2026-12-11",
+    "durationSeconds": 19
+  },
+  "bankeiz-receipt-record": {
+    "published": "2026-12-11",
+    "durationSeconds": 18
+  },
+  "bankeiz-recovery-story": {
+    "published": "2026-12-11",
+    "durationSeconds": 24
+  },
+  "bankeiz-recovery-walkthrough": {
+    "published": "2026-12-11",
+    "durationSeconds": 18
+  },
+  "bankeiz-replay-a-calculation": {
+    "published": "2026-12-11",
+    "durationSeconds": 25
+  },
+  "bankeiz-review-before-sending": {
+    "published": "2026-12-11",
+    "durationSeconds": 24
+  },
+  "bankeiz-share-a-checkout-link": {
+    "published": "2026-12-11",
+    "durationSeconds": 20
+  },
+  "bankeiz-sign-and-inspect-an-original": {
+    "published": "2026-12-11",
+    "durationSeconds": 50
+  },
+  "bankeiz-spot-a-changed-copy": {
+    "published": "2026-12-11",
+    "durationSeconds": 20
+  },
+  "bankeiz-vault-story": {
+    "published": "2026-12-11",
+    "durationSeconds": 25
+  },
+  "bankeiz-vault-walkthrough": {
+    "published": "2026-12-11",
+    "durationSeconds": 21
+  },
+  "participant": {
+    "published": "2026-12-11",
+    "durationSeconds": 93
+  },
+  "bankeiz-receive-directly": {
+    "published": "2026-12-12",
+    "durationSeconds": 31
+  }
+}
