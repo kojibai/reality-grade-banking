@@ -41,7 +41,7 @@ jobs:
         if: steps.selection.outputs.changed == 'true'
         run: |
           node scripts/build-asset-title-index.mjs --check
-          npm test -- --maxWorkers=1 tests/public-market-seed-history-continuity.test.ts tests/live-asset-first-frame.test.ts tests/profile-growth.test.ts tests/profile-current-cap.test.tsx
+          npm test -- --maxWorkers=1 tests/public-market-seed-history-continuity.test.ts tests/prepared-public-display-retention.test.ts tests/live-asset-first-frame.test.ts tests/profile-growth.test.ts tests/profile-current-cap.test.tsx
       - name: Verify every saved frame and the delivery budgets before promotion
         if: steps.selection.outputs.changed == 'true'
         run: npm run build

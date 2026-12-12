@@ -107,7 +107,7 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
     const type = response.headers.get('content-type') ?? 'application/octet-stream';
     if (!original) {
       if (!type.includes('application/json')) throw new Error('Receiz public source returned an unsupported response.');
-      const input = JSON.parse(new TextDecoder().decode(bytes));
+      let input = JSON.parse(new TextDecoder().decode(bytes));
       // Project public discovery fields only; carried audio lyrics remain available
       // in the same response so reading does not reopen the Original.
       if(target.pathname.endsWith('/provenance')){
@@ -121,7 +121,7 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
          const selected=response.headers.get('x-receiz-public-material-revision');
          if(!selected||!/^[a-f0-9]{64}$/.test(selected)||input.transport?.publicMembership?.revision!==selected)throw Error('The selected public collection is unavailable.');
         }
-        curatePublicMarketMembership(input);
+        input=curatePublicMarketMembership(input);
         if(!prepared){const catalog=parsePublicMarket(input);if(!catalog.complete||!catalog.revision)throw Error('Receiz public collection is unavailable.');}
       } else if (target.pathname === '/api/game/sports/economy') {
         if (input.ok !== true || input.schema !== 'receiz.sports_economy.live_inventory.v1' || !Array.isArray(input.cards) || input.cards.length > 100000) throw new Error('Public sports inventory is unavailable.');
@@ -204,8 +204,18 @@ export function curatePublicCapitalization(input: Record<string, unknown>) {
 }
 export function publicMarketPlugin(): Plugin { return { name: 'receiz-public-market', configureServer(server) { server.middlewares.use((req,res,next)=>{void publicDocumentMiddleware(req,res,next);});server.middlewares.use((req, res, next) => { void publicMarketMiddleware(req, res, next); }); }, configurePreviewServer(server) { server.middlewares.use((req,res,next)=>{void publicDocumentMiddleware(req,res,next);});server.middlewares.use((req, res, next) => { void publicMarketMiddleware(req, res, next); }); } }; }
 
+// A packaged seed carries quotes beside membership. Keep the caller's seed
+// intact and serialize the independently selected snapshot only once.
+export function publicMembershipOnly(input:Record<string,unknown>){
+ if(!('snapshot' in input))return input;
+ const membership={...input};
+ delete membership.snapshot;
+ return membership;
+}
+
 /** The existing public discovery projection, shared by initial and accepted-delta preparation. */
 export function curatePublicMarketMembership(input:Record<string,unknown>):Record<string,unknown>{
+        input=publicMembershipOnly(input);
         const transport = input.transport as Record<string,unknown>|undefined;
         if (input.ok !== true || !transport || !Array.isArray(transport.publicOriginals)) throw new Error('Receiz public collection is unavailable.');
         const spotlight=readPublicSpotlightPlacements(transport.spotlight);

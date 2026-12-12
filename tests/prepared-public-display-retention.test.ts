@@ -17,12 +17,16 @@ delete (weakRow as Record<string,unknown>).sealedBirths;delete (weakRow as Recor
 const weakSports={ok:true,schema:'receiz.sports_economy.live_inventory.v1',fallback:true,generatedAt:'2026-11-05T01:53:52.987Z',cards:[{...weakCard,valuationRow:weakRow}]};
 const previous={membership,snapshot:quotes,sports:weakSports,capitalization:capitalizationFile,history:historyFile,preparedLedger:{held:'accepted-public-ledger-prefix'}};
 
-it('repairs an old display representation with one membership read and preserves its existing financial operands',async()=>{
- const read=vi.fn(async(kind:string)=>{if(kind!=='membership')throw Error('Retained operands must not be fetched again.');return structuredClone(membership);});
+it.each(['membership','combined seed'])('repairs an old display representation with one membership read and preserves its existing financial operands (%s)',async format=>{
+ const source=format==='membership'?membership:membershipFile;
+ const supplied=structuredClone(source);
+ const read=vi.fn(async(kind:string)=>{if(kind!=='membership')throw Error('Retained operands must not be fetched again.');return supplied;});
  const prepareLedger=vi.fn(async(value:unknown)=>value);
  const result=JSON.parse((await preparePublicMarketRenderMaterial({previousMaterial:JSON.stringify(previous),read,prepareLedger})).material);
  expect(read.mock.calls).toEqual([['membership']]);expect(prepareLedger).toHaveBeenCalledExactlyOnceWith(previous.preparedLedger);
  expect(result.publicDisplayPolicy).toBe(policy);expect(result.membership).toEqual(membership);
+ expect(result.membership).not.toHaveProperty('snapshot');
+ if(format==='combined seed')expect(supplied).toEqual(membershipFile);
  expect(result.snapshot).toEqual(quotes);expect(result.capitalization).toEqual(capitalizationFile);expect(result.history).toEqual(historyFile);expect(result.preparedLedger).toEqual(previous.preparedLedger);
 });
 
@@ -30,6 +34,15 @@ it('does no public operand work when the already-held representation uses the cu
  const read=vi.fn(async()=>{throw Error('Current held representation must be reused.');});
  const result=JSON.parse((await preparePublicMarketRenderMaterial({previousMaterial:JSON.stringify({...previous,publicDisplayPolicy:policy}),read})).material);
  expect(read).not.toHaveBeenCalled();expect(result).toEqual({...previous,publicDisplayPolicy:policy});
+});
+
+it('reuses a legacy combined seed without nesting its quotes in the repaired material',async()=>{
+ const read=vi.fn(async()=>{throw Error('No operand read is needed.');});
+ const held={...previous,publicDisplayPolicy:policy};
+ const previousMaterial=JSON.stringify({...held,membership:{...membership,snapshot:quotes}});
+ const {material}=await preparePublicMarketRenderMaterial({previousMaterial,read});
+ expect(read).not.toHaveBeenCalled();
+ expect(JSON.parse(material)).toEqual(held);
 });
 
 it('carries the held sealed sports history into a weaker fresh preparation without opening old proofs',async()=>{

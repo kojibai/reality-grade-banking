@@ -4,7 +4,7 @@ import {mergePublicQuotes,parsePublicMarket,retainPublicArtwork,retainPublicProf
 import {retainPublicMomentManifest} from '../src/receiz/public-asset-manifest.js';
 import {compatibleShareInventory} from '../src/receiz/market-share-inventory.js';
 import {mergePublicSports,retainPublicSportsInput} from '../src/receiz/public-sports.js';
-import {curatePublicMarketMembership,readReceizPublicMarketSource} from './public-market.js';
+import {curatePublicMarketMembership,publicMembershipOnly,readReceizPublicMarketSource} from './public-market.js';
 import {buildMarketHistory} from '../src/receiz/market-projection/build-history.js';
 import {sameShareInventoryPrefix} from '../src/receiz/market-projection/history-additions.js';
 import {parseMarketHistory} from '../src/receiz/market-projection/history.js';
@@ -34,6 +34,10 @@ export function publicMarketSeedQuotes(snapshot:unknown,wanted:ReadonlySet<strin
  * and selectors supply these display bytes; no Original or identity is opened. */
 export type PublicMarketMaterialPreparation={read?:(kind:PublicMarketOperand)=>Promise<unknown>;selectionKey?:string;history?:unknown;ledgerCacheGzipB64u?:string;previousMaterial?:string;refreshMarket?:true;membership?:Record<string,unknown>;changedQuotes?:Array<Record<string,unknown>>;prepareLedger?:(previous:unknown)=>Promise<unknown>;prepareMarket?:(input:Record<string,unknown>,selected?:{membership:unknown;catalog:PublicMarketCatalog})=>Promise<{history:unknown;asOfPulse:number}>};
 async function materialResult(value:Record<string,unknown>,prepare?:PublicMarketMaterialPreparation['prepareMarket'],catalog?:PublicMarketCatalog){
+ // Fresh reads and retained ledger-only updates can also carry a combined seed.
+ if(value.snapshot&&value.membership&&typeof value.membership==='object'){
+  value.membership=publicMembershipOnly(value.membership as Record<string,unknown>);
+ }
  if(prepare){const state=await prepare(value,catalog?{membership:value.membership,catalog}:undefined);value={...value,history:state.history,marketPrepared:{schema:'bank.public-market.prepared.v1',asOfPulse:state.asOfPulse}};}
  const material=JSON.stringify({...value,publicDisplayPolicy:PUBLIC_DISPLAY_POLICY});if(Buffer.byteLength(material)>MAX)throw Error('PUBLIC_MARKET_RENDER_CAPACITY');return {material,generation:createHash('sha256').update(material).digest('hex')};
 }
