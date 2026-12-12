@@ -24,13 +24,23 @@ it.each(['/your-twin/','/action/'])('publishes %s with both sides, native conver
   expect(brain?.getAttribute('srcset')).toBe('/learn/twin-intelligence/twin-brain-600.webp 600w, /learn/twin-intelligence/twin-brain.webp 1024w');
   expect(crystal?.querySelector('[data-af-charge] .af-energy path')).not.toBeNull();
  }else expect(crystal).toBeNull();
- expect(doc.querySelector('iframe,canvas,video')).toBeNull();
+ expect(doc.querySelector('iframe,canvas')).toBeNull();
+ const filmFiles=path==='/your-twin/'?['bankeiz-set-up-your-twin','bankeiz-ask-your-twin']:[];
+ const fallbackPlayers=[...doc.querySelectorAll('[data-learn-film] noscript video')];
+ expect([...doc.querySelectorAll('video')]).toEqual(fallbackPlayers);
+ expect(fallbackPlayers.map(player=>player.getAttribute('src'))).toEqual(filmFiles.map(file=>'/films/'+file+'.mp4'));
+ expect(fallbackPlayers.every(player=>player.getAttribute('preload')==='none')).toBe(true);
+ const filmPosters=[...doc.querySelectorAll('[data-learn-film] img.learn-film-poster')];
+ expect(filmPosters.map(poster=>poster.getAttribute('src'))).toEqual(filmFiles.map(file=>'/films/'+file+'.webp'));
+ const filmPlayers=[...doc.querySelectorAll<HTMLTemplateElement>('[data-learn-film] template')].map(template=>template.content.querySelector('video'));
+ expect(filmPlayers).toHaveLength(filmFiles.length);
+ expect(filmPlayers.every(player=>player?.getAttribute('preload')==='none'&&!player.hasAttribute('src'))).toBe(true);
  // The actual product walkthrough includes populated, local example artwork.
  const portrait=doc.querySelector('[data-coop-twin] [data-twin-portrait]');
  expect(portrait?.getAttribute('src')).toContain('https://receiz.com/api/storage/object?bucket=receiz-world-media&path=world%2Feecb99a0-9c6a-4e89-813b-f76331ea9c41%2Favatar%2F');
  expect(doc.querySelectorAll('[data-twin-portrait]')).toHaveLength(1);
  for(const image of doc.querySelectorAll('main img:not([data-twin-portrait])')){
-  if(image===brain)continue;
+  if(image===brain||filmPosters.includes(image))continue;
   expect(image.closest('.product-screen')).not.toBeNull();
   expect(exampleAssets.map(asset=>asset.image)).toContain(image.getAttribute('src'));
  }
