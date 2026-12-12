@@ -1,4 +1,4 @@
-# Reality-Grade Banking
+# Reality-grade Banking
 
 **An open banking architecture for the proof-native economy.**
 
@@ -7,14 +7,14 @@
 [![Bankeiz 10.0.0](https://img.shields.io/badge/Bankeiz-10.0.0-2349d8.svg)](docs/releases/10.0.0.md)
 [![Receiz v129](https://img.shields.io/badge/Receiz-129.5.0-2349d8.svg)](package.json)
 
-Reality-Grade Banking is an open banking architecture and receiving standard for money
+Reality-grade Banking is an open banking architecture and receiving standard for money
 and assets that preserve their proof, ownership and history as they move.
 This repository brings the working implementation, published requirements,
 independent verification tools, matching native sources and integration
 materials together in one inspectable foundation.
 
 **Receiz provides the underlying proof infrastructure. Bankeiz is the live
-branded reference implementation of Reality-Grade Banking.**
+branded reference implementation of Reality-grade Banking.**
 It brings money, assets and their evidence into one account: send and receive
 payments, carry funded Notes, own and exchange supported assets, and follow a
 transaction back to its sources. It is a complete product and a working

@@ -6,7 +6,7 @@ import {noteContinuityGuideSections} from '../src/content/note-continuity.mjs';
 import {realityGradeContent} from '../scripts/reality-grade-page.mjs';
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-it('shows one Settlement Note specimen on Reality-Grade Banking',()=>{
+it('shows one Settlement Note specimen on Reality-grade Banking',()=>{
  const html=realityGradeContent(),art=html.match(/<div class="reality-note-art reveal">(.*?)<\/figure><\/div>/s)![1];
  expect(art.match(/<img /g)).toHaveLength(1);
  expect(art).toContain('/learn/settlement-note.webp');

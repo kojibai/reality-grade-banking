@@ -183,3 +183,16 @@ it('keeps Kai genesis coordinates out of the displayed profile growth window',()
  expect(series?.first).toBe(Date.parse('2026-02-11'));
  expect(series?.points.map(point=>point.count)).toEqual([2,3]);
 });
+
+it('uses only the exact public registration for a legacy owner, keeping every Original and inventory field',async()=>{
+ const {withRegisteredOwners}=await import('../scripts/static-profile-registration');
+ const card=publishedDirectory.cards.find(c=>c.username==='receiz_v6jzy23taylvego4d')!;
+ const row={id:'one',receizId:'one',title:'Original',ownerUserId:card.userId,ownerUsername:card.username,ownerCreatedAt:'2024-05-10T06:46:23.777Z',ownerDisplayName:'8'};
+ const build=(fields:Partial<typeof row>)=>({...parsePublicMarket({ok:true,transport:{publicOriginals:[{...row,...fields}]}}),complete:true});
+ const original=build({}),corrected=withRegisteredOwners(original);
+ expect(original.items[0].ownerDisplayName).toBe('8');
+ expect(corrected.items).toEqual([{...original.items[0],ownerDisplayName:'13,956,333',ownerIdentity:{...original.items[0].ownerIdentity,createdAt:card.createdAt}}]);
+ for(const other of [build({ownerUsername:'another'}),build({ownerUserId:'00000000-0000-4000-aaaa-000000000011'}),build({ownerCreatedAt:'2026-10-01'})]){
+  expect(withRegisteredOwners(other)).toBe(other);
+ }
+});

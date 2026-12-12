@@ -78,7 +78,7 @@ export function ReceivingHelp({identity,initial,savedDraft,onPay,onClose,active=
  const contacts=page==='edit'?knownContacts(identity):[];
  return <Sheet active={active} title="Help someone receive" onClose={onClose} className="receiving-help-sheet"><section className="receiving-help" aria-busy={busy}>
   {page!=='options'&&<button className="text-button receiving-back" type="button" disabled={busy} onClick={()=>{setPage('options');setError('');}}><ArrowLeft size={15}/>Receiving options</button>}
-  {page==='options'?<><p className="eyebrow">Reality-Grade Banking</p><h1 className="sheet-hero">Keep your money moving.</h1><p className="body-copy">Prepare the next person, business or institution to receive your payment—with its proof, ownership and history intact.</p>
+  {page==='options'?<><p className="eyebrow">Reality-grade Banking</p><h1 className="sheet-hero">Keep your money moving.</h1><p className="body-copy">Prepare the next person, business or institution to receive your payment—with its proof, ownership and history intact.</p>
    {draft.recipient&&<button className="primary-button" type="button" onClick={pay}>Continue to payment<ArrowRight size={17}/></button>}
    <button className="receiving-option" type="button" onClick={()=>setPage('edit')}><Mail size={20}/><span><strong>Prepare a receiving invitation</strong><small>Review the message and choose what to share.</small></span><ArrowRight size={17}/></button>
    <button className="receiving-option" type="button" onClick={()=>{edit({institution:{name:draft.institution?.name??''}});setPage('edit');}}><Landmark size={20}/><span><strong>Bring the standard to an institution</strong><small>The receiving requirements, kit and evidence process.</small></span><ArrowRight size={17}/></button>

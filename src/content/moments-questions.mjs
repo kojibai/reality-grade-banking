@@ -21,7 +21,7 @@ export const momentMoneyComparison=[
 ];
 export const momentsQuestions=[
  question('money','What makes this money?',
-  'You can hold it, account in it and transfer accepted value in payment. Reality-Grade Banking adds a verifiable source, ownership and continuous history to those monetary functions.',
+  'You can hold it, account in it and transfer accepted value in payment. Reality-grade Banking adds a verifiable source, ownership and continuous history to those monetary functions.',
   ['A monetary unit lets separate exchanges connect: you receive payment from one person and use it with another. Your available funds are the accepted state of your admitted sources, current ownership and financial history. Each credit, debit and payment has its own exact evidence.',
    'The screen shows the amount. The Original carries the evidence that establishes it. Receiving implementations follow the same monetary and proof-preservation laws, so the next person can verify what arrived and continue from that history.',
    'People agree prices and what they exchange. As with other money, actual purchasing power comes from the real goods, work and services available and the people accepting payment.'],

@@ -11,7 +11,7 @@ export const identityLayers=[
 export const identitySourceCards=[
  ['Receiz documentation','Public guidance for identity, proof admission, recovery and application authorization.','docs.receiz.com','https://docs.receiz.com/'],
  ['Developer interfaces','Published SDK, MCP, AI Skills and hosted integration contracts.','receiz.com/developers','https://receiz.com/developers'],
- ['Reality-Grade Infrastructure','Public contracts, disclosure boundaries and released conformance evidence.','Public infrastructure repository','https://github.com/kojibai/reality-grade-infrastructure'],
+ ['Reality-grade Infrastructure','Public contracts, disclosure boundaries and released conformance evidence.','Public infrastructure repository','https://github.com/kojibai/reality-grade-infrastructure'],
  ['Bankeiz identity admission','Original artifact verification, canonical identity admission and supported account projection.','src/receiz/native-identity.ts','https://github.com/kojibai/reality-grade-banking/blob/main/src/receiz/native-identity.ts'],
  ['Bankeiz PBI account recovery','Reuse of existing PBI proof and account binding within Bankeiz.','src/receiz/pbi-account.ts','https://github.com/kojibai/reality-grade-banking/blob/main/src/receiz/pbi-account.ts'],
 ];

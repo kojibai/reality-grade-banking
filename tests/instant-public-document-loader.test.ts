@@ -6,10 +6,28 @@ const script=readFileSync('public/learn/discover.js','utf8').replace('export fun
 const generation='a'.repeat(64),build='b'.repeat(64),coordinate='c'.repeat(64);
 const html=(runtime:string,path:string)=>`<!doctype html><html><head><title>${runtime}</title><script type="module" src="/assets/${runtime}-held.js"></script></head><body><div data-public-runtime="${runtime}"><main>${runtime} held current content</main></div><script id="${runtime==='ledger'?'public-ledger-document-seed':'public-market-seed'}" type="application/json">${JSON.stringify({schema:runtime==='ledger'?'bank.public-ledger.document.v1':'bank.public-market.document.v1',generation,path})}</script></body></html>`;
 const headers=(body:string,overrides:Record<string,string>={})=>({'content-type':'text/html','x-receiz-public-html-state':'current','x-receiz-public-state-coordinate':coordinate,'x-receiz-public-material-revision':generation,'x-receiz-public-render-build':build,'x-receiz-public-html-sha256':createHash('sha256').update(body).digest('hex'),...overrides});
-function install(fetcher:typeof fetch,pages:Record<string,any>){const navigate=vi.fn(),assign=vi.fn(),location={href:'https://bankeiz.com/explore/',origin:'https://bankeiz.com',assign};const init=new Function('document','location','fetch','URL','DOMParser','dispatchEvent','CustomEvent',script+';return init;')(document,location,fetcher,URL,DOMParser,dispatchEvent,CustomEvent);return{open:init(pages,navigate),navigate,assign};}
+function install(fetcher:typeof fetch,pages:Record<string,any>,loader=script){const navigate=vi.fn(),assign=vi.fn(),location={href:'https://bankeiz.com/explore/',origin:'https://bankeiz.com',assign};const init=new Function('document','location','fetch','URL','DOMParser','dispatchEvent','CustomEvent',loader+';return init;')(document,location,fetcher,URL,DOMParser,dispatchEvent,CustomEvent);return{open:init(pages,navigate),navigate,assign};}
 it('fetches the first missing Ledger body once from its existing saved HTML and carries its exact seed into the retained workspace',async()=>{
  const body=html('ledger','ledger'),fetcher=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(body,{headers:headers(body)})),pages:Record<string,any>={'/explore/':{runtime:'explore',preparedBuild:build,content:'held'},'/ledger/':{runtime:'ledger',entry:'/assets/ledger-held.js',content:''}};
  const {open,navigate}=install(fetcher,pages);await open(new URL('https://bankeiz.com/ledger/'));expect(fetcher).toHaveBeenCalledTimes(1);expect(fetcher.mock.calls[0][0]).toBe('/api/explore?path=ledger');expect(navigate).toHaveBeenCalledWith('/ledger/');expect(pages['/ledger/']).toMatchObject({runtime:'ledger',entry:'/assets/ledger-held.js',preparedRevision:generation,preparedBuild:build});expect(pages['/ledger/'].content).toContain('public-ledger-document-seed');expect(pages['/ledger/'].content).toContain('held current content');
+});
+it('opens a current guide from an older prepared profile in one request and rejects changed bytes before decoding',async()=>{
+ const path='/learn/how-value-works/',base='/learn/footer-navigation-a123456789abcdef/';
+ const page={head:'<title>Current guide</title>',content:'<main>Current guide with its examples</main>'};
+ const packet=JSON.stringify({pages:{[path]:page}}),digest=createHash('sha256').update(packet).digest('hex');
+ const loader=script.replace('/* guideIndex */null',JSON.stringify({base,digests:{[path]:digest}}));
+ const pages:Record<string,any>={[path]:{content:'',head:'',headSha256:build,contentSha256:generation}};
+ const response=(s:string)=>new Response(s,{headers:{'content-type':'application/json'}});
+ const fetcher=vi.fn().mockResolvedValueOnce(response(packet.replace('Current','Changed'))).mockResolvedValueOnce(response(packet));
+ const decodeNavigationEnvelope=vi.fn((s:string)=>({navigation:JSON.parse(s)}));
+ vi.stubGlobal('__bankNavigationEnvelope',{decodeNavigationEnvelope});
+ try{
+  const {open,navigate,assign}=install(fetcher,pages,loader),url=new URL('https://bankeiz.com'+path);
+  await open(url);expect(navigate).not.toHaveBeenCalled();expect(decodeNavigationEnvelope).not.toHaveBeenCalled();
+  await open(url);expect(navigate).toHaveBeenCalledExactlyOnceWith(path);expect(assign).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledTimes(2);expect(fetcher.mock.calls[1][0]).toBe(base+'learn~how-value-works.json');
+  expect(pages[path]).toEqual(page);
+ }finally{vi.unstubAllGlobals();}
 });
 it('refuses a changed standalone guide packet and retries the exact page in place',async()=>{
  const path='/learn/how-value-works/',prefix='/learn/footer-navigation-1234567890abcdef/';

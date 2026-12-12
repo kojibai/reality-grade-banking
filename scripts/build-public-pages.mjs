@@ -153,7 +153,9 @@ try {
   const {parsePublicMarket}=await server.ssrLoadModule('/src/receiz/public-market.ts'),{mergePublicSports}=await server.ssrLoadModule('/src/receiz/public-sports.ts');
   const operandBytes=await Promise.all(['market','sports','capitalization','share-chart-history'].map(name=>readFile(`public/receiz-public-${name}.json`,'utf8')));
   const [market,sports,capitalizationInput,historyInput]=operandBytes.map(JSON.parse);
+  const {withRegisteredOwners}=await server.ssrLoadModule('/scripts/static-profile-registration.ts');
   readingCatalog=mergePublicSports(parsePublicMarket(market,market.snapshot),sports);
+  const profileCatalog=withRegisteredOwners(readingCatalog);
   const [{renderSelectedPublicMarketState,renderSelectedPublicProfileContent,publicMarketPreparedPaths},{parseMarketHistory},{parseMarketCapSource}]=await Promise.all([server.ssrLoadModule('/server/public-market-document.tsx'),server.ssrLoadModule('/src/receiz/market-projection/history.ts'),server.ssrLoadModule('/src/receiz/market-projection/source.ts')]);
   const history=parseMarketHistory(historyInput),capitalization=parseMarketCapSource(capitalizationInput),asOfPulse=Math.max(history.summary.serverPulse,capitalization.serverPulse),hash=createHash('sha256').update('bank.public-market.static.v1');
   for(const bytes of operandBytes)hash.update('\0').update(bytes);
@@ -167,9 +169,9 @@ try {
   const {profilePagePath,profilePageUsername,selectHeldPublicProfile}=await server.ssrLoadModule('/src/receiz/public-profile.ts');
   let profileCount=0,profileBytes=0;
   for(const username of new Set([...readingCatalog.items.filter(item=>item.category==='proof'&&item.ownerUsername).map(item=>item.ownerUsername),...(readingCatalog.publicProfileHeads??[]).map(head=>head.profile.username)])){
-    if(profilePageUsername(profilePagePath(username))!==username||!selectHeldPublicProfile(username,readingCatalog))continue;
-    const content=renderSelectedPublicProfileContent({catalog:readingCatalog,history,capitalization,asOfPulse,generation,profileUsername:username});
-    const receivingUsername=selectHeldPublicProfile(username,readingCatalog)?.receivingUsername;
+    if(profilePageUsername(profilePagePath(username))!==username||!selectHeldPublicProfile(username,profileCatalog))continue;
+    const content=renderSelectedPublicProfileContent({catalog:profileCatalog,history,capitalization,asOfPulse,generation,profileUsername:username});
+    const receivingUsername=selectHeldPublicProfile(username,profileCatalog)?.receivingUsername;
     const html='<!-- bank.profile.document.v1 '+generation+' '+username+(receivingUsername?' '+receivingUsername:'')+' -->'+content;
     await writeFile(profileDirectory+'/'+username+'.html',html);profileCount++;profileBytes+=Buffer.byteLength(html);
   }
@@ -341,14 +343,16 @@ await Promise.all(Object.entries(footerPackets).map(([name,packet])=>writeFile('
 console.log(`Prepared ${Object.keys(footerPackets).length} independent footer destinations for retained navigation.`);
 const installedAppearance=bankAppearanceHead();
 const compactStaticNavigation=input=>compactNavigation(input,{installedAppearance});
-// A direct document can include a noscript player or its own example table.
-// Compact entrances must open the same self-contained guide as the footer,
-// without reading the complete site navigation or merging example IDs.
-const guidePackets=new Set([...directFilmFallbacks.keys(),...directMarketingEntries.keys(),...agenticFinanceEntrances]);
-for(const path of guidePackets){
- const digest=createHash('sha256').update(footerPackets[footerKey(path)]).digest('hex');
- navigationPages[path]={...navigationPages[path],guidePacket:footerNavigationUrl+digest};
-}
+// Prepared profiles can outlive a deployment. Bind the static guides to the
+// on-demand loader, once per build, instead of duplicating paths in every shell.
+// The packet digest covers the entire head, content and local example table.
+const guideDigests=Object.fromEntries(footerStaticPaths.filter(path=>footerPages[path].canonical===path).map(path=>[
+ path,createHash('sha256').update(footerPackets[footerKey(path)]).digest('hex'),
+]));
+const loader=await readFile('public/learn/discover.js','utf8');
+const marker='/* guideIndex */null';
+if(!loader.includes(marker))throw Error('GUIDE_INDEX_MISSING');
+await writeFile('dist/learn/discover.js',loader.replace(marker,()=>JSON.stringify({base:footerNavigationUrl,digests:guideDigests})));
 const bundle=navigationScript(compactStaticNavigation({...navigation,bank:{...bankRuntime,css:bankCss}}),exampleBanks.shared);
 const agentBundle=navigationScript(compactStaticNavigation({...navigation,pages:agents.pages,bank:{...bankRuntime,css:bankCss}}),agents.shared);
 // The home document already embeds every exact Bank sheet below. The router
@@ -382,7 +386,6 @@ const runtimeDocumentHtml=(html,runtime)=>withBankStatusBarSurface(earlyPublicRu
 await writeFile('dist/discover/navigation.json',JSON.stringify(publicPages['/discover/']));
 const sharedExampleSha256=createHash('sha256').update(exampleBanks.shared).digest('hex');
 const navigationMetadata=Object.fromEntries(Object.entries(exampleBanks.pages).map(([path,page])=>[path,path==='/discover/'?page:{...page,content:'',...(!page.runtime?{title:undefined}:{}),...(path==='/analytics/'||!['explore','ledger','feed','discover'].includes(page.runtime)?{head:''}:{}),...(!page.runtime?{head:'',headSha256:createHash('sha256').update(page.head).digest('hex'),headLength:page.head.length,contentSha256:createHash('sha256').update(page.content).digest('hex'),...(page.content.includes('data-example-views')?{sharedExampleSha256}:{})}:{})}]));
-for(const path of guidePackets)navigationMetadata[path].guidePacket=navigationPages[path].guidePacket;
 const standaloneRuntimePaths=['/explore/','/market-cap/','/analytics/','/ledger/','/ledger/proofs/','/discover/','/feed/',...assetCategories.map(category=>category.path)];
 const standaloneRuntimePages=Object.fromEntries(standaloneRuntimePaths.flatMap(path=>{
  const page=navigationMetadata[path]??(path==='/ledger/proofs/'?navigationMetadata['/ledger/']:null);

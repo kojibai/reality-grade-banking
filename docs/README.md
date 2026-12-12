@@ -1,6 +1,6 @@
-# Reality-Grade Banking documentation
+# Reality-grade Banking documentation
 
-Reality-Grade Banking is the open architecture and receiving standard published
+Reality-grade Banking is the open architecture and receiving standard published
 by this repository. Bankeiz is its live branded reference implementation, built
 on Receiz. These materials connect the implementation to its original sources,
 operating contracts, independent receiving tools and release evidence.

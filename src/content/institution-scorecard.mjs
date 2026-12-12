@@ -102,7 +102,7 @@ export const institutionRecords=[
 ];
 
 export const institutionDirectoryRecords=[
- {id:'bankeiz',name:'Bankeiz',website:'https://bankeiz.com/',country:'Global',region:'Global',kind:'Reference implementation',aliases:['Reality-Grade Banking reference implementation'],assessment:null,recordedConformance:bankeizRecordedConformance},
+ {id:'bankeiz',name:'Bankeiz',website:'https://bankeiz.com/',country:'Global',region:'Global',kind:'Reference implementation',aliases:['Reality-grade Banking reference implementation'],assessment:null,recordedConformance:bankeizRecordedConformance},
  ...institutionRecords,
 ];
 

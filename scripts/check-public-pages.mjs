@@ -337,7 +337,7 @@ assert.ok(css.toString().includes('animation-play-state:paused'));
 assert.ok(motion.toString().includes('IntersectionObserver'));
 const learn = await readFile('dist/learn/index.html', 'utf8');
 const reality = await readFile('dist/learn/reality-grade-banking/index.html', 'utf8');
-assert.ok(learn.includes('href="/learn/reality-grade-banking/">Reality-Grade Banking</a>'));
+assert.ok(learn.includes('href="/learn/reality-grade-banking/">Reality-grade Banking</a>'));
 for (const id of ['the-standard', 'continuity', 'notes', 'value', 'receiving', 'open-source']) assert.ok(reality.includes(`id="${id}"`));
 assert.ok(reality.includes('href="https://github.com/kojibai/reality-grade-banking"'));
 assert.ok(reality.includes('href="/conformance/"') && reality.includes('href="/verify/"'));

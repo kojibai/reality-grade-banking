@@ -1,5 +1,6 @@
 // Read the existing saved public document on navigation intent. Reuse the
 // mounted router and public roots; this never reconstructs financial history.
+const guideIndex=/* guideIndex */null;
 const MAX=32*1024*1024,HEX=/^[a-f0-9]{64}$/,prepared=new Set(['explore','ledger','feed']);
 // Restore the original static Discover intent without changing the other
 // destinations that now share this module.
@@ -21,7 +22,11 @@ async function load(path,previous,build){
  const bankIdentity=document.getElementById('receiz-navigation')?.publicMarketIdentity?.()??null;
  const runtime=previous?.runtime??path.slice(1,-1),qualified=prepared.has(runtime),signal=AbortSignal.timeout(15000),request={credentials:'omit',redirect:'error',cache:'no-store',signal,headers:{accept:'text/html'}};
  // CDN delivery carries the HTML. The native reader supplies its selected coordinates and byte digest.
- const packet=!previous?.runtime&&!qualified&&previous?.guidePacket;
+ // Resolve only known, unmounted static guides. A previous deployment's
+ // document hashes describe its own HTML, never the current build's packet.
+ const guide=previous&&!previous.runtime&&!qualified;
+ const digest=guide&&guideIndex?.digests[path];
+ const packet=digest?guideIndex.base+digest:guide&&previous.guidePacket;
  if(packet){
   if(!/^\/learn\/footer-navigation-[a-f0-9]{16}\/[a-f0-9]{64}$/.test(packet)||!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*\/$/.test(path))throw Error('DISCOVERY_DOCUMENT_INVALID');
   request.headers.accept='application/json';
@@ -42,7 +47,7 @@ async function load(path,previous,build){
  if(packet){
   if(await sha(text)!==packet.slice(-64))throw Error('DISCOVERY_DOCUMENT_INVALID');
   const page=globalThis.__bankNavigationEnvelope.decodeNavigationEnvelope(text).navigation.pages[path];
-  if(!page?.content||page.runtime||!page.head||await sha(page.head)!==previous.headSha256)throw Error('DISCOVERY_DOCUMENT_INVALID');
+  if(!page?.content||page.runtime||!page.head||!digest&&await sha(page.head)!==previous.headSha256)throw Error('DISCOVERY_DOCUMENT_INVALID');
   return page;
  }
  if(values&&await sha(text)!==values[2])throw Error('DISCOVERY_DOCUMENT_INVALID');

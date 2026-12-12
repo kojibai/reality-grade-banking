@@ -28,7 +28,7 @@ it('adds seven distinct entrances beside the preserved cooperative suite',()=>{
 it('places infrastructure, standard, independent experiences and exact evidence scopes on all eight entrances',()=>{
  const documents=[...economyPages.map(economyContent),cooperativeContent()];
  for(const html of documents){const doc=parse(html);const architecture=doc.querySelector('[data-economy-architecture]');
-  expect(architecture?.textContent).toContain('Receiz');expect(architecture?.textContent).toContain('Reality-Grade Banking');expect(architecture?.textContent).toContain('Your experience');
+  expect(architecture?.textContent).toContain('Receiz');expect(architecture?.textContent).toContain('Reality-grade Banking');expect(architecture?.textContent).toContain('Your experience');
   expect(architecture?.textContent).toContain('reference implementation');expect(architecture?.textContent).toContain('own branding');
   const evidence=doc.querySelector('[data-economy-conformance]');expect(evidence?.textContent).toContain('synthetic');expect(evidence?.textContent).toMatch(/production/i);
   for(const href of ['/conformance/','https://github.com/kojibai/reality-grade-banking','https://github.com/kojibai/reality-grade-banking/blob/main/docs/conformance/integration-and-assessment.md','https://github.com/kojibai/reality-grade-banking/blob/main/CONFORMANCE.md'])expect(evidence?.querySelector(`a[href="${href}"]`)).not.toBeNull();

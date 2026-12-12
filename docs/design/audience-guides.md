@@ -23,7 +23,7 @@ The plain institution entry is titled “For finance and custody teams.” The e
 
 The existing guide controls select the explanation panel and matching visual stage. Existing scene CSS pauses motion outside the observed region and while the document is hidden, and removes animation/transitions for reduced motion.
 
-The shared footer groups eight audience links under “For you.” It retains the existing technical guides and a single Reality-Grade Banking link. Responsive grids use zero-minimum fractional tracks; narrow layouts place the audience links in a full-width, two-column group and allow identity content and policy links to wrap.
+The shared footer groups eight audience links under “For you.” It retains the existing technical guides and a single Reality-grade Banking link. Responsive grids use zero-minimum fractional tracks; narrow layouts place the audience links in a full-width, two-column group and allow identity content and policy links to wrap.
 
 Metadata is registered through `scripts/public-page-metadata.mjs`, with a unique title, description, headline, caption and motif for each new page. The existing social generator produces their actual hashed cards. The existing public-page build includes the records in prerendered HTML, the same-document navigation catalog and the sitemap. No new page runtime or private transport is introduced.
 

@@ -27,12 +27,12 @@ const lookupFixture=()=>[
  {id:'unassessed',name:'Unassessed Institution',aliases:['UI'],country:'Canada',region:'North America',kind:'Credit union',website:'https://example.ca/',assessment:null},
 ] as InstitutionRecord[];
 
-describe('Reality-Grade Banking conformance register',()=>{
+describe('Reality-grade Banking conformance register',()=>{
  it('delivers the entire directory without JavaScript and labels progressively enhanced lookup controls',async()=>{
   const document=await render(lookupFixture());
   expect(document.querySelectorAll('h1')).toHaveLength(1);
   expect(document.querySelector('h1')?.textContent).toBe('Conformance Register.');
-  expect(document.querySelector('.isc-hero .isc-eyebrow')?.textContent).toBe('Reality-Grade Banking');
+  expect(document.querySelector('.isc-hero .isc-eyebrow')?.textContent).toBe('Reality-grade Banking');
   expect(document.querySelector('.isc-hero-lede')?.textContent).toBe('Can this institution receive money and keep its original proof, provenance, ownership and complete history intact through the next transfer?');
   expect(document.querySelector('main')?.getAttribute('data-public-script')).toBe('institution-scorecard');
   const directory=document.querySelector('[data-institution-directory]');
@@ -178,7 +178,7 @@ describe('Reality-Grade Banking conformance register',()=>{
   for(const href of ['/conformance/#assess','/build/','/institutions/'])expect(document.querySelector('main a[href="'+href+'"]')).not.toBeNull();
   expect([...document.querySelectorAll('main a')].some(a=>a.getAttribute('href')?.endsWith('/docs/conformance/independent-assessment-procedure.md'))).toBe(true);
   for(const a of document.querySelectorAll('main a[href^="#"]'))expect(document.getElementById(a.getAttribute('href')!.slice(1))).not.toBeNull();
-  expect(document.querySelector('main')?.textContent).toContain('Conformance under Reality-Grade Banking');
+  expect(document.querySelector('main')?.textContent).toContain('Conformance under Reality-grade Banking');
   expect(document.querySelector('main')?.textContent).toContain('Evidence belongs with the verdict.');
  });
 
