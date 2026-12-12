@@ -86,8 +86,9 @@ it('limits initial document image preloads to the first collection rows while re
  expect([...document.querySelectorAll('link[rel="preload"][as="image"]')].map(link=>link.getAttribute('href'))).toEqual([0,1].map(i=>'https://receiz.com/artwork/cold-cover-'+i+'.png'));
  expect([...document.querySelectorAll('.profile-asset-cover img')].slice(2).every(image=>image.getAttribute('loading')==='lazy')).toBe(true);
 });
-it('starts nearby cover requests ahead of the viewport without touching distant covers',async()=>{
+it('keeps initial covers eager and starts near-viewport warming after the document loads',async()=>{
  let approach:(entries:Pick<IntersectionObserverEntry,'target'|'isIntersecting'>[])=>void=()=>{};
+ const documentState=vi.spyOn(document,'readyState','get').mockReturnValue('loading');
  const unobserve=vi.fn();
  vi.stubGlobal('IntersectionObserver',class{
   constructor(callback:typeof approach,options:IntersectionObserverInit){if(options.rootMargin==='2400px 0px')approach=callback;}
@@ -101,9 +102,14 @@ it('starts nearby cover requests ahead of the viewport without touching distant 
  try{
   await act(()=>root.render(<ProfileCollection profile={profile} items={profile.items} active/>));
   const covers=element.querySelectorAll<HTMLImageElement>('.profile-asset-cover img');
+  expect(covers[0].loading).toBe('eager');expect(covers[2].loading).toBe('lazy');
+  approach([{target:covers[2],isIntersecting:true}]);
+  expect(unobserve).not.toHaveBeenCalled();
+  documentState.mockReturnValue('complete');
+  window.dispatchEvent(new Event('load'));
   approach([{target:covers[2],isIntersecting:true},{target:covers[7],isIntersecting:false}]);
   expect(covers[2].loading).toBe('eager');expect(covers[7].loading).toBe('lazy');expect(unobserve).toHaveBeenCalledWith(covers[2]);
- }finally{vi.unstubAllGlobals();}
+ }finally{documentState.mockRestore();vi.unstubAllGlobals();}
 });
 it('keeps hidden public activity artwork out of initial document preloads without dropping its history',async()=>{
  const {renderToString}=await import('react-dom/server'),{ProfileActivity}=await import('../src/public-explorer/ProfileActivity');

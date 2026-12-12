@@ -56,6 +56,17 @@ async function liveAssetFirstFrame(id:string){
  if(!build)return null;
  return readPublicOriginalPresentation(coordinate.username,coordinate.originalId,build).catch(()=>({item:null,document:null}));
 }
+const assetCatalogScript=/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>\s*/g;
+let assetPageTemplate:Promise<string>|undefined;
+function readAssetPageTemplate():Promise<string>{
+ // Reuse the deployment's presentation shell. Current Original selection
+ // still runs for each document and never comes from this template.
+ return assetPageTemplate??=(import('node:fs/promises')
+  .then(({readFile})=>readFile('dist/explore/index.html','utf8'))
+  .then(html=>html.replace(assetCatalogScript,''))
+  .catch(error=>{assetPageTemplate=undefined;throw error;}));
+}
+
 const olderBrowserReading = `<script>if(!('commandForElement'in HTMLButtonElement.prototype))addEventListener('click',event=>{const button=event.target.closest?.('button.proof-carried-reading[commandfor]');if(!button)return;const dialog=document.getElementById(button.getAttribute('commandfor'));if(dialog instanceof HTMLDialogElement&&!dialog.open)dialog.showModal()});</script>`;
 
 export function assetPreviewHtml(html:string,id:string,item:PublicMarketItem|null,document?:AssetFirstFrame|null){
@@ -71,7 +82,7 @@ export function assetPreviewHtml(html:string,id:string,item:PublicMarketItem|nul
  const ownerByline=owner?`<a class="asset-profile-byline" href="${escape(profilePagePath(owner))}">${portrait?`<span class="profile-avatar" aria-hidden="true"><img src="${escape(portrait)}" alt="" width="30" height="30" loading="eager" decoding="async" referrerpolicy="no-referrer" draggable="false"></span>`:''}<span>Owner<span>@${escape(owner)}</span></span></a>`:'';
  const seed=item?`<script id="public-asset-seed" type="application/json">${JSON.stringify(item).replaceAll('<','\\u003c')}</script>`:'';
  const initial=`<main class="public-entry-placeholder"><nav aria-label="Asset navigation"><a href="/" aria-label="Bankeiz home">${bankMarkSvg}</a><a href="/explore/">Explore</a><a href="/learn/proof-objects/">About ownership</a></nav>${item?`<p>${escape(marketContentLabel(item))}</p><h1>${escape(item.title)}</h1>${ownerByline}${cover}<p>${escape(description)}</p>${item.sourceUrl?`<a href="${escape(item.sourceUrl)}">Original public source ↗</a>`:''}`:`<section class="public-asset-unavailable" aria-labelledby="public-asset-unavailable-title"><h1 id="public-asset-unavailable-title">${escape(publicAssetUnavailable.title)}</h1><p>${escape(description)}</p><a href="/explore/">${escape(publicAssetUnavailable.link)}</a></section>`}</main>`;
- const withoutSeed=html.replace(/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>\s*/g,'');
+ const withoutSeed=html.replace(assetCatalogScript,'');
  return withoutSeed.replace(/<title>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi,'').replace(/<link\b[^>]*(?:rel="canonical"|data-public-reading="(?:html|text)")[^>]*>/gi,'').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'').replace('</head>',()=>tags+mediaTags+discovery+coverHint+portraitHint+(item?publicReadingLinks('asset',id):'')+(document?.content.includes('proof-carried-dialog')?olderBrowserReading:'')+'</head>').replace(/(<div id="public-explore-root"[^>]*>)(?:<main[^>]*>\s*(<style>[\s\S]*?<\/style>))?[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?<script id="receiz-navigation")/,(_whole,start,style,end)=>{
   const attributes=!item?` data-public-asset-unavailable="${escape(encodeURIComponent(id))}"`:document?` data-public-first-frame="${escape(JSON.stringify(document.frame))}" data-public-asset-rendered`:'';
   return start.replace('>',`${attributes}>`)+(style??'')+(item&&document?document.content:initial)+end;
@@ -98,7 +109,7 @@ export async function handleAssetPreview(request:Request,dependencies?:Dependenc
  if(player){headers.set('X-Robots-Tag','noindex, nofollow');headers.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src https://receiz.com; media-src https://receiz.com; frame-ancestors *; base-uri 'none'; form-action 'none'");}
  // HEAD probes neither parse the catalog nor read HTML, load fonts or render PNG.
  if(request.method==='HEAD')return new Response(null,{headers});
- const deps=dependencies??{document:readAssetFirstFrame,liveDocument:liveAssetFirstFrame,page:async()=>(await import('node:fs/promises')).readFile('dist/explore/index.html','utf8'),item:assetPreviewItem,image:async(item:PublicMarketItem)=>(await import('./asset-preview-render')).renderAssetImage(item)};
+ const deps=dependencies??{document:readAssetFirstFrame,liveDocument:liveAssetFirstFrame,page:readAssetPageTemplate,item:assetPreviewItem,image:async(item:PublicMarketItem)=>(await import('./asset-preview-render')).renderAssetImage(item)};
  try{if(!image&&!player){
   // A share preview and a browser visit use the same public URL and cache key.
   // Serve the prepared page to both so a preview cannot displace its real frame.

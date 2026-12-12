@@ -52,15 +52,28 @@ export function ProfileCollection({profile,items,active,onMore,onCreate,busy=fal
  const feed=useProfileFeed({length:shown.length,boundary:profile.userId+':'+items.length+':'+profile.nextCursor,hasMore:!!profile.nextCursor,active:active&&!feedOpen,busy,onMore,initialCount:saved?.count,view:filter+':'+normalized});
  useEffect(()=>{
   if(!active||feedOpen||columns!==2||!grid.current||typeof IntersectionObserver==='undefined')return;
-  const observer=new IntersectionObserver(entries=>{
-   for(const {target,isIntersecting} of entries){
-    if(!isIntersecting)continue;
-    (target as HTMLImageElement).loading='eager';
-    observer.unobserve(target);
-   }
-  },{rootMargin:'2400px 0px'});
-  for(const cover of grid.current.querySelectorAll('.profile-asset-cover img[loading="lazy"]'))observer.observe(cover);
-  return()=>observer.disconnect();
+  let observer:IntersectionObserver|undefined;
+  const warmNearViewport=()=>{
+   const container=grid.current;
+   if(!container)return;
+   const artworkObserver=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries){
+     if(!isIntersecting)continue;
+     (target as HTMLImageElement).loading='eager';
+     artworkObserver.unobserve(target);
+    }
+   },{rootMargin:'2400px 0px'});
+   observer=artworkObserver;
+   for(const cover of container.querySelectorAll('.profile-asset-cover img[loading="lazy"]'))artworkObserver.observe(cover);
+  };
+  // The document already loads its visible covers. Keep the wider scroll
+  // lookahead from promoting off-screen images into the document load.
+  if(document.readyState==='complete')warmNearViewport();
+  else window.addEventListener('load',warmNearViewport,{once:true});
+  return()=>{
+   window.removeEventListener('load',warmNearViewport);
+   observer?.disconnect();
+  };
  },[active,feedOpen,columns,items,filter,normalized,feed.count,opened]);
  useEffect(()=>{preferences.set(profile.userId,{columns,filter,query,count:feed.count});if(preferences.size>24)preferences.delete(preferences.keys().next().value!);},[profile.userId,columns,filter,query,feed.count]);
  useEffect(()=>{
