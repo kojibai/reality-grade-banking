@@ -33,6 +33,7 @@ const filmTopics = [
     ['bankeiz-agent-walkthrough','Review an example before you approve'],
     ['bankeiz-book','Make time for the conversation'],
     ['bankeiz-choose-a-time','Choose an available time'],
+    ['bankeiz-keep-meeting-record','Keep the meeting record'],
   ]},
   { id:'film-originals', title:'Originals and proof', films:[
     ['bankeiz-earn-from-originals','Make what comes next'],
