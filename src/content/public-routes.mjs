@@ -1,3 +1,6 @@
+// These namespaces have public subpaths and preserve any previously held profile at the root.
+export const profileClaimOnlyNamespaces=Object.freeze(['read']);
+
 // Public document aliases only; proof and account routes retain their existing authority.
 export const publicRouteAliases=Object.freeze({
  '/institutions/scorecard/':'/registry/',

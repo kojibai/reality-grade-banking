@@ -1,12 +1,13 @@
+import {profileClaimOnlyNamespaces} from '../content/public-routes.mjs';
 import {publicProfileUsername} from '../../native/receiz/app/lib/profile/receivingUsername.js';
 export {publicProfileUsername};
 import {projectReceizAccountDisplayName} from '../../native/receiz/packages/receiz-sdk/src/accountDisplayName.js';
 export {projectReceizAccountDisplayName};
 import {publicProfileDisplayName} from '../../native/receiz/app/lib/profile/displayName.js';
 const names=/^[a-z0-9_]{3,24}$/;
-export const publicProfileReservedNames=['vote','participant','build','accept','receive','receiving','invitation','merchant','discover','feed','moments','meet','book','email','banking','guide','action','crypto','nft','nfts','economy','farmers','fuel','repairs','grocers','housing','workers','trust','money','deposit','fees','help','about','customers','switch','start','privacy','terms','docs','standard','standards','agent','agents','fraud','recover','proof','together','cooperate','protect','vaults','fit','coops','cooperatives','business','pay','api','asset','assets','auth','conformance','registry','explore','explorer','learn','legal','ledger','analytics','observatory','market','market-cap','native','offline','receipt','source','verify','proposals','matter','oembed','android','booking','institutions','developers','releases','app','embed','invoice','read','shares','shop','vault','for','schemas','u'] as const;
+export const publicProfileReservedNames=['vote','participant','build','accept','receive','receiving','invitation','merchant','discover','feed','moments','meet','book','email','banking','guide','action','crypto','nft','nfts','economy','farmers','fuel','repairs','grocers','housing','workers','trust','money','deposit','fees','help','about','customers','switch','start','privacy','terms','docs','standard','standards','agent','agents','fraud','recover','proof','together','cooperate','protect','vaults','fit','coops','cooperatives','business','pay','api','asset','assets','auth','conformance','registry','explore','explorer','learn','legal','ledger','analytics','observatory','market','market-cap','native','offline','receipt','source','verify','proposals','matter','oembed','android','booking','institutions','developers','releases','app','embed','invoice','shares','shop','vault','for','schemas','u'] as const;
 const reserved=new Set<string>(publicProfileReservedNames);
-const reservedSelections=new Set(publicProfileReservedNames.map(name=>name.replaceAll('-','_')));
+const reservedSelections=new Set([...publicProfileReservedNames,...profileClaimOnlyNamespaces].map(name=>name.replaceAll('-','_')));
 const exactUsername=/^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 export const profileUsernameSelectionMessages={
  PROFILE_USERNAME_INVALID:'Use 3–24 lowercase letters or numbers. Separate words with a single underscore.',

@@ -15,7 +15,7 @@ const comparison = [
   ['Onboarding', 'Open another account, provide the same details, and start a new history.', 'Recognize their Receiz ID and use the proof they choose to share.'],
   ['Payment records', 'Find and export records from the service where the payment happened.', 'Keep the original payment record and verify it straight from the file.'],
   ['Retention', 'Every switch puts some accumulated work at risk.', 'People return for useful services and keep the records they can carry.'],
-  ['Acquisition', 'Each product builds its own separate audience.', 'Each business can reach people already using other products built on Receiz.'],
+  ['Acquisition', 'Each product builds its own separate audience.', 'Each business can serve people who already carry identity and proof from other experiences.'],
   ['Operations', 'Each app maintains its own authoritative account and record stores.', 'Reuse identity and proof primitives. Keep operating work focused on the product.'],
 ];
 
@@ -96,10 +96,10 @@ export function participantContent() {
   </section>
 
   <section class="pt-band" id="growth"><div class="learn-shell pt-section">
-    <header><p class="pt-eyebrow">Collective growth. Individual ownership.</p><h2>Businesses can grow together and stay independent.</h2><p>A merchant, a wallet, a marketplace, and a financial tool can each attract their own audiences. Customers can use the identity and proof they already carry across products built on Receiz. A payments business can launch a focused new service without folding it into an already complex product.</p></header>
+    <header><p class="pt-eyebrow">Collective growth. Individual ownership.</p><h2>Businesses can grow together and stay independent.</h2><p>A merchant, a wallet, a marketplace, and a financial tool can each attract their own audiences. Reality-grade infrastructure lets customers bring the identity and proof they already carry to independent businesses. A payments business can launch a focused new service without folding it into an already complex product.</p></header>
     <div class="pt-growth">
       <div><strong>15,000,000</strong><h3>Separate app-account relationships</h3><p>Five isolated products each serve the same three million people.</p></div>
-      <div><strong>3,000,000</strong><h3>Portable participants</h3><p>Five products built on Receiz give the same people more ways to use what they already hold.</p></div>
+      <div><strong>3,000,000</strong><h3>Portable participants</h3><p>Every new conforming experience gives those same people another way to use what they already hold.</p></div>
     </div>
     <p class="pt-note">Illustrative scale model. Each product serves the same three million people. Compare this projection with the observed public network above.</p>
     <div class="pt-action-band"><div><h3>Put a price on duplicated acquisition and infrastructure.</h3><p>Model how the economics change as more businesses enter the ecosystem.</p></div><a class="learn-button button-cobalt" href="https://receiz.com/participant#costs">Try the calculators</a></div>

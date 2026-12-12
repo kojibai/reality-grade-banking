@@ -40,7 +40,7 @@ it('applies only actual boolean privacy/scheduler choices and confirms their nat
 
 it('reserves Bankeiz route handles for new requests while retaining their legacy profile paths',async()=>{
  const names=await import('../src/receiz/account-name');
- const reserved=['source','matter','oembed','schemas','for','vault','read','invoice','shop','shares','embed','app'];
+ const reserved=['source','matter','oembed','schemas','for','vault','invoice','shop','shares','embed','app'];
  const availability=vi.fn(async()=>({available:false,suggestions:['alex_studio','source','bad__name']}));
  const update=vi.fn(async (patch:ProfilePatch)=>({accountUid:'account-1',profilePath:'/source',profile:{profile:{userId:'account-1',username:'source',...patch}}}));
  const publish=vi.fn();
@@ -52,6 +52,10 @@ it('reserves Bankeiz route handles for new requests while retaining their legacy
   await expect(editor.availability(name)).resolves.toMatchObject({available:false,suggestions:[]});
   await expect(editor.update({username:name})).rejects.toThrow('PROFILE_USERNAME_RESERVED');
  }
+ expect(names.profilePagePath('read')).toBe('/read/');
+ expect(names.profilePageUsername('/read/')).toBe('read');
+ await expect(editor.availability('read')).resolves.toMatchObject({available:false,suggestions:[]});
+ await expect(editor.update({username:'read'})).rejects.toThrow('PROFILE_USERNAME_RESERVED');
  await expect(editor.availability('market_cap')).resolves.toMatchObject({available:false,suggestions:[]});
  await expect(editor.update({username:'market_cap'})).rejects.toThrow('PROFILE_USERNAME_RESERVED');
  expect(names.profilePagePath('market_cap')).toBe('/market_cap/');

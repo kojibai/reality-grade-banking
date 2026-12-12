@@ -1,6 +1,6 @@
 import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {withAppAppearance} from './app-appearance.mjs';
-import {publicRouteAliases} from '../src/content/public-routes.mjs';
+import {profileClaimOnlyNamespaces,publicRouteAliases} from '../src/content/public-routes.mjs';
 import {agenticFinanceEntrances,agenticFinanceNavigationPaths} from '../src/content/agentic-finance.mjs';
 import {intelligenceGuides,personalTwin,twinExperience} from '../src/content/intelligence-guides.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
@@ -375,7 +375,7 @@ const occupiedProfileRoutes=[
 ];
 for(const path of occupiedProfileRoutes){
   const root=/^\/([a-z0-9_]{3,24})(?:\/|$)/.exec(path)?.[1];
-  if(root)assert.ok(bankNavigation.reserved.includes(root),`The Bankeiz route ${path} must reserve its public username namespace ${root}.`);
+  if(root)assert.ok(bankNavigation.reserved.includes(root)||profileClaimOnlyNamespaces.includes(root),`The Bankeiz route ${path} must reserve its public username namespace ${root}.`);
 }
 assert.ok(builds['ledger/index.html']?.isEntry, 'Public Ledger has its own read-only entry');
 const publicEntries = new Set();

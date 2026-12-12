@@ -242,7 +242,7 @@ it.each(['creating', 'recovering', 'missing its display row', 'continuing after 
   },
   './asset-publication': {
    readPendingAssetPublicationDigests: (_saved: unknown, _owner: string, _limit: number, after?: string) => after || phase === 'continuing after a checkpoint read fails' ? [] : [digest],
-   isAssetPublicationDeliveryActive: () => false,
+   activeAssetPublicationReceipt: () => undefined,
    readPendingAssetSignatureSources: (state: unknown) => state ? [{sourceDigest:digest,pbiReceiptHash:'e'.repeat(64)}] : [],
   },
   './identity-vault': Promise.resolve({ loadAssetPublicationState: async () => {
