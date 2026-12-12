@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {createServer} from 'node:http';
-import {readFile,mkdir,writeFile} from 'node:fs/promises';
+import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
@@ -10,10 +10,27 @@ import {chromium} from 'playwright';
 // and production browser module. Identity admission is qualified separately
 // by check-fresh-owner-profile; no proof or custody guard is replaced here.
 const output=resolve('test-results/profile-first-response');await mkdir(output,{recursive:true});
-await build({stdin:{contents:"export{handleProfilePreview,renderProfileDocument}from'./server/profile-preview';export{parsePublicProfile}from'./src/receiz/public-profile';export{profileFixture}from'./tests/fixtures/public-profile';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',packages:'external',outfile:resolve(output,'entrance.mjs'),logLevel:'warning'});
-const {handleProfilePreview,renderProfileDocument,parsePublicProfile,profileFixture}=await import(pathToFileURL(resolve(output,'entrance.mjs')).href);
+await build({stdin:{contents:"export{handleProfilePreview,renderProfileDocument}from'./server/profile-preview';export{parsePublicProfile}from'./src/receiz/public-profile';export{legacyReceivingUsername}from'./native/receiz/app/lib/profile/receivingUsername';export{profileFixture}from'./tests/fixtures/public-profile';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',packages:'external',outfile:resolve(output,'entrance.mjs'),logLevel:'warning'});
+const {handleProfilePreview,renderProfileDocument,parsePublicProfile,legacyReceivingUsername,profileFixture}=await import(pathToFileURL(resolve(output,'entrance.mjs')).href);
 const input=profileFixture();input.profile.profile.avatarUrl=null;input.profile.profile.bannerUrl=null;
-const profile=parsePublicProfile(input,'alexmorgan'),fullName='pbahqdfouqyxgsifcy',template=await readFile('dist/explore/index.html','utf8'),directory=resolve('dist'),reads=[];
+const template=await readFile('dist/explore/index.html','utf8'),directory=resolve('dist'),reads=[];
+// Receiving names enter the published catalog over time. Exercise a real held
+// alias and a missing name that shares its short locator but not its binding.
+const pages=new Set(await readdir('server/profile-runtime/profile-pages'));
+const {publicProfileHeads}=JSON.parse(await readFile(resolve(directory,'receiz-public-market.json'),'utf8')).transport;
+const profiles=publicProfileHeads.map(head=>head.profile);
+const held=profiles.find(p=>p.receivingUsername&&p.displayName&&p.username===legacyReceivingUsername(p.receivingUsername)&&pages.has(p.username+'.html'));
+assert.ok(held,'Expected a compiled profile bound to a full receiving name');
+const occupied=new Set(profiles.flatMap(p=>[p.username,p.receivingUsername]));
+const unbound=name=>!occupied.has(name)&&!pages.has(name+'.html');
+let missing=input.profile.profile.username;
+for(let n=1;!unbound(missing);n++)missing='alexmorgan'+n;
+input.profile.profile.username=missing;
+const profile=parsePublicProfile(input,missing);
+const fullName=[...'abcdefghijklmnopqrstuvwxyz0123456789'].map(end=>held.receivingUsername.slice(0,-1)+end)
+ .find(unbound);
+assert.ok(fullName,'Expected an unbound receiving name');
+const names=[missing,fullName,held.receivingUsername,'bjklock'];
 const remote=globalThis.fetch;globalThis.fetch=async()=>{throw Error('PROFILE_FIRST_RESPONSE_REMOTE_READ_FORBIDDEN');};
 let releaseCatalog;
 const server=createServer(async(req,res)=>{
@@ -22,10 +39,10 @@ const server=createServer(async(req,res)=>{
   // Stall API responses even when the browser sends the request to this server.
   if(url.pathname.startsWith('/api/'))return;
   const name=url.pathname.replaceAll('/','');
-  if(['alexmorgan',fullName,'bjklock'].includes(name)){
+  if(names.includes(name)){
    const response=await handleProfilePreview(new Request(url,{headers:{accept:'text/html','user-agent':'Browser qualification'}}),{
     page:async()=>template,
-    profile:async requested=>{assert.notEqual(requested,'bjklock','A complete held profile must never open the Source reader');reads.push(requested);return requested===fullName?{...profile,resolvedReceivingUsername:fullName}:profile;},
+    profile:async requested=>{assert.ok(requested===missing||requested===fullName,'A complete held profile must never open the Source reader');reads.push(requested);return requested===fullName?{...profile,resolvedReceivingUsername:fullName}:profile;},
     profileContent:async requested=>{try{return await readFile('server/profile-runtime/profile-pages/'+requested+'.html','utf8');}catch{return null;}},
     missingDocument:async()=>new Response(null,{status:503}),render:renderProfileDocument,
    });
@@ -52,7 +69,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(done=>server.listen(0,'127.0.0.1',done));const origin='http://127.0.0.1:'+server.address().port,results=[];let browser,passed=false;
 try{
  browser=await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE?{executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{})});
- for(const name of ['alexmorgan',fullName,'bjklock']){
+ for(const name of names){
   const context=await browser.newContext({viewport:{width:390,height:844},locale:'de-DE',timezoneId:'Pacific/Honolulu',serviceWorkers:'block'}),page=await context.newPage(),errors=[],pending=[];let entryReady;const entryRequested=new Promise(done=>{entryReady=done;});
   try{
    const votingRequests=[];
@@ -66,7 +83,7 @@ try{
    const response=await page.goto(origin+'/'+name+'/',{waitUntil:'commit'});assert.equal(response.status(),200);await page.locator('.profile-hero h1').waitFor();
    assert.equal(await page.locator('.profile-unavailable,[data-profile-opening],.public-entry-placeholder').count(),0);
    assert.equal(await page.locator('#public-market-seed').count(),1,'Retain the exact complete held family');
-   if(name!=='bjklock')assert.equal(await page.locator('.profile-hero h1').textContent(),'Alex Morgan');
+   if(name!=='bjklock')assert.equal(await page.locator('.profile-hero h1').textContent(),name===held.receivingUsername?held.displayName:'Alex Morgan');
    await page.evaluate(()=>{window.firstProfileNode=document.querySelector('.profile-hero');});
    let timer;try{await Promise.race([entryRequested,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Profile browser entry not requested')),15000);})]);}finally{clearTimeout(timer);}
    if(name!=='bjklock')await page.screenshot({path:resolve(output,name+'-first-response.png')});
@@ -118,5 +135,5 @@ try{
    results.push({name,realFirstHTML:true,APIResponsesStalled:true,sameDOM:true,sourceReads:reads.filter(value=>value===name).length});
   }catch(error){await writeFile(resolve(output,name+'-failed.html'),await page.content());console.error(JSON.stringify({name,heroes:await page.locator('.profile-hero').count(),url:page.url(),body:(await page.locator('body').innerText()).slice(0,1000)}));throw error;}finally{await context.close();}
  }
- assert.deepEqual(reads,['alexmorgan',fullName]);passed=true;console.log('PASS real first profile HTML and same-DOM hydration for held, missing and renamed-default entrances; one exact missing-profile read, zero held-profile reads, APIs stalled.');
+ assert.deepEqual(reads,[missing,fullName]);passed=true;console.log('PASS real first profile HTML and same-DOM hydration for held, missing and renamed-default entrances; one exact missing-profile read, zero held-profile reads, APIs stalled.');
 }finally{await writeFile(resolve(output,'results.json'),JSON.stringify({passed,results},null,2));await browser?.close();server.closeAllConnections();await new Promise(done=>server.close(done));globalThis.fetch=remote;}
