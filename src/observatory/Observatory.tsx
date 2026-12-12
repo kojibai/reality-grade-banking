@@ -18,6 +18,7 @@ import type {ChartPeriod} from '../core/chart-history';
 import {HeadlineHistory, type Headline, type HistoryPoint} from './HeadlineHistory';
 import {useAudienceSeries} from './AudienceHistory';
 import {CapitalHistory} from './CapitalHistory';
+import {marketPulseTime} from '../receiz/market-projection/coordinates';
 import {NetworkAtlas} from './NetworkAtlas';
 import {documentCatalog,observeCatalog} from './catalog';
 import {shippedObservatoryDirectory} from './directory';
@@ -287,7 +288,7 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
       <a href="#observatory-records">Inspect records <ArrowDown/></a></div>
       <div><p className="obs-label">Continuity</p><h3>Carried history</h3><p>{hasHistory?'Inspect the records and evidence carried in this '+(historyBucket===null?'range.':'interval.'):'Choose an interval with recorded activity.'}</p>{hasHistory?<button type="button" className="obs-detail-action" aria-expanded={historyOpen} aria-controls="obs-history" onClick={()=>setHistoryOpen(open=>!open)}>{historyOpen?'Close history':'Open history'} <ArrowDown/></button>:<a href="/ledger/">Open Ledger <ArrowUpRight/></a>}</div></section>
     {historyOpen&&hasHistory&&<CarriedActivityHistory key={source+':'+filter+':'+period+':'+(picked??'range')+':'+(paused??'live')} buckets={historyBucket===null?plot.buckets:[selected]} total={historyTotal} actions={index.streams.actions}/>}
-    <NetworkAtlas active={active} inventory={inventory} audienceSeries={audienceSeries} catalog={catalog} directoryAssets={directoryAssets} data={overview} records={network.records} executions={index.executions} actions={index.streams.actions}
+    <NetworkAtlas active={active} throughDay={hydrating?undefined:Math.floor(marketPulseTime(valuation.pulse)/86_400_000)*86_400_000} inventory={inventory} audienceSeries={audienceSeries} catalog={catalog} directoryAssets={directoryAssets} data={overview} records={network.records} executions={index.executions} actions={index.streams.actions}
       actionsAsOf={network.sources.actions.observedAt??(Number.isFinite(capture)?capture:null)} onInspectAction={inspectAction}/>
     <CapitalHistory points={points} period={capPeriod} onPeriod={setCapPeriod}/>
     <section className="obs-composition obs-inner" aria-label="Public source coverage"><div className="obs-section-head"><div><p className="obs-label">Public Ledger</p><h2>Network health</h2></div><a href="/ledger/">Explore Ledger <ArrowUpRight/></a></div>

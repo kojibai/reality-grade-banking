@@ -21,16 +21,30 @@ async function load(path,previous,build){
  const bankIdentity=document.getElementById('receiz-navigation')?.publicMarketIdentity?.()??null;
  const runtime=previous?.runtime??path.slice(1,-1),qualified=prepared.has(runtime),signal=AbortSignal.timeout(15000),request={credentials:'omit',redirect:'error',cache:'no-store',signal,headers:{accept:'text/html'}};
  // CDN delivery carries the HTML. The native reader supplies its selected coordinates and byte digest.
- const source=qualified&&(build||path!=='/analytics/')?'/api/explore?path='+encodeURIComponent(path==='/analytics/'?'observatory':path.slice(1,-1)):path;
+ const packet=!previous?.runtime&&!qualified&&previous?.guidePacket;
+ if(packet){
+  if(!/^\/learn\/footer-navigation-[a-f0-9]{16}\/[a-f0-9]{64}$/.test(packet)||!/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*\/$/.test(path))throw Error('DISCOVERY_DOCUMENT_INVALID');
+  request.headers.accept='application/json';
+  request.cache='force-cache';
+ }
+ const source=packet?packet.slice(0,-64)+path.slice(1,-1).replaceAll('/','~')+'.json':qualified&&(build||path!=='/analytics/')?'/api/explore?path='+encodeURIComponent(path==='/analytics/'?'observatory':path.slice(1,-1)):path;
  if(previous?.preparedRevision&&previous.content){
   const response=await aborted(fetch(source,{...request,method:'HEAD'}),signal),values=coordinate(response,build);void response.body?.cancel().catch(()=>{});
   if(values[0]===previous.preparedRevision&&values[1]===previous.preparedBuild&&(!previous.preparedHtmlSha256||values[2]===previous.preparedHtmlSha256)){const state=response.headers.get('x-receiz-public-html-state');return previous.preparedState===state&&previous.preparedBankIdentity===bankIdentity?previous:{...previous,preparedState:state,preparedBankIdentity:bankIdentity};}
  }
  const response=await aborted(fetch(source,request),signal),values=qualified&&(source!==path||fields.some(key=>response.headers.has(key)))?coordinate(response,build):null;
- if(!response.ok||!/^text\/html(?:;|$)/i.test(response.headers.get('content-type')??'')||Number(response.headers.get('content-length'))>MAX)throw Error('DISCOVERY_DOCUMENT_UNAVAILABLE');
+ if(!response.ok||!(packet?/^application\/json(?:;|$)/i:/^text\/html(?:;|$)/i).test(response.headers.get('content-type')??'')||Number(response.headers.get('content-length'))>MAX)throw Error('DISCOVERY_DOCUMENT_UNAVAILABLE');
  const reader=response.body?.getReader();if(!reader)throw Error('DISCOVERY_DOCUMENT_UNAVAILABLE');const decoder=new TextDecoder('utf-8',{fatal:true});let text='',size=0;
  const cancel=()=>{void reader.cancel().catch(()=>{});};signal.addEventListener('abort',cancel,{once:true});
  try{for(;;){signal.throwIfAborted();const next=await aborted(reader.read(),signal);signal.throwIfAborted();if(next.done)break;size+=next.value.length;if(size>MAX)throw Error('DISCOVERY_DOCUMENT_TOO_LARGE');text+=decoder.decode(next.value,{stream:true});}text+=decoder.decode();}finally{signal.removeEventListener('abort',cancel);void reader.cancel().catch(()=>{});reader.releaseLock();}
+ // Authenticate the entire build packet, including its local example views,
+ // before decoding. Only the requested static page can enter the held router.
+ if(packet){
+  if(await sha(text)!==packet.slice(-64))throw Error('DISCOVERY_DOCUMENT_INVALID');
+  const page=globalThis.__bankNavigationEnvelope.decodeNavigationEnvelope(text).navigation.pages[path];
+  if(!page?.content||page.runtime||!page.head||await sha(page.head)!==previous.headSha256)throw Error('DISCOVERY_DOCUMENT_INVALID');
+  return page;
+ }
  if(values&&await sha(text)!==values[2])throw Error('DISCOVERY_DOCUMENT_INVALID');
  const doc=new DOMParser().parseFromString(text,'text/html'),root=previous?.runtime||qualified?doc.querySelector(`[data-public-runtime="${runtime}"]`):doc.getElementById('public-learn-root');
  if(!root||!doc.title||doc.title.length>500)throw Error('DISCOVERY_DOCUMENT_INVALID');

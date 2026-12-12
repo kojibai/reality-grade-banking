@@ -74,7 +74,7 @@ function compare(a:bigint|number|null,b:bigint|number|null) {
   return a===b?0:a===null?1:b===null?-1:a>b?-1:1;
 }
 
-export const NetworkAtlas=memo(function NetworkAtlas({active,inventory,catalog,directoryAssets,data,audienceSeries,records,actions,executions,actionsAsOf,onInspectAction}:{active:boolean;inventory?:ReturnType<typeof projectDatedAssetInventory>;executions:readonly MarketExecution[];audienceSeries:ReturnType<typeof useAudienceSeries>;actions:readonly TimedRecord[];actionsAsOf:number|null;onInspectAction:(kind:string,period:Period)=>void;catalog:PublicMarketCatalog|null;directoryAssets:PublicMarketCatalog['items'];data:Overview|null;records:readonly PublicRecord[]}){
+export const NetworkAtlas=memo(function NetworkAtlas({active,throughDay,inventory,catalog,directoryAssets,data,audienceSeries,records,actions,executions,actionsAsOf,onInspectAction}:{active:boolean;throughDay?:number;inventory?:ReturnType<typeof projectDatedAssetInventory>;executions:readonly MarketExecution[];audienceSeries:ReturnType<typeof useAudienceSeries>;actions:readonly TimedRecord[];actionsAsOf:number|null;onInspectAction:(kind:string,period:Period)=>void;catalog:PublicMarketCatalog|null;directoryAssets:PublicMarketCatalog['items'];data:Overview|null;records:readonly PublicRecord[]}){
   const [rank,setRank]=useState<Rank>('seconds'),[person,setPerson]=useState(''),[profilePage,setProfilePage]=useState(0);
   const [query,setQuery]=useState(''),[filter,setFilter]=useState('All'),[assetPage,setAssetPage]=useState(0),[order,setOrder]=useState('recent');
   const matchingProfiles=useMemo(()=>{
@@ -100,10 +100,10 @@ export const NetworkAtlas=memo(function NetworkAtlas({active,inventory,catalog,d
   const [inspected,setInspected]=useState<string|null>(null);
   const wallets=useMemo(()=>walletActivity(records),[records]);
   const [profileSize,setProfileSize]=useState(pageSize);
-  const profileGrowth=useMemo(()=>growthSeries(inventory?.profiles??data?.profiles.map(p=>p.createdAt)??[],PUBLIC_PROFILE_GROWTH_START),[inventory,data]);
+  const profileGrowth=useMemo(()=>growthSeries(inventory?.profiles??data?.profiles.map(p=>p.createdAt)??[],PUBLIC_PROFILE_GROWTH_START,throughDay),[inventory,data,throughDay]);
   const profileSeries=useMemo(()=>profileGrowth?.points.map(p=>({at:p.at,value:p.count}))??[],[profileGrowth]);
   const trends=[profileSeries,audienceSeries.views,audienceSeries.plays,audienceSeries.seconds];
-  const sealGrowth=useMemo(()=>growthSeries(inventory?[...inventory.originals,...inventory.collectibles,...inventory.profiles]:[]),[inventory]);
+  const sealGrowth=useMemo(()=>growthSeries(inventory?[...inventory.originals,...inventory.collectibles,...inventory.profiles]:[],undefined,throughDay),[inventory,throughDay]);
   const pp=Math.min(profilePage,Math.max(0,Math.ceil(rankedByStats.length/profileSize)-1));
   const start=pp*profileSize,end=start+profileSize;
   const visibleProfiles=rankedByCap?.slice(start,end)??rankedByStats.slice(start,end).map(profile=>({

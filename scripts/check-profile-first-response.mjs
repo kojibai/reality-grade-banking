@@ -95,6 +95,25 @@ try{
     assert.ok(votingRequests.some(url=>url.includes('/VotingBoard-')),'Only tapping voting loads its dashboard');
     await dialog.getByRole('button',{name:'Go back'}).click();await dialog.waitFor({state:'hidden'});
     assert.equal(page.url(),origin+'/'+name+'/');
+    // Exercise real nested targets from a cold profile, with all APIs stalled.
+    const initial=await page.evaluate(()=>performance.timeOrigin);
+    const assetLink=page.locator('.profile-asset a[href^="/asset/"]').first();
+    const assetPath=await assetLink.getAttribute('href');
+    await assetLink.click();
+    await page.waitForFunction(path=>location.pathname===path,assetPath,{timeout:5000});
+    const guides=page.locator('.public-asset-guide-links');
+    for(const target of ['/learn/how-value-works/','/guide/#original-walkthrough','/learn/ownership/','/learn/asset-rights-and-backing/']){
+     await guides.locator('a[href="'+target+'"] span').click();
+     await page.waitForFunction(path=>location.pathname+location.hash===path||!!document.querySelector('#public-navigation-status'),target,{timeout:8000});
+     assert.equal(await page.locator('#public-navigation-status').count(),0,target+' must open from a cold profile');
+     assert.equal(page.url(),origin+target);
+     await page.locator('#public-learn-root h1').first().waitFor({state:'visible',timeout:5000});
+     await page.goBack({waitUntil:'commit'});
+     await guides.waitFor({state:'visible',timeout:5000});
+     assert.equal(page.url(),origin+assetPath);
+     assert.equal(await page.evaluate(()=>performance.timeOrigin),initial,'Retain the original browser document');
+    }
+    assert.deepEqual(errors,[],name+' asset guides');
    }
    results.push({name,realFirstHTML:true,APIResponsesStalled:true,sameDOM:true,sourceReads:reads.filter(value=>value===name).length});
   }catch(error){await writeFile(resolve(output,name+'-failed.html'),await page.content());console.error(JSON.stringify({name,heroes:await page.locator('.profile-hero').count(),url:page.url(),body:(await page.locator('body').innerText()).slice(0,1000)}));throw error;}finally{await context.close();}

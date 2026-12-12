@@ -341,6 +341,14 @@ await Promise.all(Object.entries(footerPackets).map(([name,packet])=>writeFile('
 console.log(`Prepared ${Object.keys(footerPackets).length} independent footer destinations for retained navigation.`);
 const installedAppearance=bankAppearanceHead();
 const compactStaticNavigation=input=>compactNavigation(input,{installedAppearance});
+// A direct document can include a noscript player or its own example table.
+// Compact entrances must open the same self-contained guide as the footer,
+// without reading the complete site navigation or merging example IDs.
+const guidePackets=new Set([...directFilmFallbacks.keys(),...directMarketingEntries.keys(),...agenticFinanceEntrances]);
+for(const path of guidePackets){
+ const digest=createHash('sha256').update(footerPackets[footerKey(path)]).digest('hex');
+ navigationPages[path]={...navigationPages[path],guidePacket:footerNavigationUrl+digest};
+}
 const bundle=navigationScript(compactStaticNavigation({...navigation,bank:{...bankRuntime,css:bankCss}}),exampleBanks.shared);
 const agentBundle=navigationScript(compactStaticNavigation({...navigation,pages:agents.pages,bank:{...bankRuntime,css:bankCss}}),agents.shared);
 // The home document already embeds every exact Bank sheet below. The router
@@ -374,6 +382,7 @@ const runtimeDocumentHtml=(html,runtime)=>withBankStatusBarSurface(earlyPublicRu
 await writeFile('dist/discover/navigation.json',JSON.stringify(publicPages['/discover/']));
 const sharedExampleSha256=createHash('sha256').update(exampleBanks.shared).digest('hex');
 const navigationMetadata=Object.fromEntries(Object.entries(exampleBanks.pages).map(([path,page])=>[path,path==='/discover/'?page:{...page,content:'',...(!page.runtime?{title:undefined}:{}),...(path==='/analytics/'||!['explore','ledger','feed','discover'].includes(page.runtime)?{head:''}:{}),...(!page.runtime?{head:'',headSha256:createHash('sha256').update(page.head).digest('hex'),headLength:page.head.length,contentSha256:createHash('sha256').update(page.content).digest('hex'),...(page.content.includes('data-example-views')?{sharedExampleSha256}:{})}:{})}]));
+for(const path of guidePackets)navigationMetadata[path].guidePacket=navigationPages[path].guidePacket;
 const standaloneRuntimePaths=['/explore/','/market-cap/','/analytics/','/ledger/','/ledger/proofs/','/discover/','/feed/',...assetCategories.map(category=>category.path)];
 const standaloneRuntimePages=Object.fromEntries(standaloneRuntimePaths.flatMap(path=>{
  const page=navigationMetadata[path]??(path==='/ledger/proofs/'?navigationMetadata['/ledger/']:null);

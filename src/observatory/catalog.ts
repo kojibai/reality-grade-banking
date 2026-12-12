@@ -140,7 +140,7 @@ export function observeCatalog(catalog:PublicMarketCatalog,audience?:Observatory
   return {profiles,observedAt:recent?.observedAt??catalog.observedAt,views:sum('views'),plays:sum('plays'),seconds:sum('seconds')};
 }
 
-export function growthSeries(dates: readonly (string|number|null)[], since?: string) {
+export function growthSeries(dates: readonly (string|number|null)[], since?: string, throughDay?: number) {
   const start = since ? Date.parse(since) : -Infinity;
   const days = new Map<number, number>();
   const months = new Map<string, number>();
@@ -158,6 +158,8 @@ export function growthSeries(dates: readonly (string|number|null)[], since?: str
     count += added;
     return {at, count};
   });
+  // Extend a quiet day without adding a creation event or changing monthly additions.
+  if(throughDay!==undefined&&throughDay>points[points.length-1].at)points.push({at:throughDay,count});
   return {first: points[0].at, last: points[points.length - 1].at, points,
     months: [...months].sort(([a], [b]) => b.localeCompare(a))};
 }

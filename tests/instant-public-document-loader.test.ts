@@ -11,6 +11,24 @@ it('fetches the first missing Ledger body once from its existing saved HTML and 
  const body=html('ledger','ledger'),fetcher=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(body,{headers:headers(body)})),pages:Record<string,any>={'/explore/':{runtime:'explore',preparedBuild:build,content:'held'},'/ledger/':{runtime:'ledger',entry:'/assets/ledger-held.js',content:''}};
  const {open,navigate}=install(fetcher,pages);await open(new URL('https://bankeiz.com/ledger/'));expect(fetcher).toHaveBeenCalledTimes(1);expect(fetcher.mock.calls[0][0]).toBe('/api/explore?path=ledger');expect(navigate).toHaveBeenCalledWith('/ledger/');expect(pages['/ledger/']).toMatchObject({runtime:'ledger',entry:'/assets/ledger-held.js',preparedRevision:generation,preparedBuild:build});expect(pages['/ledger/'].content).toContain('public-ledger-document-seed');expect(pages['/ledger/'].content).toContain('held current content');
 });
+it('refuses a changed standalone guide packet and retries the exact page in place',async()=>{
+ const path='/learn/how-value-works/',prefix='/learn/footer-navigation-1234567890abcdef/';
+ const page={head:'<title>Guide</title>',content:'<main>Retained guide</main>'};
+ const packet=JSON.stringify({pages:{[path]:page}}),sha=(s:string)=>createHash('sha256').update(s).digest('hex');
+ const pages:Record<string,any>={[path]:{head:'',content:'',headSha256:sha(page.head),guidePacket:prefix+sha(packet)}};
+ const response=(s:string)=>new Response(s,{headers:{'content-type':'application/json'}});
+ const fetcher=vi.fn().mockResolvedValueOnce(response(packet+' ')).mockResolvedValueOnce(response(packet));
+ const decodeNavigationEnvelope=vi.fn((s:string)=>({navigation:JSON.parse(s)}));
+ vi.stubGlobal('__bankNavigationEnvelope',{decodeNavigationEnvelope});
+ try{
+  const {open,navigate,assign}=install(fetcher,pages),url=new URL('https://bankeiz.com'+path+'#detail');
+  await open(url);expect(navigate).not.toHaveBeenCalled();expect(decodeNavigationEnvelope).not.toHaveBeenCalled();
+  await open(url);expect(navigate).toHaveBeenCalledExactlyOnceWith(path+'#detail');
+  expect(pages[path]).toEqual(page);expect(assign).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenCalledWith(prefix+'learn~how-value-works.json',expect.objectContaining({credentials:'omit',redirect:'error'}));
+ }finally{vi.unstubAllGlobals();}
+});
 it('loads only a known missing static guide through the same router without a document navigation',async()=>{
  const body='<html><head><title>Guide</title></head><body><div id="public-learn-root"><main>Exact existing guide</main></div><script id="receiz-navigation" type="application/json">{}</script></body></html>',fetcher=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response(body,{headers:{'content-type':'text/html'}})),pages:Record<string,any>={'/learn/guide/':{content:'',head:'<title>Held Guide</title>',contentSha256:createHash('sha256').update('<main>Exact existing guide</main>').digest('hex')}};
  const {open,navigate,assign}=install(fetcher,pages);await open(new URL('https://bankeiz.com/learn/guide/#next'));expect(fetcher).toHaveBeenCalledTimes(1);expect(navigate).toHaveBeenCalledWith('/learn/guide/#next');expect(pages['/learn/guide/'].content).toBe('<main>Exact existing guide</main>');expect(pages['/learn/guide/'].head).toBe('<title>Held Guide</title>');await open(new URL('https://bankeiz.com/unknown/'));expect(fetcher).toHaveBeenCalledTimes(1);expect(assign).not.toHaveBeenCalled();

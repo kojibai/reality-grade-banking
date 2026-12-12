@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {NetworkAtlas} from '../src/observatory/NetworkAtlas';
 import {CollectibleActivity} from '../src/observatory/CollectibleActivity';
 import {observeCatalog,growthSeries} from '../src/observatory/catalog';
+import publishedDirectory from '../src/observatory/public-directory.json';
 import {PUBLIC_PROFILE_GROWTH_START} from '../src/observatory/profile-growth-window.mjs';
 import {collectibleActivity} from '../src/observatory/collectible-transfers';
 import type {PublicRecord} from '../src/receiz/public-network';
@@ -155,6 +156,26 @@ describe('Observatory directory, audience and wallet coverage',()=>{
     const {records}=parsePublicNetworkPage('wallet',{ok:true,rows});
     expect(walletActivity(records)).toMatchObject({volume:'50800',pricedTransfers:4,sizes:{average:12700n,median:5250n,p90:40000n,largest:40000n}});
   });
+});
+
+it('counts every published profile once in its registration month and flags pre-launch dates',()=>{
+ const dates=publishedDirectory.cards.map(card=>card.createdAt);
+ const series=growthSeries(dates,PUBLIC_PROFILE_GROWTH_START)!;
+ expect(new Set(publishedDirectory.cards.map(card=>card.userId)).size).toBe(dates.length);
+ expect(dates.filter(date=>!(Date.parse(date)>=Date.parse(PUBLIC_PROFILE_GROWTH_START)))).toEqual([]);
+ expect(series.points.at(-1)?.count).toBe(dates.length);
+ expect(series.months.reduce((sum,[,count])=>sum+count,0)).toBe(dates.length);
+});
+
+it('extends a quiet day without adding a registration and replaces the endpoint on a live addition',()=>{
+ const start=PUBLIC_PROFILE_GROWTH_START,day=Date.parse('2026-12-12'),dates=['2026-02-25','2026-12-11'];
+ const quiet=growthSeries(dates,start,day)!;
+ expect(quiet.points.map(point=>point.count)).toEqual([1,2,2]);
+ expect(quiet.last).toBe(day);
+ expect(quiet.months).toEqual([['2026-12',1],['2026-02',1]]);
+ const next=growthSeries([...dates,'2026-12-12T11:15:00Z'],start,day)!;
+ expect(next.points.map(point=>point.count)).toEqual([1,2,3]);
+ expect(next.months[0]).toEqual(['2026-12',2]);
 });
 
 it('keeps Kai genesis coordinates out of the displayed profile growth window',()=>{
