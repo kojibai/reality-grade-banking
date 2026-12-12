@@ -1,6 +1,6 @@
 import {accountCreationPresentation,type AccountPresentation} from './account-presentation';
 import {publicProfileArtwork} from './profile-artwork.js';
-import {publicAccountDisplayName} from './account-name.js';
+import {profileUsernameSelectionError,publicAccountDisplayName} from './account-name.js';
 import {publicProfileLink,profileUsername,type PublicProfile} from './public-profile';
 import {profileAvatarUrl} from './profile-avatar';
 export type ProfileLink={label:string;url:string};
@@ -18,7 +18,7 @@ export function ownerProfilePresentation(result:ProfileUpdate):OwnerProfilePrese
 }
 export function createProfileEditor(deps:{accountUid:string;current():boolean;update(input:ProfilePatch):Promise<ProfileUpdate>;uploadImage?:ProfileEditor['uploadImage'];availability:ProfileEditor['availability'];publish(result:ProfileUpdate):void|Promise<void>}):ProfileEditor{
  const assert=()=>{if(!deps.current())throw Error('PROFILE_ACCOUNT_CLOSED');};
- return {availability:async username=>{assert();if(!profileUsername(username))return {available:false,suggestions:[]};const result=await deps.availability(username);assert();return result;},
+ return {availability:async username=>{assert();if(profileUsernameSelectionError(username))return {available:false,suggestions:[]};const result=await deps.availability(username);assert();return result.suggestions?{...result,suggestions:result.suggestions.filter(name=>!profileUsernameSelectionError(name))}:result;},
  ...(deps.uploadImage?{uploadImage:async(file:File,kind:'avatar'|'banner')=>{assert();if(!['avatar','banner'].includes(kind)||!file.type.startsWith('image/')||file.size<=0||file.size>3_500_000)throw Error('PROFILE_IMAGE_INVALID');const result=await deps.uploadImage!(file,kind);assert();const profile=object(result.profile.profile);if(result.accountUid!==deps.accountUid||profile.userId!==deps.accountUid)throw Error('PROFILE_ACCOUNT_MISMATCH');if(!profileUsername(profile.username)||result.profilePath!==`/${profile.username}`||!profileAvatarUrl(profile[kind==='avatar'?'avatarUrl':'bannerUrl']))throw Error('PROFILE_UPDATE_UNCONFIRMED');await deps.publish(result);return result;}}:{}),
  async update(input){
   assert();const patch:ProfilePatch={},limits:Record<string,number>={username:24,displayName:80,bio:280,location:100,websiteUrl:240,socialXUrl:240,socialInstagramUrl:240,socialYoutubeUrl:240,socialLinkedinUrl:240,socialGithubUrl:240,avatarUrl:240,bannerUrl:240};
@@ -28,8 +28,11 @@ export function createProfileEditor(deps:{accountUid:string;current():boolean;up
     if(!Array.isArray(value)||value.length>20)throw Error('PROFILE_LINKS_INVALID');
     patch.links=value.map(link=>{if(!link||typeof link.label!=='string'||!link.label.trim()||link.label.length>80||typeof link.url!=='string'||link.url.length>2048||!publicProfileLink(link.url))throw Error('PROFILE_LINK_INVALID');return {label:link.label.trim(),url:new URL(link.url).href};});continue;
    }
+   if(key==='username'){
+    const error=profileUsernameSelectionError(value);
+    if(error)throw Error(error);
+   }
    if(!Object.hasOwn(limits,key)||value!==null&&typeof value!=='string'||typeof value==='string'&&value.length>limits[key])throw Error('PROFILE_FIELD_INVALID');
-   if(key==='username'&&!profileUsername(value))throw Error('PROFILE_USERNAME_INVALID');
    if(key.endsWith('Url')&&value&&!publicProfileLink(value))throw Error('PROFILE_LINK_INVALID');
    Object.assign(patch,{[key]:typeof value==='string'?value.trim()||null:value});
   }

@@ -26,8 +26,10 @@ export function isAssetSourcePublicationPending(sourceDigest:string):boolean{
 /** Only an actual running attempt has timing. Reading held or restored state
  * never starts a clock or manufactures a new measurement. */
 export const assetPublicationDeliveryTiming=(ownerReceizId:string,sourceDigest:string)=>deliveryTimings.get(deliveryKey(ownerReceizId,sourceDigest));
+/** Read the receipt of an already-running exact attempt without starting delivery. */
+export function activeAssetPublicationReceipt(ownerReceizId:string,sourceDigest:string):Promise<AssetPublicationReceipt>|undefined{return deliveries.get(deliveryKey(ownerReceizId,sourceDigest))?.promise;}
 /** Join only the already-running exact source attempt after local signing. */
-export function waitForAssetPublicationDelivery(ownerReceizId:string,sourceDigest:string):Promise<void>|undefined{return deliveries.get(deliveryKey(ownerReceizId,sourceDigest))?.promise.then(()=>{});}
+export function waitForAssetPublicationDelivery(ownerReceizId:string,sourceDigest:string):Promise<void>|undefined{return activeAssetPublicationReceipt(ownerReceizId,sourceDigest)?.then(()=>{});}
 export function subscribeAssetPublicationDeliveries(listener:(attempt:AssetPublicationAttempt)=>void){deliveryListeners.add(listener);return()=>{deliveryListeners.delete(listener);};}
 function notifyDelivery(attempt:AssetPublicationAttempt){for(const listener of deliveryListeners){try{listener(attempt);}catch{/* A display observer cannot change the publication outcome. */}}}
 export const projectAssetPublicationReceipt=(receipt:AssetPublicationReceipt):AssetPublicationDelivery=>receipt.status==='published'?{status:'published',showcaseArtifactDigest:receipt.artifactDigest}:{status:receipt.status,code:receipt.code};

@@ -363,6 +363,20 @@ const analyticsImageBytes=await readFile('dist'+analyticsImage.url);
 assert.equal(analyticsImageBytes.readUInt32BE(16),analyticsImage.width);
 assert.equal(analyticsImageBytes.readUInt32BE(20),analyticsImage.height);
 const builds = JSON.parse(await readFile('dist/.vite/manifest.json', 'utf8'));
+const routeConfig=JSON.parse(await readFile('vercel.json','utf8'));
+const sourceArchive=JSON.parse(await readFile('dist/source/index.json','utf8'));
+const occupiedProfileRoutes=[
+  ...Object.keys(bankNavigation.pages),
+  ...Object.keys(bankNavigation.aliases??{}),
+  ...publicPages.map(page=>page.path),
+  ...[...(routeConfig.rewrites??[]),...(routeConfig.redirects??[])].map(route=>route.source),
+  ...Object.keys(builds).filter(path=>path.endsWith('.html')).map(path=>'/'+path),
+  sourceArchive.url,
+];
+for(const path of occupiedProfileRoutes){
+  const root=/^\/([a-z0-9_]{3,24})(?:\/|$)/.exec(path)?.[1];
+  if(root)assert.ok(bankNavigation.reserved.includes(root),`The Bankeiz route ${path} must reserve its public username namespace ${root}.`);
+}
 assert.ok(builds['ledger/index.html']?.isEntry, 'Public Ledger has its own read-only entry');
 const publicEntries = new Set();
 async function checkLedgerEntry(key) {

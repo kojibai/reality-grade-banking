@@ -59,10 +59,29 @@ it.each(['fbclid=instagram-click','igsh=instagram-share','igshid=instagram-share
  expect(response.status).toBe(200);expect(response.headers.get('location')).toBeNull();expect(await response.text()).toBe(canonical);
  expect(profile).toHaveBeenCalledExactlyOnceWith('alexmorgan');expect(page).toHaveBeenCalledOnce();expect(render).toHaveBeenCalledExactlyOnceWith(value);
 });
-it.each(['/alexmorgan','/u/alexmorgan/','/api/profile?username=alexmorgan','/api/profile/?username=alexmorgan'])('accepts tracked profile entry through its canonical and production rewrite paths: %s',async path=>{
+it.each(['/alexmorgan','/api/profile?username=alexmorgan','/api/profile/?username=alexmorgan'])('accepts tracked profile entry through its canonical and production rewrite paths: %s',async path=>{
  const profile=vi.fn(async()=>parsePublicProfile(profileFixture(),'alexmorgan')),page=vi.fn(async()=>html);
  const response=await handleProfilePreview(new Request('https://bankeiz.com'+path+(path.includes('?')?'&':'?')+'fbclid=click&igsh=share'),{profile,page});
  expect(response.status).toBe(200);expect(await response.text()).toContain('href="https://bankeiz.com/alexmorgan/"');expect(profile).toHaveBeenCalledExactlyOnceWith('alexmorgan');expect(page).toHaveBeenCalledOnce();
+});
+
+it.each(['/u/alexmorgan/','/api/profile?username=alexmorgan&legacyAlias=1'])('canonicalizes tracked legacy profile entry without reading the source: %s',async path=>{
+ const profile=vi.fn(),page=vi.fn();
+ const response=await handleProfilePreview(new Request('https://bankeiz.com'+path+(path.includes('?')?'&':'?')+'fbclid=click&igsh=share'),{profile,page});
+ expect(response.status).toBe(308);
+ expect(response.headers.get('location')).toBe('/alexmorgan/?fbclid=click&igsh=share');
+ expect(await response.text()).toBe('');
+ expect(profile).not.toHaveBeenCalled();
+ expect(page).not.toHaveBeenCalled();
+});
+it.each(['/u/source/','/api/profile?username=source&legacyAlias=1'])('retains the owner-bound legacy URL for a reserved Bankeiz root: %s',async path=>{
+ const value={...parsePublicProfile(profileFixture(),'alexmorgan'),username:'source'};
+ const profile=vi.fn(async()=>value),page=vi.fn(async()=>html);
+ const response=await handleProfilePreview(new Request('https://bankeiz.com'+path),{profile,page});
+ expect(response.status).toBe(200);
+ expect(response.headers.get('location')).toBeNull();
+ expect(await response.text()).toContain('href="https://bankeiz.com/u/source/"');
+ expect(profile).toHaveBeenCalledExactlyOnceWith('source');
 });
 it('answers tracked profile HEAD probes without reading or rendering the source',async()=>{
  const profile=vi.fn(),page=vi.fn(),render=vi.fn();

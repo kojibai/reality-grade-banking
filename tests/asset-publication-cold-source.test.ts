@@ -127,3 +127,51 @@ it.each(['pending','rejected','published-retired','published-observed'] as const
  }
  expect(forbidden).not.toHaveBeenCalled();expect(new Uint8Array(await prepared.artifact.arrayBuffer())).toEqual(exact);
 },120000);
+
+it.each(['aborted','published','accepted-checkpoint-unavailable'] as const)('an open identity reuses a still-closing exact first delivery that settles %s',async settlement=>{
+ const owner='continuation.receiz.id',sourceDigest='1'.repeat(64),uid='13c41d48-d844-414f-9f72-efae2db63325';
+ const controller=new AbortController(),file=new File(['already held exact Source'],'continuation.receizbundle');
+ let state:import('../src/receiz/asset-publication').AssetPublicationState|null=null;
+ let release!:()=>void,enter!:()=>void;
+ const transport=new Promise<void>(resolve=>{release=resolve;}),entered=new Promise<void>(resolve=>{enter=resolve;});
+ const receipt={status:'published' as const,artifactDigest:'b'.repeat(64),operationCount:1,visibleChildCount:1};
+ const sealed=vi.fn(async()=>file),retryTransport=vi.fn(async (reopened:File)=>{expect(reopened).toBe(file);return receipt;});
+ const intent={title:'Continue my exact Original'};
+ const ports={ownerReceizId:owner,lock:async<T>(run:()=>Promise<T>)=>await run(),read:async()=>state,
+  write:async(next:import('../src/receiz/asset-publication').AssetPublicationState)=>{if(next.status==='published'&&settlement==='accepted-checkpoint-unavailable')throw Error('HOST_CHECKPOINT_UNAVAILABLE');state=structuredClone(next);},seal:sealed,retain:async()=>sourceDigest,restore:async()=>file,readIntent:async()=>intent};
+ const first=publication.createAssetPublication({...ports,assertOpen:()=>controller.signal.throwIfAborted(),publish:async()=>{enter();await transport;controller.signal.throwIfAborted();return receipt;}});
+ await first.createLocal(intent);
+ await entered;
+ expect(state).toMatchObject({sourceDigest,status:'pending'});
+ if(settlement==='aborted')controller.abort();
+ const retry=publication.createAssetPublication({...ports,assertOpen(){},publish:retryTransport});
+ const createAsset=vi.fn(async(_definition:null,_draft:undefined,_localOnly:false,_composer:undefined,_progress:undefined,digest:string)=>retry.resume(digest));
+ const nativeSource=readFileSync(new URL('../src/receiz/native-identity.ts',import.meta.url),'utf8');
+ const source=ts.createSourceFile('native-identity.ts',nativeSource,ts.ScriptTarget.Latest,true);
+ let body='';
+ function find(node:ts.Node){if(ts.isFunctionDeclaration(node)&&node.name?.text==='startAssetSignatureSync')body=node.getText(source);ts.forEachChild(node,find);}
+ find(source);
+ let compiled=ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ for(const [path,module] of [['./asset-publication','publication'],['./asset-publication-adoption','adoptionModule'],['./identity-vault','vault'],['./asset-publication-runtime','nativeModule']])compiled=compiled.replaceAll(`import('${path}')`,`Promise.resolve(${module})`);
+ const vault={loadAssetPublicationState:vi.fn(async()=>state)};
+ const portsForSync={nativeModule:{},lifetime:{signal:new AbortController().signal},binding:{artifactOwnerReceizId:owner,artifactSha256:'a'.repeat(64)},noteOpen(){},
+  accountUid:uid,knownWallet:null,presentationUsername:'',keyFile:{owner:{}},publicAccountUsername,publication,adoptionModule:{...adoption,pendingAssetPublicationSignatures:()=>[]},
+  vault,createAsset};
+ vi.stubGlobal('navigator',{onLine:true});
+ const sync=new Function(...Object.keys(portsForSync),`let assetSignatureSync;${compiled};return{start:startAssetSignatureSync,done:()=>assetSignatureSync};`)(...Object.values(portsForSync)) as {start():void;done():Promise<void>};
+ const abandoned=publication.waitForAssetPublicationDelivery(owner,sourceDigest)?.catch(()=>{});
+ try{
+  sync.start();
+  const recovery=sync.done();
+  await Promise.race([recovery,vi.waitFor(()=>expect(vault.loadAssetPublicationState).toHaveBeenCalledOnce())]);
+  expect(vault.loadAssetPublicationState).toHaveBeenCalledOnce();
+  expect(createAsset).not.toHaveBeenCalled();
+  release();
+  await abandoned;
+  await recovery;
+  expect(retryTransport).toHaveBeenCalledTimes(settlement==='aborted'?1:0);
+  expect(vault.loadAssetPublicationState).toHaveBeenCalledTimes(settlement==='aborted'?2:1);
+  expect(state).toMatchObject({sourceDigest,status:settlement==='accepted-checkpoint-unavailable'?'pending':'published'});
+  expect(sealed).toHaveBeenCalledOnce();
+ }finally{release();await abandoned;}
+});

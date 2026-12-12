@@ -6,12 +6,24 @@ import type { Plugin } from 'vite';
 import { Readable } from 'node:stream';
 import { once } from 'node:events';
 import { permittedNativePath,nativeRequestTimeout } from '../src/receiz/native-transport.js';
+import { profileUsernameSelectionError } from '../src/receiz/account-name.js';
 import { isNativeChatStreamPath } from '../src/receiz/native-chat-paths.js';
 import { probeNativeQualification } from './native-qualification-probe.js';
 import {relayBusinessDns,dnsConnectionReturn} from './business-dns-route.js';
 import {relayBusinessSetup} from './business-setup.js';
 import {relayTwinUpgrade,twinUpgradeCheckoutReturn} from './twin-upgrade.js';
 const PREFIX = '/api/bank/native'; const LIMIT = 32 * 1024 * 1024;
+function profileWriteProblem(body:string):'invalid_payload'|'username_invalid'|'username_reserved'|null {
+  const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
+  let value:unknown;
+  try{value=JSON.parse(body);}catch{return 'invalid_payload';}
+  // The same SDK envelope and flat legacy patch the Receiz adapter accepts.
+  const profile=record(value)&&Object.hasOwn(value,'profile')?value.profile:value;
+  if(!record(profile))return 'invalid_payload';
+  if(!Object.hasOwn(profile,'username'))return null;
+  const error=profileUsernameSelectionError(profile.username);
+  return error==='PROFILE_USERNAME_RESERVED'?'username_reserved':error?'username_invalid':null;
+}
 export function nativeRequestPath(path: string, method: string): string | null {
   if (!path.startsWith(PREFIX)) return null;
   const native = path.slice(PREFIX.length); return native.startsWith('/api/') && permittedNativePath(native, method) ? native : null;
@@ -71,10 +83,16 @@ export async function relayNativeAccount(request: Request): Promise<Response> {
   const fail = (status: number) => Response.json({ok:false,error:'Receiz account transport is temporarily unavailable.'},{status,headers:base});
   if (!path) return fail(400);
   if (request.headers.has('origin') && request.headers.get('origin') !== url.origin) return fail(403);
-  const abort = new AbortController(), streamPath = isNativeChatStreamPath(new URL(path,'https://receiz.com').pathname);
+  const nativeUrl=new URL(path,'https://receiz.com');
+  if(nativeUrl.pathname==='/api/profile/username/availability'){
+    const username=nativeUrl.searchParams.get('username')!;
+    if(profileUsernameSelectionError(username))return Response.json({ok:true,availability:{
+      normalized:username,available:false,isCurrent:false,reason:'invalid',suggestions:[],
+    }},{headers:base});
+  }
+  const abort = new AbortController(), streamPath = isNativeChatStreamPath(nativeUrl.pathname);
   const signal = AbortSignal.any([request.signal,abort.signal,AbortSignal.timeout(nativeRequestTimeout(path,request.method))]);
   try {
-    const nativeUrl=new URL(path,'https://receiz.com');
     const paidDownload=nativeUrl.pathname===ORIGINAL_DOWNLOAD_ROUTE&&isOriginalPurchasePath(nativeUrl,request.method)&&nativeUrl.searchParams.get('bankeiz')==='download';
     const attachmentUpload=path==='/api/receiz/attachments/upload',attachmentDownload=/^\/api\/chat\/messages\/[a-f0-9-]{36}\/attachment(?:\?inline=1)?$/i.test(path);
     const certificateExport=path==='/api/connect/market/shares/export'||/^\/api\/connect\/market\/share-certificates\/[^/]+\/download$/.test(path),certificateImport=path==='/api/connect/market/shares/import',originalPath=/^\/api\/chat\/messages\/[a-f0-9-]{36}\/original$/i.test(path),artifactPath=paidDownload||path==='/api/receiz/ownership/bearer-claim'||certificateExport||originalPath||attachmentDownload,multipartPath=artifactPath&&!certificateExport&&!attachmentDownload||certificateImport||attachmentUpload||path==='/api/document-verify'||path==='/api/profile/me/media';
@@ -99,7 +117,12 @@ export async function relayNativeAccount(request: Request): Promise<Response> {
       headers['Content-Type'] = multipart?contentType!:'application/json'; body = await bytes(request.body,attachmentUpload?25*1024*1024+64*1024:certificateImport?26*1024*1024:multipart?4*1024*1024:LIMIT,signal);
     }
     signal.throwIfAborted();
-    const response = await fetch(`https://receiz.com${path}`, { method: request.method, headers, body: multipart&&body?new Uint8Array(body):body?.toString('utf8'), credentials: 'omit', redirect: 'error', signal });
+    const outboundBody=multipart&&body?new Uint8Array(body):body?.toString('utf8');
+    if(path==='/api/receiz/identity/profile'){
+      const problem=profileWriteProblem(typeof outboundBody==='string'?outboundBody:'');
+      if(problem)return Response.json({ok:false,error:problem},{status:400,headers:base});
+    }
+    const response = await fetch(`https://receiz.com${path}`, { method: request.method, headers, body:outboundBody, credentials: 'omit', redirect: 'error', signal });
     if (!response.ok && path.startsWith('/api/sdk/v1/runtime/qualify?')) {
       const requestId = response.headers.get('x-vercel-id');
       // Public transport correlation only: never log a bearer, query, body,

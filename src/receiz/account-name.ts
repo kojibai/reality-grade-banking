@@ -4,8 +4,22 @@ import {projectReceizAccountDisplayName} from '../../native/receiz/packages/rece
 export {projectReceizAccountDisplayName};
 import {publicProfileDisplayName} from '../../native/receiz/app/lib/profile/displayName.js';
 const names=/^[a-z0-9_]{3,24}$/;
-export const publicProfileReservedNames=['vote','participant','build','accept','receive','receiving','invitation','merchant','discover','feed','moments','meet','book','email','banking','guide','action','crypto','nft','nfts','economy','farmers','fuel','repairs','grocers','housing','workers','trust','money','deposit','fees','help','about','customers','switch','start','privacy','terms','docs','standard','standards','agent','agents','fraud','recover','proof','together','cooperate','protect','vaults','fit','coops','cooperatives','business','pay','api','asset','assets','auth','conformance','registry','explore','explorer','learn','legal','ledger','analytics','observatory','market','market-cap','native','offline','receipt','source','verify','proposals','matter','oembed','android','booking','institutions','developers','releases','u'] as const;
+export const publicProfileReservedNames=['vote','participant','build','accept','receive','receiving','invitation','merchant','discover','feed','moments','meet','book','email','banking','guide','action','crypto','nft','nfts','economy','farmers','fuel','repairs','grocers','housing','workers','trust','money','deposit','fees','help','about','customers','switch','start','privacy','terms','docs','standard','standards','agent','agents','fraud','recover','proof','together','cooperate','protect','vaults','fit','coops','cooperatives','business','pay','api','asset','assets','auth','conformance','registry','explore','explorer','learn','legal','ledger','analytics','observatory','market','market-cap','native','offline','receipt','source','verify','proposals','matter','oembed','android','booking','institutions','developers','releases','app','embed','invoice','read','shares','shop','vault','for','schemas','u'] as const;
 const reserved=new Set<string>(publicProfileReservedNames);
+const reservedSelections=new Set(publicProfileReservedNames.map(name=>name.replaceAll('-','_')));
+const exactUsername=/^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+export const profileUsernameSelectionMessages={
+ PROFILE_USERNAME_INVALID:'Use 3–24 lowercase letters or numbers. Separate words with a single underscore.',
+ PROFILE_USERNAME_RESERVED:'That username is reserved for a Bankeiz page.',
+} as const;
+type ProfileUsernameSelectionError=keyof typeof profileUsernameSelectionMessages;
+
+/** A new username must survive Receiz's existing canonicalization exactly.
+ * Held profile names and legacy URLs continue through the separate reader. */
+export function profileUsernameSelectionError(value:unknown):ProfileUsernameSelectionError|null {
+ if(typeof value!=='string'||value.length<3||value.length>24||exactUsername.exec(value)?.[0]!==value)return 'PROFILE_USERNAME_INVALID';
+ return reservedSelections.has(value)?'PROFILE_USERNAME_RESERVED':null;
+}
 export const profileUsername=(value:unknown):string|null=>typeof value==='string'&&(names.test(value)||/^receiz_[a-z0-9]{18}$/.test(value))?value:null;
 export function profilePagePath(username:string){if(!profileUsername(username))throw Error('PROFILE_USERNAME_INVALID');return reserved.has(username)?`/u/${username}/`:`/${username}/`;}
 export function profilePageUsername(path:string):string|null{

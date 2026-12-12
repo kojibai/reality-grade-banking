@@ -10,7 +10,7 @@ import { fetchPublicMarket,observePublicMarketMembership, refusesPublicMarketSel
 import {prepareMarketDisplaySource,useMarketDisplaySource,adoptMarketDisplaySource} from './market-projection/display-source';
 import {publicCatalogAtPulse} from './market-projection/catalog-prices';
 
-import {mergeAdmittedPublicAssets,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,publishDiscoveredPublicCatalog} from './asset-publication-adoption';
+import {acceptDiscoveredPublicAssets,mergeAdmittedPublicAssets,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,publishDiscoveredPublicCatalog} from './asset-publication-adoption';
 function adoptCatalog(catalog:PublicMarketCatalog|null){const next=mergeAdmittedPublicAssets(catalog??{items:[],complete:false,revision:'local-admission',observedAt:null,sourceCount:0});return catalog||next.items.length?next:null;}
 export const PUBLIC_MARKET_CACHE_KEY = 'receiz-bank-public-discovery-v2';
 // Public workspaces share the settled source already in this document. Optional
@@ -63,7 +63,14 @@ export function adoptPublicMarketDocument(seed:PublicMarketDocumentSeed,qualific
  if(refusesPublicMarketSelection(seed.catalog,previous))return null;
  const adopted=adoptPublicDocumentCatalog(seed,display=>{retainedCatalog=adoptCatalog(display.seed.catalog);restored=true;preparedDocument=true;adoptedCarried=display.seed;lastRefreshAt=display.receivedAt;adoptMarketDisplaySource(display.capitalization);},qualification,options);
  const held=preparedBankCatalogState();if(adopted||(held.value??held.carried)?.seed.generation===seed.generation)preparedDocument=true;
- if(adopted){rememberPublicOriginalLocators(retainedCatalog!);if(seed.catalog.complete)publishDiscoveredPublicCatalog(seed.catalog,undefined,previous);for(const listener of catalogListeners)listener();}
+ if(adopted){
+  rememberPublicOriginalLocators(retainedCatalog!);
+  // The accepted Market document can already carry this Original's exact
+  // listing. Release its local wait using the same membership acceptance as
+  // a live response, without treating an individual asset frame as a listing.
+  if(seed.catalog.complete&&publishDiscoveredPublicCatalog(seed.catalog,undefined,previous)&&adopted.seed===seed)acceptDiscoveredPublicAssets(seed.catalog);
+  for(const listener of catalogListeners)listener();
+ }
  return adopted;
 }
 function publishPublicCatalog(next:SetStateAction<PublicMarketCatalog|null>,selectedSuccessor=false){

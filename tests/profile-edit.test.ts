@@ -1,5 +1,5 @@
-import {it,expect} from 'vitest';
-import {createProfileEditor} from '../src/receiz/profile-edit';
+import {it,expect,vi} from 'vitest';
+import {createProfileEditor,type ProfilePatch} from '../src/receiz/profile-edit';
 it('accepts only a matching account result before publishing a renamed profile',async()=>{
  let published='';const editor=createProfileEditor({accountUid:'account-1',current:()=>true,update:async()=>({accountUid:'foreign',profilePath:'/alexnew',profile:{profile:{username:'alexnew'}}}),availability:async()=>({available:true}),publish:result=>{published=result.profilePath;}});
  await expect(editor.update({username:'alexnew'})).rejects.toThrow('PROFILE_ACCOUNT_MISMATCH');expect(published).toBe('');
@@ -36,4 +36,37 @@ it('binds the existing photo-upload acknowledgement to its requested field and a
 it('applies only actual boolean privacy/scheduler choices and confirms their native result',async()=>{
  const inputs:unknown[]=[],editor=createProfileEditor({accountUid:'account-1',current:()=>true,update:async input=>{inputs.push(input);return{accountUid:'account-1',profilePath:'/alexmorgan',profile:{profile:{userId:'account-1',username:'alexmorgan',...input}}};},availability:async()=>({available:true}),publish(){}});
  await editor.update({isPrivate:false,showSchedulerButton:true});expect(inputs).toEqual([{isPrivate:false,showSchedulerButton:true}]);await expect(editor.update({isPrivate:'false'} as never)).rejects.toThrow('PROFILE_FIELD_INVALID');expect(inputs).toHaveLength(1);
+});
+
+it('reserves Bankeiz route handles for new requests while retaining their legacy profile paths',async()=>{
+ const names=await import('../src/receiz/account-name');
+ const reserved=['source','matter','oembed','schemas','for','vault','read','invoice','shop','shares','embed','app'];
+ const availability=vi.fn(async()=>({available:false,suggestions:['alex_studio','source','bad__name']}));
+ const update=vi.fn(async (patch:ProfilePatch)=>({accountUid:'account-1',profilePath:'/source',profile:{profile:{userId:'account-1',username:'source',...patch}}}));
+ const publish=vi.fn();
+ const editor=createProfileEditor({accountUid:'account-1',current:()=>true,availability,update,publish});
+ for(const name of reserved){
+  expect(names.profilePageUsername('/'+name+'/')).toBeNull();
+  expect(names.profilePageUsername('/u/'+name+'/')).toBe(name);
+  expect(names.profilePagePath(name)).toBe('/u/'+name+'/');
+  await expect(editor.availability(name)).resolves.toMatchObject({available:false,suggestions:[]});
+  await expect(editor.update({username:name})).rejects.toThrow('PROFILE_USERNAME_RESERVED');
+ }
+ await expect(editor.availability('market_cap')).resolves.toMatchObject({available:false,suggestions:[]});
+ await expect(editor.update({username:'market_cap'})).rejects.toThrow('PROFILE_USERNAME_RESERVED');
+ expect(names.profilePagePath('market_cap')).toBe('/market_cap/');
+ for(const name of ['@alex','a__b','_alex','alex_', 'Alex',' alex','alex\n','alex/studio','ｓource','sоurce','receiz_abcdefghijklmnopqr']){
+  await expect(editor.availability(name)).resolves.toMatchObject({available:false});
+  await expect(editor.update({username:name})).rejects.toThrow('PROFILE_USERNAME_INVALID');
+ }
+ expect(availability).not.toHaveBeenCalled();
+ expect(update).not.toHaveBeenCalled();
+ expect(publish).not.toHaveBeenCalled();
+ await expect(editor.availability('ordinary_name')).resolves.toEqual({available:false,suggestions:['alex_studio']});
+ expect(availability).toHaveBeenCalledExactlyOnceWith('ordinary_name');
+ await expect(editor.update({displayName:'Existing account'})).resolves.toMatchObject({profilePath:'/source'});
+ expect(update).toHaveBeenCalledExactlyOnceWith({displayName:'Existing account'});
+ expect(publish).toHaveBeenCalledOnce();
+ expect(names.profilePagePath('ordinary_name')).toBe('/ordinary_name/');
+ expect(names.profilePageUsername('/u/ordinary_name/')).toBe('ordinary_name');
 });

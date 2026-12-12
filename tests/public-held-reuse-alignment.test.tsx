@@ -194,3 +194,43 @@ it('Discover opens the already selected successor even when its descriptive cloc
  await act(()=>adoption.publishDiscoveredPublicCatalog(empty,undefined,current));
  expect(host.querySelectorAll('.discover-work')).toHaveLength(0);expect(host.querySelector('input')).toBe(input);expect(fetcher).not.toHaveBeenCalled();
 });
+
+it('uses exact carried Market membership to end the saved share wait without another read',async()=>{
+ const adoption=await import('../src/receiz/asset-publication-adoption');
+ const {adoptPublicMarketDocument}=await import('../src/receiz/usePublicMarket');
+ const {PublicAssetDetail}=await import('../src/features/market/PublicAssetDetail');
+ const {publicMarketIdentity}=await import('../src/receiz/prepared-bank-catalog');
+ const {parsePublicMarket}=await import('../src/receiz/public-market');
+ const draft=await seed([]);
+ const digest='a'.repeat(64),username='launchartist',accountUid='source-owner',id='first-listed';
+ const reference={schema:'receiz.imported-proof-source.v1',artifactSha256:digest,byteLength:2,filename:'first-listed.receizbundle',mimeType:'application/vnd.receiz.bundle+json',bytes:{kind:'bytes',sha256:'b'.repeat(64),byteLength:2,contentByteLength:2,height:0}};
+ const source='/api/profile/showcase/imported-source?'+new URLSearchParams({reference:JSON.stringify(reference)}),pbiReceiptHash='f'.repeat(64);
+ const original={id,assetTitle:'First listed work',showOnProfile:true,hasPbiSignature:true,pbiReceiptHash,importedSource:{reference},media:{kind:'image',src:source+'&payload=1',originalDownloadSrc:source,originalDownloadSha256Hex:digest}};
+ adoption.retainAssetPublicationAdmission({username,sourceReference:reference,original,firstPaint:null},{identityDigest:'d'.repeat(64),accountUid});
+ adoption.acknowledgeAssetPublication(digest,{status:'published',artifactDigest:'e'.repeat(64),operationCount:1,visibleChildCount:1},pbiReceiptHash);
+ const item=adoption.admittedAssetPublicationItem(digest,username,accountUid)!;
+ const publicRow={id:item.id,receizId:id,title:item.title,ownerUsername:username,ownerCreatedAt:'2026-11-05T12:00:00Z',visibility:'public',profileOriginal:{...original,hasPbiSignature:false,pbiReceiptHash:undefined}};
+ const mockFetch=vi.fn(async()=>new Response(null,{status:503})),onTrade=vi.fn();
+ vi.stubGlobal('fetch',mockFetch);
+ const host=document.createElement('div'),root=createRoot(host);roots.push(root);
+ await act(async()=>root.render(<PublicAssetDetail item={item} onTrade={onTrade}/>));
+ const button=(text:string)=>[...host.querySelectorAll('button')].find(candidate=>candidate.textContent===text);
+ expect(button('Shares are preparing')?.disabled).toBe(true);
+ const documentSeed=(matchedOwner:string,generation:string,at:string)=>{
+  const observed={...publicRow,ownerUserId:matchedOwner},input=membership([],at);
+  return {...draft,generation,catalog:parsePublicMarket({ok:true,transport:{...input.transport,publicOriginals:[observed],publicMembership:{...input.transport.publicMembership,revision:generation,itemCount:1}}})};
+ };
+ await act(async()=>adoptPublicMarketDocument(documentSeed('different-owner','b'.repeat(64),'2026-11-05T12:01:00Z')));
+ expect(button('Shares are preparing')?.disabled).toBe(true);
+ const exact=documentSeed(accountUid,'c'.repeat(64),'2026-11-05T12:02:00Z');
+ expect(exact.catalog.items[0]?.shareInventory).toBeUndefined();
+ await act(async()=>expect(adoptPublicMarketDocument(exact,{state:'current',identity:publicMarketIdentity()})?.seed).toBe(exact));
+ expect(button('Shares are preparing')).toBeUndefined();
+ expect(button('Buy ownership')?.disabled).toBe(false);
+ expect(adoption.admittedAssetPublicationItem(digest,username,accountUid)?.pbiReceiptHash).toBe(pbiReceiptHash);
+ expect(item).toMatchObject({authority:'projection-only',canTrade:false});
+ expect(item.shareInventory).toBeUndefined();
+ await act(async()=>button('Buy ownership')?.click());
+ expect(onTrade).toHaveBeenCalledExactlyOnceWith('buy',item.id);
+ expect(mockFetch).not.toHaveBeenCalled();
+});

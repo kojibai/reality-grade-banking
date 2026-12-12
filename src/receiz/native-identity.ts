@@ -2173,15 +2173,29 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       // New local creation and page opening never await these retries. Two
       // exact sources may reopen together; the native append lock still owns
       // their causal publication order.
-      const {readPendingAssetPublicationDigests,readPendingAssetSignatureSources,isAssetPublicationDeliveryActive}=await import('./asset-publication');
-      const saved=await import('./identity-vault').then(vault=>vault.loadAssetPublicationState(binding)).catch(()=>{noteOpen();return null;});noteOpen();
-      const attempted=new Set<string>(typeof eventOrSource==='string'?[eventOrSource]:[]);let after:string|undefined;
+      const {activeAssetPublicationReceipt,readPendingAssetPublicationDigests,readPendingAssetSignatureSources,readUnconfirmedAssetPublication}=await import('./asset-publication');
+      const {loadAssetPublicationState}=await import('./identity-vault');
+      const saved=await loadAssetPublicationState(binding).catch(()=>{noteOpen();return null;});noteOpen();
+      const attempted=new Set<string>(typeof eventOrSource==='string'?[eventOrSource]:[]);
+      const continuations:Promise<void>[]=[];
+      const retrySource=async(digest:string)=>{try{await createAsset(null,undefined,false,undefined,undefined,digest);}catch{noteOpen();}};
+      let after:string|undefined;
       for(;;){
         const batch=readPendingAssetPublicationDigests(saved,binding.artifactOwnerReceizId,16,after);if(!batch.length)break;
         after=batch[batch.length-1];
         for(let at=0;at<batch.length;at+=2)await Promise.all(batch.slice(at,at+2).map(async digest=>{
-          noteOpen();if(attempted.has(digest)||isAssetPublicationDeliveryActive(binding.artifactOwnerReceizId,digest))return;
-          attempted.add(digest);try{await createAsset(null,undefined,false,undefined,undefined,digest);}catch{noteOpen();}
+          noteOpen();if(attempted.has(digest))return;
+          attempted.add(digest);
+          const current=activeAssetPublicationReceipt(binding.artifactOwnerReceizId,digest);
+          if(!current){await retrySource(digest);return;}
+          // A prior page's owner can be closing while this wake sees its
+          // attempt. Reuse that response, then continue only an unconfirmed
+          // checkpoint without holding other saved work behind this flight.
+          continuations.push(current.catch(()=>undefined).then(async receipt=>{
+            noteOpen();if(receipt?.status==='published'||navigator.onLine===false)return;
+            const latest=await loadAssetPublicationState(binding);noteOpen();
+            if(readUnconfirmedAssetPublication(latest,binding.artifactOwnerReceizId,digest))await retrySource(digest);
+          }).catch(()=>{/* The exact checkpoint remains available for the next wake. */}));
         }));
       }
       // Source delivery attempts do not acknowledge PBI. The signed publisher
@@ -2201,6 +2215,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
           else await publishAssetSignature(digest,true);
         }catch{noteOpen();}
       }
+      await Promise.all(continuations);
     })();assetSignatureSync=attempt;
     void attempt.finally(()=>{if(assetSignatureSync===attempt)assetSignatureSync=undefined;}).catch(()=>{});
   }
