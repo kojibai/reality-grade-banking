@@ -130,7 +130,14 @@ let bankHtml,verificationFrame,bookingFrame,certificateShell,feedState,discovery
 let assetPaths=[];
 const explorerStates=new Map(),ledgerStates=new Map();
 const publicPages = {};
-const directFilmContent = new Map();
+const directFilmFallbacks = new Map();
+const filmFallbackPattern = /(<template><video data-guide-film-player\b[\s\S]*?<\/template>)(<noscript data-guide-film-fallback>[\s\S]*?<\/noscript>)/g;
+function withDirectFilmFallbacks(path, content) {
+  for (const [player, fallback] of directFilmFallbacks.get(path) ?? []) {
+    content = content.replaceAll(player, () => player + fallback);
+  }
+  return content;
+}
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom' });
 try {
   const { AccountOpening } = await server.ssrLoadModule('/src/features/identity/AccountOpening.tsx');
@@ -214,8 +221,9 @@ ${await readFile('public/learn/participant.css','utf8')}</style></head>`):agentO
   const metadata=publicPage(path),document=applyPublicMetadata(participantOutput,metadata,socialImages.images[path]);
   // Direct documents retain the no-JavaScript player. The navigation carrier
   // already runs JavaScript and must not materialize that second video.
-  const navigationContent = content.replaceAll(/<noscript data-guide-film-fallback>[\s\S]*?<\/noscript>/g, '');
-  if (navigationContent !== content) directFilmContent.set(path, content);
+  const fallbacks = [...content.matchAll(filmFallbackPattern)].map(([, player, fallback]) => [player, fallback]);
+  if (fallbacks.length) directFilmFallbacks.set(path, new Map(fallbacks));
+  const navigationContent = content.replace(filmFallbackPattern, '$1');
   publicPages[path] = { title: metadata.title, content: navigationContent, head: document.match(/<head>([\s\S]+)<\/head>/)[1]+(content.includes('class="site-footer"')?footerAppearanceStyle:'') };
 }
 const bankEntry = bankHtml.match(/<script type="module"[^>]*src="([^"]+)"/)[1];
@@ -389,8 +397,8 @@ for (const [path, page] of Object.entries(documents)) {
   const agentEntrance=agenticFinanceEntrances.includes(canonicalPath);
   const visiblePage=agentEntrance?agents.pages[canonicalPath]:page;
   const directMarketing=directMarketingEntries.get(canonicalPath);
-  const visibleContent=directFilmContent.get(canonicalPath)??visiblePage.content;
-  const document=withReadingLink(directMarketing ? withAppAppearance(directMarketing) : feedHtml??(runtimeHtml ? runtimeDocumentHtml(runtimeHtml,page.runtime) : withAppAppearance(`<!doctype html><html lang="en" class="learn-surface"><head>${visiblePage.head}</head><body data-bank-surface="learn"><div id="public-learn-root">${visibleContent}</div>${agentEntrance?agentBundle:bundle}</body></html>`)),path);
+  const visibleContent=withDirectFilmFallbacks(canonicalPath,visiblePage.content);
+  const document=withReadingLink(directMarketing ? withAppAppearance(withDirectFilmFallbacks(canonicalPath,directMarketing)) : feedHtml??(runtimeHtml ? runtimeDocumentHtml(runtimeHtml,page.runtime) : withAppAppearance(`<!doctype html><html lang="en" class="learn-surface"><head>${visiblePage.head}</head><body data-bank-surface="learn"><div id="public-learn-root">${visibleContent}</div>${agentEntrance?agentBundle:bundle}</body></html>`)),path);
   const output=directMarketing||agentEntrance
     ? document.replace('<html ',`<html data-footer-navigation="${footerNavigationUrl}" data-learn-navigation="${footerStaticPaths.join(' ')}" `).replace('</body>',()=>standaloneRouteIndex+'</body>')
     : document;

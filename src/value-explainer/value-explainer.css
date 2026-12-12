@@ -68,6 +68,14 @@
 .value-detail-body a svg{display:inline-block;width:15px;height:15px;vertical-align:middle}
 .value-detail-body details>summary{font-size:14px;border-bottom:1px solid var(--line)}
 .value-section-intro{max-width:800px;margin-top:22px}
+.value-section.value-earn{display:grid;gap:clamp(22px,3.5vw,32px);padding-block:clamp(32px,6vw,68px)}
+.value-earn-copy,.value-earn-action{display:grid;justify-items:start;gap:14px}
+.value-earn-copy h2{letter-spacing:-.037em;text-wrap:balance}
+.value-earn-copy p{max-width:66ch}
+.value-earn .value-outline-button{min-height:44px}
+.value-earn .value-outline-button svg{width:15px;height:15px;flex:none}
+.value-earn-action .value-earn-note{max-width:60ch;font-size:.8125rem;line-height:1.6;color:var(--muted)}
+.value-earn+.value-source{border-block-start:1px solid var(--line);padding-block-start:clamp(36px,5vw,64px)}
 .value-calculation{padding-top:0}
 .value-workbench{--value-workbench-ink:#eef4ff;background:#14283f;border-radius:17px;margin-top:35px;padding:34px;display:grid;grid-template-columns:.8fr 1.2fr;gap:36px;color:var(--value-workbench-ink)}
 .value-demo-form{border-right:1px solid #52677d;padding-right:35px;display:flex;flex-direction:column;gap:16px}

@@ -36,7 +36,8 @@ export function renderPreparedAssetFrame({path, material}: Pick<PreparedPublicPa
   const item = catalog.items[0];
   if (!catalog.complete || catalog.items.length !== 1 || item.category !== 'proof'
     || item.ownerUsername !== coordinate.username || item.ownerIdentity?.userId !== input.row.ownerUserId
-    || item.id !== id || item.assetId !== coordinate.originalId) {
+    || item.id !== id || item.assetId !== coordinate.originalId
+    || input.quote?.shareInventory !== undefined && !item.shareInventory) {
     throw Error('PUBLIC_ASSET_RENDER_COORDINATE_INVALID');
   }
   const {locale, timeZone} = new Intl.DateTimeFormat().resolvedOptions();

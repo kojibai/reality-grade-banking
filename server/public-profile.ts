@@ -115,7 +115,7 @@ type OriginalReader<T>=(username:string,originalId:string)=>Promise<T|null>;
 function publicOriginalResponse(fetchImpl:typeof fetch,username:string,originalId:string,build?:string){
  if(!profileUsername(username)||!/^[A-Za-z0-9_-]{1,128}$/.test(originalId))throw new PublicProfileError('PROFILE_ORIGINAL_INVALID',400);
  const path=`https://receiz.com/api/profile/${username}/originals/${originalId}/verified`;
- const url=build?path+'?'+new URLSearchParams({bankFrame:build}):path;
+ const url=build?path+'?'+new URLSearchParams({bankFrame:build,bankAssetSeed:'1'}):path;
  return fetchImpl(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12_000),headers:{accept:'application/json'}});
 }
 export function createPublicOriginalReader(fetchImpl?:typeof fetch):OriginalReader<ReturnType<typeof parsePublicOriginal>>;
@@ -134,9 +134,12 @@ export async function readPublicOriginalPresentation(username:string,originalId:
  const response=await publicOriginalResponse(fetchImpl,username,originalId,build);
  if(!response.ok){await response.body?.cancel().catch(()=>{});return {item:null,document:null};}
  const body=await readBody(response),id=`profile:${username}:${originalId}`;
- if(response.headers.get('x-receiz-bank-asset-frame')===build){
+ const frameBuild=response.headers.get('x-receiz-bank-asset-frame');
+ if(frameBuild&&/^[a-f0-9]{64}$/.test(frameBuild)){
   const document=decodePreparedAssetFrame(body,id);
-  return {item:document.item,document};
+  // Across builds keep the exact accepted item, including shares, and
+  // let the current renderer supply the opening markup.
+  return {item:document.item,document:frameBuild===build?document:null};
  }
  return {item:parsePublicOriginal(body,username,originalId),document:null};
 }

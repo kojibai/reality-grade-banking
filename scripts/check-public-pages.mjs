@@ -208,6 +208,18 @@ const sharedHeader = navigation.pages['/learn/'].content.match(/<header class="l
 const directMarketingPaths=new Set([...directMarketingEntryPaths,...standaloneMarketingEntryPaths]),directMarketingSizes=[];
 const decodeExampleText=value=>value.replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&');
 const withoutExampleBanks=value=>value.replace(/<template data-(?:shared-)?example-views>[^<]*<\/template>/g,'');
+function withoutNativeFilmFallbacks(cold, retained, path){
+ const pattern=/<noscript data-guide-film-fallback>([\s\S]*?)<\/noscript>/g;
+ const fallbacks=[...cold.matchAll(pattern)].map(match=>match[1]);
+ const players=[...retained.matchAll(/data-film-src="(\/[^"]+)"/g)];
+ assert.equal(fallbacks.length,players.length,'Each cold guide film has one native fallback at '+path);
+ assert.doesNotMatch(retained,pattern,'Retained navigation omits the duplicate native controls.');
+ for(let index=0;index<players.length;index++){
+  const media=players[index][1],fallback=fallbacks[index];
+  assert.ok(fallback.includes('preload="none"')&&fallback.includes('src="'+media+'.mp4"')&&fallback.includes('src="'+media+'.en.vtt"'),'The native fallback defers the same movie and carries its captions at '+path);
+ }
+ return cold.replace(pattern,'');
+}
 function logicalExampleBanks(content,sharedDocument){
  const packet=sharedDocument.match(navigationPattern),sharedHtml=packet?decodeNavigationEnvelope(packet[1]).shared||sharedDocument:sharedDocument;
  const shared=JSON.parse(decodeExampleText(sharedHtml.match(/<template data-shared-example-views>([^<]*)<\/template>/)?.[1]??'[]'));
@@ -231,7 +243,7 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     assert.deepEqual(retained.bank.css,coldBankCss,'The Agent entrances carry the exact Bank styles.');
     const first=output.match(/<div id="public-learn-root">([\s\S]*?)<\/div><script id="receiz-navigation"/)?.[1];
     assert.ok(first,`Direct ${path} carries its actual page before the router.`);
-    assert.equal(first,retained.pages[path].content,`Cold and retained ${path} match.`);
+    assert.equal(withoutNativeFilmFallbacks(first,retained.pages[path].content,path),retained.pages[path].content,`Cold and retained ${path} match.`);
     for(const target of agenticFinanceNavigationPaths){
       const local=retained.pages[target],complete=navigation.pages[target];
       assert.equal(local.head,complete.head,`The retained ${target} head matches the main navigation.`);
@@ -253,7 +265,7 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
     assert.ok(Object.values(runtimeIndex).every(target=>target.entry&&target.runtime&&target.head===''&&target.content===''),`Direct ${path} keeps only runtime coordinates in its route index.`);
     const directContent=output.replace(routeIndexPattern,'</body>').match(/<div id="public-learn-root">([\s\S]*?)<\/div>(?:<template data-shared-example-views>[^<]*<\/template>)?<\/body>/)?.[1];
     assert.ok(directContent,`Direct ${path} carries the actual complete page.`);
-    assert.equal(withoutExampleBanks(directContent),withoutExampleBanks(entry.content),`Direct ${path} retains the exact visible first frame and footer.`);
+    assert.equal(withoutExampleBanks(withoutNativeFilmFallbacks(directContent,entry.content,path)),withoutExampleBanks(entry.content),`Direct ${path} retains the exact visible first frame and footer.`);
     assert.deepEqual(logicalExampleBanks(directContent,output),logicalExampleBanks(entry.content,html),`Direct ${path} retains every exact walkthrough destination using only its own shared bank.`);
     assert.ok(output.includes('src="/learn/learn.js?v='),`Direct ${path} keeps its public runtime.`);
     if(intelligenceGuide){

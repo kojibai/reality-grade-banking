@@ -1,4 +1,4 @@
-import {learnHeader} from './learn-template.mjs';
+import {learnFilm,learnHeader} from './learn-template.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import {protectionArt} from './vault-protection-art.mjs';
 import {authorityStory,identityStory,usableValueStory} from './vault-protection-story.mjs';
@@ -50,6 +50,7 @@ export function protectionContent(){return `${learnHeader()}<main id="main" clas
  ${section('protected-and-usable','Keep it protected.<br>Keep it moving.','Complete Notes. Whole Originals. The exact sources, kept with you.',usableValueStory())}
  ${section('the-protection','Less exposed.<br>More in your hands.','Choose a situation. See exactly where the protection comes from.',scenarios(),'vp-tint')}
  ${section('know-the-difference','Three things.<br>Three different jobs.','Your private primary file, its optional passkey protection and a separate recovery Original each have a clear job.',originals())}
+ <section class="learn-shell learn-films" aria-label="Vault protection walkthrough">${learnFilm('bankeiz-protect-a-vault','Protect a Vault and keep a recovery file')}</section>
  ${section('before-value-moves','Protection goes beyond<br>the lock.','The supported action still has to match the source, your authority and what you approve.',safeguards(),'vp-tint')}
  ${section('make-it-yours','A better habit<br>for what matters.','Make protection part of how you hold and share value.',`<ol class="vp-steps"><li><span>01</span><div><h3>Choose your protection.</h3><p>Use a separate Vault. Add passkey encryption when you want the file to require your original passkey.</p></div></li><li><span>02</span><div><h3>Keep the complete original.</h3><p>Save it, reopen it and retain each updated original after an operation. If protected, keep access to its original passkey too.</p></div></li><li><span>03</span><div><h3>Keep a private recovery Original.</h3><p>For a protected Vault, choose Save recovery original when you want an independent offline opening path. Keep that unprotected recovery Original privately and separately.</p></div></li></ol>`)}
  ${section('your-questions','Confidence starts<br>with clear answers.','The protections, the choices and the limits—in plain language.',questions(),'vp-tint')}
