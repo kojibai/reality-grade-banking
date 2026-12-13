@@ -1,19 +1,71 @@
-import {useState,type CSSProperties,type PointerEvent,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
 
 const stamp=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'UTC'});
 
+// The selected reading also drives history and trade filters. Dismiss only
+// the floating label, keeping those selections and the mounted plot intact.
+export function useChartTooltips(active:boolean){
+ const root=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const surface=root.current;
+  if(!active||!surface)return;
+  let chart:Element|null=null;
+  let listeners:AbortController|undefined;
+  const dismiss=()=>{
+   chart?.removeAttribute('data-inspecting');
+   chart=null;
+   listeners?.abort();
+   listeners=undefined;
+  };
+  const outside=(event:Event)=>{
+   if(event.target instanceof Node&&!chart?.contains(event.target))dismiss();
+  };
+  const inspect=(event:PointerEvent|KeyboardEvent)=>{
+   const field=event.target instanceof Element?event.target.closest('.obs-scrub-frame,.obs-scrub-field'):null;
+   if(!field||field===chart)return;
+   if(event instanceof KeyboardEvent){
+    if(!['Home','End','ArrowLeft','ArrowRight','Enter',' '].includes(event.key))return;
+   }else if(!event.isPrimary||(event.type==='pointermove'?event.pointerType!=='mouse':event.button!==0))return;
+   dismiss();
+   chart=field;
+   field.setAttribute('data-inspecting','');
+   listeners=new AbortController();
+   const options={capture:true,passive:true,signal:listeners.signal};
+   document.addEventListener('pointerdown',outside,options);
+   document.addEventListener('click',outside,options);
+   document.addEventListener('focusin',outside,options);
+   document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss();},options);
+   document.addEventListener('scroll',dismiss,options);
+   // Element blur precedes focusin on a tap. Only leaving the window dismisses here.
+   window.addEventListener('blur',dismiss,{signal:listeners.signal});
+   field.addEventListener('pointercancel',dismiss,options);
+   field.addEventListener('pointerleave',e=>{
+    // A touch ends with pointerleave even on a stationary tap.
+    if((e as PointerEvent).pointerType==='mouse')dismiss();
+   },{signal:listeners.signal});
+  };
+  const controller=new AbortController();
+  const options={capture:true,passive:true,signal:controller.signal};
+  surface.addEventListener('pointerdown',inspect,options);
+  surface.addEventListener('pointermove',inspect,options);
+  surface.addEventListener('keydown',inspect,options);
+  return ()=>{dismiss();controller.abort();};
+ },[active]);
+ return root;
+}
+
 export function chartScrub<T extends Element>(pick:(fraction:number)=>void){
- const select=(event:PointerEvent<T>)=>{
+ const select=(event:ReactPointerEvent<T>)=>{
   const {left,width}=event.currentTarget.getBoundingClientRect();
   if(width>0)pick(Math.max(0,Math.min(1,(event.clientX-left)/width)));
  };
  return {
-  onPointerDown(event:PointerEvent<T>){
+  onPointerDown(event:ReactPointerEvent<T>){
    if(!event.isPrimary||event.button!==0)return;
    event.currentTarget.setPointerCapture(event.pointerId);
    select(event);
   },
-  onPointerMove(event:PointerEvent<T>){
+  onPointerMove(event:ReactPointerEvent<T>){
    if(event.pointerType==='mouse'||event.currentTarget.hasPointerCapture(event.pointerId))select(event);
   },
  };

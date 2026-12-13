@@ -73,7 +73,7 @@ try{
    }
    await page.screenshot({path:resolve(output,'first-frame-'+item.name+'.png')});
   }finally{await cold.close();}
-  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),interactive=await context.newPage(),pending=[],errors=[];let entryReady;const entryRequested=new Promise(resolve=>{entryReady=resolve;});
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',hasTouch:item.name==='analytics'}),interactive=await context.newPage(),pending=[],errors=[];let entryReady;const entryRequested=new Promise(resolve=>{entryReady=resolve;});
   try{
    interactive.on('pageerror',error=>errors.push(error.message));interactive.on('console',message=>{if(message.type()==='error'&&/hydrat|didn't match|server rendered|react.dev\/errors\/(?:418|423|425)/i.test(message.text()))errors.push(message.text());});
    const redundant=[];
@@ -99,6 +99,27 @@ try{
     await interactive.waitForLoadState('domcontentloaded');
     await interactive.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     assert.deepEqual(redundant,[],'An already rendered Original must not launch unrelated catalog or guide reads.');
+   }
+   if(item.name==='analytics'){
+    const slider=interactive.getByRole('slider',{name:'Activity interval'});
+    const tips=interactive.locator('.obs-chart-tooltip:visible');
+    assert.equal(await tips.count(),0,'Initial readings leave the plot unobscured');
+    await slider.tap();
+    await tips.first().waitFor({state:'visible'});
+    const selected=await slider.getAttribute('aria-valuenow');
+    await interactive.locator('.obs-axis-caption span').first().tap();
+    assert.equal(await tips.count(),0,'Tap outside the chart dismisses its label');
+    assert.equal(await slider.getAttribute('aria-valuenow'),selected,'The selected interval stays available');
+    await slider.press('Home');
+    assert.equal(await tips.count(),1);
+    await interactive.keyboard.press('Escape');
+    assert.equal(await tips.count(),0);
+    assert.equal(await slider.getAttribute('aria-valuenow'),'1');
+    await slider.hover();
+    assert.equal(await tips.count(),1);
+    await interactive.mouse.move(1,1);
+    assert.equal(await tips.count(),0,'Hover ends on leaving the plot');
+    assert.deepEqual(errors,[]);
    }
    results.push({page:item.name,actualHTMLBeforeJavaScript:true,inlineStyles:true,APIsStalled:true,retainedDOM:true,errors});
   }finally{await context.close();}

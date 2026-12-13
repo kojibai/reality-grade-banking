@@ -1,4 +1,4 @@
-import {chartScrub,ChartTooltip} from './ChartScrub';
+import {chartScrub,ChartTooltip,useChartTooltips} from './ChartScrub';
 import {projectDatedAssetInventory,issuanceTimeline} from './circulation-history';
 import {useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {ArrowDown, ArrowUpRight, ChartArea, ChartColumn, ChartNoAxesCombined, ChevronLeft, ChevronRight, Pause, Play} from 'lucide-react';
@@ -157,6 +157,7 @@ function ActivityPlot({plot, selection, onSelect, period}: {plot:ReturnType<type
 }
 
 export function Observatory({network:heldNetwork,active,initialDirectory,initialSnapshot,initialMarketHistory}: {network:Network;active:boolean;initialDirectory?:ObservatoryDirectory;initialSnapshot?:PublicNetworkCache;initialMarketHistory?:MarketHistorySnapshot}) {
+  const surface=useChartTooltips(active);
   // Hydrate the exact HTML observation, then display any newer held head immediately.
   const hydrating=useSyncExternalStore(noSubscription,()=>false,()=>true);
   const documentSources=useMemo(()=>documentSourceStates(initialSnapshot),[initialSnapshot]);
@@ -268,7 +269,7 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
   const historyBucket=picked===null?null:focus;
   const historyTotal=historyBucket===null?plot.total:selected.length;
   const hasHistory=historyTotal>0;
-  return <div className="observatory"><ObservatoryHeader active={active}/>
+  return <div ref={surface} className="observatory"><ObservatoryHeader active={active}/>
     <main><section className="obs-engine"><div className="obs-inner">
       <div className="obs-title"><h1>Analytics</h1><span className={'obs-status'+(showingRecords?' has-records':'')}><i aria-hidden="true"/><span className="obs-status-full">{status}</span><span className="obs-status-small">{status}</span></span></div>
       <div className="obs-readings"><MarketReadings source={pricing} datedAssets={inventoryTotal} onOpen={setHeadline}/><button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>setHeadline('hours')}><span>Witnessed hours <ArrowUpRight/></span><strong>{overview?.seconds.value!=null?new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(overview.seconds.value/3600):'—'}</strong></button><button type="button" className="obs-reading" aria-haspopup="dialog" onClick={()=>setHeadline('ledger')}><span>Public records <ArrowUpRight/></span><strong>{covered?num.format(total):'—'}</strong></button></div>

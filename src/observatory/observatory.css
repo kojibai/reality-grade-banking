@@ -175,7 +175,10 @@
 .obs-scrub-frame:focus-visible{outline:2px solid var(--bank-accent,#217353);outline-offset:4px}
 .obs-chart-guide{position:absolute;inset-block:0;width:1px;background:currentColor;opacity:.42;pointer-events:none}
 .obs-chart-tooltip{position:absolute;z-index:3;top:3px;pointer-events:none;left:clamp(min(86px,50%),var(--obs-chart-x),max(50%,calc(100% - 86px)));transform:translateX(-50%);display:grid;gap:2px;width:max-content;padding:4px 7px;border-radius:7px;border:1px solid var(--bank-line-subtle,#bccbda);background:var(--bank-surface,#fff);color:var(--bank-text,#102437);box-shadow:0 2px 10px #10182625;font-size:11px;line-height:1.2;text-align:center;font-variant-numeric:tabular-nums}
-.obs-chart-tooltip b,.obs-chart-tooltip time{color:inherit;white-space:nowrap}
+.obs-chart-tooltip{max-width:calc(100% - 8px);overflow-wrap:anywhere}
+:is(.obs-scrub-frame,.obs-scrub-field):not([data-inspecting])>.obs-chart-tooltip{display:none}
+.obs-chart-tooltip b,.obs-chart-tooltip time{color:inherit;white-space:normal}
+.obs-chart-tooltip time{font-size:10px;opacity:.9}
 .obs-growth .obs-scrub-frame{display:block}
 .obs-traffic-plot .obs-scrub-frame{flex:1}
 
