@@ -10,9 +10,9 @@ const directory=dirname(fileURLToPath(import.meta.url)),root=resolve(directory,'
 const pkg=JSON.parse(await readFile(resolve(directory,'package.json'),'utf8'));
 export async function buildPayments(){
  await mkdir(resolve(directory,'dist'),{recursive:true});
- const result=await build({absWorkingDir:root,entryPoints:{index:'integrations/payments/src/index.ts',sqlite:'integrations/payments/src/sqlite.ts'},outdir:'integrations/payments/dist',bundle:true,platform:'node',format:'esm',target:'node24',external:['@receiz/sdk'],sourcemap:true,sourcesContent:true,metafile:true});
+ const result=await build({absWorkingDir:root,entryPoints:{embedded:'integrations/payments/src/embedded.ts',index:'integrations/payments/src/index.ts',sqlite:'integrations/payments/src/sqlite.ts'},outdir:'integrations/payments/dist',bundle:true,platform:'node',format:'esm',target:'node24',external:['@receiz/sdk'],sourcemap:true,sourcesContent:true,metafile:true});
  execFileSync(process.execPath,[resolve(root,'node_modules/typescript/bin/tsc'),'-p',resolve(directory,'tsconfig.json')],{cwd:root,stdio:'inherit'});
- for(const name of ['index','sqlite','types','webhook'])await copyFile(resolve(directory,`dist/types/integrations/payments/src/${name}.d.ts`),resolve(directory,`dist/${name}.d.ts`));
+ for(const name of ['index','embedded','sqlite','types','webhook'])await copyFile(resolve(directory,`dist/types/integrations/payments/src/${name}.d.ts`),resolve(directory,`dist/${name}.d.ts`));
  await rm(resolve(directory,'dist/types'),{recursive:true,force:true});
  await copyFile(resolve(root,'LICENSE'),resolve(directory,'LICENSE'));
  // Exact source inputs accompany the bundle and complete source maps. They are

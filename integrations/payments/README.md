@@ -11,17 +11,60 @@ for a saved fixed-total checkout. The package below connects automated orders.
 ## Install
 
 ```sh
-npm install @receiz/sdk@129.5.0 https://bankeiz.com/integrations/bankeiz-payments-0.1.0.tgz
+npm install @receiz/sdk@129.5.0 https://bankeiz.com/integrations/bankeiz-payments-0.2.0.tgz
 ```
 
 This is a downloadable package, not an npm registry publication. Before deploying
 the new build, use `npm run payments:build` in the Bankeiz source checkout and
-install its `public/integrations/bankeiz-payments-0.1.0.tgz` file locally.
+install its `public/integrations/bankeiz-payments-0.2.0.tgz` file locally.
 
 The portable core uses standard JavaScript. The included SQLite adapter/example
 requires Node 24 and a persistent local disk. Use the atomic store port with your
 existing database for deployments across multiple hosts or ephemeral functions.
 The package inherits this repository's GPL-3.0-only license.
+
+## In-app card checkout
+
+Use a registered HTTPS redirect origin for the app. No per-site code change is needed.
+Allow https://receiz.com in your app’s frame-src policy. This entry works without React.
+Keep the existing hosted links for orders that use them.
+
+On your server, use the authenticated Receiz v129.5 client with payments.create and
+payments.read scopes. Bind the order and amount to the signed-in buyer. Use a
+server-configured origin, never an untrusted request header. This example adds funds.
+
+```js
+import { embeddedCheckoutOptions, readBankeizCheckout } from '@bankeiz/payments/embedded'
+const response = await client.connect.checkout({
+  ...embeddedCheckoutOptions(appOrigin),
+  accountFunding: true, amountUsd: order.amountUsd, currency: 'usd', referenceId: order.id
+})
+const c = response.checkout
+if (!response.ok || c?.mode !== 'embedded' || c.referenceId !== order.id ||
+    c.currency !== 'usd' || c.amountUsdCents !== order.cents) throw Error('Checkout mismatch')
+const checkout = readBankeizCheckout(c, appOrigin)
+await saveSessionIdOnce(order.id, checkout.sessionId)
+// Return checkout only to this buyer over HTTPS with Cache-Control private, no-store.
+```
+
+Mount in a container with an explicit height. Keep credentials out of logs, storage and URLs.
+
+```js
+import { mountBankeizCheckout } from '@bankeiz/payments/embedded'
+const close = mountBankeizCheckout(container, checkout, {
+  onCheck: () => checkSavedOrder(),
+  onError: () => showCheckStatus()
+})
+// Call close() on dismissal or when the account changes.
+```
+
+On completion, timeout or reopen, check the saved ID on the server with
+`client.connect.checkoutSession({sessionId})`. Match buyer, session, reference,
+USD currency, amount, paid state and settled credit before refreshing the balance.
+For an unpaid open session, pass its matching session through readBankeizCheckout
+and remount on request. Never create another charge on a timeout. Frame events
+only request a check. A wallet deposit does not pay a seller or issue an item.
+Use the separate approved transfer and durable fulfillment flow for a sale.
 
 ## 1. Configure once on your server
 
