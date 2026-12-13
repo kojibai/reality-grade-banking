@@ -131,10 +131,10 @@ it('delivers through the anonymous producer, reuses a current selection only, an
   vi.stubEnv('VERCEL','1');
   try{
    const exact=vi.fn<typeof fetch>(async(_input,init)=>{
-    const match=new Headers(init?.headers).get('x-receiz-bank-held');
+    const match=new Headers(init?.headers).get('x-receiz-bank-frame-selection');
     const headers={'x-receiz-bank-selection':selection};
     if(status!==200)return new Response(null,{status});
-    return match===selection?new Response(null,{status:304,headers}):
+    return match===selection?new Response(null,{status:204,headers}):
      new Response(bytes,{headers:{...headers,'x-receiz-bank-asset-frame':build}});
    });
    const open=()=>readPublicOriginalPresentation('bjklock',row.receizId,build,exact);
@@ -157,5 +157,14 @@ it('delivers through the anonymous producer, reuses a current selection only, an
    expect(set).toHaveBeenCalledTimes(3);
    for(status of [403,404,503])expect(await open()).toEqual({item:null,document:null});
    expect(exact).toHaveBeenCalledTimes(7);
+   status=200;
+   for(const stripped of [304,204]){
+    exact.mockResolvedValueOnce(new Response(null,{status:stripped}));
+    expect((await open()).document).toEqual(JSON.parse(bytes));
+    expect(new Headers(exact.mock.calls.at(-1)?.[1]?.headers).has('x-receiz-bank-frame-selection')).toBe(false);
+   }
+   exact.mockResolvedValueOnce(new Response(null,{status:204,headers:{'x-receiz-bank-selection':'d'.repeat(64)}}));
+   expect(await open()).toEqual({item:null,document:null});
+   expect(exact).toHaveBeenCalledTimes(12);
   }finally{vi.unstubAllEnvs();vi.doUnmock('@vercel/functions');}
 });

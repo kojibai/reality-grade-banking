@@ -116,7 +116,7 @@ function publicOriginalResponse(fetchImpl:typeof fetch,username:string,originalI
  if(!profileUsername(username)||!/^[A-Za-z0-9_-]{1,128}$/.test(originalId))throw new PublicProfileError('PROFILE_ORIGINAL_INVALID',400);
  const path=`https://receiz.com/api/profile/${username}/originals/${originalId}/verified`;
  const url=build?path+'?'+new URLSearchParams({bankFrame:build,bankAssetSeed:'1'}):path;
- return fetchImpl(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12_000),headers:{accept:'application/json',...(selection?{'x-receiz-bank-held':selection}:{})}});
+ return fetchImpl(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12_000),headers:{accept:'application/json',...(selection?{'x-receiz-bank-frame-selection':selection}:{})}});
 }
 export function createPublicOriginalReader(fetchImpl?:typeof fetch):OriginalReader<ReturnType<typeof parsePublicOriginal>>;
 export function createPublicOriginalReader<T extends ReturnType<typeof parsePublicOriginal>>(fetchImpl:typeof fetch,project:(input:unknown,username:string,originalId:string)=>T):OriginalReader<T>;
@@ -135,11 +135,17 @@ async function loadOriginalPresentation(username:string,originalId:string,build:
  const delivery=process.env.VERCEL==='1'
   ?await import('./asset-delivery.js').then(module=>module.openAssetDelivery(id,build)).catch(()=>null)
   :null;
- const response=await publicOriginalResponse(fetchImpl,username,originalId,build,delivery?.held?.selection);
+ const prior=delivery?.held;
+ let response=await publicOriginalResponse(fetchImpl,username,originalId,build,prior?.selection);
+ // A stripped confirmation cannot select bytes. Ask for the complete
+ // public frame once, without a validator. Never retry a refusal.
+ if(prior&&(response.status===204||response.status===304)&&!response.headers.has('x-receiz-bank-selection')){
+  response=await publicOriginalResponse(fetchImpl,username,originalId,build);
+ }
  const frameBuild=response.headers.get('x-receiz-bank-asset-frame');
  const selection=response.headers.get('x-receiz-bank-selection');
- const prior=delivery?.held;
- if(response.status===304&&prior&&prior.selection===selection&&!response.body){
+ if(response.status===204){
+  if(!prior||prior.selection!==selection||response.body)return {item:null,document:null};
   return {item:prior.document.item,document:prior.frameBuild===build?prior.document:null};
  }
  if(!response.ok){await response.body?.cancel().catch(()=>{});return {item:null,document:null};}
