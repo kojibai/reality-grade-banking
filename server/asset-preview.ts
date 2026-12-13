@@ -129,12 +129,17 @@ export async function handleAssetPreview(request:Request,dependencies?:Dependenc
  headers.set('Content-Type',image?'image/png':'text/html; charset=utf-8');
  if(player){headers.set('X-Robots-Tag','noindex, nofollow');headers.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src https://receiz.com; media-src https://receiz.com; frame-ancestors *; base-uri 'none'; form-action 'none'");}
  // HEAD probes neither parse the catalog nor read HTML, load fonts or render PNG.
- if(request.method==='HEAD')return new Response(null,{headers});
+ if(request.method==='HEAD'){
+  headers.set('Cache-Control','no-store');
+  return new Response(null,{headers});
+ }
  const deps=dependencies??{document:readAssetFirstFrame,liveDocument:liveAssetFirstFrame,page:readAssetPageTemplate,item:assetPreviewItem,image:async(item:PublicMarketItem)=>(await import('./asset-preview-render')).renderAssetImage(item)};
  try{if(!image&&!player){
   // A share preview and a browser visit use the same public URL and cache key.
   // Serve the prepared page to both so a preview cannot displace its real frame.
-  const page=deps.page();
+  // Publication may warm an unbundled Original through the same anonymous
+  // reader. The request supplies only an ID and cannot install page bytes.
+  const preparing=url.pathname.replace(/\/$/,'')==='/api/asset'&&request.headers.get('x-bankeiz-prepare-asset')==='1';
   const selection=deps.document?deps.document(id).then(async document=>{
     if(document?.item?.id===id)return {item:document.item,document,selectedLive:false};
     if(deps.liveDocument&&document?.item===null){
@@ -147,15 +152,20 @@ export async function handleAssetPreview(request:Request,dependencies?:Dependenc
           const rendered=await (import(/* @vite-ignore */ pathToFileURL(resolve('server/profile-runtime/prepared-asset-document.mjs')).href) as Promise<typeof import('./prepared-asset-document')>)
             .then(({renderAcceptedAssetFrame})=>renderAcceptedAssetFrame(item,frame))
             .catch(()=>null);
+          if(rendered&&'retain' in live)live.retain?.(rendered);
           return {item,document:rendered,selectedLive:true};
         }
         return {item:live.item,document:live.document??document,selectedLive:true};
       }
     }
-    const item=await deps.item(id);
+    const item=preparing?null:await deps.item(id);
     return {item,document:!item&&document?.item===null?document:null,selectedLive:false};
   }):deps.item(id).then(item=>({item,document:null,selectedLive:false}));
-  const [{item,document,selectedLive},html]=await Promise.all([selection,page]);
+  if(preparing){
+   const {document}=await selection;
+   return new Response(null,{status:document?.item?204:404,headers:{'Cache-Control':'no-store'}});
+  }
+  const [{item,document,selectedLive},html]=await Promise.all([selection,deps.page()]);
   if(!document?.item||selectedLive)headers.set('Cache-Control','no-store');
   return new Response(assetPreviewHtml(html,id,item,document),{headers});}
 const item=await deps.item(id);if(image)return item?new Response(await deps.image(item) as Uint8Array<ArrayBuffer>,{headers}):new Response(null,{status:404,headers});const body=item?assetEmbedPlayer(item):null;return new Response(body??'This public player is unavailable. Open the asset page to inspect its source.',{status:body?200:404,headers});}

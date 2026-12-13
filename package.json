@@ -64,6 +64,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "@resvg/resvg-wasm": "2.6.2",
     "@vercel/connect": "2.9.2",
+    "@vercel/functions": "3.11.2",
     "docx": "9.15.4",
     "exceljs": "4.4.0",
     "fflate": "0.8.3",

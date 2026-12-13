@@ -118,3 +118,44 @@ it('shares only concurrent reads of the same anonymous Original and releases fai
   await read();
   expect(exact).toHaveBeenCalledTimes(5);
 });
+
+it('delivers through the anonymous producer, reuses a current selection only, and replaces changed or damaged bytes',async()=>{
+  const market=JSON.parse(await readFile('public/receiz-public-market.json','utf8'));
+  const row=market.transport.publicOriginals.find((r:{id:string})=>r.id===sourceId);
+  const material=JSON.stringify({schema:'bank.public-asset.render-material.v1',coordinate:'a'.repeat(64),pulse:15422431,row});
+  const bytes=renderPreparedAssetFrame({path:'asset/'+sourceId,material});
+  let value:unknown=null,selection='a'.repeat(64),status=200;
+  const set=vi.fn(async(_key:string,next:unknown)=>{value=next;});
+  const cache={get:async()=>value,set};
+  vi.doMock('@vercel/functions',()=>({getCache:()=>cache,waitUntil:()=>{}}));
+  vi.stubEnv('VERCEL','1');
+  try{
+   const exact=vi.fn<typeof fetch>(async(_input,init)=>{
+    const match=new Headers(init?.headers).get('x-receiz-bank-held');
+    const headers={'x-receiz-bank-selection':selection};
+    if(status!==200)return new Response(null,{status});
+    return match===selection?new Response(null,{status:304,headers}):
+     new Response(bytes,{headers:{...headers,'x-receiz-bank-asset-frame':build}});
+   });
+   const open=()=>readPublicOriginalPresentation('bjklock',row.receizId,build,exact);
+   const noPage=async():Promise<never>=>{throw Error('Publication must not assemble a page');};
+   const warm=await handleAssetPreview(new Request('https://bankeiz.com/api/asset?asset='+encodeURIComponent(sourceId),
+    {headers:{'x-bankeiz-prepare-asset':'1'}}),{
+     document:async()=>({schema:'bank.public-asset.first-frame.v1',item:null,frame:JSON.parse(bytes).frame,content:''}),
+     liveDocument:open,page:noPage,item:noPage,image:noPage,
+    });
+   expect(warm.status).toBe(204);
+   expect(warm.body).toBeNull();
+   expect(set).toHaveBeenCalledTimes(1);
+   expect((await open()).document).toEqual(JSON.parse(bytes));
+   expect(set).toHaveBeenCalledTimes(1);
+   selection='e'.repeat(64);
+   expect((await open()).item?.id).toBe(sourceId);
+   expect(set).toHaveBeenCalledTimes(2);
+   value=String(value).slice(0,-4);
+   expect((await open()).item?.id).toBe(sourceId);
+   expect(set).toHaveBeenCalledTimes(3);
+   for(status of [403,404,503])expect(await open()).toEqual({item:null,document:null});
+   expect(exact).toHaveBeenCalledTimes(7);
+  }finally{vi.unstubAllEnvs();vi.doUnmock('@vercel/functions');}
+});

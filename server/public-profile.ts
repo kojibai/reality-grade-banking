@@ -5,7 +5,7 @@ import {profileAvatarUrl} from '../src/receiz/profile-avatar.js';
 import {publicProfileUsername} from '../src/receiz/account-name.js';
 import {legacyReceivingUsername} from '../native/receiz/app/lib/profile/receivingUsername.js';
 import {readPublicProfileAliasOwner} from './profile-alias.js';
-import {decodePreparedAssetFrame} from './prepared-asset-frame.js';
+import {decodePreparedAssetFrame,type AssetFirstFrame} from './prepared-asset-frame.js';
 export class PublicProfileError extends Error {constructor(message:string,public status:number){super(message);}}
 const LIMIT=32*1024*1024;
 async function readBody(response:Response,limit=LIMIT){
@@ -112,11 +112,11 @@ export function createAccountEmailProfileHeaderReader(fetchImpl:typeof fetch=fet
 }
 export const readAccountEmailProfileHeader=createAccountEmailProfileHeaderReader();
 type OriginalReader<T>=(username:string,originalId:string)=>Promise<T|null>;
-function publicOriginalResponse(fetchImpl:typeof fetch,username:string,originalId:string,build?:string){
+function publicOriginalResponse(fetchImpl:typeof fetch,username:string,originalId:string,build?:string,selection?:string){
  if(!profileUsername(username)||!/^[A-Za-z0-9_-]{1,128}$/.test(originalId))throw new PublicProfileError('PROFILE_ORIGINAL_INVALID',400);
  const path=`https://receiz.com/api/profile/${username}/originals/${originalId}/verified`;
  const url=build?path+'?'+new URLSearchParams({bankFrame:build,bankAssetSeed:'1'}):path;
- return fetchImpl(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12_000),headers:{accept:'application/json'}});
+ return fetchImpl(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12_000),headers:{accept:'application/json',...(selection?{'x-receiz-bank-held':selection}:{})}});
 }
 export function createPublicOriginalReader(fetchImpl?:typeof fetch):OriginalReader<ReturnType<typeof parsePublicOriginal>>;
 export function createPublicOriginalReader<T extends ReturnType<typeof parsePublicOriginal>>(fetchImpl:typeof fetch,project:(input:unknown,username:string,originalId:string)=>T):OriginalReader<T>;
@@ -131,15 +131,28 @@ export const readPublicOriginal=createPublicOriginalReader();
 /** One anonymous exact read yields the saved frame or the usual Original.
  * Older providers can still return their existing viewer response. */
 async function loadOriginalPresentation(username:string,originalId:string,build:string,fetchImpl:typeof fetch){
- const response=await publicOriginalResponse(fetchImpl,username,originalId,build);
- if(!response.ok){await response.body?.cancel().catch(()=>{});return {item:null,document:null};}
- const body=await readBody(response),id=`profile:${username}:${originalId}`;
+ const id=`profile:${username}:${originalId}`;
+ const delivery=process.env.VERCEL==='1'
+  ?await import('./asset-delivery.js').then(module=>module.openAssetDelivery(id,build)).catch(()=>null)
+  :null;
+ const response=await publicOriginalResponse(fetchImpl,username,originalId,build,delivery?.held?.selection);
  const frameBuild=response.headers.get('x-receiz-bank-asset-frame');
+ const selection=response.headers.get('x-receiz-bank-selection');
+ const prior=delivery?.held;
+ if(response.status===304&&prior&&prior.selection===selection&&!response.body){
+  return {item:prior.document.item,document:prior.frameBuild===build?prior.document:null};
+ }
+ if(!response.ok){await response.body?.cancel().catch(()=>{});return {item:null,document:null};}
+ const body=await readBody(response);
  if(frameBuild&&/^[a-f0-9]{64}$/.test(frameBuild)){
   const document=decodePreparedAssetFrame(body,id);
-  // Across builds keep the exact accepted item, including shares, and
-  // let the current renderer supply the opening markup.
-  return {item:document.item,document:frameBuild===build?document:null};
+  const retain=delivery&&selection&&/^[a-f0-9]{64}$/.test(selection)
+   ?(current:AssetFirstFrame)=>delivery.save({selection,frameBuild:build,document:current}):undefined;
+  // Always keep the accepted item and inventory. Only the installed
+  // renderer's own markup can enter the delivery store for this build.
+  if(frameBuild!==build)return {item:document.item,document:null,retain};
+  retain?.(document);
+  return {item:document.item,document};
  }
  return {item:parsePublicOriginal(body,username,originalId),document:null};
 }
