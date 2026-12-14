@@ -24,7 +24,7 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
    {q&&<div className="bank-money-review bank-neuron-order">
      <strong>{BigInt(q.credits).toLocaleString()} Neurons</strong>
      <p>Personal balance · Never expires</p>
-     <small>Advanced replies require Premium or higher.</small>
+     <small>Advanced replies start with Premium.</small>
      {q.neuronPriceMicros&&<small>${(q.neuronPriceMicros/1e6).toFixed(6)} each · Pulse {q.neuronPulse?.toLocaleString()}</small>}
      <dl>
        {state.reserveEligible&&q.bankContributionUsdCents!=='0'&&<>
