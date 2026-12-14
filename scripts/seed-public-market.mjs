@@ -10,8 +10,8 @@ async function seedRuntime(run){
 }
 
 async function previousSeed(){try{return JSON.parse(await readFile(new URL('../public/receiz-public-market.json',import.meta.url),'utf8'));}catch{return undefined;}}
-async function seedMembershipOnly(args,{buildMembershipOnlyPublicMarketSeed,buildMembershipOnlyPublicMarketState,readReceizPublicMarketSource,parsePublicMarket}){
- const selected=args.includes('--selected');
+async function seedMembershipOnly(args,{buildMembershipOnlyPublicMarketSeed,buildMembershipOnlyPublicMarketState,readReceizPublicMarketSource,parsePublicMarket,validatePublicQuotes}){
+ const selected=args.includes('--selected'),publish=selected&&args.includes('--with-history');
  const local=name=>args.find(arg=>arg.startsWith('--'+name+'-file='))?.slice(name.length+8);
  const read=(kind,file,heldRevision)=>file?readFile(file,'utf8').then(JSON.parse):readReceizPublicMarketSource(kind,undefined,{fresh:true,...(heldRevision?{heldRevision}:{}),...(selected&&kind==='membership'?{withSelectedSnapshot:true}:{})});
  const held=name=>readFile(new URL('../public/receiz-public-'+name+'.json',import.meta.url),'utf8').then(JSON.parse);
@@ -27,20 +27,34 @@ async function seedMembershipOnly(args,{buildMembershipOnlyPublicMarketSeed,buil
   console.log('Receiz confirmed the held public selection '+generation+'.');
   return;
  }
- // The selected Showcase includes withdrawals as well as arrivals. Its
- // public projection carries the exact snapshot from the same selection.
- // Chart publication is separate. Never reprice, truncate or replace a
- // completed history just to package that selection for cold entry.
+ // The live selection is independent of statistics. Only an explicit
+ // offline release packages the two retained histories with this selection.
  let state;
- if(selected){
+ if(selected&&!publish){
   state={source:buildMembershipOnlyPublicMarketSeed({membership,snapshot,previous})};
  }else{
+  let observation=snapshot;
+  if(publish){
+   const seed=buildMembershipOnlyPublicMarketSeed({membership:structuredClone(membership),snapshot,previous});
+   const missing=new Map(parsePublicMarket(seed,seed.snapshot).items
+    .filter(item=>item.category==='proof'&&!item.nativeAsset&&!item.shareInventory)
+    .map(item=>[item.id,item.assetId]));
+   if(missing.size){
+    // The quote transport cannot select members or replace held prices.
+    const quotes=validatePublicQuotes(await read('quotes',local('quotes')));
+    const rows=quotes.data.liveMarkets.filter(row=>row.visibility==='public'&&missing.has(row.itemId)&&missing.get(row.itemId)===row.assetId);
+    if(rows.length!==missing.size||new Set(rows.map(row=>row.itemId)).size!==missing.size)throw Error('Expected one public quote per missing Original.');
+    observation={...snapshot,data:{...snapshot.data,liveMarkets:[...snapshot.data.liveMarkets.filter(row=>!missing.has(row.itemId)),...rows]}};
+   }
+  }
   const [sports,capitalization,history,shareHistory]=await Promise.all(['sports','capitalization','chart-history','share-chart-history'].map(held));
-  state=await buildMembershipOnlyPublicMarketState({membership,snapshot,previous,sports,capitalization,history,shareHistory});
+  state=await buildMembershipOnlyPublicMarketState({membership,snapshot:observation,previous,sports,capitalization,history,shareHistory});
  }
  const {source}=state,bytes=JSON.stringify(source),catalog=parsePublicMarket(source,source.snapshot);
  const files=[['market',bytes]];
- if(!selected)files.push(['chart-history',JSON.stringify(state.history)],['share-chart-history',JSON.stringify(state.shareHistory)]);
+ if(publish&&catalog.items.some(item=>item.category==='proof'&&!item.nativeAsset&&!item.shareInventory?.releaseCapitalization))
+  throw Error('Incomplete share inventory. Existing files retained.');
+ if(!selected||publish)files.push(['chart-history',JSON.stringify(state.history)],['share-chart-history',JSON.stringify(state.shareHistory)]);
  if(files.some(([,body])=>Buffer.byteLength(body)>32*1024*1024))throw Error('PUBLIC_MARKET_RENDER_CAPACITY');
  for(const [name,body] of files)await writeFile(new URL('../public/receiz-public-'+name+'.json',import.meta.url),body);
  await (await import('./build-asset-title-index.mjs')).writeAssetTitleIndex();
@@ -73,7 +87,7 @@ await writeFile(new URL('../public/receiz-public-capitalization.json', import.me
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const args=process.argv.slice(2);
- if(args.some(arg=>arg!=='--membership-only'&&arg!=='--selected'&&!/^--(?:membership|quotes)-file=.+/.test(arg))||args.length&&!args.includes('--membership-only'))throw Error('Use --membership-only with optional --membership-file= and --quotes-file= inputs.');
+ if((args.includes('--with-history')&&!args.includes('--selected'))||args.some(arg=>arg!=='--with-history'&&arg!=='--membership-only'&&arg!=='--selected'&&!/^--(?:membership|quotes)-file=.+/.test(arg))||args.length&&!args.includes('--membership-only'))throw Error('Use --membership-only [--selected [--with-history]] with optional --membership-file= and --quotes-file= inputs.');
  const membershipOnly=args.includes('--membership-only');
  try{
   await seedRuntime(runtime=>membershipOnly?seedMembershipOnly(args,runtime):seedFullPublicMarket(runtime));

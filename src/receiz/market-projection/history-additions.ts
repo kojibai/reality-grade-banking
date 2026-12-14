@@ -8,6 +8,17 @@ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 // projection may change it without changing any retained numeric operand.
 const pricingSeed=(seed:MarketPulseSeed|null|undefined)=>{if(!seed)return seed;const {userPhiKey:_creator,...operands}=seed;return operands;};
 const pricingRow=(row:MarketCapSource['valueRows'][number]|undefined)=>row?.marketItem?.livePulseSeed?{...row,marketItem:{...row.marketItem,livePulseSeed:pricingSeed(row.marketItem.livePulseSeed)}}:row;
+// This comparison is for display continuity only. A non-downloadable
+// Original can carry the sealed claim and media without a download digest.
+// Never substitute a different digest for a held download.
+function samePublication(before:PublicMarketPricingItem,after:PublicMarketPricingItem){
+ if(before.originalDigest||after.originalDigest)return before.originalDigest===after.originalDigest;
+ const a=before.proofManifestSource,b=after.proofManifestSource;
+ return !!a?.claimHashHex&&a.claimHashHex===b?.claimHashHex&&!!a.media?.sha256Hex
+  &&a.media.sha256Hex===b.media?.sha256Hex&&!!a.code&&a.code===b.code
+  &&!!a.pulse&&a.pulse===b.pulse&&!!a.verifyPath&&a.verifyPath===b.verifyPath
+  &&same(a.proof,b.proof)&&same(a.attachments,b.attachments);
+}
 /** Construct the pricing inputs used to compare the signed publication with
  * its completed unsigned prefix. The selected public catalog owns authorship;
  * this comparison never grants proof or financial authority. */
@@ -20,12 +31,30 @@ export function priorOriginalAuthorshipPricing(before:PublicMarketPricingCatalog
   if(!old||!seed||old.creatorVerified!==false||seed.creatorVerified!==true)continue;
   const owner=prior?.ownerIdentity?.userId;
   if(!prior||item.category!=='proof'||prior.category!=='proof'||prior.assetId!==item.assetId
-   ||!prior.originalDigest||prior.originalDigest!==item.originalDigest||!owner||owner!==item.ownerIdentity?.userId
+   ||!samePublication(prior,item)||!owner||owner!==item.ownerIdentity?.userId
    ||prior.ownerUsername!==item.ownerUsername||prior.hasPbiSignature!==false||item.hasPbiSignature!==true
    ||!(/^[a-f0-9]{64}$/.test(item.pbiReceiptHash??''))||!same(pricingSeed(old),pricingSeed({...seed,creatorVerified:false})))return null;
   restores.set(item.id,old);
  }
  return restores.size?{...selected,items:selected.items.map(item=>restores.has(item.id)?{...item,livePulseSeed:restores.get(item.id)}:item)}:null;
+}
+
+/** A complete Showcase selection may withdraw Originals and admit others
+ * in one transition. Compare the survivors at the held membership, including
+ * any valid authorship upgrades. This catalog is only a pricing comparison:
+ * the selected catalog alone supplies the new close and visible membership. */
+export function priorSelectionPricing(before:PublicMarketPricingCatalog,selected:PublicMarketPricingCatalog):PublicMarketPricingCatalog|null{
+ if(!before.complete||!selected.complete)return null;
+ const next=new Map(selected.items.map(item=>[item.id,item]));
+ const known=new Set(before.items.map(item=>item.id));
+ if(next.size!==selected.items.length||known.size!==before.items.length)return null;
+ const removed=before.items.filter(item=>!next.has(item.id));
+ if(!removed.length||removed.some(item=>item.category!=='proof'))return null;
+ for(const item of selected.items){
+  if(!known.has(item.id)&&(item.category!=='proof'||!item.livePulseSeed))return null;
+ }
+ const held={...selected,items:before.items.map(item=>next.get(item.id)??item)};
+ return priorOriginalAuthorshipPricing(before,held)??held;
 }
 
 /** Whole-pulse quantity intervals and exact-price anchors of the existing share

@@ -27,11 +27,11 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      # Package the selected inventory without reopening completed chart histories.
+      # Keep the offline selection, quantities and both retained chart closes together.
       - name: Package the selected public Showcase inventory
         id: selection
         run: |
-          node scripts/seed-public-market.mjs --membership-only --selected
+          node scripts/seed-public-market.mjs --membership-only --selected --with-history
           if ! git diff --quiet -- public/receiz-public-market.json; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
@@ -39,7 +39,7 @@ jobs:
         if: steps.selection.outputs.changed == 'true'
         run: |
           node scripts/build-asset-title-index.mjs --check
-          npm test -- --maxWorkers=1 tests/public-market-selected-inventory.test.ts tests/public-market-source-outage.test.ts tests/public-market-seed-continuity.test.ts tests/public-market-seed-history-continuity.test.ts tests/prepared-public-display-retention.test.ts tests/live-asset-first-frame.test.ts tests/profile-growth.test.ts tests/profile-current-cap.test.tsx
+          npm test -- --maxWorkers=1 tests/public-market-selected-inventory.test.ts tests/public-market-source-outage.test.ts tests/public-market-seed-continuity.test.ts tests/public-market-seed-history-continuity.test.ts tests/prepared-public-display-retention.test.ts tests/market-share-first-paint-source.test.ts tests/market-history.test.ts tests/pbi-market-cap-seed.test.ts tests/live-asset-first-frame.test.ts tests/profile-growth.test.ts tests/profile-current-cap.test.tsx
       - name: Verify every saved frame and the delivery budgets before promotion
         if: steps.selection.outputs.changed == 'true'
         run: npm run build
@@ -48,7 +48,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- public/receiz-public-market.json src/content/public-asset-titles.ts
+          git add -- public/receiz-public-market.json public/receiz-public-chart-history.json public/receiz-public-share-chart-history.json src/content/public-asset-titles.ts
           git diff --cached --check
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh published Original pages from selected inventory'
           gh auth setup-git
