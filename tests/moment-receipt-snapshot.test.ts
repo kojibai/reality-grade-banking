@@ -25,3 +25,11 @@ it('carries the known Moment basis in the existing profile partition when the li
  const current={...known,proofManifestSource:{...known.proofManifestSource!,recordCardMediaSha256Hex:null}},profile={...parsePublicProfile(profileFixture(),'alexmorgan'),username:known.ownerUsername!,items:[current]};
  const fetch=vi.spyOn(globalThis,'fetch');try{const result=await reuseShippedProfileShareHistory(profile);expect(publicAssetManifest(result.items[0].proofManifestSource).find(row=>row.label==='Media SHA-256')?.value).toBe('F167D2B6ECD5D0A5C69B5BE21048A0CC7F020C360EEB6C2D4EC1D8F49688D5DB');expect(fetch).not.toHaveBeenCalled();}finally{fetch.mockRestore();}
 });
+
+it('carries verified historical cards even when there is no separate PBI signature',()=>{
+ const held=parsePublicMarket(source,source.snapshot).items.filter(item=>item.mediaKind==='moment'&&item.proofManifestSource?.recordCardMediaSha256Hex);
+ expect(held.length).toBeGreaterThanOrEqual(135);
+ const moment=held.find(item=>item.assetId==='700a9865-37ea-47c3-a15b-ca6b28adb223')!;
+ expect(moment.hasPbiSignature).toBe(false);
+ expect(publicAssetManifest(moment.proofManifestSource).find(row=>row.label==='Media SHA-256')?.value).toBe('7F2A77034942CB718086EBFB99B803E121FD1235685D307AFA0FAFD79A3A8F1A');
+});

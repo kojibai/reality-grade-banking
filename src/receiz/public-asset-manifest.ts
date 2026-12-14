@@ -5,10 +5,17 @@ import type {PublicMarketItem} from './public-market.js';
 /** The live-player manifest, projected from the same public ProfileOriginal.
  * These are source display fields. Rendering them performs no verification. */
 export type PublicAssetManifestRow={label:string;value:string;href?:string;downloadName?:string};
-export type PublicAssetManifestSource={mediaKind?:string|null;code:string|null;pulse:string|null;verifyPath:string|null;claimHashHex:string|null;pbiReceiptHash:string|null;recordCardMediaSha256Hex:string|null;recordMediaSha256Hex:string|null;proof:{circuit:string|null;groth16Id:string|null;poseidon:string|null};media:{sha256Hex:string|null;originalDownloadSha256Hex:string|null}|null;attachments:{id:string|null;name:string|null;src:string|null;downloadName:string|null;sha256Hex:string|null}[]};
+export type PublicAssetManifestSource={importedSource?:true;mediaKind?:string|null;code:string|null;pulse:string|null;verifyPath:string|null;claimHashHex:string|null;pbiReceiptHash:string|null;recordCardMediaSha256Hex:string|null;recordMediaSha256Hex:string|null;proof:{circuit:string|null;groth16Id:string|null;poseidon:string|null};media:{sha256Hex:string|null;originalDownloadSha256Hex:string|null}|null;attachments:{role?:'receipt';mime?:'image/png';id:string|null;name:string|null;src:string|null;downloadName:string|null;sha256Hex:string|null}[]};
 const record=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const text=(value:unknown,max=4096)=>typeof value==='string'&&value.trim()&&value.length<=max?value.trim():typeof value==='number'&&Number.isSafeInteger(value)?String(value):null;
 const hash=(value:unknown)=>{const raw=text(value,160);return raw&&/^[a-f0-9]{64}$/i.test(raw)?raw.toUpperCase():null;};
+// Keep only the receipt marker admitted by the enclosing Original. An
+// attachment's file hash remains display material, never a card signature.
+export function publicReceiptMarker(input:unknown,imported:unknown){
+ const row=record(input);
+ return row.role==='receipt'&&row.mime==='image/png'&&(row.id==='receiz:verified-card'||(row.id==='receipt'&&!!imported))
+  ?{role:'receipt' as const,mime:'image/png' as const}:{};
+}
 export type PublicMomentManifestHint=Pick<PublicMarketItem,'id'|'assetId'|'ownerUsername'|'mediaKind'|'category'|'pulse'|'verifyUrl'|'originalDigest'|'nativeAsset'|'proofManifestSource'>;
 /** A thinner public projection must not erase an already-carried card basis.
  * The complete coordinate, claim, proof and current PBI receipt must agree;
@@ -35,7 +42,7 @@ export function retainPublicMomentManifest(item:PublicMarketItem,previous?:Publi
 export function readPublicAssetManifestSource(input:unknown):PublicAssetManifestSource|undefined{
  const source=record(input),proof=record(source.proof),media=record(source.media);
  if(!['code','pulse','verifyPath','claimHashHex','pbiReceiptHash','proof','attachments','recordCardMediaSha256Hex','recordMediaSha256Hex'].some(key=>Object.hasOwn(source,key)))return;
- return {mediaKind:text(source.mediaKind,40)??text(media.kind,40)??(source.media===null?'moment':null),code:text(source.code,80),pulse:text(source.pulse,80),verifyPath:text(source.verifyPath,8192),claimHashHex:hash(publicClaimHash(source)),pbiReceiptHash:hash(source.pbiReceiptHash),recordCardMediaSha256Hex:hash(source.recordCardMediaSha256Hex),recordMediaSha256Hex:hash(source.recordMediaSha256Hex),proof:{circuit:text(proof.circuit,80),groth16Id:text(proof.groth16Id,160),poseidon:text(proof.poseidon,160)},media:source.media===null?null:{sha256Hex:hash(media.sha256Hex),originalDownloadSha256Hex:hash(media.originalDownloadSha256Hex)},attachments:Array.isArray(source.attachments)?source.attachments.slice(0,200).map(input=>{const row=record(input);return {id:text(row.id,240),name:text(row.name),src:publicManifestLink(row.src),downloadName:text(row.downloadName,240),sha256Hex:hash(row.sha256Hex)};}):[]};
+ return {...(source.importedSource&&source.media===null?{importedSource:true as const}:{}),mediaKind:text(source.mediaKind,40)??text(media.kind,40)??(source.media===null?'moment':null),code:text(source.code,80),pulse:text(source.pulse,80),verifyPath:text(source.verifyPath,8192),claimHashHex:hash(publicClaimHash(source)),pbiReceiptHash:hash(source.pbiReceiptHash),recordCardMediaSha256Hex:hash(source.recordCardMediaSha256Hex),recordMediaSha256Hex:hash(source.recordMediaSha256Hex),proof:{circuit:text(proof.circuit,80),groth16Id:text(proof.groth16Id,160),poseidon:text(proof.poseidon,160)},media:source.media===null?null:{sha256Hex:hash(media.sha256Hex),originalDownloadSha256Hex:hash(media.originalDownloadSha256Hex)},attachments:Array.isArray(source.attachments)?source.attachments.slice(0,200).map(input=>{const row=record(input);return {...publicReceiptMarker(row,source.importedSource),id:text(row.id,240),name:text(row.name),src:publicManifestLink(row.src),downloadName:text(row.downloadName,240),sha256Hex:hash(row.sha256Hex)};}):[]};
 }
 /** No arbitrary hosts, script URLs, credentials, or account routes on the back. */
 export function publicManifestLink(value:unknown):string|null{
@@ -57,7 +64,10 @@ export function publicAssetManifest(profileInput:unknown,fallback:{verifyUrl?:st
  const profile=record(profileInput),media=record(profile.media),proof=record(profile.proof),verifyPath=text(profile.verifyPath,8192)??fallback.verifyUrl??null;
  let parts:string[]=[];try{parts=new URL(verifyPath??'','https://receiz.com').pathname.split('/').filter(Boolean);}catch{}
  const v=parts.indexOf('v'),code=text(profile.code,80)??(v>=0?parts[v+2]:null),pulse=text(profile.pulse,80)??fallback.pulse??(v>=0?parts[v+3]:null);
- const moment=profile.media===null||profile.mediaKind==='moment'||media.kind==='moment',mediaDigest=moment?(hash(profile.recordCardMediaSha256Hex)??hash(profile.recordMediaSha256Hex)):(hash(media.sha256Hex)??hash(media.originalDownloadSha256Hex)??hash(profile.recordMediaSha256Hex));
+ const moment=profile.media===null||profile.mediaKind==='moment'||media.kind==='moment';
+ const card=hash(profile.recordCardMediaSha256Hex);
+ const receipt=moment&&!card&&Array.isArray(profile.attachments)?profile.attachments.slice(0,200).find(row=>publicReceiptMarker(row,profile.importedSource).role):null;
+ const mediaDigest=moment?(card??hash(record(receipt).sha256Hex)??hash(profile.recordMediaSha256Hex)):(hash(media.sha256Hex)??hash(media.originalDownloadSha256Hex)??hash(profile.recordMediaSha256Hex));
  const rows:PublicAssetManifestRow[]=[
   {label:'Coordinate',value:`${code??'pending'}/${pulse??'pending'}`},
   {label:'Pulse',value:pulse??'pending'},

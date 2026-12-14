@@ -67,3 +67,22 @@ it('retains a carried proof-bearing receipt longer than a bare verification path
   expect(fetcher).not.toHaveBeenCalled();
  }finally{fetcher.mockRestore();}
 });
+
+it('keeps only an admitted receipt PNG as Moment display material across cold reopen without a read',()=>{
+ const fetcher=vi.spyOn(globalThis,'fetch');
+ try{
+  const receipt={id:'receiz:verified-card',role:'receipt',mime:'image/png',sha256Hex:'ab'.repeat(32)};
+  const moment={media:null,attachments:[receipt],recordMediaSha256Hex:'cd'.repeat(32)};
+  const read=(value:unknown)=>{
+   const source=readPublicAssetManifestSource(value);
+   expect(readPublicAssetManifestSource(JSON.parse(JSON.stringify(source)))).toEqual(source);
+   return publicAssetManifest(source).find(row=>row.label==='Media SHA-256')?.value;
+  };
+  expect(read(moment)).toBe('AB'.repeat(32));
+  expect(read({...moment,recordCardMediaSha256Hex:'ef'.repeat(32)})).toBe('EF'.repeat(32));
+  for(const change of [{role:'file'},{mime:'text/plain'},{id:'receipt'},{sha256Hex:'bad'}])
+   expect(read({...moment,attachments:[{...receipt,...change}]})).toBe('CD'.repeat(32));
+  expect(read({...moment,importedSource:{reference:{}},attachments:[{...receipt,id:'receipt'}]})).toBe('AB'.repeat(32));
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{fetcher.mockRestore();}
+});
