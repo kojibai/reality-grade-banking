@@ -10,29 +10,41 @@ async function seedRuntime(run){
 }
 
 async function previousSeed(){try{return JSON.parse(await readFile(new URL('../public/receiz-public-market.json',import.meta.url),'utf8'));}catch{return undefined;}}
-async function seedMembershipOnly(args,{buildMembershipOnlyPublicMarketState,readReceizPublicMarketSource,parsePublicMarket}){
+async function seedMembershipOnly(args,{buildMembershipOnlyPublicMarketSeed,buildMembershipOnlyPublicMarketState,readReceizPublicMarketSource,parsePublicMarket}){
+ const selected=args.includes('--selected');
  const local=name=>args.find(arg=>arg.startsWith('--'+name+'-file='))?.slice(name.length+8);
- const read=(kind,file,heldRevision)=>file?readFile(file,'utf8').then(JSON.parse):readReceizPublicMarketSource(kind,undefined,{fresh:true,...(heldRevision?{heldRevision}:{})});
+ const read=(kind,file,heldRevision)=>file?readFile(file,'utf8').then(JSON.parse):readReceizPublicMarketSource(kind,undefined,{fresh:true,...(heldRevision?{heldRevision}:{}),...(selected&&kind==='membership'?{withSelectedSnapshot:true}:{})});
  const held=name=>readFile(new URL('../public/receiz-public-'+name+'.json',import.meta.url),'utf8').then(JSON.parse);
  const previous=await previousSeed();
  if(!previous)throw Error('PUBLIC_MARKET_HISTORY_PREFIX_REQUIRED');
- const selected=args.includes('--selected'), heldMembership=previous.transport?.publicMembership;
+ const heldMembership=previous.transport?.publicMembership;
  const generation=selected&&previous.snapshot&&heldMembership?.isComplete===true
    &&heldMembership.itemCount===previous.transport.publicOriginals?.length
    &&/^[a-f0-9]{64}$/.test(heldMembership.revision)?heldMembership.revision:undefined;
  const membershipWork=read('membership',local('membership'),generation);
- const [membership,snapshot,sports,capitalization,history,shareHistory]=await Promise.all([membershipWork,selected?membershipWork.then(input=>input?.snapshot):read('quotes',local('quotes')),held('sports'),held('capitalization'),held('chart-history'),held('share-chart-history')]);
+ const [membership,snapshot]=await Promise.all([membershipWork,selected?membershipWork.then(input=>input?.snapshot):read('quotes',local('quotes'))]);
  if(membership===null&&generation&&!local('membership')){
   console.log('Receiz confirmed the held public selection '+generation+'.');
   return;
  }
- const state=await buildMembershipOnlyPublicMarketState({membership,snapshot,previous,sports,capitalization,history,shareHistory}),source=state.source,bytes=JSON.stringify(source),historyBytes=JSON.stringify(state.history),shareHistoryBytes=JSON.stringify(state.shareHistory),catalog=parsePublicMarket(source,source.snapshot);
- if([bytes,historyBytes,shareHistoryBytes].some(value=>Buffer.byteLength(value)>32*1024*1024))throw Error('PUBLIC_MARKET_RENDER_CAPACITY');
- await writeFile(new URL('../public/receiz-public-market.json',import.meta.url),bytes);
- await writeFile(new URL('../public/receiz-public-chart-history.json',import.meta.url),historyBytes);
- await writeFile(new URL('../public/receiz-public-share-chart-history.json',import.meta.url),shareHistoryBytes);
+ // The selected Showcase includes withdrawals as well as arrivals. Its
+ // public projection carries the exact snapshot from the same selection.
+ // Chart publication is separate. Never reprice, truncate or replace a
+ // completed history just to package that selection for cold entry.
+ let state;
+ if(selected){
+  state={source:buildMembershipOnlyPublicMarketSeed({membership,snapshot,previous})};
+ }else{
+  const [sports,capitalization,history,shareHistory]=await Promise.all(['sports','capitalization','chart-history','share-chart-history'].map(held));
+  state=await buildMembershipOnlyPublicMarketState({membership,snapshot,previous,sports,capitalization,history,shareHistory});
+ }
+ const {source}=state,bytes=JSON.stringify(source),catalog=parsePublicMarket(source,source.snapshot);
+ const files=[['market',bytes]];
+ if(!selected)files.push(['chart-history',JSON.stringify(state.history)],['share-chart-history',JSON.stringify(state.shareHistory)]);
+ if(files.some(([,body])=>Buffer.byteLength(body)>32*1024*1024))throw Error('PUBLIC_MARKET_RENDER_CAPACITY');
+ for(const [name,body] of files)await writeFile(new URL('../public/receiz-public-'+name+'.json',import.meta.url),body);
  await (await import('./build-asset-title-index.mjs')).writeAssetTitleIndex();
- console.log(JSON.stringify({source:'https://receiz.com/api/market/public-membership',mode:'membership-only',count:catalog.items.length,observedAt:catalog.observedAt,bytes:Buffer.byteLength(bytes),historyPulse:state.history.summary.serverPulse,shareHistoryPulse:state.shareHistory.summary.serverPulse,authority:'projection-only'}));
+ console.log(JSON.stringify({source:'https://receiz.com/api/market/public-membership',mode:'membership-only',count:catalog.items.length,observedAt:catalog.observedAt,bytes:Buffer.byteLength(bytes),authority:'projection-only'}));
 }
 async function seedFullPublicMarket({publicMarketSeedQuotes,readReceizPublicMarketSource,parsePublicMarket,retainPublicMomentManifest}){
 const [membership, snapshot, sports, capitalization] = await Promise.all([

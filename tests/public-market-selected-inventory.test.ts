@@ -26,6 +26,16 @@ it('the actual selected Market reader carries the exact snapshot for Bankeiz ren
   const {catalog}=await prepareSelectedPublicReferenceCatalog({material:f.material,generation:f.generation},false);
   expect(catalog.items.map(item=>item.id).sort()).toEqual(rows.map(row=>row.id).sort());
   expect(calls).toEqual([f.generation]);
+  // The scheduled seed asks for the currently selected successor, without
+  // knowing its generation in advance. Both operands must come from one read.
+  const successor=await readReceizPublicMarketSource('membership',undefined,{
+   fresh:true,heldRevision:'a'.repeat(64),withSelectedSnapshot:true,
+  });
+  expect(successor).toMatchObject({snapshot:packet.snapshot,transport:{publicMembership:membership}});
+  expect(calls).toEqual([f.generation,'']);
+  const first=await readReceizPublicMarketSource('membership',undefined,{fresh:true,withSelectedSnapshot:true});
+  expect(first).toMatchObject({snapshot:packet.snapshot});
+  expect(calls).toEqual([f.generation,'','']);
   expect(await readReceizPublicMarketSource('membership',undefined,{fresh:true})).not.toHaveProperty('snapshot');
  }finally{fetcher.mockRestore();}
 });

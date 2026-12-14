@@ -2543,6 +2543,20 @@ export const publicProfileArtwork:Readonly<Record<string,readonly string[]>>={
   "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F8237c1ec-3c7a-463c-bcc7-41c51346edb7%2F20260430204824_08cd85c96e7e7a8a8eec.png",
   "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F8237c1ec-3c7a-463c-bcc7-41c51346edb7%2F20260430204810_08cd85c96e7e7a8a8eec.png"
  ],
+ "coherent": [
+  "https://receiz.com/api/storage/object?bucket=receiz-world-media&path=world%2Ff2da7cf0-f748-4260-bcca-11df306b411f%2Favatar-profile%2F20261214052639849_d061e596babd8341.png",
+  "https://receiz.com/api/receiz/download?a=8d83b99d&ms=1797203295779&name=receiz_20261213_1808_8C3AC68C_derivative.png&p=15637641&c=8C3AC68C",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2Ff2da7cf0-f748-4260-bcca-11df306b411f%2Fbanner%2F20261207172953_a8b298ad670ca9557be0.webp",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2Ff2da7cf0-f748-4260-bcca-11df306b411f%2Favatar%2F20261207172652_81d068ac5d42c09d08fd.webp"
+ ],
+ "eric": [
+  "https://receiz.com/api/storage/object?bucket=receiz-world-media&path=world%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Favatar-profile%2F20261212215338870_ae2b0d9b4ebe590c.png",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20261211210047_09876549df1e0bd03094.webp",
+  "https://receiz.com/api/storage/object?bucket=receiz-world-media&path=world%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Favatar-profile%2F20261211200111512_7f7e0a1f04fe9883.png",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Favatar%2F20261202225629_e61c8d3215ac665c0481.webp",
+  "https://receiz.com/api/profile/originals/media?receizId=9f113e16-e3fc-4a24-bc32-e0efaf068b5f&slot=preview",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20260328154334_8394d8bb49d812bdf0ea.webp"
+ ],
  "bjklock": [
   "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22a5b51c87f685d504449365c04267cf3543ae994851edbdde28b783737f0941e1%22%2C%22byteLength%22%3A90555%2C%22bytes%22%3A%7B%22byteLength%22%3A90555%2C%22contentByteLength%22%3A90555%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22a5b51c87f685d504449365c04267cf3543ae994851edbdde28b783737f0941e1%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=936c894d-942b-4b7d-8c70-adda5549d5b4",
   "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%2214fd01cac0a714b00f97f57b8e5596b622cad8097037a9d67b8719ec6616a2c2%22%2C%22byteLength%22%3A36023%2C%22bytes%22%3A%7B%22byteLength%22%3A36023%2C%22contentByteLength%22%3A36023%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%2214fd01cac0a714b00f97f57b8e5596b622cad8097037a9d67b8719ec6616a2c2%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=d4afc789-2a4b-41f1-b567-f00bb0f071f7",
@@ -2551,17 +2565,13 @@ export const publicProfileArtwork:Readonly<Record<string,readonly string[]>>={
   "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22620953e05f946b7b94421925b118718911b9e567f302d8e5139221d35314a1b3%22%2C%22byteLength%22%3A33897%2C%22bytes%22%3A%7B%22byteLength%22%3A33897%2C%22contentByteLength%22%3A33897%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22620953e05f946b7b94421925b118718911b9e567f302d8e5139221d35314a1b3%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=e1841453-0723-44c2-8d41-2ed68497d3e6",
   "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%2233ab8afa9a0e4d0baea50d8ae4df4712b43ecade3ac7290bd36c0d123fe1efc0%22%2C%22byteLength%22%3A48462%2C%22bytes%22%3A%7B%22byteLength%22%3A48462%2C%22contentByteLength%22%3A48462%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%2233ab8afa9a0e4d0baea50d8ae4df4712b43ecade3ac7290bd36c0d123fe1efc0%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Foctet-stream%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&file=bed29ceb-6432-4f92-aca5-38cf11720be4"
  ],
- "coherent": [
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2Ff2da7cf0-f748-4260-bcca-11df306b411f%2Fbanner%2F20261207172953_a8b298ad670ca9557be0.webp",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2Ff2da7cf0-f748-4260-bcca-11df306b411f%2Favatar%2F20261207172652_81d068ac5d42c09d08fd.webp"
- ],
- "eric": [
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20261202225640_d83b644e1c08f367befc.webp",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Favatar%2F20261202225629_e61c8d3215ac665c0481.webp",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20261202224639_d83b644e1c08f367befc.webp",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20261202222117_d83b644e1c08f367befc.webp",
-  "https://receiz.com/api/profile/originals/media?receizId=9f113e16-e3fc-4a24-bc32-e0efaf068b5f&slot=preview",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F7cac6d5d-2249-4b01-92bc-b5d2361823fe%2Fbanner%2F20260328154334_8394d8bb49d812bdf0ea.webp"
+ "ericpreciadonunez": [
+  "https://receiz.com/api/proof-material/packages/4e5c60b614553716bc9e297564b3c31656147d869c812dde2ac114913ecc0101/artifact",
+  "https://receiz.com/api/proof-material/packages/cb476cd5fecba11843940bc1d838185b26e3016a63bf8885e1039beed73a417c/artifact",
+  "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F07803256-d70a-4ea2-8ac7-8e80081a9660%2F20260924164858_e5b9a6e4d077ef55b02c.jpg",
+  "https://receiz.com/api/proof-material/packages/0041daf8901a07efccba83cc646c9926e3a2a2b7907db2f813bedb7916c9cce1/artifact",
+  "https://receiz.com/api/proof-material/packages/82f99768f4768d4e91eac0f423bc2e7915d2bb2f6467269b9533390acbc9891a/artifact",
+  "https://receiz.com/api/receiz/download?a=6a0aacfd&ms=1783779430223&name=receiz_20260711_1017_D01B4ABF_derivative.png&p=13073911&c=D01B4ABF"
  ],
  "cadence": [
   "https://receiz.com/api/storage/object?bucket=receiz-profile-media&path=profile%2F28d34eaa-76f4-4cef-8ac8-bced08718cf2%2Fbanner%2F20261116013918_88a47cd3e5d4d39ecde3.webp",
@@ -2587,14 +2597,6 @@ export const publicProfileArtwork:Readonly<Record<string,readonly string[]>>={
   "https://receiz.com/api/receiz/download?a=5a5766ec&ms=1772744328888&name=receiz_20260305_1458_6DF0C9CF_derivative.png&tz=-360&p=10966394&c=6DF0C9CF",
   "https://receiz.com/api/profile/originals/media?receizId=680bc054-f63b-4de0-9152-fb4e897bf248&slot=preview",
   "https://receiz.com/api/profile/originals/media?receizId=6e22bdc1-ab16-41ad-9b12-58eb16bb0fb7&slot=preview"
- ],
- "ericpreciadonunez": [
-  "https://receiz.com/api/proof-material/packages/cb476cd5fecba11843940bc1d838185b26e3016a63bf8885e1039beed73a417c/artifact",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F07803256-d70a-4ea2-8ac7-8e80081a9660%2F20260924164858_e5b9a6e4d077ef55b02c.jpg",
-  "https://receiz.com/api/proof-material/packages/0041daf8901a07efccba83cc646c9926e3a2a2b7907db2f813bedb7916c9cce1/artifact",
-  "https://receiz.com/api/proof-material/packages/82f99768f4768d4e91eac0f423bc2e7915d2bb2f6467269b9533390acbc9891a/artifact",
-  "https://receiz.com/api/receiz/download?a=6a0aacfd&ms=1783779430223&name=receiz_20260711_1017_D01B4ABF_derivative.png&p=13073911&c=D01B4ABF",
-  "https://receiz.com/api/storage/object?bucket=receiz-profile-originals&path=originals%2F07803256-d70a-4ea2-8ac7-8e80081a9660%2F20260509140109_84c7ea165c45c11d730a.png"
  ],
  "receiz_vyfrbse0m0qbgrtxi": [
   "https://receiz.com/api/profile/showcase/imported-source?reference=%7B%22artifactSha256%22%3A%22b0a0b186d0caaa0ab69848532d3d150fc49fc1f9d4c54c0d9e13d640f647e0b6%22%2C%22byteLength%22%3A6443%2C%22bytes%22%3A%7B%22byteLength%22%3A6443%2C%22contentByteLength%22%3A6443%2C%22height%22%3A0%2C%22kind%22%3A%22bytes%22%2C%22sha256%22%3A%22b0a0b186d0caaa0ab69848532d3d150fc49fc1f9d4c54c0d9e13d640f647e0b6%22%7D%2C%22filename%22%3A%22asset-content.receized.receizbundle%22%2C%22mimeType%22%3A%22application%2Fvnd.receiz.bundle%2Bjson%22%2C%22schema%22%3A%22receiz.imported-proof-source.v1%22%7D&payload=1",

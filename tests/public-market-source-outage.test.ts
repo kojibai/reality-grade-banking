@@ -40,3 +40,17 @@ it('keeps the native privacy refusal visible to the production builder', async (
  await expect(readReceizPublicMarketSource('membership',undefined,{fresh:true,heldRevision:'f'.repeat(64)}))
   .rejects.toMatchObject({status:503,reason:'privacy-withdrawn'});
 });
+
+it('reuses the exact strong selection ETag when the edge omits the duplicate revision header on 304',async()=>{
+ const revision='d'.repeat(64),etag='"'+revision+'"';
+ const responses=vi.fn<typeof fetch>();
+ for(const value of [etag,null,'W/'+etag,'"'+('e'.repeat(64))+'"']){
+  responses.mockResolvedValueOnce(new Response(null,{status:304,headers:value?{etag:value}:{}}));
+ }
+ vi.stubGlobal('fetch',responses);
+ const {readReceizPublicMarketSource}=await import('../server/public-market');
+ const read=()=>readReceizPublicMarketSource('membership',undefined,{fresh:true,heldRevision:revision,withSelectedSnapshot:true});
+ await expect(read()).resolves.toBeNull();
+ for(let i=0;i<3;i++)await expect(read()).rejects.toThrow('Receiz did not confirm the held selection.');
+ expect(responses).toHaveBeenCalledTimes(4);
+});
