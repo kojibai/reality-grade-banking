@@ -290,7 +290,7 @@
     },
     {
       "path": "app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
       "mode": 420
     },
     {
@@ -1194,8 +1194,8 @@
     "packages/receiz-sdk/src/verifier/roots.ts",
     "packages/receiz-sdk/src/verifier/signatureV4.ts"
   ],
-  "moduleSha256": "e70bd2a955688d31fc11ac24647d251fd418cedd153d2fd1e52b211fc3ed8f67",
-  "bytes": 1876410,
+  "moduleSha256": "640df83b46ae35b339707c158c2d1f91d4d810014fd6d55547614109c56f337b",
+  "bytes": 1876581,
   "applicationPatches": [
     {
       "id": "receiz-129-5-qualified-sdk-resource-compatibility",

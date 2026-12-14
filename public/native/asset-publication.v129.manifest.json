@@ -2,10 +2,10 @@
   "schema": "bankeiz.native-asset-publication.v129",
   "receizVersion": "129.5.0",
   "entry": "app/lib/profile/showcase/connectedAssetPublication.client.ts",
-  "moduleSha256": "4fa9eed29b62758f497a05cbd959681f76d8cd6e75010a34790aacbbe732bba4",
-  "sourceTreeSha256": "2e7635a0c8a69b8db025a923d432298910a2d6ab9a8cccde3aba786cdcd6f002",
+  "moduleSha256": "388c67a8119c190d9b1da080805dbc218c328645ac0250cb0714479bea602f38",
+  "sourceTreeSha256": "d6f8e5aa9d9c570bba0fc3f98cbd47ba3d2d44d5bd37c31e6b81c742edd120f0",
   "inputs": 535,
-  "bytes": 3108565,
+  "bytes": 3108736,
   "applicationPatches": [
     {
       "id": "bankeiz-webauthn-realm",
@@ -2819,8 +2819,8 @@
       "id": "bankeiz-purchase-only-currency",
       "path": "receiz/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
       "baseSha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
-      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
+      "purpose": "Verify funded issuance, pulse pricing, retained spread and reserve backing from signed currency terms."
     },
     {
       "id": "bankeiz-purchase-only-currency",
@@ -2833,8 +2833,8 @@
       "id": "bankeiz-purchase-only-currency",
       "path": "vault/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
       "baseSha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
-      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
+      "purpose": "Verify funded issuance, pulse pricing, retained spread and reserve backing from signed currency terms."
     }
   ],
   "browserDefines": {

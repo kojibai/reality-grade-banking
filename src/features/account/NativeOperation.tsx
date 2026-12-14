@@ -86,6 +86,8 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
     const refundingPlacement = placement?.kind === 'cancel-service-request'
       || placement?.kind === 'reserve-service-placement' && Boolean(placement.fundedRequestId);
     const issuePolicy = request.kind === 'issue-currency' ? request.policy : null;
+    const twin='twin'in request&&request.twin;
+    const quote=t.neuronQuote;
     const onPurchase=issuePolicy?.kind==='fixed-reserve-pool'&&issuePolicy.issueOnPurchase;
     const creatorUnits = issuePolicy?.kind === 'constant-product-pool' ? issuePolicy.creatorQuantityMicro : '0';
     return <section className="native-operation-review"><h1 className="sheet-hero" ref={issuePolicy ? currencyReviewHeading : undefined} tabIndex={issuePolicy ? -1 : undefined}>Review {title.toLowerCase()}.</h1>
@@ -95,7 +97,7 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
         {!currencySummary && (request.kind === 'send-ownership' || request.kind === 'sell-share' && request.buyer === 'currency-pool') && ownership && <div><span>Asset</span><strong>{ownership.title}</strong></div>}
         {request.kind==='issue-currency'&&issuePolicy&&<>
           <div><span>{currencyPresets[issuePolicy.preset ?? 'currency'].label}</span><strong>{request.definition.name} · {request.definition.symbol}</strong></div>
-          <div><span>Pricing</span><strong>{issuePolicy.kind==='constant-product-pool'?'Market pool':formatMoney(issuePolicy.priceUsdCentsPerUnit)+' per unit'}</strong></div>
+          <div><span>Pricing</span><strong>{issuePolicy.kind==='constant-product-pool'?'Market pool':issuePolicy.neuronSpreadBps?'Live · 0.5% to pool':formatMoney(issuePolicy.priceUsdCentsPerUnit)+' per unit'}</strong></div>
           <div><span>Units you keep</span><strong>{formatUnits(creatorUnits)} {request.definition.symbol}</strong></div>
           {onPurchase?<div><span>Issued at launch</span><strong>0 {request.definition.symbol}</strong></div>:<div><span>Units in Market</span><strong>{formatUnits((BigInt(t.quantityMicro)-BigInt(creatorUnits)).toString())} {request.definition.symbol}</strong></div>}
           <div><span>Sales control</span><strong>{issuePolicy.issuerControls?'Issuer-managed':'Fixed terms'}</strong></div>
@@ -107,8 +109,15 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
           {request.changes.salesPaused!==undefined&&<div><span>New sales</span><strong>{request.changes.salesPaused?'Paused':'Open'}</strong></div>}
         </>}
         {request.kind==='issue-currency-note'&&<div><span>Payable to</span><strong>{request.recipient??'Holder of the note'}</strong></div>}
-        {request.kind==='buy-currency'&&<div><span>Payment destination</span><strong>Currency pool</strong></div>}
-        {request.kind==='sell-share'&&request.buyer==='currency-pool'&&<div><span>Payment source</span><strong>Currency pool</strong></div>}
+        {twin&&<div><span>Move NEU</span><strong>{request.kind==='buy-currency'?'Paid plan → Wallet':'Wallet → Twin usage'}</strong></div>}
+        {quote&&<>
+          <div><span>Inference · Pulse {quote.pulse.toLocaleString()}</span><strong>${(quote.priceMicros/1e6).toFixed(6)}</strong></div>
+          {quote.units!=='0'&&<div><span>Backing per NEU</span><strong>${(Number(quote.poolCents)/Number(quote.units)/100).toFixed(6)}</strong></div>}
+          <div><span>{twin?'Plan funding':'Base order'}</span><strong>{formatMoney(quote.baseCents)}</strong></div>
+          {!twin&&<div><span>To pool · 0.5%</span><strong>{formatMoney(quote.spreadCents)}</strong></div>}
+        </>}
+        {!twin&&request.kind==='buy-currency'&&<div><span>Payment destination</span><strong>Currency pool</strong></div>}
+        {!twin&&request.kind==='sell-share'&&request.buyer==='currency-pool'&&<div><span>Payment source</span><strong>Currency pool</strong></div>}
         {request.kind==='fund-asset'&&<div><span>Asset</span><strong>{request.definition.name}</strong></div>}
         {rail && !(request.kind==='sell-share'&&request.buyer==='currency-pool') && <div><span>Account</span><strong>{rail === 'reserve' ? 'Reserve' : 'Settlement'}</strong></div>}
         {t.recipient && <div><span>Recipient</span><strong>{t.recipient}</strong></div>}
@@ -118,7 +127,7 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
         {t.creditPhiMicro !== '0' && <div><span>{refundingPlacement?'Exact return':'Exact received value'}</span><strong>{formatUnits(t.creditPhiMicro)} Φ</strong></div>}
         {onPurchase&&<div><span>Supply</span><strong>On purchase · No cap</strong></div>}
         {!onPurchase && !currencySummary && t.quantityMicro !== '0' && <div><span>{request.kind === 'send-ownership' || request.kind === 'sell-share' ? 'Ownership' : request.kind === 'issue-currency' ? 'Supply cap' : request.kind === 'buy-currency' ? 'Currency units' : 'Asset units'}</span><strong>{formatUnits(t.quantityMicro)}{request.kind === 'send-ownership' && ownership ? ' ' + ownership.symbol : ''}</strong></div>}
-        <div><span>Fee</span><strong>{formatMoney(t.feeUsdCents)}</strong></div>
+        <div><span>{quote?'Other fees':'Fee'}</span><strong>{formatMoney(t.feeUsdCents)}</strong></div>
         {t.debitUsdCents !== '0' && !fundingPlacement && <div><span>Total debit</span><strong>{formatMoney((BigInt(t.debitUsdCents) + BigInt(t.feeUsdCents)).toString())}</strong></div>}
       </div>
       <details className="transaction-proof-details"><summary>Transaction proof</summary>{(t.fundingComponents||t.payoutComponents)&&<div className="detail-list">{(t.fundingComponents??t.payoutComponents)?.map(part=><div key={part.rail}><span>{part.rail==='reserve'?'Reserve':'Settlement'}</span><strong>{formatMoney(part.amountUsdCents)} · {formatUnits(part.amountPhiMicro)} Φ</strong></div>)}</div>}{t.assetDigest && <p className="proof-coordinate">Asset: {t.assetDigest}</p>}<p className="proof-coordinate">Review: {review.confirmationDigest}</p><p className="small-copy">Terms expire at ☤µKAI {t.expiresAtKaiUPulse}.</p></details>

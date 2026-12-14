@@ -18,6 +18,8 @@ export type NativeCurrencyPolicy = Readonly<{
   kind: 'fixed-reserve-pool';
   /** The definition describes one unit. Only funded purchases create circulation. */
   issueOnPurchase?: true;
+  /** A measured price and a retained 50 basis point purchase spread. */
+  neuronSpreadBps?: 50;
   priceUsdCentsPerUnit: string;
 } | {
   kind: 'constant-product-pool';
@@ -87,11 +89,13 @@ export function inspectNativeCurrencyPolicy(value: unknown): NativeCurrencyPolic
   const presetSpecified = !!input && Object.hasOwn(input, 'preset');
   const scheduled = !!input && Object.hasOwn(input, 'salesWindow');
   const fractional = !!input && Object.hasOwn(input, 'quantityIncrementMicro');
+  const measured = !!input && Object.hasOwn(input, 'neuronSpreadBps');
   const funded = !!input && Object.hasOwn(input, 'issueOnPurchase');
   const pool = input?.kind === 'constant-product-pool';
   const policy = record(value, ['kind', ...(pool ? ['creatorQuantityMicro', 'seedUsdCents'] : ['priceUsdCentsPerUnit']),
     ...(controlled ? ['issuerControls'] : []), ...(presetSpecified ? ['preset'] : []), ...(scheduled ? ['salesWindow'] : []),
-    ...(fractional ? ['quantityIncrementMicro'] : []), ...(funded ? ['issueOnPurchase'] : [])]);
+    ...(fractional ? ['quantityIncrementMicro'] : []), ...(funded ? ['issueOnPurchase'] : []), ...(measured ? ['neuronSpreadBps'] : [])]);
+  if (measured && (!funded || policy.neuronSpreadBps !== 50)) return fail('CURRENCY_INVALID');
   if (funded && (policy.issueOnPurchase !== true || !controlled || pool || fractional || policy.preset !== 'currency')) return fail('CURRENCY_INVALID');
   if (controlled && policy.issuerControls !== true || presetSpecified && !isNativeCurrencyPreset(policy.preset)) return fail('CURRENCY_INVALID');
   if (fractional && policy.quantityIncrementMicro !== '1000') return fail('CURRENCY_INVALID');
@@ -106,7 +110,7 @@ export function inspectNativeCurrencyPolicy(value: unknown): NativeCurrencyPolic
     seedUsdCents: amount(policy.seedUsdCents, true).toString(),
   };
   if (policy.kind !== 'fixed-reserve-pool') return fail('CURRENCY_INVALID');
-  return { ...extras, ...(funded ? {issueOnPurchase:true as const} : {}), kind: policy.kind, priceUsdCentsPerUnit: amount(policy.priceUsdCentsPerUnit, true).toString() };
+  return { ...extras, ...(measured ? {neuronSpreadBps:50 as const} : {}), ...(funded ? {issueOnPurchase:true as const} : {}), kind: policy.kind, priceUsdCentsPerUnit: amount(policy.priceUsdCentsPerUnit, true).toString() };
 }
 
 export function inspectNativeCurrencyChanges(value: unknown): NativeCurrencyChanges {
@@ -221,7 +225,10 @@ export function inspectNativeCurrency(value: unknown, cap: unknown): NativeCurre
     if (available === 0n) return fail('CURRENCY_INVALID');
     nativeCurrencyPoolValue(nativeCurrencyPoolWallet(reserves), amount(data.poolValuationUsdPerPhiMicrocents, true).toString());
   } else {
-    const minimumBacking = increment === MICRO ? outstanding / MICRO : (outstanding + MICRO - 1n) / MICRO;
+    // A whole NEU has a $0.002 usage floor. Test the entire pool in cents,
+    // and retain the existing rule for every other policy.
+    const minimumBacking = policy.neuronSpreadBps ? (outstanding + 5n * MICRO - 1n) / (5n * MICRO)
+      : increment === MICRO ? outstanding / MICRO : (outstanding + MICRO - 1n) / MICRO;
     if ((pooledPhi < pooledCents ? pooledPhi : pooledCents) + settlementPhi < minimumBacking
       || outstanding === 0n && (pooledPhi !== 0n || settlementPhi !== 0n)) return fail('CURRENCY_INVALID');
   }
@@ -243,4 +250,36 @@ export function matchesNativeCurrencySupply(currency: unknown, supply: string, i
 
 export function nativeCurrencyFields(asset: unknown): readonly string[] {
   return asset && typeof asset === 'object' && Object.hasOwn(asset, 'currency') ? ['currency'] : [];
+}
+
+
+export type NeuronTradeQuote = Readonly<{
+  pulse: number; priceMicros: number; poolCents: string; units: string;
+  baseCents: string; spreadCents: string; totalCents: string;
+}>;
+
+/** A purchase cannot dilute the held pool. Compare exact fractions before
+ * rounding once at the wallet boundary. Half cents of spread round down.
+ * The spread is part of the backing, never a second debit or issuer payout. */
+export function neuronTradeQuote(pulse: number, priceMicros: number, poolCents: bigint,
+  units: bigint, quantityMicro: bigint, marketBuy: boolean): NeuronTradeQuote {
+  if (!Number.isSafeInteger(pulse) || pulse <= 0 || !Number.isSafeInteger(priceMicros) || priceMicros < 2000 ||
+    units < 0n || poolCents < 0n || (!units && poolCents) || quantityMicro <= 0n || quantityMicro % MICRO)
+    return fail('CURRENCY_INVALID');
+  const count = quantityMicro / MICRO;
+  const pool = units ? (poolCents * count + units - 1n) / units : 0n;
+  const measured = (BigInt(priceMicros) * count + 9999n) / 10000n;
+  const base = measured > pool ? measured : pool;
+  const spread = marketBuy ? (base * 50n + 4999n) / 10000n : 0n;
+  return { pulse, priceMicros, poolCents: String(poolCents), units: String(units),
+    baseCents: String(base), spreadCents: String(spread), totalCents: String(base + spread) };
+}
+
+export function inspectNeuronTradeQuote(input: unknown, quantityMicro: string, marketBuy: boolean) {
+  const q = record(input,['pulse','priceMicros','poolCents','units','baseCents','spreadCents','totalCents']);
+  const expected = neuronTradeQuote(q.pulse as number, q.priceMicros as number, amount(q.poolCents), amount(q.units),
+    amount(quantityMicro,true), marketBuy);
+  if (expected.baseCents !== q.baseCents || expected.spreadCents !== q.spreadCents ||
+      expected.totalCents !== q.totalCents) return fail('CURRENCY_INVALID');
+  return expected;
 }

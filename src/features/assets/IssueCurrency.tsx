@@ -255,7 +255,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
           const salesWindow = opensAtKaiUPulse || closesAtKaiUPulse ? {
             ...(opensAtKaiUPulse ? { opensAtKaiUPulse } : {}), ...(closesAtKaiUPulse ? { closesAtKaiUPulse } : {}),
           } : undefined;
-          const common = { preset, ...(neuron ? {issueOnPurchase:true} : {}), ...(issuerControls ? { issuerControls: true } : {}), ...(salesWindow ? { salesWindow } : {}),
+          const common = { preset, ...(neuron ? {issueOnPurchase:true,neuronSpreadBps:50} : {}), ...(issuerControls ? { issuerControls: true } : {}), ...(salesWindow ? { salesWindow } : {}),
             ...(quantityIncrementMicro ? { quantityIncrementMicro } : {}) };
           const policy = inspectNativeCurrencyPolicy(pooled
             ? { ...common, kind: 'constant-product-pool', creatorQuantityMicro: creatorQuantityMicro.toString(), seedUsdCents: bankOperationDollars(seed) }
@@ -280,9 +280,9 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
             <div><span>Supply cap</span><strong>None</strong></div>
             <div><span>Founder allocation</span><strong>0 NEU</strong></div>
           </div>
-          <AmountInput label="Opening purchase price per NEU" value={price} onChange={setPrice} dollars />
+          <div className="detail-list"><div><span>Buy spread</span><strong>0.5% to the pool</strong></div><div><span>Inference floor</span><strong>$0.002</strong></div></div>
           <p className="small-copy">Each purchase funds the pool. Transfers keep supply unchanged. Sales retire units and return their share of the pool.</p>
-          <p className="small-copy">Review the charter after signing. Twin usage and subscription balances stay separate until funded conversion is available.</p>
+          <p className="small-copy">The live buy price follows measured inference costs and backing per NEU. Review the charter after signing.</p>
         </section> : <><section className="currency-creation-panel" aria-labelledby={controlGroup + '-supply'}>
           <h2 id={controlGroup + '-supply'}>Supply and pricing</h2>
           <div className="currency-creation-pair">

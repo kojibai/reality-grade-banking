@@ -1,4 +1,4 @@
-import {currencyPricesAlreadySelected,retainCurrencyPriceHistory,type CurrencyPricePoint,type CurrencyTrade} from './currency-ledger-view';
+import {executedUnitMicros,currencyPricesAlreadySelected,retainCurrencyPriceHistory,type CurrencyPricePoint,type CurrencyTrade} from './currency-ledger-view';
 import type {PublicLedgerFileReview} from './public-ledger-proof';
 import type {PublicLedgerSource,PublicSpotlightPlacement} from './public-ledger-statement';
 import {readPublicLedgerBytes} from './public-ledger-transfer';
@@ -75,16 +75,18 @@ export async function publicLedgerDisplayRows(review:PublicLedgerFileReview,know
   if(record.kaiUpulse.length>30||record.amountUsdCents!==null&&record.amountUsdCents.length>25)continue;
   const previous=existing.get(record.id),compatible=previous&&(!previous.evidence.entryHash||previous.evidence.entryHash===record.entryHash)?previous:undefined;
   let time:string|null=null;try{time=walletPointTime(record.kaiUpulse);}catch{/* The exact coordinate remains available. */}
-  if(prices&&time&&record.currency&&!record.kind.endsWith('-service-placement')){
+  if(prices&&time&&record.currency&&(!record.currency.neuronEvent||record.currency.neuronEvent==='buy'||record.currency.neuronEvent==='sell')&&!record.kind.endsWith('-service-placement')){
    const currency=record.currency,key=currency.assetId+':'+currency.symbol;
    const points=prices.get(key)??[];
    const pulsesPerUnit=currency.pulsesPerUnit??points.at(-1)?.pulsesPerUnit;
-   points.push({at:time,usdCents:currency.priceUsdCentsPerUnit,kaiUPulse:record.kaiUpulse,
+   const micros=executedUnitMicros(currency);
+   const execution=micros===undefined?{}:{unitMicros:micros};
+   points.push({...execution,at:time,usdCents:currency.priceUsdCentsPerUnit,kaiUPulse:record.kaiUpulse,
     ...(pulsesPerUnit?{pulsesPerUnit}:{})});
    prices.set(key,points);
    if(currency.quantityMicro&&(record.kind==='asset.buy-currency'||record.kind==='asset.sell-currency')){
     const activity=trades.get(key)??[];
-    activity.push({id:record.entryHash,side:record.kind==='asset.buy-currency'?'buy':'sell',at:time,kaiUPulse:record.kaiUpulse,
+    activity.push({...execution,id:record.entryHash,side:record.kind==='asset.buy-currency'?'buy':'sell',at:time,kaiUPulse:record.kaiUpulse,
      quantityMicro:currency.quantityMicro,priceUsdCentsPerUnit:currency.priceUsdCentsPerUnit,tradeUsdCents:currency.tradeUsdCents});
     trades.set(key,activity);
    }

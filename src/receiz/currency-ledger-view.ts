@@ -2,20 +2,25 @@ import type {PublicRecord} from './public-network';
 
 export const publicCurrencyActionKinds = ['asset.issue-currency','asset.buy-currency','asset.sell-currency','asset.send-ownership','asset.manage-currency','asset.govern-currency','asset.quote-currency','asset.reserve-service-placement','asset.cancel-service-placement','asset.expire-service-placement','asset.start-service-placement','asset.complete-service-placement','asset.issue-currency-note','asset.redeem-currency-note'] as const;
 
-export type PublicCurrencyActivity = Readonly<{ assetId:string; symbol:string; priceUsdCentsPerUnit:string; pulsesPerUnit?:string; quantityMicro?:string; tradeUsdCents?:string }>;
+export type PublicCurrencyActivity = Readonly<{ assetId:string; symbol:string; neuronEvent?:'buy'|'sell'|'plan'|'usage'|'pool'; priceUsdCentsPerUnit:string; pulsesPerUnit?:string; quantityMicro?:string; tradeUsdCents?:string }>;
 const object = (value:unknown):value is Record<string,unknown> => !!value&&typeof value==='object'&&!Array.isArray(value);
 const exact = (value:Record<string,unknown>,keys:readonly string[]) => keys.length===Object.keys(value).length&&keys.every(key=>Object.hasOwn(value,key));
 const hex = (value:unknown):value is string => typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const uint = (value:unknown):value is string => typeof value==='string'&&/^(0|[1-9][0-9]{0,39})$/.test(value);
 
 export function readPublicCurrencyActivity(value:unknown):PublicCurrencyActivity|null {
- if(!object(value)||!exact(value,['assetId','symbol','priceUsdCentsPerUnit',...(Object.hasOwn(value,'pulsesPerUnit')?['pulsesPerUnit']:[]),...(Object.hasOwn(value,'quantityMicro')?['quantityMicro']:[]),...(Object.hasOwn(value,'tradeUsdCents')?['tradeUsdCents']:[])])||!hex(value.assetId)
+ if(!object(value)||!exact(value,['assetId','symbol','priceUsdCentsPerUnit',...(Object.hasOwn(value,'neuronEvent')?['neuronEvent']:[]),...(Object.hasOwn(value,'pulsesPerUnit')?['pulsesPerUnit']:[]),...(Object.hasOwn(value,'quantityMicro')?['quantityMicro']:[]),...(Object.hasOwn(value,'tradeUsdCents')?['tradeUsdCents']:[])])||!hex(value.assetId)
   ||typeof value.symbol!=='string'||! /^[A-Z][A-Z0-9]{1,7}$/u.test(value.symbol)
   ||!uint(value.priceUsdCentsPerUnit)||value.priceUsdCentsPerUnit==='0'
   ||Object.hasOwn(value,'pulsesPerUnit')&&(!uint(value.pulsesPerUnit)||value.pulsesPerUnit==='0'||value.pulsesPerUnit.length>19)
   ||Object.hasOwn(value,'quantityMicro')&&(!uint(value.quantityMicro)||value.quantityMicro==='0')
   ||Object.hasOwn(value,'tradeUsdCents')&&!uint(value.tradeUsdCents))return null;
- return Object.freeze({assetId:value.assetId,symbol:value.symbol,priceUsdCentsPerUnit:value.priceUsdCentsPerUnit,...(typeof value.pulsesPerUnit==='string'?{pulsesPerUnit:value.pulsesPerUnit}:{}),...(typeof value.quantityMicro==='string'?{quantityMicro:value.quantityMicro}:{}),...(typeof value.tradeUsdCents==='string'?{tradeUsdCents:value.tradeUsdCents}:{})});
+ const event=value.neuronEvent;
+ if(Object.hasOwn(value,'neuronEvent')&&(value.symbol!=='NEU'||
+    event!=='buy'&&event!=='sell'&&event!=='plan'&&event!=='usage'&&event!=='pool'||
+    (event==='buy'||event==='sell')!==(value.tradeUsdCents!==undefined)||
+    event!=='pool'&&(!uint(value.quantityMicro)||BigInt(value.quantityMicro)%1000000n!==0n)))return null;
+ return Object.freeze({assetId:value.assetId,symbol:value.symbol,...(event==='buy'||event==='sell'||event==='usage'||event==='plan'||event==='pool'?{neuronEvent:event}:{}),priceUsdCentsPerUnit:value.priceUsdCentsPerUnit,...(typeof value.pulsesPerUnit==='string'?{pulsesPerUnit:value.pulsesPerUnit}:{}),...(typeof value.quantityMicro==='string'?{quantityMicro:value.quantityMicro}:{}),...(typeof value.tradeUsdCents==='string'?{tradeUsdCents:value.tradeUsdCents}:{})});
 }
 
 /** Preserve the recorded currency fields when the public feed returns a thin
@@ -33,8 +38,8 @@ export function retainLedgerCurrencyActivity(known:PublicRecord|undefined,incomi
  return currency?{...incoming,details:{...incoming.details,currency}}:incoming;
 }
 
-export type CurrencyPricePoint = Readonly<{at:string;usdCents:string;kaiUPulse:string;pulsesPerUnit?:string}>;
-export type CurrencyTrade = Readonly<{
+export type CurrencyPricePoint = Readonly<{unitMicros?:string;at:string;usdCents:string;kaiUPulse:string;pulsesPerUnit?:string}>;
+export type CurrencyTrade = Readonly<{unitMicros?:string;
   id:string; side:'buy'|'sell'; at:string; kaiUPulse:string; quantityMicro:string; priceUsdCentsPerUnit:string; tradeUsdCents?:string;
 }>;
 type PriceHistory = readonly CurrencyPricePoint[];
@@ -85,4 +90,15 @@ export function retainCurrencyPriceHistory(
     changed = true;
   }
   if(changed)for(const listener of listeners)listener();
+}
+
+
+export function executedUnitMicros(currency:PublicCurrencyActivity){
+  if((currency.neuronEvent!=='buy'&&currency.neuronEvent!=='sell')||currency.tradeUsdCents===undefined||!currency.quantityMicro)return;
+  const quantity=BigInt(currency.quantityMicro);
+  return String((BigInt(currency.tradeUsdCents)*10000000000n+quantity/2n)/quantity);
+}
+export function unitDollars(micros:string){
+  const amount=BigInt(micros);
+  return '$'+String(amount/1000000n)+'.'+String(amount%1000000n).padStart(6,'0');
 }

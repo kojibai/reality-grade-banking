@@ -15,7 +15,7 @@ export type BankRail = 'reserve' | 'settlement';
 export type BankOperationInput =
   | { kind: 'fund-asset'; definition: AssetDefinition; fundingRule: 'reserve-first-then-settlement'; amountUsdCents: string; authoredSource?: ImportedProofSourceReference }
   | { kind: 'issue-currency'; definition: AssetDefinition; policy: NativeCurrencyPolicy; authoredSource?: ImportedProofSourceReference }
-  | ({assetDigest:string}|{assetId:string}) & { kind:'buy-currency'; quantityMicro:string }
+  | ({assetDigest:string}|{assetId:string}) & { kind:'buy-currency'; twin?:true; quantityMicro: string }
   | { kind: 'book-currency-service'; assetDigest: string; placement: PlacementAction }
   | { kind: 'manage-currency'; assetDigest: string; changes: NativeCurrencyManagement }
   | { kind: 'send-value'; rail: BankRail; amountUsdCents: string; recipient: string }
@@ -23,7 +23,7 @@ export type BankOperationInput =
   | { kind: 'issue-currency-note'; assetDigest: string; quantityMicro: string; claimCommitment: string; recipient: string | null; artworkSha256: string | null }
   | { kind: 'redeem-currency-note'; assetId: string; quantityMicro: string; claimSecret: string }
   | ({assetDigest:string}|{assetId:string}) & { kind: 'send-ownership'; quantityMicro: string; recipient: string }
-  | ({assetDigest:string}|{assetId:string}) & { kind: 'sell-share'; quantityMicro: string; rail: BankRail; buyer: 'bank' | 'market' | 'currency-pool' }
+  | ({assetDigest:string}|{assetId:string}) & { kind: 'sell-share'; twin?:true; quantityMicro: string; rail: BankRail; buyer: 'bank' | 'market' | 'currency-pool' }
   | ({assetDigest:string}|{assetId:string}) & { kind: 'buy-shares'; quantityMicro: string; rail: BankRail }
   | { kind: 'redeem-asset'; assetDigest: string }
   | { kind: 'fund-asset'; definition: AssetDefinition; rail: BankRail; amountUsdCents: string; authoredSource?: ImportedProofSourceReference };
@@ -31,6 +31,7 @@ export type BankOperationRequest = BankOperationInput & { schema: 'bankeiz.opera
 export interface BankOperationTerms {
   debitUsdCents: string; debitPhiMicro: string; creditUsdCents: string; creditPhiMicro: string;
   feeUsdCents: string; quantityMicro: string; assetDigest: string | null; recipient: string | null;
+  neuronQuote?: import('../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency').NeuronTradeQuote;
   expiresAtKaiUPulse: number; fundingComponents?: readonly import('./native-asset-backing').NativeAssetFundingComponent[];
   payoutComponents?: readonly import('./native-asset-backing').NativeAssetFundingComponent[];
 }
@@ -56,17 +57,18 @@ export function bankOperationDollars(value: string): string {
 function inputRequest(value: BankOperationInput): BankOperationInput {
   const input = structuredClone(value), r = record(input);
   const fields: Record<BankOperationInput['kind'], string[]> = {
-    'issue-currency': ['definition', 'policy', ...(Object.hasOwn(r,'authoredSource')?['authoredSource']:[])], 'buy-currency': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro'],
+    'issue-currency': ['definition', 'policy', ...(Object.hasOwn(r,'authoredSource')?['authoredSource']:[])], 'buy-currency': [...(Object.hasOwn(r,'twin')?['twin']:[]),Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro'],
     'book-currency-service': ['assetDigest', 'placement'],
     'manage-currency': ['assetDigest', 'changes'],
     'issue-currency-note': ['assetDigest','quantityMicro','claimCommitment','recipient','artworkSha256'],
     'redeem-currency-note': ['assetId','quantityMicro','claimSecret'],
     'send-value': ['rail', 'amountUsdCents', 'recipient'], exchange: ['rail', 'amountUsdCents', 'assetDigest'],
-    'send-ownership': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'recipient'], 'sell-share': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'rail', 'buyer'],
+    'send-ownership': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'recipient'], 'sell-share': [...(Object.hasOwn(r,'twin')?['twin']:[]),Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'rail', 'buyer'],
     'buy-shares': [Object.hasOwn(r,'assetId')?'assetId':'assetDigest', 'quantityMicro', 'rail'], 'redeem-asset': ['assetDigest'], 'fund-asset': ['definition', Object.hasOwn(r,'fundingRule')?'fundingRule':'rail', 'amountUsdCents',...(Object.hasOwn(r,'authoredSource')?['authoredSource']:[])],
   };
   if (typeof r.kind !== 'string' || !Object.hasOwn(fields, r.kind)) fail();
   closed(input, ['kind', ...fields[input.kind]]);
+  if ('twin' in input && (input.twin!==true || !('assetId'in input) || input.kind==='sell-share'&&input.buyer!=='currency-pool')) fail();
   if ('fundingRule' in input && input.fundingRule!=='reserve-first-then-settlement') fail();
   if ('rail' in input && !['reserve', 'settlement'].includes(input.rail)) fail();
   if ('amountUsdCents' in input) exact(input.amountUsdCents, true);
@@ -197,6 +199,7 @@ export function bankOperationFailureDetails(error:unknown){
 }
 export function bankOperationError(error: unknown, currencyPurchaseName?: string): string {
   const code = error instanceof Error ? error.message : '';
+  if(code==='BANK_ASSET_NEURON_FUNDING_REQUIRED')return 'Only unused Neurons from a settled paid plan can move to your wallet. Check your personal allocation and payment status.';
   if(code.startsWith('COMPOSER_'))return 'Check your original, cover and attached files, then review again.';
   if(code==='BANK_ASSET_FUNDED_OFFER_UNAVAILABLE')return 'There is no matching offer for this ownership yet. Your balance and ownership are unchanged.';
   if(code==='BANK_NATIVE_ASSET_CURRENCY_SOLD_OUT')return `${currencyPurchaseName || 'This currency'} is sold out.`;

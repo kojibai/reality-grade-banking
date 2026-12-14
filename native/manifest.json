@@ -8373,8 +8373,8 @@
     {
       "path": "receiz/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
       "mode": 420,
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
-      "bytes": 15372
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
+      "bytes": 17810
     },
     {
       "path": "receiz/app/lib/wallet/bankNotes/nativeCurrencyServicePricing.ts",
@@ -17575,9 +17575,9 @@
     },
     {
       "path": "vault/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
       "mode": 420,
-      "bytes": 15372
+      "bytes": 17810
     },
     {
       "path": "vault/packages/receiz-sdk/src/nativeWalletEconomics.ts",
@@ -21316,8 +21316,8 @@
       "id": "bankeiz-purchase-only-currency",
       "path": "receiz/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
       "baseSha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
-      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
+      "purpose": "Verify funded issuance, pulse pricing, retained spread and reserve backing from signed currency terms."
     },
     {
       "id": "bankeiz-purchase-only-currency",
@@ -21330,8 +21330,8 @@
       "id": "bankeiz-purchase-only-currency",
       "path": "vault/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
       "baseSha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
-      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
+      "purpose": "Verify funded issuance, pulse pricing, retained spread and reserve backing from signed currency terms."
     }
   ],
   "historicalValuation": {
@@ -22336,7 +22336,7 @@
     },
     {
       "path": "app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
-      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87"
+      "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521"
     },
     {
       "path": "app/lib/wallet/bankNotes/nativeAssetHolding.ts",

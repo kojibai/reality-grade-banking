@@ -9,7 +9,7 @@ export function CurrencyMarketDetails({assetId,currency,sealedAt,openLedger=fals
   const {adaptiveSupply,poolPricing,quantityIncrementMicro,salesWindow,supplyMicro,symbol,priceUsdCentsPerUnit}=currency;
   return <>
     <CurrencyPriceHistory key={assetId} assetId={assetId} symbol={symbol} openLedger={openLedger} discoverTraffic={discoverTraffic}
-      opening={{priceUsdCentsPerUnit,at:sealedAt}}/>
+      opening={currency.issueOnPurchase&&symbol==="NEU"?undefined:{priceUsdCentsPerUnit,at:sealedAt}}/>
     <div className="detail-list">
       {currency.issueOnPurchase && <div><span>Issuance</span><strong>On purchase · No cap</strong></div>}
       <div><span>{currency.issueOnPurchase?'At publication':adaptiveSupply?'Current supply':'Supply cap'}</span><strong>{formatUnits(supplyMicro)} {symbol}</strong></div>

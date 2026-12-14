@@ -49,7 +49,9 @@ export function inspectPublicLedgerStatement(input:unknown):PublicLedgerSnapshot
    ||!hex(row.entryHash)||!hex(row.previousHash)||hashes.has(row.entryHash)||row.amountUsdCents!==null&&!uint(row.amountUsdCents))fail();
   if(Object.hasOwn(row,'currency')){
    const currency=readPublicCurrencyActivity(row.currency);
-   if(!currency||!publicCurrencyActionKinds.some(kind=>kind===row.kind)
+   if(!currency||currency.neuronEvent&&currency.neuronEvent!=='pool'&&
+     (currency.neuronEvent==='plan'||currency.neuronEvent==='buy'?'asset.buy-currency':'asset.sell-currency')!==row.kind
+    ||!publicCurrencyActionKinds.some(kind=>kind===row.kind)
     ||currency.tradeUsdCents!==undefined&&!['asset.buy-currency','asset.sell-currency'].includes(String(row.kind)))fail();
    row.currency=currency;
   }

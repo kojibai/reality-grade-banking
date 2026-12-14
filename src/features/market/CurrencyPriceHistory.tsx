@@ -5,13 +5,13 @@ import { epochMsFromPulse } from '../../../native/receiz/app/utils/kai_pulse';
 import { chartDateLabel, chartPeriodBounds, chartPeriodPoints } from '../../core/chart-history';
 import { formatMoney, formatUnits } from '../../core/money';
 import { PublicDocumentFormatContext } from '../../core/public-document-format';
-import { emptyCurrencyPriceHistory, emptyCurrencyTrades, heldCurrencyPriceHistory, heldCurrencyTrades, subscribeCurrencyPriceHistory } from '../../receiz/currency-ledger-view';
+import { unitDollars,emptyCurrencyPriceHistory, emptyCurrencyTrades, heldCurrencyPriceHistory, heldCurrencyTrades, subscribeCurrencyPriceHistory } from '../../receiz/currency-ledger-view';
 import type { PublicCurrencyActivity } from '../../receiz/currency-ledger-view';
 import { formatPlacementDuration } from '../../receiz/native-service-placement';
 import { spotlightTrafficHistory } from './spotlight-traffic-history';
 
 function CurrencyPriceTimeline({points, period, setPeriod, symbol}: {
-  points: readonly {at:string;usdCents:string}[];
+  points: readonly {at:string;usdCents:string;unitMicros?:string}[];
   period: ChartPeriod;
   setPeriod(period: ChartPeriod): void;
   symbol: string;
@@ -33,10 +33,10 @@ function CurrencyPriceTimeline({points, period, setPeriod, symbol}: {
     ...(format && {timeZone:format.timeZone}),
   });
   return <>
-    <ValueChart key="price" values={graph.map(point=>Number(point.usdCents)/100)}
+    <ValueChart key="price" values={graph.map(point=>point.unitMicros?Number(point.unitMicros)/1e6:Number(point.usdCents)/100)}
       times={graph.map(point=>Date.parse(point.at))} timeRange={range} interpolation="step"
       label={`${symbol} purchase price in US dollars`}
-      tooltip={index=>({value:formatMoney(graph[index].usdCents),label:graph[index]===carried?`Last verified price · ${date(graph[index].at)}`:date(graph[index].at)})}/>
+      tooltip={index=>({value:graph[index].unitMicros?unitDollars(graph[index].unitMicros!):formatMoney(graph[index].usdCents),label:graph[index]===carried?`Last verified price · ${date(graph[index].at)}`:date(graph[index].at)})}/>
     <Periods value={period} onChange={setPeriod}/>
     {range&&<div className="chart-date-range"><span>{date(new Date(range.start).toISOString())}</span>
       <time dateTime={new Date(range.end).toISOString()}>{liveTime ?? date(new Date(range.end).toISOString())}</time></div>}
@@ -90,8 +90,9 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
   const [shown,setShown] = useState(8);
   const activity = side==='all' ? trades : trades.filter(trade=>trade.side===side);
   const time = new Intl.DateTimeFormat(format?.locale,{dateStyle:'medium',timeStyle:'medium',timeZone:format?.timeZone});
-  const points: readonly {at:string;usdCents:string}[] = recorded.length ? recorded : opening?.at && Number.isFinite(Date.parse(opening.at))
+  const points: readonly {at:string;usdCents:string;unitMicros?:string}[] = recorded.length ? recorded : opening?.at && Number.isFinite(Date.parse(opening.at))
     ? [{at:opening.at,usdCents:opening.priceUsdCentsPerUnit}] : [];
+  const executed=points.at(-1)?.unitMicros;
   const latest = points.at(-1)?.usdCents ?? opening?.priceUsdCentsPerUnit;
   const pulsesPerUnit = recorded.at(-1)?.pulsesPerUnit;
   if (!latest && !discoverTraffic) return null;
@@ -104,8 +105,8 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
   const pointDate = (at:string) => chartDateLabel(Date.parse(at),period,displayedRange,showTraffic?{locale:format?.locale??'en-US',timeZone:'UTC'}:format??undefined);
   return <section aria-label={`${symbol} purchase price`}>
     {latest&&!hideHeadline&&<div className="asset-price public-asset-price">
-      <strong className="asset-price-amount">{formatMoney(latest)}</strong>
-      <span>Purchase price per {symbol}</span>
+      <strong className="asset-price-amount">{executed?unitDollars(executed):formatMoney(latest)}</strong>
+      <span>{executed?'Last trade':'Purchase price'} per {symbol}</span>
     </div>}
     {pulsesPerUnit&&<div className="detail-list"><div><span>Latest verified placement rate</span>
       <strong>{formatPlacementDuration(BigInt(pulsesPerUnit)*1_000_000n)} per {symbol}</strong></div></div>}
@@ -145,7 +146,7 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
         <tbody>{activity.slice(0,shown).map(trade=><tr key={trade.id}>
           <td><strong><span className="currency-trade-side" data-side={trade.side}>{trade.side==='buy'?'Buy':'Sell'}</span> · {formatUnits(trade.quantityMicro)} {symbol}</strong>
             <time dateTime={trade.at} title={`Kai ${trade.kaiUPulse}`}>{time.format(new Date(trade.at))}</time></td>
-          <td>{formatMoney(trade.priceUsdCentsPerUnit)}</td>
+          <td>{trade.unitMicros?unitDollars(trade.unitMicros):formatMoney(trade.priceUsdCentsPerUnit)}</td>
           <td>{trade.tradeUsdCents===undefined?'—':formatMoney(trade.tradeUsdCents)}</td>
         </tr>)}</tbody>
       </table>

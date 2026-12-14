@@ -40,6 +40,9 @@ export function CurrencyHoldingValue({source}: {source: CurrencySendSource}) {
   const kai = 'receipt' in source ? source.receipt.kaiUPulse : source.nativeAsset.sourceKaiUPulse;
   const symbol = 'receipt' in source ? source.symbol : source.nativeAsset.symbol;
   const price = useHeldCurrencyUnitPrice(assetId,symbol,kai,held.currency ? nativeCurrencyPrice(held.currency) : '0');
+  // A launch reference in cents is not an executable price for a measured
+  // currency. Keep the held quantity even when the trade tape is unavailable.
+  if(held.currency?.policy.kind==='fixed-reserve-pool'&&held.currency.policy.neuronSpreadBps)return null;
   return price === '0' ? null : <span className="row-value currency-holding-value"
     title={`At ${formatMoney(price)} per ${symbol}`}>{formatMoney(shareCapitalizationUsdCents(price,quantity))}</span>;
 }
@@ -90,12 +93,17 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
     ? holding.receipt.assetAfter.ownerQuantityMicro : holding.nativeAsset.quantityMicro;
   const noteHolding = holding && 'nativeAsset' in holding && holding.nativeAsset.custody !== 'connected-wallet' ? holding : null;
   const preset = currencyPresets[currency.policy.preset ?? 'currency'].label;
-  const price = useHeldCurrencyUnitPrice(assetId,symbol,kai,nativeCurrencyPrice(currency));
+  const heldPrice = useHeldCurrencyUnitPrice(assetId,symbol,kai,nativeCurrencyPrice(currency));
+  const measured=currency.policy.kind==='fixed-reserve-pool'&&currency.policy.neuronSpreadBps===50;
+  const price=measured?'0':heldPrice;
+  const lastFill=useSyncExternalStore(subscribeCurrencyPriceHistory,
+    ()=>measured?heldCurrencyPriceHistory(assetId,symbol).at(-1)?.unitMicros:undefined,()=>undefined);
   const increment = nativeCurrencyQuantityIncrement(currency.policy);
   const wholeUnits = increment === SCALE;
   const units = exactCurrencyQuantity(value, entry, price, increment);
   const quantityMicro = units?.toString();
-  const estimate = quantityMicro && units !== 0n && price !== '0'
+  const estimate = measured&&units&&lastFill ? String((units*BigInt(lastFill)+SCALE*5000n)/(SCALE*10000n))
+    : quantityMicro && units !== 0n && price !== '0'
     ? shareCapitalizationUsdCents(price, quantityMicro) : undefined;
   const roundsDown = entry === 'usd' && estimate !== undefined && estimate !== bankOperationDollars(value);
   const available = formatUnits(availableUnits);
@@ -160,10 +168,10 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
           <span>{available} {symbol}{fromReceipt ? ' · Last confirmed' : ' available'}
             {holding && price !== '0' && <strong className="currency-send-held-value"> · {formatMoney(shareCapitalizationUsdCents(price,availableUnits))}</strong>}
           </span>
-          <div className="currency-send-denomination" role="group" aria-label="Enter amount in">
+          {measured?<span>No transfer fee</span>:<div className="currency-send-denomination" role="group" aria-label="Enter amount in">
             <button type="button" aria-pressed={entry === 'units'} onClick={() => switchEntry('units')}>{symbol}</button>
             <button type="button" aria-pressed={entry === 'usd'} disabled={price === '0'} onClick={() => switchEntry('usd')}>USD</button>
-          </div>
+          </div>}
         </div>
         <div className="ownership-send-amount">
           <AmountInput key={entry} label={entry === 'units' ? (wholeUnits?'Whole units to send':'Units to send') : 'Amount in USD'}
@@ -175,7 +183,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
         {entry === 'usd' && quantityMicro && <p className="currency-send-equivalent" role="status">
           {units === 0n ? `One ${symbol} is ${formatMoney(price)}` : `You send ${formatUnits(quantityMicro)} ${symbol}`}
         </p>}
-        {estimate !== undefined && <p className="currency-send-estimate">Estimated market value {formatMoney(estimate)}</p>}
+        {estimate !== undefined && <p className="currency-send-estimate">{measured?'At the last trade':'Estimated market value'} {formatMoney(estimate)}</p>}
         {roundsDown && <p className="small-copy body-copy">Rounded down to {wholeUnits?'whole':'0.001'} {symbol} units.</p>}
         {committed !== '0' && <p className="small-copy body-copy">{formatUnits(committed)} {symbol} committed to offers</p>}
       </div>
