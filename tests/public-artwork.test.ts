@@ -31,3 +31,15 @@ it('permits bounded public Receiz image resources and material previews, rejecti
  for(const value of ['https://other.example/cover.jpg','https://receiz.com.evil.test/cover.jpg','http://receiz.com/cover.jpg','https://user:secret@receiz.com/cover.jpg','data:image/png;base64,AAAA','blob:cover',cover+'&paymentSessionId=secret',cover+'&slot=preview',cover.replace('audioCover','playback'),storage.replace('receiz-profile-originals','receiz-profile-originals-private'),storage.replace('cover.webp','source.receiz'),'/api/profile/originals/download?receizId=song-1&kind=original',material+'?token=secret',material+'/attachment','/api/connect/wallet/me','/api/storage/object?bucket=receiz-profile-originals&path=..%2Fprivate.png','/artwork/cover.jpg?token=secret','/artwork/cover.jpg#secret'])expect(safeReceizArtworkUrl(value),value).toBeNull();
  expect(publicMediaArtworkUrl({kind:'audio',audioCoverSrc:'https://evil.example/cover.jpg',derivativeDownloadSrc:storage})).toBe('https://receiz.com'+storage);
 });
+
+it('uses the public Twin portrait and resolves previously compacted image receipts through the same Original preview',()=>{
+ const id='f17c8932-71ef-4181-8fc2-4392d240edc9',sha256Hex='d'.repeat(64);
+ const portrait='/api/storage/object?bucket=receiz-world-media&path='+encodeURIComponent('world/'+id+'/avatar-profile/20261213230814000_'+sha256Hex.slice(0,16)+'.png');
+ const receipt='/api/receiz/download?a=aa00aa00&ms=1797203295779&p=15638112&c=cc00cc00&name=receipt.png';
+ expect(publicMediaArtworkUrl({kind:'image',src:portrait,receiptDownloadSrc:receipt})).toBe('https://receiz.com'+portrait);
+ for(const bad of [portrait.replace('avatar-profile','private'),portrait.replace('avatar-profile','avatar'),portrait+'&path=another',portrait+'&token=secret',portrait.replace('.png','.html')])expect(safeReceizArtworkUrl(bad)).toBeNull();
+ const read=(kind:string)=>parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'profile:alice:'+id,receizId:id,title:'Uploaded image',ownerUsername:'alice',profileOriginal:{mediaKind:kind,artworkUrl:receipt,media:{sha256Hex}}}]}}).items[0];
+ expect(read('image').artworkUrl).toBe('https://receiz.com/api/profile/originals/media?receizId='+id+'&slot=preview');
+ expect(read('image').canTrade).toBe(false);
+ expect(read('audio').artworkUrl).toBe('https://receiz.com'+receipt);
+});
