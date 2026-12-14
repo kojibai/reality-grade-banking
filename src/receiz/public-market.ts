@@ -126,6 +126,11 @@ export function safeReceizArtworkUrl(input:unknown):string|null {
     const params=url.searchParams,only=(keys:string[])=>[...params.keys()].every(key=>keys.includes(key)&&params.getAll(key).length===1),image=(path:string)=>/\.(?:avif|gif|jpe?g|png|webp|svg)$/i.test(path),pathSafe=(path:string)=>path.length<=2048&&/^[a-zA-Z0-9_./-]+$/.test(path)&&path.split('/').every(part=>part&&part!=='.'&&part!=='..');
     if(url.pathname==='/api/profile/originals/media')return only(['receizId','slot','width'])&&/^[a-zA-Z0-9_-]{1,128}$/.test(params.get('receizId')??'')&&/^(?:preview|audioCover|videoPoster|epubCover|imageVariant|audioCoverVariant|videoPosterVariant|epubCoverVariant)$/.test(params.get('slot')??'')&&(!params.has('width')||/^\d{2,4}$/.test(params.get('width')!)&&Number(params.get('width'))<=4096)?url.href:null;
     if(/^\/api\/proof-material\/packages\/[a-f0-9]{64}\/artifact$/.test(url.pathname))return !url.search?url.href:null;
+    // Only the public profile rendition emitted by Receiz avatarStudio.
+    // The source, texture and private World paths are not public artwork.
+    if(url.pathname==='/api/storage/object'&&params.get('bucket')==='receiz-world-media'){
+      return only(['bucket','path'])&&/^world\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/avatar-profile\/\d{17}_[a-f0-9]{16}\.(?:jpg|png|webp|gif|avif|heif)$/.test(params.get('path')??'')?url.href:null;
+    }
     const publicBuckets=['receiz-profile-originals','receiz-profile-media'];
     if(url.pathname==='/api/storage/object')return only(['bucket','path'])&&publicBuckets.includes(params.get('bucket')??'')&&pathSafe(params.get('path')??'')&&image(params.get('path')??'')?url.href:null;
     const storage=/^\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/.exec(url.pathname);
@@ -140,6 +145,16 @@ export function publicMediaArtworkUrl(input:unknown,retainedArtwork?:unknown):st
   const primary=kind==='audio'?media.audioCoverSrc:kind==='video'?media.videoPosterSrc:kind==='epub'||kind==='pdf'||kind==='file'?media.epubCoverSrc:kind==='image'?media.src:null;
   const imageOriginal=kind==='image'&&typeof digest==='string'&&/^[a-f0-9]{64}$/i.test(digest)&&digest.toLowerCase()===String(material.sealedArtifactSha256Hex).toLowerCase()&&(!media.originalDownloadMime||/^image\/(?:png|jpeg|webp|gif|avif|bmp)$/i.test(String(media.originalDownloadMime)))?publicMaterialOriginalUrl(material.originalArtifactSrc)??publicMaterialOriginalUrl(material.proofObjectUrl):null;
   for(const candidate of [primary,imageOriginal,retainedArtwork,media.derivativeDownloadSrc,media.receiptDownloadSrc]){const url=safeReceizArtworkUrl(candidate);if(url)return url;}return null;
+}
+// A compacted image row can retain only its receipt. The existing public
+// preview serves the image for that exact Receiz ID without granting a download.
+function publicOriginalArtworkUrl(media:Record<string,unknown>,profile:Record<string,unknown>,assetId:string):string|null{
+  const kind=profile.mediaKind??media.kind,art=publicMediaArtworkUrl({...media,kind},profile.artworkUrl);
+  if(kind==='image'&&art?.startsWith('https://receiz.com/api/receiz/download?')&&
+     !profile.importedSource&&/^[a-f0-9]{64}$/i.test(String(media.sha256Hex))&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(assetId)){
+    return safeReceizArtworkUrl('/api/profile/originals/media?receizId='+assetId+'&slot=preview');
+  }
+  return art;
 }
 /** Keep available display artwork when an equivalent source projection is
  * thinner. Never carry an image across an artifact or publication change. */
@@ -231,7 +246,7 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
       ...(publicCarriedText(profile.longForm)?{carriedText:publicCarriedText(profile.longForm)}:{}),
       hasLongForm:typeof profile.hasLongForm==='boolean'?profile.hasLongForm:Object.hasOwn(profile,'longForm')?Boolean(profile.longForm):undefined,
       mediaKind:publicMediaKind(profile.mediaKind??media.kind??(profile.media===null?null:undefined)),
-      artworkUrl:publicMediaArtworkUrl({...media,kind:profile.mediaKind??media.kind},profile.artworkUrl),
+      artworkUrl:publicOriginalArtworkUrl(media,profile,assetId),
       ...(profile.mediaKind==='video'||media.kind==='video'?{videoPosterUrl:safeReceizArtworkUrl(media.videoPosterSrc)}:{}),
       playback:publicMediaPlayback(source,materialOriginal),
       documentUrl:publicDocumentUrl(source,materialOriginal),
