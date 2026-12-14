@@ -105,6 +105,13 @@ function answer(req,res){
  res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify(value));
 }
 function enableDelivery(){delivery=true;for(const held of pending){pending.delete(held);answer(held.req,held.res);}for(const stream of streams)stream.write('data: '+JSON.stringify({type:'ready'})+'\n\n');}
+// Only the signal is transported. The consumer must use the accepted
+// inventory reader even if the separate profile metadata event never arrives.
+function inventoryChanged(version){
+ state=version;
+ assert.ok(streams.size,'Expected the existing public stream');
+ for(const stream of streams)stream.write('data: {"type":"refresh","scope":"inventory"}\n\n');
+}
 function emit(version){state=version;const {bio,links,websiteUrl,...card}=fullHead(version).profile;assert.equal(card.userId,uid);assert.ok(streams.size,'The visible public consumer must subscribe without visiting Discover');for(const stream of streams)stream.write('data: '+JSON.stringify({type:'profile',card})+'\n\n');}
 const server=createServer(async(req,res)=>{
  try{
@@ -152,7 +159,7 @@ async function isolated(entrance){
  if(entrance==='feed'){await page.locator('.feed-stage[aria-hidden="false"]').waitFor();}else{await page.getByRole('textbox',{name:'Search public activity'}).waitFor();}
  await page.screenshot({path:resolve(output,'cold-'+entrance+'-held.png')});await health();
  enableDelivery();await waitUntil(()=>streams.size>0,'Fresh '+entrance+' never subscribed to the existing public delivery stream');
- for(const version of [1,2]){emit(version);
+ for(const version of [1,2]){inventoryChanged(version);
  if(entrance==='feed'){
   // A bare accepted successor has no fabricated prepared-page generation.
   // Prove its actual complete virtual queue and exact visible appended row.
@@ -191,7 +198,10 @@ try{
  console.log('PASS compiled held Profile first frame and same-DOM hydration');results.push({surface:'Profile',heldCount:initialOwnerCount,APIResponsesStalled:true,sameFirstDOM:true,carriedDirectProfile:carryDirectProfile});
  const directoryReady=page.waitForResponse(r=>r.url().endsWith('/api/bank/public-profile-directory')&&r.status()===200);enableDelivery();await directoryReady;
  for(const version of [1,2]){
-  emit(version);await waitCatalog(page,expectedOwnerCount(version));
+  inventoryChanged(version);await waitCatalog(page,expectedOwnerCount(version));
+  await page.getByText(additions[version-1].title,{exact:true}).first().waitFor({timeout:20000});
+  console.log('PASS inventory-only Profile event '+version);
+  emit(version);
   await page.getByText(`Compiled live profile biography ${version}.`,{exact:true}).waitFor({timeout:20000});
   await profileLinks(version);
   await page.getByText(additions[version-1].title,{exact:true}).first().waitFor({timeout:20000});

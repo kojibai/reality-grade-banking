@@ -126,3 +126,31 @@ it('resolves an explicitly received profile edit even when its descriptive direc
  const observer=createPublicProfileDirectoryObserver({fetch:async(_input,init)=>Response.json(await read(undefined,JSON.parse(new Headers(init?.headers).get('x-receiz-held-profile-heads')??'[]'))),selected:()=>selected,publish:next=>{selected=next;}}),stop=observer.subscribe();
  try{await observer.refresh();changed=true;await observer.receive({...head(1),unavailableDecorators:['profile-details']});await observer.refresh(true);expect(selected.publicProfileHeads?.[0].profile.bio).toBe('Accepted new biography');}finally{stop();}
 });
+
+it('a committed inventory notice refreshes only membership and coalesces in-flight changes without missing Hide, Unhide or replacements',async()=>{
+ const {createPublicProfileDirectoryStream}=await import('../src/receiz/public-profile-directory-stream');
+ let selected=empty(),revision=0,visible=['first'],release!:()=>void;
+ const directory=vi.fn<typeof fetch>(async()=>Response.json(page([])));
+ const membership=vi.fn(async()=>{
+  const keys=[...visible],v=++revision;
+  if(v===2)await new Promise<void>(done=>{release=done;});
+  const input={ok:true,transport:{generatedAt:'2026-01-01T00:00:00Z',publicOriginals:keys.map(id=>({id,receizId:id,title:id,ownerUsername:'person_1',ownerUserId:uid(1),ownerCreatedAt:'2026-01-01T00:00:00Z'})),publicMembership:{version:1,scope:'whole-market-visible-showcase',source:'canonical-complete',isComplete:true,itemCount:keys.length,revision:String(v).repeat(64)}}};
+  return parsePublicMarket(input);
+ });
+ const observer=createPublicProfileDirectoryObserver({fetch:directory,selected:()=>selected,publish:value=>{selected=value;},membership});
+ const stop=observer.subscribe();
+ let output!:ReadableStreamDefaultController<Uint8Array>;
+ const stream=createPublicProfileDirectoryStream({fetch:async()=>new Response(new ReadableStream<Uint8Array>({start(c){output=c;}}),{headers:{'content-type':'text/event-stream'}}),receive:observer.receive,refresh:observer.refresh});
+ const signal=()=>output.enqueue(new TextEncoder().encode('data: {"type":"refresh","scope":"inventory"}\n\n'));
+ const ids=()=>selected.items.map(item=>item.id);
+ try{
+  await vi.waitFor(()=>expect(ids()).toEqual(['first']));
+  const before=directory.mock.calls.length;
+  visible=['first','second'];signal();await vi.waitFor(()=>expect(revision).toBe(2));
+  visible=['second'];signal();signal();await new Promise(done=>setTimeout(done,0));release();
+  await vi.waitFor(()=>expect(ids()).toEqual(['second']));expect(revision).toBe(3);
+  visible=['first','second'];signal();await vi.waitFor(()=>expect(ids()).toEqual(visible));
+  visible=['third','second'];signal();await vi.waitFor(()=>expect(ids()).toEqual(visible));
+  expect(directory.mock.calls.length).toBe(before);
+ }finally{stream.close();stop();}
+});
