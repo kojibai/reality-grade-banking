@@ -95,7 +95,10 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
     const conditional=ifNoneMatch??previous?.etag;
     const response = await fetch(target, { signal: AbortSignal.timeout(membership?300_000:90_000), credentials: 'omit', redirect: 'error', ...(afterPublication?{cache:'no-store' as const}:{}),headers: !afterPublication&&conditional ? { 'If-None-Match': conditional } : {} });
     if(response.status===304&&ifNoneMatch&&target.searchParams.get('representation')==='selected'){
-      if(response.headers.get('etag')!==ifNoneMatch||response.headers.get('x-receiz-public-material-revision')!==ifNoneMatch.slice(1,-1))
+      // The edge may omit the duplicate custom header on 304. The strong
+      // ETag itself is the selected material digest. Reject every conflict.
+      const revision=response.headers.get('x-receiz-public-material-revision');
+      if(response.headers.get('etag')!==ifNoneMatch||(revision!==null&&revision!==ifNoneMatch.slice(1,-1)))
         throw Error('Receiz did not confirm the held selection.');
       return {bytes:new Uint8Array(),type:'application/json',etag:ifNoneMatch,fetchedAt:Date.now()};
     }
@@ -124,7 +127,7 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
         // The renderer needs both operands of this exact selection. Keep the
         // companion snapshot out of public membership bytes and never fetch a
         // later quote generation to reconstruct this response.
-        if(prepared&&target.searchParams.has('generation'))selectedSnapshot=input.snapshot;
+        if(prepared)selectedSnapshot=input.snapshot;
         input=curatePublicMarketMembership(input);
         if(!prepared){const catalog=parsePublicMarket(input);if(!catalog.complete||!catalog.revision)throw Error('Receiz public collection is unavailable.');}
       } else if (target.pathname === '/api/game/sports/economy') {
@@ -154,7 +157,7 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
     }
     const etag=response.headers.get('etag');
     const current = { bytes, type, etag: membership?membershipEtag(etag)??null:etag, fetchedAt: Date.now(),...(profileHeads?{profileHeads}:{}) };
-    if(membership&&target.searchParams.has('generation')){
+    if(membership&&target.searchParams.get('representation')==='selected'){
       if(epochs.get(key)===epoch)epochs.delete(key);
       return {...current,selectedSnapshot};
     }
@@ -196,8 +199,8 @@ export async function readReceizPublicMarketSource(kind: 'membership' | 'quotes'
   if(held&&response.bytes.length===0)return null;
   if(kind==='membership'&&response.profileHeads)options?.onPublicProfileHeads?.(response.profileHeads);
   const value=JSON.parse(new TextDecoder().decode(response.bytes));
-  if(kind==='membership'&&options?.selectionKey&&options.withSelectedSnapshot){
-    if(value.transport?.publicMembership?.revision!==options.selectionKey)throw Error('PUBLIC_MATERIAL_SELECTION_CHANGED');
+  if(kind==='membership'&&options?.withSelectedSnapshot&&(options.selectionKey||options.fresh)){
+    if(options.selectionKey&&value.transport?.publicMembership?.revision!==options.selectionKey)throw Error('PUBLIC_MATERIAL_SELECTION_CHANGED');
     value.snapshot=response.selectedSnapshot;
   }
   return value;

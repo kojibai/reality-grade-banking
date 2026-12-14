@@ -28,9 +28,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      # Publication already saves the exact live frame. Promote changed
-      # selections into the ordinary package independently of page openings.
-      - name: Advance the held selection and both histories together
+      # Package the selected inventory without reopening completed chart histories.
+      - name: Package the selected public Showcase inventory
         id: selection
         run: |
           node scripts/seed-public-market.mjs --membership-only --selected
@@ -41,7 +40,7 @@ jobs:
         if: steps.selection.outputs.changed == 'true'
         run: |
           node scripts/build-asset-title-index.mjs --check
-          npm test -- --maxWorkers=1 tests/public-market-seed-history-continuity.test.ts tests/prepared-public-display-retention.test.ts tests/live-asset-first-frame.test.ts tests/profile-growth.test.ts tests/profile-current-cap.test.tsx
+          npm test -- --maxWorkers=1 tests/public-market-selected-inventory.test.ts tests/public-market-source-outage.test.ts tests/public-market-seed-continuity.test.ts tests/public-market-seed-history-continuity.test.ts tests/prepared-public-display-retention.test.ts tests/live-asset-first-frame.test.ts tests/profile-growth.test.ts tests/profile-current-cap.test.tsx
       - name: Verify every saved frame and the delivery budgets before promotion
         if: steps.selection.outputs.changed == 'true'
         run: npm run build
@@ -50,8 +49,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- public/receiz-public-{market,chart-history,share-chart-history}.json src/content/public-asset-titles.ts
+          git add -- public/receiz-public-market.json src/content/public-asset-titles.ts
           git diff --cached --check
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh published Original pages and retained histories'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh published Original pages from selected inventory'
           gh auth setup-git
           git push origin HEAD:refs/heads/main

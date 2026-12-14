@@ -55,3 +55,23 @@ it('retains the exact held full receiving name for the same owner and Original, 
  expect(parsePublicMarket(build(thin)).items[0].ownerReceivingUsername).toBe(full);
  for(const changed of [{...thin,ownerUserId:'another-owner'},{...thin,receizId:'different-Original'},{...thin,ownerUsername:'renamed'}])expect(parsePublicMarket(build(changed)).items[0].ownerReceivingUsername).toBeUndefined();
 });
+
+it('packages a same-count Hide, addition and Unhide without reading chart histories or requesting a second snapshot',async()=>{
+ const root=await (await import('node:fs/promises')).realpath(await mkdtemp(join(tmpdir(),'bank-selected-inventory-')));
+ const {readFile,writeFile}=await import('node:fs/promises');
+ try{
+  for(const dir of ['scripts','public','src/content'])await mkdir(join(root,dir),{recursive:true});
+  for(const dir of ['node_modules','server','native'])await symlink(resolve(dir),join(root,dir),'dir');
+  await symlink(resolve('src/receiz'),join(root,'src/receiz'),'dir');
+  for(const file of ['seed-public-market.mjs','build-asset-title-index.mjs'])await copyFile(resolve('scripts',file),join(root,'scripts',file));
+  const output=join(root,'public/receiz-public-market.json'),packet=join(root,'selection.json');
+  const data=(ids:string[])=>JSON.stringify({...membership(ids.map(row)),snapshot:snapshot([])});
+  await writeFile(output,data(['held','hidden']));
+  for(const ids of [['new','held'],['new','held','hidden']]){
+   await writeFile(packet,data(ids));
+   await promisify(execFile)(process.execPath,[join(root,'scripts/seed-public-market.mjs'),'--membership-only','--selected','--membership-file='+packet],{cwd:root});
+   const actual=JSON.parse(await readFile(output,'utf8'));
+   expect(parsePublicMarket(actual,actual.snapshot).items.map(item=>item.id)).toEqual(ids);
+  }
+ }finally{await rm(root,{recursive:true,force:true});}
+},30000);
