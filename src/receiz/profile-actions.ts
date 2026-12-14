@@ -1,6 +1,7 @@
 import type {PublicProfile,PublicProfileHeader} from './public-profile';
 import {requestBankNavigation} from '../core/bank-navigation';
-type AccountAction={id:number;kind:'send'|'messages';profile:PublicProfile};
+type MessageRecipient=Pick<PublicProfile,'userId'|'username'|'displayName'|'avatarUrl'>;
+type AccountAction={id:number;kind:'send';profile:PublicProfile}|{id:number;kind:'messages';profile:MessageRecipient};
 export type ProfileEditRequest={id:number;profile:PublicProfile;slot:HTMLElement|null;kind?:'create-asset';active?:boolean};
 let owner:string|null=null,ownerHeader:PublicProfileHeader|null=null,edit:ProfileEditRequest|null=null,action:AccountAction|null=null,sequence=0;
 const listeners=new Set<()=>void>();const notify=()=>listeners.forEach(fn=>fn());
@@ -13,7 +14,8 @@ export function beginProfileEdit(profile:PublicProfile){if(profile.userId!==owne
 export function beginProfileAssetCreation(profile:PublicProfile){if(profile.userId!==owner)return;edit={id:++sequence,profile,slot:null,kind:'create-asset'};notify();}
 export function closeProfileEdit(id=edit?.id){if(edit?.id===id){edit=null;notify();}}
 export function attachProfileEdit(id:number,slot:HTMLElement|null,active=true){if(edit?.id===id&&(edit.slot!==slot||edit.active!==active)){edit={...edit,slot,active};notify();}}
-export function beginProfileAccountAction(kind:AccountAction['kind'],profile:PublicProfile){action={id:++sequence,kind,profile};notify();requestBankNavigation(`#account/${kind}`);}
+export function beginProfileAccountAction(...[kind,profile]:['send',PublicProfile]|['messages',MessageRecipient]){
+ action=kind==='send'?{id:++sequence,kind,profile}:{id:++sequence,kind,profile};notify();requestBankNavigation(`#account/${kind}`);}
 export const readProfileAccountAction=()=>action;
 export function consumeProfileAccountAction(id:number){if(action?.id===id){action=null;notify();}}
 

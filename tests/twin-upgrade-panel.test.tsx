@@ -29,3 +29,34 @@ it('resumes the same embedded checkout after unmounting and reopening the Twin v
   expect(host.querySelector('iframe')?.getAttribute('src')).toContain('session_id=cs_test_retained123');expect(upgrade).toHaveBeenCalledOnce();
  }finally{await act(async()=>root.unmount());host.remove();}
 });
+
+it('opens Enterprise messaging for BJ without an upgrade or speculative Twin',async()=>{
+ const {readProfileAccountAction,consumeProfileAccountAction}=await import('../src/receiz/profile-actions');
+ const upgradeTwin=vi.fn(),host=document.createElement('div');
+ document.body.append(host);
+ const root=createRoot(host);
+ try{
+  await act(async()=>root.render(<TwinUpgradePanel initialReview identity={{upgradeTwin} as unknown as OpenIdentity} onUpgraded={vi.fn()}/>));
+  expect(host.querySelector('iframe')).toBeNull();
+  const click=async(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(node=>node.textContent===label)!.click());
+  await click('Talk to BJ’s Twin');
+  const frame=document.querySelector('.bank-bj-dialog iframe')!;
+  expect(frame.getAttribute('src')).toBe('https://receiz.com/world/embed/bjklock?world-intent=conversation');
+  const control=async(label:string)=>act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="'+label+'"]')!.click());
+  await control('Minimize Twin');
+  await act(async()=>root.render(<div>Next page</div>));
+  await control('Restore BJ’s Twin');
+  expect(document.querySelector('.bank-bj-dialog iframe')).toBe(frame);
+  await control('Close Twin');
+  expect(document.querySelector('.bank-bj-dialog')).toBeNull();
+  await act(async()=>root.render(<TwinUpgradePanel initialReview identity={{upgradeTwin} as unknown as OpenIdentity} onUpgraded={vi.fn()}/>));
+  await click('Message BJ Klock');
+  expect(readProfileAccountAction()).toMatchObject({kind:'messages',profile:{username:'bjklock',userId:'eecb99a0-9c6a-4e89-813b-f76331ea9c41'}});
+  expect(upgradeTwin).not.toHaveBeenCalled();
+ }finally{
+  const pending=readProfileAccountAction();
+  if(pending)consumeProfileAccountAction(pending.id);
+  await act(async()=>root.unmount());
+  host.remove();
+ }
+});

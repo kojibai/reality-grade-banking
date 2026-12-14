@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { NeuronPlot } from "./NeuronPlot";
+import { memo, useEffect, useMemo, useState } from "react";
 import styles from "./NeuronHistory.module.css";
 
 type Day={day:string;cost:string;units:string;messages:number;attempts:number;incomplete:number};
@@ -20,11 +21,13 @@ function summarize(rows:Day[]){
   }
   return {cost,messages,units,attempts,incomplete};
 }
-export function NeuronHistory({price,active=true}:{price:number;active?:boolean}){
+export const NeuronHistory=memo(function NeuronHistory({price,active=true,today}:{price:number;active?:boolean;today:string}){
+  const [selection,inspect]=useState<number>();
   const [days,setDays]=useState(30);
   const [metric,select]=useState<typeof metrics[number]>("Reply");
   const [data,set]=useState<History>();
   const [failed,fail]=useState(false);
+  const [exportOpen,showExport]=useState(false);
   const [generation,retry]=useState(0);
   useEffect(()=>{
     if(!active)return;
@@ -35,44 +38,44 @@ export function NeuronHistory({price,active=true}:{price:number;active?:boolean}
         const h:History=await response.json();
         if(!Number.isFinite(Date.parse(h.day))||!Array.isArray(h.rows)||h.rows.length>90||
             !h.rows.every(readDay)||new Set(h.rows.map(d=>d.day)).size!==h.rows.length)throw Error();
+        h.rows.sort((a,b)=>a.day.localeCompare(b.day));
         if(!controller.signal.aborted){set(h);fail(false);}
       }).catch(()=>{if(!controller.signal.aborted)fail(true);});
     return ()=>controller.abort();
-  },[generation,active]);
-  if(!data)return failed?<button type="button" onClick={()=>retry(n=>n+1)}>Retry cost history</button>:null;
-  const from=Date.parse(data.day)-days*dayMs;
-  const rows=data.rows.filter(d=>Date.parse(d.day)>=from&&d.day<data.day);
-  const total=summarize(rows);
-  const fmt=(value:number)=>metric==="Margin"?value.toFixed(2)+"%":usd(value);
-  const measure=(r:ReturnType<typeof summarize>)=>metric==="Margin"?100*(1-r.cost/(r.units*price)):
-    r.cost/(metric==="Reply"?r.messages:r.attempts);
-  const samples=rows.filter(r=>r.messages>0&&Number(r.units)>0).map(row=>({
-    index:(Date.parse(row.day)-from)/dayMs,value:measure(summarize([row])),count:row.messages
-  }));
-  const max=Math.max(...samples.map(r=>r.value)),min=Math.min(...samples.map(r=>r.value));
-  const volume=Math.max(...samples.map(r=>r.count));
-  const x=(index:number)=>6+index*298/(days-1);
-  const y=(value:number)=>max===min?31:55-49*(value-min)/(max-min);
-  const csv=["day_utc,cost_usd_micros,neurons,replies,calls,incomplete",...rows.map(r=>[r.day,r.cost,r.units,r.messages,r.attempts,r.incomplete].join(","))].join("\n");
+  },[generation,active,today]);
+  const series=useMemo(()=>{
+    if(!data)return null;
+    const from=Date.parse(data.day)-days*dayMs;
+    const rows=data.rows.filter(d=>Date.parse(d.day)>=from&&d.day<data.day);
+    const total=summarize(rows);
+    const fmt=(value:number)=>metric==="Margin"?value.toFixed(2)+"%":usd(value);
+    const measure=(r:ReturnType<typeof summarize>)=>metric==="Margin"?100*(1-r.cost/(r.units*price)):
+      r.cost/(metric==="Reply"?r.messages:r.attempts);
+    const samples=rows.filter(r=>r.messages>0&&Number(r.units)>0).map(row=>({
+      index:(Date.parse(row.day)-from)/dayMs,value:measure(summarize([row])),count:row.messages,day:row.day
+    }));
+    return {from,rows,total,fmt,measure,samples};
+  },[data,days,metric,price]);
+  if(!series||!data)return failed?<button type="button" onClick={()=>retry(n=>n+1)}>Retry cost history</button>:null;
+  const {from,rows,total,fmt,measure,samples}=series;
+  const current=selection===undefined?undefined:samples[selection];
+  const description=(i:number)=>date(samples[i].day)+" · "+fmt(samples[i].value)+" · "+samples[i].count.toLocaleString()+" replies";
+  const csv=exportOpen?["day_utc,cost_usd_micros,neurons,replies,calls,incomplete",...rows.map(r=>[r.day,r.cost,r.units,r.messages,r.attempts,r.incomplete].join(","))].join("\n"):"";
   return <section className={styles.history}>
     <header><strong>{metric==="Margin"?"Margin at current price":metric==="Call"?"Cost per inference":"Cost per reply"}</strong>
-      {[7,30,90].map(n=><button key={n} type="button" aria-pressed={days===n} onClick={()=>setDays(n)}>{n}D</button>)}
+      {[7,30,90].map(n=><button key={n} type="button" aria-pressed={days===n} onClick={()=>{inspect(undefined);setDays(n);}}>{n}D</button>)}
     </header>
-    {samples.length?<><div><b>{fmt(measure(total))}</b><small>{days}D avg · {total.messages.toLocaleString()} replies</small></div>
-      <svg viewBox="0 0 310 96" role="img" aria-label={fmt(min)+" to "+fmt(max)+", gaps indicate no measured replies"}>
-        <path d="M5 6H305 M5 55H305" stroke="currentColor" strokeDasharray="2 4" opacity=".22"/>
-        <path d={samples.map((r,i)=>(i&&r.index===samples[i-1].index+1?"L":"M")+x(r.index)+" "+y(r.value)).join(" ")}
-          fill="none" stroke="currentColor" strokeWidth="2"/>
-        {samples.map(r=><g key={r.index}><circle cx={x(r.index)} cy={y(r.value)} r="1.6" fill="currentColor"/>
-          <rect fill="currentColor" opacity=".25" x={x(r.index)-90/days} width={180/days} y={93-r.count/volume*29} height={r.count/volume*29}/></g>)}
-      </svg>
+    {samples.length?<><div><b>{fmt(current?.value??measure(total))}</b>
+      <small>{current?date(current.day):days+"D avg"} · {(current?.count??total.messages).toLocaleString()} replies</small></div>
+      <NeuronPlot samples={samples} slots={days} selected={selection??-1} inspect={inspect}
+        name={"Inspect daily "+metric.toLowerCase()+" history"} describe={description}/>
       <div><small>{date(iso(from))}</small><small>Bars · replies</small><small>{date(iso(Date.parse(data.day)-dayMs))}</small></div>
-      <nav>{metrics.map(key=><button type="button" key={key} aria-pressed={key===metric} onClick={()=>select(key)}>{key}</button>)}</nav>
+      <nav>{metrics.map(key=><button type="button" key={key} aria-pressed={key===metric} onClick={()=>{inspect(undefined);select(key);}}>{key}</button>)}</nav>
     </>:<p>No completed days with measured replies yet.</p>}
-    <p>{total.incomplete.toLocaleString()} incomplete requests excluded.</p>
-    <details><summary>See the math &amp; export</summary>
+    <p>Completed days · UTC{total.incomplete>0?" · "+total.incomplete.toLocaleString()+" incomplete requests excluded":""}</p>
+    <details onToggle={e=>showExport(e.currentTarget.open)}><summary>See the math &amp; export</summary>
       <p>{usd(total.cost)} across {total.attempts.toLocaleString()} calls and {total.units.toLocaleString()} Neurons. Each average divides total cost by the matching count. Margin uses the current price across all measured usage.</p>
       <a download={"twin-neurons-"+days+"d.csv"} href={"data:text/csv;charset=utf-8,"+encodeURIComponent(csv)}>Export daily data · UTC</a>
     </details>
   </section>;
-}
+});

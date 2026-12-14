@@ -11,7 +11,8 @@
 .bank-neurons .bank-credits-balance {display:grid;grid-template-columns:1fr auto;align-items:center;margin:6px 0 15px}
 .bank-neurons .bank-credits-balance strong {font-size:32px;line-height:1.08;letter-spacing:-1.2px;color:var(--navy)}
 .bank-neurons .bank-credits-balance span {grid-column:1}
-.bank-neurons .bank-credits-balance button {grid-area:1/2/3/3}
+.bank-neurons .bank-credits-balance button {grid-area:1/2/3/3;display:inline-flex;flex-direction:column;gap:3px;align-items:center}
+.bank-neurons .bank-credits-balance button svg {width:32px;height:26px;margin:0;color:var(--bank-link,#3155d5)}
 .bank-neurons .bank-neuron-order {border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:16px;padding:14px}
 .bank-neuron-order>strong {font-size:21px;letter-spacing:-.6px}
 .bank-neurons .bank-neuron-order p,.bank-neurons .bank-neuron-order small {display:block;font-size:12px;margin:6px 0;line-height:1.47}
@@ -20,8 +21,9 @@
 .bank-neuron-order :is(dt,dd):nth-last-child(-n+2) {border-top:1px solid var(--bank-line-subtle,#dfe6ef);padding-top:10px;font-weight:600}
 .bank-neurons>.subtle-link {margin:16px 0}
 .bank-neuron-graph {font-variant-numeric:tabular-nums;font-size:11px;line-height:1.45}
-.bank-neuron-graph>div {display:flex;justify-content:space-between;align-items:center;gap:4px}
+.bank-neuron-graph>div {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px}
 .bank-neuron-graph strong {font-size:16px;letter-spacing:-.4px}
+.bank-neuron-graph>svg {margin-block:5px}
 .bank-neuron-graph svg {color:var(--bank-link,#3155d5);display:block}
 .bank-neuron-graph summary {cursor:pointer;color:var(--bank-link,#3155d5);font-size:12px;font-weight:580;padding:12px 0;list-style:none;border-bottom:1px solid var(--bank-line-subtle,#dfe6ef)}
 .bank-neuron-graph summary::after {content:"+";float:right}
@@ -32,3 +34,38 @@
 .bank-visitor-share {margin-top:12px;font-size:13px;line-height:1.45}
 .bank-visitor-share summary {cursor:pointer;color:var(--bank-link,#3155d5);padding:10px 0;font-weight:580}
 .bank-visitor-share :is(input,select) {display:block;background:transparent;color:inherit;font:inherit;width:100%;border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:12px;padding:10px;margin:10px 0;font-size:16px}
+
+@media (max-width:360px), (max-height:650px) {
+  .bank-neuron-plans.bank-twin-upgrade {padding:5px 0 12px}
+  .bank-neuron-plans>.segmented {margin:8px 0 10px}
+  .bank-neuron-plans.bank-twin-upgrade h3 {font-size:22px}
+  .bank-neuron-plans .bank-upgrade-plan {padding:7px 0;margin-top:7px}
+  .bank-neuron-plans .bank-upgrade-price {margin-bottom:10px;font-size:23px}
+  .bank-neurons .bank-credits-balance strong {font-size:26px;overflow-wrap:anywhere}
+  .bank-neuron-graph>div>strong {font-size:14px}
+  .bank-neurons .bank-neuron-order {padding:10px}
+}
+
+.bank-neuron-plans{scroll-margin-top:76px}
+.bank-enterprise{border-top:1px solid var(--bank-line-subtle,#dfe6ef);padding-top:16px;margin-top:14px}
+.bank-enterprise>p{font-size:13px;line-height:1.5;color:var(--bank-text-muted,#52698e);margin:6px 0 12px}
+.bank-enterprise>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}
+.bank-enterprise>div button{min-height:44px;font-size:13px}
+.bank-enterprise>div button{display:inline-flex;gap:6px;align-items:center}
+
+dialog.bank-bj-dialog,.bank-bj-mini {background:var(--bg,var(--bank-bg,#f6f8fc));color:var(--navy,var(--bank-text-primary,#102145));box-shadow:0 14px 50px #06133436;border:1px solid color-mix(in srgb,currentColor 15%,transparent);font:600 14px/1.3 system-ui,sans-serif}
+dialog.bank-bj-dialog[open] {display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;width:min(100vw,432px);max-width:100vw;height:min(100dvh,748px);max-height:100dvh;overflow:hidden;border-radius:22px}
+dialog.bank-bj-dialog::backdrop {background:#06133480}
+dialog.bank-bj-dialog[open][data-call=true] {width:100vw;height:100dvh;border-radius:0;border:none}
+@media(max-width:540px){dialog.bank-bj-dialog[open]{width:100vw;height:100dvh;border-radius:0;border:none}}
+.bank-bj-dialog>header {display:flex;justify-content:space-between;align-items:center;gap:4px;padding:max(4px,env(safe-area-inset-top)) 8px 4px}
+.bank-bj-dialog button,.bank-bj-mini button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 10px;cursor:pointer;font:inherit;color:inherit;border:none;background:none}
+.bank-bj-dialog>div {position:relative;flex:1;min-height:0;display:grid;place-items:center}
+.bank-bj-dialog>div>span {pointer-events:none;text-align:center;padding:18px}
+.bank-bj-dialog iframe {position:absolute;inset:0;width:100%;height:100%;border:none}
+.bank-bj-mini {position:fixed;z-index:2147483600;right:max(12px,env(safe-area-inset-right));bottom:calc(94px + env(safe-area-inset-bottom));display:flex;align-items:center;max-width:calc(100vw - 24px);border-radius:28px;padding:2px 4px}
+.bank-bj-mini button:first-child {padding-left:14px}
+.bank-bj-mini button:last-child {color:#fff;border-radius:50%;background:#be3047}
+@media(max-width:719px){
+  dialog[open] .bank-bj-mini{bottom:max(12px,env(safe-area-inset-bottom))}
+}
