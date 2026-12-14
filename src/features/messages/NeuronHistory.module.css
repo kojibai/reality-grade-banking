@@ -1,0 +1,16 @@
+.history {--chart:var(--bank-link,#3155d5);--edge:var(--bank-line-subtle,#dce3ec)}
+.history {padding-top:14px;font-size:12px!important;font-variant-numeric:tabular-nums}
+.history header,.history>div,.history nav {display:flex;gap:4px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.history header strong {margin-right:auto;font-size:12px;letter-spacing:0}
+.history button {background:transparent;color:inherit;border:1px solid transparent;border-radius:9px;min-height:36px;padding:4px 6px;cursor:pointer;font-size:11px}
+.history button[aria-pressed=true] {background:color-mix(in srgb,var(--chart) 11%,transparent);border-color:color-mix(in srgb,var(--chart) 34%,transparent);color:var(--chart)}
+.history b {font-size:24px;font-weight:620;letter-spacing:-.04em}
+.history svg {width:100%;color:var(--chart);display:block;margin-top:8px}
+.history nav {margin:10px 0;border-radius:12px;background:color-mix(in srgb,currentColor 5%,transparent);padding:3px}
+.history nav button {flex:1;font-size:12px}
+.history small {font-size:10px;padding:0}
+.history p {font-size:12px;line-height:1.6}
+.history summary {cursor:pointer;color:var(--chart);font-size:12px;padding:12px 0;list-style:none}
+.history summary::after {float:right;content:"+"}
+.history details[open] summary::after {content:"−"}
+.history a {color:var(--chart);text-decoration:underline}

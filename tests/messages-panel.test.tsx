@@ -462,7 +462,7 @@ it('lands Get Business directly in payment review and retains one opening questi
   await f.render(true,identity,undefined,undefined,undefined,request,consumed);
   await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));
   expect(f.host.querySelector('.sheet-header h2')?.textContent).toBe('Your agent');expect(f.host.textContent).not.toMatch(/assistant/i);
-  expect(f.host.textContent).toContain('$149/month');expect(f.host.textContent).not.toContain('7,500');
+  expect(f.host.textContent).toContain('$149/month');expect(f.host.textContent).toContain('7,600 Twin Neurons each month');
   expect(f.identity.messaging).toHaveBeenCalledWith(true);
   expect(consumed).toHaveBeenCalledExactlyOnceWith(request.id);expect(f.api.twin.ask).not.toHaveBeenCalled();
   await f.click('Back to conversation');
@@ -635,9 +635,9 @@ it('opens a secure credit top-up from the message box and returns to the same dr
  }),identity={...f.identity,upgradeTwin};
  try{
   f.api.twin.ask.mockRejectedValueOnce(Error('usage_insufficient_credits'));
-  await f.render(true,identity);await f.click('Your agent');expect(f.host.querySelector('.bank-chat-credits')).toBeNull();await f.input('Ask your agent…','My unfinished money question');await f.submit();await f.click('Add credits');
+  await f.render(true,identity);await f.click('Your agent');expect(f.host.querySelector('.bank-chat-credits')).toBeNull();await f.input('Ask your agent…','My unfinished money question');await f.submit();await f.click('Add Neurons');
   await vi.waitFor(()=>{
-   expect(f.host.textContent).toContain('Keep the work moving.');
+   expect(f.host.textContent).toContain('Add Twin Neurons');
    expect(upgradeTwin.mock.calls.map(call=>call[0].action)).toEqual(['credits-balance']);
   });
   expect(f.host.querySelector('.bank-credits-balance')).toBeNull();
@@ -653,7 +653,7 @@ it('opens a secure credit top-up from the message box and returns to the same dr
 });
 it('keeps the composer usable after a definitive credit refusal and offers the same in-chat top-up',async()=>{
  const f=fixture(),identity={...f.identity,upgradeTwin:vi.fn(async()=>({accountUid:uid,twinAccess:true,creditsBalance:{grantRemaining:'0',purchasedRemaining:'0',totalRemaining:'0'}}))};f.api.twin.ask.mockRejectedValueOnce(Error('usage_insufficient_credits'));
- try{await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Explain my last payment');await f.submit();expect(f.host.textContent).toContain('Add credits to keep going');expect(f.host.querySelector('.bank-twin-recovery')).toBeNull();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.disabled).toBe(false);expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Explain my last payment');await f.click('Add credits');await vi.waitFor(()=>expect(f.host.textContent).toContain('Keep the work moving.'));}finally{f.unmount();}
+ try{await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Explain my last payment');await f.submit();expect(f.host.textContent).toContain('Add Neurons to keep going');expect(f.host.querySelector('.bank-twin-recovery')).toBeNull();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.disabled).toBe(false);expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Explain my last payment');await f.click('Add Neurons');await vi.waitFor(()=>expect(f.host.textContent).toContain('Add Twin Neurons'));}finally{f.unmount();}
 });
 it.each(['usage_provider_budget_exhausted','usage_provider_allowance_exhausted'])('keeps a provider limit distinct from an empty account balance (%s)',async code=>{
  const f=fixture(),upgradeTwin=vi.fn(),identity={...f.identity,upgradeTwin};

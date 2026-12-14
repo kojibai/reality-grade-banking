@@ -6,7 +6,7 @@ afterEach(()=>vi.unstubAllGlobals());
 it('opens native credit checkout for an already active Business user, without creating another subscription',async()=>{
  const fetcher=vi.fn<typeof fetch>(async(url,init)=>{
   if(String(url).endsWith('/continue'))return Response.json({ok:true,session:{uid,plan:'business'}},{headers:{'set-cookie':cookie+'; HttpOnly; Secure'}});
-  expect(String(url)).toBe('https://receiz.com/api/usage/checkout');expect(new Headers(init?.headers).get('cookie')).toBe(cookie);expect(JSON.parse(String(init?.body))).toEqual({amountUsd:'25',uiMode:'embedded',returnPath:'/upgrade',clientOperationId:operationId});
+  expect(String(url)).toBe('https://receiz.com/api/usage/checkout');expect(new Headers(init?.headers).get('cookie')).toBe(cookie);expect(JSON.parse(String(init?.body))).toEqual({amountUsd:'25',uiMode:'embedded',returnPath:'/wallet/neurons',balanceQuote:true,clientOperationId:operationId,bankeizReturnOrigin:'https://bankeiz.com'});
   return Response.json({ok:true,mode:'embedded',checkout:{sessionId,clientSecret:sessionId+'_secret_fixture',credits:'2500',amountUsdCents:'2500'}});
  });vi.stubGlobal('fetch',fetcher);
  const reply=await relayTwinUpgrade(request({action:'credits-checkout',amountUsd:'25',operationId}));expect(reply.status).toBe(200);expect(await reply.json()).toMatchObject({accountUid:uid,twinAccess:true,creditsCheckout:{sessionId,credits:'2500',amountUsdCents:'2500'}});expect(fetcher).toHaveBeenCalledTimes(2);expect(reply.headers.has('set-cookie')).toBe(false);

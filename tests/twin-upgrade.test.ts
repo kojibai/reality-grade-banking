@@ -88,3 +88,38 @@ it('signals the original session on a same-origin return without looking up or a
  expect((await relayNativeAccount(new Request(href,{method:'POST'}))).status).toBe(400);
  expect(fetcher).not.toHaveBeenCalled();
 });
+
+it.each(['premium','pro'])('keeps %s inside the authenticated frame and separates plan confirmation from bank access',async plan=>{
+ const fetcher=vi.fn<typeof fetch>(async(url,init)=>{
+  if(String(url).endsWith('/continue'))return Response.json({ok:true,session:{uid,plan:'free'}},{headers:{'set-cookie':sessionCookie+'; HttpOnly; Secure'}});
+  if(String(url).endsWith('/summary'))return Response.json({ok:true,summary:null});
+  if(String(url).includes('/sync?'))return Response.json({ok:true,plan,status:'active'});
+  expect(JSON.parse(String(init?.body))).toEqual({plan,interval:'month',uiMode:'embedded',bankeizReturnOrigin:'https://bankeiz.com'});
+  return Response.json({ok:true,mode:'embedded',clientSecret:sessionId+'_secret_fixture',sessionId});
+ });vi.stubGlobal('fetch',fetcher);
+ const reply=await relayNativeAccount(request({action:'checkout',interval:'month',plan}));
+ expect(await reply.json()).toMatchObject({ok:true,twinAccess:false,checkout:{plan,sessionId}});
+ const status=await relayNativeAccount(request({action:'status',sessionId,plan}));
+ expect(await status.json()).toMatchObject({ok:true,confirmedPlan:plan,twinAccess:plan==='pro'});
+});
+
+it('relays only a bounded visitor allocation for the continued owner and returns no session details',async()=>{
+ const move={operation:'reviewed-visitor-move',delta:'-100',period:uid};
+ const share={purchased:'0',grantRemaining:'600',personal:'600',visitors:'0',totalRemaining:'600',period:uid,expiresAt:'2027-01-01T00:00:00Z'};
+ const calls=vi.fn<typeof fetch>(async(url,init)=>{
+   if(String(url).endsWith('/api/auth/receiz-id/continue'))
+     return Response.json({ok:true,session:{uid,plan:'premium'}},{headers:{'set-cookie':sessionCookie+'; HttpOnly; Secure'}});
+   expect(String(url)).toBe('https://receiz.com/api/usage/neurons/wallet');
+   expect(new Headers(init?.headers).get('cookie')).toBe(sessionCookie);
+   expect(JSON.parse(String(init?.body))).toEqual(move);
+   return Response.json({...share,username:'private'});
+ });
+ vi.stubGlobal('fetch',calls);
+ for(const delta of ['0','1.2','-55001','10e2']){
+   expect((await relayNativeAccount(request({action:'visitor-move',...move,delta}))).status).toBe(400);
+ }
+ expect(calls).not.toHaveBeenCalled();
+ const result=await relayNativeAccount(request({action:'visitor-move',...move}));
+ expect((await result.json()).share).toEqual(share);
+ expect(calls).toHaveBeenCalledTimes(2);
+});

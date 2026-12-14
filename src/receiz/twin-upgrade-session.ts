@@ -22,7 +22,7 @@ export function twinUpgradeSession(identity:OpenIdentity):UpgradeSession{
     for(let attempt=0;;attempt++){
      try{
       const result=await identity.upgradeTwin!(input);
-      if(result.twinAccess||input.action!=='status'){
+      if(input.action!=='status'||(input.plan ? result.confirmedPlan===input.plan : result.twinAccess)){
        publish({result,uncertain:false});
        return;
       }
@@ -56,7 +56,8 @@ export function twinUpgradeSession(identity:OpenIdentity):UpgradeSession{
    const sessionId=state.result?.checkout?.sessionId;
    if(!sessionId||sessionId===completionSessionId)return inFlight??Promise.resolve();
    completionSessionId=recheckingSessionId=sessionId;
-   return run({action:'status',sessionId});
+   const plan=state.result?.checkout?.plan;
+   return run({action:'status',sessionId,...(plan?{plan}:{})});
   },
  };
  sessions.set(identity,session);return session;

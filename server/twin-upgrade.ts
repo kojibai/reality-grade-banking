@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {BANK_PAYMENT_ORIGINS} from '../src/receiz/config.js';
-import {readTwinCreditFunding} from '../src/receiz/twin-credit-funding.js';
+import {readTwinCreditFunding,validNeuronQuantity} from '../src/receiz/twin-credit-funding.js';
 import {ownerTwinAccountAccess} from '../src/receiz/twin-access.js';
 import {twinCheckoutSession,twinCheckoutSecret,twinBillingPortalUrl} from '../src/receiz/twin-upgrade.js';
 const root='https://receiz.com';
@@ -43,30 +43,57 @@ export async function relayTwinUpgrade(request:Request):Promise<Response>{
  if(request.method!=='POST'||url.search||request.headers.get('origin')!==url.origin||request.headers.has('cookie')||request.headers.has('authorization')||request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(403);
  try{
   const input=object(JSON.parse(await boundedText(request,64*1024))),action=input.action;
-  const reserve=['credits-quote','credits-purchase','credits-purchase-status'].includes(String(action));const credits=reserve||['credits-checkout','credits-status','credits-balance'].includes(String(action));
-  const allowed=reserve?(action==='credits-quote'?['accountUid','action','continuation','amountUsd','operationId','fundingMode']:['accountUid','action','continuation','operationId','fundingMode']):action==='credits-checkout'?['accountUid','action','continuation','amountUsd','operationId']:action==='credits-status'?['accountUid','action','continuation','sessionId']:action==='credits-balance'?['accountUid','action','continuation']:action==='checkout'?['accountUid','action','continuation','interval']:action==='status'?['accountUid','action','continuation','sessionId']:action==='billing'?['accountUid','action','continuation']:[];
+  const share=action==='visitor-share'||action==='visitor-move';
+  const reserve=['credits-quote','credits-purchase','credits-purchase-status'].includes(String(action));const credits=share||reserve||['credits-checkout','credits-status','credits-balance'].includes(String(action));
+  if(action==='visitor-move'&&(
+    typeof input.operation!=='string'||!/^[A-Za-z0-9_-]{8,80}$/.test(input.operation)||
+    typeof input.period!=='string'||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(input.period)||
+    typeof input.delta!=='string'||! /^-?[1-9]\d{0,4}$/.test(input.delta)||Math.abs(Number(input.delta))>55000
+  ))return fail(400);
+  const allowed=share?['accountUid','action','continuation',...(action==='visitor-move'?['operation','period','delta']:[])]:reserve?(action==='credits-quote'?['accountUid','action','continuation','amountUsd','operationId','fundingMode']:['accountUid','action','continuation','operationId','fundingMode']):action==='credits-checkout'?['accountUid','action','continuation','amountUsd','operationId']:action==='credits-status'?['accountUid','action','continuation','sessionId']:action==='credits-balance'?['accountUid','action','continuation']:action==='checkout'?['accountUid','action','continuation','interval','plan']:action==='status'?['accountUid','action','continuation','sessionId','plan']:action==='billing'?['accountUid','action','continuation']:[];
   if(!allowed.length||Object.keys(input).some(key=>!allowed.includes(key))||typeof input.accountUid!=='string'||!/^[a-f\d]{8}-[a-f\d]{4}-[1-8][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(input.accountUid)||typeof input.continuation!=='string'||input.continuation.length>32*1024||action==='checkout'&&!['month','year'].includes(String(input.interval))||action==='status'&&input.sessionId!==undefined&&!twinCheckoutSession(input.sessionId))return fail(400);
   if(action==='credits-checkout'&&(!creditCents(input.amountUsd)||typeof input.operationId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/.test(input.operationId))||action==='credits-status'&&!twinCheckoutSession(input.sessionId))return fail(400);
   if(reserve&&(typeof input.operationId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/.test(input.operationId)||action==='credits-quote'&&!creditCents(input.amountUsd)))return fail(400);
   if(reserve&&input.fundingMode!==undefined&&input.fundingMode!=='balance')return fail(400);
+  if(input.plan!==undefined&&input.plan!=='business'&&input.plan!=='premium'&&input.plan!=='pro')return fail(400);
+  const plan=input.plan??'business';
+  const access=ownerTwinAccountAccess;
+  const bankeizReturnOrigin=BANK_PAYMENT_ORIGINS.find(origin=>origin===url.origin);
   const proof=object(JSON.parse(input.continuation));
   if(typeof proof.keyId!=='string'||typeof proof.signatureB64Url!=='string'||Object.keys(proof).some(key=>!['keyId','alg','publicKeyRawB64u','localUid','username','displayName','deviceName','createdAt','challengeB64Url','signatureB64Url','next'].includes(key)))return fail(400);
   const signal=AbortSignal.any([request.signal,AbortSignal.timeout(60_000)]),base={credentials:'omit' as const,redirect:'error' as const,signal};
   const continued=await fetch(root+'/api/auth/receiz-id/continue',{...base,method:'POST',headers:{'content-type':'application/json'},body:input.continuation});
   const data=object(JSON.parse(await boundedText(continued,4*1024*1024))),session=object(data.session);
   if(!continued.ok||data.ok!==true||session.uid!==input.accountUid)return fail(403);
-  if(!credits&&ownerTwinAccountAccess(session)===true)return json({ok:true,accountUid:input.accountUid,twinAccess:true});
+  const currentPlan=session.entitlementPlan??session.plan;
+  if(!credits&&input.plan!==undefined&&currentPlan===plan)
+    return json({ok:true,accountUid:input.accountUid,twinAccess:access(session)===true,confirmedPlan:plan});
+  if(!credits&&ownerTwinAccountAccess(session)===true&&input.plan===undefined)return json({ok:true,accountUid:input.accountUid,twinAccess:true});
   if(action==='status'&&!input.sessionId)return json({ok:true,accountUid:input.accountUid,twinAccess:false});
   const cookie=freshSession(continued.headers);if(!cookie)return fail(403);
+  if(share){
+    const write=action==='visitor-move';
+    const response=await fetch(root+'/api/usage/neurons/wallet',{
+      ...base,method:write?'POST':'GET',headers:{cookie,...(write?{'content-type':'application/json'}:{})},
+      ...(write?{body:JSON.stringify({operation:input.operation,period:input.period,delta:input.delta})}:{})
+    });
+    if(!response.ok)return fail(409);
+    const {totalRemaining,purchased,grantRemaining,personal,visitors,period,expiresAt}=object(JSON.parse(await boundedText(response,4096)));
+    if(![personal,visitors,totalRemaining,purchased,grantRemaining].every(n=>typeof n==='string'&&/^\d{1,19}$/.test(n))||
+       (period!=null&&(typeof period!=='string'||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(period)||
+        typeof expiresAt!=='string'||!Number.isFinite(Date.parse(expiresAt)))))return fail(502);
+    return json({ok:true,accountUid:input.accountUid,twinAccess:access(session)===true,
+      share:{totalRemaining,purchased,grantRemaining,personal,visitors,...(period?{period,expiresAt}:{})}});
+  }
   if(reserve){const status=action==='credits-purchase-status';if(action==='credits-purchase')checkoutStarted=true;const response=await fetch(root+(input.fundingMode==='balance'?'/api/usage/balance-purchase':'/api/usage/reserve-purchase')+(status?'?clientOperationId='+encodeURIComponent(String(input.operationId)):''),{...base,method:status?'GET':'POST',headers:{cookie,...(status?{}:{'content-type':'application/json'})},...(status?{}:{body:JSON.stringify({action:action==='credits-quote'?'quote':'purchase',clientOperationId:input.operationId,...(action==='credits-quote'?{amountUsd:input.amountUsd}:{})})})}),outcome=object(JSON.parse(await boundedText(response,8192)));if(!response.ok||outcome.ok!==true)return fail();const creditFunding=readTwinCreditFunding(outcome,input.accountUid,input.operationId as string);if((input.fundingMode==='balance')!==(creditFunding.quote.schema==='receiz.usage.balance-purchase.quote.v1'))return fail();return json({ok:true,accountUid:input.accountUid,twinAccess:ownerTwinAccountAccess(session)===true,creditFunding});}
   if(credits){
    const post=action!=='credits-balance';if(action==='credits-checkout')checkoutStarted=true;
    const path=action==='credits-checkout'?'/api/usage/checkout':action==='credits-status'?'/api/usage/checkout/session?session_id='+encodeURIComponent(String(input.sessionId)):'/api/usage/balance';
-   const response=await fetch(root+path,{...base,method:post?'POST':'GET',headers:{cookie,...(post?{'content-type':'application/json'}:{})},...(action==='credits-checkout'?{body:JSON.stringify({amountUsd:input.amountUsd,uiMode:'embedded',returnPath:'/upgrade',clientOperationId:input.operationId})}:{})});
+   const response=await fetch(root+path,{...base,method:post?'POST':'GET',headers:{cookie,...(post?{'content-type':'application/json'}:{})},...(action==='credits-checkout'?{body:JSON.stringify({amountUsd:input.amountUsd,uiMode:'embedded',returnPath:'/wallet/neurons',balanceQuote:true,clientOperationId:input.operationId,...(bankeizReturnOrigin?{bankeizReturnOrigin}:{})})}:{})});
    const outcome=object(JSON.parse(await boundedText(response,8192)));if(!response.ok||outcome.ok!==true)return fail();
    const reply:Record<string,unknown>={ok:true,accountUid:input.accountUid,twinAccess:ownerTwinAccountAccess(session)===true};
    if(action==='credits-checkout'){
-    const c=object(outcome.checkout),cents=creditCents(input.amountUsd);if(outcome.mode!=='embedded'||!twinCheckoutSession(c.sessionId)||!twinCheckoutSecret(c.sessionId,c.clientSecret)||c.credits!==cents||c.amountUsdCents!==cents)return fail();reply.creditsCheckout={sessionId:c.sessionId,clientSecret:c.clientSecret,credits:c.credits,amountUsdCents:c.amountUsdCents};
+    const c=object(outcome.checkout),cents=creditCents(input.amountUsd);if(outcome.mode!=='embedded'||!twinCheckoutSession(c.sessionId)||!twinCheckoutSecret(c.sessionId,c.clientSecret)||typeof c.credits!=='string'||typeof c.amountUsdCents!=='string'||c.amountUsdCents!==cents||!validNeuronQuantity({credits:c.credits,amountUsdCents:c.amountUsdCents,neuronPriceMicros:c.neuronPriceMicros as number|undefined,neuronPulse:c.neuronPulse as number|undefined}))return fail();reply.creditsCheckout={sessionId:c.sessionId,clientSecret:c.clientSecret,credits:c.credits,amountUsdCents:c.amountUsdCents};
    }else{
     const b=object(outcome.balance);if(outcome.balance!==null){if(!['grantRemaining','purchasedRemaining','totalRemaining'].every(key=>typeof b[key]==='string'&&/^\d{1,40}$/.test(b[key] as string))||BigInt(b.grantRemaining as string)+BigInt(b.purchasedRemaining as string)!==BigInt(b.totalRemaining as string))return fail();reply.creditsBalance=b;}
     if(action==='credits-status'){const status=object(outcome.session);if(status.sessionId!==input.sessionId||typeof status.settled!=='boolean'||typeof status.state!=='string'||status.settled&&outcome.balance===null)return fail();reply.creditsStatus=status;}
@@ -85,12 +112,11 @@ export async function relayTwinUpgrade(request:Request):Promise<Response>{
    }
    if(action==='billing')return json({ok:true,accountUid:input.accountUid,twinAccess:false});
   }
-  const bankeizReturnOrigin=BANK_PAYMENT_ORIGINS.find(origin=>origin===url.origin);
   if(checkout)checkoutStarted=true;
-  const result=await fetch(root+(checkout?'/api/stripe/checkout':'/api/premium/sync?session_id='+encodeURIComponent(input.sessionId as string)),{...base,method:checkout?'POST':'GET',headers:{'content-type':'application/json',cookie},...(checkout?{body:JSON.stringify({plan:'business',interval:input.interval,uiMode:'embedded',...(bankeizReturnOrigin?{bankeizReturnOrigin}:{})})}:{})});
+  const result=await fetch(root+(checkout?'/api/stripe/checkout':'/api/premium/sync?session_id='+encodeURIComponent(input.sessionId as string)),{...base,method:checkout?'POST':'GET',headers:{'content-type':'application/json',cookie},...(checkout?{body:JSON.stringify({plan,interval:input.interval,uiMode:'embedded',...(bankeizReturnOrigin?{bankeizReturnOrigin}:{})})}:{})});
   const outcome=object(JSON.parse(await boundedText(result,8192)));if(!result.ok||outcome.ok!==true)return fail(result.status===403?403:503);
-  if(!checkout)return json({ok:true,accountUid:input.accountUid,twinAccess:ownerTwinAccountAccess({plan:outcome.plan})===true});
+  if(!checkout)return json({ok:true,accountUid:input.accountUid,twinAccess:ownerTwinAccountAccess({plan:outcome.plan})===true,...(input.plan!==undefined&&outcome.status==='active'&&outcome.plan===plan?{confirmedPlan:plan}:{})});
   if(!twinCheckoutSession(outcome.sessionId)||!twinCheckoutSecret(outcome.sessionId,outcome.clientSecret)||outcome.mode!=='embedded')return fail();
-  return json({ok:true,accountUid:input.accountUid,twinAccess:false,checkout:{sessionId:outcome.sessionId,clientSecret:outcome.clientSecret,interval:input.interval}});
+  return json({ok:true,accountUid:input.accountUid,twinAccess:false,checkout:{sessionId:outcome.sessionId,clientSecret:outcome.clientSecret,interval:input.interval,...(input.plan!==undefined?{plan}:{})}});
  }catch{return fail();}
 }

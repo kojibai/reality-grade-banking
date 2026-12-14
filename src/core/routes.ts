@@ -36,6 +36,7 @@ export function parseRoute(hash: string): ConsoleRoute {
       const nearbyPayment=nearbyPaymentLinkToken(hash);
       return {panel,sheet:{kind:'receive',...(nearbyPayment?{nearbyPayment}:{})}};
     }
+    if(kind==='neurons')return {panel,sheet:{kind:'neurons'}};
     if(kind==='balance')return {panel,sheet:{kind:'balance',...(id==='settlement'?{focus:'settlement' as const}:{})}};
     if (kind === 'send') return { panel, sheet: { kind: 'send', assetId: id } };
     if (['earn-originals', 'account-proof', 'deposit', 'growth', 'currency', 'exchange', 'rules', 'business'].includes(kind)) return { panel, sheet: { kind: kind as 'earn-originals' | 'account-proof' | 'deposit' | 'growth' | 'currency' | 'exchange' | 'rules' | 'business' } };

@@ -1,0 +1,34 @@
+.bank-neuron-plans.bank-twin-upgrade {padding:14px 20px}
+.bank-neuron-plans>.segmented {margin:20px 0 14px}
+.bank-neuron-plans.bank-twin-upgrade>p,.bank-neuron-more {font-size:12px;color:var(--bank-text-muted,#52698e);line-height:1.5;margin:10px 0}
+.bank-neuron-plans .bank-upgrade-plan {margin:12px 0 0;padding:12px 0}
+.bank-neuron-plans .bank-upgrade-plan>span {margin:3px 0 6px}
+.bank-neuron-plans .bank-upgrade-price {font-size:26px;margin:4px 0 18px}
+.bank-neuron-plans .bank-upgrade-plan>p {margin:9px 0 0}
+.bank-neuron-more {margin-top:16px}
+.bank-neuron-more button {padding:0;text-decoration:underline}
+.bank-neurons.bank-twin-credits {padding:14px 0}
+.bank-neurons .bank-credits-balance {display:grid;grid-template-columns:1fr auto;align-items:center;margin:6px 0 15px}
+.bank-neurons .bank-credits-balance strong {font-size:32px;line-height:1.08;letter-spacing:-1.2px;color:var(--navy)}
+.bank-neurons .bank-credits-balance span {grid-column:1}
+.bank-neurons .bank-credits-balance button {grid-area:1/2/3/3}
+.bank-neurons .bank-neuron-order {border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:16px;padding:14px}
+.bank-neuron-order>strong {font-size:21px;letter-spacing:-.6px}
+.bank-neurons .bank-neuron-order p,.bank-neurons .bank-neuron-order small {font-size:12px;margin:6px 0;line-height:1.47}
+.bank-neurons dl {display:grid;grid-template-columns:1fr auto;font-size:13px;row-gap:8px;margin:12px 0}
+.bank-neurons dd {font-weight:600;text-align:right;margin:0}
+.bank-neuron-order :is(dt,dd):nth-last-child(-n+2) {border-top:1px solid var(--bank-line-subtle,#dfe6ef);padding-top:10px;font-weight:600}
+.bank-neurons>.subtle-link {margin:16px 0}
+.bank-neuron-graph {font-variant-numeric:tabular-nums;font-size:11px;line-height:1.45}
+.bank-neuron-graph>div {display:flex;justify-content:space-between;align-items:center;gap:4px}
+.bank-neuron-graph strong {font-size:16px;letter-spacing:-.4px}
+.bank-neuron-graph svg {color:var(--bank-link,#3155d5);display:block}
+.bank-neuron-graph summary {cursor:pointer;color:var(--bank-link,#3155d5);font-size:12px;font-weight:580;padding:12px 0;list-style:none;border-bottom:1px solid var(--bank-line-subtle,#dfe6ef)}
+.bank-neuron-graph summary::after {content:"+";float:right}
+.bank-neuron-graph details[open] summary::after {content:"−"}
+.bank-neuron-graph input {width:100%}
+.bank-neuron-graph small {display:block;font-size:11px;padding:8px 0}
+
+.bank-visitor-share {margin-top:12px;font-size:13px;line-height:1.45}
+.bank-visitor-share summary {cursor:pointer;color:var(--bank-link,#3155d5);padding:10px 0;font-weight:580}
+.bank-visitor-share :is(input,select) {display:block;background:transparent;color:inherit;font:inherit;width:100%;border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:12px;padding:10px;margin:10px 0;font-size:16px}
