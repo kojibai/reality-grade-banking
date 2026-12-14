@@ -1,0 +1,16 @@
+dialog.bank-bj-dialog,.bank-bj-mini {background:var(--bg,var(--bank-bg,#f6f8fc));color:var(--navy,var(--bank-text-primary,#102145));box-shadow:0 14px 50px #06133436;border:1px solid color-mix(in srgb,currentColor 15%,transparent);font:600 14px/1.3 system-ui,sans-serif}
+dialog.bank-bj-dialog[open] {display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;width:min(100vw,432px);max-width:100vw;height:min(100dvh,748px);max-height:100dvh;overflow:hidden;border-radius:22px}
+dialog.bank-bj-dialog::backdrop {background:#06133480}
+dialog.bank-bj-dialog[open][data-call=true] {width:100vw;height:100dvh;border-radius:0;border:none}
+@media(max-width:540px){dialog.bank-bj-dialog[open]{width:100vw;height:100dvh;border-radius:0;border:none}}
+.bank-bj-dialog>header {display:flex;justify-content:space-between;align-items:center;gap:4px;padding:max(4px,env(safe-area-inset-top)) 8px 4px}
+.bank-bj-dialog button,.bank-bj-mini button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 10px;cursor:pointer;font:inherit;color:inherit;border:none;background:none}
+.bank-bj-dialog>div {position:relative;flex:1;min-height:0;display:grid;place-items:center}
+.bank-bj-dialog>div>span {pointer-events:none;text-align:center;padding:18px}
+.bank-bj-dialog iframe {position:absolute;inset:0;width:100%;height:100%;border:none}
+.bank-bj-mini {position:fixed;z-index:2147483600;right:max(12px,env(safe-area-inset-right));bottom:calc(94px + env(safe-area-inset-bottom));display:flex;align-items:center;max-width:calc(100vw - 24px);border-radius:28px;padding:2px 4px}
+.bank-bj-mini button:first-child {padding-left:14px}
+.bank-bj-mini button:last-child {color:#fff;border-radius:50%;background:#be3047}
+@media(max-width:719px){
+  dialog[open] .bank-bj-mini{bottom:max(12px,env(safe-area-inset-bottom))}
+}

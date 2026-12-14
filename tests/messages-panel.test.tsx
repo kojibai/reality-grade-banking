@@ -239,6 +239,10 @@ it('uses the carried member portrait for a world Twin while preparing, streaming
   expect([...f.host.querySelectorAll('.bank-message-other')].find(node=>node.textContent?.includes('A live answer'))?.querySelector('img')?.getAttribute('src')).toBe(avatar);
   await act(()=>{options!.onMessage?.({...message,id:'world-reply',senderKind:'ai',senderAiId:agent,body:'A live answer'});options!.onAiDone?.(agent);});
   expect(f.host.querySelector('[aria-label="Sam’s Twin is responding"]')).toBeNull();
+  const handset=f.host.querySelector<HTMLButtonElement>('[aria-label="Call Sam’s Twin"]');
+  expect(handset?.textContent).toBe('');
+  expect(f.host.querySelector('[aria-label="Video call"]')).toBeTruthy();
+  expect(document.querySelector('.bank-bj-dialog')).toBeNull();
   expect([...f.host.querySelectorAll('.bank-message-other')].find(node=>node.textContent?.includes('A live answer'))?.querySelector('img')?.getAttribute('src')).toBe(avatar);
   expect(f.host.querySelector('.bank-message-own img')).toBeNull();expect(f.api.search).not.toHaveBeenCalled();
   await act(()=>pending.resolve({...message,id:'own-ack',senderUserId:uid,body:'Hello'}));
@@ -359,7 +363,11 @@ it('paints an outgoing bubble immediately, then replaces it with the exact ackno
   await act(async()=>{options!.onAiStart?.({id:'peer-twin',name:'Sam’s Twin'});});expect(f.host.querySelector('[aria-label="Sam’s Twin is responding"]')).not.toBeNull();
   await act(async()=>options!.onDelta?.('peer-twin','A live reply'));expect(f.host.textContent).toContain('A live reply');
   await act(async()=>{options!.onMessage?.({...message,id:'real-ai',senderKind:'ai',senderAiId:'peer-twin',body:'A live reply'});options!.onAiDone?.('peer-twin');});
-  expect(f.host.querySelector('[aria-label="Sam’s Twin is responding"]')).toBeNull();expect([...f.host.querySelectorAll('.bank-message-other>p')].filter(p=>p.textContent==='A live reply')).toHaveLength(1);
+  expect(f.host.querySelector('[aria-label="Sam’s Twin is responding"]')).toBeNull();
+  const handset=f.host.querySelector<HTMLButtonElement>('[aria-label="Call Sam’s Twin"]');
+  expect(handset).toBeNull(); // A display name alone cannot identify a public Twin.
+  expect(f.host.querySelector('[aria-label="Video call"]')).toBeTruthy();
+  expect(document.querySelector('.bank-bj-dialog')).toBeNull();expect([...f.host.querySelectorAll('.bank-message-other>p')].filter(p=>p.textContent==='A live reply')).toHaveLength(1);
   await act(async()=>pending.resolve(sent));expect(f.api.send).toHaveBeenCalledTimes(1);
  }finally{f.unmount();}
 });
@@ -959,5 +967,15 @@ it('returns from a confirmed embedded Business payment to the same Twin with its
   expect(f.host.textContent).toContain('A generated answer');
   expect(f.api.twin.ask).toHaveBeenCalledOnce();
   expect([created,verified]).toEqual([1,2]);
+ }finally{f.unmount();}
+});
+
+it('offers the owner handset from the held username without loading a call',async()=>{
+ const f=fixture();
+ try{
+  await f.render(true,{...f.identity,confirmedAccountUsername:()=>'owner'});
+  expect(f.host.querySelector('[aria-label="Call your Twin"]')?.textContent).toBe('');
+  expect(document.querySelector('.bank-bj-dialog')).toBeNull();
+  expect(f.api.twin.ask).not.toHaveBeenCalled();
  }finally{f.unmount();}
 });

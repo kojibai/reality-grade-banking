@@ -39,13 +39,15 @@ it('opens Enterprise messaging for BJ without an upgrade or speculative Twin',as
   await act(async()=>root.render(<TwinUpgradePanel initialReview identity={{upgradeTwin} as unknown as OpenIdentity} onUpgraded={vi.fn()}/>));
   expect(host.querySelector('iframe')).toBeNull();
   const click=async(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(node=>node.textContent===label)!.click());
-  await click('Talk to BJ’s Twin');
+  const phone=host.querySelector<HTMLButtonElement>('[aria-label="Call BJ Klock’s Twin"]')!;
+  expect(phone.textContent).toBe('');
+  await act(async()=>phone.click());
   const frame=document.querySelector('.bank-bj-dialog iframe')!;
-  expect(frame.getAttribute('src')).toBe('https://receiz.com/world/embed/bjklock?world-intent=conversation');
+  expect(frame.getAttribute('src')).toBe('https://receiz.com/world/embed/bjklock?world-intent=conversation#twin-call');
   const control=async(label:string)=>act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="'+label+'"]')!.click());
   await control('Minimize Twin');
   await act(async()=>root.render(<div>Next page</div>));
-  await control('Restore BJ’s Twin');
+  await control('Restore BJ Klock’s Twin');
   expect(document.querySelector('.bank-bj-dialog iframe')).toBe(frame);
   await control('Close Twin');
   expect(document.querySelector('.bank-bj-dialog')).toBeNull();
@@ -59,4 +61,28 @@ it('opens Enterprise messaging for BJ without an upgrade or speculative Twin',as
   await act(async()=>root.unmount());
   host.remove();
  }
+});
+
+it('calls the owner or the identified Twin only, using the existing portable conversation', async()=>{
+ const {TwinCallButton}=await import('../src/features/messages/TwinCallButton');
+ const host=document.createElement('div');document.body.append(host);
+ const root=createRoot(host);
+ try{
+  await act(async()=>root.render(<TwinCallButton username="owner" name="Owner" own/>));
+  expect(document.querySelector('.bank-bj-dialog')).toBeNull();
+  await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="Call your Twin"]')!.click());
+  const frame=document.querySelector<HTMLIFrameElement>('.bank-bj-dialog iframe')!;
+  expect(frame.src).toBe('https://receiz.com/world/embed/owner?world-intent=conversation#twin-call');
+  const post=vi.fn();
+  Object.defineProperty(frame,'contentWindow',{value:{postMessage:post}});
+  const emit=(username:string,origin='https://receiz.com',source:Window|null=frame.contentWindow,canCall=true)=>
+   act(async()=>{window.dispatchEvent(new MessageEvent('message',{source,origin,data:{type:'receiz:twin-stage',username,open:true,canCall}}));});
+  await emit('other');await emit('owner','https://example.org');await emit('owner','https://receiz.com',window);
+  await emit('owner','https://receiz.com',frame.contentWindow,false);
+  expect(post).not.toHaveBeenCalled();
+  await emit('owner');await emit('owner');
+  expect(post).toHaveBeenCalledExactlyOnceWith({type:'receiz:twin-call',username:'owner'},'https://receiz.com');
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Close Twin"]')!.click());
+  expect(frame.isConnected).toBe(false);
+ }finally{await act(async()=>root.unmount());host.remove();}
 });
