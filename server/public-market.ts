@@ -53,7 +53,7 @@ export function resolvePublicMarketTarget(requestUrl: string): URL | null {
   const target = new URL(path, 'https://receiz.com');
   return (local.pathname===`${PREFIX}resource`?safeImportedSourceUrl(target.href,'media'):safeReceizPublicUrl(target.href,'original')) ? target : null;
 }
-interface CachedResponse { bytes: Uint8Array; type: string; etag: string | null; fetchedAt: number; profileHeads?:readonly unknown[]; }
+interface CachedResponse { bytes: Uint8Array; type: string; etag: string | null; fetchedAt: number; profileHeads?:readonly unknown[]; selectedSnapshot?:unknown; }
 const membershipRefusals=new Set(['selection-unavailable','generation-unavailable','privacy-withdrawn','selection-changed','selected-read-failed']);
 export class PublicMarketSourceUnavailable extends Error {
  readonly code='PUBLIC_MARKET_SOURCE_UNAVAILABLE';
@@ -103,7 +103,7 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
     if (response.status === 304 && previous) { const current = { ...previous, fetchedAt: Date.now() }; if(epochs.get(key)===epoch)cache.set(key, current); return current; }
     if(response.status===402&&target.pathname==='/api/profile/originals/download'){await response.body?.cancel().catch(()=>{});throw new OriginalPurchaseRefusal();}
     if (!response.ok) {void response.body?.cancel().catch(()=>{});throw new PublicMarketSourceUnavailable(response.status,membership?response.headers.get('x-receiz-public-membership-refusal'):undefined);}
-    let bytes = await readBounded(response);let profileHeads:readonly unknown[]|undefined;
+    let bytes = await readBounded(response);let profileHeads:readonly unknown[]|undefined,selectedSnapshot:unknown;
     const type = response.headers.get('content-type') ?? 'application/octet-stream';
     if (!original) {
       if (!type.includes('application/json')) throw new Error('Receiz public source returned an unsupported response.');
@@ -121,6 +121,10 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
          const selected=response.headers.get('x-receiz-public-material-revision');
          if(!selected||!/^[a-f0-9]{64}$/.test(selected)||input.transport?.publicMembership?.revision!==selected)throw Error('The selected public collection is unavailable.');
         }
+        // The renderer needs both operands of this exact selection. Keep the
+        // companion snapshot out of public membership bytes and never fetch a
+        // later quote generation to reconstruct this response.
+        if(prepared&&target.searchParams.has('generation'))selectedSnapshot=input.snapshot;
         input=curatePublicMarketMembership(input);
         if(!prepared){const catalog=parsePublicMarket(input);if(!catalog.complete||!catalog.revision)throw Error('Receiz public collection is unavailable.');}
       } else if (target.pathname === '/api/game/sports/economy') {
@@ -150,7 +154,12 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
     }
     const etag=response.headers.get('etag');
     const current = { bytes, type, etag: membership?membershipEtag(etag)??null:etag, fetchedAt: Date.now(),...(profileHeads?{profileHeads}:{}) };
-    if (!original) if(epochs.get(key)===epoch)cache.set(key, current); return current;
+    if(membership&&target.searchParams.has('generation')){
+      if(epochs.get(key)===epoch)epochs.delete(key);
+      return {...current,selectedSnapshot};
+    }
+    if (!original&&epochs.get(key)===epoch)cache.set(key, current);
+    return current;
   })().finally(() => pending.delete(pendingKey));
   pending.set(pendingKey, attempt); return attempt;
 }
@@ -170,7 +179,7 @@ export async function publicMarketMiddleware(request: IncomingMessage, response:
   catch (cause) { const purchase=cause instanceof OriginalPurchaseRefusal;response.writeHead(purchase?402:503, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ ok: false, error: purchase?'original_purchase_required':'Receiz public source is temporarily unavailable.' })); }
 }
 /** Build-time public discovery seed. Report-only projection, never a held account. */
-export async function readReceizPublicMarketSource(kind: 'membership' | 'quotes' | 'sports' | 'capitalization',afterPublication?:string,options?:{fresh?:true;selectionKey?:string;heldRevision?:string;onPublicProfileHeads?:(heads:readonly unknown[])=>void}): Promise<unknown> {
+export async function readReceizPublicMarketSource(kind: 'membership' | 'quotes' | 'sports' | 'capitalization',afterPublication?:string,options?:{fresh?:true;selectionKey?:string;withSelectedSnapshot?:true;heldRevision?:string;onPublicProfileHeads?:(heads:readonly unknown[])=>void}): Promise<unknown> {
   if(afterPublication!==undefined&&(kind!=='membership'||!/^[a-f0-9]{64}$/.test(afterPublication)))throw new Error('Unsupported publication freshness reference.');
   if(options?.selectionKey!==undefined&&!/^[a-f0-9]{64}$/.test(options.selectionKey))throw Error('Unsupported public preparation coordinate.');
   const held=options?.heldRevision;
@@ -186,7 +195,12 @@ export async function readReceizPublicMarketSource(kind: 'membership' | 'quotes'
     :await loadPublicResponse(target,afterPublication??(options?.fresh?'prepared-public-material:'+(options.selectionKey??'initial'):undefined));
   if(held&&response.bytes.length===0)return null;
   if(kind==='membership'&&response.profileHeads)options?.onPublicProfileHeads?.(response.profileHeads);
-  return JSON.parse(new TextDecoder().decode(response.bytes));
+  const value=JSON.parse(new TextDecoder().decode(response.bytes));
+  if(kind==='membership'&&options?.selectionKey&&options.withSelectedSnapshot){
+    if(value.transport?.publicMembership?.revision!==options.selectionKey)throw Error('PUBLIC_MATERIAL_SELECTION_CHANGED');
+    value.snapshot=response.selectedSnapshot;
+  }
+  return value;
 }
 /** Only public fields used by the canonical display projector cross this boundary. */
 export function curatePublicCapitalization(input: Record<string, unknown>) {

@@ -42,7 +42,7 @@ export async function prepareSelectedPublicReferenceCatalog(input:ReferenceInput
   else{
    const selectedReader=reader;
    held=(async()=>{
-    const response=await readReceizPublicMarketSource('membership',undefined,{fresh:true,selectionKey:input.generation}) as {ok?:boolean;transport?:{publicMembership?:Record<string,unknown>;publicOriginals?:Record<string,unknown>[];publicProfileHeads?:unknown[]};snapshot?:{ok?:boolean;data?:{schema?:string;liveMarkets?:Record<string,unknown>[]}}};
+    const response=await readReceizPublicMarketSource('membership',undefined,{fresh:true,selectionKey:input.generation,withSelectedSnapshot:true}) as {ok?:boolean;transport?:{publicMembership?:Record<string,unknown>;publicOriginals?:Record<string,unknown>[];publicProfileHeads?:unknown[]};snapshot?:{ok?:boolean;data?:{schema?:string;liveMarkets?:Record<string,unknown>[]}}};
     const member=response.transport?.publicMembership,rows=response.transport?.publicOriginals,quotes=response.snapshot?.data?.liveMarkets,rawHeads=response.transport?.publicProfileHeads;
     if(member?.revision!==input.generation)throw Error('PUBLIC_MATERIAL_SELECTION_CHANGED');
     if(response.ok!==true||member.version!==1||member.source!=='canonical-complete'||member.scope!=='whole-market-visible-showcase'||member.isComplete!==true||member.itemCount!==selectedReader.root.membership.count||!Array.isArray(rows)||rows.length!==selectedReader.root.membership.count||response.snapshot?.ok!==true||response.snapshot.data?.schema!=='receiz.market.public-snapshot.v1'||!Array.isArray(quotes)||quotes.length!==selectedReader.root.snapshot.count||!Array.isArray(rawHeads))throw Error('PUBLIC_MATERIAL_COMPLETE_DISPLAY_REQUIRED');
