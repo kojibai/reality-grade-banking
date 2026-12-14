@@ -86,7 +86,11 @@ export function createPublicProfileDirectoryObserver(dependencies:{fetch:typeof 
  // An edit received during a directory walk must get a trailing pass: that
  // older walk may already have compared this owner's previous update key.
  const refreshDirectory=(changed=false)=>{if(pending){if(changed)rerun=true;return pending;}if(!consumers)return Promise.resolve();controller=new AbortController();const signal=controller.signal,attempt=(async()=>{do{rerun=false;await run(signal);}while(rerun&&consumers&&!signal.aborted);})();pending=attempt;void attempt.finally(()=>{if(pending===attempt){pending=undefined;controller=undefined;}}).catch(()=>{});return attempt;};
- const refresh=(changed=false)=>Promise.all([refreshDirectory(changed),refreshMembership(changed)]).then(()=>{});
+ // Only the existing selected membership reader may supply Originals.
+ // An inventory notification carries no rows and never walks profile metadata.
+ const refresh=(changed=false,scope?:'inventory')=>scope==='inventory'
+  ?refreshMembership(true)
+  :Promise.all([refreshDirectory(changed),refreshMembership(changed)]).then(()=>{});
  function subscribe(){
   if(++consumers===1){
    void retention.read().then(saved=>{

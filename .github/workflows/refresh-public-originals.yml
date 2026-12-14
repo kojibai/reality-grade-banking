@@ -1,8 +1,7 @@
 name: Refresh published Original pages
 
 on:
-  schedule:
-    - cron: '37 * * * *'
+  # Manual packaging only. Accepted changes reach readers on the public stream.
   workflow_dispatch:
 
 permissions:
