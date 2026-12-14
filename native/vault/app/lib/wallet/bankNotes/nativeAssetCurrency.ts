@@ -16,6 +16,8 @@ export type NativeCurrencyPolicy = Readonly<{
   salesWindow?: NativeCurrencySalesWindow;
 } & ({
   kind: 'fixed-reserve-pool';
+  /** The definition describes one unit. Only funded purchases create circulation. */
+  issueOnPurchase?: true;
   priceUsdCentsPerUnit: string;
 } | {
   kind: 'constant-product-pool';
@@ -85,10 +87,12 @@ export function inspectNativeCurrencyPolicy(value: unknown): NativeCurrencyPolic
   const presetSpecified = !!input && Object.hasOwn(input, 'preset');
   const scheduled = !!input && Object.hasOwn(input, 'salesWindow');
   const fractional = !!input && Object.hasOwn(input, 'quantityIncrementMicro');
+  const funded = !!input && Object.hasOwn(input, 'issueOnPurchase');
   const pool = input?.kind === 'constant-product-pool';
   const policy = record(value, ['kind', ...(pool ? ['creatorQuantityMicro', 'seedUsdCents'] : ['priceUsdCentsPerUnit']),
     ...(controlled ? ['issuerControls'] : []), ...(presetSpecified ? ['preset'] : []), ...(scheduled ? ['salesWindow'] : []),
-    ...(fractional ? ['quantityIncrementMicro'] : [])]);
+    ...(fractional ? ['quantityIncrementMicro'] : []), ...(funded ? ['issueOnPurchase'] : [])]);
+  if (funded && (policy.issueOnPurchase !== true || !controlled || pool || fractional || policy.preset !== 'currency')) return fail('CURRENCY_INVALID');
   if (controlled && policy.issuerControls !== true || presetSpecified && !isNativeCurrencyPreset(policy.preset)) return fail('CURRENCY_INVALID');
   if (fractional && policy.quantityIncrementMicro !== '1000') return fail('CURRENCY_INVALID');
   const extras = {
@@ -102,7 +106,7 @@ export function inspectNativeCurrencyPolicy(value: unknown): NativeCurrencyPolic
     seedUsdCents: amount(policy.seedUsdCents, true).toString(),
   };
   if (policy.kind !== 'fixed-reserve-pool') return fail('CURRENCY_INVALID');
-  return { ...extras, kind: policy.kind, priceUsdCentsPerUnit: amount(policy.priceUsdCentsPerUnit, true).toString() };
+  return { ...extras, ...(funded ? {issueOnPurchase:true as const} : {}), kind: policy.kind, priceUsdCentsPerUnit: amount(policy.priceUsdCentsPerUnit, true).toString() };
 }
 
 export function inspectNativeCurrencyChanges(value: unknown): NativeCurrencyChanges {
@@ -148,6 +152,10 @@ export function nativeCurrencyLaunch(policy: NativeCurrencyPolicy, supplyMicro: 
   assertNativeCurrencyQuantity(supply, policy);
   if (policy.kind === 'fixed-reserve-pool') {
     nativeCurrencyCost(policy, supply);
+    if (policy.issueOnPurchase) {
+      if (supply !== MICRO) return fail('CURRENCY_ALLOCATION');
+      return { creatorQuantityMicro: '0', marketQuantityMicro: '0', seedUsdCents: '0' };
+    }
     return { creatorQuantityMicro: '0', marketQuantityMicro: supplyMicro, seedUsdCents: '0' };
   }
   const retained = amount(policy.creatorQuantityMicro);
@@ -196,7 +204,10 @@ export function inspectNativeCurrency(value: unknown, cap: unknown): NativeCurre
   const available = amount(data.availableQuantityMicro);
   const pooledCents = amount(data.liquidityReserveUsdCents);
   const pooledPhi = amount(data.liquidityReservePhiMicro);
-  if (supply > 0n || data.adaptiveSupply !== true) nativeCurrencyLaunch(policy, supply.toString());
+  if (policy.kind === 'fixed-reserve-pool' && policy.issueOnPurchase) {
+    // No unbacked inventory, creator allocation or independent service issuance.
+    if (available !== 0n || data.adaptiveSupply || supply % MICRO) return fail('CURRENCY_INVALID');
+  } else if (supply > 0n || data.adaptiveSupply !== true) nativeCurrencyLaunch(policy, supply.toString());
   const outstanding = supply - available;
   const settlementPhi = amount(data.liquiditySettlementPhiMicro);
   const increment = nativeCurrencyQuantityIncrement(policy);
@@ -223,6 +234,9 @@ export function inspectNativeCurrency(value: unknown, cap: unknown): NativeCurre
 }
 
 export function matchesNativeCurrencySupply(currency: unknown, supply: string, initialSupply: string) {
+  const policy = (currency as NativeCurrencyState | null)?.policy;
+  if (policy?.kind === 'fixed-reserve-pool' && policy.issueOnPurchase === true)
+    return initialSupply === MICRO.toString() && BigInt(supply) >= 0n && BigInt(supply) % MICRO === 0n;
   return supply===initialSupply
     || (currency as NativeCurrencyState|null)?.adaptiveSupply===true && BigInt(supply)>=0n;
 }

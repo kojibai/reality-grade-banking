@@ -58,7 +58,7 @@ export function inspectNativeAssetReview(input:unknown):NativeAssetReview{
  const request=inspectNativeAssetRequest(v.request);
  const pooledIssue=request.kind==='issue-currency'&&request.policy.kind==='constant-product-pool';
  const t=record(v.terms,['debitUsdCents','debitPhiMicro','creditUsdCents','creditPhiMicro','feeUsdCents','quantityMicro','assetDigest','recipient','expiresAtKaiUPulse',...('fundingRule'in request||request.kind==='buy-currency'||pooledIssue?['fundingComponents']:[]),...(request.kind==='sell-share'&&request.buyer==='currency-pool'?['payoutComponents']:[])]);
- if(!['debitUsdCents','debitPhiMicro','creditUsdCents','creditPhiMicro','feeUsdCents','quantityMicro'].every(k=>integer(t[k]))||!Number.isSafeInteger(t.expiresAtKaiUPulse)||Number(t.expiresAtKaiUPulse)<=0||t.assetDigest!==null&&!assetHex(t.assetDigest)||t.recipient!==null&&!text(t.recipient,160)||t.quantityMicro==='0'||t.feeUsdCents!=='0')throw Error('BANK_ASSET_REVIEW_INVALID');
+ if(!['debitUsdCents','debitPhiMicro','creditUsdCents','creditPhiMicro','feeUsdCents','quantityMicro'].every(k=>integer(t[k]))||!Number.isSafeInteger(t.expiresAtKaiUPulse)||Number(t.expiresAtKaiUPulse)<=0||t.assetDigest!==null&&!assetHex(t.assetDigest)||t.recipient!==null&&!text(t.recipient,160)||t.quantityMicro==='0'&&request.kind!=='manage-currency'||t.feeUsdCents!=='0')throw Error('BANK_ASSET_REVIEW_INVALID');
  if('assetId'in request&&!assetHex(t.assetDigest)||'assetDigest'in request&&t.assetDigest!==request.assetDigest||'quantityMicro'in request&&t.quantityMicro!==request.quantityMicro||t.recipient!==(request.kind==='send-ownership'||request.kind==='issue-currency-note'?request.recipient:null))throw Error('BANK_ASSET_REVIEW_INVALID');
  if(request.kind==='fund-asset'&&(t.assetDigest!==null||t.quantityMicro!==nativeAssetSupplyMicro(request.definition.units)||t.debitUsdCents!==request.amountUsdCents||t.debitPhiMicro==='0'||t.creditUsdCents!=='0'||t.creditPhiMicro!=='0'))throw Error('BANK_ASSET_REVIEW_INVALID');
  if(request.kind==='issue-currency'){
@@ -100,13 +100,13 @@ export function inspectNativeAssetReceipt(input:unknown):NativeAssetReceipt{
   const launch=nativeCurrencyLaunch(review.request.policy,review.terms.quantityMicro);
   const funding=review.terms.fundingComponents;
   const reserves=funding?.find(part=>part.rail==='reserve'),settlement=funding?.find(part=>part.rail==='settlement');
-  if(asset.ownerQuantityMicro!==launch.creatorQuantityMicro||asset.supplyMicro!==review.terms.quantityMicro
+  if(asset.ownerQuantityMicro!==launch.creatorQuantityMicro||BigInt(asset.supplyMicro as string)!==BigInt(launch.creatorQuantityMicro)+BigInt(launch.marketQuantityMicro)
     ||currency.availableQuantityMicro!==launch.marketQuantityMicro||!assetSame(currency.policy,review.request.policy)
     ||currency.liquidityReserveUsdCents!==(reserves?.amountUsdCents??'0')||currency.liquidityReservePhiMicro!==(reserves?.amountPhiMicro??'0')
     ||currency.liquiditySettlementPhiMicro!==(settlement?.amountPhiMicro??'0'))throw Error('BANK_ASSET_RECEIPT_INVALID');
  }else if(review.request.kind==='manage-currency'){
   const currency=asset.currency as NativeCurrencyState,changes=review.request.changes;
-  if(!currency.policy.issuerControls||asset.supplyMicro!==review.terms.quantityMicro
+  if(!currency.policy.issuerControls||asset.supplyMicro==='0'&&!(currency.policy.kind==='fixed-reserve-pool'&&currency.policy.issueOnPurchase)||asset.supplyMicro!==review.terms.quantityMicro
     ||changes.priceUsdCentsPerUnit!==undefined&&(currency.policy.kind!=='fixed-reserve-pool'||changes.priceUsdCentsPerUnit!==currency.policy.priceUsdCentsPerUnit)
     ||changes.governanceCharterSha256!==undefined&&changes.governanceCharterSha256!==currency.governanceCharterSha256
     ||changes.salesPaused!==undefined&&changes.salesPaused!==currency.salesPaused)throw Error('BANK_ASSET_RECEIPT_INVALID');

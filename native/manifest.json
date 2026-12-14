@@ -7700,8 +7700,8 @@
     },
     {
       "path": "receiz/app/lib/profile/showcase/bankAssetContent.ts",
-      "sha256": "fdea69cc141a1290213d721809804c6c2306103197d52b238076edfa64d998c0",
-      "bytes": 6507,
+      "sha256": "d67f5940759e04d056bce7a12b45cbc9b418dd82a3ebbe8574e47ac5242e5504",
+      "bytes": 6650,
       "mode": 420
     },
     {
@@ -8373,7 +8373,8 @@
     {
       "path": "receiz/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
       "mode": 420,
-      "sha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e"
+      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
+      "bytes": 15372
     },
     {
       "path": "receiz/app/lib/wallet/bankNotes/nativeCurrencyServicePricing.ts",
@@ -16626,8 +16627,8 @@
     },
     {
       "path": "vault/app/lib/profile/showcase/bankAssetContent.ts",
-      "sha256": "fdea69cc141a1290213d721809804c6c2306103197d52b238076edfa64d998c0",
-      "bytes": 6507,
+      "sha256": "d67f5940759e04d056bce7a12b45cbc9b418dd82a3ebbe8574e47ac5242e5504",
+      "bytes": 6650,
       "mode": 420
     },
     {
@@ -17574,8 +17575,9 @@
     },
     {
       "path": "vault/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
-      "sha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
-      "mode": 420
+      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
+      "mode": 420,
+      "bytes": 15372
     },
     {
       "path": "vault/packages/receiz-sdk/src/nativeWalletEconomics.ts",
@@ -21302,6 +21304,34 @@
       "sha256": "6d9389bc54ea15f17837e12ce00b5f3aa0c342824b28ededecf651a225cf832c",
       "purpose": "Persist exact bounded source segments without IndexedDB Blob/File preparation. Keep legacy Blob segments readable with their original digest checks.",
       "sourceCommit": "33bc306162d44cc16b87c869db177fd814935fc7"
+    },
+    {
+      "id": "bankeiz-purchase-only-currency",
+      "path": "receiz/app/lib/profile/showcase/bankAssetContent.ts",
+      "baseSha256": "fdea69cc141a1290213d721809804c6c2306103197d52b238076edfa64d998c0",
+      "sha256": "d67f5940759e04d056bce7a12b45cbc9b418dd82a3ebbe8574e47ac5242e5504",
+      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
+    },
+    {
+      "id": "bankeiz-purchase-only-currency",
+      "path": "receiz/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
+      "baseSha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
+      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
+      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
+    },
+    {
+      "id": "bankeiz-purchase-only-currency",
+      "path": "vault/app/lib/profile/showcase/bankAssetContent.ts",
+      "baseSha256": "fdea69cc141a1290213d721809804c6c2306103197d52b238076edfa64d998c0",
+      "sha256": "d67f5940759e04d056bce7a12b45cbc9b418dd82a3ebbe8574e47ac5242e5504",
+      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
+    },
+    {
+      "id": "bankeiz-purchase-only-currency",
+      "path": "vault/app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
+      "baseSha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
+      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
+      "purpose": "Carry the signed purchase-only policy and verify variable outstanding supply against its reserve."
     }
   ],
   "historicalValuation": {
@@ -21934,7 +21964,7 @@
     },
     {
       "path": "app/lib/profile/showcase/bankAssetContent.ts",
-      "sha256": "fdea69cc141a1290213d721809804c6c2306103197d52b238076edfa64d998c0"
+      "sha256": "d67f5940759e04d056bce7a12b45cbc9b418dd82a3ebbe8574e47ac5242e5504"
     },
     {
       "path": "app/lib/profile/showcase/boundedEdgeVault.ts",
@@ -22306,7 +22336,7 @@
     },
     {
       "path": "app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
-      "sha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e"
+      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87"
     },
     {
       "path": "app/lib/wallet/bankNotes/nativeAssetHolding.ts",

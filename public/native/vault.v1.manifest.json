@@ -180,7 +180,7 @@
     },
     {
       "path": "app/lib/profile/showcase/bankAssetContent.ts",
-      "sha256": "fdea69cc141a1290213d721809804c6c2306103197d52b238076edfa64d998c0",
+      "sha256": "d67f5940759e04d056bce7a12b45cbc9b418dd82a3ebbe8574e47ac5242e5504",
       "mode": 420
     },
     {
@@ -290,7 +290,7 @@
     },
     {
       "path": "app/lib/wallet/bankNotes/nativeAssetCurrency.ts",
-      "sha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
+      "sha256": "d02df39fe2e960cff91c60c44e3cf30cc307b0d027db27a43232466c9864ac87",
       "mode": 420
     },
     {
@@ -1194,8 +1194,8 @@
     "packages/receiz-sdk/src/verifier/roots.ts",
     "packages/receiz-sdk/src/verifier/signatureV4.ts"
   ],
-  "moduleSha256": "01682bc041808d8fd47ceb9c45ebf3d8bc398067c6e38f00d954114e240926ed",
-  "bytes": 1875778,
+  "moduleSha256": "e70bd2a955688d31fc11ac24647d251fd418cedd153d2fd1e52b211fc3ed8f67",
+  "bytes": 1876410,
   "applicationPatches": [
     {
       "id": "receiz-129-5-qualified-sdk-resource-compatibility",

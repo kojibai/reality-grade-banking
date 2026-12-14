@@ -11,7 +11,8 @@ export function CurrencyMarketDetails({assetId,currency,sealedAt,openLedger=fals
     <CurrencyPriceHistory key={assetId} assetId={assetId} symbol={symbol} openLedger={openLedger} discoverTraffic={discoverTraffic}
       opening={{priceUsdCentsPerUnit,at:sealedAt}}/>
     <div className="detail-list">
-      <div><span>{adaptiveSupply?'Current supply':'Supply cap'}</span><strong>{formatUnits(supplyMicro)} {symbol}</strong></div>
+      {currency.issueOnPurchase && <div><span>Issuance</span><strong>On purchase · No cap</strong></div>}
+      <div><span>{currency.issueOnPurchase?'At publication':adaptiveSupply?'Current supply':'Supply cap'}</span><strong>{formatUnits(supplyMicro)} {symbol}</strong></div>
       {poolPricing&&<div><span>Pricing</span><strong>Market pool</strong></div>}
       {quantityIncrementMicro&&<div><span>Unit increment</span><strong>{formatUnits(quantityIncrementMicro)} {symbol}</strong></div>}
       <CurrencySalesDates window={salesWindow}/>

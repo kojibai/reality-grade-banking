@@ -15,6 +15,7 @@ import { inspectNativeCurrencyPolicy, nativeCurrencyLaunch, nativeCurrencyPreset
 import { NativeOperation } from '../account/NativeOperation';
 import type { CurrencyVotingContext } from '../voting/VotingBoard';
 import { currencyPresets } from '../../receiz/currency-presets';
+import { isFoundingSigner } from '../voting/founding/charters';
 import './asset-studio.css';
 import './issue-currency.css';
 
@@ -32,6 +33,10 @@ function salesDateToKai(value: string): string {
 
 export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity; onRefresh(): void }) {
   const [step, setStep] = useState<'details' | 'terms'>('details');
+  const [neuronOwner,setNeuronOwner] = useState<OpenIdentity>();
+  const [loadingMark,setLoadingMark] = useState(false);
+  const [markError,setMarkError] = useState('');
+  const neuron = neuronOwner === identity && isFoundingSigner(identity.binding);
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
   const [preset, setPreset] = useState<NativeCurrencyPreset>('currency');
@@ -79,6 +84,27 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
     else if (returningFromGovernance.current) { returningFromGovernance.current = false; governanceButton.current?.focus(); }
   }, [governance]);
 
+  async function prepareNeuron() {
+    if (!isFoundingSigner(identity.binding) || loadingMark) return;
+    setLoadingMark(true);
+    setMarkError('');
+    try {
+      const response = await fetch('/neuron.png', {redirect:'error'});
+      if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/png') throw Error();
+      const bytes=await response.arrayBuffer();
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+      if(digest!=='0b287468f0d97b7fce476426e1aa10993c73c47b31f752a2e1bfdc16e4a80d55')throw Error();
+      setArtwork(new File([bytes],'Neuron.png',{type:'image/png'}));
+      setName('Neuron'); setSymbol('NEU'); setPreset('currency');
+      setDescription('NEU · Neuron. Each funded purchase issues whole units. Send them directly to a Receiz ID. Selling returns the proportional backing shown in the wallet review and retires the units.');
+      setUnits('1'); setCreatorUnits(''); setSeed(''); setPrice('0.01');
+      setSalesStart(''); setSalesEnd(''); setIssuerControls(true); setIncludeGovernance(true); setFractionalUnits(false);
+      setNeuronOwner(identity);
+      openStep('terms');
+    } catch {setMarkError('The Neuron artwork could not be verified. Try again.');}
+    finally {setLoadingMark(false);}
+  }
+
   const quantityIncrementMicro = fractionalUnits ? '1000' : undefined;
   const increment = BigInt(quantityIncrementMicro ?? SCALE);
   const readUnits = (value: string) => /^\d{1,18}(?:\.\d{1,6})?$/u.test(value.trim()) ? BigInt(parseAmount(value)) : null;
@@ -109,7 +135,10 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
         name: receipt.review.request.definition.name, code: receipt.review.request.definition.symbol,
         accountUid: currency.issuerAccountId,
         digest: sourceSha256,
-        currency: { assetId: id, charterArtwork: artwork, priceUsdCentsPerUnit: nativeCurrencyPrice(currency), ...(currency.policy.kind === 'constant-product-pool' ? { poolPricing: true } : {}), salesPaused: currency.salesPaused === true },
+        currency: { assetId: id,
+          ...(currency.policy.kind==='fixed-reserve-pool' && currency.policy.issueOnPurchase
+            ? {issueOnPurchase:true as const, ...(neuron && receipt.review.request.definition.symbol==='NEU'?{neuronDraft:true as const}:{})} : {}),
+          charterArtwork: artwork, priceUsdCentsPerUnit: nativeCurrencyPrice(currency), ...(currency.policy.kind === 'constant-product-pool' ? { poolPricing: true } : {}), salesPaused: currency.salesPaused === true },
       });
     } catch {
       setGovernanceError('Could not open the signed issuance terms. You can open Currency settings from your currency in Market.');
@@ -150,6 +179,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
     </div>
   </section>;
 
+  if (neuronOwner && !neuron) return <p role="alert">Reopen the currency with the original identity.</p>;
   if (step === 'details') return <div className="currency-creation">
     <form onSubmit={event => {
       event.preventDefault();
@@ -158,6 +188,11 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
       <header className="creation-intro">
         <h1 ref={stepHeading} tabIndex={-1} className="sheet-hero">Create a currency.</h1>
       </header>
+      {isFoundingSigner(identity.binding) && !name && !symbol && !description && !artwork &&
+        <button type="button" className="secondary-button" disabled={loadingMark} onClick={()=>void prepareNeuron()}>
+          <img width="26" height="26" alt="" src="/neuron.png"/>Prepare Neuron · NEU<ArrowRight size={16}/>
+        </button>}
+      {markError && <p role="alert">{markError}</p>}
       {currencyPreview(true)}
       <fieldset className="currency-creation-panel currency-controls">
         <legend>Currency type</legend>
@@ -185,14 +220,14 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
       <label className="form-field"><span>What can people use it for?</span>
         <textarea value={description} maxLength={2000} rows={2} onChange={event => setDescription(event.target.value)} placeholder={currencyPresets[preset].placeholder} />
       </label>
-      <button className="primary-button">Set currency terms<ArrowRight size={17} /></button>
+      <button disabled={loadingMark} className="primary-button">Set currency terms<ArrowRight size={17} /></button>
     </form>
   </div>;
 
   return <div className="currency-creation">
     <div hidden={!!governance}>
       <NativeOperation identity={identity} title="Currency" confirmLabel="Issue currency" committedTitle="Currency issued." onRefresh={onRefresh}
-        inputKey={JSON.stringify([name, symbol, preset, units, creatorUnits, seed, price, description, issuerControls, includeGovernance, quantityIncrementMicro, salesStart, salesEnd])}
+        inputKey={JSON.stringify([neuron,name, symbol, preset, units, creatorUnits, seed, price, description, issuerControls, includeGovernance, quantityIncrementMicro, salesStart, salesEnd])}
         reviewDetails={(quantityIncrementMicro || includeGovernance) && <div className="detail-list">
           {quantityIncrementMicro && <div><span>Smallest transferable amount</span><strong>{formatUnits(quantityIncrementMicro)} {symbol}</strong></div>}
           {includeGovernance && <div><span>Community governance</span><strong>Charter setup follows issuance</strong></div>}
@@ -203,6 +238,8 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
           if (includeGovernance) await openGovernance(result.nativeAssetSource);
         }}
         input={() => {
+          if(neuron && (!artwork || symbol!=='NEU' || name!=='Neuron' || !issuerControls || !includeGovernance ||
+            preset!=='currency' || fractionalUnits || units!=='1' || creatorUnits || pooled)) throw Error('Reopen the Neuron draft.');
           const asset = definition();
           const supply = parseAmount(asset.units);
           if (creatorQuantityMicro === null) throw Error('Enter a valid amount for units you keep.');
@@ -218,7 +255,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
           const salesWindow = opensAtKaiUPulse || closesAtKaiUPulse ? {
             ...(opensAtKaiUPulse ? { opensAtKaiUPulse } : {}), ...(closesAtKaiUPulse ? { closesAtKaiUPulse } : {}),
           } : undefined;
-          const common = { preset, ...(issuerControls ? { issuerControls: true } : {}), ...(salesWindow ? { salesWindow } : {}),
+          const common = { preset, ...(neuron ? {issueOnPurchase:true} : {}), ...(issuerControls ? { issuerControls: true } : {}), ...(salesWindow ? { salesWindow } : {}),
             ...(quantityIncrementMicro ? { quantityIncrementMicro } : {}) };
           const policy = inspectNativeCurrencyPolicy(pooled
             ? { ...common, kind: 'constant-product-pool', creatorQuantityMicro: creatorQuantityMicro.toString(), seedUsdCents: bankOperationDollars(seed) }
@@ -227,12 +264,26 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
           return { kind: 'issue-currency', definition: asset, policy };
         }}
         operations={async () => (await identity.backedAssetPublication()).operations(draft)}>
-        <button type="button" className="back-link" onClick={() => openStep('details')}><ArrowLeft size={16} />Edit currency details</button>
+        <button type="button" className="back-link" onClick={() => {
+          if(neuron){setNeuronOwner(undefined);setName('');setSymbol('');setArtwork(null);setDescription('');
+            setUnits('');setPrice('');setIncludeGovernance(false);setIssuerControls(false);}
+          openStep('details');
+        }}><ArrowLeft size={16} />{neuron?'Back to currencies':'Edit currency details'}</button>
         <header className="creation-intro currency-terms-heading">
           <h1 ref={stepHeading} tabIndex={-1} className="sheet-hero">Set currency terms.</h1>
         </header>
         {currencyPreview(false)}
-        <section className="currency-creation-panel" aria-labelledby={controlGroup + '-supply'}>
+        {neuron ? <section className="currency-creation-panel">
+          <h2>Issued on purchase</h2>
+          <div className="detail-list">
+            <div><span>Opening supply</span><strong>0 NEU</strong></div>
+            <div><span>Supply cap</span><strong>None</strong></div>
+            <div><span>Founder allocation</span><strong>0 NEU</strong></div>
+          </div>
+          <AmountInput label="Opening purchase price per NEU" value={price} onChange={setPrice} dollars />
+          <p className="small-copy">Each purchase funds the pool. Transfers keep supply unchanged. Sales retire units and return their share of the pool.</p>
+          <p className="small-copy">Review the charter after signing. Twin usage and subscription balances stay separate until funded conversion is available.</p>
+        </section> : <><section className="currency-creation-panel" aria-labelledby={controlGroup + '-supply'}>
           <h2 id={controlGroup + '-supply'}>Supply and pricing</h2>
           <div className="currency-creation-pair">
             <label className="form-field"><span>Supply cap</span>
@@ -303,7 +354,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
               </> : <p className="small-copy">Choose Issuer-managed to enable community governance.</p>}
             </div>
           </section>
-        </details>
+        </details></>}
       </NativeOperation>
       {issueSource && issuerControls && <section className="currency-creation-launch" aria-label="Configure currency governance">
         {!linkedCharter && <button ref={governanceButton} type="button" className="primary-button" disabled={openingGovernance} onClick={() => void openGovernance(issueSource)}>

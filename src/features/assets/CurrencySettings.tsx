@@ -88,6 +88,7 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
       <Suspense fallback={<InlineOpening label="Opening community governance" />}>
         <VotingBoard accountIdentity={identity} accountUid={accountUid} currency={{
           assetId, charterArtwork, charterDigest:charter, settingsHead:head.currency.governanceSettingsHead,
+          ...(head.currency.policy.kind==='fixed-reserve-pool'&&head.currency.policy.issueOnPurchase?{issueOnPurchase:true as const}:{}),
           priceUsdCentsPerUnit:currentPrice, ...(pooled?{poolPricing:true}:{}), salesPaused:head.currency.salesPaused===true,
           onApplied:asset=>{
             if(asset.currency?.governanceCharterSha256===charter&&asset.currency){

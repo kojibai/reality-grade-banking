@@ -7,7 +7,7 @@ import type {PublicNativeAssetBinding} from '../native-asset-public-binding';
 export function profileCurrency(asset:PublicNativeAssetBinding){
  const {symbol,supplyMicro,priceUsdCentsPerUnit,adaptiveSupply}=asset.currency!;
  return {id:asset.id,issuance:asset.issuanceSourceSha256,head:asset.headSourceSha256,
-  symbol,supplyMicro,priceUsdCentsPerUnit,adaptiveSupply,prices:heldCurrencyPriceHistory(asset.id,symbol)};
+  symbol,supplyMicro,priceUsdCentsPerUnit,adaptiveSupply:adaptiveSupply??asset.currency?.issueOnPurchase,prices:heldCurrencyPriceHistory(asset.id,symbol)};
 }
 export type ProfileCurrency=ReturnType<typeof profileCurrency>;
 

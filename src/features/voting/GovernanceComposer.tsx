@@ -5,6 +5,7 @@ import {readGovernanceTerms} from '../../receiz/governance-documents';
 import {CharterExecutionFields,PaymentFacts} from './CharterExecutionFields';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {charterTemplates, proposalDraft, proposalTemplates, ruleLabels, scopedRepresentation} from './governance-templates';
+import { neuronCharter } from './neuron-charter';
 import type {FoundingDraft} from './founding/prepare';
 import {CharterLogoPicker,GovernanceUpload,prepareCharterLogo} from './GovernanceFiles';
 import {CharterOffices} from './CharterOffices';
@@ -31,9 +32,10 @@ export function GovernanceComposer({currency,founding,member,identity,mode,owner
     }).catch(()=>{/* The charter can still use a manually chosen logo. */});
     return ()=>{active=false;};
   },[charterArtwork]);
-  const [step,setStep]=useState(1),[organization,setOrganization]=useState<string>(founding?.name??''),[founders,setFounders]=useState('');
-  const templates=founding?{...charterTemplates,[founding.name]:founding.rules}:charterTemplates;
-  const [template,setTemplate]=useState<string>(founding?.name??'Member association');
+  const neuron=mode==='charter'&&currency?.neuronDraft&&currency.issueOnPurchase;
+  const [step,setStep]=useState(1),[organization,setOrganization]=useState<string>(founding?.name??(neuron?'Neuron · NEU':'')),[founders,setFounders]=useState('');
+  const templates=currency?.issueOnPurchase?{...charterTemplates,Neuron:neuronCharter}:founding?{...charterTemplates,[founding.name]:founding.rules}:charterTemplates;
+  const [template,setTemplate]=useState<string>(founding?.name??(neuron?'Neuron':'Member association'));
   const [openRoll,setOpenRoll]=useState(Boolean(founding));
   const [holderVoting,setHolderVoting]=useState(false);
   const [custody,setCustody]=useState<'existing'|'founder'|'managed'>('existing');
@@ -66,7 +68,8 @@ export function GovernanceComposer({currency,founding,member,identity,mode,owner
   const execution=executions[template];
   const [office,setOffice]=useState(''),[selected,setSelected]=useState<string[]>([]);
   const [decision,setDecision]=useState<DecisionKind>('Policy'),[error,setError]=useState('');
-  const [minimumPrice,setMinimumPrice]=useState(''),[maximumPrice,setMaximumPrice]=useState(''),[allowSalesPause,setAllowSalesPause]=useState(true);
+  const opening=neuron?(BigInt(currency.priceUsdCentsPerUnit)/100n)+'.'+(BigInt(currency.priceUsdCentsPerUnit)%100n).toString().padStart(2,'0'):'';
+  const [minimumPrice,setMinimumPrice]=useState(opening),[maximumPrice,setMaximumPrice]=useState(opening),[allowSalesPause,setAllowSalesPause]=useState(true);
   const [venuePricing,setVenuePricing]=useState(false),[venueTerms,setVenueTerms]=useState(emptyVenuePricingTerms);
   const proposalUsesVenuePricing=!!charter?.document.terms.rules.execution?.currency?.servicePricing;
   const [newPrice,setNewPrice]=useState(''),[saleStatus,setSaleStatus]=useState<'current'|'open'|'paused'>('current'),[building,setBuilding]=useState(false);
@@ -244,7 +247,7 @@ export function GovernanceComposer({currency,founding,member,identity,mode,owner
       {currency&&<fieldset className="gov-box gov-form"><legend>Currency rules</legend>
         {currency.poolPricing?<p>The pool sets prices. This charter governs new sales.</p>:<><label>Lowest purchase price (USD)<input required inputMode="decimal" value={minimumPrice} onChange={e=>setMinimumPrice(e.target.value)}/></label>
         <label>{venuePricing?'Maximum purchase price (optional, USD)':'Highest purchase price (USD)'}<input required={!venuePricing} inputMode="decimal" value={maximumPrice} onChange={e=>setMaximumPrice(e.target.value)}/></label>
-        <label className="gov-check"><input type="checkbox" checked={venuePricing} onChange={e=>setVenuePricing(e.target.checked)}/>Set the purchase price from verified venue traffic</label>
+        {!currency.issueOnPurchase&&<label className="gov-check"><input type="checkbox" checked={venuePricing} onChange={e=>setVenuePricing(e.target.checked)}/>Set the purchase price from verified venue traffic</label>}
         {venuePricing&&<VenuePricingFields value={venueTerms} onChange={setVenueTerms}/>}</>}
         <label className="gov-check"><input type="checkbox" checked={allowSalesPause} onChange={e=>setAllowSalesPause(e.target.checked)}/>Allow votes to pause or reopen sales</label>
         <label className="gov-check"><input type="checkbox" checked={holderVoting} onChange={e=>setHolderVoting(e.target.checked)}/>Open voting to currency holders</label>
