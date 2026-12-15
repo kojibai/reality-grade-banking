@@ -10,7 +10,7 @@ import {proposalContent} from '../scripts/proposal-pages.mjs';
 
 it('registers separate indexable document-generation and agreement-signing entrances',()=>{
  for(const path of ['/ai-documents/','/sign-agreements/']){
-  const page=publicPage(path);expect(page,path).toBeDefined();expect(page?.noindex).not.toBe(true);expect(page?.title).toContain('AI counterpart');expect(page?.faq?.length).toBeGreaterThan(0);expect(publicPages.filter(row=>row.path===path)).toHaveLength(1);
+  const page=publicPage(path);expect(page,path).toBeDefined();expect(page?.noindex).not.toBe(true);expect(page?.title).toContain('Twin Intelligence');expect(page?.faq?.length).toBeGreaterThan(0);expect(publicPages.filter(row=>row.path===path)).toHaveLength(1);
  }
  expect(publicPage('/ai-documents/')?.title).toMatch(/PDF|Word/);expect(publicPage('/sign-agreements/')?.title).toContain('Receiz ID');
 });
@@ -18,7 +18,7 @@ it('registers separate indexable document-generation and agreement-signing entra
 it('serves useful complete document and signing content before JavaScript without claiming a signed sample',()=>{
  for(const page of agreementPages){
   const doc=new DOMParser().parseFromString(agreementContent(page),'text/html');
-  expect(doc.querySelector('main h1')?.textContent).toBe(page.heading.replaceAll('<br>',''));expect(doc.body.textContent).toContain('an AI version of you');
+  expect(doc.querySelector('main h1')?.textContent).toBe(page.heading.replaceAll('<br>',''));expect(doc.body.textContent).toContain('your personal Intelligence');
   expect(doc.body.textContent).toMatch(/selected recent excerpts/);expect(doc.body.textContent).toMatch(/full (chat )?history stays available/i);
   for(const [question,answer]of agreementQuestions[page.agreementPage]){expect(doc.querySelector('#questions')?.textContent).toContain(question);expect(doc.querySelector('#questions')?.textContent).toContain(answer);}
   for(const href of ['/#account/messages','/business/','/proposals/','/client-communication/'])expect(doc.querySelector(`a[href="${href}"]`),href).not.toBeNull();

@@ -47,7 +47,7 @@ export function createClientWorkSession(){
   return{content,snapshot:()=>state,proposal,document,addDocument:addFile,
    setMessageDraft:(messageDraft:string)=>publish({messageDraft}),setTwinDraft:(twinDraft:string)=>publish({twinDraft}),
    addMessage(){const body=state.messageDraft.trim();if(!body)return;publish({messages:[...state.messages,{id:'local-'+(++sequence),author:'you',body}],messageDraft:'',notice:'Message added to this example only.'});},
-   askTwin(){const body=state.twinDraft.trim();if(!body)return;publish({twin:[...state.twin,{id:'twin-'+(++sequence),author:'you',body},{id:'twin-'+(++sequence),author:'twin',body:content.scriptedTwinReply}],twinDraft:'',notice:'Scripted Twin response. No AI service was called.'});},
+   askTwin(){const body=state.twinDraft.trim();if(!body)return;publish({twin:[...state.twin,{id:'twin-'+(++sequence),author:'you',body},{id:'twin-'+(++sequence),author:'twin',body:content.scriptedTwinReply}],twinDraft:'',notice:'Scripted Twin response. No Intelligence service was called.'});},
    prepareReply(){publish({messageDraft:content.suggestedReply,notice:'Reply prepared. Edit it before adding it to the example.'});},
    continueConversation(){publish({messages:[...state.messages,{id:'local-'+(++sequence),author:'client',body:content.followup.body}],notice:'A fictional client follow-up was added.'});},
   };

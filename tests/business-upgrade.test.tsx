@@ -55,7 +55,7 @@ it('scrolls only the explicit Business landing to the payment action once, prese
   const review=host.querySelector<HTMLElement>('.bank-twin-upgrade')!;expect(review.scrollTop).toBe(1200);
   review.scrollTop=180;await act(async()=>root.render(<TwinUpgradePanel {...props}/>));expect(review.scrollTop).toBe(180);
   await act(async()=>root.render(<TwinUpgradePanel {...props} paymentLandingId="next-click"/>));expect(review.scrollTop).toBe(1200);
-  expect(host.textContent).not.toContain('monthly AI usage credits');
+  expect(host.textContent).not.toContain('monthly Intelligence usage credits');
   for(const value of ['what came in','what went out','payment requests','client follow-ups','Less financial admin'])expect(host.textContent).toContain(value);
  }finally{height.mockRestore();await act(async()=>root.unmount());host.remove();}
 });

@@ -4,7 +4,7 @@ import {bankMarkPaths} from '../../branding/bank-mark.mjs';
 
 const scene=(topic,lines,caption,image,alt,theme='navy')=>({topic,lines,caption,image,alt,theme});
 export const featuredShareScenes=Object.freeze({
- 'solution-agent':scene('Your agent',['Your agent.','Still with you.'],'Spend less time bringing AI up to speed.','proof-network','Three glass frames stay connected around a cobalt crystal.'),
+ 'solution-agent':scene('Your agent',['Your agent.','Still with you.'],'Spend less time bringing Intelligence up to speed.','proof-network','Three glass frames stay connected around a cobalt crystal.'),
  learn:scene('The foundations',['Your value.','Connected.'],'Explore how Bankeiz works.','proof-transfer','An electric blue connection joins two glass Originals.','paper'),
  business:scene('Bankeiz Business',['Less money admin.','More control.'],'Clients, work, and payments in one place.','business-glass','Blue current moves through layers of precise optical glass.'),
  vaults:scene('Your Vaults',['Yours to hold.','Yours to unlock.'],'Keep your money, assets, and their proof.','proof-vault','A glass vault shelters its Original, with a key outside.'),

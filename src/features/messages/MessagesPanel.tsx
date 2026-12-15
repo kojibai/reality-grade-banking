@@ -681,7 +681,7 @@ function MessagesSession({identity,active,onClose,onOpen,onPreparePayment,heldLe
       if(!pending.signal.aborted&&live()){
         if(!isTwin&&id&&cause instanceof MessagingError&&cause.ambiguous){
           if(cause.acknowledgedMessageId){acknowledged=true;clearOutgoing();}
-          setNotice(cause.acknowledgedMessageId?'Your message was received. The AI reply is incomplete; refresh to inspect it.':'Delivery is not confirmed. Check the conversation before sending again.');
+          setNotice(cause.acknowledgedMessageId?'Your message was received. The Intelligence reply is incomplete; refresh to inspect it.':'Delivery is not confirmed. Check the conversation before sending again.');
           await Promise.all([refreshThread(id,pending.signal),refreshInbox(pending.signal)]);
         }else if(isTwin&&exhaustedCredits(cause)){setCreditsNeededFor(identity);if(!await pauseMoneyTask())setPendingTwin(null);setTwinDraft(current=>current||text);setNotice('Add Neurons to keep going. Your conversation and completed work are still here.');}else setNotice(isTwin?'Agent response is not confirmed. Check the previous request before asking again. '+errorText(cause):errorText(cause));
       }

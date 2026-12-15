@@ -60,6 +60,6 @@ it('sends the canonical agentic finance Learn context through the existing publi
   return Response.json({ok:true,world:{username:'bjklock'},reply:{message:'Native reply'}});
  }});
  expect(response.ok).toBe(true);
- expect(payload.clientContext).toMatchObject({pagePath:'/learn/agentic-finance/',pageTitle:'Agentic finance: AI agents, payments and verifiable receipts'});
+ expect(payload.clientContext).toMatchObject({pagePath:'/learn/agentic-finance/',pageTitle:'Agentic finance: Intelligence agents, payments and verifiable receipts'});
  expect(payload.visitorKey).toBe('guest_existing_123456');
 });

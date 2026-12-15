@@ -34,7 +34,7 @@ function paymentFlow() {
     <div><h3>${label}</h3><p>${detail}</p></div></section>`).join('');
   return `<section class="learn-shell af-section" id="payment-flow">
     <h2>From request to receipt.</h2>
-    <p class="af-lead">Agentic finance puts AI to work on money tasks. It can check whether an invoice was paid or work out what’s left after upcoming bills. When it prepares a payment, you see the details before you authorize it and get a receipt when it goes through.</p>
+    <p class="af-lead">Agentic finance puts Intelligence to work on money tasks. It can check whether an invoice was paid or work out what’s left after upcoming bills. When it prepares a payment, you see the details before you authorize it and get a receipt when it goes through.</p>
     <fieldset class="af-flow"><legend class="af-visually-hidden">Explore the payment flow</legend>${controls}
       <svg viewBox="0 0 960 80" preserveAspectRatio="none" class="af-trace" fill="none" aria-hidden="true">${traces}</svg>
       <div class="af-flow-details">${details}</div>
@@ -43,9 +43,9 @@ function paymentFlow() {
 
 function financeConversation() {
   const copy = [
-    ['Talk to BJ.', 'Ask BJ’s live AI.'],
-    ['BJ’s AI Twin · His Receiz continuity · Your conversation', 'BJ Klock’s AI assistant · Live conversation'],
-    ['Sending shares this conversation with BJ’s AI Twin.', 'Sending shares this conversation with BJ Klock’s AI assistant.'],
+    ['Talk to BJ.', 'Ask BJ’s live Intelligence.'],
+    ['BJ’s Twin Intelligence · His Receiz continuity · Your conversation', 'BJ Klock’s Intelligence · Live conversation'],
+    ['Sending shares this conversation with BJ’s Twin Intelligence.', 'Sending shares this conversation with BJ Klock’s Intelligence.'],
     ['Tell me what you create, what you need or who you want to bring together. We can work through how the proof-native economy fits your situation, then find a time with BJ if you would like.', 'Give me a hypothetical payment, an invoice with a partial deposit, or a spending decision. I can walk through the records to check, the approval to make, and the evidence to keep.'],
     ['I create things people value. How can I share that value directly?', 'A client owes $400 and has paid $150. Work through the amount still due, what a payment request should show, and what would confirm receipt. Use only this hypothetical example.'],
     ['I want to share what I create', 'Work out what’s still owed'],
@@ -62,7 +62,7 @@ function financeConversation() {
     ['The next step that matters to you', 'How to inspect the resulting receipt'],
     ['Ask questions, work through the fit and arrange a time here by replying when you are ready. The existing Receiz conversation, contact and calendar paths preserve the context under their native rules.', 'For your own financial actions, open your Bankeiz account and use its normal review and approval flow.'],
     ['Your information and continuity', 'How this conversation is handled'],
-    ['BJ Klock’s public Twin (@bjklock) with its relationship memory', 'BJ Klock’s public AI assistant (@bjklock), which can remember your conversation'],
+    ['BJ Klock’s public Twin (@bjklock) with its relationship memory', 'BJ Klock’s public Intelligence (@bjklock), which can remember your conversation'],
   ];
   return copy.reduce((html,[from,to])=>html.replaceAll(from,to),cooperativeConversation('together'));
 }
@@ -72,7 +72,7 @@ export function agenticFinanceContent(learnHeader) {
   <section class="learn-shell af-hero"><div class="af-hero-copy"><h1>${agenticFinancePage.headline[0]}<br><span>${agenticFinancePage.headline[1]}</span></h1><p>${agenticFinancePage.intro}</p><div class="af-actions"><a class="learn-button button-cobalt" href="#demo">Try a money task ${arrow}</a><a class="text-action" href="#payment-flow">See how it works ${down}</a><a class="text-action" href="#live-twin" data-intelligence-twin>Meet your Twin ${arrow}</a></div></div><div class="af-hero-media">${financeOrbit()}</div></section>
   ${paymentFlow()}
   <section class="learn-shell af-section af-demo" id="demo">${dailyMoneyWalkthrough({id:'agentic-finance-demo',title:'Try a money decision.'})}</section>
-  <section class="af-live" id="live-twin"><div class="learn-shell af-section"><div class="ti-illustrated"><div><h2>Bring your own scenario.</h2><p class="af-lead">Ask the live AI to work out what’s outstanding, walk through a supplier payment, or see if a purchase fits after upcoming bills.</p></div>${intelligenceArtwork({
+  <section class="af-live" id="live-twin"><div class="learn-shell af-section"><div class="ti-illustrated"><div><h2>Bring your own scenario.</h2><p class="af-lead">Ask the live Intelligence to work out what’s outstanding, walk through a supplier payment, or see if a purchase fits after upcoming bills.</p></div>${intelligenceArtwork({
     scene:'finance-showcase',
     src:'/learn/twin-intelligence/finance-feature.webp',
     alt:'Separate records send light into a sapphire crystal brain to inform a money decision.',

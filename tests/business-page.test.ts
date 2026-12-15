@@ -49,14 +49,14 @@ it('makes the monthly value concrete and keeps metered usage in billing details'
  expect(hero.querySelector('.business-offer ul')).toBeNull();
  expect(hero.querySelector('.business-intro a')?.getAttribute('href')).toBe('#client-workspace');
  expect(doc.querySelector('#client-workspace [data-client-work-root]')).not.toBeNull();
- expect(hero.textContent).not.toMatch(/credits|7,500|Creator AI/);
+ expect(hero.textContent).not.toMatch(/credits|7,500|Creator Intelligence/);
  expect(hero.textContent).toContain('your Twin can draft documents using the context you choose');
- expect(hero.textContent).toContain('AI replies are labeled, and you approve signing, bookings and payments');
+ expect(hero.textContent).toContain('Intelligence replies are labeled, and you approve signing, bookings and payments');
  expect(doc.querySelector('.business-terms')?.textContent).toContain('Opens your agent. Creates a Receiz ID if needed. Review before paying.');
  expect(doc.querySelector('.business-existing')?.getAttribute('href')).toBe('/#account/messages');
  expect(doc.querySelector('.business-workflow')?.textContent).toContain('available history');
  expect(doc.querySelector('.business-workflow')?.textContent).toContain('Review the details');
  expect(doc.querySelector('.business-benefits')?.textContent).toContain('source behind each answer');
- expect(doc.querySelector('.business-faq')?.textContent).toContain('7,500 monthly AI usage credits; use is metered');
+ expect(doc.querySelector('.business-faq')?.textContent).toContain('7,500 monthly Intelligence usage credits; use is metered');
  expect(doc.querySelector('a[href="/fit/"]')).not.toBeNull();
 });

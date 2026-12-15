@@ -2,7 +2,7 @@
 export const standardHierarchy=Object.freeze([
  ['Proof-native economy','Value with its required source, rights and evidence.','/learn/proof-native-economy/'],
  ['Reality-grade banking','Banking that preserves the economy’s identity, ownership and continuity laws.','/learn/reality-grade-banking/'],
- ['Reality-grade infrastructure','Receiz SDK, MCP and AI Skills implement the primitives.','/docs/infrastructure/'],
+ ['Reality-grade infrastructure','Receiz SDK, MCP and Intelligence Skills implement the primitives.','/docs/infrastructure/'],
 ]);
 export const standardPages=[
   {
@@ -41,7 +41,7 @@ export const standardPages=[
       ],
       [
         "The standard is open to inspection.",
-        "Reality-grade banking is the interaction standard of the proof-native economy. Receiz supplies the reality-grade infrastructure through its SDK, MCP and AI Skills. Independent implementations must demonstrate conformance to the same applicable identity, ownership, value, history and continuity laws."
+        "Reality-grade banking is the interaction standard of the proof-native economy. Receiz supplies the reality-grade infrastructure through its SDK, MCP and Intelligence Skills. Independent implementations must demonstrate conformance to the same applicable identity, ownership, value, history and continuity laws."
       ],
       [
         "What must remain true.",
@@ -296,7 +296,7 @@ export const standardPages=[
     "faq": [
       [
         "Is everything free?",
-        "The source license and free core primitives do not make every hosting service, processor or AI operation free. The selected service and payment review establish the actual price."
+        "The source license and free core primitives do not make every hosting service, processor or Intelligence operation free. The selected service and payment review establish the actual price."
       ],
       [
         "Where do I check a charge?",
@@ -412,7 +412,7 @@ export const standardPages=[
       ],
       [
         "The infrastructure.",
-        "Receiz supplies identity, sealed artifacts, verification, ownership, Settlement and continuity through the SDK, MCP and AI Skills. These are implemented primitives that applications compose under the existing authority boundaries."
+        "Receiz supplies identity, sealed artifacts, verification, ownership, Settlement and continuity through the SDK, MCP and Intelligence Skills. These are implemented primitives that applications compose under the existing authority boundaries."
       ],
       [
         "The open implementation.",
@@ -478,7 +478,7 @@ export const standardPages=[
     "sections": [
       [
         "A working example you can use.",
-        "BJ’s real AI Twin is available in the live demonstration. Ask a question, keep the conversation going and share details naturally. The configured native contact and calendar tools can preserve the relationship and confirm an appointment."
+        "BJ’s real Twin Intelligence is available in the live demonstration. Ask a question, keep the conversation going and share details naturally. The configured native contact and calendar tools can preserve the relationship and confirm an appointment."
       ],
       [
         "A payment with its record.",
@@ -560,7 +560,7 @@ export const standardPages=[
       ],
       [
         "Build on the same standard.",
-        "Use the existing SDK, MCP and AI Skills for the integration your application needs. The payment quick start and typed example cover the supported merchant lifecycle without creating a second ledger or new financial authority."
+        "Use the existing SDK, MCP and Intelligence Skills for the integration your application needs. The payment quick start and typed example cover the supported merchant lifecycle without creating a second ledger or new financial authority."
       ]
     ],
     "related": [

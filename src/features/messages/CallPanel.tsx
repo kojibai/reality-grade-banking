@@ -106,7 +106,7 @@ export function CallPanel({identity,conversationId,conversationTitle,userId,init
         {live&&<button type="button" className="bank-call-leave" aria-label={state.joined?'Leave call':'Cancel joining call'} onClick={()=>void controller.leave()}><PhoneOff size={22}/></button>}
       </div>
       {state.joined&&state.call?.viewerPermissions?.canEndCall===true&&<button type="button" className="bank-call-end" onClick={()=>void controller.end()}>End call for everyone</button>}
-      {!!participants.length&&<ul className="bank-call-participants" aria-label="Joined call participants">{participants.map(p=><li key={p.id??p.userId}>{p.userId===userId?'You':p.displayName}{p.participantKind==='ai'?' · AI':''}{p.mutedByModerator?' · Muted by moderator':''}</li>)}</ul>}
+      {!!participants.length&&<ul className="bank-call-participants" aria-label="Joined call participants">{participants.map(p=><li key={p.id??p.userId}>{p.userId===userId?'You':p.displayName}{p.participantKind==='ai'?' · Intelligence':''}{p.mutedByModerator?' · Muted by moderator':''}</li>)}</ul>}
     </div>
   </section>;
 }

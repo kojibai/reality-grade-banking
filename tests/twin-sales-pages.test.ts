@@ -49,7 +49,7 @@ it.each(['/your-twin/','/action/'])('publishes %s with both sides, native conver
  expect(purchase.length).toBeGreaterThanOrEqual(3);
  for(const button of purchase)expect(button.getAttribute('href')).toBe('/#account/messages/business');
  expect(doc.querySelectorAll('[data-coop-twin]')).toHaveLength(1);
- expect(doc.querySelector('.coop-twin-top p')?.textContent).toContain('AI Twin');
+ expect(doc.querySelector('.coop-twin-top p')?.textContent).toContain('Twin Intelligence');
  expect(doc.querySelector('#conversation [data-twin-composer]')).not.toBeNull();
  expect(doc.querySelector('#conversation [data-twin-book-form]')).toBeNull();expect(doc.querySelector('#conversation [data-twin-composer]')?.textContent).toContain('Sending shares this conversation');
  expect(doc.querySelector('[data-twin-composer] input[name=consent]')).toBeNull();expect(doc.querySelector('[data-twin-composer]')?.textContent).toContain('Sending shares this conversation');

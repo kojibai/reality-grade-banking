@@ -246,7 +246,7 @@ export const clientWorkGuides = [
     title: "How to turn a client brief into a proposal",
     description: "Separate confirmed needs from assumptions, define deliverables and dependencies, and prepare a proposal the client can review without invented details.",
     intro: "Turn a brief into a proposal by separating confirmed needs from unknowns, translating the intended outcome into specific deliverables and reviewing the responsibilities, price and timing. Do not turn every sentence in the brief into a promise. Ask about important gaps before presenting a confident scope or mark the proposal as conditional on those answers.",
-    problem: "Briefs mix goals, preferences, background and possible ideas. A proposal becomes unreliable when an appealing example is mistaken for required work or an AI draft fills missing facts with plausible details.",
+    problem: "Briefs mix goals, preferences, background and possible ideas. A proposal becomes unreliable when an appealing example is mistaken for required work or a draft from Intelligence fills missing facts with plausible details.",
     sections: [
       {
         heading: "Sort the brief into facts, preferences and questions",
