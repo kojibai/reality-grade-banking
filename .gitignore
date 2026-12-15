@@ -16,6 +16,7 @@ test-results/
 /server/asset-runtime/*.mjs
 
 /server/profile-runtime/*.mjs
+/server/profile-runtime/*.css
 
 # Reproducible, document-only PDF resources
 /public/pdf-runtime/
