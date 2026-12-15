@@ -9,6 +9,7 @@ import type {BankOperationInput} from '../src/receiz/bank-operations';
 // and authenticated transport are isolated protocol fixtures here.
 const p=vi.hoisted(()=>({checkout:null as unknown,checkoutReads:0,generic:null as unknown,payment:null as unknown,asset:null as unknown,wallet:null as unknown,market:null as unknown,note:null as unknown,credit:null as unknown,certificate:null as unknown,storedHead:null as unknown,marketReads:0,request:vi.fn(),qualify:vi.fn(),locks:vi.fn()}));
 vi.mock('../src/receiz/identity-vault',async original=>({...await original<typeof import('../src/receiz/identity-vault')>(),
+ loadMarketGuardStates:async()=>{p.checkoutReads++;return {credits:p.credit,certificates:p.certificate,checkout:p.checkout,payments:p.payment,assets:p.asset,sends:p.wallet};},
  loadHostedCheckoutState:async()=>{p.checkoutReads++;return p.checkout;},loadOfflineNoteState:async()=>p.note,loadPreparedNoteState:async()=>null,loadConnectedNoteState:async()=>null,loadTwinCreditPurchaseState:async()=>p.credit,loadShareCertificateState:async()=>p.certificate,
  loadWalletObservation:async()=>p.storedHead,assertWalletSendCustody:async()=>{if((p.storedHead as {source?:string}|null)?.source==='local-note-head')throw Error('BANK_WALLET_LOCAL_HEAD_REQUIRED');},loadAccountLedgerState:async()=>null,loadReceivedNoteDepositState:async()=>null,loadBankOperation:async()=>p.generic,
  loadNativePaymentState:async()=>p.payment,loadNativeAssetState:async()=>p.asset,loadWalletSendState:async()=>p.wallet,loadMarketTradeState:async()=>{p.marketReads++;return p.market;},
@@ -128,9 +129,9 @@ it('uses the registered Bank application for connected Market read consent',asyn
 
 it.each(['buy','sell'] as const)('opens %s review with one locked Market checkpoint read',async side=>{
  const identity=await open();try{
-  const api=await identity.marketTrade!();p.marketReads=0;
+  const api=await identity.marketTrade!();p.marketReads=0;p.checkoutReads=0;
   await expect(api.prepare({marketItemId:'asset:one',side,...(side==='buy'?{amountUsdCents:'100'}:{shareQuantityMicro:'1000000'})})).rejects.toThrow('BANK_MARKET_IDENTITY_CHANGED');
-  expect(p.marketReads).toBe(1);expect(p.request).not.toHaveBeenCalled();
+  expect(p.marketReads).toBe(1);expect(p.checkoutReads).toBe(1);expect(p.request).not.toHaveBeenCalled();
  }finally{identity.dispose();}
 });
 

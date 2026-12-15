@@ -729,25 +729,41 @@ export async function savePrivateHistoryCache(binding: { artifactSha256: string 
 
 /** Encrypted note choreography; all financial sources are reopened by v129. */
 async function loadNoteState(binding: { artifactSha256: string }, family: string): Promise<unknown> {
-  const key = `${family}|${BANK_STORAGE_APPLICATION_ID}|${binding.artifactSha256}`, db = await database();
-  let saved:SavedIdentity|undefined,row:PrivateBankOperation|undefined;
-  // Identity and checkpoint must come from one storage snapshot. Crypto stays
-  // outside the transaction; this read never changes or replaces financial state.
+  return (await loadNoteStates(binding,[family]))[0];
+}
+
+// The Market guard runs under the account and Note locks. Take a fresh
+// snapshot on review and again on approval, using the same identity read.
+export async function loadMarketGuardStates(binding:{artifactSha256:string}) {
+  const [credits,certificates,checkout,payments,assets,sends]=await loadNoteStates(binding,[
+    'twin-credit-purchase','share-certificates','hosted-checkouts','native-payments','native-assets',walletSendFamily(),
+  ]);
+  return {credits,certificates,checkout,payments,assets,sends};
+}
+async function loadNoteStates(binding:{artifactSha256:string},families:readonly string[]):Promise<unknown[]> {
+  const keys=families.map(family=>`${family}|${BANK_STORAGE_APPLICATION_ID}|${binding.artifactSha256}`), db = await database();
+  let saved:SavedIdentity|undefined;
+  const rows:(PrivateBankOperation|undefined)[]=[];
   try { await new Promise<void>((resolve,reject)=>{
-    const tx=db.transaction(['identity','operations']),identity=tx.objectStore('identity').get('current'),checkpoint=tx.objectStore('operations').get(key);
-    identity.onsuccess=()=>{saved=identity.result;};checkpoint.onsuccess=()=>{row=checkpoint.result;};
+    const tx=db.transaction(['identity','operations']),identity=tx.objectStore('identity').get('current');
+    identity.onsuccess=()=>{saved=identity.result;};
+    const operations=tx.objectStore('operations');
+    keys.forEach((key,i)=>{const checkpoint=operations.get(key);checkpoint.onsuccess=()=>{rows[i]=checkpoint.result;};});
     tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??Error('BANK_NOTE_STORAGE_UNAVAILABLE'));
   }); } finally { db.close(); }
   if(!saved)throw Error('BANK_NOTE_IDENTITY_UNAVAILABLE');
   const identity=saved;
   await atNoteStage('saved-note-identity',()=>sameSavedIdentity(identity,binding));
-  if (!row) return null;
-  const checkpoint=row,open=async()=>{
-    if(checkpoint.key!==key||new Uint8Array(checkpoint.iv).byteLength!==12||checkpoint.bytes.byteLength<16||checkpoint.bytes.byteLength>32*1024*1024+16)throw Error('BANK_NOTE_PRIVATE_SOURCE_INVALID');
-    const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(checkpoint.iv),additionalData:new TextEncoder().encode(key)},identity.wrappingKey,checkpoint.bytes);
-    return JSON.parse(new TextDecoder().decode(bytes));
-  };
-  return family==='offline-notes'?atNoteStage('offline-note-checkpoint',open):family==='prepared-notes'?atNoteStage('prepared-note-checkpoint',open):family==='received-note-deposits'?atNoteStage('received-note-checkpoint',open):open();
+  return Promise.all(keys.map(async(key,i)=>{
+    const family=families[i],row=rows[i];
+    if (!row) return null;
+    const checkpoint=row,open=async()=>{
+      if(checkpoint.key!==key||new Uint8Array(checkpoint.iv).byteLength!==12||checkpoint.bytes.byteLength<16||checkpoint.bytes.byteLength>32*1024*1024+16)throw Error('BANK_NOTE_PRIVATE_SOURCE_INVALID');
+      const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(checkpoint.iv),additionalData:new TextEncoder().encode(key)},identity.wrappingKey,checkpoint.bytes);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    };
+    return family==='offline-notes'?atNoteStage('offline-note-checkpoint',open):family==='prepared-notes'?atNoteStage('prepared-note-checkpoint',open):family==='received-note-deposits'?atNoteStage('received-note-checkpoint',open):open();
+  }));
 }
 async function saveNoteState(binding: { artifactSha256: string; keyId?: string }, family: string, value: unknown, expected: unknown, observation?: import('./wallet-observation').WalletObservation): Promise<void> {
   const saved = await held(); if (!saved) throw new Error('BANK_NOTE_IDENTITY_UNAVAILABLE'); await sameSavedIdentity(saved, binding);

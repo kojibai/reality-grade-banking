@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest';
 import {syntheticMarketRecord,syntheticMarketQuote} from './fixtures/market-trade';
-import {createMarketTrade} from '../src/receiz/market-trade';
+import {createMarketTrade,validateMarketTradeState} from '../src/receiz/market-trade';
 const uid='10000000-0000-4000-8000-000000000001',intentId='10000000-0000-4000-8000-000000000002',tradeId='10000000-0000-4000-8000-000000000004';
 function fixture(){
  let state:any=null,record:any=null;const write=vi.fn(async(next:any,previous:any)=>{expect(state).toEqual(previous);state=structuredClone(next);});
@@ -119,4 +119,17 @@ it.each(['buy','sell'] as const)('requests only needed wallet context for %s rev
 it('publishes a read-only share refresh only after retaining a recorded trade, and observer failure cannot change the outcome',async()=>{
  const f=fixture(),observed=vi.fn((_event:Event)=>{expect(f.state.current.status).toBe('recorded');throw Error('display observer failed');});vi.stubGlobal('dispatchEvent',observed);
  try{const api=createMarketTrade(f.options),review=await api.prepare({marketItemId:'asset:one',side:'buy',amountUsdCents:'1000'});expect(observed).not.toHaveBeenCalled();expect((await api.execute(review,review.digest)).status).toBe('recorded');expect(observed).toHaveBeenCalledOnce();expect(observed.mock.calls[0]?.[0]).toMatchObject({type:'bankeiz:market-shares-changed',detail:{clientNonce:review.body.clientNonce}});}finally{vi.unstubAllGlobals();}
+});
+
+it('checks the entire retained history across verification batches and rejects changed bodies',async()=>{
+ const f=fixture(),api=createMarketTrade(f.options),r=await api.prepare({marketItemId:'asset:one',side:'buy',amountUsdCents:'1000'});
+ await api.execute(r,r.digest);
+ const state=structuredClone(f.state);
+ state.history=Array.from({length:35},()=>structuredClone(state.current));
+ expect(await validateMarketTradeState(state,f.options.ownerReceizId)).toBe(state);
+ state.history[17].body.amountUsd='11.00';
+ await expect(validateMarketTradeState(state,f.options.ownerReceizId)).rejects.toThrow('BANK_MARKET_CHECKPOINT_INVALID');
+ state.history[17].body.amountUsd='10.00';
+ state.history[34].review.title='changed';
+ await expect(validateMarketTradeState(state,f.options.ownerReceizId)).rejects.toThrow('BANK_MARKET_CHECKPOINT_INVALID');
 });

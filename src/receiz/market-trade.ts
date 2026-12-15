@@ -35,13 +35,19 @@ function recorded(raw:unknown,c:Checkpoint):MarketTradeOutcome{
  return{status:'recorded',clientNonce:b.clientNonce,tradeId:t.id,side:b.side,shareQuantityMicro:t.share_quantity_micro,settlementUsdCents:t.settlement_usd_cents};
 }
 export async function validateMarketTradeState(raw:unknown,ownerReceizId?:string):Promise<MarketTradeState|null>{
- if(raw==null)return null;const s=object(raw),digest=async(value:unknown)=>(await loadReceiz()).digestReceizCanonicalV122(value);
+ if(raw==null)return null;const s=object(raw);
  if(s.schema!=='bank.market-trades.v1'||s.authority!=='market-observation'||!Array.isArray(s.history)||s.history.length>1000)throw Error('BANK_MARKET_CHECKPOINT_INVALID');
- for(const item of [...s.history,s.current]){const c=object(item),r=object(c.review) as MarketTradeReview;validateBody(c.body);validateBody(r.body);
+ const {canonicalizeReceizV122,digestReceizCanonicalV122:digest}=await loadReceiz();
+ // Compare the exact canonical bodies. Verify every review, with bounded
+ // crypto concurrency even at the 1,000-entry history limit.
+ const entries=[...s.history,s.current];
+ async function check(item:unknown){const c=object(item),r=object(c.review) as MarketTradeReview;validateBody(c.body);validateBody(r.body);
   if(c.failure!==undefined&&(!validMarketFailure(c.failure)||c.status!=='not-sent'||c.reason!=='market_trade_rejected'))throw Error('BANK_MARKET_CHECKPOINT_INVALID');
-  if(r.schema!=='bank.market-review.v1'||typeof r.ownerReceizId!=='string'||(ownerReceizId!==undefined&&r.ownerReceizId!==ownerReceizId)||!uuid(r.accountUid)||r.digest!==await digest(Object.fromEntries(Object.entries(r).filter(([k])=>k!=='digest')))||await digest(c.body)!==await digest(r.body)||!['unknown','recorded','not-sent'].includes(c.status))throw Error('BANK_MARKET_CHECKPOINT_INVALID');
+  if(r.schema!=='bank.market-review.v1'||typeof r.ownerReceizId!=='string'||(ownerReceizId!==undefined&&r.ownerReceizId!==ownerReceizId)||!uuid(r.accountUid)||r.digest!==await digest(Object.fromEntries(Object.entries(r).filter(([k])=>k!=='digest')))||canonicalizeReceizV122(c.body)!==canonicalizeReceizV122(r.body)||!['unknown','recorded','not-sent'].includes(c.status))throw Error('BANK_MARKET_CHECKPOINT_INVALID');
   if(c.status==='recorded')recorded(c.record,c as Checkpoint);if(c.status==='not-sent'){if(['market_trade_canceled','market_trade_rejected'].includes(c.reason)){const result=closed(c.record,c as Checkpoint);if(result.status!=='not-sent'||result.reason!==c.reason)throw Error('BANK_MARKET_CHECKPOINT_INVALID');}else if(!['invalid_token','insufficient_scope','access_denied'].includes(c.reason))throw Error('BANK_MARKET_CHECKPOINT_INVALID');}
- }return s as MarketTradeState;
+ }
+ for(let i=0;i<entries.length;i+=16)await Promise.all(entries.slice(i,i+16).map(check));
+ return s as MarketTradeState;
 }
 /** Connected Market observations retain original transaction rows. They are not
  * native receipts and do not establish irreversible Offline Note custody. */
