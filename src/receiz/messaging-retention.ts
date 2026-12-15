@@ -132,7 +132,7 @@ export function projectMessagingDisplay(source:MessagingDisplaySource):Messaging
   }
   if(source.twinHistory){
     const twin=projectTwinHistoryDisplay(source.twinHistory,source.accountUid,retainedTwinSettings(source.twinHistory.settings,source.accountUid));
-    if(twin.selectedThreadKey||twin.threads.length||twin.directory.length||twin.settings)display.twinHistory=twin;
+    if(twin.selectedThreadKey||twin.threads.length||twin.directory.length||twin.settings||twin.work||twin.neurons)display.twinHistory=twin;
   }
   return display;
 }
@@ -178,7 +178,7 @@ export async function openMessagingRetention({load,save,isOpen}:{load:()=>Promis
     capture,
     retainTwinAccess(accountUid:string,twinAccess:boolean){
       const held=pending??known;if(held&&held.accountUid!==accountUid)return;
-      capture({...held??{accountUid,inbox:[],pages:[]},twinAccess});
+      if(held?.twinAccess!==twinAccess)capture({...held??{accountUid,inbox:[],pages:[]},twinAccess});
     },
     retainTwinAccessQuestions(accountUid:string,questions:readonly TwinAccessQuestion[]){
       const held=pending??known;if(held&&held.accountUid!==accountUid)return;

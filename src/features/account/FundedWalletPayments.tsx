@@ -187,7 +187,7 @@ export function FundedWalletSend({identity,request,recipientLabel,onRefresh,onNe
   const [noteSend,setNoteSend]=useState<{note:BankNoteImage|BankReceivedNoteDeposit|BankForwardedNote;recipient:string}>();
   const [pairing,setPairing]=useState<{offer:WalletOffer;frames:OpticalFrames;input:ReturnType<typeof request>}|null>(null);
   const [connectionNotice,setConnectionNotice]=useState('');
-  const pairReader=useRef(readOpticalNoteFrames('wallet'));
+  const [pairReader]=useState(()=>({current:readOpticalNoteFrames('wallet')}));
   const [pendingBundle,setPendingBundle]=useState<string|null>(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[approved,setApproved]=useState(false);
   const running=useRef(false);
@@ -381,15 +381,7 @@ export function FundedWalletReceive({identity,offline,onRefresh,linkedPayment,on
   const recoveryFiles=recoveryCopies?.identity===identity?recoveryCopies.files:[];
   const paymentToAccept=linkedPayment&&linkedPayment!==savedLink?linkedPayment:undefined;
   useEffect(()=>{if(offline||linkedPayment)setExpanded(true);},[offline,linkedPayment]);
-  useEffect(()=>{
-    if(!expanded||!identity.fundedWallet)return;
-    let current=true;
-    void identity.fundedWallet().then(wallet=>wallet.latestRecoveryFiles?.()).then(files=>{
-      if(current&&files)setRecoveryCopies({identity,files});
-    }).catch(()=>{});
-    return()=>{current=false;};
-  },[identity,expanded]);
-  const reader=useRef(readOpticalNoteFrames('wallet'));
+  const [reader]=useState(()=>({current:readOpticalNoteFrames('wallet')}));
   const [status,setStatus]=useState(''),[error,setError]=useState('');
   const [noteHandoff,setNoteHandoff]=useState<BankReceivedNoteDeposit|BankForwardedNote>();
   const [noteReceivingQr,setNoteReceivingQr]=useState<OpticalFrames>();
@@ -400,16 +392,37 @@ export function FundedWalletReceive({identity,offline,onRefresh,linkedPayment,on
   const [nearbyReceipts,setNearbyReceipts]=useState<readonly {payment:NearbyWalletPayment;original?:unknown}[]>([]);
   const latestRefresh=useRef(onRefresh);
   latestRefresh.current=onRefresh;
+  const refreshHistory=useRef<()=>void>(undefined);
+  const showHistory=useRef(expanded);
+  useEffect(()=>{
+    showHistory.current=expanded;
+    if(expanded)refreshHistory.current?.();
+  },[expanded]);
   useEffect(()=>{
     let current=true,unsubscribe:(()=>void)|undefined;
     void identity.nearbyWalletReceive?.().then(inbox=>{
       if(!current)return;
-      const update=()=>{void inbox.list().then(rows=>{if(current)setNearbyReceipts(rows);}).catch(()=>{});};
-      unsubscribe=inbox.subscribe(()=>{update();latestRefresh.current();});
-      update();
+      let reading=false,changed=false;
+      const update=async()=>{
+        if(!showHistory.current)return;
+        if(reading){changed=true;return;}
+        reading=true;
+        do {
+          changed=false;
+          try {
+            const rows=await inbox.list();
+            if(current&&showHistory.current&&!changed)setNearbyReceipts(rows);
+          }catch{ /* Keep the last verified rows. */ }
+        }while(current&&showHistory.current&&changed);
+        reading=false;
+      };
+      refreshHistory.current=update;
+      unsubscribe=inbox.subscribe(()=>{void update();latestRefresh.current();});
+      void update();
+      // Confirmation continues even when the history disclosure is closed.
       if(!offline)void inbox.resume().catch(()=>{});
     }).catch(()=>{});
-    return()=>{current=false;unsubscribe?.();};
+    return()=>{current=false;unsubscribe?.();refreshHistory.current=undefined;};
   },[identity,offline]);
   const [offer,setOffer]=useState<WalletOffer|null>(null);
   const [busy,setBusy]=useState(false);
@@ -417,14 +430,23 @@ export function FundedWalletReceive({identity,offline,onRefresh,linkedPayment,on
   const activeIdentity=useRef(identity);
   activeIdentity.current=identity;
   useEffect(()=>{
-    let current=true;
     active.current=true;
-    void identity.fundedWallet!().then(async wallet=>{
-      const [value,count]=await Promise.all([wallet.availableReceipt(),wallet.receiptProofCount?.()]);
-      if(current){setReceived(value);setReceiptCount(count??0);}
-    }).catch(()=>{});
-    return()=>{current=false;active.current=false;reader.current=readOpticalNoteFrames('wallet');};
+    return()=>{active.current=false;};
   },[identity]);
+  useEffect(()=>{
+    if(!expanded)return;
+    let current=true;
+    void identity.fundedWallet!().then(async wallet=>{
+      if(!current)return;
+      void wallet.latestRecoveryFiles?.().then(files=>{
+        if(current&&files)setRecoveryCopies({identity,files});
+      }).catch(()=>{});
+      void wallet.receiptProofCount?.().then(count=>{if(current)setReceiptCount(count);}).catch(()=>{});
+      const receipt=await wallet.availableReceipt();
+      if(current)setReceived(receipt&&{allocationId:receipt.allocationId});
+    }).catch(()=>{});
+    return()=>{current=false;};
+  },[identity,expanded]);
   async function saveNearby(packet:NearbyWalletPayment|null){
     if(!packet||!identity.nearbyWalletReceive)throw Error('BANK_WALLET_NEARBY_CONSENT_INVALID');
     const inbox=await identity.nearbyWalletReceive();

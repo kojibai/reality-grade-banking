@@ -43,7 +43,7 @@ function TradeOwnership({ twin,identity, mode, initialDigest, nativeAssetId, pub
   const [assetDigest, setDigest] = useState(initialDigest ?? ''), [quantity, setQuantity] = useState('1'), [rail, setRail] = useState<BankRail>('reserve'), [buyer, setBuyer] = useState<'bank' | 'market'>(nativeAssetId?'market':'bank');
   const neuron=currency?.symbol==='NEU' && (publicCurrency?.issueOnPurchase||
     heldInstrument?.currency?.policy.kind==='fixed-reserve-pool'&&heldInstrument.currency.policy.neuronSpreadBps===50);
-  const title = twin?(mode==='buy'?'plan transfer':'Twin allocation'):currency && mode==='sell' ? 'sale to currency pool' : { sell: 'Sale', buy: 'Purchase', redeem: 'Redemption' }[mode];
+  const title = twin?(mode==='buy'?'Neuron transfer':'Twin allocation'):currency && mode==='sell' ? 'sale to currency pool' : { sell: 'Sale', buy: 'Purchase', redeem: 'Redemption' }[mode];
   const input = (): BankOperationInput => {
     const selectedDigest=sources.find(source=>source.digest===assetDigest||source.nativeAsset?.assetId===(nativeAssetId??assetDigest))?.executionDigest??assetDigest;
     if (mode === 'redeem') return { kind: 'redeem-asset', assetDigest:selectedDigest };
@@ -60,7 +60,7 @@ function TradeOwnership({ twin,identity, mode, initialDigest, nativeAssetId, pub
   };
   return <NativeOperation identity={identity} input={input} inputKey={JSON.stringify([mode,twin,nativeAssetId, assetDigest, sources.find(source=>source.digest===assetDigest||source.nativeAsset?.assetId===(nativeAssetId??assetDigest))?.executionDigest, quantity, rail, buyer, currency, increment.toString()])} title={title} currencyPurchaseName={mode === 'buy' && currency ? assetName ?? heldCurrency?.title : undefined} confirmLabel={twin?(mode==='buy'?'Move to Wallet':'Use for inference'):{ sell: 'Confirm sale', buy: 'Confirm purchase', redeem: 'Confirm redemption' }[mode]} onRefresh={onRefresh} ownership={heldCurrency&&currency?{title:heldCurrency.title,symbol:currency.symbol}:undefined}>
     <h1 className="sheet-hero">{neuron?(twin?(mode==='buy'?'Move to Wallet':'Power your Twin'):mode==='buy'?'Buy NEU':'Sell NEU'):{ sell: 'Unlock what you need.', buy: 'Make it yours.', redeem: 'Redeem your asset.' }[mode]}</h1>
-    <p className="body-copy">{twin?(mode==='buy'?'Move unused Neurons from a settled plan one for one, up to its available funding. Visitor allocations stay put.':'Turn NEU into prepaid Twin usage one for one. This is final. You won’t receive a cash payout.'):
+    <p className="body-copy">{twin?(mode==='buy'?'Move unused Neurons one for one. A fully funded Wallet top-up is used first, then an eligible paid plan. Visitor allocations stay put.':'Turn NEU into prepaid Twin usage one for one. This is final. You won’t receive a cash payout.'):
     neuron&&mode==='buy'?'Use Reserve first, then Settlement. Add only what’s missing by card. The pool keeps the 0.5% spread.':currency ? currency.poolPricing ? 'The pool prices your whole-unit trade. Review the exact quote before approving.' : mode==='sell'?
     'Return units for their share of the currency pool. Review the exact proceeds before selling.':wholeUnits
       ? `Purchase whole units at ${formatMoney(currency.priceUsdCentsPerUnit)} each from your available balance.`

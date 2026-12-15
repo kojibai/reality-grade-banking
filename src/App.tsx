@@ -114,7 +114,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const messagesMounted=useRef(false);if(sheet?.kind==='messages')messagesMounted.current=true;
   const positions = useRef<Partial<Record<Panel, number>>>({});
   const personalHistory = useMemo(() => { if (!account.identity) return null; try { return projectPersonalHistory(account.identity.localHistory, account.wallet?.userId); } catch { return { records: [], available: false, completeAtSealedHead: false }; } }, [account.identity, account.wallet?.userId]);
-  const twinLedger=useMemo(()=>{try{const records=mergePublicRecords(personalHistory?.records??[],privateHistory.cache?.records??[]);return{records,context:bankTwinContextRecords(records),accountUid:account.wallet?.userId??privateHistory.cache?.accountUid??''};}catch{return{records:[],context:[],accountUid:''};}},[personalHistory,privateHistory.cache,account.wallet?.userId]);
+  const twinLedger=useMemo(()=>{try{const records=mergePublicRecords(personalHistory?.records??[],privateHistory.cache?.records??[]);return{records,context:bankTwinContextRecords(records),accountUid:account.wallet?.userId??privateHistory.cache?.accountUid??''};}catch{return{records:[],context:[],accountUid:''};}},[personalHistory,privateHistory.cache?.records,privateHistory.cache?.accountUid,account.wallet?.userId]);
   const refreshAccountSources=()=>{setSourceRevision(value=>value+1);void account.refresh();void privateHistory.refresh();};
   const open = (action: UIAction) => {
     history.pushState({ panel, sheet: action, overlayEntry: true }, '', routeHash(panel, action)); setSheet(action);

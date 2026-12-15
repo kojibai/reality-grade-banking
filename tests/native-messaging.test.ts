@@ -91,3 +91,24 @@ it('requests a selected missing message through the existing member-authorized t
  const {permittedNativeChatPath}=await import('../src/receiz/native-chat-paths');expect(permittedNativeChatPath(new URL('https://bankeiz.com'+request.mock.calls[0][0]),'GET')).toBe(true);
  for(const query of['messageId=','messageId='+selected+'&messageId='+selected,'before=2026-10-19T12%3A00%3A00Z&messageId='+selected])expect(permittedNativeChatPath(new URL('https://bankeiz.com/api/chat/conversations/'+conversationId+'/messages?'+query),'GET')).toBe(false);
 });
+
+it('polls without repeatedly retaining identical pages and still admits updated receipts and capabilities',async()=>{
+ const conversation={...summary,unreadCount:0};
+ let digest='a'.repeat(64),emailConversations=false;
+ const request=vi.fn(async(path:string)=>json(path.endsWith('/conversations')
+  ?{ok:true,conversations:[conversation],capabilities:{emailConversations}}
+  :{ok:true,conversation,messages:[{...message(),receipt:{digest}}]}));
+ const changed=vi.fn(),api=createNativeMessaging({request,accountUid:userId,onChange:changed});
+ const inbox=await api.conversations(),page=await api.messages(conversationId);
+ for(let i=0;i<100;i++){
+  expect(await api.conversations()).toBe(inbox);
+  expect(await api.messages(conversationId)).toBe(page);
+ }
+ expect(request).toHaveBeenCalledTimes(202);
+ expect(changed).toHaveBeenCalledTimes(2);
+ digest='b'.repeat(64);emailConversations=true;
+ await api.conversations();
+ expect(api.emailConversationsAvailable()).toBe(true);
+ expect((await api.messages(conversationId)).messages[0]).toMatchObject({receipt:{digest}});
+ expect(changed).toHaveBeenCalledTimes(4);
+});

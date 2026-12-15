@@ -80,3 +80,16 @@
 .bank-neurons .bank-neuron-amount{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
 .bank-neuron-amount input{width:45%;min-width:0;padding:9px 12px;text-align:right;font:inherit;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit;background:transparent;border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:12px}
 .bank-neurons .bank-neuron-amount + .small-copy{font-size:12px;line-height:1.5;margin:12px 0;color:var(--bank-text-secondary,#475c78)}
+
+.bank-neuron-confirmed {display:grid;justify-items:center;gap:8px;text-align:center;padding:18px 6px;scroll-margin-block:72px}
+.bank-neurons .bank-neuron-confirmed+.bank-credits-balance {justify-content:center;text-align:center}
+.bank-neurons .bank-neuron-confirmed~button.bank-messaging-back {display:flex;justify-content:center;align-items:center;width:100%;min-height:44px;font-size:14px;color:var(--bank-link,var(--navy))}
+.bank-neuron-confirmed>svg {width:42px;height:36px;color:var(--navy)}
+.bank-neuron-confirmed>strong {font-size:clamp(20px,6vw,28px);letter-spacing:-.04em;overflow-wrap:anywhere}
+.bank-neuron-confirmed :is(h3,p) {margin:0}
+.bank-neuron-confirmed :is(p,small) {font-size:13px;line-height:1.45;color:var(--bank-text-secondary,currentColor)}
+
+.bank-neuron-activity {margin:12px 0;font-size:14px}
+.bank-neuron-activity summary {cursor:pointer;padding-block:10px;font-weight:600}
+.bank-neuron-activity div {padding-block:10px;border-top:1px solid var(--bank-line-subtle,#dfe6ef)}
+.bank-neuron-activity small {display:block;margin-block:4px;line-height:1.4}

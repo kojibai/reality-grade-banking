@@ -29,7 +29,7 @@ export function LedgerCurrencyAmount({currency,className,kind}:{currency:PublicC
 export function LedgerCurrencyDetails({ currency, at, kind }: {currency: PublicCurrencyActivity; at:string|null; kind:string}) {
   const executed=executedUnitMicros(currency);
   return <section aria-label={`${currency.symbol} details`}>
-    {currency.neuronEvent==='plan'&&<p>Paid plan → Wallet</p>}
+    {currency.neuronEvent==='plan'&&<p>Funded Neurons → Wallet</p>}
     {currency.neuronEvent==='usage'&&<p>Wallet → Twin usage</p>}
     <div className="detail-list">
       {currency.quantityMicro&&<div><span>Units recorded</span><strong>{formatUnits(currency.quantityMicro)} {currency.symbol}</strong></div>}

@@ -1,3 +1,6 @@
+import {NeuronGlyph} from '../messages/NeuronGlyph';
+import {twinCreditsSession} from '../../receiz/twin-credits-session';
+import {peekPrivateHistory} from '../../receiz/private-history-restore';
 import {lazy, Suspense, useMemo, useState, useSyncExternalStore} from 'react';
 import {CalendarDays, ChevronRight, Send} from 'lucide-react';
 import {nativeCurrencyPrice} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
@@ -14,7 +17,7 @@ import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {PublicAssetDetail} from '../market/PublicAssetDetail';
 import {AssetsRowArtwork} from './AssetsRowArtwork';
-import {useHeldCurrencyReceipts} from './useHeldCurrencyReceipts';
+import {receiptCurrencyLabel,useHeldCurrencyReceipts} from './useHeldCurrencyReceipts';
 import type {CurrencySendSource} from './CurrencySend';
 
 const CurrencySend = lazy(() => import('./CurrencySend').then(module => ({default:module.CurrencySend})));
@@ -90,12 +93,13 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
       if (previous?.balance && BigInt(previous.balance.kai) >= BigInt(receipt.kaiUPulse)) continue;
       const request = receipt.review.request;
       const definition = request.kind === 'issue-currency' ? request.definition : undefined;
-      const symbol = listing?.nativeAsset?.currency?.symbol ?? previous?.symbol ?? definition?.symbol;
+      const label=receiptCurrencyLabel(receipt);
+      const symbol = listing?.nativeAsset?.currency?.symbol ?? previous?.symbol ?? label.symbol;
       if (!symbol || (!previous?.issued && !definition && (asset.status !== 'active' || asset.ownerQuantityMicro === '0'))) {
         rows.delete(asset.id);
         continue;
       }
-      rows.set(asset.id,{id:asset.id, title:listing?.title ?? previous?.title ?? definition?.name ?? symbol, symbol, listing,
+      rows.set(asset.id,{id:asset.id, title:listing?.title ?? previous?.title ?? label.name, symbol, listing,
         issued:previous?.issued === true || !!definition, receipt,
         balance:{quantity:asset.ownerQuantityMicro, kai:receipt.kaiUPulse, price:nativeCurrencyPrice(asset.currency), lastConfirmed:true}});
     }
@@ -107,13 +111,22 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
   }, [accountUid, marketItems, receipts, showcase, sources]);
   const open = selection?.owner === identity ? selection : undefined;
   const selected = open && rows.get(open.id);
-  if (!rows.size && !open?.action) return null;
+  const session=twinCreditsSession(identity);
+  const personal=useSyncExternalStore(session.subscribe,()=>session.known().balance?.totalRemaining,()=>undefined);
+  const history=peekPrivateHistory(identity,accountUid??undefined)?.records;
+  const purchased=useMemo(()=>history?.some(row=>row.details?.ledgerEntryKind==='ai_credit_purchase'),[history]);
+  const neuron=[...rows.values()].find(row=>{
+    const policy=(row.receipt?.assetAfter.currency??row.holding?.nativeAsset?.currency)?.policy;
+    return row.symbol==='NEU'&&policy?.kind==='fixed-reserve-pool'&&policy.neuronSpreadBps===50;
+  });
+  const showNeurons=!!neuron||!!purchased||!!personal&&personal!=='0';
+  if (!rows.size && !open?.action&&!showNeurons) return null;
   const selectedHolding = selected?.holding;
   const selectedReceipt = selected?.receipt;
   const sendable: CurrencySendSource | null = selected && selectedReceipt?.assetAfter.status === 'active'
     && selectedReceipt.assetAfter.ownerQuantityMicro !== '0'
     ? {receipt:selectedReceipt,title:selected.title,symbol:selected.symbol}
-    : selectedHolding?.executionDigest && selectedHolding.nativeAsset?.currency
+    : !selectedReceipt && selectedHolding?.executionDigest && selectedHolding.nativeAsset?.currency
     && selectedHolding.nativeAsset.status === 'active' && selectedHolding.nativeAsset.quantityMicro !== '0'
     ? {...selectedHolding, executionDigest:selectedHolding.executionDigest, nativeAsset:selectedHolding.nativeAsset} : null;
   const canBook = accountUid && identity.currencyGovernance && (selectedHolding?.nativeAsset?.currency?.adaptiveSupply
@@ -140,9 +153,17 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
     </div>}
   </div>;
 
-  return <>{rows.size > 0 && <section style={{marginBlockEnd:'clamp(24px, 5vw, 36px)'}} aria-labelledby="held-currencies-heading">
+  return <>{(rows.size > 0||showNeurons) && <section style={{marginBlockEnd:'clamp(24px, 5vw, 36px)'}} aria-labelledby="held-currencies-heading">
     <div className="section-heading"><h2 id="held-currencies-heading">Currencies</h2></div>
-    <div className="rows-surface">{[...rows.values()].map((row,index) =>
+    <div className="rows-surface">
+      {showNeurons&&<button type="button" className="asset-row" onClick={()=>onOpen({kind:'neurons'})}>
+        <span className="asset-mark"><NeuronGlyph/></span>
+        <span className="row-copy"><strong>Neurons</strong>
+          <span>{[neuron?.balance?formatUnits(neuron.balance.quantity)+' NEU in Wallet':'',
+            personal!==undefined?BigInt(personal).toLocaleString()+' for replies':''].filter(Boolean).join(' · ')||'View activity'}</span>
+        </span><ChevronRight size={18} aria-hidden="true"/>
+      </button>}
+      {[...rows.values()].map((row,index) => row===neuron?null:
       <button className="asset-row" key={row.id} onClick={() => openCurrency(row)}>
         {row.listing ? <AssetsRowArtwork item={row.listing} initiallyNear={index < 8}/> : <CurrencyMark symbol={row.symbol}/>}
         <span className="row-copy"><strong>{row.title}</strong><CurrencyBalance row={row}/></span>

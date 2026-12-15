@@ -12,6 +12,7 @@ import {ledgerAssetTradeSide,ledgerAssetTrade} from './ledger-asset-trade';
 export const ACTIVITY_FILTERS=['all','transactions','transfers','currencies','actions','proofs'] as const;
 export type ActivityCategory=typeof ACTIVITY_FILTERS[number];
 export function activityCategory(record:Pick<PublicRecord,'source'|'kind'|'amountUsdCents'|'details'>&Partial<Pick<PublicRecord,'sourceId'>>):Exclude<ActivityCategory,'all'>{
+ if(record.source==='wallet'&&record.kind==='wallet_ledger_entry'&&record.details?.ledgerEntryKind==='ai_credit_purchase')return 'currencies';
  if(record.details?.currency||ledgerCurrencyListing(record)||record.source==='actions'&&publicCurrencyActionKinds.some(kind=>kind!=='asset.send-ownership'&&kind===record.kind))return 'currencies';
  if(/transfer|send|payment_sent|payment_received/i.test(record.kind))return 'transfers';
  if(ledgerAssetTradeSide(record)||isCertificateMovement(record.kind))return 'transactions';

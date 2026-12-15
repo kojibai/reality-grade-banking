@@ -6,8 +6,11 @@ import {createServer} from 'vite';
 import {chromium,webkit} from 'playwright';
 const cache=await mkdtemp(join(tmpdir(),'bank-messages-browser-')),evidence=process.env.MESSAGES_VISUAL_EVIDENCE;
 if(evidence)await mkdir(evidence,{recursive:true});
-const server=await createServer({cacheDir:cache,server:{host:'127.0.0.1',port:5184,strictPort:true,hmr:false,ws:false},optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','lucide-react','fflate']}});
+const server=await createServer({publicDir:false,cacheDir:cache,server:{host:'127.0.0.1',port:5184,strictPort:true,hmr:false,ws:false},optimizeDeps:{noDiscovery:true,include:['react','react-dom/client','lucide-react','fflate']}});
 await server.listen();const origin=server.resolvedUrls.local[0].replace(/\/$/,'');
+// The fixture imports native assets as modules, so Vite's publicDir is off.
+// Serve the same built worker URL as the installed app, never the HTML fallback.
+const serveTwinWorker=page=>page.route('**/coherent-v2/twin-worker.js',route=>route.fulfill({path:'public/coherent-v2/twin-worker.js',contentType:'text/javascript'}));
 const results=[];
 try{
 for(const [engine,type] of Object.entries(process.env.MESSAGES_BROWSER_ENGINES==='all'?{chromium,webkit}:{chromium})){
@@ -15,11 +18,12 @@ for(const [engine,type] of Object.entries(process.env.MESSAGES_BROWSER_ENGINES==
  try{for(const width of [320,390,440,1280]){
   for(const channel of ['email','own']){
   const context=await browser.newContext({viewport:{width,height:950},serviceWorkers:'block'}),page=await context.newPage();
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**',r=>r.abort());
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**',r=>r.abort());await serveTwinWorker(page);
   try{
    await page.goto(origin+'/tests/browser/messages-retained.html?appointment&'+channel);
    // A fresh profile opens on its free local Twin. Follow the same inbox path as the user.
-   await page.getByText('Free on this device · No Neurons used',{exact:true}).waitFor();
+   await page.getByRole('textbox',{name:'Ask your agent…',exact:true}).waitFor();
+   assert.ok(await page.getByRole('button',{name:'Explain my last payment',exact:true}).isEnabled());
    await page.getByRole('button',{name:'Messages',exact:true}).click();
    await page.getByRole('button',{name:'Open conversation Mira',exact:true}).click();
    const sheet=page.locator('.bank-messages-sheet[open]'),bounds=await sheet.boundingBox();
@@ -63,7 +67,7 @@ for(const [engine,type] of Object.entries(process.env.MESSAGES_BROWSER_ENGINES==
   }finally{await context.close();}}
   const ctx=await browser.newContext({viewport:{width,height:950},serviceWorkers:'block'}),twin=await ctx.newPage();
   try{
-   await twin.route('https://**',r=>r.abort());await twin.goto(origin+'/tests/browser/messages-retained.html?twin&pending-history');await twin.getByRole('button',{name:'Messages',exact:true}).click();await twin.getByRole('button',{name:'Open conversation Mira',exact:true}).click();await twin.getByRole('button',{name:'Open relationship workspace',exact:true}).click();
+   await twin.route('https://**',r=>r.abort());await serveTwinWorker(twin);await twin.goto(origin+'/tests/browser/messages-retained.html?twin&pending-history');await twin.getByRole('button',{name:'Messages',exact:true}).click();await twin.getByRole('button',{name:'Open conversation Mira',exact:true}).click();await twin.getByRole('button',{name:'Open relationship workspace',exact:true}).click();
    const mark=twin.locator('.bank-twin-welcome .bank-twin-mark'),heading=twin.locator('.bank-twin-welcome h3'),input=twin.getByRole('textbox',{name:'Ask your agent…',exact:true});
    assert.ok(await input.isEnabled());await input.fill('Keep this draft');assert.ok(await twin.getByRole('button',{name:'Ask your agent',exact:true}).isDisabled());await twin.evaluate(()=>window.heldInput=document.querySelector('[aria-label="Ask your agent…"]'));
    const a=await mark.boundingBox(),ha=await heading.boundingBox();assert.equal(a.width,36);assert.equal(a.height,36);assert.ok(Math.abs(a.y+a.height/2-ha.y-ha.height/2)<1);assert.ok(Math.abs(ha.x-a.x-a.width-13)<1);

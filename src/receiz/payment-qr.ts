@@ -59,4 +59,11 @@ function byteQr(bytes: Uint8Array, settings: typeof paymentVersion): boolean[][]
   let index = 0; for (let right = size - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let vertical = 0; vertical < size; vertical++) { const y = ((right + 1) & 2) === 0 ? size - 1 - vertical : vertical; for (let j = 0; j < 2; j++) { const x = right - j; if (reserved[y][x]) continue; const dark = index < words.length * 8 && ((words[index >>> 3] >>> (7 - (index & 7))) & 1) !== 0; matrix[y][x] = dark !== ((x + y) % 2 === 0); index++; } } }
   return matrix;
 }
-export function paymentQrPath(matrix: boolean[][]): string { return matrix.flatMap((row, y) => row.flatMap((dark, x) => dark ? [`M${x + 4},${y + 4}h1v1h-1z`] : [])).join(''); }
+export function paymentQrPath(matrix: boolean[][]): string {
+  const parts:string[]=[];
+  for (let y=0;y<matrix.length;y++) {
+    const row=matrix[y];
+    for (let x=0;x<row.length;x++) if(row[x])parts.push(`M${x+4},${y+4}h1v1h-1z`);
+  }
+  return parts.join('');
+}

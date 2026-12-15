@@ -39,3 +39,23 @@ it('makes received and sent amounts explicit in My history while keeping their u
   expect(fetch).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());vi.unstubAllGlobals();}
 });
+
+it('shows a personal debit once under Currencies with the original rate, pulse and Neuron mark',async()=>{
+ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+ const records=parsePrivateHistoryPage({ok:true,accountUserId:'me',nextCursor:null,events:[
+  {id:'wallet_ledger:1',kind:'wallet_ledger_entry',ledgerEntryKind:'ai_credit_purchase',amountUsdCents:'2500',direction:'debit',
+   neuronPurchase:{credits:'3125',amountUsdCents:'2500',neuronPriceMicros:8000,neuronPulse:123}},
+  {id:'other',kind:'chat_transfer',amountUsdCents:'100'}
+ ]},'me').records;
+ const host=document.createElement('div'),root=createRoot(host);
+ try{
+   await act(async()=>root.render(<Ledger initialTab="mine" active={false} personalHistory={{records,available:true,completeAtSealedHead:true}}/>));
+   await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Currencies')!.click());
+   expect(host.querySelectorAll('.ledger-event')).toHaveLength(1);
+   expect(host.textContent).toContain('Neurons purchased');
+   expect(host.querySelector('.asset-mark svg')).toBeTruthy();
+   await act(async()=>host.querySelector<HTMLButtonElement>('button.asset-row')!.click());
+   expect(host.textContent).toContain('$0.008000 each');
+   expect(host.textContent).toContain('Pulse 123');
+ }finally{await act(async()=>root.unmount());}
+});

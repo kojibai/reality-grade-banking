@@ -37,8 +37,13 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
   const [query, setQuery] = useState(''), [filter, setFilter] = useState<MarketContentFilter>((publicCategory?.label as MarketContentFilter)??'All'), [shown, setShown] = useState(initialVisibleCount??50), [selectedId, setSelectedId] = useState(()=>selectedObject(prefix));
   useEffect(()=>{if(explorer){setFilter((publicCategory?.label as MarketContentFilter)??'All');setQuery('');}},[explorer,publicCategory?.label]);
   const normalizedQuery=query.trim().toLocaleLowerCase();
-  const assets = useMemo(() => (catalog?.items ?? []).filter(asset => matchesMarketContent(asset,filter)&&(!normalizedQuery || `${asset.title} ${asset.summary} ${asset.assetId}`.toLocaleLowerCase().includes(normalizedQuery))), [catalog, normalizedQuery, filter]);
-  const selected = catalog?.items.find(item => item.id === selectedId);
+  const items=catalog?.items;
+  const assets = useMemo(() => {
+    if(!items)return [];
+    if(filter==='All'&&!normalizedQuery)return items;
+    return items.filter(asset => matchesMarketContent(asset,filter)&&(!normalizedQuery || `${asset.title} ${asset.summary} ${asset.assetId}`.toLocaleLowerCase().includes(normalizedQuery)));
+  }, [items, normalizedQuery, filter]);
+  const selected = useMemo(()=>selectedId?items?.find(item=>item.id===selectedId):undefined,[items,selectedId]);
   const loadMore = useRef<HTMLDivElement | null>(null), collection = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!active || shown >= assets.length || !loadMore.current || typeof IntersectionObserver === 'undefined') return;
@@ -48,7 +53,7 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
     }, { rootMargin: '600px 0px' });
     observer.observe(loadMore.current); return () => { alive = false; observer.disconnect(); };
   }, [active, assets.length, shown]);
-  const localPricing=catalog?.items.some(item=>item.localValuationPulse!==undefined);
+  const localPricing=useMemo(()=>items?.some(item=>item.localValuationPulse!==undefined),[items]);
   const sourceLabel = !catalog ? status === 'loading' ? 'Connecting to the public Market…' : 'Public Market unavailable' : localPricing ? `Live valuation${status!=='live'?' · retained collection':''}` : status !== 'live' ? 'Public Market · cached collection' : quoteStatus === 'loading' ? 'Public Market · updating quotes' : quoteStatus === 'stale' ? 'Public Market · cached quotes' : 'Live public Market';
   // Finish closing a retained asset sheet before the public router restores
   // the feed scroll; its document unlock must not overwrite that position.

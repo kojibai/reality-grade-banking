@@ -19,9 +19,10 @@ export function formatUnits(value: string, decimals = 6): string {
   const amount = BigInt(value), fraction = (amount % SCALE).toString().padStart(6, '0').slice(0, decimals).replace(/0+$/, '');
   return `${amount / SCALE}${fraction ? `.${fraction}` : ''}`;
 }
+let dollarFormatter:Intl.NumberFormat|undefined;
 export function formatMoney(cents: string): string {
   const value = BigInt(cents), absolute = value < 0n ? -value : value;
-  return `${value < 0n ? '−' : ''}$${new Intl.NumberFormat('en-US').format(absolute / 100n)}.${(absolute % 100n).toString().padStart(2, '0')}`;
+  return `${value < 0n ? '−' : ''}$${(dollarFormatter??=new Intl.NumberFormat('en-US')).format(absolute / 100n)}.${(absolute % 100n).toString().padStart(2, '0')}`;
 }
 export function demoUsdCents(amountPhiMicro: string): string { return ((BigInt(amountPhiMicro) + 5_000n) / 10_000n).toString(); }
 export function operationId(prefix: string): string { return `${prefix}-${crypto.randomUUID()}`; }

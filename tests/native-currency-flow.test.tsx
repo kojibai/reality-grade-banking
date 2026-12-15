@@ -563,3 +563,48 @@ it.each(['service-credit', 'coupon', 'rewards'] as const)('issues the %s preset 
   expect(host.textContent).not.toContain('Starting liquidity');
  } finally {await act(async()=>root.unmount());host.remove();}
 });
+
+it('keeps the positive signed Spotlight receipt beside another currency even without a catalog or network',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
+ const assetId='c43488ba7629fd6c2343598325dcb0ccd9c0e0919ced9d4c554c8c1e3db43649';
+ const receipt={kaiUPulse:'100000001',review:{request:{kind:'buy-currency'}},
+   assetAfter:{id:assetId,sourceSha256:held.executionDigest,status:'active',ownerQuantityMicro:'1000000',currency:held.nativeAsset!.currency}};
+ const refreshHeldCurrencyPositions=vi.fn(async()=>{throw Error('offline');});
+ const identity={binding:{artifactSha256:'d'.repeat(64)},knownDeposits:()=>[held],readHeldDeposits:async()=>[held],
+  connectedCurrencyReceipts:{known:()=>[receipt],read:async()=>{throw Error('offline');}},refreshHeldCurrencyPositions} as unknown as OpenIdentity;
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent?.includes(label))!.click());
+ try{
+  await act(async()=>root.render(<LiveSend identity={identity} wallet={null} onClose={()=>{}}/>));
+  await click('Send ownership');await click('Currencies');
+  expect(host.textContent).toContain('Field credit');
+  expect(host.textContent).toContain('1 SPT');
+  expect(refreshHeldCurrencyPositions).toHaveBeenCalledOnce();
+  await click('Spotlight Credit');
+  await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetId,quantityMicro:'1000000',recipient:'@receiver'});
+ }finally{await act(async()=>root.unmount());}
+});
+
+it('finds personal Neurons by symbol without an empty currency notice or inventing a signed holding',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),onNeurons=vi.fn(),uid='owner';
+ const identity={binding:{artifactSha256:'e'.repeat(64)},walletReceivingAddress:()=>uid,knownDeposits:()=>[],
+  readHeldDeposits:async()=>[],knownMessagingDisplay:()=>({accountUid:uid,twinHistory:{neurons:{ownerUid:uid,totalRemaining:'125',grantRemaining:'0',purchasedRemaining:'125'}}})} as unknown as OpenIdentity;
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent?.includes(label))!.click());
+ try{
+  await act(async()=>root.render(<LiveSend identity={identity} wallet={null} onClose={()=>{}} onNeurons={onNeurons}/>));
+  await click('Send ownership');await click('Currencies');
+  expect(host.textContent).not.toContain('no currency units');
+  const search=host.querySelector('input[type=search]')!;
+  const query=(value:string)=>act(async()=>{
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(search,value);
+    search.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  await query('SPT');
+  expect(host.textContent).toContain('No holdings match');
+  await query('NEU');
+  expect(host.textContent).toContain('125 for replies');
+  expect(host.textContent).not.toContain('No holdings match');
+  await click('Neurons');
+  expect(onNeurons).toHaveBeenCalledOnce();
+ }finally{await act(async()=>root.unmount());}
+});

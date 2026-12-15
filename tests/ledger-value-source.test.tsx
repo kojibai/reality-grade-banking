@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { useLedgerValueSource } from '../src/features/ledger/useLedgerValueSource';
-import {retainedMarketDisplaySource,publishMarketDisplaySource} from '../src/receiz/market-projection/display-source';
+import {readMarketDisplaySource,retainedMarketDisplaySource,publishMarketDisplaySource} from '../src/receiz/market-projection/display-source';
 import type {LedgerValueIndex} from '../src/receiz/ledger-value';
 import {parseMarketCapSource} from '../src/receiz/market-projection/source';
 import {Ledger} from '../src/features/ledger/Ledger';
@@ -157,4 +157,20 @@ it.each(['account','public'] as const)('retains %s asset-linked historical recei
   network.pulse+=10;await act(async()=>vi.advanceTimersByTimeAsync(1000));
   expect(receipt).not.toHaveBeenCalled();expect(host.querySelector(selector)!.getAttribute('href')).toBe(link);
  }finally{receipt.mockRestore();network.pulse=14647307;}
+});
+
+it('allows the offline package first, shares a miss across returns and retries on connection',async()=>{
+ const browser={onLine:false};
+ vi.stubGlobal('navigator',browser);
+ const fetch=vi.fn().mockRejectedValueOnce(Error('missing package')).mockImplementation(async()=>Response.json(input));
+ vi.stubGlobal('fetch',fetch);
+ const packaged='/receiz-public-capitalization.json',live='/api/bank/public-market/capitalization';
+ for(let i=0;i<12;i++){
+  await expect(readMarketDisplaySource(packaged)).rejects.toThrow();
+  await expect(readMarketDisplaySource(live)).rejects.toThrow();
+ }
+ expect(fetch.mock.calls.map(([path])=>path)).toEqual([packaged]);
+ browser.onLine=true;
+ await readMarketDisplaySource(live);
+ expect(fetch.mock.calls.map(([path])=>path)).toEqual([packaged,live]);
 });

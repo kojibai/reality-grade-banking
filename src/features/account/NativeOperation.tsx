@@ -125,11 +125,11 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
           {request.changes.salesPaused!==undefined&&<div><span>New sales</span><strong>{request.changes.salesPaused?'Paused':'Open'}</strong></div>}
         </>}
         {request.kind==='issue-currency-note'&&<div><span>Payable to</span><strong>{request.recipient??'Holder of the note'}</strong></div>}
-        {twin&&<div><span>Move NEU</span><strong>{request.kind==='buy-currency'?'Paid plan → Wallet':'Wallet → Twin usage'}</strong></div>}
+        {twin&&<div><span>Move NEU</span><strong>{request.kind==='buy-currency'?'Funded Neurons → Wallet':'Wallet → Twin usage'}</strong></div>}
         {quote&&<>
           <div><span>Inference · Pulse {quote.pulse.toLocaleString()}</span><strong>${(quote.priceMicros/1e6).toFixed(6)}</strong></div>
           {quote.units!=='0'&&<div><span>Backing per NEU</span><strong>${(Number(quote.poolCents)/Number(quote.units)/100).toFixed(6)}</strong></div>}
-          <div><span>{twin?'Plan funding':'Base order'}</span><strong>{formatMoney(quote.baseCents)}</strong></div>
+          <div><span>{twin?'Market reference':'Base order'}</span><strong>{formatMoney(quote.baseCents)}</strong></div>
           {!twin&&<div><span>To pool · 0.5%</span><strong>{formatMoney(quote.spreadCents)}</strong></div>}
         </>}
         {quote&&!twin&&t.fundingComponents?.map(part=><div key={part.rail}><span>{part.rail==='reserve'?'Reserve':'Settlement'}</span><strong>{formatMoney(part.amountUsdCents)}</strong></div>)}

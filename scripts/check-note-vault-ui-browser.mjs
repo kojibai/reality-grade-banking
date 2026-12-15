@@ -1,3 +1,4 @@
+import {browserPdfWorker} from './browser-pdf-worker.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {mkdtemp,readFile,rm,mkdir,writeFile} from 'node:fs/promises';
@@ -8,7 +9,8 @@ import {chromium} from 'playwright';
 
 const directory=await mkdtemp(join(tmpdir(),'bank-note-vault-ui-')),output=resolve('output/playwright/note-vault');let browser,server;
 try{
- await build({entryPoints:['tests/browser/note-vault-ui.tsx'],bundle:true,platform:'browser',format:'esm',jsx:'automatic',outfile:join(directory,'fixture.js'),logLevel:'silent',external:['/notes/*'],loader:{'.woff2':'dataurl','.png':'dataurl','.svg':'dataurl'}});
+ await build({entryPoints:['tests/browser/note-vault-ui.tsx'],bundle:true,platform:'browser',format:'esm',jsx:'automatic',outfile:join(directory,'fixture.js'),logLevel:'silent',external:['/notes/*'],
+  plugins:[browserPdfWorker],loader:{'.woff2':'dataurl','.png':'dataurl','.svg':'dataurl'}});
  const javascript=await readFile(join(directory,'fixture.js')),css=await readFile(join(directory,'fixture.css'));
  server=createServer((request,response)=>{const path=new URL(request.url,'http://localhost').pathname;if(path==='/'){response.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Note Vault synthetic UI qualification</title><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script type="module" src="/fixture.js"></script></body></html>');return;}if(path==='/fixture.js'){response.writeHead(200,{'Content-Type':'text/javascript'}).end(javascript);return;}if(path==='/fixture.css'){response.writeHead(200,{'Content-Type':'text/css'}).end(css);return;}response.writeHead(404).end();});
  await new Promise((yes,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',yes);});const origin=`http://localhost:${server.address().port}`;

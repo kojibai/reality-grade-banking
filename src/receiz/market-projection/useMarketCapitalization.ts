@@ -74,7 +74,7 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
     if(family||preparedState.bootstrapping)return;
     const controller = new AbortController(); let pending = false;
     const read = async (path: string, live: boolean) => {
-      if (pending && live) return; if (live) pending = true;
+      if (live && (pending||navigator.onLine===false)) return; if (live) pending = true;
       try {
         const value = await readMarketDisplaySource(path); if (controller.signal.aborted) return;
         // Local valuation can be ahead of a remote capture's evaluation pulse.
@@ -86,8 +86,10 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
       finally { if (live) pending = false; }
     };
     if(!retainedMarketDisplaySource()){void read('/receiz-public-capitalization.json', false);void read('/api/bank/public-market/capitalization', true);}
-    const interval = setInterval(() => { if (document.visibilityState === 'visible') void read('/api/bank/public-market/capitalization', true); }, 60000);
-    return () => { controller.abort(); clearInterval(interval); };
+    const refresh=()=>{if(document.visibilityState==='visible')void read('/api/bank/public-market/capitalization',true);};
+    const interval=setInterval(refresh,60000);
+    window.addEventListener('online',refresh);
+    return () => { controller.abort(); clearInterval(interval); window.removeEventListener('online',refresh); };
   }, [sourceActive,bank,!!family,preparedState.phase,preparedState.bootstrapping]);
   useEffect(() => {
     // A hidden retained panel pauses updates, not its already-owned inputs.

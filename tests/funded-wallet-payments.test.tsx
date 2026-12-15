@@ -428,3 +428,47 @@ test('balance preserves held cash and recovery when new Offline Cash setup is un
     expect(host.querySelector('[aria-label="Enable more funds offline"]')).toBeNull();
   } finally { await act(async () => root.unmount()); }
 });
+
+test('reopening Receive leaves hidden history alone and keeps one confirmation listener',async()=>{
+  const host=document.createElement('div'),root=createRoot(host);
+  const listeners=new Set<()=>void>();
+  const inbox={resume:vi.fn(async()=>{}),list:vi.fn(async()=>[]),
+    subscribe:(listener:()=>void)=>{listeners.add(listener);return ()=>listeners.delete(listener);}};
+  const wallet={availableReceipt:vi.fn(async()=>({allocationId:'one'})),receiptProofCount:vi.fn(async()=>1),
+    latestRecoveryFiles:vi.fn(async()=>[])};
+  let name='fixture';
+  const identity={binding:{artifactSha256:'a'.repeat(64)},knownReceivingUsername:()=>name,
+    fundedWallet:vi.fn(async()=>wallet),nearbyWalletReceive:async()=>inbox} as unknown as OpenIdentity;
+  const qr=()=>host.querySelector('.payment-qr path')?.getAttribute('d');
+  let first:string|undefined;
+  try{
+    for(let i=0;i<12;i++){
+      await act(async()=>root.render(<LiveReceive identity={identity}/>));
+      expect(listeners.size).toBe(1);
+      first??=qr()!;
+      expect(first).toBeTruthy();
+      expect(qr()).toBe(first);
+      await act(async()=>root.render(null));
+      expect(listeners.size).toBe(0);
+    }
+    expect(identity.fundedWallet).not.toHaveBeenCalled();
+    expect(inbox.list).not.toHaveBeenCalled();
+    expect(inbox.resume).toHaveBeenCalled();
+    name='changed';
+    await act(async()=>root.render(<LiveReceive identity={identity}/>));
+    expect(qr()).not.toBe(first);
+    await click(host,'Receive nearby');
+    expect(listeners.size).toBe(1);
+    expect(identity.fundedWallet).toHaveBeenCalledOnce();
+    expect(wallet.availableReceipt).toHaveBeenCalledOnce();
+    expect(wallet.receiptProofCount).toHaveBeenCalledOnce();
+    expect(wallet.latestRecoveryFiles).toHaveBeenCalledOnce();
+    expect(inbox.list).toHaveBeenCalledOnce();
+    expect(host.textContent).toContain('Show payment proof');
+    expect(host.textContent).toContain('Sync to account');
+    await click(host,'Receive nearby');
+    await act(async()=>{for(const notify of listeners)notify();});
+    expect(inbox.list).toHaveBeenCalledOnce();
+  }finally{act(()=>root.unmount());}
+  expect(listeners.size).toBe(0);
+});

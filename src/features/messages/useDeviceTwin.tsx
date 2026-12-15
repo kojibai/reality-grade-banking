@@ -54,15 +54,22 @@ export function allowTwinPreparation(network?:Connection|Pick<Connection,'type'|
 // ready worker. An open identity never shares its prompt or preview with another.
 export function useDeviceTwin(active:boolean,owner:object,thread:string){
  const [preview,setPreview]=useState<{id:string;text:string}>();
+ const requestPreparation=useRef<()=>void>(undefined),releaseModel=useRef<()=>void>(undefined);
  const model=useRef<DeviceTwin|null>(null),turn=useRef<AbortController|null>(null);
  useEffect(()=>{
   if(!active||!('gpu' in navigator)||!window.isSecureContext)return;
   // A single set of weights already exceeds 600 MB before GPU allocation.
-  if(((navigator as Navigator&{deviceMemory?:number}).deviceMemory??Infinity)<=2)return;
+  const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
+  // Some mobile WebViews do not report RAM. Don't assume unlimited GPU
+  // headroom and start a large transfer there while the user is navigating.
+  if(memory!==undefined&&memory<=2)return;
+  // Even cached weights need GPU memory. On smaller touch devices wait
+  // for a turn that can actually benefit, after the immediate local reply.
+  let requested=!(navigator.maxTouchPoints>0&&(memory===undefined||memory<=4));
   const network=(navigator as Navigator&{connection?:Connection}).connection;
   let closed=false,loading=false,frame=0,idle=0;
   let client:DeviceTwin|undefined;
-  const eligible=()=>!closed&&!document.hidden&&!model.current&&(!navigator.onLine||allowTwinPreparation(network));
+  const eligible=()=>requested&&!closed&&!document.hidden&&!model.current&&(!navigator.onLine||allowTwinPreparation(network));
   async function prepare(){
    idle=frame=0;
    if(!eligible()||loading)return;
@@ -104,12 +111,14 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
     if(!model.current||document.hidden&&!turn.current)release();
    }else schedule();
   }
+  requestPreparation.current=()=>{requested=true;schedule();};
+  releaseModel.current=release;
   schedule();
   window.addEventListener('online',schedule);
   document.addEventListener('visibilitychange',changed);
   network?.addEventListener?.('change',changed);
   return()=>{
-   closed=true;model.current=null;
+   closed=true;model.current=null;requestPreparation.current=releaseModel.current=undefined;
    if(frame)cancelAnimationFrame(frame);
    if(idle)window.cancelIdleCallback(idle);
    window.removeEventListener('online',schedule);
@@ -124,7 +133,8 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
 
  function compose(row:TwinAccessQuestion,previous:readonly TwinAccessQuestion[],settings:TwinSettings|null,commit:(answer:string)=>void){
   const client=model.current;
-  if(!active||!client||turn.current)return;
+  if(!active||turn.current)return;
+  if(!client){requestPreparation.current?.();return;}
   const controller=new AbortController(),signal=controller.signal;
   turn.current=controller;
   setPreview({id:row.id,text:'…'});
@@ -148,11 +158,14 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
    if(error?.message==='coherent_context_limit')commit('That message is longer than this device can handle. Try a shorter section.');
    else{
     // The immediate local answer is already retained. Drop any unfinished preview.
-    model.current=null;
+    if(model.current===client)releaseModel.current?.();
    }
   }).finally(()=>{
    cancelAnimationFrame(frame);
-   if(turn.current===controller){turn.current=null;setPreview(undefined);}
+   if(turn.current===controller){
+    turn.current=null;setPreview(undefined);
+    if(document.hidden&&model.current===client)releaseModel.current?.();
+   }
   });
  }
  return {compose,preview};

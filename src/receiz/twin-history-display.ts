@@ -1,6 +1,7 @@
 import type {NativeTwinMemory} from './native-twin';
 import {isOwnerTwinThreadKey,type TwinConversation} from './twin-conversations';
-import type {TwinSettings} from './twin-workspace';
+import {projectHeldTwinWork} from './twin-work-display';
+import type {TwinWork,TwinSettings} from './twin-workspace';
 
 export const TWIN_DISPLAY_MAX_BYTES=512*1024;
 export const TWIN_DISPLAY_MAX_THREADS=12;
@@ -16,7 +17,7 @@ export type HeldTwinTranscript={
   threadKey:string;title:string;entries:NativeTwinMemory[];nextCursor:string|null;hasMore:boolean;
 };
 export type TwinHistoryDisplay={
-  selectedThreadKey?:string;threads:HeldTwinTranscript[];directory:TwinConversation[];settings?:TwinSettings;
+  selectedThreadKey?:string;threads:HeldTwinTranscript[];directory:TwinConversation[];neurons?:{ownerUid:string;totalRemaining:string;purchasedRemaining:string;grantRemaining:string;expiresAt?:string};settings?:TwinSettings;work?:TwinWork&{ownerUid:string};
 };
 
 /** Preserve the full admitted paragraphs and the identity linking transport and
@@ -73,5 +74,17 @@ export function projectTwinHistoryDisplay(value:unknown,owner:string,settings?:T
     }
     if(thread.entries.length)result.threads.push(thread);
   }
+  const n=record(input.neurons);
+  const units=(v:unknown):v is string=>typeof v==='string'&&/^(0|[1-9]\d{0,18})$/.test(v);
+  if(n.ownerUid===owner&&units(n.totalRemaining)&&units(n.purchasedRemaining)&&units(n.grantRemaining)&&
+     BigInt(n.totalRemaining)===BigInt(n.purchasedRemaining)+BigInt(n.grantRemaining)&&
+     (n.grantRemaining==='0'||date(n.expiresAt)&&Date.parse(n.expiresAt)>Date.now())){
+    const neurons={ownerUid:owner,totalRemaining:n.totalRemaining,purchasedRemaining:n.purchasedRemaining,grantRemaining:n.grantRemaining,
+      ...(date(n.expiresAt)?{expiresAt:n.expiresAt}:{})};
+    const cost=bytes(neurons)+12;
+    if(cost<=remaining){result.neurons=neurons;remaining-=cost;}
+  }
+  const work=projectHeldTwinWork(input.work,owner);
+  if(work&&bytes(work)+8<=Math.min(remaining,128*1024))result.work=work;
   return result;
 }

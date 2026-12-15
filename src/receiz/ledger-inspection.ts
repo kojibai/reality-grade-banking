@@ -1,3 +1,4 @@
+import {validNeuronQuantity} from './twin-credit-funding';
 import {readPublicCurrencyActivity} from './currency-ledger-view';
 import {readLedgerShareCertificate,isCertificateMovement} from './ledger-share-certificate';
 import {readLedgerFundingContext} from './ledger-funding-context';
@@ -49,6 +50,14 @@ function identity(raw:unknown):LedgerFields {
 /** Selected public evidence only. Never retain arbitrary metadata or custody payloads. */
 export function readLedgerDetails(raw:unknown):LedgerFields {
  const source=object(raw),result=select(source,['sourceObservedAt','seq','actionScope','chakraDay','objectId','objectLabel','assetId','marketItemId','collectibleId','receizId','claimHash','noteId','sortKaiPulse','sortOrdinal','transactionLinkKind','fundingTransferId','ledgerEntryKind','reserveCreditKind']);
+ if(result.ledgerEntryKind==='ai_credit_purchase'){
+   const q=object(source.neuronPurchase);
+   if(typeof q.credits==='string'&&typeof q.amountUsdCents==='string'&&typeof q.neuronPriceMicros==='number'&&
+     (source.amountUsdCents===undefined||String(source.amountUsdCents)===q.amountUsdCents)&&
+     (q.neuronPulse===undefined?q.neuronPriceMicros===10000&&q.credits===q.amountUsdCents&&/^[1-9]\d{0,5}$/.test(q.credits)
+      :typeof q.neuronPulse==='number'&&validNeuronQuantity({credits:q.credits,amountUsdCents:q.amountUsdCents,neuronPriceMicros:q.neuronPriceMicros,neuronPulse:q.neuronPulse})))
+       result.neuronPurchase=select(q,['credits','amountUsdCents','neuronPriceMicros','neuronPulse']);
+ }
  const currency=readPublicCurrencyActivity(source.currency);if(currency)result.currency=currency;
  const certificate=readLedgerShareCertificate(source.certificate??(isCertificateMovement(String(source.actionKind??source.kind))?source.payload:null));if(certificate)result.certificate=certificate as unknown as LedgerFields;
  const tradeSide=ledgerAssetTradeSide({kind:String(source.actionKind??source.kind??''),details:result}),metadata=object(source.metadata);

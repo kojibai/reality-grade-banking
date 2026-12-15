@@ -25,7 +25,7 @@ export function useLedgerValueSource(active: boolean) {
     if (!active || bankOwnsRefresh) return;
     const controller = new AbortController(); let pending = false;
     const read = async (path: string, live: boolean) => {
-      if (controller.signal.aborted || pending && live) return;
+      if (controller.signal.aborted || live && (pending || navigator.onLine===false)) return;
       const attempt=live?{at:Date.now(),failed:false}:null;
       if (attempt) { pending = true; lastLiveRead.current=attempt; }
       try {

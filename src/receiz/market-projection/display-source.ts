@@ -7,6 +7,9 @@ let sourceKind:'live'|'shipped'='shipped';
 const KEY='receiz-bank-public-object-value-source-v1';
 let restored=false,initialRead:Promise<void>|undefined;
 const reads=new Map<string,Promise<MarketCapSource>>();
+// A service worker can still supply the packaged snapshot while offline.
+// Share a miss only while disconnected, up to the normal refresh interval.
+let missedPackageAt:number|undefined;
 const listeners=new Set<()=>void>();
 function store(next:MarketCapSource,kind:'live'|'shipped'){
  source=next;sourceKind=kind;
@@ -33,8 +36,19 @@ export function retainedMarketDisplaySource(){
 /** Coalesce the existing overview and object readers, including cold deep links. */
 export function readMarketDisplaySource(path:string):Promise<MarketCapSource>{
  const pending=reads.get(path);if(pending)return pending;
+ const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+ const shipped=path==='/receiz-public-capitalization.json';
+ if(!offline)missedPackageAt=undefined;
+ if(offline&&(!shipped||missedPackageAt!==undefined&&performance.now()-missedPackageAt<60000))
+   return Promise.reject(Error('Public pricing source unavailable.'));
  const attempt=(async()=>{const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(60_000)});if(!response.ok)throw Error('Public pricing source unavailable.');const next=parseMarketCapSource(await response.json());publishMarketDisplaySource(next,path==='/receiz-public-capitalization.json'?'shipped':'live');return retainedMarketDisplaySource()!;})();
- reads.set(path,attempt);void attempt.finally(()=>{if(reads.get(path)===attempt)reads.delete(path);}).catch(()=>{});return attempt;
+ reads.set(path,attempt);
+ const clear=()=>{if(reads.get(path)===attempt)reads.delete(path);};
+ void attempt.then(clear,()=>{
+   clear();
+   if(shipped&&offline&&navigator.onLine===false)missedPackageAt=performance.now();
+ });
+ return attempt;
 }
 export function prepareMarketDisplaySource(refreshMissing=false):Promise<void>{
  const held=retainedMarketDisplaySource();if(held&&!refreshMissing)return Promise.resolve();

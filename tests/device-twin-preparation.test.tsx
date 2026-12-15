@@ -28,7 +28,20 @@ it('keeps constrained chat light and stops a pending shared worker on exit or Da
   await render(1);
   expect(workers).toHaveLength(0);
   await render(0);
-  browser.deviceMemory=4;
+  Object.assign(browser,{deviceMemory:undefined,maxTouchPoints:5});
+  await render(1);
+  expect(workers).toHaveLength(0);
+  await render(0);
+  // A partial Cache Storage entry and offline state are not spare RAM.
+  Object.assign(browser,{onLine:false});
+  await render(1);
+  expect(workers).toHaveLength(0);
+  await render(0);
+  Object.assign(browser,{onLine:true,deviceMemory:4});
+  await render(1);
+  expect(workers).toHaveLength(0);
+  await render(0);
+  Object.assign(browser,{maxTouchPoints:0});
   await render(2);
   expect(workers).toHaveLength(1);
   await render(1);
@@ -47,5 +60,43 @@ it('keeps constrained chat light and stops a pending shared worker on exit or Da
   act(()=>root.unmount());
   vi.useRealTimers();
   vi.unstubAllGlobals();
+ }
+});
+
+it('starts touch preparation only on a useful turn and releases a reply that finishes hidden',async()=>{
+ const owner={},root=createRoot(document.createElement('div')),terminate=vi.fn(),commit=vi.fn();
+ let compose!:ReturnType<typeof useDeviceTwin>['compose'],worker!:Worker;
+ vi.stubGlobal('navigator',{gpu:{},onLine:true,maxTouchPoints:5});
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ vi.stubGlobal('isSecureContext',true);
+ vi.stubGlobal('Worker',class{
+  terminate=terminate;
+  postMessage=vi.fn();
+  constructor(){worker=this as unknown as Worker;}
+ });
+ vi.stubGlobal('requestIdleCallback',(fn:()=>void)=>setTimeout(fn,0));
+ vi.stubGlobal('cancelIdleCallback',clearTimeout);
+ vi.useFakeTimers();
+ function Chat(){compose=useDeviceTwin(true,owner,'private').compose;return null;}
+ const ask=()=>compose({id:'1',question:'Help with a plan'},[],null,commit);
+ try{
+  await act(async()=>root.render(<Chat/>));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(worker).toBeUndefined();
+  act(ask);
+  await vi.advanceTimersByTimeAsync(80);
+  await act(async()=>{worker.onmessage!(new MessageEvent('message',{data:{type:'ready'}}));});
+  act(ask);
+  expect(worker.postMessage).toHaveBeenCalledOnce();
+  const hidden=vi.spyOn(document,'hidden','get').mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(terminate).not.toHaveBeenCalled();
+  await act(async()=>{worker.onmessage!(new MessageEvent('message',{data:{type:'done',value:'First step'}}));});
+  expect(commit).toHaveBeenCalledWith('First step');
+  expect(terminate).toHaveBeenCalledOnce();
+  hidden.mockRestore();
+ }finally{
+  act(()=>root.unmount());
+  vi.restoreAllMocks();vi.useRealTimers();vi.unstubAllGlobals();
  }
 });

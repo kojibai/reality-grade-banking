@@ -26,7 +26,11 @@ export function TwinWorkspacePanel({workAccess, onWorkUpgraded,identity,accountU
   const held=api?.knownSettings()??identity.knownMessagingDisplay?.()?.twinHistory?.settings;
   return held?.profile.userId===accountUid?held:null;
  }),[tab,setTab]=useState<'settings'|'mind'|'work'|'embed'>(initialTab);
- const [work,setWork]=useState<TwinWork|null>(()=>api?.knownWork()??null),[settingsError,setSettingsError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const [observed,setWork]=useState<{client:TwinWorkspace;value:TwinWork}|null>(null),[settingsError,setSettingsError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const client=tab==='work'?(identity.knownTwinWorkspace?.()??api):null;
+ const currentWork=client?.accountUid===accountUid?client.knownWork()??(observed?.client===client?observed.value:null):null;
+ const saved=tab==='work'&&!currentWork?identity.knownMessagingDisplay?.():null;
+ const work=currentWork??(saved?.accountUid===accountUid&&saved.twinHistory?.work?.ownerUid===accountUid?saved.twinHistory.work:null);
  const [review,setReview]=useState(false);
  const locked=(workAccess??identity.knownTwinAccess?.())===false;
  const embed=tab==='embed'&&settings?twinEmbedCode(settings):'';
@@ -43,8 +47,7 @@ export function TwinWorkspacePanel({workAccess, onWorkUpgraded,identity,accountU
   void (async()=>held??await identity.twinWorkspace?.()??null)().then(client=>{
    if(!current)return;if(!client)throw Error('TWIN_WORKSPACE_UNAVAILABLE');connected=true;setApi(client);
    if(tab==='work'){
-    const known=client.knownWork();if(known)setWork(known);
-    stopWork=client.watchWork(value=>{if(current){setWork(value);setError('');}},()=>{if(current)setError('Your latest work could not be read. Your saved work is still available.');});
+    stopWork=client.watchWork(value=>{if(current){setWork({client,value});setError('');}},()=>{if(current)setError('Your latest work could not be read. Your saved work is still available.');});
    }else return client.settings().then(value=>{if(current){setSettings(value);setSettingsError('');}});
   }).catch(()=>{if(current){const message='Your Twin could not be opened. Your existing settings are unchanged.';if(connected&&tab!=='work')setSettingsError(message);else setError(message);}});
   return()=>{current=false;stopWork?.();};
@@ -88,7 +91,7 @@ export function TwinWorkspacePanel({workAccess, onWorkUpgraded,identity,accountU
       <button type="button" onClick={()=>setReview(true)}>Explore Business<ArrowUpRight size={15}/></button>
     </div>)}
   {tab==='work'&&locked&&!review&&work&&<TwinWorkView value={work}/>}
-  {tab==='work'&&!locked&&<><div className="twin-work-heading"><h3>Work, moving forward.</h3><button type="button" aria-label="Refresh agent work" disabled={!api} onClick={()=>void api?.refreshWork()}><RefreshCw size={15}/></button></div><p className="twin-muted">Your existing tasks and campaigns. Keep the conversation going while your agent works.</p>{work?<TwinWorkView value={work} openWorkClient={identity.twinWorkspace} onWorkContact={onWorkContact}/>:!error&&<TwinWorkspaceOpening view="work" active={active}/>}</>}
+  {tab==='work'&&!locked&&<><div className="twin-work-heading"><h3>Work, moving forward.</h3><button type="button" aria-label="Refresh agent work" disabled={!api} onClick={()=>void api?.refreshWork()}><RefreshCw size={15}/></button></div><p className="twin-muted">Your existing tasks and campaigns. Keep the conversation going while your agent works.</p>{work?<TwinWorkView value={work} openWorkClient={currentWork?identity.twinWorkspace:undefined} onWorkContact={currentWork?onWorkContact:undefined}/>:!error&&<TwinWorkspaceOpening view="work" active={active}/>}</>}
   {tab==='embed'&&<><h3>Your Twin, anywhere.</h3><p className="twin-muted">Add your existing Twin to your website. Its identity, settings and continuity stay together.</p>{embed&&<><div className="twin-embed"><code>{embed}</code><button type="button" aria-label={copy.copied?'Embed copied':'Copy Twin embed'} onClick={()=>{void navigator.clipboard.writeText(embed).then(copy.confirm).catch(()=>setError('The embed could not be copied.'));}}><CopyFeedbackIcon copied={copy.copied}/></button></div><iframe ref={previewFrame} className="twin-embed-preview" data-open={previewExpanded} title="Your Twin website preview" src={'https://receiz.com/world/embed/'+settings!.profile.username} loading="lazy" referrerPolicy="no-referrer"/></>}</>}
   {tab==='embed'&&!embed&&!settingsError&&!error&&<TwinWorkspaceOpening view="embed" active={active}/>}
   {api?.hasPending()&&<button type="button" className="twin-text-link" disabled={busy} onClick={()=>void run(async client=>{if(client.pendingKind()==='portrait')return client.retry();setSettings(await client.refresh());},api.pendingKind()==='portrait'?'Your Twin portrait is saved.':'Current settings are shown. Review any changes before saving again.')}>{api.pendingKind()==='portrait'?'Check portrait request':'Review current settings'}</button>}

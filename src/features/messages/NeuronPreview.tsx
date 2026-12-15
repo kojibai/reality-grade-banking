@@ -15,14 +15,15 @@ export function NeuronPreview({active=true}:{active?:boolean}){
     observer.observe(host.current);
     return ()=>observer.disconnect();
   },[]);
-  const {series:live,pulse,unavailable}=useNeuronMarket(active&&shown);
+  const {series:live,pulse,unavailable,offline}=useNeuronMarket(active&&shown);
   const series=useDisplayedPulses(live,active&&shown);
   const today=utcDay();
   useEffect(()=>{
     if(!active||!shown)return;
     warmNeurons();
+    if(offline)return;
     void readDays(today,true).catch(()=>{ /* The panel offers a retry. */ });
-  },[active,shown,today]);
+  },[active,shown,today,offline]);
   const last=series.at(-1);
   const prices=usePriceTimeline(series);
   const samples=useMemo(()=>prices.length>1?prices.map(([pulse,value])=>({index:pulse-prices[0][0],value})):series.map(p=>({

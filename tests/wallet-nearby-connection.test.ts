@@ -56,8 +56,9 @@ test('merchant carries two signed offline payments across reopen and confirms wi
   });
   let online=false;
   const confirm=vi.fn(transferOriginal);
+  const recipient=vi.fn(()=>merchant);
   const open=()=>createNearbyWalletReceive({
-    applicationId:BANK_APPLICATION_ID,accountUid:()=>merchant,online:()=>online,lock:async work=>work(),
+    applicationId:BANK_APPLICATION_ID,accountUid:recipient,online:()=>online,lock:async work=>work(),
     store:recipientCustody,confirm,onRecorded:()=>{},
   });
   const receive=open();
@@ -84,8 +85,14 @@ test('merchant carries two signed offline payments across reopen and confirms wi
   await reopened.resume();
   expect((await reopened.list()).map(row=>Boolean(row.original))).toEqual([false,true]);
   await reopened.resume();
+  recipient.mockClear();
   await open().resume();
+  expect(recipient).not.toHaveBeenCalled();
   expect(confirm).toHaveBeenCalledTimes(3);
   expect((await open().list()).map(row=>Boolean(row.original))).toEqual([true,true]);
+  expect(recipient).toHaveBeenCalledTimes(2);
+  const held=await recipientCustody.read();
+  await recipientCustody.write(held!.map(row=>({...row,original:{}})),held);
+  await expect(open().list()).rejects.toThrow();
   expect(senderDelivery).not.toHaveBeenCalled();
 });

@@ -203,6 +203,16 @@ export function createFundedWallet(input:Options) {
     input.assertOpen();
     return exactCheckpoint(await input.read());
   }
+  // The visible receipt count and sync button read one exact checkpoint
+  // in the same turn. Never reuse it for a later turn, review or write.
+  let receiptFrame:Promise<Checkpoint>|undefined;
+  function receiptDisplay(){
+    if(!receiptFrame){
+      receiptFrame=current();
+      queueMicrotask(()=>{receiptFrame=undefined;});
+    }
+    return receiptFrame;
+  }
   async function recoverWithSession(session:Session,proof:Uint8Array,checkFile:boolean):Promise<WalletRecovery|null>{
     const count=await session.recoverWalletProof(proof);
     if(count===null)return null;
@@ -658,7 +668,7 @@ export function createFundedWallet(input:Options) {
       return createOpticalNoteFrames('wallet',bytes);
     },
     async receiptProofCount(){
-      return receiptDigests(await current()).length;
+      return receiptDigests(await receiptDisplay()).length;
     },
     async pendingBundle(){
       const state=await current();
@@ -701,8 +711,9 @@ export function createFundedWallet(input:Options) {
       });
     },
     async availableReceipt(){
-      const {entries}=await current();
-      for(const entry of [...entries].reverse()){
+      const {entries}=await receiptDisplay();
+      for(let i=entries.length-1;i>=0;i--){
+        const entry=entries[i];
         if(entry.kind!=='peer'||entry.stalledSend)continue;
         const session=await restore(entry),state=await session.current();
         if(!state.release&&(state.state.sequence==='0'||session.walletDevice()?.partialPayments)

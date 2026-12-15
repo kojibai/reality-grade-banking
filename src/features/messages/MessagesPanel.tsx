@@ -165,6 +165,14 @@ export function MessagesPanel(props:MessagesPanelProps){
   if(owner.identity!==props.identity)setOwner({identity:props.identity,revision:owner.revision+1});
   return <MessagesSession key={owner.revision} {...props}/>;
 }
+const refreshPeriod=12_000;
+function pollMessages(refresh:()=>void,remaining:number){
+ let timer:number;
+ const tick=()=>{refresh();timer=window.setTimeout(tick,refreshPeriod);};
+ if(remaining>0&&remaining<=refreshPeriod)timer=window.setTimeout(tick,remaining);
+ else tick();
+ return ()=>window.clearTimeout(timer);
+}
 function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePayment,heldLedger,twinContextRecords=[],initialRecipient,initialNotification,initialEmailMessage,initialMeeting,initialBusinessRequest,onBusinessConsumed}:MessagesPanelProps){
   const [organizerEntry,setOrganizerEntry]=useState<OrganizerEntry|null>(null),[lastOrganizerEntry,setLastOrganizerEntry]=useState<OrganizerEntry|null>(null);
   const messagesHost=useRef<HTMLDivElement>(null);
@@ -287,6 +295,8 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
   const contacts=useMemo(()=>api?conversationPeople(inbox,api.accountUid):[],[inbox,api]);
   const suggestedPeople=useMemo(()=>api?peopleSuggestions(contacts,people,query,api.accountUid):[],[contacts,people,query,api]);
   const alive=useRef(true),activeRef=useRef(active),selection=useRef<string|null>(null),connection=useRef(0),sending=useRef(false);
+  const inboxRead=useRef<{api:NativeMessaging;inbox:ChatConversation[];at:number}|null>(null);
+  const threadRead=useRef<{api:NativeMessaging;page:ChatPage;inbox:ChatConversation[];at:number}|null>(null);
   const controllers=useRef(new Set<AbortController>()),reads=useRef(new Map<string,Promise<void>>());
   activeRef.current=active;selection.current=selected?.id??null;
   const live=useCallback(()=>alive.current&&activeRef.current&&document.visibilityState!=='hidden',[]);
@@ -300,9 +310,9 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
   const stop=useCallback(()=>{for(const value of controllers.current)value.abort();controllers.current.clear();},[]);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;connection.current++;stop();};},[stop]);
   useEffect(()=>{
-    const visibility=()=>{const visible=document.visibilityState!=='hidden';setPageVisible(visible);if(!visible)stop();};
+    const visibility=()=>{const visible=document.visibilityState!=='hidden';setPageVisible(visible);if(!visible){inboxRead.current=threadRead.current=null;stop();}};
     document.addEventListener('visibilitychange',visibility);
-    const hide=()=>stop();window.addEventListener('pagehide',hide);
+    const hide=()=>{inboxRead.current=threadRead.current=null;stop();};window.addEventListener('pagehide',hide);
     if(!active)stop();
     return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',hide);stop();};
   },[active,stop]);
@@ -366,8 +376,22 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
     attempt=(async()=>{try{const value=await work();if(!signal.aborted&&live()){accept(value);setReadError('');}}catch(cause){if(!signal.aborted&&live())setReadError(errorText(cause));}finally{if(reads.current.get(key)===attempt)reads.current.delete(key);}})();
     reads.current.set(key,attempt);await attempt;
   },[live]);
-  const refreshInbox=useCallback((signal:AbortSignal)=>api?read('inbox',signal,()=>api.conversations(signal),setInbox):Promise.resolve(),[api,read]);
-  const refreshThread=useCallback((id:string,signal:AbortSignal,before?:string)=>api?read('thread:'+id,signal,()=>api.messages(id,before,signal),next=>{if(selection.current===id){setPage(next);setSelected(next.conversation);}}):Promise.resolve(),[api,read]);
+  const refreshInbox=useCallback((signal:AbortSignal)=>{
+    if(!api)return Promise.resolve();
+    const at=Date.now();
+    return read('inbox',signal,()=>api.conversations(signal),next=>{
+      inboxRead.current={api,inbox:next,at};setInbox(next);
+    });
+  },[api,read]);
+  const refreshThread=useCallback((id:string,signal:AbortSignal,before?:string)=>{
+    if(!api)return Promise.resolve();
+    const at=Date.now();
+    return read('thread:'+id,signal,()=>api.messages(id,before,signal),next=>{
+      if(selection.current!==id)return;
+      if(!before)threadRead.current={api,page:next,inbox:api.knownConversations(),at};
+      setPage(next);setSelected(next.conversation);
+    });
+  },[api,read]);
   const refreshCalls=useCallback((id:string,signal:AbortSignal)=>api?read('calls:'+id,signal,async()=>{
     const intent=notificationCall.current;
     const response=await api.callTransport.heldFetch('/api/chat/conversations/'+encodeURIComponent(id)+'/calls',{signal,cache:'no-store'});
@@ -384,18 +408,32 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
   useEffect(()=>{
     if(!api||!active||!pageVisible)return;
     const pending=controller();
-    const refresh=()=>{void refreshInbox(pending.signal);};
-    refresh();const timer=window.setInterval(refresh,12000);
-    return()=>{window.clearInterval(timer);pending.abort();controllers.current.delete(pending);};
-  },[api,active,pageVisible,controller,refreshInbox]);
+    const prior=inboxRead.current;
+    const reuse=!entryNotification&&prior?.api===api&&prior.inbox===api.knownConversations();
+    const cancel=pollMessages(()=>void refreshInbox(pending.signal),reuse?prior.at+refreshPeriod-Date.now():0);
+    return()=>{cancel();pending.abort();controllers.current.delete(pending);};
+  },[api,active,pageVisible,controller,refreshInbox,entryNotification]);
   // Navigation must not cancel the inbox already on its way to first paint.
   // Only the selected conversation and its call status follow thread changes.
   useEffect(()=>{
     if(!api||!active||!pageVisible||mode!=='thread'||!selected)return;
     const pending=controller();
-    const refresh=()=>{if(freshNotificationThread.current===selected.id)freshNotificationThread.current=null;else void refreshThread(selected.id,pending.signal);void refreshCalls(selected.id,pending.signal);};
-    refresh();const timer=window.setInterval(refresh,12000);
-    return()=>{window.clearInterval(timer);pending.abort();controllers.current.delete(pending);};
+    const id=selected.id,prior=threadRead.current;
+    // Returning from a sheet does not reset the poll clock. Only the exact
+    // same admitted page and inbox can share the rest of the previous period.
+    const age=prior?Date.now()-prior.at:refreshPeriod;
+    const reuse=prior?.api===api&&age>=0&&age<refreshPeriod&&prior.page===api.knownMessages(id)
+      &&prior.inbox===api.knownConversations()&&!prior.inbox.some(row=>row.id===id&&row.unreadCount);
+    const notified=freshNotificationThread.current===id;
+    if(notified)freshNotificationThread.current=null;
+    const remaining=notified?refreshPeriod:reuse?refreshPeriod-age:0;
+    // Check live calls immediately, then use one clock for both reads.
+    if(remaining)void refreshCalls(id,pending.signal);
+    const cancel=pollMessages(()=>{
+      void refreshThread(id,pending.signal);
+      void refreshCalls(id,pending.signal);
+    },remaining);
+    return()=>{cancel();pending.abort();controllers.current.delete(pending);};
   },[api,active,pageVisible,mode,selected?.id,controller,refreshThread,refreshCalls]);
   useEffect(()=>{
     if(!api||!active||!pageVisible||mode!=='new')return;

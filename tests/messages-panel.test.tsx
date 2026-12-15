@@ -470,7 +470,7 @@ it('lands Get Business directly in payment review and retains one opening questi
   await f.render(true,identity,undefined,undefined,undefined,request,consumed);
   await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));
   expect(f.host.querySelector('.sheet-header h2')?.textContent).toBe('Your agent');expect(f.host.textContent).not.toMatch(/assistant/i);
-  expect(f.host.textContent).toContain('$149/month');expect(f.host.textContent).toContain('7,600 Twin Neurons each month');
+  expect(f.host.textContent).toContain('$149/month');expect(f.host.textContent).toContain('7,600 Neurons each month');
   expect(f.identity.messaging).toHaveBeenCalledWith(true);
   expect(consumed).toHaveBeenCalledExactlyOnceWith(request.id);expect(f.api.twin.ask).not.toHaveBeenCalled();
   await f.click('Back to conversation');
@@ -645,7 +645,7 @@ it('opens a secure credit top-up from the message box and returns to the same dr
   f.api.twin.ask.mockRejectedValueOnce(Error('usage_insufficient_credits'));
   await f.render(true,identity);await f.click('Your agent');expect(f.host.querySelector('.bank-chat-credits')).toBeNull();await f.input('Ask your agent…','My unfinished money question');await f.submit();await f.click('Add Neurons');
   await vi.waitFor(()=>{
-   expect(f.host.textContent).toContain('Add Twin Neurons');
+   expect(f.host.textContent).toContain('Add Neurons');
    expect(upgradeTwin.mock.calls.map(call=>call[0].action)).toEqual(['credits-balance']);
   });
   expect(f.host.querySelector('.bank-credits-balance')).toBeNull();
@@ -666,7 +666,7 @@ it('opens a secure credit top-up from the message box and returns to the same dr
 });
 it('keeps the composer usable after a definitive credit refusal and offers the same in-chat top-up',async()=>{
  const f=fixture(),identity={...f.identity,upgradeTwin:vi.fn(async()=>({accountUid:uid,twinAccess:true,creditsBalance:{grantRemaining:'0',purchasedRemaining:'0',totalRemaining:'0'}}))};f.api.twin.ask.mockRejectedValueOnce(Error('usage_insufficient_credits'));
- try{await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Explain my last payment');await f.submit();expect(f.host.textContent).toContain('Add Neurons to keep going');expect(f.host.querySelector('.bank-twin-recovery')).toBeNull();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.disabled).toBe(false);expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Explain my last payment');await f.click('Add Neurons');await vi.waitFor(()=>expect(f.host.textContent).toContain('Add Twin Neurons'));}finally{f.unmount();}
+ try{await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Explain my last payment');await f.submit();expect(f.host.textContent).toContain('Add Neurons to keep going');expect(f.host.querySelector('.bank-twin-recovery')).toBeNull();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.disabled).toBe(false);expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Explain my last payment');await f.click('Add Neurons');await vi.waitFor(()=>expect(f.host.textContent).toContain('Add Neurons'));}finally{f.unmount();}
 });
 it.each(['usage_provider_budget_exhausted','usage_provider_allowance_exhausted'])('keeps a provider limit distinct from an empty account balance (%s)',async code=>{
  const f=fixture(),upgradeTwin=vi.fn(),identity={...f.identity,upgradeTwin};
@@ -1081,5 +1081,52 @@ it('opens inline calendar and bank directions with the existing controls and pre
   expect(f.onVisit).toHaveBeenCalledTimes(3);expect(f.api.twin.ask).not.toHaveBeenCalled();
   await ask('Draft a message about how to open Calendar');
   expect([...f.host.querySelectorAll('.bank-twin-local-answer')].at(-1)?.querySelector('button')).toBeNull();
+ }finally{f.unmount();}
+});
+
+it('keeps the original thread deadline through quick returns and always checks calls and changed inboxes',async()=>{
+ vi.useFakeTimers();
+ const f=fixture(),seen={...conversation,unreadCount:0};
+ let inbox=[seen];
+ f.api.knownConversations=()=>inbox;
+ f.api.conversations.mockImplementation(async()=>inbox);
+ f.api.messages.mockImplementation(async()=>page);
+ try{
+  await f.render();await f.click('Messages');await f.click('Open conversation Sam');
+  for(let i=0;i<10;i++){
+   await act(async()=>vi.advanceTimersByTimeAsync(1000));
+   await f.click('Back to messages');await f.click('Open conversation Sam');
+   expect(f.host.textContent).toContain('An actual fixture message');
+  }
+  expect(f.api.messages).toHaveBeenCalledTimes(1);
+  expect(f.api.callTransport.heldFetch).toHaveBeenCalledTimes(11);
+  await act(async()=>vi.advanceTimersByTimeAsync(2000));
+  expect(f.api.messages).toHaveBeenCalledTimes(2);
+  inbox=[{...seen,unreadCount:1}];
+  await f.click('Back to messages');await f.click('Open conversation Sam');
+  expect(f.api.messages).toHaveBeenCalledTimes(3);
+ }finally{f.unmount();}
+});
+
+it('reuses the same admitted inbox on rapid sheet returns but reconciles on a visibility wake',async()=>{
+ vi.useFakeTimers();
+ const f=fixture(),rows=[conversation];
+ f.api.knownConversations=()=>rows;
+ f.api.conversations.mockImplementation(async()=>rows);
+ try{
+  await f.render();
+  for(let i=0;i<10;i++){
+   await f.render(false);
+   await act(async()=>vi.advanceTimersByTimeAsync(1000));
+   await f.render(true);
+  }
+  expect(f.api.conversations).toHaveBeenCalledTimes(1);
+  await act(async()=>vi.advanceTimersByTimeAsync(2000));
+  expect(f.api.conversations).toHaveBeenCalledTimes(2);
+  for(const value of ['hidden','visible']){
+   Object.defineProperty(document,'visibilityState',{configurable:true,value});
+   await act(async()=>{document.dispatchEvent(new Event('visibilitychange'));});
+  }
+  expect(f.api.conversations).toHaveBeenCalledTimes(3);
  }finally{f.unmount();}
 });

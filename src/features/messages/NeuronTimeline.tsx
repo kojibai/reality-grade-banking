@@ -25,7 +25,7 @@ export function NeuronTimeline({recent,pulse,children,reset}:{
   const samples=useMemo(()=>points.map(([p,value])=>({index:p-points[0][0],value})),[points]);
   if(points.length<2)return children;
   const [start,opening]=points[0], [end]=points[points.length-1];
-  const index=points.findIndex(([p])=>p===selection);
+  const index=selection===undefined?-1:points.findIndex(([p])=>p===selection);
   const [at,price]=points[index]??points[points.length-1];
   const change=100*(price/opening-1);
   const describe=(i:number)=>date(points[i][0]).toLocaleString()+" · "+usd(points[i][1])+" · Pulse "+points[i][0].toLocaleString();

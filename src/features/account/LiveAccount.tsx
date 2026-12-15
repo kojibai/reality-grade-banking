@@ -31,8 +31,8 @@ export function LiveAccount({ wallet, busy, error, observedAt, syncPending=false
     </div></section><div className="account-secondary"><AccountAssetSummary portfolio={portfolio} marketItems={marketItems} showcase={showcase} ready={ready} onAssets={onAssets}/>{onNeurons&&<section className="section-heading">
       <button type="button" className="subtle-link" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:6,width:"100%",paddingInline:0}}
         onPointerDown={event=>{touchNeuron(event);warmNeurons();}} onPointerEnter={warmNeurons} onFocus={warmNeurons}
-        onClick={onNeurons} aria-label="Twin Neurons · View price and add">
-        <span style={{display:"inline-flex",alignItems:"center",fontSize:13,fontWeight:600,whiteSpace:"nowrap"}}><NeuronGlyph/>Twin Neurons</span>
+        onClick={onNeurons} aria-label="Neurons · View price and add">
+        <span style={{display:"inline-flex",alignItems:"center",fontSize:13,fontWeight:600,whiteSpace:"nowrap"}}><NeuronGlyph/>Neurons</span>
         <NeuronPreview active={neuronsActive}/><ChevronRight size={15} style={{flexShrink:0}}/>
       </button>
     </section>}<section><div className="section-heading"><h2>Recent activity</h2><button disabled={!ready} className="subtle-link" onClick={onLedger} aria-label="View all activity"><ChevronRight size={18} /></button></div><div className="rows-surface"><button disabled={!ready} className="asset-row" onClick={onLedger}><span className="row-copy"><strong>Your history</strong><span>Your transactions and receipts</span></span><ChevronRight size={18} /></button><a className="asset-row" href="/analytics/"><span className="row-copy"><strong>Analytics</strong><span>Public network activity and growth</span></span><ChevronRight size={18} aria-hidden="true"/></a></div></section></div></div>;

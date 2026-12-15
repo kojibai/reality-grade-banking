@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ChevronRight, FileCheck2, Layers, Search } from 'lucide-react';
+import {NeuronGlyph} from '../messages/NeuronGlyph';
+import {twinCreditsSession} from '../../receiz/twin-credits-session';
+import {peekPrivateHistory} from '../../receiz/private-history-restore';
 import { InlineOpening } from '../../components/InlineOpening';
 import { AmountInput } from '../../components/AmountInput';
 import { CurrencyMark } from '../../components/CurrencyMark';
@@ -16,7 +19,7 @@ import { RecipientInput } from '../account/RecipientInput';
 import { NativeOperation } from '../account/NativeOperation';
 import {useHeldOriginalPieces} from './useHeldOriginalPieces';
 import { useHeldAssetSources, type HeldAssetView } from './useHeldAssetSources';
-import { useHeldCurrencyReceipts } from './useHeldCurrencyReceipts';
+import { receiptCurrencyLabel, useHeldCurrencyReceipts } from './useHeldCurrencyReceipts';
 import { CurrencyHoldingValue, CurrencySend, type CurrencySendSource } from './CurrencySend';
 import './ownership-send.css';
 
@@ -39,7 +42,8 @@ const emptyItems: PublicMarketItem[] = [];
 const absentPortfolio = () => null;
 const originalDigestPattern = /^[a-f0-9]{64}$/u;
 
-export function SendHeldOwnership({ identity, initialDigest, marketItems = emptyItems, showcase = emptyItems, onRefresh, showAllCategories = false, heldView, active = true }: {
+export function SendHeldOwnership({ identity, initialDigest, onNeurons, marketItems = emptyItems, showcase = emptyItems, onRefresh, showAllCategories = false, heldView, active = true }: {
+  onNeurons?:()=>void;
   identity: OpenIdentity;
   initialDigest: string;
   marketItems?: readonly PublicMarketItem[];
@@ -49,9 +53,9 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   active?: boolean;
   onRefresh(): void;
 }) {
-  const observed = useHeldAssetSources(identity, !heldView, 0, identity.readHeldDeposits);
+  const observed = useHeldAssetSources(identity, active && !heldView, 0, identity.readHeldDeposits);
   const { sources, busy, error } = heldView ?? observed;
-  const retainedPieces = useHeldOriginalPieces(identity, true, true);
+  const retainedPieces = useHeldOriginalPieces(identity, active, true);
   const canSendOriginals = Boolean(identity.originalPieces);
   const accountUid = identity.walletReceivingAddress?.() ?? identity.knownWallet?.()?.wallet.userId;
   const {heldPieces, originals, showcaseOriginals} = useMemo(() => {
@@ -77,18 +81,18 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
   const [recoverShare, setRecoverShare] = useState(false), [pendingShare, setPendingShare] = useState(false);
   const [currencySelection, setCurrencySelection] = useState<CurrencySendSource | null>(null);
   useEffect(() => {
-    if (!identity.pendingOwnershipShare) return;
+    if (!active || initialDigest || !identity.pendingOwnershipShare) return;
     let current = true;
     void identity.pendingOwnershipShare().then(pending => { if (current) setPendingShare(pending); }).catch(() => {});
     return () => { current = false; };
-  }, [identity, marketShare, recoverShare]);
+  }, [active, initialDigest,identity, marketShare, recoverShare]);
   const [selectedId, setSelectedId] = useState(initialDigest), [search, setSearch] = useState('');
   const [limit, setLimit] = useState(pageSize), [quantity, setQuantity] = useState('1');
   const [recipient, setRecipient] = useState(''), [recipientUid, setRecipientUid] = useState('');
-  const [category, setCategory] = useState<Category | null>(null);
+  const [category, setCategory] = useState<Category | null>(initialDigest ? 'currencies' : null);
   const [pinned, setPinned] = useState<{source?:HeldDeposit; showcase?:PublicMarketItem; piece?:(typeof heldPieces)[number]} | null>(null);
   const positions = useMemo(() => sources.filter(isSendableHolding), [sources]);
-  const {receipts, ready: receiptsReady} = useHeldCurrencyReceipts(identity, active && (category === 'currencies' || Boolean(initialDigest)));
+  const {receipts, ready: receiptsReady} = useHeldCurrencyReceipts(identity, active && (category === 'currencies' || Boolean(initialDigest) || !showAllCategories));
   const currencies = useMemo(() => {
     const entries = new Map<string, {id:string; symbol:string; quantity:string; source:CurrencySendSource}>();
     const held = new Map(sources.filter(source => source.nativeAsset?.currency).map(source => [source.nativeAsset!.assetId,source]));
@@ -103,7 +107,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
       entries.delete(asset.id);
       if (asset.status !== 'active' || asset.ownerQuantityMicro === '0') continue;
       const listing = currencyListing(asset.id);
-      const definition = receipt.review.request.kind === 'issue-currency' ? receipt.review.request.definition : undefined;
+      const definition = receiptCurrencyLabel(receipt);
       const symbol = listing?.nativeAsset?.currency?.symbol ?? prior?.nativeAsset?.symbol ?? definition?.symbol;
       if (!symbol) continue;
       entries.set(asset.id,{id:asset.id,symbol,quantity:asset.ownerQuantityMicro,
@@ -111,11 +115,20 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     }
     return entries;
   },[marketItems,receipts,showcase,sources]);
+  const session=twinCreditsSession(identity);
+  const personal=useSyncExternalStore(session.subscribe,()=>session.known().balance?.totalRemaining,()=>undefined);
+  const history=category==='currencies'&&onNeurons?peekPrivateHistory(identity,accountUid??undefined)?.records:undefined;
+  const purchased=useMemo(()=>history?.some(row=>row.details?.ledgerEntryKind==='ai_credit_purchase'),[history]);
+  const hasNeuronHolding=useMemo(()=>[...currencies.values()].some(row=>{
+    const policy=('receipt' in row.source?row.source.receipt.assetAfter:row.source.nativeAsset).currency?.policy;
+    return row.symbol==='NEU'&&policy?.kind==='fixed-reserve-pool'&&policy.neuronSpreadBps===50;
+  }),[currencies]);
   const refreshCurrencies = identity.refreshHeldCurrencyPositions;
-  const checkCurrencyHoldings = active && category === 'currencies' && currencies.size === 0 && !!refreshCurrencies;
+  const checkCurrencyHoldings = active && (category === 'currencies' || Boolean(initialDigest && !currencies.has(initialDigest))) &&
+    !!refreshCurrencies && (!currencies.size || !!accountUid || sources.some(row=>row.nativeAsset?.currency));
   const [currencyCheck, setCurrencyCheck] = useState<'checking' | 'ready' | 'unavailable'>('checking');
   useEffect(() => {
-    if (!checkCurrencyHoldings || !refreshCurrencies || busy || !receiptsReady) return;
+    if (!checkCurrencyHoldings || !refreshCurrencies) return;
     let current = true;
     setCurrencyCheck('checking');
     void refreshCurrencies().then(() => {
@@ -124,7 +137,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
       if (current) setCurrencyCheck('unavailable');
     });
     return () => { current = false; };
-  }, [busy, checkCurrencyHoldings, receiptsReady, refreshCurrencies]);
+  }, [checkCurrencyHoldings, refreshCurrencies]);
   const selected = selectedId ? positions.find(source => !source.nativeAsset.currency
     && (source.nativeAsset.assetId === selectedId || source.digest === selectedId)) : undefined;
   const selectedOriginal = pinned?.source ?? (selectedId ? originals.find(source => source.digest === selectedId) : undefined);
@@ -135,7 +148,11 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     'nativeAsset' in row.source && row.source.digest === selectedId) : undefined;
   const selectedCurrency = selectedCurrencyRow?.source ?? null;
   useEffect(() => {
-    if (selectedCurrency) setCurrencySelection(selectedCurrency);
+    if (selectedCurrency) setCurrencySelection(previous=>{
+      if(previous&&'receipt' in previous&&'receipt' in selectedCurrency&&previous.receipt===selectedCurrency.receipt&&
+        previous.symbol===selectedCurrency.symbol&&previous.title===selectedCurrency.title)return previous;
+      return selectedCurrency;
+    });
   }, [selectedCurrency]);
 
   function currencyListing(assetId: string, symbol?: string) {
@@ -209,12 +226,13 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
 
   const query = search.trim().toLowerCase();
   const marketPositions = identity.ownershipShares ? portfolio?.positions ?? [] : [];
+  const showNeurons=!!onNeurons&&!hasNeuronHolding&&(personal!==undefined?personal!=='0':!!purchased);
   const availableByCategory = {
     shares: marketPositions.length > 0 || positions.some(source => !source.nativeAsset.currency),
     originals: Boolean(originals.length || heldPieces.length || showcaseOriginals.length),
-    currencies: currencies.size > 0,
+    currencies: currencies.size > 0 || showNeurons,
   };
-  const offered = (Object.keys(categories) as Category[]).filter(value => showAllCategories || availableByCategory[value]);
+  const offered = (Object.keys(categories) as Category[]).filter(value => showAllCategories || value==='currencies'&&!!initialDigest || availableByCategory[value]);
   const visibleCategory = category && offered.includes(category) ? category : offered[0];
   const matching = visibleCategory !== 'shares' ? [] : positions.filter(source => !source.nativeAsset.currency
     && (!query || [source.title, source.nativeAsset.symbol, source.nativeAsset.assetId].some(value => value.toLowerCase().includes(query))));
@@ -227,9 +245,10 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     ...showcaseOriginals.map(item => ({id: item.originalDigest!.toLowerCase(), title: item.title, showcase: item})),
     ...heldPieces.map(piece => ({id: piece.proofDigest, title: piece.filename, piece})),
   ].filter(original => !query || original.title.toLowerCase().includes(query) || original.id.toLowerCase().includes(query));
-  const matchCount = matching.length + matchingCurrencies.length + matchingMarket.length + matchingOriginals.length;
+  const matchNeurons=visibleCategory==='currencies'&&showNeurons&&'neurons'.includes(query);
+  const matchCount = Number(matchNeurons) + matching.length + matchingCurrencies.length + matchingMarket.length + matchingOriginals.length;
   const available = visibleCategory && availableByCategory[visibleCategory];
-  const emptyCurrencies = checkCurrencyHoldings && currencyCheck === 'checking'
+  const emptyCurrencies = !receiptsReady || checkCurrencyHoldings && currencyCheck === 'checking'
     ? 'Checking your Wallet for available currencies…'
     : checkCurrencyHoldings && currencyCheck === 'unavailable'
       ? 'Your currency holdings could not be checked.'
@@ -240,7 +259,7 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
     {pendingShare && <button type="button" className="text-button" onClick={() => setRecoverShare(true)}>Resume share transfer</button>}
     {offered.length > 1 && <div className="segmented ownership-send-types" aria-label="Holding type" role="group">
         {offered.map(value => <button key={value} type="button" aria-pressed={visibleCategory === value}
-          className={visibleCategory === value ? 'active' : ''} onClick={() => { setCategory(value); setLimit(pageSize); }}>
+          className={visibleCategory === value ? 'active' : ''} onClick={() => { setCategory(value); setSearch(''); setLimit(pageSize); }}>
           {categories[value]}
         </button>)}
     </div>}
@@ -254,14 +273,19 @@ export function SendHeldOwnership({ identity, initialDigest, marketItems = empty
           setSelectedId(id);
           setCurrencySelection(source);
         }}>
-          {listing ? <AssetsRowArtwork item={listing} initiallyNear={index < 8}/> : <CurrencyMark symbol={symbol}/>}
+          {symbol==='NEU'?<span className="asset-mark"><NeuronGlyph/></span>:listing ? <AssetsRowArtwork item={listing} initiallyNear={index < 8}/> : <CurrencyMark symbol={symbol}/>}
           <span className="row-copy"><strong>{source.title}</strong>
             <span>{formatUnits(quantity)} {symbol}{'receipt' in source ? ' · Last confirmed' : ' available'}</span>
           </span>
           <CurrencyHoldingValue source={source}/>
           <ChevronRight size={17} aria-hidden="true"/>
         </button>;
-      })}{matching.slice(0, limit).map(source => {
+      })}{matchNeurons&&matchingCurrencies.length<limit&&
+      <button type="button" className="asset-row" onClick={onNeurons}>
+        <span className="asset-mark"><NeuronGlyph/></span><span className="row-copy"><strong>Neurons</strong>
+        <span>{personal!==undefined?BigInt(personal).toLocaleString()+' for replies · ':''}Open Neurons</span></span><ChevronRight size={17} aria-hidden="true"/>
+      </button>}
+      {matching.slice(0, limit).map(source => {
         const { assetId, quantityMicro, symbol } = source.nativeAsset;
         return <button key={assetId} type="button" className="asset-row" onClick={() => {
           setSelectedId(assetId);

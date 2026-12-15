@@ -103,3 +103,17 @@ it.each(['contacts','calendar'] as const)('paints retained %s in the first synch
  expect(host.textContent).toContain(view==='contacts'?'Maya Chen':'Saved project review');
  expect(host.querySelector('.inline-opening')).toBeNull();expect(identity.organizer).toHaveBeenCalledOnce();
 });
+
+it('checks only the newly opened view when alternating Contacts and Calendar',async()=>{
+ const request=vi.fn(async(path:string)=>Response.json(path==='/api/contacts'
+  ?{ok:true,signedIn:true,complete:true,ownerUid:owner,projection:{ownerUid:owner,complete:true,contacts:[contact]}}
+  :{ok:true,signedIn:true,complete:true,ownerUid:owner,username:'bjklock',events:[],hasMore:false,nextCursor:null}));
+ const api=createNativeOrganizer({accountUid:owner,request}),identity={knownOrganizer:()=>api,accountUsername:()=> 'bjklock'} as unknown as OpenIdentity;
+ const root=createRoot(document.createElement('div'));cleanups.push(()=>act(()=>root.unmount()));
+ for(let id=0;id<20;id++){
+  const view=id%2?'calendar':'contacts';
+  await act(async()=>root.render(<OrganizerPanel identity={identity} entry={{id,view}} active onBack={()=>{}}/>));
+  expect(request).toHaveBeenCalledTimes(id+1);
+  expect(request.mock.calls[id][0].split('?')[0]).toBe(view==='calendar'?'/api/calendar/events':'/api/contacts');
+ }
+});

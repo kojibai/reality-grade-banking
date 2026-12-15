@@ -1,3 +1,4 @@
+import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useKaiKlok} from '../../components/useKaiKlok';
 
@@ -36,6 +37,7 @@ export function forecastMicros(p:Point):number {
 
 
 let retained:Point[]=[];
+export const knownNeuronPoint=()=>retained.at(-1);
 // This last plot is display-only. Never restore pool membership or checkout terms.
 const plotKey="receiz.neurons.plot.v1";
 const empty:Point[]=[];
@@ -92,12 +94,13 @@ function read(pulse:number){
 }
 
 export function useNeuronMarket(active:boolean){
- const {visible,pulse}=useKaiKlok(active);
+ const offline=useDeviceOffline(active);
+ const {visible,pulse}=useKaiKlok(active&&!offline);
  const accepted=useRef<{local:number;observed:number}|null>(null);
  const [points,show]=useState(()=>retained);
  const [failed,fail]=useState(false);
  useEffect(()=>{
-   if(!active||!visible)return;
+   if(!active||!visible||offline)return;
    let current=true;
    void read(pulse).then(data=>{
      if(!current)return;
@@ -112,6 +115,6 @@ export function useNeuronMarket(active:boolean){
      fail(false);
    }).catch(()=>{if(current)fail(true);});
    return ()=>{current=false;};
- },[pulse,active,visible]);
- return {series:points,pulse,visible,unavailable:failed};
+ },[pulse,active,visible,offline]);
+ return {series:points,pulse,visible,offline,unavailable:failed||offline};
 }

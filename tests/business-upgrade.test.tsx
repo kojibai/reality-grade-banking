@@ -12,7 +12,7 @@ it('shows the charged interval and renewal terms before a deliberate checkout re
  const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
  try{
   await act(async()=>root.render(<BusinessUpgradePanel identity={identity} onOpenAssistant={()=>{}}/>));
-  expect(host.textContent).toContain('$149/month');expect(host.textContent).toContain('7,600 Twin Neurons each month');expect(upgrade).not.toHaveBeenCalled();
+  expect(host.textContent).toContain('$149/month');expect(host.textContent).toContain('7,600 Neurons each month');expect(upgrade).not.toHaveBeenCalled();
   const yearly=[...host.querySelectorAll('button')].find(button=>button.textContent==='Yearly')!;
   await act(async()=>yearly.click());expect(host.textContent).toContain('$1,499/year');expect(host.textContent).toContain('Renews yearly');expect(upgrade).not.toHaveBeenCalled();
   await act(async()=>[...host.querySelectorAll('button')].find(button=>button.textContent==='Continue to secure payment')!.click());

@@ -1,3 +1,4 @@
+import {useDeviceOffline} from '../../core/useDeviceOffline';
 import StoreManagement from './counter/StoreManagement';
 import {InlineOpening} from '../../components/InlineOpening';
 import {receivingUsernameForIdentity,selectReceivingUsername} from '../../../native/receiz/app/lib/profile/receivingUsername.js';
@@ -35,11 +36,6 @@ function WitnessedWalletEntrance({identity,onRefresh}:{identity:OpenIdentity;onR
 }
 
 import type {FundedWalletReview} from '../../receiz/funded-wallet';
-const subscribeConnection=(listener:()=>void)=>{
-  window.addEventListener('online',listener);window.addEventListener('offline',listener);
-  return()=>{window.removeEventListener('online',listener);window.removeEventListener('offline',listener);};
-};
-const deviceOffline=()=>navigator.onLine===false;
 const subscribeReceivingName=(listener:()=>void)=>{
   window.addEventListener('bankeiz:profile-updated',listener);
   return()=>window.removeEventListener('bankeiz:profile-updated',listener);
@@ -49,8 +45,12 @@ import {ReceivingHelp,type ReceivingHelpInput} from '../adoption/ReceivingHelp';
 const Invoice=lazy(()=>import('../invoices/InvoiceComposer').then(module=>({default:module.InvoiceComposer})));
 const Counter=lazy(()=>import('./MerchantCounter').then(module=>({default:module.MerchantCounter})));
 
+// Only the standard QR artwork survives a close. Rebuild the canonical URL
+// each time so address changes and custom amounts never reuse stale artwork.
+const receivingQr = new WeakMap<OpenIdentity,{url:string;path:string}>();
+
 export function LiveReceive({ identity, onRefresh = () => {}, active = true, initialLinkMode='send', initialToolsMode='button', linkedPayment, onLinkedPaymentSaved }: { identity: OpenIdentity; onRefresh?: () => void; active?: boolean; initialLinkMode?:'send'|'checkout';initialToolsMode?:'button'|'checkout';linkedPayment?:string;onLinkedPaymentSaved?:()=>void }) {
-  const offline=useSyncExternalStore(subscribeConnection,deviceOffline,()=>false);
+  const offline=useDeviceOffline();
   const receiveOptionsHeading=useId();
   const [noteMode, setNoteMode] = useState(false),[counterMode,setCounterMode]=useState(false),[invoiceMode,setInvoiceMode]=useState(false),[storeMode,setStoreMode]=useState(false);
   const [linkMode,setLinkMode]=useState<'send'|'checkout'>(initialLinkMode);
@@ -69,7 +69,21 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   const canonical = heldName??(identity.prepareReceivingUsername?(receiving.identity===identity?receiving.username??'':''):(publicAccountUsername(identity.accountUsername?.())??publicAccountUsername(identity.username)??''));
   const coordinate = offlineCoordinate??receivingUsernameForIdentity(canonical,identity.username??'');
   const nearbyAccount = identity.nearbyWalletReceive ? identity.walletReceivingAddress?.() ?? undefined : undefined;
-  const request = useMemo(() => { try { if(!coordinate)throw Error('Open your Wallet connection to obtain your public Receiz ID.');const link = linkMode==='checkout'?buildCheckoutRequest(canonical,amount):buildPaymentRequest(coordinate,amount); return { link,nfcUrl:link, path: paymentQrPath(paymentQr(linkMode==='send'?buildPaymentRequest(coordinate,amount,nearbyAccount):link)), error: '' }; } catch (cause) { return { link: '',nfcUrl:'', path: '', error: cause instanceof Error ? cause.message : 'This request could not be created.' }; } }, [coordinate, canonical,amount,linkMode,nearbyAccount]);
+  const request = useMemo(() => {
+    try {
+      if(!coordinate)throw Error('Open your Wallet connection to obtain your public Receiz ID.');
+      const link=linkMode==='checkout'?buildCheckoutRequest(canonical,amount):buildPaymentRequest(coordinate,amount);
+      const url=linkMode==='send'&&nearbyAccount?buildPaymentRequest(coordinate,amount,nearbyAccount):link;
+      const standard=!amount&&linkMode==='send';
+      const cached=standard?receivingQr.get(identity):undefined;
+      if(cached?.url===url)return {link,nfcUrl:link,path:cached.path,error:''};
+      const path=paymentQrPath(paymentQr(url));
+      if(standard)receivingQr.set(identity,{url,path});
+      return {link,nfcUrl:link,path,error:''};
+    } catch(cause) {
+      return {link:'',nfcUrl:'',path:'',error:cause instanceof Error?cause.message:'This request could not be created.'};
+    }
+  }, [identity,coordinate,canonical,amount,linkMode,nearbyAccount]);
   const receivingError=(!heldName&&!offlineCoordinate&&receiving.identity===identity&&receiving.error)||request.error;
   const addressCopy=useCopyFeedback(amount?request.link:coordinate),linkCopy=useCopyFeedback(request.link),nfcCopy=useCopyFeedback(request.nfcUrl);
   const copy = async () => { try { await navigator.clipboard.writeText(amount?request.link:coordinate); setNotice('');addressCopy.confirm(); } catch { addressCopy.clear();setNotice('Select and copy your receiving ID below.'); } };
@@ -125,8 +139,8 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   </div>;
 }
 
-export function LiveSend({ identity, active = true, onRefresh = () => {}, initialRequest, initialRecipient, initialMemo='', initialNearbyGuide, marketItems, showcase, onClose: _onClose }: { identity?: OpenIdentity; active?: boolean; onRefresh?: () => void; wallet: SharedWallet | null; marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; initialRequest?: PaymentRequest | null;initialMemo?:string; initialNearbyGuide?:{amount?:string}; initialRecipient?: {userId:string;username:string;displayName?:string}; onClose: () => void }) {
-  const offline=useSyncExternalStore(subscribeConnection,deviceOffline,()=>false);
+export function LiveSend({ identity,onNeurons, active = true, onRefresh = () => {}, initialRequest, initialRecipient, initialMemo='', initialNearbyGuide, marketItems, showcase, onClose: _onClose }: { onNeurons?:()=>void;identity?: OpenIdentity; active?: boolean; onRefresh?: () => void; wallet: SharedWallet | null; marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; initialRequest?: PaymentRequest | null;initialMemo?:string; initialNearbyGuide?:{amount?:string}; initialRecipient?: {userId:string;username:string;displayName?:string}; onClose: () => void }) {
+  const offline=useDeviceOffline();
   const heldView = useHeldAssetSources(identity, active, 0, identity?.readHeldDeposits ?? null);
   const [nearby,setNearby]=useState(!!initialRequest?.nearbyRecipient),[keepOffline,setKeepOffline]=useState(false);
   const [fundedReview,setFundedReview]=useState<{identity:OpenIdentity;review:FundedWalletReview}>();
@@ -177,7 +191,7 @@ export function LiveSend({ identity, active = true, onRefresh = () => {}, initia
   </>;
   if (mode === 'asset' && identity) return <>{choices}
     <SendHeldOwnership key={identity.binding?.artifactSha256} identity={identity} initialDigest=""
-      showAllCategories active={active} heldView={identity.readHeldDeposits ? heldView : undefined}
+      showAllCategories onNeurons={onNeurons} active={active} heldView={identity.readHeldDeposits ? heldView : undefined}
       marketItems={marketItems} showcase={showcase} onRefresh={onRefresh}/>
   </>;
   const request=()=>({amountUsdCents:bankOperationDollars(amount),recipient:recipientCoordinate,note:sendNote});

@@ -84,3 +84,43 @@ it('shows free owners an optional Work upgrade without starting a watch or creat
  expect(f.host.textContent).toContain('data-username="maya"');
  expect(f.request).toHaveBeenCalledTimes(1);
 });
+
+it('opens saved Work on the first render of a new session even when the service is unavailable',async()=>{
+ const {openMessagingRetention}=await import('../src/receiz/messaging-retention');
+ const accountUid='work-owner';
+ let vault:unknown;
+ const restore=()=>openMessagingRetention({load:async()=>vault,save:async value=>{vault=structuredClone(value);},isOpen:()=>true});
+ const first=await restore();
+ const request=vi.fn(async()=>({ok:true,tasks:[{id:'one',title:'Check proposals',status:'completed',logs:[{message:'Done'}],workActions:['send'],contactUpdates:[{email:'secret@example.org'}]}],
+   campaigns:[{id:'two',title:'Spring campaign',metrics:{contactCount:5},private:'private-field'}],
+   attribution:{sourceLine:'From the last campaign',metrics:[{id:'total',label:'Booked',value:'3'}]}}));
+ const api=createTwinWorkspace({accountUid,assertOpen(){},request,onWork:work=>first.retainTwinHistory(accountUid,{work})});
+ await api.work();await first.flush();
+ expect(JSON.stringify(vault)).not.toMatch(/secret@example|private-field|workActions/);
+ const reopened=await restore();
+ const open=vi.fn(()=>new Promise<never>(()=>{}));
+ const identity={knownMessagingDisplay:reopened.known,twinWorkspace:open} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host);cleanups.push(()=>act(()=>root.unmount()));
+ act(()=>root.render(<TwinWorkspacePanel identity={identity} accountUid={accountUid} initialTab="work" active onBack={()=>{}}/>));
+ expect(host.textContent).toContain('Check proposals');
+ expect(host.textContent).toContain('Spring campaign');
+ expect(host.textContent).toContain('From the last campaign');
+ expect(host.querySelector('[role=status]')).toBeNull();
+ expect(open).toHaveBeenCalledOnce();
+ expect(request).toHaveBeenCalledOnce();
+});
+
+it('selects work received while on another tab before the next paint and shares the existing read',async()=>{
+ const accountUid='warm-owner';
+ const request=vi.fn(async()=>({ok:true,tasks:[{id:'one',title:'Saved in another view',status:'completed'}],campaigns:[]}));
+ const api=createTwinWorkspace({accountUid,assertOpen(){},request});
+ const identity={knownTwinWorkspace:()=>api,twinWorkspace:vi.fn(async()=>api)} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host);cleanups.push(()=>act(()=>root.unmount()));
+ act(()=>root.render(<TwinWorkspacePanel identity={identity} accountUid={accountUid} initialTab="mind" active onBack={()=>{}}/>));
+ await api.work();
+ act(()=>[...host.querySelectorAll<HTMLButtonElement>('nav button')].find(b=>b.textContent==='Work')!.click());
+ expect(host.textContent).toContain('Saved in another view');
+ expect(host.querySelector('[role=status]')).toBeNull();
+ await act(async()=>{});
+ expect(request).toHaveBeenCalledOnce();
+});

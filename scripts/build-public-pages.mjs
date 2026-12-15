@@ -69,7 +69,7 @@ import { openingShellHtml } from './opening-shell.mjs';
 import { buildLaunchImages } from './build-launch-images.mjs';
 import { learnAssets } from './learn-assets.mjs';
 import {bankAppearanceHead,withAppAppearance,withBankStatusBarSurface} from './app-appearance.mjs';
-import { learnHome, learnArticle,learnHeader,learningDirectoryPage } from './learn-template.mjs';
+import { filmFallbackPattern, learnHome, learnArticle,learnHeader,learningDirectoryPage } from './learn-template.mjs';
 import {realityGradeStandardContent} from './reality-grade-standard.mjs';
 import { accountNoticePages } from './account-notice-pages.mjs';
 import { realityGradePage, realityGradeContent } from './reality-grade-page.mjs';
@@ -132,7 +132,6 @@ let assetPaths=[];
 const explorerStates=new Map(),ledgerStates=new Map();
 const publicPages = {};
 const directFilmFallbacks = new Map();
-const filmFallbackPattern = /(<template><video data-guide-film-player\b[\s\S]*?<\/template>)(<noscript data-guide-film-fallback>[\s\S]*?<\/noscript>)/g;
 function withDirectFilmFallbacks(path, content) {
   for (const [player, fallback] of directFilmFallbacks.get(path) ?? []) {
     content = content.replaceAll(player, () => player + fallback);

@@ -10,9 +10,26 @@ export type TwinWork={tasks:Record<string,unknown>[];campaigns:Record<string,unk
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 /** Same owner, same native Twin. No reads until requested, no second settings
  * store, and no mutation retry with a replacement operation identifier. */
-export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;retainedSettings?:TwinSettings;onSettings?(value:TwinSettings):void;onContacts?(owner:string,contacts:unknown[]):Promise<void>;request(input:TwinWorkspaceRequest,file?:File):Promise<unknown>}){
+export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;retainedSettings?:TwinSettings;onWork?(value:TwinWork&{ownerUid:string}):void;onSettings?(value:TwinSettings):void;onContacts?(owner:string,contacts:unknown[]):Promise<void>;request(input:TwinWorkspaceRequest,file?:File):Promise<unknown>}){
  let heldSettings=input.retainedSettings?.profile.userId===input.accountUid?input.retainedSettings:null;
  let settings=heldSettings?Promise.resolve(heldSettings):undefined,work:Promise<TwinWork>|undefined,heldWork:TwinWork|null=null;
+ let hasCampaigns=false,lastWorkVersion='';
+ const versions=new WeakMap<TwinWork,string>();
+ const workVersion=(value:TwinWork)=>{
+  let version=versions.get(value);
+  if(!version){
+   version=JSON.stringify([value.tasks.map(row=>[row.id,row.updatedAt,row.status,row.contactsSyncedAt]),
+     value.campaigns.map(row=>[row.id,row.updatedAt,row.latestRunAt]),value.attribution]);
+   versions.set(value,version);
+  }
+  return version;
+ };
+ const retainWork=()=>{
+  if(!input.onWork||!heldWork||!hasCampaigns)return;
+  const version=workVersion(heldWork);
+  if(version===lastWorkVersion)return;
+  input.onWork({...heldWork,ownerUid:input.accountUid});lastWorkVersion=version;
+ };
  const contactVersions=new Map<string,string>();let workReading:'tasks'|'full'|null=null,workIsComplete=false;
  let pending:{request:TwinWorkspaceRequest;file?:File}|undefined;
  function owner(value:unknown):TwinAgent|null{if(value===null)return null;if(!record(value)||value.ownerUserId!==input.accountUid||typeof value.agentId!=='string'||typeof value.displayName!=='string'||typeof value.systemPersona!=='string'||!Array.isArray(value.capabilities)||!record(value.policy))throw Error('TWIN_WORKSPACE_OWNER_MISMATCH');return value as TwinAgent;}
@@ -40,9 +57,9 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;r
   if(!work){workReading=tasksOnly?'tasks':'full';work=read({action:'work',...(tasksOnly?{view:'tasks'}:{})}).then(async result=>{
     if(!Array.isArray(result.tasks)||!result.tasks.every(record)||!tasksOnly&&(!Array.isArray(result.campaigns)||!result.campaigns.every(record)))throw Error('TWIN_WORK_UNAVAILABLE');
     await keepContactUpdates(result.tasks);
-    workIsComplete=!tasksOnly;
+    input.assertOpen();workIsComplete=!tasksOnly;if(!tasksOnly)hasCampaigns=true;
     const campaigns=tasksOnly?heldWork?.campaigns??[]:result.campaigns,attribution=tasksOnly?heldWork?.attribution:result.attribution;
-    heldWork={tasks:result.tasks,campaigns,...(record(attribution)?{attribution}:{})} as TwinWork;return heldWork;
+    heldWork={tasks:result.tasks,campaigns,...(record(attribution)?{attribution}:{})} as TwinWork;retainWork();return heldWork;
    }).catch(error=>{work=undefined;throw error;}).finally(()=>{workReading=null;});}return work;}
  const listeners=new Set<{next(value:TwinWork):void;error(cause:unknown):void;watchForTask?:boolean;version?:string}>();
  let timer:ReturnType<typeof setTimeout>|undefined,reading:'tasks'|'full'|null=null,queuedRefresh=false,failedReads=0,idleReads=0;
@@ -52,7 +69,7 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;r
   if(reading){if(refresh||reading==='tasks'&&!tasksOnly)queuedRefresh=true;return;}
   if(!listeners.size||!visible())return;reading=tasksOnly?'tasks':'full';clearTimeout(timer);
   try{
-   const value=await loadWork(refresh,tasksOnly),version=JSON.stringify([value.tasks.map(row=>[row.id,row.updatedAt,row.status,row.contactsSyncedAt]),value.campaigns.map(row=>[row.id,row.updatedAt,row.latestRunAt])]);
+   const value=await loadWork(refresh,tasksOnly),version=workVersion(value);
    failedReads=0;
    for(const listener of listeners)if(listener.version!==version){listener.version=version;listener.next(value);}
    const hasActiveWork=value.tasks.some(row=>isActiveTwinWork(row.status));
@@ -96,7 +113,7 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;r
    if(action!=='review'){
     const next=result.task;
     if(heldWork)heldWork={...heldWork,tasks:result.archived===true?heldWork.tasks.filter(row=>row.id!==taskId):[next,...heldWork.tasks.filter(row=>row.id!==taskId)]};
-    if(!workReading)work=undefined;
+    retainWork();if(!workReading)work=undefined;
     void refresh();
    }
    return {task:projectTwinWorkTask(result.task),archived:result.archived===true,review:record(result.review)?projectTwinWorkReview(result.review):undefined};

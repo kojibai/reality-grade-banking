@@ -45,7 +45,8 @@ export function LiveAssets({ identity, active, revision, showcase = [], showcase
   const [collectionOpen,setCollectionOpen]=useState(false);
   const heldPieces=useHeldOriginalPieces(identity,active);
   const [selectedPiece,setSelectedPiece]=useState<(typeof heldPieces)[number]|null>(null);
-  const collection=identity.localHistory&&identity.binding?projectHeldCollectibles(identity.localHistory,identity.binding,collectionOpen?marketItems:undefined,identity.knownWallet?.()?.wallet.userId):null;
+  const collectionMarket=collectionOpen?marketItems:undefined,collectionUid=identity.knownWallet?.()?.wallet.userId;
+  const collection=useMemo(()=>identity.localHistory&&identity.binding?projectHeldCollectibles(identity.localHistory,identity.binding,collectionMarket,collectionUid):null,[identity,collectionMarket,collectionUid]);
   const selected=selectedId?showcase.find(item=>item.id===selectedId)??null:null,setSelected=(item:PublicMarketItem|null)=>setSelectedId(item?.id??null);
   const sentinel = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (!active || !sentinel.current || shown >= showcase.length || typeof IntersectionObserver === 'undefined') return; const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) setShown(count => Math.min(showcase.length, count + 50)); }, { rootMargin: '600px 0px' }); observer.observe(sentinel.current); return () => observer.disconnect(); }, [active, shown, showcase.length]);

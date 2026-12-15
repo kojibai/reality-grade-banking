@@ -5,7 +5,7 @@ import {useEffect,useMemo,useState} from "react";
 import {useDisplayedPulses,useNeuronMarket,forecastMicros,dollars,type NeuronPool} from "./neuron-pulse";
 export type {NeuronPool} from "./neuron-pulse";
 export function NeuronPrice({active,onPool,onRate}:{active:boolean;onPool?:(pool:NeuronPool|undefined)=>void;onRate?:(rate:number|undefined)=>void}){
- const {visible,pulse,series:live,unavailable:failed}=useNeuronMarket(active);
+ const {visible,pulse,offline,series:live,unavailable:failed}=useNeuronMarket(active);
  const [selection,select]=useState<number>();
  const points=useDisplayedPulses(live);
  const saved=!live.length;
@@ -16,14 +16,15 @@ export function NeuronPrice({active,onPool,onRate}:{active:boolean;onPool?:(pool
     index:points.length===1?1:p.pulse-points[0].pulse,
     value:forecastMicros(p),
   })),[points]);
-  const history=<NeuronHistory key="history" price={last?.price} active={active} today={new Date().toISOString().slice(0,10)}/>;
-  if(!last)return <section className="bank-neuron-graph" aria-label="Twin Neuron price"><p>{failed?'Live price unavailable. Check your funding quote below.':'Reading the latest pulse…'}</p>
+  const prices=useMemo(()=>samples.map(p=>p.value),[samples]);
+  const history=<NeuronHistory key="history" price={last?.price} active={active&&!offline} today={new Date().toISOString().slice(0,10)}/>;
+  if(!last)return <section className="bank-neuron-graph" aria-label="Twin Neuron price"><p>{offline?'Reconnect for a live price.':failed?'Live price unavailable. Check your funding quote below.':'Reading the latest pulse…'}</p>
     <NeuronTimeline recent={points} reset={()=>select(undefined)}>{null}</NeuronTimeline>
     {history}</section>;
-  const index=points.findIndex(p=>p.pulse===selection);
+  const index=selection===undefined?-1:points.findIndex(p=>p.pulse===selection);
   const point=points[index]??last;
   const cost=Number(point.cost),units=Number(point.units);
-  const first=points[0], prices=samples.map(p=>p.value);
+  const first=points[0];
   const change=(prices[prices.length-1]/prices[0]-1)*100;
   const projected=point.savingsMicrosMs!==undefined&&point.messages>0;
   const formatPlot=(value:number)=>"$"+(value/1e6).toFixed(last.savingsMicrosMs!==undefined?9:6);
@@ -32,7 +33,7 @@ export function NeuronPrice({active,onPool,onRate}:{active:boolean;onPool?:(pool
   const label=saved?"Last":failed?"Paused":index>=0?"Pulse":last.pulse!==pulse?"Last":last.messages?"Live":"Estimate";
   return <section className="bank-neuron-graph" aria-label="Twin Neuron price">
     <div><strong>{dollars(point.price)} {last.pool?"usage rate":"per Neuron"}</strong><small>{label} · {point.pulse.toLocaleString()}</small></div>
-    <p>{saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
+    <p>{offline||saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
       point.messages.toLocaleString()+" replies · "+point.attempts.toLocaleString()+" inferences":
       "$10 prepays "+Math.floor(1e7/last.price).toLocaleString()+" Neurons for usage"}</p>
     <div title="Total measured inference cost divided by completed Twin replies in the preceding 24 hours">

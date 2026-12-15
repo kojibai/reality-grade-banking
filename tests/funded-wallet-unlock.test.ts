@@ -4,19 +4,20 @@ import { createLocalFinancialFixtureFactory } from './helpers/local-financial-fi
 
 function walletFixture() {
   let connected = true;
+  const read=vi.fn(async()=>null);
   const findSource = vi.fn(async () => null);
   const setupReceiving = vi.fn(async (_mode: 'unlock' | 'resume') => {});
   const unavailable = async () => { throw Error('Unexpected financial operation'); };
   const wallet = createFundedWallet({
     applicationId: 'rc_wallet', accountUid: '11111111-1111-4111-8111-111111111111',
     ownerReceizId: 'owner.receiz.id', ownerKeyId: 'a'.repeat(64),
-    read: async () => null, save: unavailable, reopen: unavailable, retain: unavailable,
+    read, save: unavailable, reopen: unavailable, retain: unavailable,
     lock: work => work(), findSource, setupReceiving,
     assertOpen() {}, online: () => connected,
     originals: { async read() { return null; }, retain: unavailable },
     publish: unavailable, publishPeerRelease: unavailable, signOwner: unavailable, signRecord: unavailable,
   });
-  return { wallet, findSource, setupReceiving, offline: () => { connected = false; } };
+  return { wallet, read, findSource, setupReceiving, offline: () => { connected = false; } };
 }
 
 test('the normal Wallet action allows device approval once across overlapping opens', async () => {
@@ -481,4 +482,12 @@ test('a split Wallet QR retains the protected credit and recovers the signed rem
       expect(network).not.toHaveBeenCalled();
     }finally{reopened.dispose();}
   }finally{sender.dispose();receiver.dispose();}
+});
+
+test('receipt controls share one read without carrying the checkpoint into a later turn',async()=>{
+  const {wallet,read}=walletFixture();
+  expect(await Promise.all([wallet.availableReceipt(),wallet.receiptProofCount()])).toEqual([null,0]);
+  expect(read).toHaveBeenCalledOnce();
+  await wallet.receiptProofCount();
+  expect(read).toHaveBeenCalledTimes(2);
 });

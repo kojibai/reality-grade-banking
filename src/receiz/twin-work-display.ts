@@ -66,3 +66,24 @@ export function projectTwinWorkCampaign(campaign: Record<string, unknown>): Twin
     contacts: undefined,
   };
 }
+
+// Only presentation survives a closed session. Never restore dispatch permissions or review data.
+export function projectHeldTwinWork(value:unknown,ownerUid:string){
+  if(!isWorkRecord(value)||value.ownerUid!==ownerUid||!Array.isArray(value.tasks)||!Array.isArray(value.campaigns)||
+    value.tasks.length>128||value.campaigns.length>128||!value.tasks.every(isWorkRecord)||!value.campaigns.every(isWorkRecord))return;
+  const tasks=value.tasks.map(row=>{
+    const {actions:_,contacts,updates,results,...task}=projectTwinWorkTask(row);
+    return {...task,logs:updates,previewLines:results,...(contacts?{contactImport:{createdCount:contacts.created,updatedCount:contacts.updated}}:{})};
+  });
+  const campaigns=value.campaigns.filter(row=>row.isArchived!==true).map(row=>{
+    const metrics=isWorkRecord(row.metrics)?row.metrics:{};
+    return {id:workText(row.id,200),title:workText(row.title,240),status:workText(row.status,48),objective:workText(row.objective),
+      metrics:{contactCount:count(metrics.contactCount),bookedCount:count(metrics.bookedCount)},
+      latestRunSummary:workText(row.latestRunSummary),nextAction:workText(row.nextAction)};
+  });
+  const a=value.attribution;
+  const attribution=isWorkRecord(a)?{sourceLine:workText(a.sourceLine),metrics:workRows(a.metrics).slice(0,24).map(m=>({
+    id:workText(m.id,160),label:workText(m.label,240),value:workText(m.value,240)
+  }))}:undefined;
+  return {ownerUid,tasks,campaigns,attribution};
+}

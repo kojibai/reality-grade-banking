@@ -90,6 +90,9 @@ export function mergePublicRecords(known: readonly PublicRecord[], incoming: rea
       const flow=conflict?undefined:item.accountFlow??previous.accountFlow;
       if(merged.accountFlow!==flow)merged={...merged,accountFlow:flow};
       if(conflict)merged={...merged,accountFlowConflict:true};
+      if(previous.details?.neuronPurchase&&!item.details?.neuronPurchase&&previous.amountUsdCents===item.amountUsdCents&&
+        (!item.details?.ledgerEntryKind||item.details.ledgerEntryKind==='ai_credit_purchase'))
+        merged={...merged,details:{...merged.details,neuronPurchase:previous.details.neuronPurchase}};
       for(const key of ['ledgerEntryKind','reserveCreditKind'] as const){
         const before=previous.details?.[key],after=item.details?.[key];
         if(typeof before==='string'&&after===undefined)merged={...merged,details:{...merged.details,[key]:before}};

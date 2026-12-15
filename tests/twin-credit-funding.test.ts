@@ -22,3 +22,37 @@ it('keeps the new balance policy through minimum-card shortfall funding and the 
  await f.session.approve();expect(f.beginCardDeposit).toHaveBeenCalledExactlyOnceWith('0.50',true);expect(f.session.known().funding?.quote.cardShortfallUsdCents).toBe('25');
  await f.session.check();expect(f.session.known().settled).toBe(true);expect(f.beginCardDeposit).toHaveBeenCalledOnce();for(const [input] of f.upgradeTwin.mock.calls)if(input.action==='credits-purchase'||input.action==='credits-purchase-status')expect(input.fundingMode).toBe('balance');
 });
+
+it('does not hold confirmation on a balance refresh or replay the debit after that read fails',async()=>{
+ const f=fixture('2500'),original=f.upgradeTwin.getMockImplementation()!;
+ let reject!:(e:Error)=>void;
+ const pending=new Promise<never>((_,fail)=>{reject=fail;});
+ f.upgradeTwin.mockImplementation(i=>i.action==='credits-balance'?pending:original(i));
+ await f.session.prepare('25');await f.session.approve();
+ expect(f.session.known()).toMatchObject({settled:true,pending:false,uncertain:false});
+ reject(Error('offline'));await Promise.resolve();await f.session.check();
+ expect(f.session.known()).toMatchObject({settled:true,uncertain:false,readError:true});
+ expect(f.upgradeTwin.mock.calls.filter(c=>c[0].action==='credits-purchase')).toHaveLength(1);
+ f.session.newTopUp();
+ expect(f.session.known()).toMatchObject({settled:false,funding:null,amountUsd:null});
+});
+
+it('keeps the last confirmed amount across settlement until a fresh observation replaces it',async()=>{
+ const f=fixture('2500'),original=f.upgradeTwin.getMockImplementation()!;
+ f.session.reflectBalance({totalRemaining:'90',personal:'90',purchased:'90',visitors:'0',grantRemaining:'0'});
+ let finish!:(value:any)=>void;
+ const pending=new Promise<any>(resolve=>{finish=resolve;});
+ f.upgradeTwin.mockImplementation(i=>i.action==='credits-balance'?pending:original(i));
+ const paints:string[]=[];
+ const stop=f.session.subscribe(()=>paints.push(f.session.known().balance?.totalRemaining??'missing'));
+ await f.session.prepare('25');await f.session.approve();
+ expect(f.session.known()).toMatchObject({settled:true,awaitingBalance:true,balance:{totalRemaining:'90'}});
+ f.session.newTopUp();
+ const observation=f.session.balance();
+ finish({accountUid:'owner',creditsBalance:{grantRemaining:'0',purchasedRemaining:'2580',totalRemaining:'2580'}});
+ await observation;
+ expect(f.session.known()).toMatchObject({awaitingBalance:false,balance:{totalRemaining:'2580'}});
+ expect(paints).not.toContain('missing');
+ expect(paints).not.toContain('2590');
+ stop();
+});

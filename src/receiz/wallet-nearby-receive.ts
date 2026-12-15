@@ -40,7 +40,9 @@ export function createNearbyWalletReceive(input: Ports) {
     return payment;
   }
   async function read() {
-    const raw = await input.store.read();
+    return verifyEntries(await input.store.read());
+  }
+  async function verifyEntries(raw:unknown) {
     if (raw == null) return { raw, entries: [] as readonly Entry[] };
     if (!Array.isArray(raw) || raw.length > 1000) throw Error('BANK_WALLET_NEARBY_INBOX_INVALID');
     const seen = new Set<string>();
@@ -71,7 +73,12 @@ export function createNearbyWalletReceive(input: Ports) {
   }
   async function resume() {
     if (!input.online()) return;
-    const {entries} = await read();
+    // Same wake-up hint as native identity. A quiet inbox needs no confirmation.
+    // Never expose, confirm or write from the hint. Admission still verifies the
+    // complete snapshot and confirm() rereads custody under the existing lock.
+    const raw=await input.store.read();
+    if(raw==null||Array.isArray(raw)&&raw.length<=1000&&raw.every(row=>row?.original!==undefined))return;
+    const {entries} = await verifyEntries(raw);
     const pending = entries.filter(entry => entry.original === undefined);
     // Connection work stays outside custody writes so another QR can be accepted
     // even while a previous payment is waiting for its original.

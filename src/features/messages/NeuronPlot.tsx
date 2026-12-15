@@ -15,9 +15,12 @@ type Props = {
 const x = (slot:number, slots:number) => 7 + 300 * slot / (slots - 1);
 
 function geometry(samples:Sample[], slots:number) {
-  const values=samples.map(row=>row.value);
-  const min=Math.min(...values),max=Math.max(...values);
-  const volume=Math.max(1,...samples.map(row=>row.count??0));
+  let min=Infinity,max=-Infinity,volume=1;
+  for(const row of samples){
+    min=Math.min(min,row.value);
+    max=Math.max(max,row.value);
+    volume=Math.max(volume,row.count??0);
+  }
   // Connect observations at their real positions. Only measured samples
   // supply volume, pointer targets and accessible values.
   const dots=samples.map(({index,value,count})=>({
