@@ -28,18 +28,24 @@ export function deviceMessages(text:string,previous:readonly TwinAccessQuestion[
 export function useDeviceTwin(active:boolean,owner:object,thread:string){
  const [opted,setOpted]=useState(()=>supported()&&enabled());
  const [state,setState]=useState<'off'|'loading'|'ready'|'failed'>('off');
- const [percent,setPercent]=useState(0);
+ // Progress belongs only to settings. Do not reconcile the message list or
+ // run its scroll pinning effects for each model shard.
+ const progress=useRef(0),label=useRef<HTMLSpanElement|null>(null);
  const [preview,setPreview]=useState<{id:string;text:string}>();
  const model=useRef<Coherent|null>(null),turn=useRef<AbortController|null>(null);
  useEffect(()=>{
   if(!active||!opted)return;
   let closed=false,release:(()=>void)|undefined;
-  setState('loading');setPercent(0);
+  setState('loading');progress.current=0;
   void (async()=>{
    const client:Coherent=await import(/* @vite-ignore */ path);
    if(closed)return;
    const runtime=await client.prepareCoherentModel(report=>{
-    if(!closed&&Number.isFinite(report.progress))setPercent(Math.max(0,Math.min(99,Math.floor(report.progress*100))));
+    if(closed||!Number.isFinite(report.progress))return;
+    const value=Math.max(0,Math.min(99,Math.floor(report.progress*100)));
+    if(progress.current===value)return;
+    progress.current=value;
+    if(label.current)label.current.textContent=String(value);
    });
    // A second mount can share the same in-flight WebGPU load.
    if(closed){if(!leases)client.releaseRuntime(runtime);return;}
@@ -58,7 +64,7 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
   turn.current?.abort();turn.current=null;setPreview(undefined);
  },[active,owner,thread,opted]);
  const control=active&&supported()?<div className="bank-twin-reply bank-twin-access-reply">
-  <p role="status">{state==='ready'?'Coherent is ready on this device.':state==='loading'?'Preparing Coherent · '+percent+'% · You can keep chatting.':
+  <p role="status">{state==='ready'?'Coherent is ready on this device.':state==='loading'?<>Preparing Coherent · <span ref={label}>{progress.current}</span>% · You can keep chatting.</>:
    state==='failed'?'Coherent couldn’t start here. Your saved records and free tools still work.':
    'Write and brainstorm offline with Coherent. Free · About 670 MB once.'}</p>
   <button type="button" onClick={()=>{
@@ -98,6 +104,6 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
    if(turn.current===controller){turn.current=null;setPreview(undefined);}
   });
  }
- return {control,compose,preview,ready:state==='ready'};
+ return {control,compose,preview};
 }
 let leases=0;

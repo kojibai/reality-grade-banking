@@ -26,12 +26,12 @@ function fixture(consented=true){
  const twin={readiness:vi.fn(()=>({status:'configured',availability:'unchecked',requires:['business','usage-credits']})),ask:vi.fn(async(input:NativeTwinAsk):Promise<NativeTwinReply>=>({requestId:input.requestId,message:'A generated answer',authority:'generated-interpretation',source:'upstream',memoryScope:'none',memory:[],sourceReferences:[],sharedContext:[],actionHandoffs:[{kind:'pay',label:'Review proposal',href:'https://receiz.com/review',authority:'proposal-only',admitted:false}]}))};
  const api={accountUid:uid,twin,callTransport:{heldFetch:vi.fn(async(_path:string,_init?:RequestInit)=>Response.json({ok:true,calls:[],activeCall:null}))},knownConversations:()=>[conversation],knownMessages:():ChatPage|null=>page,conversations:vi.fn(async(_signal?:AbortSignal)=>[conversation]),messages:vi.fn(async(_id:string,_before?:string,_signal?:AbortSignal)=>page),search:vi.fn(async(_query:string,_signal?:AbortSignal)=>[peer,other]),createConversation:vi.fn(async(_input:{participantUserIds:string[];title?:string})=>threadId),send:vi.fn(async(_id:string,_body:string,_options?:MessageSendOptions):Promise<ChatMessage>=>({...message,id:'sent-1',senderUserId:uid,body:'My draft'}))};
  const identity={binding:{identityOwnerReceizId:'owner'},knownTwinAccess:()=>true,messaging:vi.fn(async(approve=false)=>{if(!approved&&!approve)throw Error('MESSAGING_CONSENT_REQUIRED');approved=true;return api;})} as unknown as OpenIdentity;
- const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host),onClose=vi.fn(),onOpen=vi.fn(),onPreparePayment=vi.fn();
- const render=(active=true,nextIdentity=identity,twinContextRecords?:ReadonlyArray<{id:string;title:string;text:string}>,initialRecipient?:{id:number;person:typeof peer},initialNotification?:import('../src/pwa/notification-target').NotificationTarget,initialBusinessRequest?:{id:string;start?:import('../src/features/messages/useBusinessEntry').BusinessStart},onBusinessConsumed?: (id:string)=>void,initialMeeting?:import('../src/receiz/meeting-invitation').MeetingEntry,initialEmailMessage?:import('../src/receiz/email-message-entry').EmailMessageObservation)=>act(async()=>root.render(<MessagesPanel identity={nextIdentity} active={active} onClose={onClose} onOpen={onOpen} onPreparePayment={onPreparePayment} twinContextRecords={twinContextRecords} initialRecipient={initialRecipient} initialNotification={initialNotification} initialBusinessRequest={initialBusinessRequest} onBusinessConsumed={onBusinessConsumed} initialMeeting={initialMeeting} initialEmailMessage={initialEmailMessage}/>));
+ const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host),onClose=vi.fn(),onOpen=vi.fn(),onVisit=vi.fn(),onPreparePayment=vi.fn();
+ const render=(active=true,nextIdentity=identity,twinContextRecords?:ReadonlyArray<{id:string;title:string;text:string}>,initialRecipient?:{id:number;person:typeof peer},initialNotification?:import('../src/pwa/notification-target').NotificationTarget,initialBusinessRequest?:{id:string;start?:import('../src/features/messages/useBusinessEntry').BusinessStart},onBusinessConsumed?: (id:string)=>void,initialMeeting?:import('../src/receiz/meeting-invitation').MeetingEntry,initialEmailMessage?:import('../src/receiz/email-message-entry').EmailMessageObservation)=>act(async()=>root.render(<MessagesPanel onVisit={onVisit} identity={nextIdentity} active={active} onClose={onClose} onOpen={onOpen} onPreparePayment={onPreparePayment} twinContextRecords={twinContextRecords} initialRecipient={initialRecipient} initialNotification={initialNotification} initialBusinessRequest={initialBusinessRequest} onBusinessConsumed={onBusinessConsumed} initialMeeting={initialMeeting} initialEmailMessage={initialEmailMessage}/>));
  const click=async(label:string)=>{const button=[...host.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===label||b.textContent===label);expect(button,'button '+label).toBeTruthy();await act(async()=>button!.click());};
  const input=async(label:string,value:string)=>{const field=host.querySelector<HTMLInputElement>('[aria-label="'+label+'"]')!;expect(field,'input '+label).toBeTruthy();await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(field,value);field.dispatchEvent(new Event('input',{bubbles:true}));});};
  const submit=()=>act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
- return{api:api as typeof api&NativeMessaging,identity,host,render,click,input,submit,onClose,onOpen,onPreparePayment,unmount(){act(()=>root.unmount());host.remove();}};
+ return{api:api as typeof api&NativeMessaging,identity,host,render,click,input,submit,onClose,onOpen,onVisit,onPreparePayment,unmount(){act(()=>root.unmount());host.remove();}};
 }
 it('opens Messages first and places Twin second when the existing account has no Twin access',async()=>{
  const f=fixture(),identity={...f.identity,knownTwinAccess:()=>false};
@@ -1056,5 +1056,30 @@ it('guides a new owner into the same settings, never inspects on first message a
   expect(callableOwner({...held,avatar:null},uid,'owner')).toBeNull();
   for(const policy of [{seededBySystem:true},{configuredByOwner:true,deviceFirst:true},{configuredByOwner:true,replyVoiceMode:'muted'}])
     expect(callableOwner({...held,agent:{...agent,policy}},uid,'owner')).toBeNull();
+ }finally{f.unmount();}
+});
+
+it('opens inline calendar and bank directions with the existing controls and preserves the draft',async()=>{
+ const f=fixture(),request=vi.fn(async()=>Response.json({ok:true,events:[]}));
+ const {createNativeOrganizer}=await import('../src/receiz/native-organizer');
+ const api=createNativeOrganizer({accountUid:uid,request}),organizer=vi.fn(async()=>api);
+ const ask=async(question:string)=>{await f.input('Ask your agent…',question);await f.submit();};
+ try{
+  await f.render(true,{...f.identity,organizer,knownTwinAccess:()=>false});await f.click('Your agent');
+  await ask('What is on my calendar?');
+  await f.input('Ask your agent…','Save this draft');
+  const open=f.host.querySelector<HTMLButtonElement>('.bank-twin-local-answer .bank-twin-inline-link')!;
+  expect(open.textContent).toBe('Open Calendar');
+  await act(async()=>{open.focus();open.dispatchEvent(new Event('pointerdown',{bubbles:true}));});
+  expect(organizer).not.toHaveBeenCalled();expect(request).not.toHaveBeenCalled();
+  await f.click('Open Calendar');await vi.waitFor(()=>expect(organizer).toHaveBeenCalledOnce());
+  await f.click('Return to conversation');
+  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Save this draft');
+  for(const [q,label,destination] of [['My balance?','Open your wallet','wallet'],['My last payment?','Check Ledger','ledger'],['Open Neurons','Open Neurons','neurons']]){
+   await ask(q);await f.click(label);expect(f.onVisit).toHaveBeenLastCalledWith(destination);
+  }
+  expect(f.onVisit).toHaveBeenCalledTimes(3);expect(f.api.twin.ask).not.toHaveBeenCalled();
+  await ask('Draft a message about how to open Calendar');
+  expect([...f.host.querySelectorAll('.bank-twin-local-answer')].at(-1)?.querySelector('button')).toBeNull();
  }finally{f.unmount();}
 });

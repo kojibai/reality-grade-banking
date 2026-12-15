@@ -25,7 +25,7 @@ function compute(text:string,previous:readonly TwinAccessQuestion[]){
   const total=cents(shares[1]),count=BigInt(shares[2]);
   if(!count)return 'How many people are sharing it?';
   const share=total/count,remainder=total%count;
-  return remainder?String(remainder)+' pay '+money(share+1n)+' and '+String(count-remainder)+' pay '+money(share)+'. That adds up to '+money(total)+'.':money(share)+' each.';
+  return remainder?String(remainder)+(remainder===1n?' person pays ':' people pay ')+money(share+1n)+' and '+String(count-remainder)+(count-remainder===1n?' person pays ':' people pay ')+money(share)+'. That adds up to '+money(total)+'.':money(share)+' each.';
  }
  const pair=q.match(binary);
  if(pair){

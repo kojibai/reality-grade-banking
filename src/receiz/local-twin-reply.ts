@@ -1,3 +1,5 @@
+import {conversationalReply,guideReply,preferredName} from './twin-local-conversation';
+import type {TwinSettings} from './twin-workspace';
 import {localProductivity} from './local-twin-productivity';
 import {formatMoney} from '../core/money';
 import {calendarEventTitle} from './calendar-labels';
@@ -15,7 +17,7 @@ import {isWalletQuoteHeld} from './wallet-observation';
 
 type Input={
  identity:OpenIdentity; uid:string; question:string; previous:readonly TwinAccessQuestion[];
- ledger?:HeldMindLedger; relationship?:ChatPage|null; // null means a selected workspace without its page
+ settings?:TwinSettings|null; ledger?:HeldMindLedger; relationship?:ChatPage|null; // null means a selected workspace without its page
 };
 const clip=(value:string)=>value.length>300?value.slice(0,299)+'…':value;
 const local=(answer:string)=>({answer:answer.slice(0,1200)});
@@ -25,18 +27,20 @@ const note=/^(?:remember(?: that)?|note(?: that)?|my name is)\s+(.+)/i;
 
 /** On-device display only. No session, remote execution, monetary authority or
  * changes to the owner's Mind. Read only the requested, already held view. */
-export function localTwinReply({identity,uid,question,previous,ledger,relationship}:Input){
+export function localTwinReply({identity,uid,question,previous,ledger,relationship,settings}:Input){
  const q=question.toLowerCase().replaceAll('’',"'").trim();
  const prior=previous.at(-1);
+ const conversation=conversationalReply(question,previous);
+ if(conversation)return local(conversation);
  if(/^(?:hi|hey|hello|good (?:morning|evening|afternoon))\b[ !,.?]*(?:twin|there)?[ !,.?]*$/.test(q)){
   const profile=relationship===undefined&&uid?identity.knownProfile?.():null;
-  const name=profile?.userId===uid?profile.displayName?.trim().split(/\s+/)[0]:'';
-  return local('Hey'+(name?' '+name:'')+'. '+(prior?'Want to keep going with “'+clip(prior.question)+'” or start something new?':'What’s on your mind?'));
+  const name=preferredName(previous)||(profile?.userId===uid?profile.displayName?.trim().split(/\s+/)[0]:'');
+  return local('Hey'+(name?' '+name:'')+'. '+(prior&&!/^(?:hi|hey|hello|my name is|call me)\b/i.test(prior.question)?'Want to keep going with “'+clip(prior.question)+'” or start something new?':'What do you need to get done today? Give me your list and how much time you have.'));
  }
  if(/^(?:thank you|thanks|perfect|great|awesome|cool|ok(?:ay)?)[.! ]*$/.test(q))return local('Anytime. What else would you like to work through?');
  if(/^(?:what can you|who are you|how (?:can|do) you|help[?!. ]*$)/.test(q))return local(relationship!==undefined
   ?'I’m your Twin. I can find shared work in this conversation or help you draft a reply. Nothing goes to the other person until you send it.'
-  :'I’m your Twin. I can look up a payment, check your saved calendar, or help you draft a message. Try “What’s next on my calendar?”');
+  :'I can check your saved calendar, sort your day, look up payments, or draft a reply. Try “I have 30 minutes. I need to call Sam (10 min), review a quote (20 min) and write a report (40 min).”');
  if(note.test(question))return local('I’ll keep that in this conversation. You can ask me what you told me while it’s in our recent messages.');
  if(/\b(?:what (?:did i (?:say|tell|ask)|do you remember)|my name|remind me what|recap our|recap this chat)\b/.test(q)){
   const notes=previous.filter(row=>note.test(row.question));
@@ -44,6 +48,8 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   return local(rows.length?'You said “'+rows.map(row=>clip(row.question)).join('”\n“')+'”':'I don’t have that in our recent messages. Tell me here and we can pick it up together.');
  }
  const request=q.replace(/^(?:(?:please|can you|could you|would you|i want you to|i need you to)\s+)+/,'');
+ const screen=request.match(/^(?:open|show me|take me to|go to) (?:the |my )?(calendar|contacts|ledger|wallet|market|assets|neurons|profile|twin settings)[?!.]*$/)?.[1];
+ if(screen&&relationship===undefined)return local('Open '+(screen==='wallet'?'your wallet':screen[0].toUpperCase()+screen.slice(1))+'.');
  const action=/^(?:automate|automatically (?:send|schedule|book|follow up)|schedule (?:a|an|my|the)|book (?:a|an|my|the)|send (?:a |an |the |my |this )?(?:message|email|invoice|reminder)|connect my)\b/.test(request)||
   /^(?:send|schedule) (?:it|that|this)\b/.test(request)&&!!prior?.answer?.startsWith('Here’s a draft');
  if(action)return advanced('I can write the message or plan the steps here for free. Business can prepare connected work for your review. Nothing has been sent or scheduled.');
@@ -140,6 +146,13 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   const [event]=bankTwinContextRecords([row]);
   return {...local('From your saved Ledger\n'+event.title+'.'),recordId:row.id};
  }
+ const guide=guideReply(settings,uid,question);
+ if(guide)return local(guide);
  if(/\b(?:i feel|i'm feeling|stressed|overwhelmed|anxious|worried)\b/.test(q))return local('Let’s take one thing at a time. What feels most urgent right now?');
- return {...local('Give me a little more context. Paste your notes after “Summarize:” or “Prioritize:” and I’ll work through them here.'),compose:true as const};
+ const goal=question.match(/^(?:please\s+)?(?:help me (?:plan|start|organize)|i want to|my goal is to|make a plan (?:for|to))\s+(.+)/i)?.[1];
+ const fallback=goal?'For “'+clip(goal)+'”, what would count as done today? Send me the tasks and the minutes each one takes. I can work out what fits.':
+  /\b(?:rewrite|draft|message|email|write)\b/.test(q)?'Who is this for, and what should they know? Try “Draft an email to Sam about Friday’s deadline.”':
+  /\b(?:analy[sz]e|understand|compare|explain|research|summari[sz]e)\b/.test(q)?'Which part matters most to you? I can work with a passage you share here or compare numbers from your saved payments.':
+  'What outcome do you want? I can turn a list into a plan, work through a budget or help you find the right words.';
+ return {...local(fallback),compose:true as const};
 }
