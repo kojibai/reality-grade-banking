@@ -2,7 +2,7 @@
 .plot:focus-visible { outline:2px solid currentColor; outline-offset:-1px; box-shadow:none; margin-block:8px; border-radius:4px; }
 .plot > * { pointer-events:none; }
 @media (prefers-reduced-motion:no-preference) {
-  .pulse { animation:observe 950ms ease-out; }
+  .pulse { animation:observe 2618ms ease-out infinite; }
 }
 @keyframes observe {
   from { opacity:.72; transform:scale(1); }
