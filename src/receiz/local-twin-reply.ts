@@ -28,27 +28,47 @@ const note=/^(?:remember(?: that)?|note(?: that)?|my name is)\s+(.+)/i;
 // Navigation copy only. The destination supplies availability, current
 // quantities and a review. A question never creates a trade or a transfer.
 function bankHelp(q:string,prior?:TwinAccessQuestion){
- if(!/^(?:what|how|where|why|when|can i|do i|are |is |explain|compare|tell me|help me understand|reserve\b|settlement\b|neurons?\b|neu\b)/.test(q))return;
+ if(/^(?:what can i do for free|what(?:'s| is) (?:included|free)|how (?:do|can) i use (?:my |the )?twin)\b/.test(q))
+  return 'You can talk to me for free. I can build a plan from your tasks, work through expenses, draft messages and help you find saved payments. Which would help right now?';
+ if(/^(?:(?:how|where) (?:do|can) i |help me )?(?:set up|create|customize|personalize) (?:a |my |the )?twin\b/.test(q))
+  return 'Open Twin settings to choose a name and tell me how you want me to help. Save your changes, then come back here to try them out.';
+ if(/^(?:draft|write|compose|prepare|help me (?:write|draft))\b/.test(q))return;
+ if(/\boffline\b/.test(q)&&/\b(?:chat|talk|twin|use you)\b/.test(q))
+  return 'Yes. I can help with plans, calculations and drafts offline, and use details saved on this device. Reconnect for live prices or new account activity.';
+ if(/^(?:how (?:do|can) i |where can i )(?:send|transfer) (?:(?:her|him|them|someone) )?(?:money|funds|a payment)\b/.test(q))
+  return 'Open your wallet, tap Send, and enter the amount and recipient. Check both on the review screen before you confirm.';
+ if(/\b(?:pay|upgrade|paid|free)\b/.test(q)&&/\b(?:chat|talk|conversation|use my twin)\b/.test(q))
+  return 'You can keep chatting here for free. I can help plan your day, work through a budget or draft a message. Advanced replies can use Neurons, and connected work may need an upgrade.';
+ if(!/^(?:what|how|where|why|when|can i|do i|do they|are |is |explain|compare|tell me|help me understand|reserve\b|settlement\b|neurons?\b|neu\b)/.test(q))return;
  if(/\b(?:reserve|settlement)\b/.test(q)&&
     /\b(?:difference|compare|versus|vs|explain|mean|works?|which|what(?:'s| is| are)|used first|tell me about)\b/.test(q)&&
     !/\b(?:my|last|yesterday|transaction|payment id)\b/.test(q)){
   return 'Reserve is the part of your balance backed by funds. Bankeiz uses it first for payments. Settlement is value held in Φ and covers the remainder. Open your wallet and tap your balance to see the breakdown.';
  }
+ if(/^(?:how (?:do|can) i (?:tell|check|know) if|where can i check).*\bpayment\b/.test(q))
+  return 'Open Ledger and choose My history. Find the payment by name or amount, then open the receipt to check its recorded status.';
+ if(/^(?:(?:where|how) (?:can|do) i (?:find|see|check) (?:my )?|where are my )(?:previous |past )?(?:purchases|payments|receipts)\b/.test(q))
+  return 'Open Ledger and choose My history. Search by name or amount and expand the matching entry for its receipt.';
+ if(/^(?:how (?:can|do) i (?:get paid|receive (?:money|a payment))|where (?:do|can) i find my (?:qr code|payment link))\b/.test(q))
+  return 'Open your wallet and tap Receive. Show your QR code or copy the link to share it. You can enter a request amount first.';
  const named=/\b(?:neurons?|neu)\b/.test(q);
- const continued=/\b(?:them|those)\b/.test(q)&&prior?.answer?.includes('Open Neurons')&&/\b(?:send|transfer|sell|receive|buy|use|share)\b/.test(q);
+ const continued=prior?.answer?.includes('Open Neurons')&&
+  (/\b(?:them|those|they)\b/.test(q)&&/\b(?:send|sending|transfer|sell|selling|receive|receiving|buy|buying|use|share|expire)\b/.test(q)||/\breceipt for that\b|^is that free\b/.test(q));
  if(!named&&!continued)return;
  if(/\b(?:spent|paid|received|sent|sold|bought|yesterday|last|who)\b/.test(q))return;
+ if(continued&&/^is that free/.test(q))return 'Open Neurons to review the amount and any fees before confirming. I can’t verify a live quote from this chat.';
+ if(/\bexpire\b/.test(q))return 'Personal top-ups never expire. Open Neurons to check your monthly allowance and visitor share.';
  if(/\b(?:history|purchases|receipts?|transactions?)\b/.test(q))
   return 'Open Ledger, choose My history, then Currencies. Expand a Neurons purchase to see its recorded amount and price.';
  if(/\b(?:visitors?|share)\b/.test(q))
   return 'Open Neurons and choose Visitor share to move unused monthly Neurons between you and your visitors. Top-ups stay personal.';
- if(/\b(?:send|transfer)\b/.test(q))
+ if(/\b(?:send|sending|transfer)\b/.test(q))
   return 'Open Neurons and choose Send when available. Enter the recipient’s Receiz ID or public username and review the amount. If prompted, use Move to Wallet first, then continue to Send.';
- if(/\breceive\b/.test(q))
+ if(/\b(?:receive|receiving)\b/.test(q))
   return 'Open Neurons and choose Receive when available. Share your Receiz ID with the sender.';
- if(/\bsell\b/.test(q))
+ if(/\b(?:sell|selling)\b/.test(q))
   return 'Open Neurons and choose Sell when available. Review your share of the pool before confirming. You may get back more or less than you paid.';
- if(/\b(?:buy|add|top up|price|cost|worth)\b/.test(q))
+ if(/\b(?:buy|buying|get more|add|top up|price|cost|worth)\b/.test(q))
   return 'Open Neurons to see the current price. To add more for replies, choose an amount and review the locked price and funding before you confirm.';
  if(/\b(?:balance|how many|left|remaining)\b/.test(q))
   return 'Open Neurons to check your remaining balance for replies and any NEU held in your Wallet.';
@@ -68,9 +88,10 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   const name=preferredName(previous)||(profile?.userId===uid?profile.displayName?.trim().split(/\s+/)[0]:'');
   return local('Hey'+(name?' '+name:'')+'. '+(prior&&!/^(?:hi|hey|hello|my name is|call me)\b/i.test(prior.question)?'Want to keep going with “'+clip(prior.question)+'” or start something new?':'What do you need to get done today? Give me your list and how much time you have.'));
  }
- if(/^(?:thank you|thanks|perfect|great|awesome|cool|ok(?:ay)?)[.! ]*$/.test(q))return local('Anytime. What else would you like to work through?');
+ if(/^(?:thanks?|thank you)[,! ]+that helped[.! ]*$/.test(q))return local('You’re welcome. I’m glad that helped.');
+ if(/^(?:thank you|thanks(?: for (?:(?:the|your) help|listening))?|perfect|great|awesome|cool|ok(?:ay)?)[.! ]*$/.test(q))return local('Anytime. What else would you like to work through?');
  if(relationship===undefined){
-  const help=bankHelp(q.replace(/^please /,''),prior);
+  const help=bankHelp(q.replace(/^(?:(?:please|can you|could you|would you|tell me) )+/,''),prior);
   if(help)return local(help);
  }
  if(/^(?:what can you|who are you|how (?:can|do) you|help[?!. ]*$)/.test(q))return local(relationship!==undefined
@@ -185,7 +206,15 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
  }
  const guide=guideReply(settings,uid,question);
  if(guide)return local(guide);
- if(/\b(?:i feel|i'm feeling|stressed|overwhelmed|anxious|worried)\b/.test(q))return local('Let’s take one thing at a time. What feels most urgent right now?');
+ if(/^(?:i want to |help me )?(?:keep track of|track|plan|manage) my (?:spending|expenses|budget)\b/.test(q))
+  return local('How much do you want to set aside? Start with “My budget is $200” and tell me each expense as you go.');
+ if(/\b(?:getting started|where (?:do i|to) start|stuck|can’t start|can't start)\b/.test(q)&&prior?.answer?.includes('most urgent'))
+  return local('Start small. Name one thing that’s due soon and one thing you could finish in five minutes. We can decide between them together.');
+ if(/(?:getting started|where (?:do i|to) start|(?:what|which one) (?:i |to |should i )?do first|what to do first|prioriti[sz]e my tasks)/.test(q))
+  return local('Give me two or three things on your mind. Add any deadlines and how much time you have. I’ll suggest one thing to start with.');
+ if(/\b(?:i feel|i'm feeling|stressed|stressing me out|overwhelmed|anxious|worried)\b/.test(q))return local('Let’s take one thing at a time. What feels most urgent right now?');
+ const organizing=q.match(/^(?:i'm trying to |i need to |help me |can you help me )(?:put together|organi[sz]e|plan) (.{1,120}?)(?:[.?!]|$)/);
+ if(organizing)return local('Let’s plan '+organizing[1]+'. When does it need to happen? Tell me what’s already decided and which tasks are still open.');
  const goal=question.match(/^(?:please\s+)?(?:help me (?:plan|start|organize)|i want to|my goal is to|make a plan (?:for|to))\s+(.+)/i)?.[1];
  const fallback=goal?'For “'+clip(goal)+'”, what would count as done today? Send me the tasks and the minutes each one takes. I can work out what fits.':
   /\b(?:rewrite|draft|message|email|write)\b/.test(q)?'Who is this for, and what should they know? Try “Draft an email to Sam about Friday’s deadline.”':

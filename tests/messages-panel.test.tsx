@@ -331,6 +331,23 @@ it('renders returned current Twin pairs once, matches earlier pairs by carried I
   expect(f.host.querySelectorAll('.bank-twin-proposal')).toHaveLength(2);
  }finally{f.unmount();}
 });
+it('keeps extended free conversations bounded and answers follow-ups without the host',async()=>{
+ const f=fixture(),identity={...f.identity,knownTwinAccess:()=>false};
+ try{
+  await f.render(true,identity);await f.click('Your agent');
+  const ask=async(text:string)=>{await f.input('Ask your agent…',text);await f.submit();};
+  await ask('My name is Casey.');
+  for(let i=1;i<=12;i++)await ask('What is 10% of $'+i+'?');
+  await ask('What is my name?');
+  expect([...f.host.querySelectorAll('.bank-twin-local-answer')].at(-1)?.textContent).toContain('Casey');
+  for(let i=13;i<=40;i++)await ask('What is 10% of $'+i+'?');
+  expect(f.host.querySelectorAll('.bank-twin-local-answer')).toHaveLength(36);
+  expect(f.host.textContent).not.toContain('My name is Casey.');
+  expect(f.host.querySelector('.bank-message-own')?.textContent).toBe('What is 10% of $6?');
+  expect(f.api.twin.ask).not.toHaveBeenCalled();
+  expect(f.api.send).not.toHaveBeenCalled();
+ }finally{f.unmount();}
+});
 it('keeps distinct local Twin exchanges when memory is disabled even if their text repeats',async()=>{
  const f=fixture();
  try{await f.render();for(let i=0;i<2;i++){await f.input('Ask your agent…','The same question');await f.submit();}expect([...f.host.querySelectorAll('.bank-twin-exchange>.bank-message-own')].filter(element=>element.textContent==='The same question')).toHaveLength(2);expect([...f.host.querySelectorAll('.bank-twin-reply>p')].filter(element=>element.textContent==='A generated answer')).toHaveLength(2);}finally{f.unmount();}

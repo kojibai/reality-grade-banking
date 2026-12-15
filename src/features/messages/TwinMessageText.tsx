@@ -7,6 +7,10 @@ export type TwinDirections=Partial<Record<Destination,()=>void>>&{warm?:(target:
 // The assistant can name a screen. Only the host supplies the action, never
 // a URL or a command from the reply, saved record or model.
 const direction=/\b(?:(?:open|check|view|visit|go to|head to) (?:the |your |my )?|from the )(calendar|contacts|wallet|ledger|market|assets|neurons|profile|twin settings)\b/gi;
+const hasDirection=new RegExp(direction.source,'i');
+export function hasTwinDirection(text?:string){
+ return !!text&&!text.startsWith('Here’s a draft')&&hasDirection.test(text);
+}
 export function twinDirections(text:string,destinations?:TwinDirections){
  if(!destinations||!text||text.startsWith('Here’s a draft'))return text;
  const nodes:ReactNode[]=[];

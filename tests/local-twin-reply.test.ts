@@ -115,14 +115,18 @@ it('does not turn unrelated amounts or a non-budget request into a spending proj
  }
 });
 
-it('explains Bankeiz locally and keeps navigation separate from authorization',()=>{
+function freeConversation(){
  const previous:ReturnType<typeof readTwinQuestions>=[];
- const ask=(question:string)=>{
+ return (question:string)=>{
   const reply=localTwinReply({identity,uid,question,previous});
-  expect(reply).not.toHaveProperty('offer');
-  expect(reply).not.toHaveProperty('compose');
-  previous.push({id:String(previous.length),question,...reply});return reply.answer;
+  expect(reply,question).not.toHaveProperty('offer');
+  expect(reply,question).not.toHaveProperty('compose');
+  previous.push({id:String(previous.length),question,...reply});
+  return reply.answer;
  };
+}
+it('explains Bankeiz locally and keeps navigation separate from authorization',()=>{
+ const ask=freeConversation();
  expect(ask('What is the difference between Reserve and Settlement?')).toMatch(/Reserve.*first.*Settlement.*Open your wallet/);
  expect(ask('What are Neurons?')).toMatch(/advanced Twin replies.*Open Neurons/);
  expect(ask('How do I send them?')).toMatch(/Send.*Receiz ID/);
@@ -164,4 +168,83 @@ it('keeps meeting details through revisions and makes no booking',()=>{
  }
  expect(previous[1].answer!.length).toBeLessThan(previous[0].answer!.length);
  expect(localTwinReply({identity,uid,question:'Send it',previous})).toHaveProperty('offer',true);
+});
+
+it('carries a project through task clarification, a side conversation and draft edits locally',()=>{
+ const ask=freeConversation();
+ expect(ask("Hey Twin. Call me Jo.")).toContain('Jo');
+ ask('Remember the opening is Tuesday at 6 pm.');
+ ask('Remember the opening venue is Studio A.');
+ ask('I have 35 minutes. I need to call Max (10 min), call Lin (5 min) and review slides (20 min).');
+ expect(ask('Done with the call.')).toContain('Which task');
+ expect(ask('I mean the call with Lin.')).toContain('call Max (10 min), then review slides');
+ expect(ask('I finished the slides.')).not.toContain('review slides');
+ expect(ask('Actually I only have 15 minutes.')).toContain('5 minutes left');
+ expect(ask('When is the opening?')).toContain('Tuesday');
+ ask('Actually it’s Thursday at noon.');
+ expect(ask('Where is the opening?')).toContain('Studio A');
+ expect(ask('What time is the opening now?')).toContain('Thursday at noon');
+ expect(ask('What do you remember about the opening?')).toMatch(/Studio A.*\n.*Thursday|Thursday.*\n.*Studio A/);
+ ask('Draft a text to Kim asking if we can meet on Thursday at noon at Studio A.');
+ ask('Make it warmer.');
+ ask('Change Kim to Friday.');
+ ask('Move it to Saturday at 3:30 pm.');
+ expect(ask('Make it shorter.')).toContain('Hi Friday, can we meet on Saturday at 3:30 pm at Studio A?');
+ expect(ask("Don't send it.")).toContain('haven’t sent');
+ expect(ask('What is my name?')).toContain('Jo');
+ expect(ask('What have I told you?')).not.toContain('Tuesday');
+ expect(ask('Thanks, that helped.')).toContain('welcome');
+});
+it('keeps a working budget separate from what-ifs, refunds, split bills and held activity',()=>{
+ const ask=freeConversation();
+ ask('My budget is $1,000.');
+ expect(ask('I spent $150 on food and $45.50 on tickets.')).toContain('$804.50 left');
+ expect(ask('Actually the tickets were $40, not $45.50.')).toContain('$810.00 left');
+ expect(ask('What if I spend $100 on ads?')).toContain('$710.00 left');
+ expect(ask('And if I spend $900 instead?')).toContain('$90.00 over budget');
+ expect(ask('What is left without the ads?')).toContain('$810.00 left');
+ expect(ask('How much do I really have left?')).toContain('$810.00 left');
+ expect(ask('I got a $20 refund.')).toContain('$830.00 left');
+ expect(ask('How much could I spend per day for 3 days?')).toContain('$276.66 per day');
+ ask("What's 15% of $80?");
+ ask('And 18%?');
+ expect(ask('What about 20%?')).toContain('$16.00');
+ expect(ask('Add that tip.')).toContain('$96.00 total');
+ expect(ask('Split that between three of us.')).toContain('$32.00 each');
+ expect(ask('How about 4 people?')).toContain('$24.00 each');
+ expect(ask('What is $85 plus a 20% tip?')).toContain('$102.00 total');
+ expect(ask('Where are my receipts?')).toContain('Open Ledger');
+ expect(ask('Back to my budget.')).toContain('$830.00 left');
+ expect(ask('I spent $20 on food.')).toContain('$810.00 left');
+ expect(ask('Actually food was $50.')).toContain('Which expense');
+ expect(ask('What is left?')).toContain('$810.00 left');
+ expect(ask('Food was $50, not $20.')).toContain('$780.00 left');
+});
+it('does not guess at missing notes, uncertain inputs or a new topic',()=>{
+ const ask=freeConversation();
+ ask('Remember that my dog is named Bear.');
+ expect(ask('What did I tell you about my cat?')).not.toContain('Bear');
+ expect(ask("I don't have one.")).toContain('Understood');
+ expect(ask('Draft a message to Ana about a free chat.')).toContain('Hi Ana');
+ for(const question of ['I have $800 or $900 and spent $20','My budget is $90. I received $5','I spent $30','My budget is $9.999']){
+  expect(localTwinReply({identity,uid,question,previous:[]}).answer).not.toMatch(/left|over budget|Starting budget/);
+ }
+});
+
+it('uses a bare list when the Twin asked for one and keeps the same priority through follow-ups',()=>{
+ const ask=freeConversation();
+ ask("I'm overwhelmed.");
+ ask('The hardest part is getting started.');
+ expect(ask('Take out the trash, pick up the kids today and call Pat tomorrow.')).toMatch(/^Start here · pick up the kids/);
+ expect(ask('Done.')).toMatch(/^Next, call Pat/);
+});
+
+it('resumes the original task list across a different topic without acting on stray completions',()=>{
+ const ask=freeConversation();
+ ask('I need to call Ana, call Rob and prepare slides.');
+ expect(ask('Done with the call.')).toContain('Which task');
+ expect(ask('Rob.')).toContain('call Ana');
+ ask('How much is 25% of $100?');
+ expect(ask("Back to my list.")).toMatch(/call Ana.*\n.*prepare slides/);
+ expect(ask('Done with the slides.')).toBe('Next, call Ana.');
 });
