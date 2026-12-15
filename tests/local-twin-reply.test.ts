@@ -114,3 +114,54 @@ it('does not turn unrelated amounts or a non-budget request into a spending proj
   expect(localTwinReply({identity,uid,question,previous:[]}).answer).not.toMatch(/(?:left\.|over budget\.)\n\$/);
  }
 });
+
+it('explains Bankeiz locally and keeps navigation separate from authorization',()=>{
+ const previous:ReturnType<typeof readTwinQuestions>=[];
+ const ask=(question:string)=>{
+  const reply=localTwinReply({identity,uid,question,previous});
+  expect(reply).not.toHaveProperty('offer');
+  expect(reply).not.toHaveProperty('compose');
+  previous.push({id:String(previous.length),question,...reply});return reply.answer;
+ };
+ expect(ask('What is the difference between Reserve and Settlement?')).toMatch(/Reserve.*first.*Settlement.*Open your wallet/);
+ expect(ask('What are Neurons?')).toMatch(/advanced Twin replies.*Open Neurons/);
+ expect(ask('How do I send them?')).toMatch(/Send.*Receiz ID/);
+ expect(ask('How do I send Neurons?')).toContain('Move to Wallet');
+ expect(ask('Can I sell NEU?')).toMatch(/Sell.*pool/i);
+ expect(ask('Where are my Neuron purchases?')).toContain('Open Ledger');
+ expect(ask('What is my Neuron balance?')).toContain('Open Neurons');
+ expect(ask('How do I receive NEU?')).toContain('Receive');
+ expect(ask('How do I buy Neurons?')).toContain('price');
+ expect(ask('Send 12 NEU to May')).toContain('Nothing has moved');
+ expect(ask('Open Neurons')).toBe('Open Neurons.');
+ expect(ask('What was my last payment to Sam?')).toContain('matching payment');
+ expect(ask('Draft a message to Alex about buying Neurons.')).toContain('Hi Alex');
+});
+
+it('continues the current budget without counting receipts or following stale expenses',()=>{
+ const previous:ReturnType<typeof readTwinQuestions>=[];
+ const ask=(question:string)=>{
+  const reply=localTwinReply({identity,uid,question,previous});
+  previous.push({id:String(previous.length),question,...reply});return reply.answer;
+ };
+ expect(ask('I have $200 for the week and spent $45 on groceries and $32 on gas. How much is left?')).toContain('$123.00 left');
+ expect(ask('I also spent $18 on lunch. What is left now?')).toContain('$105.00 left');
+ expect(ask('How much is left?')).toContain('$105.00 left');
+ expect(ask('And I paid another $5.75 for parking.')).toContain('$99.25 left');
+ expect(ask('What if I spend $100?')).toContain('$0.75 over budget');
+ expect(ask('I also received $20.')).not.toContain('over budget');
+ expect(ask('I spent $5')).not.toContain('over budget');
+ expect(ask('How much have I spent this week?')).not.toContain('left.');
+});
+
+it('keeps meeting details through revisions and makes no booking',()=>{
+ const previous:ReturnType<typeof readTwinQuestions>=[];
+ for(const question of ['Draft a message to Maya asking to meet on Thursday at 3pm.', 'Make it shorter.', 'Make it warmer.']){
+  const reply=localTwinReply({identity,uid,question,previous});
+  expect(reply.answer).toMatch(/Maya, .*meet on Thursday at 3pm\?/);
+  expect(reply).not.toHaveProperty('offer');
+  previous.push({id:String(previous.length),question,...reply});
+ }
+ expect(previous[1].answer!.length).toBeLessThan(previous[0].answer!.length);
+ expect(localTwinReply({identity,uid,question:'Send it',previous})).toHaveProperty('offer',true);
+});

@@ -107,3 +107,34 @@ it('copies the standalone public receipt directly with checkmark feedback and no
  await vi.waitFor(()=>expect(writeText).toHaveBeenCalledOnce());expect(writeText.mock.calls[0][0]).toMatch(/^https:\/\/bankeiz.com\/receipt\/[a-f0-9]{64}\/$/);
  expect(host.querySelector('[title="Copied"]')).not.toBeNull();expect(document.querySelector('.receipt-share-panel')).toBeNull();expect(fetch).toHaveBeenCalledOnce();
 });
+
+it('releases distant controls and restores the same receipts while keeping inspected and focused rows mounted',()=>{
+ const watched=new Map<Element,(entry:Partial<IntersectionObserverEntry>)=>void>();
+ vi.stubGlobal('IntersectionObserver',class{
+  constructor(private read:(entries:Partial<IntersectionObserverEntry>[])=>void){}
+  observe(node:Element){watched.set(node,entry=>this.read([{target:node,...entry}]));}
+  unobserve(node:Element){watched.delete(node);}
+  disconnect(){/* The owning effect also rejects callbacks after disconnect. */}
+ });
+ network.state=feed(200);
+ const host=mount();
+ const sentinel=host.querySelector('.public-market-sentinel')!;
+ act(()=>watched.get(sentinel)!({isIntersecting:true}));
+ const pages=[...host.querySelectorAll<HTMLElement>('[data-ledger-page]')];
+ const first=pages[0],receipt=first.querySelector('a')!.href;
+ const toggle=pages[1].querySelector<HTMLButtonElement>('.asset-row')!;
+ const focused=pages[2].querySelector<HTMLButtonElement>('.asset-row')!;
+ act(()=>toggle.click());
+ act(()=>focused.focus());
+ const far={isIntersecting:false,boundingClientRect:new DOMRect(0,-4500,320,2400)};
+ act(()=>{for(const page of pages)watched.get(page)?.(far);});
+ expect(first.style.height).toBe('2400px');
+ expect(first.querySelector('.ledger-event')).toBeNull();
+ expect(host.querySelectorAll('.ledger-event').length).toBeLessThan(50);
+ expect(toggle.isConnected&&toggle.getAttribute('aria-expanded')).toBe('true');
+ expect(document.activeElement).toBe(focused);
+ act(()=>watched.get(first)!({isIntersecting:true}));
+ expect(first.querySelector('a')!.href).toBe(receipt);
+ expect(first.style.height).toBe('');
+ expect(network.state.loadMore).not.toHaveBeenCalled();
+});

@@ -25,6 +25,37 @@ const advanced=(answer:string)=>({...local(answer),offer:true as const});
 const date=(ms:number)=>new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const note=/^(?:remember(?: that)?|note(?: that)?|my name is)\s+(.+)/i;
 
+// Navigation copy only. The destination supplies availability, current
+// quantities and a review. A question never creates a trade or a transfer.
+function bankHelp(q:string,prior?:TwinAccessQuestion){
+ if(!/^(?:what|how|where|why|when|can i|do i|are |is |explain|compare|tell me|help me understand|reserve\b|settlement\b|neurons?\b|neu\b)/.test(q))return;
+ if(/\b(?:reserve|settlement)\b/.test(q)&&
+    /\b(?:difference|compare|versus|vs|explain|mean|works?|which|what(?:'s| is| are)|used first|tell me about)\b/.test(q)&&
+    !/\b(?:my|last|yesterday|transaction|payment id)\b/.test(q)){
+  return 'Reserve is the part of your balance backed by funds. Bankeiz uses it first for payments. Settlement is value held in Φ and covers the remainder. Open your wallet and tap your balance to see the breakdown.';
+ }
+ const named=/\b(?:neurons?|neu)\b/.test(q);
+ const continued=/\b(?:them|those)\b/.test(q)&&prior?.answer?.includes('Open Neurons')&&/\b(?:send|transfer|sell|receive|buy|use|share)\b/.test(q);
+ if(!named&&!continued)return;
+ if(/\b(?:spent|paid|received|sent|sold|bought|yesterday|last|who)\b/.test(q))return;
+ if(/\b(?:history|purchases|receipts?|transactions?)\b/.test(q))
+  return 'Open Ledger, choose My history, then Currencies. Expand a Neurons purchase to see its recorded amount and price.';
+ if(/\b(?:visitors?|share)\b/.test(q))
+  return 'Open Neurons and choose Visitor share to move unused monthly Neurons between you and your visitors. Top-ups stay personal.';
+ if(/\b(?:send|transfer)\b/.test(q))
+  return 'Open Neurons and choose Send when available. Enter the recipient’s Receiz ID or public username and review the amount. If prompted, use Move to Wallet first, then continue to Send.';
+ if(/\breceive\b/.test(q))
+  return 'Open Neurons and choose Receive when available. Share your Receiz ID with the sender.';
+ if(/\bsell\b/.test(q))
+  return 'Open Neurons and choose Sell when available. Review your share of the pool before confirming. You may get back more or less than you paid.';
+ if(/\b(?:buy|add|top up|price|cost|worth)\b/.test(q))
+  return 'Open Neurons to see the current price. To add more for replies, choose an amount and review the locked price and funding before you confirm.';
+ if(/\b(?:balance|how many|left|remaining)\b/.test(q))
+  return 'Open Neurons to check your remaining balance for replies and any NEU held in your Wallet.';
+ if(/\b(?:what|explain|tell me|work|used|use|why|need)\b/.test(q)||/^(?:neurons?|neu)[?.!]*$/.test(q))
+  return 'Neurons (NEU) pay for advanced Twin replies. You can chat with me for free. Open Neurons to see your balance, the price and the options available to you.';
+}
+
 /** On-device display only. No session, remote execution, monetary authority or
  * changes to the owner's Mind. Read only the requested, already held view. */
 export function localTwinReply({identity,uid,question,previous,ledger,relationship,settings}:Input){
@@ -38,6 +69,10 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   return local('Hey'+(name?' '+name:'')+'. '+(prior&&!/^(?:hi|hey|hello|my name is|call me)\b/i.test(prior.question)?'Want to keep going with “'+clip(prior.question)+'” or start something new?':'What do you need to get done today? Give me your list and how much time you have.'));
  }
  if(/^(?:thank you|thanks|perfect|great|awesome|cool|ok(?:ay)?)[.! ]*$/.test(q))return local('Anytime. What else would you like to work through?');
+ if(relationship===undefined){
+  const help=bankHelp(q.replace(/^please /,''),prior);
+  if(help)return local(help);
+ }
  if(/^(?:what can you|who are you|how (?:can|do) you|help[?!. ]*$)/.test(q))return local(relationship!==undefined
   ?'I’m your Twin. I can find shared work in this conversation or help you draft a reply. Nothing goes to the other person until you send it.'
   :'I can check your saved calendar, sort your day, look up payments, or draft a reply. Try “I have 30 minutes. I need to call Sam (10 min), review a quote (20 min) and write a report (40 min).”');
@@ -53,7 +88,9 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
  const action=/^(?:automate|automatically (?:send|schedule|book|follow up)|schedule (?:a|an|my|the)|book (?:a|an|my|the)|send (?:a |an |the |my |this )?(?:message|email|invoice|reminder)|connect my)\b/.test(request)||
   /^(?:send|schedule) (?:it|that|this)\b/.test(request)&&!!prior?.answer?.startsWith('Here’s a draft');
  if(action)return advanced('I can write the message or plan the steps here for free. Business can prepare connected work for your review. Nothing has been sent or scheduled.');
- if(/^(?:send|pay|transfer|move|prepare (?:a |the )?(?:payment|transfer))\b.*(?:\$|\b(?:money|payment|funds|phi|neu)\b)/.test(request))
+ if(relationship===undefined&&/^(?:send|transfer)\b.*\b(?:neu|neurons?)\b/.test(request))
+  return local('Nothing has moved. Open Neurons and choose Send when available. Review the recipient and amount before you confirm.');
+ if(/^(?:send|pay|transfer|move|prepare (?:a |the )?(?:payment|transfer))\b.*(?:\$|\b(?:money|payment|funds|phi|neu|neurons?)\b)/.test(request))
   return advanced('You can send money yourself for free from the wallet. With Business I can prepare a supported payment for your review. Nothing has moved.');
  const result=localProductivity(question,previous,relationship?.conversation.title);
  if(result)return local(result);

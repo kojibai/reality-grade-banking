@@ -66,9 +66,12 @@ export function localProductivity(text:string,previous:readonly TwinAccessQuesti
  const name=contact||original.match(/\b(?:message|email|reply|note|text|reminder)\s+to\s+@?([\p{L}\p{N}_-]+)/iu)?.[1];
  const greeting=(/formal|professional/i.test(text)?'Hello':'Hi')+(name?' '+name:'')+', ';
  const topic=original.match(/\b(?:about|regarding|for)\s+(.+?)[.?!]*$/i)?.[1];
+ // Keep the user's actual proposed time, place and topic through rewrites.
+ const meeting=original.match(/\b(?:to meet|we meet|a meeting|schedule a call|to get together)\s+((?:on|at|for|next|this|today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b.+?)[.?!]*$/i);
  const context=follow?previous[previous.map(row=>row.question).lastIndexOf(original)-1]:prior;
  const facts=context?.answer?.startsWith('Profit ')?context.answer:undefined;
- const body=/thank/i.test(original)?'thank you for '+(topic||'taking the time to help')+'.':
+ const body=meeting?'can we '+(/schedule a call/i.test(meeting[0])?'schedule a call ':'meet ')+meeting[1]+'?':
+  /thank/i.test(original)?'thank you for '+(topic||'taking the time to help')+'.':
   facts&&/\b(?:that|this|result)\b/i.test(original)?facts:
   /payment|invoice|overdue/.test(original.toLowerCase())?'could you confirm when I should expect '+(topic||'the payment')+'?':
   'can we follow up'+(topic?' on '+topic:'')+'?';

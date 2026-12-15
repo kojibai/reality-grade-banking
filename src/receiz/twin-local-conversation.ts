@@ -82,17 +82,17 @@ function plan(text:string,previous:History){
 const usd=(n:bigint)=>formatMoney(n.toString());
 function budget(text:string,previous:History){
  const base=/\b(?:i have|i earn|my budget is|my income is|budget:)\s*\$([\d,]{1,15}(?:\.\d\d?)?)\b/i;
- const extra=/^(?:and |what if i |if i )?(?:spend|pay|save|set aside|another)\s+\$/i;
- const follow=extra.test(text)||/^(?:what(?:'s| is) left|how much (?:is )?left)\b/i.test(text);
- if(!base.test(text)&&!follow)return;
- const list=[...previous.map(row=>row.question),text];
+ const extra=/^(?:(?:and|then) )?(?:(?:what if |if )?i )?(?:also |just )?(?:(?:spend|spent|pay|paid|save|set aside) (?:another |an extra )?|another )\$/i;
+ const remaining=/^(?:what(?:'s| is) left|how much (?:is )?left|what do i have left)(?: now)?[?!. ]*$/i;
+ if(!base.test(text)&&!extra.test(text)&&!remaining.test(text))return;
+ const list=[...previous.map(row=>row.question.trim()),text];
  const i=list.map(item=>base.test(item)).lastIndexOf(true);
- if(i<0||!list.slice(i+1,-1).every(s=>extra.test(s)))return;
+ if(i<0||!list.slice(i+1,-1).every(s=>extra.test(s)||remaining.test(s)))return;
  const description=list.slice(i).join(' ');
  // Only subtract explicit expenses from one starting amount. Never treat
  // arbitrary amounts, incoming money or hypothetical alternatives as costs.
- if(!/\b(?:costs?|expenses?|spend|spent|save|set aside|pay|rent|bills?|budgeted)\b/i.test(description)||
-    /\b(?:or|plus income|received|refund|deposit|instead|paid me|earn more)\b|[-+]\s*\$|%/i.test(description))return;
+ if(!/\b(?:costs?|expenses?|spend|spent|save|set aside|pay|paid|rent|bills?|budgeted)\b/i.test(description)||
+    /\b(?:or|plus income|received|refund|deposit|instead|paid me|earn more|reimbursed|cash back|income of)\b|[-+]\s*\$|%/i.test(description))return;
  const amounts=description.match(/\$(?:\d{1,3}(?:,\d{3})+|\d{1,15})(?:\.\d{1,2})?(?!\d|[,.]\d|[a-z])/gi);
  if(amounts?.length!==description.split('$').length-1||amounts?.[0]!=='$'+base.exec(list[i])![1])return;
  if(!amounts||amounts.length<2)return;
