@@ -1,6 +1,15 @@
-// Public, completed UTC days only. One bounded display copy, never wallet data.
+// Public, completed UTC days and sampled historical prices. One bounded display copy, never wallet data.
 export type Day={day:string;cost:string;units:string;messages:number;attempts:number;incomplete:number};
-type History={day:string;rows:Day[]};
+export type Price=[pulse:number,price:number];
+type History={day:string;rows:Day[];prices?:Price[]};
+export function priceTimeline(archive:Price[]|undefined, recent:readonly {pulse:number;price:number}[]){
+  if(!archive?.length)return [];
+  if(!recent.length||recent[recent.length-1].pulse<archive[archive.length-1][0])return archive;
+  const first=recent[0].pulse;
+  const prices=archive.filter(([pulse])=>pulse<first);
+  for(const p of recent)prices.push([p.pulse,p.price]);
+  return prices;
+}
 const key="receiz.neurons.days.v1";
 export const dayMs=86400000;
 export const iso=(time:number)=>new Date(time).toISOString().slice(0,10);
@@ -22,10 +31,19 @@ function parse(h:History):History{
     seen.add(day);
     return {day,cost,units,messages,attempts,incomplete};
   });
-  return {day:h.day,rows:rows.sort((a,b)=>a.day.localeCompare(b.day))};
+  let previous=0;
+  if(h.prices!==undefined&&(!Array.isArray(h.prices)||h.prices.length>481||!h.prices.every(pair=>{
+    if(!Array.isArray(pair)||pair.length!==2)return false;
+    const [pulse,price]=pair;
+    if(!Number.isSafeInteger(pulse)||pulse<=previous||!Number.isSafeInteger(price)||price<2000)return false;
+    previous=pulse;
+    return true;
+  })))throw Error("Invalid price history");
+  return {day:h.day,...(h.prices?{prices:h.prices}:{}),rows:rows.sort((a,b)=>a.day.localeCompare(b.day))};
 }
 
 let restored=false,held:History|undefined;
+let refreshed=0;
 let pending:{day:string;read:Promise<History>}|undefined;
 const listeners=new Set<()=>void>();
 export function subscribeDays(listener:()=>void){
@@ -37,16 +55,20 @@ export function knownDays(){
     restored=true;
     try{
       const raw=localStorage.getItem(key);
-      if(raw&&raw.length<=16384)held=parse(JSON.parse(raw));
+      if(raw&&raw.length<=32768){
+        const cached=JSON.parse(raw);
+        held=parse(cached);
+        if(Number.isSafeInteger(cached.refreshed)&&cached.refreshed<=Date.now())refreshed=cached.refreshed;
+      }
     }catch{/* Missing or invalid display data can be fetched normally. */}
   }
   return held;
 }
 
 // The wallet preview and the panel share the same read, even across a close.
-export function readDays(day:string){
+export function readDays(day:string,includePrices=false){
   const known=knownDays();
-  if(known&&known.day>=day)return Promise.resolve(known);
+  if(known&&(known.day>day||known.day===day&&(!includePrices&&!known.prices||refreshed>Date.now()-240000)))return Promise.resolve(known);
   if(pending?.day===day)return pending.read;
   const read:Promise<History>=fetch("https://receiz.com/api/usage/neurons/history?day="+day,{
     credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:AbortSignal.timeout(8000)
@@ -54,9 +76,13 @@ export function readDays(day:string){
     if(!response.ok)throw Error("History unavailable");
     const next=parse(await response.json());
     if(next.day!==day)throw Error("History boundary changed");
-    if(held&&held.day>=next.day)return held;
+    if(held&&held.day>next.day)return held;
+    refreshed=Date.now();
+    const prior=held?.prices;
+    if(prior?.length&&(!next.prices?.length||prior[0][0]<next.prices[0][0]||
+      prior[prior.length-1][0]>next.prices[next.prices.length-1][0]))next.prices=prior;
     held=next;
-    try{localStorage.setItem(key,JSON.stringify(next));}catch{/* Keep the in-memory display. */}
+    try{localStorage.setItem(key,JSON.stringify(next.prices?{...next,refreshed}:next));}catch{/* Keep the in-memory display. */}
     for(const notify of listeners)notify();
     return next;
   }).finally(()=>{if(pending?.read===read)pending=undefined;});

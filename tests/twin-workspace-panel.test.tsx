@@ -2,9 +2,9 @@
 import {act} from 'react';import {createRoot} from 'react-dom/client';import {afterEach,expect,it,vi} from 'vitest';
 import {TwinWorkspacePanel} from '../src/features/messages/TwinWorkspacePanel';import {createTwinWorkspace} from '../src/receiz/twin-workspace';import type {OpenIdentity} from '../src/receiz/native-identity';
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});const cleanups:Array<()=>void>=[];afterEach(()=>cleanups.splice(0).forEach(f=>f()));
-async function fixture(blockSettings=false,initialTab:'settings'|'mind'|'work'|'embed'='settings',failConnection=false){const owner='owner',agent={agentId:'agent',ownerUserId:owner,displayName:'Maya’s Twin',systemPersona:'Be clear and helpful',memoryScope:'relationship',capabilities:['greet','converse'],policy:{allowScheduling:true,replyVoiceMode:'muted'},updatedAt:'2026-10-26T12:00:00Z'},profile={userId:owner,username:'maya',displayName:'Maya'};
+async function fixture(blockSettings=false,initialTab:'settings'|'mind'|'work'|'embed'='settings',failConnection=false,workAccess?:boolean){const owner='owner',agent={agentId:'agent',ownerUserId:owner,displayName:'Maya’s Twin',systemPersona:'Be clear and helpful',memoryScope:'relationship',capabilities:['greet','converse'],policy:{allowScheduling:true,replyVoiceMode:'muted'},updatedAt:'2026-10-26T12:00:00Z'},profile={userId:owner,username:'maya',displayName:'Maya'};
  const request=vi.fn(async(input:{action:string;patch?:Record<string,unknown>})=>blockSettings?new Promise<never>(()=>{}):input.action==='mind'?{ok:true,bundle:{schema:'receiz.world.public-twin.mind',owner:profile,memory:{entries:[{role:'assistant',body:'An exact saved answer',scope:'relationship'}]},showcase:{items:[{id:'original-one',title:'My work',summary:'An original source',href:'/maya/verified/one'}]}}}:input.action==='save'?{ok:true,agent:{...agent,...input.patch,updatedAt:'2026-10-26T13:00:00Z'}}:{ok:true,profile,agent,avatar:null});
- const api=createTwinWorkspace({accountUid:owner,request,assertOpen(){}}),open=vi.fn(async()=>{if(failConnection)throw Error('Unavailable');return api;}),identity={twinWorkspace:open,accountUsername:()=>profile.username,knownProfile:()=>profile,knownOrganizerDisplay:()=>({accountUid:owner,events:[{id:'event-one',ownerUserId:owner,title:'My work',note:'An original source',startAt:'2026-10-20T12:00:00Z',metadata:{pulse:'14800000'}}],contacts:[]})} as unknown as OpenIdentity,host=document.createElement('div');document.body.append(host);const root=createRoot(host);cleanups.push(()=>{act(()=>root.unmount());host.remove();});await act(async()=>root.render(<TwinWorkspacePanel identity={identity} accountUid={owner} initialTab={initialTab} active onBack={()=>{}}/>));
+ const api=createTwinWorkspace({accountUid:owner,request,assertOpen(){}}),open=vi.fn(async()=>{if(failConnection)throw Error('Unavailable');return api;}),identity={twinWorkspace:open,accountUsername:()=>profile.username,knownProfile:()=>profile,knownOrganizerDisplay:()=>({accountUid:owner,events:[{id:'event-one',ownerUserId:owner,title:'My work',note:'An original source',startAt:'2026-10-20T12:00:00Z',metadata:{pulse:'14800000'}}],contacts:[]})} as unknown as OpenIdentity,host=document.createElement('div');document.body.append(host);const root=createRoot(host);cleanups.push(()=>{act(()=>root.unmount());host.remove();});await act(async()=>root.render(<TwinWorkspacePanel identity={identity} accountUid={owner} workAccess={workAccess} initialTab={initialTab} active onBack={()=>{}}/>));
  const click=async(label:string)=>{const button=[...host.querySelectorAll('button')].find(b=>b.textContent===label||b.getAttribute('aria-label')===label);expect(button,label).toBeTruthy();await act(async()=>button!.click());};return{host,request,click,open};}
 it('shows the actual Twin controls and reuses held Calendar records for Mind without an export request, retaining it across tab changes',async()=>{const f=await fixture();expect(f.host.textContent).toContain('Maya’s Twin');expect(f.host.querySelector('input[aria-label="Choose Twin image"]')).toBeTruthy();expect(f.request).toHaveBeenCalledTimes(1);await f.click('Mind');await act(async()=>{await import('../src/features/messages/twin-mind/TwinMindView');});expect(f.host.textContent).toContain('My work');await f.click('Settings');await f.click('Mind');expect(f.request).toHaveBeenCalledTimes(1);await f.click('Add to website');expect(f.host.textContent).toContain('data-username="maya"');const preview=f.host.querySelector('iframe[title="Your Twin website preview"]');expect(preview?.getAttribute('src')).toBe('https://receiz.com/world/embed/maya');expect(preview?.getAttribute('loading')).toBe('lazy');expect(f.host.textContent).not.toContain('Preview your Twin');expect(f.request).toHaveBeenCalledTimes(1);});
 it('saving a name sends only that field and paints the accepted view without another read',async()=>{const f=await fixture(),input=f.host.querySelector<HTMLInputElement>('form input')!;await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'Studio');input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));});await act(async()=>f.host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));expect(f.request.mock.calls.at(-1)?.[0]).toMatchObject({action:'save',patch:{displayName:'Studio'}});expect(f.request).toHaveBeenCalledTimes(2);expect(f.host.textContent).toContain('Studio');});
@@ -65,4 +65,22 @@ it('renders cold saved settings and their shared Twin memory with the workspace 
  await act(async()=>memory?.click());
  expect(host.textContent).toContain('An answer from the saved Twin chat');
  expect(open).not.toHaveBeenCalled();
+});
+
+it('shows free owners an optional Work upgrade without starting a watch or creating a checkout',async()=>{
+ const f=await fixture(false,'work',false,false);
+ expect(f.host.textContent).toContain('Put your Twin to work.');
+ expect(f.open).not.toHaveBeenCalled();
+ await act(async()=>{await import('../src/features/messages/TwinUpgradePanel');});
+ await f.click('Explore Business');
+ await vi.waitFor(()=>expect(f.host.textContent).toContain('Back to Work'));
+ await f.click('Back to Work');
+ expect(f.request).not.toHaveBeenCalled();
+ await f.click('Settings');
+ expect(f.host.textContent).not.toMatch(/Coherent|download|670 MB/i);
+ expect(f.host.textContent).toContain('Maya’s Twin');
+ await f.click('Mind');
+ await f.click('Add to website');
+ expect(f.host.textContent).toContain('data-username="maya"');
+ expect(f.request).toHaveBeenCalledTimes(1);
 });

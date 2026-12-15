@@ -25,7 +25,7 @@ export const NeuronHistory=memo(function NeuronHistory({price,active=true,today}
   useEffect(()=>{
     if(!active)return;
     let watching=true;
-    void readDays(today).then(()=>{if(watching)fail(false);},()=>{if(watching)fail(true);});
+    void readDays(today,true).then(()=>{if(watching)fail(false);},()=>{if(watching)fail(true);});
     return ()=>{watching=false;};
   },[generation,active,today]);
   const marginPrice=metric==="Margin"?price:undefined;

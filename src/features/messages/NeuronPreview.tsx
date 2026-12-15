@@ -1,3 +1,4 @@
+import {usePriceTimeline} from "./NeuronTimeline";
 import {warmNeurons} from "./TwinNeurons";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {NeuronSpark} from "./NeuronPlot";
@@ -20,14 +21,15 @@ export function NeuronPreview({active=true}:{active?:boolean}){
   useEffect(()=>{
     if(!active||!shown)return;
     warmNeurons();
-    void readDays(today).catch(()=>{ /* The panel offers a retry. */ });
+    void readDays(today,true).catch(()=>{ /* The panel offers a retry. */ });
   },[active,shown,today]);
   const last=series.at(-1);
-  const samples=useMemo(()=>series.map(p=>({
+  const prices=usePriceTimeline(series);
+  const samples=useMemo(()=>prices.length>1?prices.map(([pulse,value])=>({index:pulse-prices[0][0],value})):series.map(p=>({
     index:series.length===1?1:p.pulse-series[0].pulse,value:forecastMicros(p),
-  })),[series]);
+  })),[series,prices]);
   return <span ref={host} style={{display:"inline-flex",alignItems:"center",gap:8,minWidth:0,fontVariantNumeric:"tabular-nums"}}>
-    <NeuronSpark samples={samples} slots={last?Math.max(2,last.pulse-series[0].pulse+1):2}/>
+    <NeuronSpark samples={samples} slots={Math.max(2,(samples.at(-1)?.index??0)+1)}/>
     <span style={{whiteSpace:"nowrap"}}>{last?(!live.length||unavailable||last.pulse!==pulse?"Last ":!last.messages?"Est. ":"")+dollars(last.price):"View price"}</span>
   </span>;
 }

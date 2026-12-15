@@ -53,3 +53,35 @@ it("rejects a corrupt saved series and duplicate days without replacing good his
   await expect(store.readDays(store.utcDay())).rejects.toThrow("Invalid day");
   expect(store.knownDays()).toEqual({day,rows:[row]});
 });
+
+it('keeps the first quote on cold reopen, joins the live tail once and rejects invented price rows',async()=>{
+ vi.useFakeTimers();
+ vi.setSystemTime(new Date(day));
+ const archive={day,rows:[row],prices:[[10,5000],[18,7000],[44,8000]]};
+ const network=vi.fn().mockResolvedValueOnce(Response.json(archive))
+  .mockResolvedValueOnce(Response.json({...archive,prices:[[9,8000],[9,0]]}));
+ vi.stubGlobal("fetch",network);
+ await (await import("../src/features/messages/neuron-days")).readDays(day);
+ vi.resetModules();
+ const store=await import("../src/features/messages/neuron-days");
+ const held=await store.readDays(day);
+ expect(network).toHaveBeenCalledOnce();
+ expect(store.priceTimeline(held.prices,[{pulse:44,price:8000},{pulse:48,price:9900}]))
+   .toEqual([...archive.prices,[48,9900]]);
+ vi.advanceTimersByTime(241000);
+ await expect(store.readDays(day)).rejects.toThrow('Invalid price history');
+ expect(store.knownDays()).toEqual(archive);
+});
+
+it("refreshes an older cost-only snapshot once for the full price chart",async()=>{
+ vi.useFakeTimers();
+ vi.setSystemTime(new Date(day));
+ localStorage.setItem(key,JSON.stringify({day,rows:[row]}));
+ const store=await import("../src/features/messages/neuron-days");
+ const network=vi.fn().mockResolvedValue(Response.json({day,rows:[row],prices:[[10,5000]]}));
+ vi.stubGlobal("fetch",network);
+ expect(store.knownDays()?.rows).toEqual([row]);
+ await Promise.all([store.readDays(day,true),store.readDays(day,true)]);
+ expect(store.knownDays()?.prices).toEqual([[10,5000]]);
+ expect(network).toHaveBeenCalledOnce();
+});
