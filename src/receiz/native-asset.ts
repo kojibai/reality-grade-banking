@@ -1,3 +1,4 @@
+import {readNeuronGap} from './neuron-funding';
 import type {ReceizIdentityLoginProof} from '@receiz/sdk';
 import {loadReceiz} from './client';
 import {BANK_APPLICATION_ID,isBankNativeApplicationId} from './config';
@@ -71,7 +72,18 @@ export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCo
   async prepare(operation:BankOperationInput):Promise<BankOperationReview>{return input.lock(async()=>{
    await input.assertNoOtherPending?.();input.assertOpen();const s=await state();if(s?.current.state==='unknown')throw Error('BANK_EXECUTION_PENDING');if(operation.kind==='send-value')fail('UNSUPPORTED');
    const request={...operation,schema:'bankeiz.operation-request.v1' as const,applicationId:BANK_APPLICATION_ID,requestId:crypto.randomUUID(),actorReceizId:input.ownerReceizId};
-   const raw=await input.request(path('prepare'),request),p=raw as NativeAssetPrepared;input.assertOpen();
+   let raw:unknown;
+   try {raw=await input.request(path('prepare'),request);}
+   catch(error){
+    input.assertOpen();
+    if(request.kind!=='buy-currency')throw error;
+    const gap=readNeuronGap(error,request,input.keyId);
+    if(!gap)throw error;
+    const sdk=await loadReceiz();input.assertOpen();
+    if(sdk.receizKaiNow().uPulse>=gap.funding.expiresAtKaiUPulse)throw Error('BANK_OPERATION_EXPIRED');
+    throw gap;
+   }
+   const p=raw as NativeAssetPrepared;input.assertOpen();
    if(!p||Object.keys(p).sort().join('|')!=='challengeB64Url|keyId|planDigest|request|schema|terms|ticket'||typeof p.ticket!=='string'||!p.ticket||p.ticket.length>65536)fail('REVIEW_INVALID');
    const r=preparedReview(p);if(!assetSame(r.request,request)||r.keyId!==input.keyId||p.challengeB64Url!==nativeAssetChallenge(r))fail('REVIEW_INVALID');
    const sdk=await loadReceiz();if(sdk.receizKaiNow().uPulse>=r.terms.expiresAtKaiUPulse)throw Error('BANK_OPERATION_EXPIRED');

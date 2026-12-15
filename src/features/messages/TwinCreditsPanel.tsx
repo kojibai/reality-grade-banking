@@ -51,10 +51,12 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
        disabled={state.pending||pool.paused&&(key==='buy'||key==='plan')} onClick={()=>choose(key)}>{actions[key]}</button>)}</div>
      <p className="small-copy">Sales return your share of the pool. Proceeds can be higher or lower than you paid.</p>
      <h3>Prepay Twin usage</h3>
-   </section>}<div id="bank-neuron-funding" className="bank-credits-amounts" aria-label="Top-up amount">{['10','25','50','100'].map(value=><button type="button" key={value} disabled={state.pending} aria-pressed={creditFundingCents(selectedAmount)===creditFundingCents(value)} onClick={()=>{setAmount(value);void session.prepare(value);}}>${value}</button>)}</div>
+   </section>}
+   {pool&&<h3>Top up Twin usage</h3>}
+   <div id="bank-neuron-funding" className="bank-credits-amounts" aria-label="Top-up amount">{['10','25','50','100'].map(value=><button type="button" key={value} disabled={state.pending} aria-pressed={creditFundingCents(selectedAmount)===creditFundingCents(value)} onClick={()=>{setAmount(value);void session.prepare(value);}}>${value}</button>)}</div>
    {q&&<div className="bank-money-review bank-neuron-order">
      <strong>{BigInt(q.credits).toLocaleString()} Neurons</strong>
-     <p>Personal balance · Never expires</p>
+     <p>For replies only · Never expires</p>
      <small>Advanced replies start with Premium.</small>
      {q.neuronPriceMicros&&<small>${(q.neuronPriceMicros/1e6).toFixed(6)} each · Pulse {q.neuronPulse?.toLocaleString()}</small>}
      <dl>

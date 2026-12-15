@@ -1,5 +1,6 @@
+import {NeuronFundingGap} from '../../receiz/neuron-funding';
 import { currencyPresets } from '../../receiz/currency-presets';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, ShieldCheck } from 'lucide-react';
 import type { OpenIdentity } from '../../receiz/native-identity';
 import { bankOperationError, bankOperationFailureDetails, isBankOperationReview, type BankOperationInput, type BankOperationReview, type BankOperations } from '../../receiz/bank-operations';
@@ -11,15 +12,19 @@ import { CurrencySalesDates } from '../assets/CurrencySalesDates';
 import { CurrencyTransferAmount, type CurrencyTransferDetails } from '../assets/CurrencyTransferAmount';
 import { shareCapitalizationUsdCents } from '../../receiz/market-share-inventory';
 
+const NeuronCardFunding=lazy(()=>import('./NeuronCardFunding').then(m=>({default:m.NeuronCardFunding})));
+
 export function NativeOperation({ identity, input, inputKey, title, confirmLabel, onRefresh, children, operations, onResult, ownership, currencyTransfer, committedTitle, reviewDetails, currencyPurchaseName }: { identity?: OpenIdentity; input(): BankOperationInput | Promise<BankOperationInput>; inputKey: string; title: string; confirmLabel: string; committedTitle?: string; onRefresh(): void; children: ReactNode; reviewDetails?:ReactNode; currencyPurchaseName?:string; ownership?: { title: string; symbol: string }; currencyTransfer?: {unitPriceUsdCents: string; onCommitted(details:CurrencyTransferDetails):void}; operations?():Promise<BankOperations>; onResult?(result:BankOperationResult):Promise<void>|void }) {
   const [review, setReview] = useState<BankOperationReview | null>(null), [result, setResult] = useState<BankOperationResult | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [gap,setGap]=useState<NeuronFundingGap|null>(null);
+  const [credited,setCredited]=useState<string>();
   const [reviewUnitPrice, setReviewUnitPrice] = useState<string>();
   const [failure,setFailure]=useState<(ReturnType<typeof bankOperationFailureDetails>&{phase:'Review'|'Submission'})|null>(null);
   const report=(cause:unknown,stage:'Review'|'Submission')=>{setError(bankOperationError(cause, currencyPurchaseName));setFailure({...bankOperationFailureDetails(cause),phase:stage});};
   const diagnostics=failure&&<details className="transaction-proof-details transaction-failure-details"><summary>Failure details</summary><p>{failure.phase}{failure.status!==null&&` · HTTP ${failure.status}`}</p><code>{failure.code}</code>{failure.stage&&<p>Stage: {failure.stage} · {failure.errorName}</p>}<p className="small-copy">These details contain no credentials or account data.</p></details>;
   const [approved, setApproved] = useState(false), generation = useRef(0), running = useRef(false), api = useRef<BankOperations | null>(null), held = useRef<BankOperationReview | null>(null);
   useEffect(() => {
-    generation.current++; running.current = false; setReview(null); setReviewUnitPrice(undefined); setResult(null); setBusy(false); setApproved(false); setError('');setFailure(null);
+    generation.current++; running.current = false; setGap(null); setCredited(undefined); setReview(null); setReviewUnitPrice(undefined); setResult(null); setBusy(false); setApproved(false); setError('');setFailure(null);
     return () => { generation.current++; if (held.current) api.current?.discard(held.current); held.current = null; api.current = null; };
   }, [identity, inputKey]);
   const currencyReviewHeading = useRef<HTMLHeadingElement>(null);
@@ -38,7 +43,12 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
       if (ticket !== generation.current) { connected.discard(next); return; }
       if (!isBankOperationReview(next)) throw Error('BANK_OPERATION_SOURCE_MISMATCH');
       held.current = next; setReview(next); setReviewUnitPrice(currencyTransfer?.unitPriceUsdCents); setApproved(false);
-    } catch (cause) { if (ticket === generation.current) report(cause,'Review'); }
+    } catch (cause) {
+      if(ticket===generation.current){
+        if(identity&&cause instanceof NeuronFundingGap&&cause.funding.keyId===identity.binding.keyId)setGap(cause);
+        else report(cause,'Review');
+      }
+    }
     finally { if (ticket === generation.current) { running.current = false; setBusy(false); } }
   };
   const currencySummary = currencyTransfer && review?.request.kind === 'send-ownership' ? {
@@ -79,6 +89,11 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
       }:undefined} />}
     {result.status === 'zero-write' && <button className="secondary-button" onClick={() => setResult(null)}>Review again</button>}
   </section>;
+  const deposit=credited&&<p className="body-copy" role="status">{formatMoney(credited)} added to Reserve. Review the current order before you buy.</p>;
+  if (gap&&identity) return <>{deposit}<Suspense fallback={<p role="status">Opening funding details…</p>}>
+    <NeuronCardFunding gap={gap} identity={identity} edit={()=>setGap(null)}
+      refresh={amount=>{setGap(null);if(amount)setCredited(amount);void prepare();}}/>
+  </Suspense></>;
   if (review) {
     const t = review.terms, request = review.request, rail = 'rail' in request ? request.rail : null;
     const placement = request.kind === 'book-currency-service' ? request.placement : null;
@@ -91,6 +106,7 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
     const onPurchase=issuePolicy?.kind==='fixed-reserve-pool'&&issuePolicy.issueOnPurchase;
     const creatorUnits = issuePolicy?.kind === 'constant-product-pool' ? issuePolicy.creatorQuantityMicro : '0';
     return <section className="native-operation-review"><h1 className="sheet-hero" ref={issuePolicy ? currencyReviewHeading : undefined} tabIndex={issuePolicy ? -1 : undefined}>Review {title.toLowerCase()}.</h1>
+      {deposit}
       {reviewDetails}
       {currencySummary && ownership && <CurrencyTransferAmount {...currencySummary} symbol={ownership.symbol}/>}
       <div className="detail-list">
@@ -116,6 +132,7 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
           <div><span>{twin?'Plan funding':'Base order'}</span><strong>{formatMoney(quote.baseCents)}</strong></div>
           {!twin&&<div><span>To pool · 0.5%</span><strong>{formatMoney(quote.spreadCents)}</strong></div>}
         </>}
+        {quote&&!twin&&t.fundingComponents?.map(part=><div key={part.rail}><span>{part.rail==='reserve'?'Reserve':'Settlement'}</span><strong>{formatMoney(part.amountUsdCents)}</strong></div>)}
         {!twin&&request.kind==='buy-currency'&&<div><span>Payment destination</span><strong>Currency pool</strong></div>}
         {!twin&&request.kind==='sell-share'&&request.buyer==='currency-pool'&&<div><span>Payment source</span><strong>Currency pool</strong></div>}
         {request.kind==='fund-asset'&&<div><span>Asset</span><strong>{request.definition.name}</strong></div>}
@@ -137,5 +154,5 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
       {error && <><p className="error-message" role="status">{error}</p>{diagnostics}</>}
     </section>;
   }
-  return <><fieldset className="native-operation-fields" disabled={busy}>{children}</fieldset>{!currencyTransfer && <div className="note-box"><ShieldCheck size={18} /><p>Review verifies the available terms. Your final approval authorizes the transaction.</p></div>}<button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Verifying transaction…' : `Review ${title.toLowerCase()}`}<ArrowRight size={17} /></button>{error && <><p className="error-message" role="status">{error}</p>{diagnostics}{identity && failure?.code==='BANK_EXECUTION_PENDING' && <BankExecutionRecoveryPanel identity={identity} open onRefresh={onRefresh} onResolved={()=>{setError('');setFailure(null);}}/>}{identity && error.startsWith('Approve the required') && <BankConnection identity={identity} onRefresh={onRefresh} />}</>}</>;
+  return <>{deposit}<fieldset className="native-operation-fields" disabled={busy}>{children}</fieldset>{!currencyTransfer && <div className="note-box"><ShieldCheck size={18} /><p>Review verifies the available terms. Your final approval authorizes the transaction.</p></div>}<button className="primary-button" disabled={busy} onClick={() => void prepare()}>{busy ? 'Verifying transaction…' : `Review ${title.toLowerCase()}`}<ArrowRight size={17} /></button>{error && <><p className="error-message" role="status">{error}</p>{diagnostics}{identity && failure?.code==='BANK_EXECUTION_PENDING' && <BankExecutionRecoveryPanel identity={identity} open onRefresh={onRefresh} onResolved={()=>{setError('');setFailure(null);}}/>}{identity && error.startsWith('Approve the required') && <BankConnection identity={identity} onRefresh={onRefresh} />}</>}</>;
 }

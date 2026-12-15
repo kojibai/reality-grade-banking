@@ -18,27 +18,21 @@ function geometry(samples:Sample[], slots:number) {
   const values=samples.map(row=>row.value);
   const min=Math.min(...values),max=Math.max(...values);
   const volume=Math.max(1,...samples.map(row=>row.count??0));
-  // Keep missing days and pulses empty, including in the area fill.
+  // Connect observations at their real positions. Only measured samples
+  // supply volume, pointer targets and accessible values.
   const dots=samples.map(({index,value,count})=>({
     index,x:x(index,slots),y:max===min?38:68-60*(value-min)/(max-min),bar:29*(count??0)/volume,
   }));
-  const segments:string[]=[];
-  const fills:string[]=[];
-  let start=0;
-  for(let i=0;i<dots.length;i++){
-    if(dots[i+1]?.index===dots[i].index+1)continue;
-    const path="M"+dots.slice(start,i+1).map(p=>p.x+" "+p.y).join("L");
-    segments.push(path);
-    fills.push(path+"V77H"+dots[start].x+"Z");
-    start=i+1;
-  }
-  return {dots,line:segments.join(""),area:fills.join("")};
+  const line="M"+dots.map(p=>p.x+" "+p.y).join("L");
+  const area=dots.length>1?line+"V77H"+dots[0].x+"Z":"";
+  return {dots,line,area};
 }
 
 export function NeuronPlot({samples,slots,name,describe,selected,inspect,pulse}:Props) {
   const gradient=useId();
   const {dots,line,area}=useMemo(()=>geometry(samples,slots),[samples,slots]);
   const last=dots.length-1;
+  if(last<0)return null;
   const inspecting=selected>=0&&selected<=last;
   const current=inspecting?selected:last;
   const dot=dots[current];
@@ -84,12 +78,13 @@ export function NeuronPlot({samples,slots,name,describe,selected,inspect,pulse}:
       <stop offset="1" stopColor="currentColor" stopOpacity=".01"/>
     </linearGradient></defs>
     <path d="M7 8H307M7 38H307M7 68H307" stroke="currentColor" strokeDasharray="2 4" opacity=".2"/>
-    <path d={area} fill={"url(#"+gradient+")"}/>
+    {area&&<path d={area} fill={"url(#"+gradient+")"}/>}
+    {last===0&&<path d={"M7 "+dot.y+"H307"} stroke="currentColor" strokeDasharray="4 3" opacity=".48"/>}
     <path d={line} stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" fill="none"/>
     {dots.map((p,i)=>bars?
       <rect key={p.index} fill="currentColor" opacity={inspecting&&i===current?".85":".24"}
         x={p.x-90/slots} width={180/slots} y={109-p.bar} height={p.bar}/>:
-      !i||p.index!==dots[i-1].index+1?<circle key={p.index} cx={p.x} cy={p.y} r="2" fill="currentColor"/>:null)}
+      !i?<circle key={p.index} cx={p.x} cy={p.y} r="2" fill="currentColor"/>:null)}
     {inspecting&&<path d={"M"+dot.x+" 1V"+height+"M7 "+dot.y+"H307"} fill="none" stroke="currentColor" opacity=".57" strokeDasharray="3 3"/>}
     {(inspecting||pulse!==undefined)&&<g transform={"translate("+dot.x+" "+dot.y+")"}>
       {!inspecting&&<circle key={pulse} className={styles.pulse} r="3.5" stroke="currentColor" fill="none" opacity="0"/>}

@@ -45,7 +45,10 @@ export function NeuronPrice({active,onPool}:{active:boolean;onPool?:(pool:Neuron
   return ()=>controller.abort();
  },[pulse,active,visible,onPool]);
  const last=points.at(-1);
-  const samples=useMemo(()=>last?points.map(p=>({index:59+p.pulse-last.pulse,value:p.price})):[],[points,last]);
+  const samples=useMemo(()=>points.map(p=>({
+    index:points.length===1?1:p.pulse-points[0].pulse,
+    value:p.price,
+  })),[points]);
  if(!last)return <p>{failed?'Live price unavailable. Check your funding quote below.':'Reading the latest pulse…'}</p>;
   const index=points.findIndex(p=>p.pulse===selection);
   const point=points[index]??last;
@@ -64,7 +67,7 @@ export function NeuronPrice({active,onPool}:{active:boolean;onPool?:(pool:Neuron
       <span>Cost per reply · 24h avg</span>
       <b>{point.messages?dollars(cost/point.messages):"No measured replies"}</b>
     </div>
-    <NeuronPlot samples={samples} slots={60} selected={index} pulse={failed||!active||!visible?undefined:last.pulse}
+    <NeuronPlot samples={samples} slots={Math.max(2,last.pulse-first.pulse+1)} selected={index} pulse={failed||!active||!visible?undefined:last.pulse}
       name="Inspect Neuron price" inspect={i=>select(i===undefined?undefined:points[i]?.pulse)}
       describe={i=>"Pulse "+points[i].pulse.toLocaleString()+" · "+dollars(points[i].price)+
         (points[i].messages?" · "+dollars(Number(points[i].cost)/points[i].messages)+" average inference cost per reply":" · No measured replies")}/>
@@ -79,7 +82,7 @@ export function NeuronPrice({active,onPool}:{active:boolean;onPool?:(pool:Neuron
     {last.pool&&<p>The higher of the usage rate and pool backing per NEU sets the base buy price. Each buy adds 0.5% to the pool, rounded to cents. Sellers receive their share of the backing. A small sale may need more units to reach wallet precision.</p>}
     <p>{dollars(point.price)} per Neuron · {point.messages.toLocaleString()} replies · {point.attempts.toLocaleString()} inferences · {units.toLocaleString()} Neurons</p>
     {!!units&&<p>{dollars(cost)} direct cost · {dollars(cost/point.messages)} per reply · {dollars(cost/point.attempts)} per inference · {dollars(cost/units)} per Neuron · {((1-cost/units/point.price)*100).toFixed(2)}% implied gross margin</p>}
-    <small>Each pulse divides 24 hours of measured inference cost by completed Twin replies. A reply can take multiple calls. Target gross margin 80% on inference. Minimum $0.002. Opening estimate $0.01 until measured. Gaps show unobserved pulses.</small>
+    <small>Each pulse uses the last 24 hours of measured inference cost per Neuron. Cost per reply uses completed replies, which can take multiple calls. Target gross margin 80% on inference. Minimum $0.002. Opening estimate $0.01 until measured. The line connects recorded pulses.</small>
    </details>
  <NeuronHistory price={last.price} active={active} today={new Date().toISOString().slice(0,10)}/>
   </section>;
