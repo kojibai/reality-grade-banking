@@ -18,6 +18,9 @@ for(const [engine,type] of Object.entries(process.env.MESSAGES_BROWSER_ENGINES==
   const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**',r=>r.abort());
   try{
    await page.goto(origin+'/tests/browser/messages-retained.html?appointment&'+channel);
+   // A fresh profile opens on its free local Twin. Follow the same inbox path as the user.
+   await page.getByText('Free on this device · No Neurons used',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Messages',exact:true}).click();
    await page.getByRole('button',{name:'Open conversation Mira',exact:true}).click();
    const sheet=page.locator('.bank-messages-sheet[open]'),bounds=await sheet.boundingBox();
    assert.ok(bounds);
