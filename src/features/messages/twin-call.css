@@ -1,7 +1,7 @@
 dialog.bank-bj-dialog,.bank-bj-mini {background:var(--bg,var(--bank-bg,#f6f8fc));color:var(--navy,var(--bank-text-primary,#102145));box-shadow:0 14px 50px #06133436;border:1px solid color-mix(in srgb,currentColor 15%,transparent);font:600 14px/1.3 system-ui,sans-serif}
 dialog.bank-bj-dialog[open] {display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;width:min(100vw,432px);max-width:100vw;height:min(100dvh,748px);max-height:100dvh;overflow:hidden;border-radius:22px}
 dialog.bank-bj-dialog::backdrop {background:#06133480}
-dialog.bank-bj-dialog[open][data-call=true] {width:100vw;height:100dvh;border-radius:0;border:none}
+dialog.bank-bj-dialog[open][data-call=true] {width:100vw;height:100dvh;border-radius:0;border:none;background:#08151f;color:#fff}
 @media(max-width:540px){dialog.bank-bj-dialog[open]{width:100vw;height:100dvh;border-radius:0;border:none}}
 .bank-bj-dialog>header {display:flex;justify-content:space-between;align-items:center;gap:4px;padding:max(4px,env(safe-area-inset-top)) 8px 4px}
 .bank-bj-dialog button,.bank-bj-mini button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 10px;cursor:pointer;font:inherit;color:inherit;border:none;background:none}

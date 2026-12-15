@@ -9,7 +9,7 @@ import {retainedChatAttachment} from './chat-attachment';
 import {isOwnerTwinThreadKey} from './twin-conversations';
 
 /** Optional display retention, never an artifact, grant, outbox or payment source. */
-export type TwinAccessQuestion={id:string;question:string};
+export type TwinAccessQuestion={id:string;question:string;answer?:string;offer?:true;recordId?:string};
 export type OwnerDocumentWorkDisplay={threadKey:string;value:Record<string,unknown>};
 export type ProposalDraftDisplay={conversationId:string;value:Record<string,unknown>};
 export const PROPOSAL_DRAFT_MAX_BYTES=32*1024,PROPOSAL_DRAFT_MAX_ENTRIES=30;
@@ -98,9 +98,19 @@ function conversation(value:ChatConversation):ChatConversation {
 }
 // Image metadata is optional; it must never evict the conversation or messages.
 function withoutAvatars(value:ChatConversation):ChatConversation{return{...value,members:value.members.map(person=>({...person,avatarUrl:null}))};}
+// Local replies share the existing bounded, owner-private display. Nothing here
+// is an execution request, a remote memory entry or a verified receipt.
+export function readTwinQuestions(value:unknown):TwinAccessQuestion[]{
+  if(!Array.isArray(value))return [];
+  return value.slice(-8).map(item=>{
+    const row=object(item),answer=text(row.answer,1200),recordId=text(row.recordId,256);
+    return {id:text(row.id,200),question:text(row.question,1200),
+      ...(answer?{answer,...(row.offer===true?{offer:true as const}:{}),...(recordId&&recordId===row.recordId?{recordId}:{})}:{})};
+  }).filter(row=>row.id&&row.question);
+}
 export function projectMessagingDisplay(source:MessagingDisplaySource):MessagingDisplay {
   const drafts=proposalDrafts(source.proposalDrafts),work=ownerDocumentWork(source.ownerDocumentWork,source.accountUid);if(!drafts||!work)throw Error('CHAT_PROPOSAL_DRAFT_INVALID');
-  const questions=Array.isArray(source.twinAccessQuestions)?source.twinAccessQuestions.slice(-8).map(value=>{const row=object(value);return{id:text(row.id,200),question:text(row.question,1200)};}).filter(row=>row.id&&row.question):[];
+  const questions=readTwinQuestions(source.twinAccessQuestions);
   const display:MessagingDisplay={schema:'bankeiz.messaging-display.v1',accountUid:source.accountUid,inbox:[],pages:[],...(typeof source.emailConversations==='boolean'?{emailConversations:source.emailConversations}:{}),...(typeof source.twinAccess==='boolean'?{twinAccess:source.twinAccess}:{}),...(questions.length?{twinAccessQuestions:questions}:{}),...(drafts.length?{proposalDrafts:drafts}:{}),...(work.length?{ownerDocumentWork:work}:{})};
   // Budget the exact UTF-8 JSON bytes once per row. Only descriptive attachment
   // metadata is held; no artifacts, pending writes or credentials are copied.

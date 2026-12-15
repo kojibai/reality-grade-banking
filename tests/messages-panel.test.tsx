@@ -979,3 +979,46 @@ it('offers the owner handset from the held username without loading a call',asyn
   expect(f.api.twin.ask).not.toHaveBeenCalled();
  }finally{f.unmount();}
 });
+
+it('answers on device before transport resolves, keeps follow-ups and never asks for a paid turn',async()=>{
+ const f=fixture(),connection=deferred<NativeMessaging>(),retain=vi.fn(),upgradeTwin=vi.fn();
+ const identity={...f.identity,knownTwinAccess:()=>false,walletReceivingAddress:()=>uid,
+   retainTwinAccessQuestions:retain,upgradeTwin,messaging:()=>connection.promise};
+ try{
+  await f.render(true,identity);
+  for(const q of ['Hello','Remember that Tuesday is rehearsal','What did I tell you?']){
+   await f.input('Ask your agent…',q);
+   expect(f.host.querySelector<HTMLButtonElement>('.bank-message-composer button[type=submit]')?.disabled).toBe(false);
+   await f.submit();
+  }
+  expect(f.host.querySelectorAll('.bank-twin-local-answer')[2]?.textContent).toContain('Tuesday is rehearsal');
+  expect(f.host.textContent).not.toContain('Explore Business');
+  expect(retain.mock.calls.at(-1)?.[0]?.[2]?.answer).toContain('Tuesday is rehearsal');
+  await act(async()=>connection.resolve(f.api));
+  expect(f.host.textContent).toContain('Tuesday is rehearsal');
+  expect(f.api.twin.ask).not.toHaveBeenCalled();expect(upgradeTwin).not.toHaveBeenCalled();
+ }finally{f.unmount();}
+});
+it('keeps free conversation across an inline Business review and leaves the paid task for explicit submission',async()=>{
+ const f=fixture(),upgradeTwin=vi.fn(async()=>({accountUid:uid,twinAccess:true}));
+ try{
+  await f.render(true,{...f.identity,knownTwinAccess:()=>false,upgradeTwin});await f.click('Your agent');
+  await f.input('Ask your agent…','Draft a thank you message for the introduction');await f.submit();
+  expect(f.host.textContent).toContain('thank you for the introduction');expect(f.host.textContent).not.toContain('Explore Business');
+  await f.input('Ask your agent…','Send an email every morning');await f.submit();
+  expect(f.host.textContent).toContain('Nothing has been sent');expect(upgradeTwin).not.toHaveBeenCalled();
+  await f.click('Explore Business');await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));
+  await f.click('Continue to secure payment');
+  expect(f.host.textContent).toContain('thank you for the introduction');
+  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Send an email every morning');
+  expect(f.api.twin.ask).not.toHaveBeenCalled();
+ }finally{f.unmount();}
+});
+it('does not require remote messaging consent to stay on device',async()=>{
+ const f=fixture(false);try{
+  await f.render(true,{...f.identity,knownTwinAccess:()=>false});await f.click('Your agent');
+  await f.input('Ask your agent…','What can you do?');await f.submit();
+  expect(f.host.textContent).toContain('saved calendar');expect(f.identity.messaging).not.toHaveBeenCalledWith(true);
+  expect(f.api.conversations).not.toHaveBeenCalled();expect(f.api.twin.ask).not.toHaveBeenCalled();
+ }finally{f.unmount();}
+});

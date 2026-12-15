@@ -80,6 +80,13 @@ it('calls the owner or the identified Twin only, using the existing portable con
   await emit('other');await emit('owner','https://example.org');await emit('owner','https://receiz.com',window);
   await emit('owner','https://receiz.com',frame.contentWindow,false);
   expect(post).not.toHaveBeenCalled();
+  const dialog=frame.closest('dialog')!;
+  await act(async()=>dialog.querySelector<HTMLButtonElement>('[aria-label="Minimize Twin"]')!.click());
+  await emit('owner');
+  expect(post).not.toHaveBeenCalled();
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Restore Your Twin"]')!.click());
+  await act(async()=>{dialog.dispatchEvent(new Event('toggle'));});
+  expect(post).toHaveBeenCalledExactlyOnceWith({type:'receiz:twin-call',username:'owner'},'https://receiz.com');
   await emit('owner');await emit('owner');
   expect(post).toHaveBeenCalledExactlyOnceWith({type:'receiz:twin-call',username:'owner'},'https://receiz.com');
   await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Close Twin"]')!.click());

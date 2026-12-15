@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useRef,useState} from 'react';
 
 const receizOrigin='https://receiz.com';
 
@@ -7,14 +7,19 @@ export function StorefrontTwin({username,seller,onDismiss,onStage,startCall}:{us
  const [stage,setStage]=useState({available:false,open:false,call:false});
  const conversation=!!onDismiss;
 
- useEffect(()=>{
+ useLayoutEffect(()=>{
   let opened=false,requested=false;
+  const modal=startCall?frame.current?.closest('dialog'):null;
+  // The first ready event may arrive before the caller restores the dialog.
+  let pending:MessageEvent|undefined;
+  const resume=()=>{if(modal?.open&&pending)message(pending);};
   function message(event:MessageEvent){
    if(event.origin!==receizOrigin||event.source!==frame.current?.contentWindow)return;
    const data=event.data;
    if(data?.type!=='receiz:twin-stage'||data.username!==username)return;
    if(opened&&data.open===false&&onDismiss){onDismiss();return;}
    if(data.open===true)opened=true;
+   pending=modal&&!modal.open&&!requested&&data.open===true&&data.canCall===true?event:undefined;
    if(startCall&&!requested&&data.open===true&&data.canCall===true&&frame.current?.closest('dialog[open]')){
     requested=true;
     frame.current.contentWindow?.postMessage({type:'receiz:twin-call',username},receizOrigin);
@@ -28,8 +33,9 @@ export function StorefrontTwin({username,seller,onDismiss,onStage,startCall}:{us
     return available===current.available&&open===current.open&&call===current.call?current:{available,open,call};
    });
   }
+  modal?.addEventListener('toggle',resume);
   window.addEventListener('message',message);
-  return()=>window.removeEventListener('message',message);
+  return()=>{modal?.removeEventListener('toggle',resume);window.removeEventListener('message',message);};
  },[username,onDismiss,onStage,startCall]);
 
  return <iframe ref={frame} title={`${seller}’s Receiz Twin`} aria-hidden={!conversation&&!stage.available} tabIndex={conversation||stage.available?undefined:-1}
