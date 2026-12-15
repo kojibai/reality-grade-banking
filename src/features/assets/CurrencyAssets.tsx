@@ -17,9 +17,10 @@ import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {PublicAssetDetail} from '../market/PublicAssetDetail';
 import {AssetsRowArtwork} from './AssetsRowArtwork';
-import {receiptCurrencyLabel,useHeldCurrencyReceipts} from './useHeldCurrencyReceipts';
+import {issuedCurrencyListings,receiptCurrencyLabel,useHeldCurrencyReceipts} from './useHeldCurrencyReceipts';
 import type {CurrencySendSource} from './CurrencySend';
 
+const Trade = lazy(()=>import('./LiveOwnership').then(module=>({default:module.LiveOwnership})));
 const CurrencySend = lazy(() => import('./CurrencySend').then(module => ({default:module.CurrencySend})));
 const CurrencyPlacement = lazy(() => import('../market/CurrencyPlacement').then(module => ({default:module.CurrencyPlacement})));
 type Balance = {quantity: string; kai: string; price: string; lastConfirmed?: boolean};
@@ -59,7 +60,7 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
 }) {
   const {receipts} = useHeldCurrencyReceipts(identity, active);
   const [selection,setSelection] = useState<{owner: OpenIdentity; id: string; symbol: string} & (
-    {action?: undefined} | {action:'book'} | {action:'send'; holding:CurrencySendSource; listing?:PublicMarketItem}
+    {action?: undefined} | {action:'book'|'receive'|'buy'|'sell'} | {action:'send'; holding:CurrencySendSource; listing?:PublicMarketItem}
   )>();
   const rows = useMemo(() => {
     const listings = new Map<string,PublicMarketItem>();
@@ -70,11 +71,8 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
     };
     marketItems.forEach(addListing);
     showcase.forEach(addListing);
-    for (const item of showcase) {
-      const asset = item.nativeAsset, currency = asset?.currency;
-      const issuer = item.ownerIdentity?.userId ?? item.admittedOwnerUserId;
-      if (accountUid && issuer === accountUid && asset && currency)
-        rows.set(asset.id,{id:asset.id, title:item.title, symbol:currency.symbol, listing:listings.get(asset.id), issued:true});
+    for (const [id,item] of issuedCurrencyListings(accountUid,marketItems,showcase)) {
+      rows.set(id,{id,title:item.title,symbol:item.nativeAsset!.currency!.symbol,listing:item,issued:true});
     }
     for (const source of sources) {
       const asset = source.nativeAsset;
@@ -135,6 +133,12 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
   const returnToCurrency = () => selected ? openCurrency(selected) : setSelection(undefined);
   const bookingLabel = open?.symbol === 'SPT' ? 'Book Discover placement' : 'Book placement';
 
+  const position=selectedReceipt?.assetAfter??selectedHolding?.nativeAsset;
+  const tradeTerms=selected&&position?.currency&&position.status==='active'?{
+    symbol:selected.symbol,supplyMicro:position.supplyMicro,priceUsdCentsPerUnit:nativeCurrencyPrice(position.currency),
+    ...(position.currency.policy.kind==='constant-product-pool'?{poolPricing:true as const}:{}),
+    ...(position.currency.policy.quantityIncrementMicro==='1000'?{quantityIncrementMicro:'1000' as const}:{}),
+  }:undefined;
   const holdingPanel = selected && <div className="holding-panel">
     {selected.balance && <span>Your balance</span>}
     <strong><CurrencyBalance row={selected} showStatus={false}/></strong>
@@ -150,6 +154,11 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
         setSelection({owner:identity,id:selected.id,symbol:selected.symbol,action:'send',holding:sendable,listing:selected.listing})}>
         <Send size={16} aria-hidden="true"/>Send currency
       </button>}
+    </div>}
+    <button type="button" className="text-button" onClick={()=>setSelection({owner:identity,id:selected.id,symbol:selected.symbol,action:'receive'})}>Receive {selected.symbol}</button>
+    {!selected.listing&&tradeTerms&&<div className="dual-actions">
+      <button type="button" className="primary-button" onClick={()=>setSelection({owner:identity,id:selected.id,symbol:selected.symbol,action:'buy'})}>Buy {selected.symbol}</button>
+      {sendable&&<button type="button" className="secondary-button" onClick={()=>setSelection({owner:identity,id:selected.id,symbol:selected.symbol,action:'sell'})}>Sell {selected.symbol}</button>}
     </div>}
   </div>;
 
@@ -187,6 +196,10 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
             }}>View held proof</button>}
           </>}
       </div>}
+      {open?.action==='receive'&&<><h2>Receive {open.symbol}</h2><p>Share your Receiz ID with the sender.</p><strong style={{overflowWrap:'anywhere'}}>{identity.binding.artifactOwnerReceizId}</strong></>}
+      {(open?.action==='sell'||open?.action==='buy')&&(tradeTerms&&selected?<Suspense fallback={<InlineOpening label="Opening currency review"/>}>
+        <Trade identity={identity} mode={open.action} nativeAssetId={selected.id} initialDigest={selected.id} assetName={selected.title} publicCurrency={tradeTerms} onRefresh={onRefresh}/>
+      </Suspense>:<p role="status">This position changed. Return to your currencies to see the latest balance.</p>)}
       {open?.action === 'send' && <Suspense fallback={<InlineOpening label="Opening currency transfer"/>}>
         <CurrencySend identity={identity} holding={sendable} selected={open.holding} listing={selected?.listing ?? open.listing}
           onBack={returnToCurrency} sheetNavigation onRefresh={onRefresh}/>

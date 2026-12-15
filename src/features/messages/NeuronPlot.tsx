@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { memo, useId, useMemo } from "react";
 import styles from "./NeuronPlot.module.css";
 
 type Sample = { index:number; value:number; count?:number };
@@ -100,9 +100,31 @@ export function NeuronPlot({samples,slots,name,describe,selected,inspect,pulse}:
   </svg>;
 }
 
+// At 84px wide keep the actual highs and lows in time order, plus
+// both endpoints. The full interactive chart retains every observation.
+function sparkSamples(samples:Sample[],slots:number){
+  if(samples.length<=86)return samples;
+  const points=[samples[0]];
+  let start=1;
+  while(start<samples.length-1){
+    const bucket=Math.floor(42*samples[start].index/(slots-1));
+    let low=start,high=start,i=start+1;
+    while(i<samples.length-1&&Math.floor(42*samples[i].index/(slots-1))===bucket){
+      if(samples[i].value<samples[low].value)low=i;
+      if(samples[i].value>samples[high].value)high=i;
+      i++;
+    }
+    points.push(samples[Math.min(low,high)]);
+    if(high!==low)points.push(samples[Math.max(low,high)]);
+    start=i;
+  }
+  points.push(samples[samples.length-1]);
+  return points;
+}
+
 // Non-interactive preview. The containing Wallet link owns the gesture.
-export function NeuronSpark({samples,slots}:{samples:Sample[];slots:number}){
-  const {dots,line}=useMemo(()=>geometry(samples,slots),[samples,slots]);
+export const NeuronSpark=memo(function NeuronSpark({samples,slots}:{samples:Sample[];slots:number}){
+  const {dots,line}=useMemo(()=>geometry(sparkSamples(samples,slots),slots),[samples,slots]);
   const end=dots.at(-1);
   return <svg width="84" height="28" viewBox="0 0 314 78" aria-hidden="true" fill="none" style={{flexShrink:1,minWidth:40,overflow:"visible"}}>
     {end&&<>
@@ -112,4 +134,4 @@ export function NeuronSpark({samples,slots}:{samples:Sample[];slots:number}){
       <circle cx={end.x} cy={end.y} r="9" fill="currentColor"/>
     </>}
   </svg>;
-}
+});

@@ -1,3 +1,4 @@
+import {pageObserver} from '../../components/pageObserver';
 import {memo,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import type {LedgerPaymentGroup} from '../../receiz/ledger-payment-records';
 
@@ -5,28 +6,6 @@ import type {LedgerPaymentGroup} from '../../receiz/ledger-payment-records';
 // Only the controls leave the DOM. Search, exports and relations use the full
 // held collection in Ledger, never the set of pages in the viewport.
 const pageSize=20;
-function pageObserver(){
- const targets=new Map<Element,(entry:IntersectionObserverEntry)=>void>();
- let observer:IntersectionObserver|undefined;
- return {
-  watch(node:Element,read:(entry:IntersectionObserverEntry)=>void){
-   targets.set(node,read);
-   observer?.observe(node);
-   return ()=>{targets.delete(node);observer?.unobserve(node);};
-  },
-  start(){
-   if(typeof IntersectionObserver==='undefined')return;
-   const margins={rootMargin:'1200px 0px',scrollMargin:'900px 0px'};
-   const current=new IntersectionObserver(entries=>{
-    if(observer===current)for(const entry of entries)targets.get(entry.target)?.(entry);
-   },margins);
-   observer=current;
-   targets.forEach((_,node)=>current.observe(node));
-   return ()=>{observer=undefined;current.disconnect();};
-  }
- };
-}
-
 type Props={
  groups:readonly LedgerPaymentGroup[];
  expanded:string|null;

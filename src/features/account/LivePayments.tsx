@@ -139,7 +139,7 @@ export function LiveReceive({ identity, onRefresh = () => {}, active = true, ini
   </div>;
 }
 
-export function LiveSend({ identity,onNeurons, active = true, onRefresh = () => {}, initialRequest, initialRecipient, initialMemo='', initialNearbyGuide, marketItems, showcase, onClose: _onClose }: { onNeurons?:()=>void;identity?: OpenIdentity; active?: boolean; onRefresh?: () => void; wallet: SharedWallet | null; marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; initialRequest?: PaymentRequest | null;initialMemo?:string; initialNearbyGuide?:{amount?:string}; initialRecipient?: {userId:string;username:string;displayName?:string}; onClose: () => void }) {
+export function LiveSend({ identity,onNeurons,onBuyCurrency, active = true, onRefresh = () => {}, initialRequest, initialRecipient, initialMemo='', initialNearbyGuide, marketItems, showcase, onClose: _onClose }: { onNeurons?:()=>void;onBuyCurrency?:(item:PublicMarketItem)=>void;identity?: OpenIdentity; active?: boolean; onRefresh?: () => void; wallet: SharedWallet | null; marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; initialRequest?: PaymentRequest | null;initialMemo?:string; initialNearbyGuide?:{amount?:string}; initialRecipient?: {userId:string;username:string;displayName?:string}; onClose: () => void }) {
   const offline=useDeviceOffline();
   const heldView = useHeldAssetSources(identity, active, 0, identity?.readHeldDeposits ?? null);
   const [nearby,setNearby]=useState(!!initialRequest?.nearbyRecipient),[keepOffline,setKeepOffline]=useState(false);
@@ -191,7 +191,7 @@ export function LiveSend({ identity,onNeurons, active = true, onRefresh = () => 
   </>;
   if (mode === 'asset' && identity) return <>{choices}
     <SendHeldOwnership key={identity.binding?.artifactSha256} identity={identity} initialDigest=""
-      showAllCategories onNeurons={onNeurons} active={active} heldView={identity.readHeldDeposits ? heldView : undefined}
+      showAllCategories onNeurons={onNeurons} onBuyCurrency={onBuyCurrency} active={active} heldView={identity.readHeldDeposits ? heldView : undefined}
       marketItems={marketItems} showcase={showcase} onRefresh={onRefresh}/>
   </>;
   const request=()=>({amountUsdCents:bankOperationDollars(amount),recipient:recipientCoordinate,note:sendNote});

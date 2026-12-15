@@ -66,13 +66,9 @@
 .bank-enterprise>div button{min-height:44px;font-size:13px;display:inline-flex;gap:6px;align-items:center}
 .bank-enterprise>div .secondary-button{margin:0;flex:1;min-width:0;justify-content:center}
 
-.bank-neurons .bank-neuron-actions {margin:12px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
-.bank-neurons .bank-neuron-actions button {min-width:0;padding:6px 2px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
-.bank-neurons .bank-neuron-actions button:nth-child(n+5) {grid-column:span 2}
-@media (max-width:359px) {
-  .bank-neurons .bank-neuron-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
+.bank-neurons .bank-neuron-actions {margin:12px 0;grid-template-columns:repeat(6,minmax(0,1fr))}
+.bank-neurons .bank-neuron-actions button {grid-column:span 2;min-width:0;padding:6px 2px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.bank-neurons .bank-neuron-actions button:nth-child(n+4) {grid-column:span 3}
 .bank-neuron-market h3 {margin:18px 0 10px;font-size:20px;letter-spacing:-.5px}
 .bank-neuron-market .small-copy {margin:10px 0;line-height:1.5;color:var(--bank-text-muted,#52698e)}
 .bank-neuron-market h3:last-child {padding-top:16px;border-top:1px solid var(--line,var(--bank-line-subtle,#dfe6ef))}

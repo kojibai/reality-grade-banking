@@ -86,6 +86,11 @@ function read(pulse:number){
       if(!response.ok)throw Error('PRICE_UNAVAILABLE');
       const points=series(await response.json());
       if((retained.at(-1)?.pulse??0)>points.at(-1)!.pulse)throw Error('PRICE_STALE');
+      // The pulse advances even when market terms are identical. Keep the
+      // existing pool reference so the purchase form doesn't rerender for it.
+      const old=retained.at(-1)?.pool,last=points.at(-1)!,next=last.pool;
+      if(old&&next&&old.assetId===next.assetId&&old.units===next.units&&
+        old.poolCents===next.poolCents&&old.paused===next.paused)last.pool=old;
       retainPlot(points);
       return points;
     });
@@ -95,12 +100,15 @@ function read(pulse:number){
 
 export function useNeuronMarket(active:boolean){
  const offline=useDeviceOffline(active);
- const {visible,pulse}=useKaiKlok(active&&!offline);
+ const {visible,pulse,readPulseMotion}=useKaiKlok(active&&!offline);
  const accepted=useRef<{local:number;observed:number}|null>(null);
  const [points,show]=useState(()=>retained);
  const [failed,fail]=useState(false);
  useEffect(()=>{
    if(!active||!visible||offline)return;
+   // On resume the last painted pulse can trail the clock by many ticks.
+   // Its new sample is already queued. Never displace the live shared read.
+   if(pulse!==readPulseMotion().pulse)return;
    let current=true;
    void read(pulse).then(data=>{
      if(!current)return;
@@ -115,6 +123,6 @@ export function useNeuronMarket(active:boolean){
      fail(false);
    }).catch(()=>{if(current)fail(true);});
    return ()=>{current=false;};
- },[pulse,active,visible,offline]);
+ },[pulse,active,visible,offline,readPulseMotion]);
  return {series:points,pulse,visible,offline,unavailable:failed||offline};
 }

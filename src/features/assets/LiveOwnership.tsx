@@ -8,11 +8,12 @@ import { AmountInput } from '../../components/AmountInput';
 import { NativeOperation } from '../account/NativeOperation';
 import { SendHeldOwnership } from './SendHeldOwnership';
 import type { PublicMarketItem } from '../../receiz/public-market';
-import { useHeldAssetSources } from './useHeldAssetSources';
+import { useHeldAssetSources, type HeldAssetView } from './useHeldAssetSources';
 
 type OwnershipProps = {
   identity: OpenIdentity;
   twin?:boolean;
+  heldView?:HeldAssetView;
   mode?: 'send' | 'sell' | 'buy' | 'redeem';
   initialDigest?: string;
   nativeAssetId?: string;
@@ -23,13 +24,14 @@ type OwnershipProps = {
   onRefresh(): void;
 };
 
-export function LiveOwnership({ twin,identity, mode = 'send', initialDigest = '', nativeAssetId, publicCurrency, assetName, marketItems, showcase, onRefresh }: OwnershipProps) {
+export function LiveOwnership({ twin,heldView,identity, mode = 'send', initialDigest = '', nativeAssetId, publicCurrency, assetName, marketItems, showcase, onRefresh }: OwnershipProps) {
   if (mode === 'send') return <SendHeldOwnership key={JSON.stringify([identity.binding?.artifactSha256, initialDigest])} identity={identity} initialDigest={initialDigest} marketItems={marketItems} showcase={showcase} onRefresh={onRefresh} />;
-  return <TradeOwnership twin={twin} identity={identity} mode={mode} initialDigest={initialDigest} nativeAssetId={nativeAssetId} publicCurrency={publicCurrency} assetName={assetName} onRefresh={onRefresh} />;
+  return <TradeOwnership heldView={heldView} twin={twin} identity={identity} mode={mode} initialDigest={initialDigest} nativeAssetId={nativeAssetId} publicCurrency={publicCurrency} assetName={assetName} onRefresh={onRefresh} />;
 }
 
-function TradeOwnership({ twin,identity, mode, initialDigest, nativeAssetId, publicCurrency, assetName, onRefresh }: Omit<OwnershipProps, 'mode'> & { mode: 'sell' | 'buy' | 'redeem' }) {
-  const { sources: held } = useHeldAssetSources(identity);
+function TradeOwnership({ twin,heldView,identity, mode, initialDigest, nativeAssetId, publicCurrency, assetName, onRefresh }: Omit<OwnershipProps, 'mode'> & { mode: 'sell' | 'buy' | 'redeem' }) {
+  const observed=useHeldAssetSources(identity,!heldView);
+  const held=(heldView??observed).sources;
   const heldCurrency=held.find(source=>source.nativeAsset?.currency&&source.nativeAsset.assetId===nativeAssetId);
   const heldInstrument = heldCurrency?.nativeAsset;
   const currency = publicCurrency ?? (heldInstrument?.currency ? {

@@ -19,7 +19,7 @@ import { RecipientInput } from '../account/RecipientInput';
 import { NativeOperation } from '../account/NativeOperation';
 import {useHeldOriginalPieces} from './useHeldOriginalPieces';
 import { useHeldAssetSources, type HeldAssetView } from './useHeldAssetSources';
-import { receiptCurrencyLabel, useHeldCurrencyReceipts } from './useHeldCurrencyReceipts';
+import { issuedCurrencyListings, receiptCurrencyLabel, useHeldCurrencyReceipts } from './useHeldCurrencyReceipts';
 import { CurrencyHoldingValue, CurrencySend, type CurrencySendSource } from './CurrencySend';
 import './ownership-send.css';
 
@@ -42,8 +42,9 @@ const emptyItems: PublicMarketItem[] = [];
 const absentPortfolio = () => null;
 const originalDigestPattern = /^[a-f0-9]{64}$/u;
 
-export function SendHeldOwnership({ identity, initialDigest, onNeurons, marketItems = emptyItems, showcase = emptyItems, onRefresh, showAllCategories = false, heldView, active = true }: {
+export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCurrency, marketItems = emptyItems, showcase = emptyItems, onRefresh, showAllCategories = false, heldView, active = true }: {
   onNeurons?:()=>void;
+  onBuyCurrency?:(item:PublicMarketItem)=>void;
   identity: OpenIdentity;
   initialDigest: string;
   marketItems?: readonly PublicMarketItem[];
@@ -115,6 +116,11 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, marketIt
     }
     return entries;
   },[marketItems,receipts,showcase,sources]);
+  const unheld=useMemo(()=>{
+    if(category!=='currencies' || !showAllCategories)return [];
+    const issued=issuedCurrencyListings(accountUid,marketItems,showcase);
+    return [...issued.values()].filter(item=>!currencies.has(item.nativeAsset!.id));
+  },[category,showAllCategories,accountUid,marketItems,showcase,currencies]);
   const session=twinCreditsSession(identity);
   const personal=useSyncExternalStore(session.subscribe,()=>session.known().balance?.totalRemaining,()=>undefined);
   const history=category==='currencies'&&onNeurons?peekPrivateHistory(identity,accountUid??undefined)?.records:undefined;
@@ -230,7 +236,7 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, marketIt
   const availableByCategory = {
     shares: marketPositions.length > 0 || positions.some(source => !source.nativeAsset.currency),
     originals: Boolean(originals.length || heldPieces.length || showcaseOriginals.length),
-    currencies: currencies.size > 0 || showNeurons,
+    currencies: currencies.size > 0 || showNeurons || unheld.length>0,
   };
   const offered = (Object.keys(categories) as Category[]).filter(value => showAllCategories || value==='currencies'&&!!initialDigest || availableByCategory[value]);
   const visibleCategory = category && offered.includes(category) ? category : offered[0];
@@ -246,7 +252,8 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, marketIt
     ...heldPieces.map(piece => ({id: piece.proofDigest, title: piece.filename, piece})),
   ].filter(original => !query || original.title.toLowerCase().includes(query) || original.id.toLowerCase().includes(query));
   const matchNeurons=visibleCategory==='currencies'&&showNeurons&&'neurons'.includes(query);
-  const matchCount = Number(matchNeurons) + matching.length + matchingCurrencies.length + matchingMarket.length + matchingOriginals.length;
+  const matchingIssued=visibleCategory==='currencies'?unheld.filter(item=>!query||[item.title,item.nativeAsset!.currency!.symbol,item.nativeAsset!.id].some(v=>v.toLowerCase().includes(query))):[];
+  const matchCount = matchingIssued.length + Number(matchNeurons) + matching.length + matchingCurrencies.length + matchingMarket.length + matchingOriginals.length;
   const available = visibleCategory && availableByCategory[visibleCategory];
   const emptyCurrencies = !receiptsReady || checkCurrencyHoldings && currencyCheck === 'checking'
     ? 'Checking your Wallet for available currencies…'
@@ -285,6 +292,17 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, marketIt
         <span className="asset-mark"><NeuronGlyph/></span><span className="row-copy"><strong>Neurons</strong>
         <span>{personal!==undefined?BigInt(personal).toLocaleString()+' for replies · ':''}Open Neurons</span></span><ChevronRight size={17} aria-hidden="true"/>
       </button>}
+      {matchingIssued.slice(0,Math.max(0,limit-matchingCurrencies.length-Number(matchNeurons))).map(item=>{
+        const symbol=item.nativeAsset!.currency!.symbol;
+        return <div className="asset-row" key={item.nativeAsset!.id}>
+          <AssetsRowArtwork item={item} initiallyNear={false}/>
+          <span className="row-copy"><strong>{item.title}</strong>
+            <span>Issued by you · {symbol}</span>
+            <span>{!receiptsReady||checkCurrencyHoldings&&currencyCheck==='checking'?'Checking for units…':currencyCheck==='unavailable'?'Wallet update unavailable':'No confirmed units to send'}</span>
+          </span>
+          {onBuyCurrency&&<button className="text-button" type="button" onClick={()=>onBuyCurrency(item)}>Buy {symbol}</button>}
+        </div>;
+      })}
       {matching.slice(0, limit).map(source => {
         const { assetId, quantityMicro, symbol } = source.nativeAsset;
         return <button key={assetId} type="button" className="asset-row" onClick={() => {

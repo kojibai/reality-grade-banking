@@ -2,7 +2,7 @@
 import {expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
-import {NeuronPlot} from '../src/features/messages/NeuronPlot';
+import {NeuronPlot,NeuronSpark} from '../src/features/messages/NeuronPlot';
 
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 it('connects real samples through quiet days without inventing volume or selectable records',async()=>{
@@ -46,4 +46,15 @@ it('stays live under the opening tap but tracks deliberate chart movement',async
     svg.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch',isPrimary:true}));
     expect(inspect).toHaveBeenLastCalledWith(undefined);
   }finally{await act(async()=>root.unmount());}
+});
+
+it('keeps price extrema in time order and bounds the Wallet sparkline',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const samples=Array.from({length:500},(_,index)=>({index,value:index===100?200:index===101?0:100}));
+ try{
+  await act(async()=>root.render(<NeuronSpark samples={samples} slots={500}/>));
+  const line=host.querySelector('path')!.getAttribute('d')!;
+  expect(line.split('L').length).toBeLessThanOrEqual(86);
+  expect(line).toMatch(/^M7 38.* 8L.* 68L.*307 38$/);
+ }finally{await act(async()=>root.unmount());}
 });

@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import {TwinCreditsPanel} from '../src/features/messages/TwinCreditsPanel';
 import { LiveReceive, LiveSend } from '../src/features/account/LivePayments';
 import { openCurrencyNoteFile } from '../src/receiz/currency-notes';
 import { microPulsesSinceGenesis } from '../native/receiz/app/utils/kai_pulse';
@@ -607,4 +608,77 @@ it('finds personal Neurons by symbol without an empty currency notice or inventi
   await click('Neurons');
   expect(onNeurons).toHaveBeenCalledOnce();
  }finally{await act(async()=>root.unmount());}
+});
+
+
+it('opens Send and Sell from Neurons without a public quote, using the latest signed position only',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
+ const asset=held.nativeAsset!;
+ asset.symbol='NEU';asset.custody='connected-wallet';held.title='Neuron';
+ asset.currency={...asset.currency!,policy:{kind:'fixed-reserve-pool',preset:'currency',issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+ const receipt={kaiUPulse:'100000001',review:{request:{kind:'buy-currency'}},
+   assetAfter:{id:asset.assetId,status:'active',ownerQuantityMicro:'3000000',sourceSha256:'7'.repeat(64),supplyMicro:asset.supplyMicro,currency:asset.currency}};
+ const rows=[held],read=vi.fn(async()=>[receipt]),readHeldDeposits=vi.fn(async()=>rows),listDeposits=vi.fn();
+ const identity={binding:{artifactOwnerReceizId:'sample.receiz.id'},knownDeposits:()=>rows,readHeldDeposits,listDeposits,
+   connectedCurrencyReceipts:{known:()=>[receipt],read}} as unknown as OpenIdentity;
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
+ const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ try{
+  await act(async()=>root.render(<TwinCreditsPanel account identity={identity} onBack={()=>{}}/>));
+  expect(host.textContent).toContain('3 NEU in Wallet');
+  await click('Receive');expect(host.textContent).toContain('sample.receiz.id');await click('Back to Neurons');
+  await click('Sell');
+  await vi.waitFor(()=>expect(host.textContent).toContain('Sell NEU'));
+  expect(review.input?.()).toEqual({kind:'sell-share',assetId:asset.assetId,quantityMicro:'1000000',rail:'reserve',buyer:'currency-pool'});
+  await click('Back to Neurons');await click('Send');
+  await vi.waitFor(()=>expect(host.textContent).toContain('Whole units to send'));
+  await act(async()=>{enter(host,'Whole units to send','3');enter(host,'Recipient','@receiver');});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'3000000',recipient:'@receiver'});
+  expect(read).toHaveBeenCalledOnce();expect(readHeldDeposits).toHaveBeenCalledOnce();expect(listDeposits).not.toHaveBeenCalled();
+  await act(async()=>{read.mockResolvedValue([{...receipt,assetAfter:{...receipt.assetAfter,ownerQuantityMicro:'0'}}]);dispatchEvent(new Event('bankeiz:currency-receipts'));});
+  expect(()=>review.input?.()).toThrow('no longer available');
+  await click('Back to Neurons');await click('Send');expect(host.textContent).toContain('No NEU confirmed');
+ }finally{await act(async()=>root.unmount());connection.mockRestore();}
+});
+
+it('finds the owner’s Spotlight listing in Send without representing issuance as a balance',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),onBuyCurrency=vi.fn();
+ const identity={binding:{artifactSha256:'d'.repeat(64)},walletReceivingAddress:()=>'owner',knownDeposits:()=>[],readHeldDeposits:async()=>[]} as unknown as OpenIdentity;
+ const listing={id:'spotlight',title:'Spotlight Credit',admittedOwnerUserId:'owner',nativeAsset:{id:'c43488ba7629fd6c2343598325dcb0ccd9c0e0919ced9d4c554c8c1e3db43649',currency:{symbol:'SPT'}}} as PublicMarketItem;
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent?.includes(label))!.click());
+ try{
+  await act(async()=>root.render(<LiveSend identity={identity} wallet={null} onClose={()=>{}} onBuyCurrency={onBuyCurrency}
+   marketItems={[listing,{...listing,title:'Wrong owner',admittedOwnerUserId:'other',nativeAsset:{...listing.nativeAsset!,id:'a'.repeat(64)}}]} showcase={[listing]}/>));
+  await click('Send ownership');await click('Currencies');
+  expect(host.textContent).toContain('Spotlight Credit');expect(host.textContent).not.toContain('Wrong owner');
+  expect(host.textContent?.match(/Buy SPT/g)).toHaveLength(1);
+  expect(host.textContent).toContain('No confirmed units to send');
+  await click('Buy SPT');expect(onBuyCurrency).toHaveBeenCalledWith(listing);
+ }finally{await act(async()=>root.unmount());}
+});
+
+it('routes prepaid Send to a separate Wallet move review and continues only with a new holding',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency(),asset=held.nativeAsset!;
+ held.title='Neuron';asset.symbol='NEU';asset.custody='connected-wallet';
+ asset.currency={...asset.currency!,policy:{kind:'fixed-reserve-pool',preset:'currency',issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+ let rows:HeldDeposit[]=[];
+ const balance={totalRemaining:'125',grantRemaining:'0',purchasedRemaining:'125'};
+ const identity={binding:{artifactOwnerReceizId:'sample.receiz.id'},walletReceivingAddress:()=>'owner',
+   knownDeposits:()=>rows,readHeldDeposits:async()=>rows,upgradeTwin:vi.fn(async()=>({accountUid:'owner',creditsBalance:balance}))} as unknown as OpenIdentity;
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json([{pulse:100,price:10000,cost:'2000',units:'1',messages:1,attempts:1,
+  pool:{assetId:asset.assetId,units:'10',poolCents:'10',paused:false}}])));
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
+ try{
+  await act(async()=>root.render(<TwinCreditsPanel identity={identity} onBack={()=>{}}/>));
+  await vi.waitFor(()=>expect(host.textContent).toContain('Move to Wallet'));
+  await click('Add Neurons');await vi.waitFor(()=>expect(host.textContent).toContain('Buy NEU'));
+  expect(review.input?.()).toEqual({kind:'buy-currency',assetId:asset.assetId,quantityMicro:'1000000'});
+  await click('Back to Neurons');await click('Send');
+  expect(review.input?.()).toEqual({kind:'buy-currency',assetId:asset.assetId,quantityMicro:'1000000',twin:true});
+  expect(host.textContent).not.toContain('Continue to send');
+  await act(async()=>{rows=[held];dispatchEvent(new Event('bankeiz:asset-sources'));});
+  await click('Continue to send');await vi.waitFor(()=>expect(host.textContent).toContain('Whole units to send'));
+  await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'1000000',recipient:'@receiver'});
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });

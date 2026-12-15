@@ -1,12 +1,11 @@
 import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {peekPrivateHistory} from '../../receiz/private-history-restore';
 import {useHeldAssetSources} from '../assets/useHeldAssetSources';
-import {useHeldCurrencyReceipts} from '../assets/useHeldCurrencyReceipts';
+import {heldNeuronPosition,useHeldCurrencyReceipts} from '../assets/useHeldCurrencyReceipts';
 import {formatUnits} from '../../core/money';
 import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useMemo,useState,useSyncExternalStore} from 'react';
 import {NeuronGlyph,touchNeuron} from './NeuronGlyph';
 import {VisitorShare} from './VisitorShare';
-import {TwinUpgradePanel} from './TwinUpgradePanel';
 import './neurons.css';
 import {dollars,knownNeuronPoint} from './neuron-pulse';
 import {NeuronPrice,type NeuronPool} from './NeuronPrice';
@@ -16,8 +15,10 @@ import {twinCreditsSession} from '../../receiz/twin-credits-session';
 import {creditFundingCents} from '../../receiz/twin-credit-funding';
 import {formatMoney}from'../../core/money';
 import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
+const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(m=>({default:m.TwinUpgradePanel})));
+const Send=lazy(()=>import('../assets/CurrencySend').then(m=>({default:m.CurrencySend})));
 const Trade=lazy(()=>import('../assets/LiveOwnership').then(m=>({default:m.LiveOwnership})));
-const actions={buy:'Buy',sell:'Sell',send:'Send',receive:'Receive',plan:'Move to Wallet',use:'Use for replies'} as const;
+const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',plan:'Move to Wallet',use:'Use for replies'} as const;
 export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onFunded?():void}){
  const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);
  const offline=useDeviceOffline(active);
@@ -49,33 +50,56 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
  },[active,state.settled,onFunded]);
  useEffect(()=>()=>{if(notified.current)session.newTopUp();},[session,active]);
  const [pool,setPool]=useState<NeuronPool|undefined>(()=>knownNeuronPoint()?.pool);
- const {sources}=useHeldAssetSources(identity,active&&!!pool,0,identity.readHeldDeposits);
- const {receipts}=useHeldCurrencyReceipts(identity,active&&!!pool);
- const held=pool&&sources.find(s=>s.nativeAsset?.assetId===pool.assetId)?.nativeAsset;
- const accepted=pool&&receipts.reduce<(typeof receipts)[number]|undefined>((latest,r)=>
-  r.assetAfter.id===pool.assetId&&(!latest||BigInt(r.kaiUPulse)>BigInt(latest.kaiUPulse))?r:latest,undefined);
- const quantity=accepted&&(!held||BigInt(accepted.kaiUPulse)>BigInt(held.sourceKaiUPulse))
-  ?accepted.assetAfter.ownerQuantityMicro:held?.quantityMicro;
+ const view=useHeldAssetSources(identity,active,0,identity.readHeldDeposits??null);
+ const {receipts,ready}=useHeldCurrencyReceipts(identity,active);
+ const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,pool?.assetId),[view.sources,receipts,pool?.assetId]);
+ const quantity=position?.quantity;
+ const available=!!quantity&&quantity!=='0';
  const uid=identity.walletReceivingAddress?.()??identity.knownWallet?.()?.wallet.userId;
  const history=peekPrivateHistory(identity,uid??undefined)?.records;
- const purchases=useMemo(()=>history?.filter(record=>record.details?.ledgerEntryKind==='ai_credit_purchase').slice(0,8),[history]);
- const [action,choose]=useState<keyof typeof actions>();
+ const purchases=useMemo(()=>{
+   if(!history)return;
+   const recent=[];
+   for(const record of history){
+     if(record.details?.ledgerEntryKind==='ai_credit_purchase')recent.push(record);
+     if(recent.length===8)break;
+   }
+   return recent;
+ },[history]);
+ const [selection,select]=useState<{owner:OpenIdentity;action:keyof typeof actions;id?:string;position?:typeof position}>();
+ const current=selection?.owner===identity?selection:undefined;
+ const action=current?.action;
+ const choose=(next:keyof typeof actions)=>select({owner:identity,action:next,id:pool?.assetId??position?.id,position:available?position:undefined});
  const [purpose,setPurpose]=useState<'send'|'sell'>();
- const moveFirst=(purpose==='send'||purpose==='sell')&&(!quantity||quantity==='0');
  const [plans,showPlans]=useState(false);
- if(plans)return <TwinUpgradePanel identity={identity} initialReview backLabel="Back to Neurons" onBack={()=>showPlans(false)} onUpgraded={()=>{showPlans(false);void session.balance();}}/>;
- if(pool&&action)return <>
-   <button className="bank-messaging-back" type="button" onClick={()=>{choose(undefined);setPurpose(undefined);}}><ChevronLeft size={15}/>Back to Neurons</button>
-     {purpose&&quantity&&quantity!=='0'&&<button type="button" className="primary-button" onClick={()=>{choose(purpose);setPurpose(undefined);}}>Continue to {purpose}</button>}
-   {moveFirst&&<p className="small-copy">Move unused Neurons to your Wallet first. You’ll review the {purpose==='send'?'transfer':'sale'} separately.</p>}
-   {action==='receive'?<><h2>Receive NEU</h2><p>Senders can use your Receiz ID.</p><strong>{identity.binding.artifactOwnerReceizId}</strong></>:
-    <Suspense fallback={<p>Opening {actions[action]}…</p>}><Trade key={pool.assetId+action} identity={identity} initialDigest={pool.assetId}
-     nativeAssetId={pool.assetId} assetName="Neuron" mode={action==='plan'?'buy':action==='use'?'sell':action}
-     twin={action==='plan'||action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:String(BigInt(pool.units)*1000000n),
-       priceUsdCentsPerUnit:'1',issueOnPurchase:true,issuerControls:true,preset:'currency'}}
-     onRefresh={()=>{if(action==='plan'||action==='use')void session.balance();}}/></Suspense>}
+ const back=()=>{showPlans(false);select(undefined);setPurpose(undefined);};
+ const backButton=<button className="bank-messaging-back" type="button" onClick={back}><ChevronLeft size={15}/>Back to Neurons</button>;
+ if(plans)return <Suspense fallback={backButton}><TwinUpgradePanel identity={identity} initialReview backLabel="Back to Neurons" onBack={()=>showPlans(false)} onUpgraded={()=>{showPlans(false);void session.balance();}}/></Suspense>;
+ if(action==='receive')return <>{backButton}<h2>Receive NEU</h2>{identity.binding?.artifactOwnerReceizId?<><p>Senders can use your Receiz ID.</p><strong style={{overflowWrap:'anywhere'}}>{identity.binding.artifactOwnerReceizId}</strong></>:<p>Open your Wallet to confirm your Receiz ID.</p>}</>;
+ const assetId=current?.id;
+ const canMove=!!pool&&!pool.paused&&!!state.balance&&state.balance.totalRemaining!=='0';
+ const intent=action==='send'||action==='sell'?action:undefined;
+ const unavailable=intent&&!current?.position;
+ if(current&&action&&assetId&&!unavailable)return <>
+   {backButton}
+   {purpose&&available&&<button type="button" className="primary-button" onClick={()=>{choose(purpose);setPurpose(undefined);}}>Continue to {purpose}</button>}
+   {purpose&&!available&&<p className="small-copy">Move unused Neurons to your Wallet first. You’ll review the {purpose==='send'?'transfer':'sale'} separately.</p>}
+   <Suspense fallback={<p>Opening {actions[action]}…</p>}>
+     {action==='send'&&current.position?<Send key={assetId} identity={identity} selected={current.position.source}
+       holding={available&&position?.id===assetId?position.source:null}
+       sheetNavigation onRefresh={()=>{}} onBack={back}/>:
+      action!=='send'&&<Trade key={assetId+action} identity={identity} initialDigest={assetId} heldView={view}
+       nativeAssetId={assetId} assetName="Neuron" mode={action==='plan'?'buy':action==='use'?'sell':action}
+       twin={action==='plan'||action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:pool?String(BigInt(pool.units)*1000000n):current.position!.supplyMicro,
+         priceUsdCentsPerUnit:'1',issueOnPurchase:true,issuerControls:true,preset:'currency'}}
+       onRefresh={()=>{if(action==='plan'||action==='use')void session.balance();}}/>}
+   </Suspense>
  </>;
  const marketReady=!!pool&&!quote&&!locking&&!state.pending&&state.amountUsd===null;
+ const add=()=>{
+   if(marketReady)choose('buy');
+   else document.getElementById('bank-neuron-funding')?.scrollIntoView({block:'center',behavior:'instant'});
+ };
  const amount=state.amountUsd??'25';
  const cents=/^\d{1,4}(?:\.\d{1,2})?$/.test(amount)?creditFundingCents(amount):'0';
  const valid=Number(cents)>=1000&&Number(cents)<=100000;
@@ -98,15 +122,31 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
    <p>{quote?formatMoney(quote.amountUsdCents)+' paid · ':''}Added to your balance.</p>
    {quote?.neuronPriceMicros&&<small>{dollars(quote.neuronPriceMicros)} each · Pulse {quote.neuronPulse?.toLocaleString()}</small>}
    <p>View receipt in Ledger → My history → Currencies.</p>
-  </div>:!account&&<h3>Add Neurons</h3>}
+  </div>:!account&&!state.balance&&<h3>Add Neurons</h3>}
   {(state.balance||account&&!state.settled)&&<div className="bank-credits-balance">
     <div>{state.balance?<><strong>{BigInt(state.balance.totalRemaining).toLocaleString()}</strong><span>{state.awaitingBalance||state.readError?'Personal Neurons · last confirmed':'Personal Neurons'}</span></>:<span>Your Neurons</span>}</div>
     {!state.settled&&!state.checkout&&!state.uncertain&&!state.fundingStarted&&<button type="button" className="bank-neuron-add"
-      onPointerDown={touchNeuron} disabled={marketReady&&pool?.paused} onClick={()=>marketReady?choose("buy"):document.getElementById("bank-neuron-funding")?.scrollIntoView({block:"center",behavior:"instant"})}>
+      onPointerDown={touchNeuron} disabled={busy||marketReady&&pool?.paused} onClick={add}>
       <NeuronGlyph/>Add Neurons
     </button>}
   </div>}
-  {state.settled?<><button className="primary-button" type="button" onClick={()=>{session.newTopUp();onBack();}}>{account?'Done':'Continue your conversation'}<ArrowRight size={16}/></button><button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();}}>Add another top-up</button></>:state.fundingStarted&&state.pending&&!state.checkout?<div className="bank-neuron-confirmed" role="status"><NeuronGlyph/><strong>{q&&BigInt(q.credits).toLocaleString()} Neurons</strong><p>{q?.cardShortfallUsdCents==='0'?'Confirming your top-up…':'Preparing secure payment…'}</p></div>:state.checkout?<ReceizCardCheckout checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<><NeuronPrice active={active} onPool={setPool} onRate={setRate}/>
+  {state.settled?<><button className="primary-button" type="button" onClick={()=>{session.newTopUp();onBack();}}>{account?'Done':'Continue your conversation'}<ArrowRight size={16}/></button><button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();}}>Add another top-up</button></>:state.fundingStarted&&state.pending&&!state.checkout?<div className="bank-neuron-confirmed" role="status"><NeuronGlyph/><strong>{q&&BigInt(q.credits).toLocaleString()} Neurons</strong><p>{q?.cardShortfallUsdCents==='0'?'Confirming your top-up…':'Preparing secure payment…'}</p></div>:state.checkout?<ReceizCardCheckout checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<>
+   <section className="bank-neuron-market" aria-label="NEU market">
+     {quantity!==undefined&&<h3>{formatUnits(quantity)} NEU in Wallet</h3>}
+     <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
+       if(key==='buy'||!pool&&(key==='plan'||key==='use'))return null;
+       return <button key={key} type="button" disabled={busy||!!pool?.paused&&key==='plan'} onClick={()=>{
+         if((key==='send'||key==='sell')&&!available&&canMove){setPurpose(key);choose('plan');return;}
+         choose(key);
+       }}>{actions[key]}</button>;
+     })}</div>
+     {unavailable&&<p role="status" className="small-copy">{available?'Your Wallet is ready. Select '+intent+' to continue.':!ready||view.busy?'Checking your Wallet…':
+       !pool?'No NEU confirmed in Wallet. Moving prepaid Neurons to Wallet requires a connected market.':
+       pool.paused?'The pool has paused new purchases and moves to Wallet.':
+       'You need NEU in your Wallet to '+intent+'. Buy or receive NEU first.'}</p>}
+     {pool&&<p className="small-copy">Move eligible Neurons to Wallet to send or sell. Sales pay your share of the pool, which can be higher or lower than you paid.</p>}
+   </section>
+   <NeuronPrice active={active} onPool={setPool} onRate={setRate}/>
    {!!purchases?.length&&<details className="bank-neuron-activity"><summary>Purchase history</summary>
      {purchases.map(row=>{
        const q=row.details?.neuronPurchase;
@@ -119,19 +159,8 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
      })}
      <small>See Ledger → My history → Currencies for all purchases.</small>
    </details>}
-   {pool&&<section className="bank-neuron-market" aria-label="NEU market">
-     <h3>{quantity!==undefined?formatUnits(quantity)+' NEU in Wallet':'NEU market'}</h3>
-     <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=><button key={key} type="button"
-       disabled={state.pending||pool.paused&&(key==='buy'||key==='plan')} onClick={()=>{
-         if((key==='send'||key==='sell')&&(!quantity||quantity==='0')&&state.balance&&state.balance.totalRemaining!=='0'){
-           setPurpose(key);choose('plan');
-         }else choose(key);
-       }}>{actions[key]}</button>)}</div>
-     <p className="small-copy">Move unused funded Neurons to your Wallet to send or sell. Use Wallet NEU for replies one for one.</p>
-     <p className="small-copy">Sales return your share of the pool. Proceeds can be higher or lower than you paid.</p>
-   </section>}
    {marketReady?<button className="subtle-link" type="button" onClick={()=>session.select('25')}>Add directly for replies</button>:<>
-   <p className="bank-neuron-terms">For advanced Twin replies. Top-ups never expire. {!pool&&'Wallet trading and transfers are currently unavailable.'}</p>
+   <p className="bank-neuron-terms">Top-ups fund advanced Twin replies and never expire. {!pool&&'Moving them to Wallet is currently unavailable.'}</p>
    <div id="bank-neuron-funding" className="bank-credits-amounts" aria-label="Top-up amount">{['10','25','50','100'].map(value=>{
      const selected=cents===creditFundingCents(value);
      const units=selected&&q?Number(q.credits):displayRate?Math.floor(Number(value)*1e6/displayRate):undefined;
@@ -171,7 +200,7 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
      onClick={()=>void (!q||Date.parse(q.expiresAt)<=Date.now()?review():session.approve())}>
      {busy?'Locking price…':!q?'Buy Neurons':expired?'Refresh price':state.reserveEligible&&q.cardShortfallUsdCents==='0'?'Add Neurons from your balance':'Continue to secure payment'}<ArrowRight size={16}/>
    </button></>}</>}
-  {account&&!state.settled&&!state.fundingStarted&&!state.uncertain&&!state.checkout&&!state.settled&&
+  {account&&!state.settled&&!state.fundingStarted&&!state.uncertain&&!state.checkout&&
     <VisitorShare identity={identity} share={state.share} unavailable={state.readError} retryRead={()=>void session.open(true)} onBalance={session.reflectBalance}/>}
   {account&&!state.settled&&!state.fundingStarted&&!state.uncertain&&!state.checkout&&<button type="button" className="subtle-link" disabled={state.pending} onClick={()=>showPlans(true)}>Compare monthly plans</button>}
   {!state.settled&&state.notice&&<p role="status">{state.notice}</p>}{(state.checkout||state.fundingStarted||state.uncertain||state.settled)&&error}

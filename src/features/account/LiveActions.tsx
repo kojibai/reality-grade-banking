@@ -1,3 +1,4 @@
+import {retainPublicAsset} from '../../receiz/public-asset-page';
 import {BalanceDetails} from './BalanceDetails';
 import {currentAvailabilityDifference} from '../../receiz/wallet-availability';
 import {AccountProofPanel} from './AccountProofPanel';
@@ -61,7 +62,7 @@ export function LiveActions({ action, identity, wallet, onClose, onForget, onRef
       onLinkedPaymentSaved={payment?()=>onLinkedPaymentSaved?.(payment):undefined}/>;
   }
   else if (action.kind === 'deposit') body = <LiveDeposit identity={identity} onClose={onClose} onRefresh={onRefresh} resumeSessionId={cardResumeSessionId} onResumeConsumed={onCardResumeConsumed} onCreateAsset={onOpen?()=>onOpen({kind:'currency'}):undefined} />;
-  else if (action.kind === 'send') body = <LiveSend onNeurons={onOpen?()=>onOpen({kind:'neurons'}):undefined} marketItems={marketItems} showcase={showcase} active={active} identity={identity} onRefresh={onRefresh} wallet={wallet} initialRequest={action.nearbyGuide?null:action.paymentRequest??(action.recipient?null:paymentRequest)} initialRecipient={action.recipient} initialNearbyGuide={action.nearbyGuide} onClose={onClose} />;
+  else if (action.kind === 'send') body = <LiveSend onBuyCurrency={onOpen?item=>{retainPublicAsset(item);onOpen({kind:'market-trade',side:'buy',marketItemId:item.id});}:undefined} onNeurons={onOpen?()=>onOpen({kind:'neurons'}):undefined} marketItems={marketItems} showcase={showcase} active={active} identity={identity} onRefresh={onRefresh} wallet={wallet} initialRequest={action.nearbyGuide?null:action.paymentRequest??(action.recipient?null:paymentRequest)} initialRecipient={action.recipient} initialNearbyGuide={action.nearbyGuide} onClose={onClose} />;
   else if (action.kind === 'pending' || action.kind === 'asset' || action.kind === 'proof') body = <LiveAssetDetail identity={identity} active={active} onRefresh={onRefresh} marketItems={marketItems} onTrade={onOpen?(side,marketItemId)=>onOpen({kind:'market-trade',side,marketItemId}):undefined} digest={action.kind === 'pending' ? action.depositId : action.assetId} />;
   else if (action.kind === 'bridge') body = <LiveOwnership identity={identity} marketItems={marketItems} showcase={showcase} mode="send" initialDigest={action.assetId} onRefresh={onRefresh} />;
   else body = <div className="empty-state"><h3>Automatic transfers are not available yet.</h3><p>You can review and approve each transfer from Send.</p></div>;

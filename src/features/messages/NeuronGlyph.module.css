@@ -7,8 +7,9 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .glyph { transition:transform 220ms ease-out; }
-  .hub { transform-origin:15px 13px; animation:beat 4.8s ease-in-out infinite; }
-  .tips { animation:light 4.8s ease-in-out infinite; }
+  .hub { transform-origin:15px 13px; }
+  :is(button,a):is(:active,:focus-visible,:hover) .hub { animation:beat 1s ease-in-out; }
+  :is(button,a):is(:active,:focus-visible,:hover) .tips { animation:light 1s ease-in-out; }
   @media (hover:hover) {
     :hover > .glyph { transform:scale(1.1) rotate(-8deg); }
   }

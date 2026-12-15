@@ -12,3 +12,4 @@ body[data-bank-surface="discover"]{background:var(--bank-page,#fcfbf8)}.discover
 .discover-header{min-height:44px}
 .discover-workspaces{margin-inline:clamp(12px,4vw,36px) auto}
 @media(max-width:560px){.discover-header{height:auto;display:grid;grid-template-columns:1fr auto;row-gap:4px}.discover-workspaces{grid-column:1/-1;grid-row:2;margin-inline:0}.discover-header>div{grid-column:2;grid-row:1;gap:8px}}
+.discover-page-group{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:inherit}
