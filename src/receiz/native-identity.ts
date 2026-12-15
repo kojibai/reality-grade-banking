@@ -829,9 +829,13 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       await prepareTransport();
       if(!accountUid)await connectClient(BANK_MESSAGING_SCOPES,BANK_MESSAGING_CONSENT);
       const uid=accountUid;if(!uid)throw Error('MESSAGING_IDENTITY_CHANGED');
-      const creditsReserveEligible=input.action==='credits-quote'?await qualifyTwinReserveCredits():undefined;
-      const proof=await unsigned.identity.buildReceizIdContinueRequest({schema:'receiz.device.identity.v1',createdAt:keyFile.issuedAt,updatedAt:keyFile.issuedAt,localUid:keyFile.owner.uid,username:keyFile.owner.username??keyFile.keyId,displayName:keyFile.owner.displayName??keyFile.owner.username??'Receiz account',deviceName:null,keyFile:transportKeyFile},{passphrase:transportPhrase});
+      // Both reads use the open identity. Debit still rechecks custody under the execution locks.
+      const [creditsReserveEligible,proof]=await Promise.all([
+        input.action==='credits-quote'?qualifyTwinReserveCredits():undefined,
+        unsigned.identity.buildReceizIdContinueRequest({schema:'receiz.device.identity.v1',createdAt:keyFile.issuedAt,updatedAt:keyFile.issuedAt,localUid:keyFile.owner.uid,username:keyFile.owner.username??keyFile.keyId,displayName:keyFile.owner.displayName??keyFile.owner.username??'Receiz account',deviceName:null,keyFile:transportKeyFile},{passphrase:transportPhrase}),
+      ]);
       const {requestTwinUpgrade}=await import('./twin-upgrade');
+      if(lifetime.signal.aborted||accountUid!==uid)throw Error('MESSAGING_IDENTITY_CHANGED');
       const result=await requestTwinUpgrade(uid,proof,input);
       if(lifetime.signal.aborted||accountUid!==uid)throw Error('MESSAGING_IDENTITY_CHANGED');
       confirmedTwinAccess=result.twinAccess;

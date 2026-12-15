@@ -120,3 +120,19 @@ it.each(['unknown','spent'] as const)('Reserve purchases preserve the %s Note-cr
  if(outcome==='unknown'){await expect(attempt).rejects.toThrow('BANK_NOTE_DEPOSIT_RECONCILIATION_REQUIRED');expect(f.deps.requestTwinUpgrade).not.toHaveBeenCalled();}
  else{await attempt;expect(f.deps.requestTwinUpgrade).toHaveBeenCalled();}
 });
+
+it('prepares identity while read-only custody checks run and stops if closed before dispatch',async()=>{
+ const f=fixture();
+ let release!:()=>void;
+ const held=new Promise<void>(resolve=>{release=resolve;});
+ f.deps.loadShareCertificateState=async()=>{await held;return null;};
+ const proof=vi.spyOn(f.deps.unsigned.identity,'buildReceizIdContinueRequest');
+ const quote=f.open().run({action:'credits-quote',operationId:'approved-operation',amountUsd:'25'});
+ try{
+   await vi.waitFor(()=>expect(proof).toHaveBeenCalledOnce());
+   expect(f.deps.requestTwinUpgrade).not.toHaveBeenCalled();
+   f.deps.lifetime.abort();
+ }finally{release();}
+ await expect(quote).rejects.toThrow('MESSAGING_IDENTITY_CHANGED');
+ expect(f.deps.requestTwinUpgrade).not.toHaveBeenCalled();
+});

@@ -26,7 +26,7 @@
   .bank-neurons .bank-credits-balance span {font-size:11px}
   .bank-neurons #bank-neuron-funding {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-.bank-neurons .bank-neuron-order {border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:16px;padding:14px}
+.bank-neurons .bank-neuron-order {scroll-margin-top:76px;margin-top:10px;border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:16px;padding:14px}
 .bank-neuron-order>strong {font-size:21px;letter-spacing:-.6px}
 .bank-neurons .bank-neuron-order p,.bank-neurons .bank-neuron-order small {display:block;font-size:12px;margin:6px 0;line-height:1.47}
 .bank-neurons dl {display:grid;grid-template-columns:1fr auto;font-size:13px;row-gap:8px;margin:12px 0}

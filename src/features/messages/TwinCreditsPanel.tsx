@@ -1,11 +1,12 @@
 import {useHeldAssetSources} from '../assets/useHeldAssetSources';
 import {useHeldCurrencyReceipts} from '../assets/useHeldCurrencyReceipts';
 import {formatUnits} from '../../core/money';
-import {lazy,Suspense,useEffect,useMemo,useState,useSyncExternalStore} from 'react';
+import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useMemo,useState,useSyncExternalStore} from 'react';
 import {NeuronGlyph,touchNeuron} from './NeuronGlyph';
 import {VisitorShare} from './VisitorShare';
 import {TwinUpgradePanel} from './TwinUpgradePanel';
 import './neurons.css';
+import {dollars} from './neuron-pulse';
 import {NeuronPrice,type NeuronPool} from './NeuronPrice';
 import {ArrowRight,ChevronLeft} from 'lucide-react';
 import type {OpenIdentity} from '../../receiz/native-identity';
@@ -18,7 +19,20 @@ const actions={buy:'Buy',sell:'Sell',send:'Send',receive:'Receive',plan:'Move fr
 export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onFunded?():void}){
  const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);
  useEffect(()=>{if(active)void session.open(account);},[session,active,account]);
- const [locking,lock]=useState(false);
+ const [locking,lock]=useState<{rate?:number}>();
+ const order=useRef<HTMLDivElement>(null);
+ const quote=state.funding?.quote;
+ const [,refreshExpiry]=useState(0);
+ useEffect(()=>{
+   if(!active||!quote||state.fundingStarted)return;
+   const remaining=Date.parse(quote.expiresAt)-Date.now();
+   if(remaining<=0||remaining>2147483647)return;
+   const timer=setTimeout(()=>refreshExpiry(n=>n+1),remaining);
+   return ()=>clearTimeout(timer);
+ },[active,quote,state.fundingStarted]);
+ useLayoutEffect(()=>{
+   if(active&&locking)order.current?.scrollIntoView?.({block:'start',behavior:'instant'});
+ },[active,locking]);
  const [rate,setRate]=useState<number>();
  useEffect(()=>{if(state.settled)onFunded?.();},[state.settled,onFunded]);
  const [pool,setPool]=useState<NeuronPool>();
@@ -44,13 +58,18 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
  const amount=state.amountUsd??'25';
  const cents=/^\d{1,4}(?:\.\d{1,2})?$/.test(amount)?creditFundingCents(amount):'0';
  const valid=Number(cents)>=1000&&Number(cents)<=100000;
- const busy=state.pending||locking;
+ const busy=state.pending||!!locking;
+ const displayRate=locking?locking.rate:rate;
+ const estimate=displayRate?Math.floor(Number(cents)*10000/displayRate):undefined;
  const review=async()=>{
    if(busy||!valid)return;
-   lock(true);
-   try{await session.prepare(amount);}finally{lock(false);}
+   lock({rate});
+   try{await session.prepare(amount,rate);}finally{lock(undefined);}
  };
- const q=state.funding?.quote,extra=q&&state.reserveEligible&&BigInt(q.cardShortfallUsdCents)>0n&&BigInt(q.cardShortfallUsdCents)<50n?50n-BigInt(q.cardShortfallUsdCents):0n;
+ const q=locking?undefined:quote;
+ const expired=q&&Date.parse(q.expiresAt)<=Date.now();
+ const error=state.error&&<p className="bank-messaging-error" role="alert">{state.error}</p>;
+ const extra=q&&state.reserveEligible&&BigInt(q.cardShortfallUsdCents)>0n&&BigInt(q.cardShortfallUsdCents)<50n?50n-BigInt(q.cardShortfallUsdCents):0n;
  return <div className="bank-twin-upgrade bank-twin-credits bank-neurons">{!account&&<button className="bank-messaging-back" type="button" onClick={onBack}><ChevronLeft size={15}/>Back to conversation</button>}
   {state.settled?<><h3>Ready to keep going.</h3><p>Your top-up is confirmed.</p></>:!account&&<h3>Add Twin Neurons</h3>}
   {(state.balance||account)&&<div className="bank-credits-balance">
@@ -66,13 +85,12 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=><button key={key} type="button"
        disabled={state.pending||pool.paused&&(key==='buy'||key==='plan')} onClick={()=>choose(key)}>{actions[key]}</button>)}</div>
      <p className="small-copy">Sales return your share of the pool. Proceeds can be higher or lower than you paid.</p>
-     <h3>Prepay Twin usage</h3>
    </section>}
    {pool&&<h3>Top up Twin usage</h3>}
    <p className="bank-neuron-terms">For advanced Twin replies only. Top-ups stay personal and never expire.</p>
    <div id="bank-neuron-funding" className="bank-credits-amounts" aria-label="Top-up amount">{['10','25','50','100'].map(value=>{
      const selected=cents===creditFundingCents(value);
-     const units=selected&&q?Number(q.credits):rate?Math.floor(Number(value)*1e6/rate):undefined;
+     const units=selected&&q?Number(q.credits):displayRate?Math.floor(Number(value)*1e6/displayRate):undefined;
      return <button type="button" key={value} disabled={busy} aria-pressed={selected} onClick={()=>session.select(value)}>
        ${value}{units!==undefined&&<small>{units.toLocaleString()}<span> Neurons</span></small>}
      </button>;
@@ -81,11 +99,18 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
      <input type="text" inputMode="decimal" aria-label="Top-up dollars" autoComplete="off" value={amount} disabled={busy}
        onChange={event=>{const value=event.target.value.replace(',','.');if(/^\d{0,4}(?:\.\d{0,2})?$/.test(value))session.select(value);}}/>
    </label>
-   {!q&&<p className="small-copy">{valid?rate?'About '+Math.floor(Number(cents)*10000/rate).toLocaleString()+' Neurons for replies.':'For Twin replies.':'Enter $10 to $1,000.'} Review the locked price before paying.</p>}
-   {q&&<div className="bank-money-review bank-neuron-order">
+   {locking&&<div ref={order} className="bank-money-review bank-neuron-order" role="status">
+     <strong>{estimate?`About ${estimate.toLocaleString()} Neurons`:'Twin Neurons'}</strong>
+     {displayRate&&<small>{dollars(displayRate)} each · Estimate</small>}
+     <dl><dt>One-time purchase</dt><dd>{formatMoney(cents)}</dd></dl>
+   </div>}
+   {!locking&&!q&&<p className="small-copy">{valid?estimate?'About '+estimate.toLocaleString()+' Neurons for replies.':'For Twin replies.':'Enter $10 to $1,000.'} Review the locked price before paying.</p>}
+   {q&&<div ref={order} className="bank-money-review bank-neuron-order" aria-live="polite">
      <strong>{BigInt(q.credits).toLocaleString()} Neurons</strong>
+     {state.previewRate&&state.previewRate!==(q.neuronPriceMicros??10000)&&
+       <small role="status">Rate updated from {dollars(state.previewRate)}.</small>}
      <small>Advanced replies start with Premium.</small>
-     {q.neuronPriceMicros&&<small>${(q.neuronPriceMicros/1e6).toFixed(6)} each · Pulse {q.neuronPulse?.toLocaleString()}</small>}
+     {q.neuronPriceMicros&&<small>{dollars(q.neuronPriceMicros)} each · Pulse {q.neuronPulse?.toLocaleString()}</small>}
      <dl>
        {state.reserveEligible&&q.bankContributionUsdCents!=='0'&&<>
          {(q.reserveContributionUsdCents??q.bankContributionUsdCents)!=='0'&&<><dt>From Reserve</dt><dd>{formatMoney(q.reserveContributionUsdCents??q.bankContributionUsdCents)}</dd></>}
@@ -95,15 +120,16 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
        <dt>One-time purchase</dt><dd>{formatMoney(q.amountUsdCents)}</dd>
      </dl>
      {extra>0n&&<p>Your card will be charged $0.50, the card minimum. {formatMoney(String(extra))} stays in your Reserve after this top-up.</p>}
-     <small>Price locked until {new Date(q.expiresAt).toLocaleTimeString()}</small>
+     <small>{expired?'Price expired. Refresh to review the latest rate.':'Price locked until '+new Date(q.expiresAt).toLocaleTimeString()}</small>
    </div>}
+   {error}
    <button className="primary-button" type="button" disabled={busy||!valid}
      onClick={()=>void (!q||Date.parse(q.expiresAt)<=Date.now()?review():session.approve())}>
-     {busy?'Locking price…':!q?'Buy Neurons':Date.parse(q.expiresAt)<=Date.now()?'Refresh price':state.reserveEligible&&q.cardShortfallUsdCents==='0'?'Add Neurons from your balance':'Continue to secure payment'}<ArrowRight size={16}/>
+     {busy?'Locking price…':!q?'Buy Neurons':expired?'Refresh price':state.reserveEligible&&q.cardShortfallUsdCents==='0'?'Add Neurons from your balance':'Continue to secure payment'}<ArrowRight size={16}/>
    </button></>}
   {account&&!state.fundingStarted&&!state.uncertain&&!state.checkout&&!state.settled&&
     <VisitorShare identity={identity} share={state.share} unavailable={state.readError} retryRead={()=>void session.open(true)} onBalance={session.reflectBalance}/>}
   {account&&!state.fundingStarted&&!state.uncertain&&!state.checkout&&<button type="button" className="subtle-link" disabled={state.pending} onClick={()=>showPlans(true)}>Compare monthly plans</button>}
-  {state.notice&&<p role="status">{state.notice}</p>}{state.error&&<p className="bank-messaging-error" role="alert">{state.error}</p>}
+  {state.notice&&<p role="status">{state.notice}</p>}{(state.checkout||state.fundingStarted||state.uncertain||state.settled)&&error}
  </div>;
 }
