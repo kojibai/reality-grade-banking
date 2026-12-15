@@ -144,32 +144,32 @@ it('shows the same Twin view for free and paid accounts, offering an upgrade onl
   expect(free.host.querySelector('.bank-twin-welcome')?.innerHTML).toBe(paid.host.querySelector('.bank-twin-welcome')?.innerHTML);
   expect(free.host.querySelector('.bank-message-composer')).not.toBeNull();expect(free.host.querySelector('.bank-message-composer')?.innerHTML).toBe(paid.host.querySelector('.bank-message-composer')?.innerHTML);
   expect(free.host.querySelector('.bank-twin-upgrade')).toBeNull();expect(upgrade).not.toHaveBeenCalled();
-  await free.input('Ask your agent…','Explain my last payment');await free.submit();
+  await free.input('Ask your agent…','Automate my payment reminders');await free.submit();
   expect(free.host.querySelector('.bank-twin-access-reply')?.textContent).toContain('Know where your money stands');
-  expect(free.host.querySelector('.bank-message-own')?.textContent).toBe('Explain my last payment');
+  expect(free.host.querySelector('.bank-message-own')?.textContent).toBe('Automate my payment reminders');
   expect(free.host.querySelector('.bank-twin-upgrade')).toBeNull();
   await free.click('Explore Business');await vi.waitFor(()=>expect(free.host.textContent).toContain('Continue to secure payment'));
   expect(free.api.twin.ask).not.toHaveBeenCalled();expect(upgrade).not.toHaveBeenCalled();
   await free.click('Back to conversation');
-  expect(free.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Explain my last payment');
+  expect(free.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Automate my payment reminders');
   expect(free.host.querySelector('.bank-twin-upgrade')).toBeNull();
  }finally{free.unmount();paid.unmount();}
 });
 it('returns the preserved draft after verified upgrade without automatically submitting or billing a Twin request',async()=>{
  const f=fixture(),upgrade=vi.fn(async()=>({accountUid:uid,twinAccess:true})),identity={...f.identity,knownTwinAccess:()=>false,upgradeTwin:upgrade};
  try{
-  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','My saved question');await f.submit();await f.click('Explore Business');
+  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Schedule a meeting with Sam');await f.submit();await f.click('Explore Business');
   await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));await f.click('Continue to secure payment');
-  expect(f.api.twin.ask).not.toHaveBeenCalled();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('My saved question');
-  await f.submit();expect(f.api.twin.ask).toHaveBeenCalledOnce();expect(f.api.twin.ask.mock.calls[0]?.[0].message).toBe('My saved question');
+  expect(f.api.twin.ask).not.toHaveBeenCalled();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Schedule a meeting with Sam');
+  await f.submit();expect(f.api.twin.ask).toHaveBeenCalledOnce();expect(f.api.twin.ask.mock.calls[0]?.[0].message).toBe('Schedule a meeting with Sam');
  }finally{f.unmount();}
 });
 it('keeps the access reply and upgrade action when returning to Twin or closing and reopening messages',async()=>{
  const f=fixture(),identity={...f.identity,knownTwinAccess:()=>false};
  try{
-  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Help me understand this');await f.submit();
+  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Send a reminder tomorrow');await f.submit();
   await f.click('Messages');await f.click('Your agent');await f.render(false,identity);await f.render(true,identity);
-  expect(f.host.querySelector('.bank-message-own')?.textContent).toBe('Help me understand this');expect(f.host.querySelector('.bank-twin-access-reply')).not.toBeNull();
+  expect(f.host.querySelector('.bank-message-own')?.textContent).toBe('Send a reminder tomorrow');expect(f.host.querySelector('.bank-twin-access-reply')).not.toBeNull();
   await f.click('Explore Business');await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));expect(f.api.twin.ask).not.toHaveBeenCalled();
  }finally{f.unmount();}
 });
@@ -186,16 +186,16 @@ it('allows the local access conversation before a public username is ready',asyn
 it('restores the question from the selected access reply instead of a newer question',async()=>{
  const f=fixture(),identity={...f.identity,knownTwinAccess:()=>false};
  try{
-  await f.render(true,identity);await f.click('Your agent');for(const text of ['First question','Second question']){await f.input('Ask your agent…',text);await f.submit();}
+  await f.render(true,identity);await f.click('Your agent');for(const text of ['Schedule a meeting on Monday','Schedule a meeting on Tuesday']){await f.input('Ask your agent…',text);await f.submit();}
   await act(async()=>f.host.querySelector<HTMLButtonElement>('.bank-twin-access-reply button')!.click());await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));await f.click('Back to conversation');
-  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('First question');
+  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Schedule a meeting on Monday');
  }finally{f.unmount();}
 });
 it('uses verified access that finishes after returning from the upgrade, without another upsell or automatic send',async()=>{
  const f=fixture(),pending=deferred<{accountUid:string;twinAccess:boolean}>();let entitled=false;
  const upgrade=vi.fn(async()=>{const result=await pending.promise;entitled=result.twinAccess;return result;}),identity={...f.identity,knownTwinAccess:()=>entitled,upgradeTwin:upgrade};
  try{
-  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Keep my question');await f.submit();await f.click('Explore Business');await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));await f.click('Continue to secure payment');await f.click('Back to conversation');
+  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Send an email to Sam');await f.submit();await f.click('Explore Business');await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));await f.click('Continue to secure payment');await f.click('Back to conversation');
   await act(async()=>pending.resolve({accountUid:uid,twinAccess:true}));expect(f.api.twin.ask).not.toHaveBeenCalled();await f.submit();expect(f.api.twin.ask).toHaveBeenCalledOnce();expect(upgrade).toHaveBeenCalledOnce();
  }finally{f.unmount();}
 });
@@ -521,10 +521,10 @@ it('paints the local Business offer while the existing messaging connection open
  }finally{f.unmount();}
 });
 
-it('explains the full Business value to a regular unpaid agent question in customer language',async()=>{
+it('explains the full Business value to an explicit automation request in customer language',async()=>{
  const f=fixture(),identity={...f.identity,knownTwinAccess:()=>false};
  try{
-  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Help with the work I need to finish');await f.submit();
+  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Automate my weekly invoices');await f.submit();
   const reply=f.host.querySelector('.bank-twin-access-reply')!;
   for(const outcome of ['Know where your money stands','Make getting paid less work','Get the money admin off your evening','Work through the next money move','Keep clients moving while you work','connected across conforming apps','$149/month'])expect(reply.textContent).toContain(outcome);
   expect(reply.textContent).toContain('same account');expect(reply.textContent).toContain('supported value stay free');
@@ -811,11 +811,11 @@ it('recognizes an explicit draft request in a person chat and keeps it private f
 function workspaceHistory(f:ReturnType<typeof fixture>){const read=vi.fn(async(key:string)=>({threadKey:key,entries:[],hasMore:false,nextCursor:null,sourceDigest:'a'.repeat(64)}));Object.assign(f.api.twin,{conversations:{read,list:vi.fn(async()=>({threads:[],hasMore:false,nextCursor:null}))}});return read;}
 it('opens one relationship workspace, keeps its main draft, and asks the existing Twin with only that contact context',async()=>{const f=fixture(),read=workspaceHistory(f);try{await f.render();await f.click('Messages');await f.click('Open conversation Sam');await f.input('Message…','Keep my main-thread draft');await f.click('Open relationship workspace');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Ask your agent…"]')).not.toBeNull());await f.input('Ask your agent…','Explain this relationship');await f.submit();const ask=f.api.twin.ask.mock.calls.at(-1)![0];expect(ask.threadKey).toBe(`api:${uid}:${threadId}`);expect(JSON.stringify(ask.context)).toContain('An actual fixture message');expect(JSON.stringify(ask.context)).toContain(peer.userId);expect(read).toHaveBeenCalledOnce();expect(f.api.send).not.toHaveBeenCalled();await f.click('Back to main thread');expect(f.host.querySelector<HTMLInputElement>('[aria-label="Message…"]')?.value).toBe('Keep my main-thread draft');}finally{f.unmount();}});
 it('prepares a Twin reply for the named main thread and sends only on the explicit workspace Send action',async()=>{const f=fixture();workspaceHistory(f);try{await f.render();await f.click('Messages');await f.click('Open conversation Sam');await f.click('Open relationship workspace');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Ask your agent…"]')).not.toBeNull());await f.input('Ask your agent…','Write a reply');await f.submit();await f.click('Prepare reply for main thread');await vi.waitFor(()=>expect(f.host.querySelector<HTMLTextAreaElement>('[aria-label="Message to main thread"]')?.value).toBe('A generated answer'));expect(f.api.send).not.toHaveBeenCalled();await f.click('Send to Sam');expect(f.api.send).toHaveBeenCalledWith(threadId,'A generated answer',expect.anything());}finally{f.unmount();}});
-it('keeps Workspace and manual work useful without Twin access, opening Business only when Twin is requested',async()=>{const f=fixture(),read=workspaceHistory(f),identity={...f.identity,knownTwinAccess:()=>false};try{await f.render(true,identity);await f.click('Open conversation Sam');await f.click('Open relationship workspace');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Message to main thread"]')).not.toBeNull());expect(f.host.querySelector('[aria-label="Create for this conversation"]')).not.toBeNull();expect(f.host.querySelector('.bank-twin-upgrade')).toBeNull();expect(read).not.toHaveBeenCalled();await f.click('Twin');await f.input('Ask your agent…','Help me plan this project');await f.submit();expect(f.api.twin.ask).not.toHaveBeenCalled();expect(f.host.querySelector('.bank-twin-access-reply')).not.toBeNull();expect(f.host.querySelector('.bank-twin-access-reply')?.textContent).toContain('Business');expect(f.host.textContent).toContain('Help me plan this project');}finally{f.unmount();}});
+it('keeps Workspace and manual work useful without Twin access, opening Business only when Twin is requested',async()=>{const f=fixture(),read=workspaceHistory(f),identity={...f.identity,knownTwinAccess:()=>false};try{await f.render(true,identity);await f.click('Open conversation Sam');await f.click('Open relationship workspace');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Message to main thread"]')).not.toBeNull());expect(f.host.querySelector('[aria-label="Create for this conversation"]')).not.toBeNull();expect(f.host.querySelector('.bank-twin-upgrade')).toBeNull();expect(read).not.toHaveBeenCalled();await f.click('Twin');await f.input('Ask your agent…','Automate project follow-ups');await f.submit();expect(f.api.twin.ask).not.toHaveBeenCalled();expect(f.host.querySelector('.bank-twin-access-reply')).not.toBeNull();expect(f.host.querySelector('.bank-twin-access-reply')?.textContent).toContain('Business');expect(f.host.textContent).toContain('Automate project follow-ups');}finally{f.unmount();}});
 it('keeps relationship context apart from unrelated account records and suppresses a late private reply after another contact is selected',async()=>{const f=fixture();workspaceHistory(f);const result=deferred<NativeTwinReply>();f.api.twin.ask.mockImplementationOnce(()=>result.promise);try{await f.render(true,f.identity,[{id:'unrelated',title:'Other client',text:'Do not disclose my other client'}]);await f.click('Messages');await f.click('Open conversation Sam');await f.click('Open relationship workspace');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Ask your agent…"]')).not.toBeNull());await f.input('Ask your agent…','Think through this');await f.submit();expect(JSON.stringify(f.api.twin.ask.mock.calls[0][0].context)).not.toContain('Do not disclose');await f.click('Back to main thread');await act(async()=>result.resolve({requestId:'late',message:'PRIVATE_LATE_RESULT',authority:'generated-interpretation',source:'upstream',memoryScope:'none',memory:[],sourceReferences:[],sharedContext:[],actionHandoffs:[]}));expect(f.api.send).not.toHaveBeenCalled();expect(f.host.querySelector('.bank-thread-messages')?.textContent).not.toContain('PRIVATE_LATE_RESULT');}finally{f.unmount();}});
 it('returns to the general Twin after leaving a relationship and never adds unrelated account context to that relationship thread',async()=>{const f=fixture();workspaceHistory(f);try{await f.render(true,f.identity,[{id:'general',title:'General account',text:'ONLY_GENERAL_CONTEXT'}]);await f.input('Ask your agent…','General account question');await f.submit();await f.click('Messages');await f.click('Open conversation Sam');await f.click('Open relationship workspace');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Ask your agent…"]')).not.toBeNull());await f.input('Ask your agent…','PRIVATE_RELATIONSHIP_QUESTION');await f.submit();await f.click('Back to main thread');await f.click('Your agent');expect(f.host.textContent).not.toContain('PRIVATE_RELATIONSHIP_QUESTION');await f.input('Ask your agent…','General account followup');await f.submit();expect(f.api.twin.ask.mock.calls.at(-1)![0].threadKey).toBe(`api:${uid}`);}finally{f.unmount();}});
 it('keeps free relationship questions out of account-wide Twin retention',async()=>{const f=fixture(),globalRetain=vi.fn();workspaceHistory(f);const identity={...f.identity,knownTwinAccess:()=>false,retainTwinAccessQuestions:globalRetain};try{await f.render(true,identity);await f.click('Open conversation Sam');await f.click('Open relationship workspace');await f.click('Twin');await f.input('Ask your agent…','PRIVATE_FREE_RELATIONSHIP_QUESTION');await f.submit();expect(globalRetain).not.toHaveBeenCalled();await f.click('Back to main thread');await f.click('Your agent');expect(f.host.textContent).not.toContain('PRIVATE_FREE_RELATIONSHIP_QUESTION');}finally{f.unmount();}});
-it('clears only the selected relationship access intent after verified upgrade',async()=>{const f=fixture(),globalRetain=vi.fn(),retain=vi.fn(),upgradeTwin=vi.fn(async()=>({accountUid:uid,twinAccess:true}));workspaceHistory(f);Object.assign(f.api,{retainProposalDraft:retain});const identity={...f.identity,knownTwinAccess:()=>false,retainTwinAccessQuestions:globalRetain,upgradeTwin};try{await f.render(true,identity);await f.click('Open conversation Sam');await f.click('Open relationship workspace');await f.click('Twin');await f.input('Ask your agent…','Keep this relationship question');await f.submit();await f.click('Explore Business');await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));await f.click('Continue to secure payment');expect(globalRetain).not.toHaveBeenCalled();expect(retain.mock.calls.at(-1)?.[1]).toMatchObject({relationshipTwinAccessQuestions:{ownerUid:uid,threadKey:`api:${uid}:${threadId}`,questions:[]}});expect(f.api.twin.ask).not.toHaveBeenCalled();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Keep this relationship question');}finally{f.unmount();}});
+it('clears only the selected relationship access intent after verified upgrade',async()=>{const f=fixture(),globalRetain=vi.fn(),retain=vi.fn(),upgradeTwin=vi.fn(async()=>({accountUid:uid,twinAccess:true}));workspaceHistory(f);Object.assign(f.api,{retainProposalDraft:retain});const identity={...f.identity,knownTwinAccess:()=>false,retainTwinAccessQuestions:globalRetain,upgradeTwin};try{await f.render(true,identity);await f.click('Open conversation Sam');await f.click('Open relationship workspace');await f.click('Twin');await f.input('Ask your agent…','Send an email about our meeting');await f.submit();await f.click('Explore Business');await vi.waitFor(()=>expect(f.host.textContent).toContain('Continue to secure payment'));await f.click('Continue to secure payment');expect(globalRetain).not.toHaveBeenCalled();expect(retain.mock.calls.at(-1)?.[1]).toMatchObject({relationshipTwinAccessQuestions:{ownerUid:uid,threadKey:`api:${uid}:${threadId}`,questions:[]}});expect(f.api.twin.ask).not.toHaveBeenCalled();expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Send an email about our meeting');}finally{f.unmount();}});
 it('refuses credentials in a relationship Twin question before persistence or model disclosure',async()=>{const f=fixture(),retain=vi.fn();workspaceHistory(f);const identity={...f.identity,knownTwinAccess:()=>false,retainTwinAccessQuestions:retain};try{await f.render(true,identity);await f.click('Open conversation Sam');await f.click('Open relationship workspace');await f.click('Twin');await f.input('Ask your agent…','{"privateKeyPkcs8B64u":"PRIVATE_KEY"}');await f.submit();expect(f.api.twin.ask).not.toHaveBeenCalled();expect(retain).not.toHaveBeenCalled();expect(f.host.querySelector('.bank-twin-access-reply')).toBeNull();}finally{f.unmount();}});
 it('keeps an existing main-thread draft when preparing a private Twin reply',async()=>{const f=fixture();workspaceHistory(f);try{await f.render();await f.click('Messages');await f.click('Open conversation Sam');await f.input('Message…','PRESERVE_EXISTING_DRAFT');await f.click('Open relationship workspace');await vi.waitFor(()=>expect(f.host.querySelector('[aria-label="Ask your agent…"]')).not.toBeNull());await f.input('Ask your agent…','Write a reply');await f.submit();await f.click('Prepare reply for main thread');expect(f.host.querySelector<HTMLTextAreaElement>('[aria-label="Message to main thread"]')?.value).toContain('PRESERVE_EXISTING_DRAFT');expect(f.host.querySelector<HTMLTextAreaElement>('[aria-label="Message to main thread"]')?.value).toContain('A generated answer');expect(f.api.send).not.toHaveBeenCalled();}finally{f.unmount();}});
 it('cancels an unfinished relationship history switch when returning to the main thread',async()=>{const f=fixture(),read=workspaceHistory(f),pending=deferred<any>();read.mockImplementationOnce(()=>pending.promise);try{await f.render();await f.click('Messages');await f.click('Open conversation Sam');await f.click('Open relationship workspace');await f.click('Back to main thread');await act(async()=>pending.resolve({threadKey:`api:${uid}:${threadId}`,entries:[{id:'held',role:'assistant',body:'LATE_PRIVATE_HISTORY',createdAt:message.createdAt,scope:'relationship',channel:'profile'}],hasMore:false,nextCursor:null,sourceDigest:'a'.repeat(64)}));await f.click('Your agent');expect(f.host.textContent).not.toContain('LATE_PRIVATE_HISTORY');await f.input('Ask your agent…','General question after return');await f.submit();expect(f.api.twin.ask.mock.calls.at(-1)![0].threadKey).toBe(`api:${uid}`);}finally{f.unmount();}});
@@ -960,13 +960,13 @@ it('returns from a confirmed embedded Business payment to the same Twin with its
  vi.stubGlobal('fetch',fetcher);
  const identity={...f.identity,knownTwinAccess:()=>business,upgradeTwin:(input:import('../src/receiz/twin-upgrade').TwinUpgradeInput)=>requestTwinUpgrade(uid,proof,input)};
  try{
-  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Keep my first Business question');await f.submit();await f.click('Explore Business');
+  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','Automate my monthly follow-up');await f.submit();await f.click('Explore Business');
   await f.click('Continue to secure payment');
   expect(f.host.querySelector('iframe[title="Secure account upgrade"]')).not.toBeNull();
   await f.click('Check upgrade status');expect(f.host.querySelector('iframe[title="Secure account upgrade"]')).not.toBeNull();
   await f.click('Check upgrade status');
   expect(f.host.querySelector('iframe')).toBeNull();
-  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Keep my first Business question');
+  expect(f.host.querySelector<HTMLInputElement>('[aria-label="Ask your agent…"]')?.value).toBe('Automate my monthly follow-up');
   expect(f.api.twin.ask).not.toHaveBeenCalled();
   await f.submit();
   expect(f.host.textContent).toContain('A generated answer');
@@ -975,11 +975,11 @@ it('returns from a confirmed embedded Business payment to the same Twin with its
  }finally{f.unmount();}
 });
 
-it('offers the owner handset from the held username without loading a call',async()=>{
+it('keeps the owner handset hidden for a username alone',async()=>{
  const f=fixture();
  try{
   await f.render(true,{...f.identity,confirmedAccountUsername:()=>'owner'});
-  expect(f.host.querySelector('[aria-label="Call your Twin"]')?.textContent).toBe('');
+  expect(f.host.querySelector('[aria-label="Call your Twin"]')).toBeNull();
   expect(document.querySelector('.bank-bj-dialog')).toBeNull();
   expect(f.api.twin.ask).not.toHaveBeenCalled();
  }finally{f.unmount();}
@@ -1025,5 +1025,36 @@ it('does not require remote messaging consent to stay on device',async()=>{
   await f.input('Ask your agent…','What can you do?');await f.submit();
   expect(f.host.textContent).toContain('saved calendar');expect(f.identity.messaging).not.toHaveBeenCalledWith(true);
   expect(f.api.conversations).not.toHaveBeenCalled();expect(f.api.twin.ask).not.toHaveBeenCalled();
+ }finally{f.unmount();}
+});
+
+it('guides a new owner into the same settings, never inspects on first message and admits only a saved live owner',async()=>{
+ const f=fixture(),profile={userId:uid,username:'owner',displayName:'Mara'};
+ const agent={agentId:'twin',ownerUserId:uid,displayName:'Mara',version:1,systemPersona:'seed',policy:{seededBySystem:true},capabilities:['converse'],updatedAt:'1',memoryScope:'relationship'};
+ const avatar={ownerUserId:uid,avatarId:'portrait',avatarImageUrl:'https://receiz.com/a.jpg'};
+ const request=vi.fn(async(input:import('../src/receiz/twin-workspace').TwinWorkspaceRequest)=>({ok:true,profile,avatar,
+  agent:input.action==='save'?{...agent,...input.patch,updatedAt:'2',policy:{configuredByOwner:true}}:agent}));
+ const {createTwinWorkspace}=await import('../src/receiz/twin-workspace');
+ const client=createTwinWorkspace({accountUid:uid,assertOpen(){},request});
+ const identity={...f.identity,confirmedAccountUsername:()=>'owner',knownTwinAccess:()=>false,freshAccount:true as const,
+   twinWorkspace:async()=>client,knownTwinWorkspace:()=>client};
+ const handset=()=>f.host.querySelector('[aria-label="Call your Twin"]');
+ try{
+  await f.render(true,identity);await f.click('Your agent');await f.input('Ask your agent…','hello');await f.submit();
+  expect(request).not.toHaveBeenCalled();expect(handset()).toBeNull();
+  await f.click('Set up my Twin');await vi.waitFor(()=>expect(f.host.querySelector('.bank-twin-workspace textarea')).toBeTruthy());
+  const field=f.host.querySelector<HTMLTextAreaElement>('.bank-twin-workspace textarea')!;
+  expect(field.value).toBe('');expect(handset()).toBeNull();
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(field,'Help me plan my day.');field.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>{field.closest('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});
+  expect(request.mock.calls.map(([input])=>input.action)).toEqual(['inspect','save']);
+  await f.click('Conversation');expect(handset()).toBeTruthy();
+  expect(f.host.textContent).not.toContain('Set up my Twin');expect(f.api.twin.ask).not.toHaveBeenCalled();
+  const {callableOwner}=await import('../src/features/messages/owner-twin');
+  const held=client.knownSettings()!;
+  expect(callableOwner(held,'another','owner')).toBeNull();
+  expect(callableOwner({...held,avatar:null},uid,'owner')).toBeNull();
+  for(const policy of [{seededBySystem:true},{configuredByOwner:true,deviceFirst:true},{configuredByOwner:true,replyVoiceMode:'muted'}])
+    expect(callableOwner({...held,agent:{...agent,policy}},uid,'owner')).toBeNull();
  }finally{f.unmount();}
 });

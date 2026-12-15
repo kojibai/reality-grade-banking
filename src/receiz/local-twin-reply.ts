@@ -1,3 +1,4 @@
+import {localProductivity} from './local-twin-productivity';
 import {formatMoney} from '../core/money';
 import {calendarEventTitle} from './calendar-labels';
 import {ledgerPaymentRole,ledgerRecordTitle} from './ledger-payment-records';
@@ -42,25 +43,20 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   const rows=/my name/.test(q)?notes.filter(row=>/^my name is/i.test(row.question)).slice(-1):/remember|tell/.test(q)&&notes.length?notes.slice(-3):previous.slice(-3);
   return local(rows.length?'You said “'+rows.map(row=>clip(row.question)).join('”\n“')+'”':'I don’t have that in our recent messages. Tell me here and we can pick it up together.');
  }
- if(/\b(?:automate|automatically|schedule (?:a|an|my|the)|book (?:a|an|my|the)|send (?:a |an |the )?(?:message|email|invoice|reminder)|every (?:morning|week|day|month)|connect my|research|advanced (?:analysis|intelligence))\b/.test(q))
-  return advanced('I can help plan that here. Business lets your Twin work with connected tools. Your request will be here when you return. Nothing has been sent or scheduled.');
- if(/\b(?:send|pay|transfer|move|prepare)\b.*(?:\$|\b(?:money|payment|funds|to|phi|neu)\b)/.test(q))
+ const request=q.replace(/^(?:(?:please|can you|could you|would you|i want you to|i need you to)\s+)+/,'');
+ const action=/^(?:automate|automatically (?:send|schedule|book|follow up)|schedule (?:a|an|my|the)|book (?:a|an|my|the)|send (?:a |an |the |my |this )?(?:message|email|invoice|reminder)|connect my)\b/.test(request)||
+  /^(?:send|schedule) (?:it|that|this)\b/.test(request)&&!!prior?.answer?.startsWith('Here’s a draft');
+ if(action)return advanced('I can write the message or plan the steps here for free. Business can prepare connected work for your review. Nothing has been sent or scheduled.');
+ if(/^(?:send|pay|transfer|move|prepare (?:a |the )?(?:payment|transfer))\b.*(?:\$|\b(?:money|payment|funds|phi|neu)\b)/.test(request))
   return advanced('You can send money yourself for free from the wallet. With Business I can prepare a supported payment for your review. Nothing has moved.');
- if(/\b(?:write|draft|prepare|compose|help me with)\b.*\b(?:reply|message|follow.up|email|reminder|thank.you)\b/.test(q)){
-  const name=relationship?.conversation.title;
-  const greeting=name?'Hi '+clip(name)+', ':'Hi, ';
-  const topic=question.match(/\b(?:about|regarding|for)\s+(.+?)[.?!]*$/i)?.[1];
-  return local('Here’s a draft you can edit.\n\n'+greeting+(/pay|invoice|overdue/.test(q)
-    ?'I’m following up on '+(topic?clip(topic):'the payment')+'. Could you confirm when I should expect it? If you’ve already sent it, thank you.'
-    :/thank/.test(q)?'thank you for '+(topic?clip(topic):'taking the time to help')+'. I really appreciate it.'
-    :'I wanted to follow up'+(topic?' about '+clip(topic):'')+'. What would be a good next step for you?'));
- }
+ const result=localProductivity(question,previous,relationship?.conversation.title);
+ if(result)return local(result);
  if(relationship!==undefined){
   if(!relationship||!uid)return local('I don’t have the conversation on this device yet. What would you like to work on together?');
   const work=relationshipWork(relationship,uid).slice(-3).reverse();
   if(work.length&&/work|attention|agreed|shared|invoice|payment|document|summary|recap/.test(q))
    return local('Here’s the recent work I can see with '+clip(relationship.conversation.title)+'.\n'+work.map(item=>clip(item.title)+' · '+date(Date.parse(item.createdAt))).join('\n'));
-  return advanced('What outcome do you want with '+clip(relationship.conversation.title)+'? I can help draft a reply here. Business can turn this conversation into a proposal for review.');
+  return local('What outcome do you want with '+clip(relationship.conversation.title)+'? I can help draft a reply here.');
  }
  if(/\b(?:who am i|my (?:profile|username|receiz id))\b/.test(q)){
   const profile=uid?identity.knownProfile?.():null;
@@ -72,7 +68,7 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   if(!uid||!held||held.wallet.userId!==uid||isWalletQuoteHeld(held))return local('I can’t confirm a balance from this device. Open your wallet to check the latest amount.');
   return local('Your last saved wallet balance was '+formatMoney(held.wallet.totalUsdCents)+' on '+date(Date.parse(held.observedAt))+'. Open your wallet for the latest available amount.');
  }
- if(/\b(?:calendar|today|tomorrow|meetings?|appointments?|what's next|schedule)\b/.test(q)&&!/\b(?:payment|sent|spent|paid|transaction)\b/.test(q)){
+ if(/\b(?:calendar|today|tomorrow|meetings?|appointments?|what's next|schedule)\b/.test(q)&&!/\b(?:payments?|transfers?|received|sent|spend|spent|paid|transactions?|ledger)\b/.test(q)){
   const organizer=uid?identity.knownOrganizerDisplay?.():null,now=new Date();
   const day=new Date(now);if(q.includes('tomorrow'))day.setDate(day.getDate()+1);
   const events=organizer?.accountUid===uid?visibleOrganizerEvents(organizer.events??[]).filter(e=>e.ownerUserId===uid&&e.source!=='system'&&Date.parse(e.endAt)>=now.getTime()
@@ -81,13 +77,29 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
  }
  const followUp=/^(?:and )?(?:when|how much|what about|show me|tell me more|the one before|previous|who was|which one|more detail)/.test(q);
  const topic=followUp&&prior?prior.question+' '+question:question;
- if(followUp&&prior?.recordId||/\b(?:payments?|transfers?|transactions?|sent|received|paid|activity|receipts?|purchases?|ledger)\b/i.test(topic)){
+ if(followUp&&prior?.recordId||/\b(?:payments?|transfers?|transactions?|sent|received|paid|spend|spent|activity|receipts?|purchases?|ledger)\b/i.test(topic)){
   const rows=uid?(ledger?.accountUid===uid?ledger.records:peekPrivateHistory(identity,uid)?.records):undefined;
-  const payments=/\b(?:payments?|transfers?|sent|received|paid)\b/i.test(topic);
+  const payments=/\b(?:payments?|transfers?|sent|received|paid|spend|spent)\b/i.test(topic);
   const person=topic.match(/\b(?:to|from|with)\s+@?([\p{L}\p{N}_-]+)/iu)?.[1]?.toLowerCase();
-  const direction=/\b(received|from)\b/i.test(topic)?'in':/\b(sent|paid|to)\b/i.test(topic)?'out':null;
+  const direction=/\b(received|from)\b/i.test(topic)?'in':/\b(sent|paid|spend|spent|to)\b/i.test(topic)?'out':null;
+  const aggregate=/\b(?:total|sum|average|analy[sz]e|analysis|breakdown|spend|spent|how much (?:did i|have i))\b/.test(q)||/\b(?:total|sum|average|analysis|breakdown)\b/i.test(topic)&&!prior?.recordId;
+  const start=new Date();start.setHours(0,0,0,0);
+  let until=Infinity;
+  const period=topic.toLowerCase().match(/\b(?:today|yesterday|(?:last|this) (?:month|week))\b/g)?.at(-1);
+  if(period?.endsWith('month'))start.setDate(1);
+  if(period?.endsWith('week'))start.setDate(start.getDate()-(start.getDay()+6)%7);
+  if(period==='yesterday'||period?.startsWith('last')){
+   until=start.getTime();
+   if(period==='last month')start.setMonth(start.getMonth()-1);
+   else start.setDate(start.getDate()-(period==='last week'?7:1));
+  }
+  if(aggregate&&!period&&/\b(?:since|between|during|year|days|months|weeks|january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(topic))
+   return local('Which period should I use? I can total saved payments for today, yesterday, this week, last week, this month or last month.');
+  const since=period?start.getTime():-Infinity;
+  const seen=new Set<string>();
+  let incoming=0n,outgoing=0n;
   const earlier=/\b(before|previous|second)\b/.test(q);
-  const anchor=followUp&&prior?.recordId?rows?.find(record=>record.id===prior.recordId):undefined;
+  const anchor=!aggregate&&followUp&&prior?.recordId?rows?.find(record=>record.id===prior.recordId):undefined;
   // Resolve a follow-up against the exact held entry. For a new lookup
   // keep only the two most recent matches, never serialize the whole Ledger.
   let latest:PublicRecord|undefined,previousMatch:PublicRecord|undefined;
@@ -102,18 +114,32 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
     if(!parties.some(name=>name?.toLowerCase().replace(/^@/,'')===person))continue;
    }
    const time=Date.parse(record.time??'');
+   if(time<since||time>=until)continue;
+   if(aggregate){
+    if(!Number.isFinite(time)||!record.id||seen.has(record.id)||record.authority!=='account-source-projection'||
+       record.accountFlowConflict||!['in','out'].includes(record.accountFlow??'')||!(/^\d{1,25}$/.test(record.amountUsdCents??''))||ledgerPaymentRole(record)!=='movement')continue;
+    seen.add(record.id);
+    const amount=BigInt(record.amountUsdCents!);
+    if(record.accountFlow==='in')incoming+=amount;else outgoing+=amount;
+    continue;
+   }
    if(!(time<cutoff)||record.id===latest?.id)continue;
    if(time>newest){previousMatch=latest;second=newest;latest=record;newest=time;}
    else if(time>second){previousMatch=record;second=time;}
   }
+  if(aggregate&&seen.size){
+   const count=BigInt(seen.size);
+   const format=(n:bigint)=>formatMoney(n.toString());
+   return local('From '+seen.size+' matching saved payment'+(seen.size===1?'':'s')+'\n'+
+    (direction==='out'?'Sent '+format(outgoing):direction==='in'?'Received '+format(incoming):
+     'Received '+format(incoming)+' · Sent '+format(outgoing)+'\nNet '+format(incoming-outgoing))+
+     '\nAverage payment '+format((incoming+outgoing+count/2n)/count));
+  }
   const row=earlier&&!anchor?previousMatch:latest;
-  if(!row)return advanced('I don’t see a matching '+(payments?'payment':'record')+' on this device. Check Ledger or tell me the amount and who it was for. Business can help review connected records.');
+  if(!row)return local('I don’t see a matching '+(payments?'payment':'record')+' on this device. Check Ledger or tell me the amount and who it was for.');
   const [event]=bankTwinContextRecords([row]);
   return {...local('From your saved Ledger\n'+event.title+'.'),recordId:row.id};
  }
- if(/what.s owed|\bdue\b|outstanding|invoice|business|client|report|proposal|contract|\bwork\b/.test(q))return advanced('I can help you outline the next step here. Business can review the records you choose and prepare work for your approval. What outcome do you need?');
  if(/\b(?:i feel|i'm feeling|stressed|overwhelmed|anxious|worried)\b/.test(q))return local('Let’s take one thing at a time. What feels most urgent right now?');
- if(/\b(?:question|understand|analysis)\b/.test(q))return advanced('What would you like to understand? I can work from a saved payment or a detail you give me here. Business adds deeper analysis across connected records.');
- if(/\b(?:can you|could you|please)\b/.test(q))return local('Which part should we tackle first? I can check your saved activity, help you write a message or look at your calendar.');
- return local('What would you like to do with that? We could turn it into a message, or you can ask me about your schedule or a payment.');
+ return {...local('Give me a little more context. Paste your notes after “Summarize:” or “Prioritize:” and I’ll work through them here.'),compose:true as const};
 }

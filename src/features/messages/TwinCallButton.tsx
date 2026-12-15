@@ -10,13 +10,15 @@ type Target = { username: string; name: string; own?: boolean };
 export function TwinCallButton({ username, name, own, compact, className }: Target & { compact?: boolean; className?: string }) {
   if (!username || username === "." || username === "..") return null;
   const label = own ? "Call your Twin" : "Call " + name + "’s Twin";
-  const size = compact ? 32 : 44;
+  const ownerControl = own && compact;
+  const size = ownerControl ? 44 : compact ? 32 : 44;
   return <button type="button" className={className} aria-label={label} title={label} aria-haspopup="dialog"
     style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: 0,
       width: size, minWidth: size, height: size, minHeight: size, borderRadius: "50%", flex: "none",
-      color: "white", background: "linear-gradient(145deg,#23c974,#079957)", cursor: "pointer" }}
+      marginInlineEnd: ownerControl ? 4 : undefined,
+      color: "white", background: ownerControl ? "radial-gradient(circle closest-side,#088f55 54%,transparent 58%)" : "linear-gradient(145deg,#23c974,#079957)", cursor: "pointer" }}
     onClick={() => openTwin({ username, name, own })}>
-    <Phone size={compact ? 15 : 19} fill="currentColor" aria-hidden="true" />
+    <Phone size={ownerControl ? 13 : compact ? 15 : 19} fill="currentColor" aria-hidden="true" />
   </button>;
 }
 

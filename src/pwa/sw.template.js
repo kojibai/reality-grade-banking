@@ -618,6 +618,21 @@ self.addEventListener('fetch', event => {
     if (kind) { reuseVisitedArtwork(event, url, kind); return; }
   }
   if (!['GET','HEAD'].includes(event.request.method) || url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+  // Optional Coherent code only. Keep it out of shell installation and never
+  // cache a conversation, response, model weight or arbitrary path here.
+  if (event.request.method === 'GET' && !url.search &&
+      (url.pathname === '/coherent-v2/mind-coherent.js' || url.pathname === '/coherent-v2/mind-coherent-worker.js')) {
+    event.respondWith((async () => {
+      const cache = await caches.open('bankeiz-coherent-v2').catch(() => null);
+      const held = await cache?.match(url.href);
+      if (held) return held;
+      const response = await fetch(event.request);
+      if (cache && response.ok && !response.redirected && response.headers.get('content-type')?.includes('javascript'))
+        await cache.put(url.href, response.clone()).catch(() => {});
+      return response;
+    })());
+    return;
+  }
   const shop = event.request.method === 'GET' && shopDocumentSelection(url);
   if (shop) {
     const navigation = event.request.mode === 'navigate';
