@@ -14,7 +14,7 @@ import type {MarketPortfolio} from '../../receiz/market-portfolio';
 import {AccountInvestmentValue} from './AccountInvestmentValue';
 import {AccountAssetSummary} from './AccountAssetSummary';
 import {AccountAvailability} from './AccountAvailability';
-const warmNeurons=()=>{void import('../messages/TwinCreditsPanel').catch(()=>{});};
+import {warmNeurons} from '../messages/TwinNeurons';
 export function LiveAccount({ wallet, busy, error, observedAt, syncPending=false, onRefresh, onSend, onReceive, onBalance, onAvailability = onBalance, onAssets, onInvestments = onAssets, onLedger, onNeurons, neuronsActive=true, walletHistory = [], historyComplete = true, showcase = [], portfolio = null, marketItems = [], ready = true, receivedNotes = [] }: { wallet: SharedWallet | null; busy: boolean; error: string | null; observedAt: string | null; syncPending?:boolean; onRefresh: () => void; onSend: () => void; onReceive: () => void; onBalance: () => void; onAvailability?: () => void; onAssets: () => void; onInvestments?: () => void; onLedger: () => void; onNeurons?: () => void; neuronsActive?:boolean; walletHistory?: WalletPoint[]; historyComplete?:boolean; showcase?: PublicMarketItem[]; portfolio?:MarketPortfolio|null;marketItems?:PublicMarketItem[];ready?: boolean; receivedNotes?:readonly BankNoteDepositResult[] }) {
   const [period, setPeriod] = useState<ChartPeriod>('ALL');
   const receivedUsdCents=useMemo(()=>receivedNotes.filter(note=>note.status==='received').reduce((sum,note)=>sum+BigInt(note.amountUsdCents),0n),[receivedNotes]);

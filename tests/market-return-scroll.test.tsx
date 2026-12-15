@@ -37,6 +37,14 @@ it('restores the signed-in Market feed after the real retained App and selected 
   await act(async()=>host.querySelector<HTMLButtonElement>('.public-market-more')!.click());
   const rows=[...host.querySelectorAll('.market-rows .asset-row')];expect(rows).toHaveLength(100);
   position=1780;
+  const current=document.querySelector<HTMLButtonElement>('#retained-bank-navigation [aria-current="page"]')!;
+  expect(current.textContent).toBe('Market');
+  const push=vi.spyOn(history,'pushState'),frame=vi.spyOn(window,'requestAnimationFrame');
+  act(()=>current.click());
+  expect(push).not.toHaveBeenCalled();
+  expect(frame).not.toHaveBeenCalled();
+  expect(position).toBe(1780);
+  frame.mockRestore();push.mockRestore();
   await act(async()=>(rows[65] as HTMLButtonElement).click());
   expect(document.body.style.top).toBe('-1780px');
   await act(async()=>host.querySelector<HTMLAnchorElement>('dialog a[href^="/asset/"]')!.click());

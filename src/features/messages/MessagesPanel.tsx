@@ -60,7 +60,7 @@ const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(module=>({defa
 let twinWorkspaceCode:Promise<{default:typeof import('./TwinWorkspacePanel').TwinWorkspacePanel}>|undefined;
 const loadTwinWorkspaceCode=()=>twinWorkspaceCode??=import('./TwinWorkspacePanel').then(module=>({default:module.TwinWorkspacePanel}));
 const TwinWorkspacePanel=lazy(loadTwinWorkspaceCode);
-const TwinCreditsPanel=lazy(()=>import('./TwinCreditsPanel').then(module=>({default:module.TwinCreditsPanel})));
+import {TwinNeurons as TwinCreditsPanel} from './TwinNeurons';
 const MoneyReceipts=lazy(()=>import('./MoneyReceipts').then(module=>({default:module.MoneyReceipts})));
 let BusinessReceipts:typeof import('./BusinessReceipts').BusinessReceipts|undefined,receiptCode:Promise<void>|undefined;
 const prepareBusinessReceiptCode=()=>receiptCode??=import('./BusinessReceipts').then(module=>{BusinessReceipts=module.BusinessReceipts;}).catch(cause=>{receiptCode=undefined;throw cause;});

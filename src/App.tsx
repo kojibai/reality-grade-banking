@@ -128,7 +128,17 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   };
   const restoreMessages=()=>{if(location.pathname==='/')open({kind:'messages'});else requestBankNavigation(routeHash(panel,{kind:'messages'}));};
   const close = () => { if (sheetCloseBehavior(history.state) === 'back') history.back(); else { history.replaceState({ panel, sheet: null }, '', routeHash(panel)); setSheet(null); } };
-  const navigate = (next: Panel) => { positions.current[panel] = scrollY; history.pushState({ panel: next, sheet: null }, '', routeHash(next)); setPanel(next); setSheet(null); requestAnimationFrame(() => scrollTo(0, positions.current[next] ?? 0)); };
+  const navigate = (next: Panel) => {
+    const hash = routeHash(next);
+    if (onBank && !sheet && next === panel && location.hash === hash) return;
+    positions.current[panel] = scrollY;
+    history.pushState({ panel: next, sheet: null }, '', hash);
+    setPanel(next);
+    setSheet(null);
+    requestAnimationFrame(() => {
+      if (location.pathname === '/' && location.hash === hash) scrollTo(0, positions.current[next] ?? 0);
+    });
+  };
   useEffect(()=>{
     const selectRoute=()=>{
       const active=location.pathname==='/';

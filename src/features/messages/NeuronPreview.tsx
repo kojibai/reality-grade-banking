@@ -1,6 +1,8 @@
+import {warmNeurons} from "./TwinNeurons";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {NeuronSpark} from "./NeuronPlot";
-import {dollars,forecastMicros,useNeuronMarket} from "./neuron-pulse";
+import {readDays,utcDay} from "./neuron-days";
+import {dollars,forecastMicros,useNeuronMarket,useDisplayedPulses} from "./neuron-pulse";
 
 export function NeuronPreview({active=true}:{active?:boolean}){
   const host=useRef<HTMLSpanElement>(null);
@@ -12,13 +14,20 @@ export function NeuronPreview({active=true}:{active?:boolean}){
     observer.observe(host.current);
     return ()=>observer.disconnect();
   },[]);
-  const {series,pulse,unavailable}=useNeuronMarket(active&&shown);
+  const {series:live,pulse,unavailable}=useNeuronMarket(active&&shown);
+  const series=useDisplayedPulses(live,active&&shown);
+  const today=utcDay();
+  useEffect(()=>{
+    if(!active||!shown)return;
+    warmNeurons();
+    void readDays(today).catch(()=>{ /* The panel offers a retry. */ });
+  },[active,shown,today]);
   const last=series.at(-1);
   const samples=useMemo(()=>series.map(p=>({
     index:series.length===1?1:p.pulse-series[0].pulse,value:forecastMicros(p),
   })),[series]);
   return <span ref={host} style={{display:"inline-flex",alignItems:"center",gap:8,minWidth:0,fontVariantNumeric:"tabular-nums"}}>
     <NeuronSpark samples={samples} slots={last?Math.max(2,last.pulse-series[0].pulse+1):2}/>
-    <span style={{whiteSpace:"nowrap"}}>{last?(unavailable||last.pulse!==pulse?"Last ":!last.messages?"Est. ":"")+dollars(last.price):"View price"}</span>
+    <span style={{whiteSpace:"nowrap"}}>{last?(!live.length||unavailable||last.pulse!==pulse?"Last ":!last.messages?"Est. ":"")+dollars(last.price):"View price"}</span>
   </span>;
 }

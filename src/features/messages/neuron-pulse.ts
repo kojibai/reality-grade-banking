@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useKaiKlok} from '../../components/useKaiKlok';
 
 export type NeuronPool={assetId:string;units:string;poolCents:string;paused:boolean};
@@ -36,6 +36,46 @@ export function forecastMicros(p:Point):number {
 
 
 let retained:Point[]=[];
+// This last plot is display-only. Never restore pool membership or checkout terms.
+const plotKey="receiz.neurons.plot.v1";
+const empty:Point[]=[];
+const serverPlot=()=>empty;
+const idle=()=>()=>{};
+let restored:Point[]|undefined;
+function savedPlot(){
+  if(retained.length)return retained;
+  if(restored)return restored;
+  try{
+    const raw=localStorage.getItem(plotKey);
+    if(raw&&raw.length<=24576){
+      const points=series(JSON.parse(raw));
+      if(points.every(p=>!p.pool))return restored=points;
+    }
+  }catch{/* Live readings still work without storage. */}
+  return restored=empty;
+}
+export function useDisplayedPulses(live:Point[],active=true){
+  const previous=useSyncExternalStore(idle,!active||live.length?serverPlot:savedPlot,serverPlot);
+  return live.length?live:previous;
+}
+let savedPulse=0;
+function savePlot(){
+  const pulse=retained.at(-1)?.pulse;
+  if(!pulse||savedPulse===pulse)return;
+  savedPulse=pulse;
+  try{localStorage.setItem(plotKey,JSON.stringify(retained,["pulse","cost","units","messages","attempts","price","savingsMicrosMs"]));}
+  catch{/* Optional public display retention. */}
+}
+function retainPlot(points:Point[]){
+  const first=!retained.length;
+  retained=points;
+  restored=empty;
+  if(first&&typeof document!=="undefined"){
+    savePlot();
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)savePlot();});
+  }
+}
+
 let request:{pulse:number;data:Promise<Point[]>}|undefined;
 function read(pulse:number){
   if(request?.pulse===pulse)return request.data;
@@ -44,7 +84,7 @@ function read(pulse:number){
       if(!response.ok)throw Error('PRICE_UNAVAILABLE');
       const points=series(await response.json());
       if((retained.at(-1)?.pulse??0)>points.at(-1)!.pulse)throw Error('PRICE_STALE');
-      retained=points;
+      retainPlot(points);
       return points;
     });
   request={pulse,data};
