@@ -93,3 +93,17 @@ export function NeuronPlot({samples,slots,name,describe,selected,inspect,pulse}:
     </g>}
   </svg>;
 }
+
+// Non-interactive preview. The containing Wallet link owns the gesture.
+export function NeuronSpark({samples,slots}:{samples:Sample[];slots:number}){
+  const {dots,line}=useMemo(()=>geometry(samples,slots),[samples,slots]);
+  const end=dots.at(-1);
+  return <svg width="84" height="28" viewBox="0 0 314 78" aria-hidden="true" fill="none" style={{flexShrink:1,minWidth:40,overflow:"visible"}}>
+    {end&&<>
+      {dots.length>1?<path d={line} stroke="currentColor" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round"/>:
+        <path d="M7 38H307" stroke="currentColor" strokeWidth="3" opacity=".4" strokeDasharray="9 8"/>}
+      <circle cx={end.x} cy={end.y} r="17" fill="currentColor" opacity=".16"/>
+      <circle cx={end.x} cy={end.y} r="9" fill="currentColor"/>
+    </>}
+  </svg>;
+}

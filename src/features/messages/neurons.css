@@ -8,11 +8,24 @@
 .bank-neuron-more {margin-top:16px}
 .bank-neuron-more button {padding:0;text-decoration:underline}
 .bank-neurons.bank-twin-credits {padding:14px 0}
-.bank-neurons .bank-credits-balance {display:grid;grid-template-columns:1fr auto;align-items:center;margin:6px 0 15px}
-.bank-neurons .bank-credits-balance strong {font-size:32px;line-height:1.08;letter-spacing:-1.2px;color:var(--navy)}
-.bank-neurons .bank-credits-balance span {grid-column:1}
-.bank-neurons .bank-credits-balance button {grid-area:1/2/3/3;display:inline-flex;flex-direction:column;gap:3px;align-items:center}
-.bank-neurons .bank-credits-balance button svg {width:32px;height:26px;margin:0;color:var(--bank-link,#3155d5)}
+.bank-neurons .bank-credits-balance {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;margin:2px 0 18px}
+.bank-credits-balance>div {min-width:0}
+.bank-neurons .bank-credits-balance strong {display:block;line-height:1.08;font-size:32px;letter-spacing:-1.2px;color:var(--navy);overflow-wrap:anywhere}
+.bank-neurons .bank-credits-balance span {display:block;font-size:12px;color:var(--bank-text-secondary,#475c78);margin-top:3px}
+.bank-neurons .bank-neuron-add {display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);color:var(--bank-link,#244dcb);font-size:13px;font-weight:600;letter-spacing:-.2px;white-space:nowrap}
+.bank-neurons .bank-neuron-add svg {margin:0;width:23px;height:21px}
+.bank-neurons .bank-neuron-add:active {background:color-mix(in srgb,currentColor 16%,transparent)}
+.bank-neurons .bank-neuron-add:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.bank-neurons .bank-neuron-terms {font-size:12px;line-height:1.45;color:var(--bank-text-secondary,#475c78);margin:18px 0 10px}
+.bank-neurons #bank-neuron-funding {gap:5px;margin:10px 0 14px}
+.bank-neurons #bank-neuron-funding button {display:grid;place-content:center;gap:3px;padding:9px 1px;min-width:0;font-size:15px;font-variant-numeric:tabular-nums}
+.bank-neurons #bank-neuron-funding small {display:block;color:inherit;font-size:11px;line-height:1.25;font-weight:500}
+.bank-neurons #bank-neuron-funding small span {display:block;font-size:10px}
+@media(max-width:359px){
+  .bank-neurons .bank-neuron-add {padding:0 10px;font-size:12px;gap:5px}
+  .bank-neurons .bank-credits-balance span {font-size:11px}
+  .bank-neurons #bank-neuron-funding {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .bank-neurons .bank-neuron-order {border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:16px;padding:14px}
 .bank-neuron-order>strong {font-size:21px;letter-spacing:-.6px}
 .bank-neurons .bank-neuron-order p,.bank-neurons .bank-neuron-order small {display:block;font-size:12px;margin:6px 0;line-height:1.47}
@@ -63,3 +76,7 @@
 .bank-neuron-market h3 {margin:18px 0 10px;font-size:20px;letter-spacing:-.5px}
 .bank-neuron-market .small-copy {margin:10px 0;line-height:1.5;color:var(--bank-text-muted,#52698e)}
 .bank-neuron-market h3:last-child {padding-top:16px;border-top:1px solid var(--line,var(--bank-line-subtle,#dfe6ef))}
+
+.bank-neurons .bank-neuron-amount{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.bank-neuron-amount input{width:45%;min-width:0;padding:9px 12px;text-align:right;font:inherit;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit;background:transparent;border:1px solid var(--bank-line-subtle,#dfe6ef);border-radius:12px}
+.bank-neurons .bank-neuron-amount + .small-copy{font-size:12px;line-height:1.5;margin:12px 0;color:var(--bank-text-secondary,#475c78)}

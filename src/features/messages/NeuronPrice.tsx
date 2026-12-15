@@ -1,69 +1,28 @@
 import { NeuronPlot } from "./NeuronPlot";
 import { NeuronHistory } from "./NeuronHistory";
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {useKaiKlok} from '../../components/useKaiKlok';
-
-export type NeuronPool={assetId:string;units:string;poolCents:string;paused:boolean};
-type Point={savingsMicrosMs?:string;pool?:NeuronPool;pulse:number;price:number;cost:string;units:string;messages:number;attempts:number};
-const dollars=(micros:number)=>'$'+(micros/1e6).toFixed(6);
-function series(value:unknown):Point[]{
- if(!Array.isArray(value)||!value.length||value.length>60)throw Error('PRICE_UNAVAILABLE');
- let previous=0;
- for(const p of value){
-  if(![p?.pulse,p?.price,p?.messages,p?.attempts].every(Number.isSafeInteger)||p.pulse<=previous||
-    p.messages<0||p.attempts<p.messages||!/^\d{1,19}$/.test(p.cost)||!/^\d{1,19}$/.test(p.units))throw Error('PRICE_INVALID');
-  const units=BigInt(p.units),cost=BigInt(p.cost);
-  let price=units?Math.max(2000,Number((5n*cost+units-1n)/units)):10000;
-  if(p.savingsMicrosMs!==undefined){
-    if(typeof p.savingsMicrosMs!=='string'||!/^(0|[1-9]\d{0,37})$/.test(p.savingsMicrosMs))throw Error('PRICE_INVALID');
-    const savings=BigInt(p.savingsMicrosMs);
-    if(savings>(2000n*units-cost)*86400000n)throw Error('PRICE_INVALID');
-    if(units)price=Math.max(price,10000-Number(5n*savings/(86400000n*units)));
-  }
-  if((units===0n)!==(p.messages===0)||(!units&&cost)||p.price!==price)throw Error('PRICE_INVALID');
-  if(p.pool!==undefined&&(!p.pool||!/^[a-f0-9]{64}$/.test(p.pool.assetId)||typeof p.pool.paused!=='boolean'||
-    ![p.pool.units,p.pool.poolCents].every(x=>typeof x==='string'&&/^(0|[1-9]\d{0,18})$/.test(x))))throw Error('PRICE_INVALID');
-  previous=p.pulse;
- }
- return value;
-}
-
-export function NeuronPrice({active,onPool}:{active:boolean;onPool?:(pool:NeuronPool|undefined)=>void}){
- const {visible,pulse}=useKaiKlok(active);
- const accepted=useRef<{local:number;observed:number} | null>(null);
- const [points,show]=useState<Point[]>([]);
- const [failed,fail]=useState(false);
+import {useEffect,useMemo,useState} from "react";
+import {useNeuronMarket,forecastMicros,dollars,type NeuronPool} from "./neuron-pulse";
+export type {NeuronPool} from "./neuron-pulse";
+export function NeuronPrice({active,onPool,onRate}:{active:boolean;onPool?:(pool:NeuronPool|undefined)=>void;onRate?:(rate:number|undefined)=>void}){
+ const {visible,pulse,series:points,unavailable:failed}=useNeuronMarket(active);
  const [selection,select]=useState<number>();
- useEffect(()=>{
-  if(!active||!visible)return;
-  const controller=new AbortController();
-  void fetch('https://receiz.com/api/usage/neurons',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(4500)])})
-   .then(async response=>{if(!response.ok)throw Error('PRICE_UNAVAILABLE');return series(await response.json());})
-   .then(data=>{if(controller.signal.aborted)return;
-      const previous=accepted.current, observed=data.at(-1)!.pulse;
-      if(previous && (observed<previous.observed ||
-          (observed===previous.observed && pulse>previous.local && observed!==pulse))){
-        fail(true);
-        return;
-      }
-      if(previous?.observed!==observed)accepted.current={local:pulse,observed};
-      show(data);onPool?.(data.at(-1)?.pool);fail(false);})
-   .catch(()=>{if(!controller.signal.aborted)fail(true);});
-  return ()=>controller.abort();
- },[pulse,active,visible,onPool]);
  const last=points.at(-1);
+ useEffect(()=>{if(!failed&&last)onPool?.(last.pool);},[last,failed,onPool]);
+ useEffect(()=>{onRate?.(failed?undefined:last?.price);},[failed,last?.price,onRate]);
   const samples=useMemo(()=>points.map(p=>({
     index:points.length===1?1:p.pulse-points[0].pulse,
-    value:p.price,
+    value:forecastMicros(p),
   })),[points]);
  if(!last)return <p>{failed?'Live price unavailable. Check your funding quote below.':'Reading the latest pulse…'}</p>;
   const index=points.findIndex(p=>p.pulse===selection);
   const point=points[index]??last;
   const cost=Number(point.cost),units=Number(point.units);
-  const first=points[0], change=(last.price/first.price-1)*100;
-  const prices=points.map(p=>p.price);
+  const first=points[0], prices=samples.map(p=>p.value);
+  const change=(prices[prices.length-1]/prices[0]-1)*100;
+  const projected=point.savingsMicrosMs!==undefined&&point.messages>0;
+  const formatPlot=(value:number)=>"$"+(value/1e6).toFixed(last.savingsMicrosMs!==undefined?9:6);
   const measured=points.length>1&&last.messages>0&&first.messages>0;
-  const delta=measured?(change>0?"+":"")+change.toFixed(2)+"%":"";
+  const delta=measured?(change>0?"+":"")+change.toFixed(change!==0&&Math.abs(change)<0.01?4:2)+"%":"";
   const label=failed?"Paused":index>=0?"Pulse":last.pulse!==pulse?"Last":last.messages?"Live":"Estimate";
   return <section className="bank-neuron-graph" aria-label="Twin Neuron price">
     <div><strong>{dollars(point.price)} {last.pool?"usage rate":"per Neuron"}</strong><small>{label} · {point.pulse.toLocaleString()}</small></div>
@@ -74,12 +33,15 @@ export function NeuronPrice({active,onPool}:{active:boolean;onPool?:(pool:Neuron
       <span>Cost per reply · 24h avg</span>
       <b>{point.messages?dollars(cost/point.messages):"No measured replies"}</b>
     </div>
+    {projected&&<div><span>Forecast before rounding</span>
+      <b>{formatPlot(prices[index>=0?index:prices.length-1])}</b></div>}
     <NeuronPlot samples={samples} slots={Math.max(2,last.pulse-first.pulse+1)} selected={index} pulse={failed||last.pulse!==pulse||!active||!visible?undefined:last.pulse}
       name="Inspect Neuron price" inspect={i=>select(i===undefined?undefined:points[i]?.pulse)}
       describe={i=>"Pulse "+points[i].pulse.toLocaleString()+" · "+dollars(points[i].price)+
+        (points[i].savingsMicrosMs!==undefined&&points[i].messages?" · "+formatPlot(prices[i])+" forecast before rounding":"")+
         (points[i].messages?" · "+dollars(Number(points[i].cost)/points[i].messages)+" average inference cost per reply":" · No measured replies")}/>
     <div><small>{last.pulse-first.pulse+1} {last.pulse===first.pulse?"pulse":"pulses"} {delta}</small>
-      <small>{dollars(Math.min(...prices))} – {dollars(Math.max(...prices))}</small></div>
+      <small>{formatPlot(Math.min(...prices))} – {formatPlot(Math.max(...prices))}</small></div>
 
    {!failed&&last.pool&&index<0&&<div>
      <strong>{last.pool.paused?'Buys paused':dollars(Math.max(last.price,Number(last.pool.poolCents)*10000/Math.max(1,Number(last.pool.units))))+' base per NEU'}</strong>

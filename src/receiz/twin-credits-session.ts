@@ -1,8 +1,8 @@
 import type {OpenIdentity} from './native-identity';
-import type {TwinUpgradeInput,TwinUpgradeResult} from './twin-upgrade';
+import type {NeuronShare,TwinUpgradeInput,TwinUpgradeResult} from './twin-upgrade';
 import {readTwinCreditFunding,creditFundingDollars,type TwinCreditFunding} from './twin-credit-funding';
 import type{CardCheckout}from'./card-deposit';
-type State={checkout:(CardCheckout&{credits?:string})|null;balance:TwinUpgradeResult['creditsBalance']|null;funding:TwinCreditFunding|null;reserveEligible:boolean;fundingStarted:boolean;pending:boolean;uncertain:boolean;settled:boolean;error:string;notice:string;amountUsd:string|null};
+type State={share?:NeuronShare;readError?:boolean;checkout:(CardCheckout&{credits?:string})|null;balance:TwinUpgradeResult['creditsBalance']|null;funding:TwinCreditFunding|null;reserveEligible:boolean;fundingStarted:boolean;pending:boolean;uncertain:boolean;settled:boolean;error:string;notice:string;amountUsd:string|null};
 const sessions=new WeakMap<OpenIdentity,ReturnType<typeof createSession>>();
 function createSession(identity:OpenIdentity){
  let state:State={checkout:null,balance:null,funding:null,reserveEligible:true,fundingStarted:false,pending:false,uncertain:false,settled:false,error:'',notice:'',amountUsd:null},operation:Extract<TwinUpgradeInput,{action:'credits-checkout'}>|null=null,quoteIntent:{operationId:string;amountUsd:string}|null=null,deposit=false,depositCredited=false,flight:Promise<void>|null=null;
@@ -18,7 +18,9 @@ function createSession(identity:OpenIdentity){
  }
  function run(input:TwinUpgradeInput){return perform(()=>request(input),input.action==='credits-checkout'||input.action==='credits-purchase');}
  async function start(amountUsd:string):Promise<void>{await hydrate();if(recoveredIntent)return;if(flight)return flight.then(()=>start(amountUsd));if(operation||state.checkout||state.uncertain||state.settled)return Promise.resolve();if(!/^\d{1,4}(?:\.\d{1,2})?$/.test(amountUsd)||Number(amountUsd)<10||Number(amountUsd)>1000)return Promise.resolve();operation={action:'credits-checkout',amountUsd,operationId:quoteIntent?.operationId??crypto.randomUUID()};publish({amountUsd});return run(operation);}
- async function prepare(amountUsd:string):Promise<void>{await hydrate();if(flight)return flight.then(()=>prepare(amountUsd));if(state.fundingStarted||state.checkout||state.uncertain||state.settled)return Promise.resolve();if(quoteIntent?.amountUsd===amountUsd&&state.funding&&Date.parse(state.funding.quote.expiresAt)>Date.now())return Promise.resolve();deposit=false;depositCredited=false;quoteIntent={operationId:crypto.randomUUID(),amountUsd};publish({amountUsd,funding:null,notice:state.funding?.purchase?.status==='quote_expired'?'Expired quote · '+BigInt(state.funding.quote.credits).toLocaleString()+' Neurons':''});return run({action:'credits-quote',...quoteIntent,fundingMode:'balance'});}
+ async function prepare(amountUsd:string):Promise<void>{
+   try{await hydrate();}catch{publish({error:'Recover your previous purchase before continuing.'});return;}
+   if(flight)return flight.then(()=>prepare(amountUsd));if(state.fundingStarted||state.checkout||state.uncertain||state.settled)return Promise.resolve();if(quoteIntent?.amountUsd===amountUsd&&state.funding&&Date.parse(state.funding.quote.expiresAt)>Date.now())return Promise.resolve();deposit=false;depositCredited=false;quoteIntent={operationId:crypto.randomUUID(),amountUsd};publish({amountUsd,funding:null,notice:state.funding?.purchase?.status==='quote_expired'?'Expired quote · '+BigInt(state.funding.quote.credits).toLocaleString()+' Neurons':''});return run({action:'credits-quote',...quoteIntent,fundingMode:'balance'});}
  async function approve(){if(flight)return;if(!quoteIntent||!state.funding||state.fundingStarted)return;const q=state.funding.quote;if(Date.parse(q.expiresAt)<=Date.now()){publish({error:'This funding quote expired. Reopen the top-up to review current funding.'});return;}publish({fundingStarted:true});
   if(!state.reserveEligible||q.bankContributionUsdCents==='0'){await start(quoteIntent.amountUsd);return;}
   if(q.cardShortfallUsdCents==='0'){await run({action:'credits-purchase',operationId:quoteIntent.operationId,...(state.funding?.quote.schema==='receiz.usage.balance-purchase.quote.v1'?{fundingMode:'balance' as const}:{})});return;}
@@ -26,12 +28,36 @@ function createSession(identity:OpenIdentity){
  }
  async function resumeReserve(){if(!quoteIntent)throw Error('CREDIT_QUOTE_REQUIRED');await request({action:'credits-purchase-status',operationId:quoteIntent.operationId,...(state.funding?.quote.schema==='receiz.usage.balance-purchase.quote.v1'?{fundingMode:'balance' as const}:{})});if(state.funding?.purchase?.status==='ready')await request({action:'credits-purchase',operationId:quoteIntent.operationId,...(state.funding?.quote.schema==='receiz.usage.balance-purchase.quote.v1'?{fundingMode:'balance' as const}:{})});}
  async function check(){if(flight)return flight;if(deposit&&state.checkout&&quoteIntent){return perform(async()=>{if(!depositCredited){const status=await identity.checkCardDeposit(state.checkout as CardCheckout);if(status.status!=='credited'){publish({notice:'Your card funding is not confirmed yet. Your conversation stays available.'});return;}depositCredited=true;}await resumeReserve();},true);}if(state.checkout)return run({action:'credits-status',sessionId:state.checkout.sessionId});if(quoteIntent&&state.fundingStarted)return perform(resumeReserve,true);return run({action:'credits-balance'});}
+ let reading:Promise<void>|undefined;
+ function reflectBalance(share:NeuronShare){
+   publish({share,readError:false,balance:{totalRemaining:share.totalRemaining,purchasedRemaining:share.purchased,grantRemaining:share.grantRemaining}});
+ }
+ // A display read is independent of the purchase flight. A later move or
+ // settlement always wins over a slow response from opening the panel.
+ function open(account:boolean){
+   if(reading)return reading;
+   const previous=state.balance;
+   const read=identity.upgradeTwin?.({action:account?'visitor-share':'credits-balance'});
+   reading=Promise.all([
+     hydrate().catch(()=>publish({error:'Reopen to recover your previous purchase.'})),
+     Promise.resolve(read).then(result=>{
+       if(state.balance!==previous)return;
+       if(result?.share)reflectBalance(result.share);
+       else if(result?.creditsBalance)publish({balance:result.creditsBalance,readError:account});
+       else publish({readError:true});
+     }).catch(()=>{if(state.balance===previous)publish({readError:true});}),
+   ]).then(()=>{}).finally(()=>{reading=undefined;});
+   return reading;
+ }
+ function select(amountUsd:string){
+   if(flight||state.fundingStarted||state.checkout||state.uncertain||state.settled||state.amountUsd===amountUsd)return;
+   quoteIntent=null;
+   publish({amountUsd,funding:null,notice:'',error:''});
+ }
  return{known:()=>state,subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},start,prepare,approve,check,
   newTopUp(){if(!state.settled||flight)return;operation=null;quoteIntent=null;recoveredIntent=false;deposit=false;depositCredited=false;publish({checkout:null,funding:null,reserveEligible:true,fundingStarted:false,settled:false,uncertain:false,amountUsd:null,error:'',notice:''});},
   retry(){if(deposit&&!state.checkout&&quoteIntent){const q=state.funding!.quote;return perform(async()=>{const cents=BigInt(q.cardShortfallUsdCents)<50n?'50':q.cardShortfallUsdCents,checkout=await identity.beginCardDeposit(creditFundingDollars(cents),true);if(checkout.amountUsdCents!==cents)throw Error('CREDIT_FUNDING_MISMATCH');publish({checkout,uncertain:false});},true);}return operation&&!state.checkout?run(operation):check();},
-  reflectBalance({totalRemaining,purchased,grantRemaining}:import('./twin-upgrade').NeuronShare){
-    publish({balance:{totalRemaining,purchasedRemaining:purchased,grantRemaining}});
-  },
+  reflectBalance,open,select,
   balance(){return perform(async()=>{await hydrate();await request({action:'credits-balance'});});},
  };
 }

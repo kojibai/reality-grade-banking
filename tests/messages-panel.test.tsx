@@ -652,6 +652,11 @@ it('opens a secure credit top-up from the message box and returns to the same dr
   await act(async()=>balance.resolve(result));
   await vi.waitFor(()=>{
    expect(f.host.querySelector('.bank-credits-balance strong')?.textContent).toBe('150');
+   expect(upgradeTwin.mock.calls.map(call=>call[0].action)).toEqual(['credits-balance']);
+   expect(f.host.querySelector<HTMLButtonElement>('.bank-twin-credits .primary-button')?.disabled).toBe(false);
+  });
+  await f.click('Buy Neurons');
+  await vi.waitFor(()=>{
    expect(upgradeTwin.mock.calls.map(call=>call[0].action)).toEqual(['credits-balance','credits-quote']);
    expect(f.host.querySelector<HTMLButtonElement>('.bank-twin-credits .primary-button')?.disabled).toBe(false);
   });
