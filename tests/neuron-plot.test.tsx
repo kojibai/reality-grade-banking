@@ -25,3 +25,25 @@ it('connects real samples through quiet days without inventing volume or selecta
     expect(host.querySelector('svg')).toBeNull();
   }finally{await act(async()=>root.unmount());}
 });
+
+it('stays live under the opening tap but tracks deliberate chart movement',async()=>{
+  const host=document.createElement('div'),root=createRoot(host),inspect=vi.fn();
+  try{
+    await act(async()=>root.render(<NeuronPlot samples={[{index:0,value:1},{index:1,value:2}]} slots={2}
+      selected={-1} name="Live" describe={String} inspect={inspect}/>));
+    const svg=host.querySelector('svg')!;
+    vi.spyOn(svg,'getBoundingClientRect').mockReturnValue(new DOMRect(0,0,314,80));
+    const move=(pointerType:string,movementX:number,buttons=0)=>{
+      const event=new PointerEvent('pointermove',{bubbles:true,pointerType,isPrimary:true,buttons,clientX:10});
+      Object.defineProperties(event,{movementX:{value:movementX},movementY:{value:0}});
+      svg.dispatchEvent(event);
+    };
+    move('mouse',0);
+    expect(inspect).not.toHaveBeenCalled();
+    move('mouse',2);
+    move('touch',0,1);
+    expect(inspect.mock.calls).toEqual([[0],[0]]);
+    svg.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch',isPrimary:true}));
+    expect(inspect).toHaveBeenLastCalledWith(undefined);
+  }finally{await act(async()=>root.unmount());}
+});

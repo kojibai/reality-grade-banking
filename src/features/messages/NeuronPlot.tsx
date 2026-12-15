@@ -41,6 +41,9 @@ export function NeuronPlot({samples,slots,name,describe,selected,inspect,pulse}:
   const follow=()=>inspect(undefined);
   function move(event:React.PointerEvent<SVGSVGElement>){
     if(!event.isPrimary)return;
+    // WebKit can send a stationary mouse move when the chart opens under a tap.
+    if(event.type==="pointermove"&&event.pointerType==="mouse"&&!event.buttons&&
+       event.movementX===0&&event.movementY===0)return;
     const rect=event.currentTarget.getBoundingClientRect();
     if(!rect.width)return;
     const at=314*(event.clientX-rect.left)/rect.width;

@@ -7,7 +7,7 @@
 .bank-neuron-plans .bank-upgrade-plan>p {margin:9px 0 0}
 .bank-neuron-more {margin-top:16px}
 .bank-neuron-more button {padding:0;text-decoration:underline}
-.bank-neurons.bank-twin-credits {padding:14px 0}
+.bank-neurons.bank-twin-credits {padding:14px 0;animation:none}
 .bank-neurons .bank-credits-balance {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;margin:2px 0 18px}
 .bank-credits-balance>div {min-width:0}
 .bank-neurons .bank-credits-balance strong {display:block;line-height:1.08;font-size:32px;letter-spacing:-1.2px;color:var(--navy);overflow-wrap:anywhere}
