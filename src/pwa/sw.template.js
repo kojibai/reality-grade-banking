@@ -621,7 +621,7 @@ self.addEventListener('fetch', event => {
   // Optional Coherent code only. Keep it out of shell installation and never
   // cache a conversation, response, model weight or arbitrary path here.
   if (event.request.method === 'GET' && !url.search &&
-      (url.pathname === '/coherent-v2/mind-coherent.js' || url.pathname === '/coherent-v2/mind-coherent-worker.js')) {
+      (url.pathname === '/coherent-v2/twin-worker.js' || url.pathname === '/coherent-v2/mind-coherent.js' || url.pathname === '/coherent-v2/mind-coherent-worker.js')) {
     event.respondWith((async () => {
       const cache = await caches.open('bankeiz-coherent-v2').catch(() => null);
       const held = await cache?.match(url.href);

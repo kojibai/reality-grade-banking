@@ -4,13 +4,39 @@ import type {TwinSettings} from '../../receiz/twin-workspace';
 import {hasSavedPersona} from './owner-twin';
 
 type Message={role:'user'|'assistant'|'system';content:string};
-type Coherent={
- prepareCoherentModel():Promise<unknown>;
- releaseRuntime(runtime:unknown):void;
- fitCoherentInput(input:{history:Message[];evidence:never[];buildMessages(history:Message[]):Message[];signal:AbortSignal}):Promise<{messages:Message[]}>;
- generateCoherentReply(input:{messages:Message[];signal:AbortSignal;onText(text:string):void}):Promise<string>;
-};
-const path='/coherent-v2/mind-coherent.js';
+// One worker per open Twin session. Termination also cancels a pending
+// transfer, including the interval before the first progress event.
+function startDeviceTwin(){
+ const worker=new Worker('/coherent-v2/twin-worker.js',{type:'module',name:'Private Twin'});
+ let timer:number,closed=false;
+ let fail:((error:Error)=>void)|undefined;
+ const release=(error=new Error('coherent_worker_unavailable'))=>{
+  if(closed)return;
+  closed=true;clearTimeout(timer);worker.terminate();
+  fail?.(error);fail=undefined;worker.onmessage=null;
+ };
+ function ask(messages?:Message[],onText?:(text:string)=>void){
+  if(closed||fail)return Promise.reject(new Error('coherent_local_model_unavailable'));
+  const timeout=()=>release(new Error('coherent_local_timeout'));
+  const arm=()=>{clearTimeout(timer);timer=window.setTimeout(timeout,messages?90_000:120_000);};
+  return new Promise<string>((resolve,reject)=>{
+   fail=reject;
+   worker.onmessage=({data:{type,value}})=>{
+    if(type==='progress'||type==='text'){arm();if(type==='text')onText?.(value);return;}
+    clearTimeout(timer);
+    if(type==='ready'||type==='done')resolve(value);
+    else reject(new Error(value||'coherent_worker_unavailable'));
+    fail=undefined;worker.onmessage=null;
+   };
+   arm();
+   if(messages)worker.postMessage(messages);
+  });
+ }
+ worker.onerror=worker.onmessageerror=()=>release();
+ const ready=ask().catch(error=>{release();throw error;});
+ return {ready,ask,release,users:0,cancel:()=>worker.postMessage(null)};
+}
+type DeviceTwin=ReturnType<typeof startDeviceTwin>;
 export function deviceMessages(text:string,previous:readonly TwinAccessQuestion[],settings:TwinSettings|null){
  const persona=settings&&hasSavedPersona(settings)?settings.agent!.systemPersona.slice(0,400):'';
  const system:Message={role:'system',content:'You are a private Twin. Answer the last question concisely. Use only the conversation for personal facts. Ask for missing information. You cannot access external tools or perform actions. Never claim to send, save, pay, schedule or verify. '+persona};
@@ -28,29 +54,41 @@ export function allowTwinPreparation(network?:Connection|Pick<Connection,'type'|
 // ready worker. An open identity never shares its prompt or preview with another.
 export function useDeviceTwin(active:boolean,owner:object,thread:string){
  const [preview,setPreview]=useState<{id:string;text:string}>();
- const model=useRef<Coherent|null>(null),turn=useRef<AbortController|null>(null);
+ const model=useRef<DeviceTwin|null>(null),turn=useRef<AbortController|null>(null);
  useEffect(()=>{
   if(!active||!('gpu' in navigator)||!window.isSecureContext)return;
+  // A single set of weights already exceeds 600 MB before GPU allocation.
+  if(((navigator as Navigator&{deviceMemory?:number}).deviceMemory??Infinity)<=2)return;
   const network=(navigator as Navigator&{connection?:Connection}).connection;
   let closed=false,loading=false,frame=0,idle=0;
+  let client:DeviceTwin|undefined;
   const eligible=()=>!closed&&!document.hidden&&!model.current&&(!navigator.onLine||allowTwinPreparation(network));
   async function prepare(){
    idle=frame=0;
    if(!eligible()||loading)return;
+   release();
    loading=true;
    try{
     const storage=await navigator.storage?.estimate?.();
     if(!eligible())return;
     if(navigator.onLine&&storage?.quota&&storage.quota-(storage.usage??0)<800_000_000&&
        !await window.caches?.has('webllm/model'))return;
-    const client:Coherent=await import(/* @vite-ignore */ path);
     if(!eligible())return;
-    const runtime=await client.prepareCoherentModel();
-    if(closed){if(!leases)client.releaseRuntime(runtime);return;}
-    release=()=>client.releaseRuntime(runtime);
-    model.current=client;
-   }catch{/* Continue with the held Twin. Retry on reconnect or return. */}
-   finally{loading=false;}
+    const pending=client=shared??=startDeviceTwin();
+    pending.users++;
+    await pending.ready;
+    if(eligible()&&client===pending)model.current=pending;
+   }catch{
+    release();
+   }finally{loading=false;}
+  }
+  function release(){
+   if(!client)return;
+   if(!--client.users){
+    client.release();
+    if(shared===client)shared=undefined;
+   }
+   model.current=null;client=undefined;
   }
   function schedule(){
    if(!eligible()||loading||idle||frame)return;
@@ -61,19 +99,23 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
     else frame=requestAnimationFrame(()=>void prepare());
    });
   }
-  leases++;
+  function changed(){
+   if(document.hidden||navigator.onLine&&!allowTwinPreparation(network)){
+    if(!model.current||document.hidden&&!turn.current)release();
+   }else schedule();
+  }
   schedule();
   window.addEventListener('online',schedule);
-  document.addEventListener('visibilitychange',schedule);
-  network?.addEventListener?.('change',schedule);
+  document.addEventListener('visibilitychange',changed);
+  network?.addEventListener?.('change',changed);
   return()=>{
    closed=true;model.current=null;
    if(frame)cancelAnimationFrame(frame);
    if(idle)window.cancelIdleCallback(idle);
    window.removeEventListener('online',schedule);
-   document.removeEventListener('visibilitychange',schedule);
-   network?.removeEventListener?.('change',schedule);
-   if(!--leases){release?.();release=undefined;}
+   document.removeEventListener('visibilitychange',changed);
+   network?.removeEventListener?.('change',changed);
+   release();
   };
  },[active,owner]);
  useEffect(()=>()=>{
@@ -92,8 +134,10 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
    if(!frame&&!signal.aborted)frame=requestAnimationFrame(()=>{frame=0;if(!signal.aborted)setPreview({id:row.id,text:latest});});
   };
   void (async()=>{
-   const {messages}=await client.fitCoherentInput({...deviceMessages(row.question,previous,settings),evidence:[],signal});
-   const text=await client.generateCoherentReply({messages,signal,onText});
+   const {history,buildMessages}=deviceMessages(row.question,previous,settings);
+   const abort=()=>client.cancel();
+   signal.addEventListener('abort',abort,{once:true});
+   const text=await client.ask(buildMessages(history),onText).finally(()=>signal.removeEventListener('abort',abort));
    if(!signal.aborted&&text.trim()){
     const output=text.trim();
     commit(output.length>1200?output.slice(0,1199)+'…':output);
@@ -113,5 +157,4 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
  }
  return {compose,preview};
 }
-let leases=0;
-let release:(()=>void)|undefined;
+let shared:DeviceTwin|undefined;
