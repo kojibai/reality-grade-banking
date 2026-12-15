@@ -81,6 +81,18 @@ function bankHelp(q:string,prior?:TwinAccessQuestion){
 export function localTwinReply({identity,uid,question,previous,ledger,relationship,settings}:Input){
  const q=question.toLowerCase().replaceAll('’',"'").trim();
  const prior=previous.at(-1);
+ // A previous generation isn't evidence of what a real person said.
+ const reported=q.match(/^(?:do you remember |can you remember )?what did ((?:my |our )?[\p{L}’'-]+(?: [\p{L}’'-]+)?) (?:say|tell (?:me|us)|write|think|decide|promise)\b/iu);
+ if(reported&&reported[1]!=='i'){
+  const speaker=reported[1];
+  for(let i=previous.length-1;i>=0;i--){
+   const line=previous[i].question.replace(/^(?:remember|note)(?: that)? /i,'');
+   const lowered=line.toLowerCase().replaceAll('’',"'");
+   if(lowered.startsWith(speaker+' ')&&/^(?:said|told (?:me|us)|wrote|thought|decided|promised)\b/.test(lowered.slice(speaker.length+1)))
+    return local('You wrote “'+clip(line)+'”');
+  }
+  return local('I don’t have their words in this conversation. If you share what they said, I can help you think it through.');
+ }
  const conversation=conversationalReply(question,previous);
  if(conversation)return local(conversation);
  if(/^(?:hi|hey|hello|good (?:morning|evening|afternoon))\b[ !,.?]*(?:twin|there)?[ !,.?]*$/.test(q)){
@@ -94,7 +106,7 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   const help=bankHelp(q.replace(/^(?:(?:please|can you|could you|would you|tell me) )+/,''),prior);
   if(help)return local(help);
  }
- if(/^(?:what can you|who are you|how (?:can|do) you|help[?!. ]*$)/.test(q))return local(relationship!==undefined
+ if(/^(?:what can you(?: do| help(?: me)? with)?|who are you|how (?:can|do) you (?:help(?: me)?|work)|help)[?!. ]*$/.test(q))return local(relationship!==undefined
   ?'I’m your Twin. I can find shared work in this conversation or help you draft a reply. Nothing goes to the other person until you send it.'
   :'I can check your saved calendar, sort your day, look up payments, or draft a reply. Try “I have 30 minutes. I need to call Sam (10 min), review a quote (20 min) and write a report (40 min).”');
  if(note.test(question))return local('I’ll keep that in this conversation. You can ask me what you told me while it’s in our recent messages.');
@@ -132,7 +144,8 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   if(!uid||!held||held.wallet.userId!==uid||isWalletQuoteHeld(held))return local('I can’t confirm a balance from this device. Open your wallet to check the latest amount.');
   return local('Your last saved wallet balance was '+formatMoney(held.wallet.totalUsdCents)+' on '+date(Date.parse(held.observedAt))+'. Open your wallet for the latest available amount.');
  }
- if(/\b(?:calendar|today|tomorrow|meetings?|appointments?|what's next|schedule)\b/.test(q)&&!/\b(?:payments?|transfers?|received|sent|spend|spent|paid|transactions?|ledger)\b/.test(q)){
+ if((/\b(?:calendar|meetings?|appointments?|what's next|schedule)\b/.test(q)||
+   /^(?:today|tomorrow|what(?:'s| is| do i have| have i got)(?: on| for| happening| planned| coming up)? (?:today|tomorrow)|(?:am i|are we) (?:busy|free) (?:today|tomorrow))[?!. ]*$/.test(q))&&!/\b(?:payments?|transfers?|received|sent|spend|spent|paid|transactions?|ledger)\b/.test(q)){
   const organizer=uid?identity.knownOrganizerDisplay?.():null,now=new Date();
   const day=new Date(now);if(q.includes('tomorrow'))day.setDate(day.getDate()+1);
   const events=organizer?.accountUid===uid?visibleOrganizerEvents(organizer.events??[]).filter(e=>e.ownerUserId===uid&&e.source!=='system'&&Date.parse(e.endAt)>=now.getTime()
@@ -141,7 +154,9 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
  }
  const followUp=/^(?:and )?(?:when|how much|what about|show me|tell me more|the one before|previous|who was|which one|more detail)/.test(q);
  const topic=followUp&&prior?prior.question+' '+question:question;
- if(followUp&&prior?.recordId||/\b(?:payments?|transfers?|transactions?|sent|received|paid|spend|spent|activity|receipts?|purchases?|ledger)\b/i.test(topic)){
+ const accountActivity=/\b(?:(?:my|account|recent|wallet|payment|bank|ledger|last|saved) activity|activity (?:on|in|from) my (?:account|wallet))\b|^activity[?!. ]*$/i;
+ const movements=/\b(?:payments?|transfers?|transactions?|(?:sent|received|paid|spend|spent)(?! (?:some |more |less |my )?(?:time|hours?|days?|minutes?|years?|weekends?|attention|a letter|an? (?:email|message))\b)|receipts?|purchases?|ledger)\b/i;
+ if(followUp&&prior?.recordId||accountActivity.test(topic)||movements.test(topic)){
   const rows=uid?(ledger?.accountUid===uid?ledger.records:peekPrivateHistory(identity,uid)?.records):undefined;
   const payments=/\b(?:payments?|transfers?|sent|received|paid|spend|spent)\b/i.test(topic);
   const person=topic.match(/\b(?:to|from|with)\s+@?([\p{L}\p{N}_-]+)/iu)?.[1]?.toLowerCase();
@@ -212,13 +227,18 @@ export function localTwinReply({identity,uid,question,previous,ledger,relationsh
   return local('Start small. Name one thing that’s due soon and one thing you could finish in five minutes. We can decide between them together.');
  if(/(?:getting started|where (?:do i|to) start|(?:what|which one) (?:i |to |should i )?do first|what to do first|prioriti[sz]e my tasks)/.test(q))
   return local('Give me two or three things on your mind. Add any deadlines and how much time you have. I’ll suggest one thing to start with.');
- if(/\b(?:i feel|i'm feeling|stressed|stressing me out|overwhelmed|anxious|worried)\b/.test(q))return local('Let’s take one thing at a time. What feels most urgent right now?');
+ if(/\b(?:i feel|i'm feeling|stressed|stressing me out|overwhelmed|anxious|worried)\b/.test(q)&&
+   !/\?|\b(?:help me (?:with|write|understand|think|decide)|write|suggest|give me|tell me|explain|brainstorm|create|compose|why|how|what if)\b/.test(q))return local('Let’s take one thing at a time. What feels most urgent right now?');
  const organizing=q.match(/^(?:i'm trying to |i need to |help me |can you help me )(?:put together|organi[sz]e|plan) (.{1,120}?)(?:[.?!]|$)/);
  if(organizing)return local('Let’s plan '+organizing[1]+'. When does it need to happen? Tell me what’s already decided and which tasks are still open.');
  const goal=question.match(/^(?:please\s+)?(?:help me (?:plan|start|organize)|i want to|my goal is to|make a plan (?:for|to))\s+(.+)/i)?.[1];
+ const choice=question.match(/\b(?:torn between|deciding between|choose between|choosing between|debating between)\s+([^.!?]{2,90}?) and ([^.!?]{2,90})/i);
+ if(choice)return {...local('What would you miss most about '+choice[1]+' if you chose '+choice[2]+'?'),compose:true as const};
  const fallback=goal?'For “'+clip(goal)+'”, what would count as done today? Send me the tasks and the minutes each one takes. I can work out what fits.':
   /\b(?:rewrite|draft|message|email|write)\b/.test(q)?'Who is this for, and what should they know? Try “Draft an email to Sam about Friday’s deadline.”':
   /\b(?:analy[sz]e|understand|compare|explain|research|summari[sz]e)\b/.test(q)?'Which part matters most to you? I can work with a passage you share here or compare numbers from your saved payments.':
-  'What outcome do you want? I can turn a list into a plan, work through a budget or help you find the right words.';
+  /\b(?:story|poem|lyrics?|song|brainstorm|ideas?|creative|imagery)\b/.test(q)?'What should someone picture or feel? Give me one detail you want to build around.':
+  /^(?:how|why|what|when|where|who|can you|could you)\b/.test(q)?'I don’t have a reliable answer to that yet. If you share an example, we can work through it together.':
+  'What’s the part you most want to figure out?';
  return {...local(fallback),compose:true as const};
 }

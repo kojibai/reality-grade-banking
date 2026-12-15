@@ -2,7 +2,7 @@
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect,it,vi} from 'vitest';
-import {useDeviceTwin} from '../src/features/messages/useDeviceTwin';
+import {deviceMessages,useDeviceTwin} from '../src/features/messages/useDeviceTwin';
 
 it('keeps constrained chat light and stops a pending shared worker on exit or Data Saver',async()=>{
  const root=createRoot(document.createElement('div'));
@@ -86,7 +86,7 @@ it('starts touch preparation only on a useful turn and releases a reply that fin
   act(ask);
   await vi.advanceTimersByTimeAsync(80);
   await act(async()=>{worker.onmessage!(new MessageEvent('message',{data:{type:'ready'}}));});
-  act(ask);
+  // A first question still on screen runs automatically once ready.
   expect(worker.postMessage).toHaveBeenCalledOnce();
   const hidden=vi.spyOn(document,'hidden','get').mockReturnValue(true);
   document.dispatchEvent(new Event('visibilitychange'));
@@ -98,5 +98,56 @@ it('starts touch preparation only on a useful turn and releases a reply that fin
  }finally{
   act(()=>root.unmount());
   vi.restoreAllMocks();vi.useRealTimers();vi.unstubAllGlobals();
+ }
+});
+
+it('stays inside the previous prompt budget, keeps complete pairs and respects a topic reset',()=>{
+ const rows=Array.from({length:20},(_,i)=>({id:String(i),question:'Prompt '+i,answer:'Answer '+i}));
+ const ask=(q:string)=>deviceMessages(q,rows,null).history;
+ expect(ask('Continue')).toHaveLength(24);
+ expect(ask('Continue')[0].content).toBe('Prompt 8');
+ expect(ask('New topic. Why is the sky blue?')).toHaveLength(0);
+ rows[17].question='Switch topics. Tell me about coral';
+ expect(ask('Continue')).toHaveLength(6);
+ rows[19].answer='x'.repeat(1200);rows[18].answer='y'.repeat(1200);
+ rows[17].question='z'.repeat(1200);rows[17].answer='a'.repeat(1200);
+ expect(ask('Continue')).toHaveLength(4);
+ expect(deviceMessages('More', [{...rows[18],recordId:'private'},{...rows[19],offer:true}],null).history).toEqual([]);
+});
+
+it('serializes a follow-up against the completed reply and drops deferred work on a thread switch',async()=>{
+ const root=createRoot(document.createElement('div')),owner={},commit=vi.fn(),post=vi.fn();
+ let hook!:ReturnType<typeof useDeviceTwin>,worker!:Worker;
+ vi.stubGlobal('navigator',{gpu:{},onLine:true,maxTouchPoints:0});
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ vi.stubGlobal('isSecureContext',true);
+ vi.stubGlobal('Worker',class{
+  terminate=vi.fn();
+  postMessage=post;
+  constructor(){worker=this as unknown as Worker;}
+ });
+ vi.stubGlobal('requestIdleCallback',(fn:()=>void)=>setTimeout(fn,0));
+ vi.stubGlobal('cancelIdleCallback',clearTimeout);
+ vi.useFakeTimers();
+ function Chat({id}:{id:string}){hook=useDeviceTwin(true,owner,id);return null;}
+ const emit=(type:string,value?:string)=>act(async()=>{worker.onmessage!(new MessageEvent('message',{data:{type,value}}));});
+ try{
+  await act(async()=>root.render(<Chat id="a"/>));
+  await vi.advanceTimersByTimeAsync(100);
+  await emit('ready');
+  const row={id:'1',question:'Ask me one question at a time.',answer:'initial'};
+  act(()=>hook.compose(row,[],null,text=>{row.answer=text;}));
+  act(()=>hook.compose({id:'2',question:'Go deeper'},()=>[row],null,commit));
+  expect(post).toHaveBeenCalledOnce();
+  await emit('done','What do you want? What else?');
+  expect(row.answer).toBe('What do you want?');
+  expect(post.mock.calls[1][0].at(-2)).toEqual({role:'assistant',content:row.answer});
+  act(()=>hook.compose({id:'3',question:'Continue'},[],null,commit));
+  await act(async()=>root.render(<Chat id="b"/>));
+  await emit('done','From the prior thread');
+  expect(commit).not.toHaveBeenCalled();
+  expect(post.mock.calls.filter(([v])=>v!==null)).toHaveLength(2);
+ }finally{
+  act(()=>root.unmount());vi.useRealTimers();vi.unstubAllGlobals();
  }
 });

@@ -691,7 +691,8 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
       const questions=[...currentQuestions.current,row].slice(workspaceScope?-8:-TWIN_DISPLAY_MAX_MESSAGES/2);
       currentQuestions.current=questions;setTwinAccessQuestions(questions);setNotice('');
       if(workspaceScope)retainRelationshipQuestions(questions);else identity.retainTwinAccessQuestions?.(questions);
-      if(compose&&!workspaceScope)device.compose(row,twinAccessQuestions,ownSettings,answer=>{
+      device.clearPending();
+      if(compose&&!workspaceScope)device.compose(row,()=>currentQuestions.current.slice(0,-1),ownSettings,answer=>{
         if(!alive.current||providerOwner.current!==identity||twinThreadRef.current!==selectedTwinKey)return;
         // A model answer can arrive after another local turn. Update its own
         // surviving row only, including in the existing retained projection.

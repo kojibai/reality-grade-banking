@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import type {TwinAccessQuestion} from '../../receiz/messaging-retention';
 import type {TwinSettings} from '../../receiz/twin-workspace';
 import {hasSavedPersona} from './owner-twin';
@@ -37,12 +37,56 @@ function startDeviceTwin(){
  return {ready,ask,release,users:0,cancel:()=>worker.postMessage(null)};
 }
 type DeviceTwin=ReturnType<typeof startDeviceTwin>;
+// Keep format instructions stable when a completed pair becomes history.
+const oneQuestion=/\b(?:one question (?:at a time|only)|(?:only|just) (?:ask (?:me )?)?one question)\b/i;
+const newTopic=/^(?:(?:new|different|unrelated|another) (?:topic|question|subject)|(?:let['’]s )?(?:switch|change) (?:gears|topics?|subjects?)|i['’]m (?:torn|deciding) between)\b/i;
+function deviceRequest(text:string,prior?:TwinAccessQuestion){
+ // Resolve references to a numbered alternative from the actual preceding
+ // answer. Do not pass receipt, upgrade or other thread content to the model.
+ if(prior?.answer&&!prior.offer&&!prior.recordId){
+  const choice=/\b(?:the |only |option |number )(first|second|third|fourth|fifth|[1-5])\b/i.exec(text)?.[1].toLowerCase();
+  if(choice){
+   const n=Number(choice)||['','first','second','third','fourth','fifth'].indexOf(choice);
+   const item=prior.answer.split('\n').find(line=>line.trimStart().startsWith(n+'. '));
+   if(item)return text+'\nSelected item from your reply: '+item.slice(0,260);
+  }
+ }
+ if(oneQuestion.test(text))return text+'\nAsk exactly one short question and stop.';
+ if(/\b(?:ideas|alternatives|examples|options|objections|images|approaches)\b/i.test(text)&&/\b(?:two|three|four|five|[2-5])\b/i.test(text))
+  return text+'\nUse a numbered list with one distinct idea per line.';
+ if(/\b(?:turn (?:that|it|this) into|rewrite|write|compose|give me a version)\b/i.test(text))
+  return text+'\nReturn the finished piece only, without commentary.';
+ return text;
+}
+function questionOnly(text:string){
+ const end=text.indexOf('?');
+ return end<0?text:text.slice(0,end+1);
+}
 export function deviceMessages(text:string,previous:readonly TwinAccessQuestion[],settings:TwinSettings|null){
  const persona=settings&&hasSavedPersona(settings)?settings.agent!.systemPersona.slice(0,400):'';
- const system:Message={role:'system',content:'You are a private Twin. Answer the last question concisely. Use only the conversation for personal facts. Ask for missing information. You cannot access external tools or perform actions. Never claim to send, save, pay, schedule or verify. '+persona};
- const history:Message[]=previous.slice(-4).flatMap<Message>(row=>row.answer&&!row.offer&&!row.recordId?
-   [{role:'user',content:row.question.slice(0,600)},{role:'assistant',content:row.answer.slice(0,600)}]:[]);
- return {history,buildMessages:(recent:Message[]):Message[]=>[system,...recent,{role:'user',content:text}]};
+ // Keep the previous 4 × 2 × 600 character ceiling. Short turns can
+ // now reuse a longer, stable prefix in the worker's existing KV cache.
+ const system:Message={role:'system',content:[
+  'You are the user’s private Twin. Respond to the latest turn in their language. Follow their requested format and length.',
+  'Be concise and specific. Do the requested work directly. Do not restate the request. Avoid filler and unnecessary questions.',
+  'For decisions, name the tradeoff and propose a test with a measurable result. For writing, return only the requested work. For explanations, distinguish observations from possible causes.',
+  'Only the user can establish personal facts or decisions. Never invent memories, quotes, or evidence. Say when you are unsure. You have no tools or live data. Never claim to have taken an action.',
+  persona
+ ].filter(Boolean).join(' ')};
+ const history:Message[]=[];
+ let remaining=4800;
+ for(let i=newTopic.test(text)?-1:previous.length-1;i>=0&&history.length<24;i--){
+  const row=previous[i];
+  if(!row.answer||row.offer||row.recordId)continue;
+  const request=deviceRequest(row.question,previous[i-1]);
+  const size=request.length+row.answer.length;
+  if(size>remaining)break;
+  remaining-=size;
+  history.push({role:'assistant',content:row.answer},{role:'user',content:request});
+  if(newTopic.test(row.question))break;
+ }
+ history.reverse();
+ return {history,buildMessages:(recent:Message[]):Message[]=>[system,...recent,{role:'user',content:deviceRequest(text,previous.at(-1))}]};
 }
 
 type Connection=EventTarget&{saveData?:boolean;type?:string;effectiveType?:string};
@@ -50,12 +94,20 @@ export function allowTwinPreparation(network?:Connection|Pick<Connection,'type'|
  return !network?.saveData&&network?.type!=='cellular'&&!['slow-2g','2g','3g'].includes(network?.effectiveType??'');
 }
 
-// The held conversation always answers first. Only a later turn may use the
-// ready worker. An open identity never shares its prompt or preview with another.
+// The held conversation always answers first. While the worker starts or
+// streams, keep only the latest follow-up for this owner and thread.
 export function useDeviceTwin(active:boolean,owner:object,thread:string){
  const [preview,setPreview]=useState<{id:string;text:string}>();
  const requestPreparation=useRef<()=>void>(undefined),releaseModel=useRef<()=>void>(undefined);
  const model=useRef<DeviceTwin|null>(null),turn=useRef<AbortController|null>(null);
+ const waiting=useRef<(()=>void)|undefined>(undefined);
+ const clearPending=()=>{waiting.current=undefined;};
+ function resume(){
+  if(!model.current||turn.current||document.hidden)return;
+  const run=waiting.current;
+  clearPending();
+  run?.();
+ }
  useEffect(()=>{
   if(!active||!('gpu' in navigator)||!window.isSecureContext)return;
   // A single set of weights already exceeds 600 MB before GPU allocation.
@@ -84,9 +136,9 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
     const pending=client=shared??=startDeviceTwin();
     pending.users++;
     await pending.ready;
-    if(eligible()&&client===pending)model.current=pending;
+    if(eligible()&&client===pending){model.current=pending;resume();}
    }catch{
-    release();
+    clearPending();release();
    }finally{loading=false;}
   }
   function release(){
@@ -108,6 +160,7 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
   }
   function changed(){
    if(document.hidden||navigator.onLine&&!allowTwinPreparation(network)){
+    clearPending();
     if(!model.current||document.hidden&&!turn.current)release();
    }else schedule();
   }
@@ -127,29 +180,39 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
    release();
   };
  },[active,owner]);
- useEffect(()=>()=>{
-  turn.current?.abort();turn.current=null;setPreview(undefined);
+ useLayoutEffect(()=>()=>{
+  clearPending();turn.current?.abort();turn.current=null;setPreview(undefined);
  },[active,owner,thread]);
 
- function compose(row:TwinAccessQuestion,previous:readonly TwinAccessQuestion[],settings:TwinSettings|null,commit:(answer:string)=>void){
+ function compose(row:TwinAccessQuestion,previous:readonly TwinAccessQuestion[]|(()=>readonly TwinAccessQuestion[]),settings:TwinSettings|null,commit:(answer:string)=>void){
   const client=model.current;
-  if(!active||turn.current)return;
-  if(!client){requestPreparation.current?.();return;}
+  if(!active||document.hidden)return;
+  if(!client||turn.current){
+   if(!requestPreparation.current)return;
+   waiting.current=()=>compose(row,previous,settings,commit);
+   if(!client)requestPreparation.current();
+   return;
+  }
+  // Read again after a preceding stream commits. Its initial fallback must
+  // not become the context for the next answer.
+  const recent=typeof previous==='function'?previous():previous;
   const controller=new AbortController(),signal=controller.signal;
   turn.current=controller;
   setPreview({id:row.id,text:'…'});
   let frame=0,latest='';
+  const single=oneQuestion.test(row.question);
   const onText=(text:string)=>{
-   latest=text;
+   if(single&&latest.includes('?'))return;
+   latest=single?questionOnly(text):text;
    if(!frame&&!signal.aborted)frame=requestAnimationFrame(()=>{frame=0;if(!signal.aborted)setPreview({id:row.id,text:latest});});
   };
   void (async()=>{
-   const {history,buildMessages}=deviceMessages(row.question,previous,settings);
+   const {history,buildMessages}=deviceMessages(row.question,recent,settings);
    const abort=()=>client.cancel();
    signal.addEventListener('abort',abort,{once:true});
    const text=await client.ask(buildMessages(history),onText).finally(()=>signal.removeEventListener('abort',abort));
    if(!signal.aborted&&text.trim()){
-    const output=text.trim();
+    const output=(single?questionOnly(text):text).trim();
     commit(output.length>1200?output.slice(0,1199)+'…':output);
    }
   })().catch(error=>{
@@ -158,6 +221,7 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
    if(error?.message==='coherent_context_limit')commit('That message is longer than this device can handle. Try a shorter section.');
    else{
     // The immediate local answer is already retained. Drop any unfinished preview.
+    clearPending();
     if(model.current===client)releaseModel.current?.();
    }
   }).finally(()=>{
@@ -165,9 +229,10 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
    if(turn.current===controller){
     turn.current=null;setPreview(undefined);
     if(document.hidden&&model.current===client)releaseModel.current?.();
+    else resume();
    }
   });
  }
- return {compose,preview};
+ return {compose,preview,clearPending};
 }
 let shared:DeviceTwin|undefined;

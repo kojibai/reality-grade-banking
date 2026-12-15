@@ -248,3 +248,26 @@ it('resumes the original task list across a different topic without acting on st
  expect(ask("Back to my list.")).toMatch(/call Ana.*\n.*prepare slides/);
  expect(ask('Done with the slides.')).toBe('Next, call Ana.');
 });
+
+it('distinguishes requests for original work from account and calendar lookups',()=>{
+ const knownOrganizerDisplay=vi.fn(),knownWallet=vi.fn();
+ const ask=(question:string)=>localTwinReply({identity:{knownOrganizerDisplay,knownWallet} as unknown as OpenIdentity,uid,question,previous:[]});
+ for(const text of ['Why do we spend time daydreaming?', 'What can you tell me about the ocean?', 'How do you explain gravity?',
+  'Give me a classroom activity for tomorrow.', 'I feel stuck. Suggest three images for a song.',
+  'I’m anxious about tomorrow. Help me write a speech.']){
+  expect(ask(text),text).toMatchObject({compose:true});
+ }
+ expect(knownOrganizerDisplay).not.toHaveBeenCalled();
+ expect(knownWallet).not.toHaveBeenCalled();
+ expect(ask('What do I have tomorrow?').answer).toMatch(/calendar/i);
+ expect(ask('Show me my recent activity').answer).toContain('Ledger');
+ expect(ask('How much did I spend?')).not.toHaveProperty('compose');
+});
+it('uses the user’s own words for reported speech and never attributes model text to another person',()=>{
+ const previous=[{id:'0',question:'Write a scene',answer:'My sister said she loved it.'}];
+ const ask=(question:string)=>localTwinReply({identity,uid,previous,question});
+ expect(ask('What did my sister say?')).toEqual({answer:expect.stringContaining('don’t have their words')});
+ previous.push({id:'1',question:'My sister said she prefers mysteries.',answer:'Okay.'});
+ expect(ask('What did my sister say?').answer).toContain('prefers mysteries');
+ expect(ask('What did my brother say?').answer).not.toContain('mysteries');
+});
