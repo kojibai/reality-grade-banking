@@ -74,13 +74,8 @@ function TwinDialog({ target, mini, close, minimize }: { target: Target; mini: b
   return <>
     <dialog ref={dialog} onCancel={event => { event.preventDefault(); close(); }} aria-label={title}
       className="bank-bj-dialog" data-call="true">
-      <header>
-        <button type="button" aria-label="Minimize Twin" onClick={minimize}><Minimize2 size={19}/></button>
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
-        <button type="button" aria-label={inCall ? "End Twin call" : "Close Twin"} onClick={close}>
-          {inCall ? <PhoneOff size={18}/> : <X size={19}/>}
-        </button>
-      </header>
+      <button type="button" className="bank-call-minimize" aria-label="Minimize Twin" onClick={minimize}><Minimize2 size={19}/></button>
+      {!inCall && <button type="button" className="bank-call-close" aria-label="Close Twin" onClick={close}><X size={19}/></button>}
       <div>
         {stage === "waiting" && <span role="status">Still connecting. Close to return.</span>}
         <StorefrontTwin username={username} seller={name} startCall onDismiss={close} onStage={setStage}/>

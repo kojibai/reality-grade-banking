@@ -1,9 +1,8 @@
 dialog.bank-bj-dialog,.bank-bj-mini {background:var(--bg,var(--bank-bg,#f6f8fc));color:var(--navy,var(--bank-text-primary,#102145));box-shadow:0 14px 50px #06133436;border:1px solid color-mix(in srgb,currentColor 15%,transparent);font:600 14px/1.3 system-ui,sans-serif}
 dialog.bank-bj-dialog[open] {display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;width:min(100vw,432px);max-width:100vw;height:min(100dvh,748px);max-height:100dvh;overflow:hidden;border-radius:22px}
 dialog.bank-bj-dialog::backdrop {background:#06133480}
-dialog.bank-bj-dialog[open][data-call=true] {width:100vw;height:100dvh;border-radius:0;border:none;background:#08151f;color:#fff}
+dialog.bank-bj-dialog[open][data-call=true] {width:100%;max-width:none;height:100%;min-height:100dvh;max-height:none;border-radius:0;border:none;background:#08151f;color:#fff}
 @media(max-width:540px){dialog.bank-bj-dialog[open]{width:100vw;height:100dvh;border-radius:0;border:none}}
-.bank-bj-dialog>header {display:flex;justify-content:space-between;align-items:center;gap:4px;padding:max(4px,env(safe-area-inset-top)) 8px 4px}
 .bank-bj-dialog button,.bank-bj-mini button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 10px;cursor:pointer;font:inherit;color:inherit;border:none;background:none}
 .bank-bj-dialog>div {position:relative;flex:1;min-height:0;display:grid;place-items:center}
 .bank-bj-dialog>div>span {pointer-events:none;text-align:center;padding:18px}
@@ -13,4 +12,20 @@ dialog.bank-bj-dialog[open][data-call=true] {width:100vw;height:100dvh;border-ra
 .bank-bj-mini button:last-child {color:#fff;border-radius:50%;background:#be3047}
 @media(max-width:719px){
   dialog[open] .bank-bj-mini{bottom:max(12px,env(safe-area-inset-bottom))}
+}
+
+/* Preserve this single browsing context through the native call handoff.
+   The existing slow-connection fallback also releases older text embeds. */
+.bank-bj-dialog[data-call=true]>div {background:radial-gradient(ellipse at 48% 31%,#e4e9ec,#91a3b0 54%,#435565)}
+.bank-bj-dialog[data-call=true]>div>iframe[data-presented=false]:only-child {opacity:0;pointer-events:none}
+
+dialog.bank-bj-dialog>.bank-call-minimize,dialog.bank-bj-dialog>.bank-call-close {
+  position:absolute;top:max(8px,env(safe-area-inset-top));z-index:1;
+  color:#fff;background:#08152266;border-radius:50%;width:44px;height:44px;
+}
+.bank-call-minimize {left:max(8px,env(safe-area-inset-left))}
+.bank-call-close {right:max(8px,env(safe-area-inset-right))}
+@media(max-height:530px) and (min-aspect-ratio:3/2) {
+  .bank-call-minimize {left:auto;right:max(8px,env(safe-area-inset-right))}
+  .bank-call-minimize:has(+.bank-call-close) {right:calc(max(8px,env(safe-area-inset-right)) + 48px)}
 }

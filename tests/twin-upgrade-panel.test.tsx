@@ -73,12 +73,21 @@ it('calls the owner or the identified Twin only, using the existing portable con
   await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="Call your Twin"]')!.click());
   const frame=document.querySelector<HTMLIFrameElement>('.bank-bj-dialog iframe')!;
   expect(frame.src).toBe('https://receiz.com/world/embed/owner?world-intent=conversation#twin-call');
+  expect(frame.dataset.presented).toBe('false');
   const post=vi.fn();
   Object.defineProperty(frame,'contentWindow',{value:{postMessage:post}});
   const emit=(username:string,origin='https://receiz.com',source:Window|null=frame.contentWindow,canCall=true)=>
    act(async()=>{window.dispatchEvent(new MessageEvent('message',{source,origin,data:{type:'receiz:twin-stage',username,open:true,canCall}}));});
   await emit('other');await emit('owner','https://example.org');await emit('owner','https://receiz.com',window);
   await emit('owner','https://receiz.com',frame.contentWindow,false);
+  expect(post).not.toHaveBeenCalled();
+  expect(frame.dataset.presented).toBe('false');
+  const opening={type:'receiz:twin-stage',username:'owner',open:true,opening:true,canCall:false};
+  const paint=(source:Window|null)=>act(async()=>{window.dispatchEvent(new MessageEvent('message',{source,origin:'https://receiz.com',data:opening}));});
+  await paint(window);
+  expect(frame.dataset.presented).toBe('false');
+  await paint(frame.contentWindow);
+  expect(frame.dataset.presented).toBe('true');
   expect(post).not.toHaveBeenCalled();
   const dialog=frame.closest('dialog')!;
   await act(async()=>dialog.querySelector<HTMLButtonElement>('[aria-label="Minimize Twin"]')!.click());
@@ -89,7 +98,13 @@ it('calls the owner or the identified Twin only, using the existing portable con
   expect(post).toHaveBeenCalledExactlyOnceWith({type:'receiz:twin-call',username:'owner'},'https://receiz.com');
   await emit('owner');await emit('owner');
   expect(post).toHaveBeenCalledExactlyOnceWith({type:'receiz:twin-call',username:'owner'},'https://receiz.com');
-  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="Close Twin"]')!.click());
+  expect(dialog.querySelector('header')).toBeNull();
+  await act(async()=>{window.dispatchEvent(new MessageEvent('message',{source:frame.contentWindow,origin:'https://receiz.com',
+   data:{...opening,opening:false,call:true}}));});
+  expect(dialog.querySelector('[aria-label="Minimize Twin"]')).toBeTruthy();
+  expect(dialog.querySelector('[aria-label="Close Twin"],[aria-label="End Twin call"]')).toBeNull();
+  await act(async()=>dialog.querySelector<HTMLButtonElement>('[aria-label="Minimize Twin"]')!.click());
+  await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="End Twin call"]')!.click());
   expect(frame.isConnected).toBe(false);
  }finally{await act(async()=>root.unmount());host.remove();}
 });
