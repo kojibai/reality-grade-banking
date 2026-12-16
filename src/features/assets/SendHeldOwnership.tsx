@@ -122,7 +122,7 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCur
     return [...issued.values()].filter(item=>!currencies.has(item.nativeAsset!.id));
   },[category,showAllCategories,accountUid,marketItems,showcase,currencies]);
   const session=twinCreditsSession(identity);
-  const personal=useSyncExternalStore(session.subscribe,()=>session.known().balance?.totalRemaining,()=>undefined);
+  const personal=useSyncExternalStore(session.subscribe,session.personalUnits,()=>undefined);
   const history=category==='currencies'&&onNeurons?peekPrivateHistory(identity,accountUid??undefined)?.records:undefined;
   const purchased=useMemo(()=>history?.some(row=>row.details?.ledgerEntryKind==='ai_credit_purchase'),[history]);
   const neuronHolding=useMemo(()=>[...currencies.values()].find(row=>{

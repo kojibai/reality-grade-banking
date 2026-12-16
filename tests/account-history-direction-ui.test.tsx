@@ -53,7 +53,7 @@ it('shows a personal debit once under Currencies with the original rate, pulse a
    await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Currencies')!.click());
    expect(host.querySelectorAll('.ledger-event')).toHaveLength(1);
    expect(host.textContent).toContain('Neurons purchased');
-   expect(host.querySelector('.asset-mark svg')).toBeTruthy();
+   expect(host.querySelector('.ledger-event .asset-row .asset-mark img')?.getAttribute('src')).toBe('/neuron.png');
    await act(async()=>host.querySelector<HTMLButtonElement>('button.asset-row')!.click());
    expect(host.textContent).toContain('$0.008000 each');
    expect(host.textContent).toContain('Pulse 123');

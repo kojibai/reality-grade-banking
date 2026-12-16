@@ -72,7 +72,7 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
  // the first live pulse arrives. Never change funding paths on a slow read.
  const marketId=official??pool?.assetId??position?.id;
  const walletUnits=BigInt(quantity??'0')/1000000n;
- const personal=BigInt(state.balance?.totalRemaining??'0');
+ const personal=BigInt(session.personalUnits()??'0');
  // During a move the new receipt may precede the refreshed allocation.
  // Never add the pre-move allowance to the post-move Wallet.
  const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;

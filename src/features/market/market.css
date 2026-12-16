@@ -54,3 +54,5 @@
 .currency-market-stats dt { font-size: .75rem; color: var(--bank-text-secondary,var(--navy)); }
 .currency-market-stats dd { margin: 4px 0 0; font-size: .875rem; font-weight: 620; overflow-wrap: anywhere; }
 .market-rows>.market-page-group{border-top:1px solid var(--line);box-sizing:border-box}
+.sheet .public-collectible-face { overflow-wrap: anywhere; }
+.sheet .public-collectible-face code { display: block; margin: 6px 0; font-size: 11px; }

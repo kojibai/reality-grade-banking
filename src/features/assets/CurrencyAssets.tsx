@@ -110,7 +110,7 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
   const open = selection?.owner === identity ? selection : undefined;
   const selected = open && rows.get(open.id);
   const session=twinCreditsSession(identity);
-  const personal=useSyncExternalStore(session.subscribe,()=>session.known().balance?.totalRemaining,()=>undefined);
+  const personal=useSyncExternalStore(session.subscribe,session.personalUnits,()=>undefined);
   const history=peekPrivateHistory(identity,accountUid??undefined)?.records;
   const purchased=useMemo(()=>history?.some(row=>row.details?.ledgerEntryKind==='ai_credit_purchase'),[history]);
   const neuron=[...rows.values()].find(row=>{
@@ -168,8 +168,10 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
       {showNeurons&&<button type="button" className="asset-row" onClick={()=>onOpen({kind:'neurons'})}>
         <span className="asset-mark"><NeuronGlyph/></span>
         <span className="row-copy"><strong>Neurons</strong>
-          <span>{[neuron?.balance?formatUnits(neuron.balance.quantity)+' NEU in Wallet':'',
-            personal!==undefined?BigInt(personal).toLocaleString()+' for replies':''].filter(Boolean).join(' · ')||'View activity'}</span>
+          <span>{neuron?.balance||personal!==undefined
+            ?formatUnits(String(BigInt(neuron?.balance?.quantity??'0')+BigInt(personal??'0')*1000000n))+
+              (neuron?.balance?.lastConfirmed?' NEU · Last confirmed':' NEU available')
+            :'View activity'}</span>
         </span><ChevronRight size={18} aria-hidden="true"/>
       </button>}
       {[...rows.values()].map((row,index) => row===neuron?null:

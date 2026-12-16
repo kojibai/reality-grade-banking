@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import {CurrencyAssets} from '../src/features/assets/CurrencyAssets';
+import {twinCreditsSession} from '../src/receiz/twin-credits-session';
 import {TwinCreditsPanel} from '../src/features/messages/TwinCreditsPanel';
 import { LiveReceive, LiveSend } from '../src/features/account/LivePayments';
 import { openCurrencyNoteFile } from '../src/receiz/currency-notes';
@@ -590,6 +592,34 @@ it('keeps the positive signed Spotlight receipt beside another currency even wit
   await click('Spotlight Credit');
   await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
   expect(review.input?.()).toEqual({kind:'send-ownership',assetId,quantityMicro:'1000000',recipient:'@receiver'});
+ }finally{await act(async()=>root.unmount());}
+});
+
+it('keeps one NEU balance in Assets and Send while a post-sale allocation is still arriving',async()=>{
+ const held=heldCurrency(),asset=held.nativeAsset!,host=document.createElement('div'),root=createRoot(host);
+ asset.symbol='NEU';asset.custody='connected-wallet';held.title='Neuron';
+ asset.currency={...asset.currency!,policy:{kind:'fixed-reserve-pool',preset:'currency',issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+ const rows=[held],snapshot=(units:string)=>({accountUid:'owner',creditsBalance:{totalRemaining:units,grantRemaining:'0',purchasedRemaining:units}});
+ let release!:(result:ReturnType<typeof snapshot>)=>void;
+ const next=new Promise<ReturnType<typeof snapshot>>(resolve=>{release=resolve;});
+ const upgradeTwin=vi.fn().mockResolvedValueOnce(snapshot('125')).mockReturnValueOnce(next);
+ const identity={binding:{artifactSha256:'e'.repeat(64)},knownDeposits:()=>rows,readHeldDeposits:async()=>rows,
+   walletReceivingAddress:()=>'owner',upgradeTwin} as unknown as OpenIdentity;
+ const session=twinCreditsSession(identity);
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
+ try{
+  await session.balance();
+  await act(async()=>root.render(<><div id="owned"><CurrencyAssets identity={identity} accountUid="owner" active sources={rows} showcase={[]} marketItems={[]} onOpen={()=>{}} onRefresh={()=>{}}/></div>
+    <div id="send"><LiveSend identity={identity} wallet={null} onClose={()=>{}} onNeurons={()=>{}}/></div></>));
+  await click('Send ownership');await click('Currencies');
+  const check=(units:number)=>{for(const id of ['send','owned'])expect(host.querySelector('#'+id)?.textContent).toContain(units+' NEU available');};
+  check(127);
+  await act(async()=>session.refreshAfterSettlement());
+  check(2);
+  expect(host.textContent).not.toContain('127 NEU');
+  await act(async()=>{release(snapshot('75'));await next;});
+  check(77);
+  expect(upgradeTwin).toHaveBeenCalledTimes(2);
  }finally{await act(async()=>root.unmount());}
 });
 

@@ -1,5 +1,6 @@
 import {neuronAssetId} from '../../receiz/public-asset-page';
-import {lazy,Suspense,useState,type ReactNode} from 'react';
+import {lazy,Suspense,useContext,useState,type ReactNode} from 'react';
+import {PublicDocumentPulseContext} from '../../core/public-document-format';
 import {formatUnits} from '../../core/money';
 import type {CurrencyMarket} from './CurrencyMarketPrice';
 import {CurrencySalesDates} from '../assets/CurrencySalesDates';
@@ -11,8 +12,11 @@ const NeuronPrice=lazy(()=>import('../messages/NeuronPrice').then(m=>({default:m
 // settled trades remains available without starting a second feed.
 export function NeuronMarketChart({children}:{children?:ReactNode}){
   const [expanded,expand]=useState(false);
+  // The carried asset frame has no live feed. Match it through hydration
+  // without asking the server to suspend on a browser-only price module.
+  const firstFrame=useContext(PublicDocumentPulseContext)!==undefined;
   return <>
-    <Suspense fallback={null}><NeuronPrice active assetId={neuronAssetId}/></Suspense>
+    {!firstFrame&&<Suspense fallback={null}><NeuronPrice active assetId={neuronAssetId}/></Suspense>}
     {children&&<details className="transaction-proof-details" onToggle={event=>expand(event.currentTarget.open)}>
       <summary>Settled trades and volume</summary>{expanded&&children}
     </details>}

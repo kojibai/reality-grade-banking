@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
+import {renderAssetFirstFrame} from '../server/public-first-frames';
 import {it, expect, vi} from 'vitest';
 import {IssueCurrency} from '../src/features/assets/IssueCurrency';
 import {CharterCurrency} from '../src/features/voting/CharterCurrency';
@@ -136,6 +137,11 @@ it('uses one pricing feed and the same native NEU review across Market and Add, 
  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
  const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
  try{
+   const frame=renderAssetFirstFrame(item,{locale:'en-US',timeZone:'UTC',pulse:100});
+   expect(frame).toContain('Buy NEU');
+   expect(frame).toContain('Sell NEU');
+   expect(frame).not.toContain('<!--$!-->');
+   expect(feed).not.toHaveBeenCalled();
    await act(async()=>root.render(<PublicAssetDetail item={item} onTrade={onTrade}/>));
    await vi.waitFor(()=>expect(host.textContent).toContain('700 Neurons'));
    expect(host.textContent).toContain('$0.012500 base per NEU');
