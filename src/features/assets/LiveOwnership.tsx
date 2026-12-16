@@ -81,9 +81,7 @@ function MarketNeuronSale(props:OwnershipProps & {mode:'sell'}){
   const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,neuronAssetId),[view.sources,receipts]);
   const session=twinCreditsSession(identity);
   const personal=useSyncExternalStore(session.subscribe,session.personalUnits,()=>undefined);
-  useEffect(()=>{
-    if(identity.upgradeTwin&&!session.known().balance&&!session.known().awaitingBalance)void session.open(false);
-  },[identity,session]);
+  useEffect(()=>session.ensurePersonal(),[session]);
   const neuronBalance=personal===undefined&&!position?undefined:{held:BigInt(position?.quantity??'0')/1000000n,personal:BigInt(personal??'0')};
   return <TradeOwnership {...props} heldView={view} neuronBalance={neuronBalance} onPrepaid={session.refreshAfterSettlement}/>;
 }

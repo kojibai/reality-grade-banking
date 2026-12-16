@@ -20,7 +20,7 @@ import { Entrance } from './features/identity/Entrance';
 import {AccountOpening} from './features/identity/AccountOpening';
 import { LiveAccount } from './features/account/LiveAccount';
 import { LiveActions } from './features/account/LiveActions';
-import { parseRoute, routeHash, sheetCloseBehavior } from './core/routes';
+import { parseRoute, pushBankRoute, routeHash, sheetCloseBehavior } from './core/routes';
 import {requestBankNavigation} from './core/bank-navigation';
 import {useScrollReveal} from './core/useScrollReveal';
 import type { UIAction } from './core/useBank';
@@ -116,8 +116,10 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const personalHistory = useMemo(() => { if (!account.identity) return null; try { return projectPersonalHistory(account.identity.localHistory, account.wallet?.userId); } catch { return { records: [], available: false, completeAtSealedHead: false }; } }, [account.identity, account.wallet?.userId]);
   const twinLedger=useMemo(()=>{try{const records=mergePublicRecords(personalHistory?.records??[],privateHistory.cache?.records??[]);return{records,context:bankTwinContextRecords(records),accountUid:account.wallet?.userId??privateHistory.cache?.accountUid??''};}catch{return{records:[],context:[],accountUid:''};}},[personalHistory,privateHistory.cache?.records,privateHistory.cache?.accountUid,account.wallet?.userId]);
   const refreshAccountSources=()=>{setSourceRevision(value=>value+1);void account.refresh();void privateHistory.refresh();};
+  const transientParent=useRef<UIAction|null|undefined>(undefined);
   const open = (action: UIAction) => {
-    history.pushState({ panel, sheet: action, overlayEntry: true }, '', routeHash(panel, action)); setSheet(action);
+    transientParent.current=pushBankRoute(panel,action)?undefined:sheet;
+    setSheet(action);
   };
   const consumeVaultsEntry=useCallback(()=>{const route=parseRoute(location.hash);if(location.pathname!=='/'||route.sheet?.kind!=='profile'||route.sheet.vaults!=='create')return;const action:UIAction={kind:'profile'};history.replaceState({...history.state,panel:route.panel,sheet:action},'',location.search+routeHash(route.panel,action));setSheet(action);},[]);
   const consumeLinkedPayment = (token:string) => {
@@ -127,20 +129,31 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
     history.replaceState({...history.state,sheet:action},'',routeHash(route.panel,action));
   };
   const restoreMessages=()=>{if(location.pathname==='/')open({kind:'messages'});else requestBankNavigation(routeHash(panel,{kind:'messages'}));};
-  const close = () => { if (sheetCloseBehavior(history.state) === 'back') history.back(); else { history.replaceState({ panel, sheet: null }, '', routeHash(panel)); setSheet(null); } };
+  const close = () => {
+    if (transientParent.current!==undefined) {
+      setSheet(transientParent.current);
+      transientParent.current=undefined;
+    } else if (sheetCloseBehavior(history.state)==='back') history.back();
+    else {
+      history.replaceState({panel,sheet:null},'',routeHash(panel));
+      setSheet(null);
+    }
+  };
   const navigate = (next: Panel) => {
     const hash = routeHash(next);
     if (onBank && !sheet && next === panel && location.hash === hash) return;
     positions.current[panel] = scrollY;
-    history.pushState({ panel: next, sheet: null }, '', hash);
+    transientParent.current=undefined;
+    const recorded=pushBankRoute(next,null);
     setPanel(next);
     setSheet(null);
     requestAnimationFrame(() => {
-      if (location.pathname === '/' && location.hash === hash) scrollTo(0, positions.current[next] ?? 0);
+      if (location.pathname === '/' && (!recorded || location.hash === hash)) scrollTo(0, positions.current[next] ?? 0);
     });
   };
   useEffect(()=>{
     const selectRoute=()=>{
+      transientParent.current=undefined;
       const active=location.pathname==='/';
       flushSync(()=>{
         setOnBank(active);

@@ -1,3 +1,5 @@
+import {CurrencySend as Send} from '../assets/CurrencySend';
+import {LiveOwnership as Trade} from '../assets/LiveOwnership';
 import {assetPagePath,neuronAssetId,neuronListing} from '../../receiz/public-asset-page';
 import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {peekPrivateHistory} from '../../receiz/private-history-restore';
@@ -16,8 +18,7 @@ import {creditFundingCents} from '../../receiz/twin-credit-funding';
 import {formatMoney}from'../../core/money';
 import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
 const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(m=>({default:m.TwinUpgradePanel})));
-const Send=lazy(()=>import('../assets/CurrencySend').then(m=>({default:m.CurrencySend})));
-const Trade=lazy(()=>import('../assets/LiveOwnership').then(m=>({default:m.LiveOwnership})));
+
 const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',use:'Use for replies'} as const;
 export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onFunded?():void}){
  const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);

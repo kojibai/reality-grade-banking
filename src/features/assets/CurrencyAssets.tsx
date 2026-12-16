@@ -1,7 +1,7 @@
 import {NeuronGlyph} from '../messages/NeuronGlyph';
 import {twinCreditsSession} from '../../receiz/twin-credits-session';
 import {peekPrivateHistory} from '../../receiz/private-history-restore';
-import {lazy, Suspense, useMemo, useState, useSyncExternalStore} from 'react';
+import {lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import {CalendarDays, ChevronRight, Send} from 'lucide-react';
 import {nativeCurrencyPrice} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import {CurrencyMark} from '../../components/CurrencyMark';
@@ -110,6 +110,7 @@ export function CurrencyAssets({identity, accountUid, active, sources, showcase,
   const open = selection?.owner === identity ? selection : undefined;
   const selected = open && rows.get(open.id);
   const session=twinCreditsSession(identity);
+  useEffect(()=>{if(active)session.ensurePersonal();},[session,active]);
   const personal=useSyncExternalStore(session.subscribe,session.personalUnits,()=>undefined);
   const history=peekPrivateHistory(identity,accountUid??undefined)?.records;
   const purchased=useMemo(()=>history?.some(row=>row.details?.ledgerEntryKind==='ai_credit_purchase'),[history]);

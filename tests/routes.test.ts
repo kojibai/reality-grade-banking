@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parseRoute, routeHash, sheetCloseBehavior } from '../src/core/routes';
+import { pushBankRoute, parseRoute, routeHash, sheetCloseBehavior } from '../src/core/routes';
 it('retains the explicit Business review through a cold account entry',()=>expect(parseRoute('#account/business')).toEqual({panel:'account',sheet:{kind:'business'}}));
 it('restores the exact asset ID from a shareable console reference', () => { const hash = routeHash('market', { kind: 'asset', assetId: 'rc_ABc:gold/1' }); expect(parseRoute(hash)).toEqual({ panel: 'market', sheet: { kind: 'asset', assetId: 'rc_ABc:gold/1' } }); });
 it('retains the buy or sell review intent when restoring a console route', () => expect(parseRoute('#market/trade/gold/sell')).toEqual({ panel: 'market', sheet: { kind: 'trade', assetId: 'gold', mode: 'sell' } }));
@@ -31,4 +31,14 @@ it('keeps storefront management bound to the exact seller account',()=>{
  expect(parseRoute(routeHash('account',sheet))).toEqual({panel:'account',sheet});
  expect(parseRoute('#account/store/merchant').sheet).toBeNull();
  expect(parseRoute(routeHash('account',sheet)+'/other').sheet).toBeNull();
+});
+
+it('does not claim an overlay entry when Safari refuses rapid history writes',()=>{
+  const full={pushState(){throw new DOMException('rate limited','SecurityError');}};
+  expect(pushBankRoute('account',{kind:'neurons'},full)).toBe(false);
+  expect(pushBankRoute('ledger',null,full)).toBe(false);
+  const entries:unknown[]=[];
+  expect(pushBankRoute('account',{kind:'receive'},{pushState(state,_,url){entries.push(state,url);}})).toBe(true);
+  expect(entries).toEqual([{panel:'account',sheet:{kind:'receive'},overlayEntry:true},'#account/receive']);
+  expect(()=>pushBankRoute('market',null,{pushState(){throw new Error('unexpected');}})).toThrow('unexpected');
 });

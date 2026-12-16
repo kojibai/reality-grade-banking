@@ -69,3 +69,25 @@ it.each(['buy','sell']as const)('keeps the Showcase object beneath a connected M
   expect(onOpen).toHaveBeenCalledExactlyOnceWith({kind:'market-trade',marketItemId:'profile:artist:work',side});expect(host.querySelector('dialog')).toBe(dialog);expect(dialog.open).toBe(true);expect(request).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());host.remove();vi.unstubAllGlobals();}
 });
+
+it('opens and closes the held object locally when Safari refuses the next history entry',async()=>{
+ history.replaceState({},'','/#market');
+ const source={catalog:catalog(),status:'live',error:null,refresh:vi.fn()} as never;
+ const host=document.createElement('div'),root=createRoot(host);
+ const push=vi.spyOn(history,'pushState').mockImplementation(()=>{throw new DOMException('rate limited','SecurityError');});
+ const back=vi.spyOn(history,'back');
+ const replace=vi.spyOn(history,'replaceState');
+ try{
+  await act(async()=>root.render(<Market source={source} onAction={vi.fn()}/>));
+  await act(()=>host.querySelector<HTMLButtonElement>('.asset-row')!.click());
+  expect(host.querySelector('dialog')?.open).toBe(true);
+  await act(()=>host.querySelector<HTMLButtonElement>('dialog .sheet-header button')!.click());
+  expect(host.querySelector('dialog')).toBeNull();
+  expect(location.hash).toBe('#market');
+  expect(back).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
+ }finally{
+  act(()=>root.unmount());host.remove();push.mockRestore();back.mockRestore();replace.mockRestore();
+  history.replaceState({},'','/');
+ }
+});

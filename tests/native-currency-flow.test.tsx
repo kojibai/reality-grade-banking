@@ -608,12 +608,12 @@ it('keeps one NEU balance in Assets and Send while a post-sale allocation is sti
  const session=twinCreditsSession(identity);
  const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
  try{
-  await session.balance();
   await act(async()=>root.render(<><div id="owned"><CurrencyAssets identity={identity} accountUid="owner" active sources={rows} showcase={[]} marketItems={[]} onOpen={()=>{}} onRefresh={()=>{}}/></div>
     <div id="send"><LiveSend identity={identity} wallet={null} onClose={()=>{}} onNeurons={()=>{}}/></div></>));
   await click('Send ownership');await click('Currencies');
   const check=(units:number)=>{for(const id of ['send','owned'])expect(host.querySelector('#'+id)?.textContent).toContain(units+' NEU available');};
   check(127);
+  expect(upgradeTwin).toHaveBeenCalledTimes(1);
   await act(async()=>session.refreshAfterSettlement());
   check(2);
   expect(host.textContent).not.toContain('127 NEU');

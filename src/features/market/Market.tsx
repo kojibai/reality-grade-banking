@@ -1,3 +1,4 @@
+import {pushRouteEntry} from '../../core/route-history';
 import {CollectionPages} from '../../components/CollectionPages';
 import {publicOriginalEngagement,trackPublicEngagement} from '../../receiz/public-engagement';
 import type {MarketHistorySnapshot} from '../../receiz/market-projection/history';
@@ -61,8 +62,23 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
   useEffect(() => { const back = () => {if(explorer ? /^\/(?:explor(?:e|er)(?:\/[a-z]+)?|market-cap)\/?$/.test(location.pathname) : location.pathname==='/')flushSync(()=>setSelectedId(selectedObject(prefix)));}; addEventListener('popstate', back);addEventListener('receiz-bank:surface',back); return () => {removeEventListener('popstate', back);removeEventListener('receiz-bank:surface',back);}; }, [prefix,explorer]);
   const initialFilter=useRef(true);
   useEffect(() => { if(initialFilter.current){initialFilter.current=false;return;}setShown(50); }, [query, filter]);
-  const view = useCallback((item: PublicMarketItem) => { trackPublicEngagement(publicOriginalEngagement(item),'original_open','bankeiz_market_collection');history.pushState({ ...history.state, panel: 'market', publicObjectId: item.id }, '', `${prefix}${encodeURIComponent(item.id)}`); setSelectedId(item.id); },[prefix]);
-  const close = () => { if (history.state?.publicObjectId) history.back(); else { history.replaceState({ panel: 'market', sheet: null }, '', explorer?location.pathname+location.search:'#market'); setSelectedId(null); } };
+  const localSelection=useRef<string|null>(null);
+  const view = useCallback((item: PublicMarketItem) => {
+    trackPublicEngagement(publicOriginalEngagement(item),'original_open','bankeiz_market_collection');
+    const recorded=pushRouteEntry({ ...history.state, panel:'market', publicObjectId:item.id },prefix+encodeURIComponent(item.id));
+    localSelection.current=recorded?null:item.id;
+    setSelectedId(item.id);
+  },[prefix]);
+  const close = () => {
+    if(localSelection.current===selectedId){
+      localSelection.current=null;
+      setSelectedId(null);
+    }else if(history.state?.publicObjectId)history.back();
+    else{
+      history.replaceState({panel:'market',sheet:null},'',explorer?location.pathname+location.search:'#market');
+      setSelectedId(null);
+    }
+  };
   const controls=!overviewOnly&&<>
     <label className="search-field"><Search size={19} /><input placeholder={explorer?'Search proof objects':'Search assets or currencies'} value={query} onChange={event => setQuery(event.target.value)} aria-label={explorer?'Search proof objects':'Search assets or currencies'} /></label>
     <div className="filters" role="group" aria-label="Asset categories">{MARKET_CONTENT_FILTERS.map(label => explorer?<a key={label} className={filter===label?'active':''} aria-current={filter===label?'page':undefined} href={label==='All'?'/explore/':`/explore/${label.toLowerCase()}/`}>{label}</a>:<button key={label} className={filter === label ? 'active' : ''} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div></>;

@@ -103,8 +103,10 @@ function createSession(identity:OpenIdentity){
   newTopUp(){if(!state.settled)return;operation=null;quoteIntent=null;recoveredIntent=false;deposit=false;depositCredited=false;publish({checkout:null,funding:null,reserveEligible:true,fundingStarted:false,settled:false,uncertain:false,previewRate:undefined,amountUsd:null,error:'',notice:''});},
   retry(){if(deposit&&!state.checkout&&quoteIntent){const q=state.funding!.quote;return perform(async()=>{const cents=BigInt(q.cardShortfallUsdCents)<50n?'50':q.cardShortfallUsdCents,checkout=await identity.beginCardDeposit(creditFundingDollars(cents),true);if(checkout.amountUsdCents!==cents)throw Error('CREDIT_FUNDING_MISMATCH');publish({checkout,uncertain:false});},true);}return operation&&!state.checkout?run(operation):check();},
   reflectBalance,open,select,refreshAfterSettlement,
-  // A new signed receipt can precede its matching personal allocation.
-  // Keep the old observation for history, but never add it to the new position.
+  ensurePersonal(){
+    if(identity.upgradeTwin&&!state.balance&&!state.awaitingBalance&&navigator.onLine!==false)void readBalance(false);
+  },
+  // Never add the pre-settlement allocation to a new signed position.
   personalUnits:()=>state.awaitingBalance?undefined:state.balance?.totalRemaining,
   balance(){return readBalance(accountView,true);},
  };

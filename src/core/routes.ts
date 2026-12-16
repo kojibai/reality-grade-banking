@@ -1,3 +1,4 @@
+import {pushRouteEntry} from './route-history';
 import type { Panel } from '../components/BottomNav';
 import { businessCheckoutHash } from '../content/business-offer.mjs';
 import type { UIAction } from './useBank';
@@ -17,6 +18,9 @@ export function routeHash(panel: Panel, action: UIAction | null = null): string 
   if(action.kind==='market-trade')return `#${panel}/market-trade/${encodeURIComponent(action.marketItemId)}/${action.side}`;
   const id = 'assetId' in action ? action.assetId : 'depositId' in action ? action.depositId : undefined;
   return `#${panel}/${action.kind}${id ? `/${encodeURIComponent(id)}` : ''}${action.kind === 'trade' ? `/${action.mode}` : ''}`;
+}
+export function pushBankRoute(panel:Panel,sheet:UIAction|null,stack:Pick<History,'pushState'>=history) {
+  return pushRouteEntry(sheet?{panel,sheet,overlayEntry:true}:{panel,sheet},routeHash(panel,sheet),stack);
 }
 export function parseRoute(hash: string): ConsoleRoute {
   try {
