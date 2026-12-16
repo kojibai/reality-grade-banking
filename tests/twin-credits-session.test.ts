@@ -68,3 +68,19 @@ it('keeps the encrypted owner count through cold reopening and a failed or super
  await cold.flush();
  expect((await reopen()).known()?.twinHistory?.neurons?.totalRemaining).toBe('125');
 });
+
+it('discards the pre-move allocation if its read completes after the signed Wallet move',async()=>{
+ const snapshot=(n:string)=>({accountUid:'holder',creditsBalance:{totalRemaining:n,purchasedRemaining:n,grantRemaining:'0'}});
+ let release!:(value:ReturnType<typeof snapshot>)=>void;
+ const pending=new Promise<ReturnType<typeof snapshot>>(resolve=>{release=resolve;});
+ const upgradeTwin=vi.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(snapshot('50'));
+ const session=twinCreditsSession({upgradeTwin,walletReceivingAddress:()=>'holder'} as unknown as OpenIdentity);
+ const before=session.balance();
+ session.refreshAfterSettlement();
+ expect(session.known().awaitingBalance).toBe(true);
+ release(snapshot('100'));
+ await before;
+ expect(session.known().balance?.totalRemaining).toBe('50');
+ expect(session.known().awaitingBalance).toBe(false);
+ expect(upgradeTwin).toHaveBeenCalledTimes(2);
+});

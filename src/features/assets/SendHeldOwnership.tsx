@@ -125,7 +125,7 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCur
   const personal=useSyncExternalStore(session.subscribe,()=>session.known().balance?.totalRemaining,()=>undefined);
   const history=category==='currencies'&&onNeurons?peekPrivateHistory(identity,accountUid??undefined)?.records:undefined;
   const purchased=useMemo(()=>history?.some(row=>row.details?.ledgerEntryKind==='ai_credit_purchase'),[history]);
-  const hasNeuronHolding=useMemo(()=>[...currencies.values()].some(row=>{
+  const neuronHolding=useMemo(()=>[...currencies.values()].find(row=>{
     const policy=('receipt' in row.source?row.source.receipt.assetAfter:row.source.nativeAsset).currency?.policy;
     return row.symbol==='NEU'&&policy?.kind==='fixed-reserve-pool'&&policy.neuronSpreadBps===50;
   }),[currencies]);
@@ -232,7 +232,7 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCur
 
   const query = search.trim().toLowerCase();
   const marketPositions = identity.ownershipShares ? portfolio?.positions ?? [] : [];
-  const showNeurons=!!onNeurons&&!hasNeuronHolding&&(personal!==undefined?personal!=='0':!!purchased);
+  const showNeurons=!!onNeurons&&!neuronHolding&&(personal!==undefined?personal!=='0':!!purchased);
   const availableByCategory = {
     shares: marketPositions.length > 0 || positions.some(source => !source.nativeAsset.currency),
     originals: Boolean(originals.length || heldPieces.length || showcaseOriginals.length),
@@ -280,7 +280,7 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCur
           setSelectedId(id);
           setCurrencySelection(source);
         }}>
-          {symbol==='NEU'?<span className="asset-mark"><NeuronGlyph/></span>:listing ? <AssetsRowArtwork item={listing} initiallyNear={index < 8}/> : <CurrencyMark symbol={symbol}/>}
+          {neuronHolding?.id===id?<span className="asset-mark"><NeuronGlyph/></span>:listing ? <AssetsRowArtwork item={listing} initiallyNear={index < 8}/> : <CurrencyMark symbol={symbol}/>}
           <span className="row-copy"><strong>{source.title}</strong>
             <span>{formatUnits(quantity)} {symbol}{'receipt' in source ? ' · Last confirmed' : ' available'}</span>
           </span>

@@ -102,7 +102,7 @@ function createSession(identity:OpenIdentity){
  return{known:()=>state,subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},start,prepare,approve,check,
   newTopUp(){if(!state.settled)return;operation=null;quoteIntent=null;recoveredIntent=false;deposit=false;depositCredited=false;publish({checkout:null,funding:null,reserveEligible:true,fundingStarted:false,settled:false,uncertain:false,previewRate:undefined,amountUsd:null,error:'',notice:''});},
   retry(){if(deposit&&!state.checkout&&quoteIntent){const q=state.funding!.quote;return perform(async()=>{const cents=BigInt(q.cardShortfallUsdCents)<50n?'50':q.cardShortfallUsdCents,checkout=await identity.beginCardDeposit(creditFundingDollars(cents),true);if(checkout.amountUsdCents!==cents)throw Error('CREDIT_FUNDING_MISMATCH');publish({checkout,uncertain:false});},true);}return operation&&!state.checkout?run(operation):check();},
-  reflectBalance,open,select,
+  reflectBalance,open,select,refreshAfterSettlement,
   balance(){return readBalance(accountView,true);},
  };
 }

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Coins, Gift, ImagePlus, Tag, Ticket
 import { formatMoney, formatUnits, parseAmount, SCALE } from '../../core/money';
 import { microPulsesSinceGenesis } from '../../../native/receiz/app/utils/kai_pulse';
 import { AmountInput } from '../../components/AmountInput';
+import {NeuronTerms} from './NeuronTerms';
 import { CurrencyMark } from '../../components/CurrencyMark';
 import { InlineOpening } from '../../components/InlineOpening';
 import { verifyNativeAssetSource, type NativeAssetPacket } from '../../receiz/native-asset';
@@ -31,7 +32,7 @@ function salesDateToKai(value: string): string {
   return kai.toString();
 }
 
-export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity; onRefresh(): void }) {
+export function IssueCurrency({ identity, onRefresh, onDone }: { identity: OpenIdentity; onRefresh(): void; onDone?():void }) {
   const [step, setStep] = useState<'details' | 'terms'>('details');
   const [neuronOwner,setNeuronOwner] = useState<OpenIdentity>();
   const [loadingMark,setLoadingMark] = useState(false);
@@ -59,6 +60,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
   const [issueSource, setIssueSource] = useState<NativeAssetPacket | null>(null);
   const [governance, setGovernance] = useState<{ name: string; code: string; accountUid: string; digest: string; currency: CurrencyVotingContext } | null>(null);
   const [linkedCharter, setLinkedCharter] = useState<string>();
+  const [readingCharter,setReadingCharter]=useState(false);
   const [openingGovernance, setOpeningGovernance] = useState(false);
   const [governanceError, setGovernanceError] = useState('');
   const governanceButton = useRef<HTMLButtonElement>(null);
@@ -82,7 +84,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
   useEffect(() => {
     if (governance) governanceHeading.current?.focus();
     else if (returningFromGovernance.current) { returningFromGovernance.current = false; governanceButton.current?.focus(); }
-  }, [governance]);
+  }, [governance,readingCharter]);
 
   async function prepareNeuron() {
     if (!isFoundingSigner(identity.binding) || loadingMark) return;
@@ -137,7 +139,7 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
         digest: sourceSha256,
         currency: { assetId: id,
           ...(currency.policy.kind==='fixed-reserve-pool' && currency.policy.issueOnPurchase
-            ? {issueOnPurchase:true as const, ...(neuron && receipt.review.request.definition.symbol==='NEU'?{neuronDraft:true as const}:{})} : {}),
+            ? {issueOnPurchase:true as const, ...(neuron && currency.policy.neuronSpreadBps===50 && receipt.review.request.definition.symbol==='NEU'?{neuronDraft:true as const,poolPricing:true as const}:{})} : {}),
           charterArtwork: artwork, priceUsdCentsPerUnit: nativeCurrencyPrice(currency), ...(currency.policy.kind === 'constant-product-pool' ? { poolPricing: true } : {}), salesPaused: currency.salesPaused === true },
       });
     } catch {
@@ -222,6 +224,33 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
       </label>
       <button disabled={loadingMark} className="primary-button">Set currency terms<ArrowRight size={17} /></button>
     </form>
+  </div>;
+
+  if(governance && linkedCharter) return <div className="currency-creation">
+    <section className="currency-creation-charter currency-complete">
+      {readingCharter&&<button className="back-link" type="button" onClick={()=>setReadingCharter(false)}>
+        <ArrowLeft size={16}/>Back to confirmation
+      </button>}
+      <h1 className="sheet-hero" ref={governanceHeading} tabIndex={-1}>{governance.name} · {governance.code}</h1>
+      {readingCharter?<Suspense fallback={<InlineOpening label="Opening charter"/>}>
+        <VotingBoard accountIdentity={identity} accountUid={governance.accountUid}
+          initialDigest={linkedCharter} currency={governance.currency}/>
+      </Suspense>:<>
+        <div className="currency-preview">
+          <CurrencyMark preview symbol={governance.code} artwork={previewArtwork}/>
+          <div className="currency-preview-label">
+            <small>Charter linked</small>
+            <strong role="status">{governance.currency.neuronDraft?'Neuron governance is active.':'Community governance is active.'}</strong>
+          </div>
+        </div>
+        <p className="body-copy">The charter is permanently linked. Review decisions and their signed records in Currency settings.</p>
+        {governance.currency.neuronDraft&&<NeuronTerms assetId={governance.currency.assetId}/>}
+        <button type="button" className="primary-button" onClick={()=>setReadingCharter(true)}>
+          View charter<ArrowRight size={17}/>
+        </button>
+        {onDone&&<button type="button" className="secondary-button" onClick={onDone}>Done</button>}
+      </>}
+    </section>
   </div>;
 
   return <div className="currency-creation">
@@ -357,10 +386,9 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
         </details></>}
       </NativeOperation>
       {issueSource && issuerControls && <section className="currency-creation-launch" aria-label="Configure currency governance">
-        {!linkedCharter && <button ref={governanceButton} type="button" className="primary-button" disabled={openingGovernance} onClick={() => void openGovernance(issueSource)}>
+        <button ref={governanceButton} type="button" className="primary-button" disabled={openingGovernance} onClick={() => void openGovernance(issueSource)}>
           <Vote size={17} />{openingGovernance ? 'Opening governance…' : 'Set up voting and governance'}<ArrowRight size={17} />
-        </button>}
-        {linkedCharter && <p role="status">Community governance is active.</p>}
+        </button>
         {governanceError && <p className="error-message" role="status">{governanceError}</p>}
       </section>}
     </div>
@@ -370,15 +398,20 @@ export function IssueCurrency({ identity, onRefresh }: { identity: OpenIdentity;
         setGovernance(null);
       }}><ArrowLeft size={16} />Back to issuance</button>
       <h1 ref={governanceHeading} tabIndex={-1} className="sheet-hero">{governance.name} · {governance.code}</h1>
-      {linkedCharter ? <p role="status">Community governance is active.</p> : <>
-        <p className="body-copy">Your currency is issued. {governance.currency.poolPricing ? 'Set who can vote on new sales.' : 'Set who can vote on price and sales.'} Once the founders ratify the charter, link it here.</p>
+      {governance.currency.neuronDraft&&<NeuronTerms assetId={governance.currency.assetId}/>}
+      <p className="body-copy">Your currency is issued. {governance.currency.neuronDraft||governance.currency.poolPricing ? 'Set who can vote on new sales.' : 'Set who can vote on price and sales.'} Once the founders ratify the charter, link it here.</p>
         <Suspense fallback={<InlineOpening label="Opening community governance" />}>
           <CurrencyCharterLink identity={identity} assetId={governance.currency.assetId} digest={governance.digest}
-            inIssuance onRefresh={onRefresh} onLinked={({ currency }) => setLinkedCharter(currency.governanceCharterSha256)} />
+            inIssuance onRefresh={onRefresh} onLinked={({ currency,digest }) => {
+              const charterDigest=currency.governanceCharterSha256;
+              if(!charterDigest)return;
+              setGovernance({...governance,digest,currency:{...governance.currency,charterDigest,
+                settingsHead:currency.governanceSettingsHead??digest,salesPaused:currency.salesPaused===true}});
+              setLinkedCharter(charterDigest);
+            }} />
           <VotingBoard accountIdentity={identity} accountUid={governance.accountUid} currency={governance.currency}
             inCurrencyIssuance={includeGovernance} />
         </Suspense>
-      </>}
     </section>}
   </div>;
 }

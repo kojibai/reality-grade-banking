@@ -29,7 +29,8 @@ export async function readHeldCurrencyArtwork(file:ComposerAssetFile):Promise<Bl
  return new Blob([bytes.buffer as ArrayBuffer],{type:file.mime});
 }
 export function createBackedAssetClient(d:Input){
- let runtime:Promise<Runtime>|undefined,artwork:Blob|undefined,lastFunding:BankOperationResult|undefined;
+ let runtime:Promise<Runtime>|undefined,artwork:Blob|undefined;
+ const results=new WeakMap<BankOperationReview,BankOperationResult>();
  let preparedCurrency:{draft:AssetComposerDraft;definition:string;content:Promise<ComposerAssetContent>}|undefined;
  const publisher=()=>runtime??=d.runtime(artwork).catch(error=>{runtime=undefined;throw error;});
  function resetPublisher(){
@@ -70,7 +71,11 @@ export function createBackedAssetClient(d:Input){
     ?{kind:'issue-currency',definition,policy:intent.currencyPolicy,authoredSource}
     :{kind:'fund-asset',fundingRule:'reserve-first-then-settlement',amountUsdCents:intent.amountUsdCents,definition,authoredSource});
   },
-  executeFunding:async(review,approval)=>{lastFunding=await(await d.operations()).execute(review as BankOperationReview,approval);return(await facts(lastFunding))!;},
+  executeFunding:async(review,approval)=>{const request=review as BankOperationReview;
+   const result=await(await d.operations()).execute(request,approval);
+   const verified=await facts(result);
+   results.set(request,result);
+   return verified!;},
   recoverFunding:async nonce=>facts(await d.recoverFunding(nonce)),
   makePackage:async state=>{const {packet,asset:a}=await readPublicAsset(state.assetId!);
    if(a.issuanceSourceSha256!==state.issuanceSourceSha256||a.definition.linkedProofDigest!==state.source.digest)throw Error('BANK_NATIVE_ASSET_PUBLIC_MISMATCH');
@@ -87,6 +92,21 @@ export function createBackedAssetClient(d:Input){
     if(draft)intent=operation.kind==='issue-currency'
       ?{definition:operation.definition,currencyPolicy:operation.policy,content:await prepareCurrencyContent(draft,operation.definition)}
       :{definition:operation.definition,amountUsdCents:operation.amountUsdCents,content:await prepareContent(draft,operation.definition)};
-    return await controller.prepare(intent) as BankOperationReview;},async execute(review,approval){lastFunding=undefined;try{await controller.execute(review,approval);}catch(error){const result=lastFunding as BankOperationResult|undefined;if(!result||result.status!=='committed')throw error;}if(!lastFunding)throw Error('BANK_BACKED_PUBLICATION_RECOVERY_REQUIRED');return lastFunding;},discard(review){if(controller.discard(review))resetPublisher();void d.operations().then(api=>api.discard(review));}};},
+    return await controller.prepare(intent) as BankOperationReview;},execute(review,approval){
+      return new Promise<BankOperationResult>((resolve,reject)=>{
+        const complete=()=>{
+          const result=results.get(review);
+          if(result)resolve(result);
+          else reject(Error('BANK_BACKED_PUBLICATION_RECOVERY_REQUIRED'));
+        };
+        // Only the currency editor can continue directly from its signed receipt.
+        // The asset studio still consumes the completed public package.
+        const issued=draft&&review.request.kind==='issue-currency'?complete:undefined;
+        void controller.execute(review,approval,issued).then(complete,error=>{
+          if(results.get(review)?.status==='committed')complete();
+          else reject(error);
+        }).finally(()=>results.delete(review));
+      });
+    },discard(review){if(controller.discard(review))resetPublisher();void d.operations().then(api=>api.discard(review));}};},
  };
 }

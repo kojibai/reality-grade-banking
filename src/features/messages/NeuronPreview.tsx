@@ -22,7 +22,7 @@ export function NeuronPreview({active=true}:{active?:boolean}){
     if(!active||!shown)return;
     warmNeurons();
     if(offline)return;
-    void readDays(today,true).catch(()=>{ /* The panel offers a retry. */ });
+    void readDays(today,true,true).catch(()=>{ /* The panel offers a retry. */ });
   },[active,shown,today,offline]);
   const last=series.at(-1);
   const prices=usePriceTimeline(series);

@@ -14,3 +14,26 @@ it('does not publish rejected or unresolved funding and preserves the source for
 it('a verified zero-write returns to review without publication and cancellation invalidates old reviews',async()=>{const f=fixture(),api=f.api(),old=await api.prepare(f.intent);await api.cancel();await api.prepare(f.intent);await expect(api.execute(old,'approval')).rejects.toThrow(/REVIEW/);const review=await api.prepare(f.intent);f.dependencies.executeFunding.mockResolvedValueOnce({status:'zero-write'} as never);expect(await api.execute(review,'approval')).toMatchObject({stage:'source-held'});expect(f.dependencies.makePackage).not.toHaveBeenCalled();await api.cancel();});
 it('returns to the retained source when native custody confirms submission never started',async()=>{const f=fixture(),api=f.api(),review=await api.prepare(f.intent);f.dependencies.executeFunding.mockRejectedValueOnce(Error('BANK_OPERATION_EXPIRED'));await expect(api.execute(review,'approval')).rejects.toThrow('EXPIRED');f.dependencies.recoverFunding.mockResolvedValueOnce({status:'not-started'} as never);expect(await api.resume()).toMatchObject({stage:'source-held',source:f.source});await api.cancel();expect(f.state()).toBeNull();expect(f.dependencies.publish).not.toHaveBeenCalled();});
 it('can replace a source-held draft after discarding review but never reuses that approval',async()=>{const f=fixture(),api=f.api(),old=await api.prepare(f.intent);api.discard(old);const revised={...f.intent,amountUsdCents:'101'};const next=await api.prepare(revised);expect(f.state()).toMatchObject({stage:'source-held',intent:revised});await expect(api.execute(old,'approval')).rejects.toThrow(/REVIEW/);await api.execute(next,'approval');expect(f.counts().funds).toBe(1);});
+
+it('confirms only after durable funding, ahead of a stalled public delivery, and resumes without reissuing',async()=>{
+ const f=fixture(),api=f.api(),review=await api.prepare(f.intent);
+ let release!:()=>void;
+ const pending=new Promise<void>(resolve=>{release=resolve;});
+ f.dependencies.makePackage.mockImplementationOnce(async()=>{await pending;throw Error('delivery unavailable');});
+ const saved=vi.fn(()=>expect(f.state()).toMatchObject({stage:'funded',assetId:f.result.assetId,operationId:'original-operation'}));
+ const result=api.execute(review,'approval',saved);
+ await vi.waitFor(()=>expect(f.dependencies.makePackage).toHaveBeenCalledOnce());
+ expect(saved).toHaveBeenCalledOnce();
+ release();
+ await expect(result).rejects.toThrow('delivery unavailable');
+ await expect(f.api().resume()).resolves.toMatchObject({stage:'published',assetId:f.result.assetId});
+ expect(f.dependencies.executeFunding).toHaveBeenCalledOnce();
+ expect(f.dependencies.recoverFunding).not.toHaveBeenCalled();
+});
+it('never announces a pending operation as issued',async()=>{
+ const f=fixture(),api=f.api(),review=await api.prepare(f.intent),saved=vi.fn();
+ f.dependencies.executeFunding.mockRejectedValueOnce(Error('unconfirmed'));
+ await expect(api.execute(review,'approval',saved)).rejects.toThrow('unconfirmed');
+ expect(saved).not.toHaveBeenCalled();
+ expect(f.state()).toMatchObject({stage:'funding-pending'});
+});

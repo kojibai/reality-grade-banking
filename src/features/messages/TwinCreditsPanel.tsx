@@ -1,3 +1,4 @@
+import {assetPagePath,neuronAssetId,neuronListing} from '../../receiz/public-asset-page';
 import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {peekPrivateHistory} from '../../receiz/private-history-restore';
 import {useHeldAssetSources} from '../assets/useHeldAssetSources';
@@ -49,10 +50,12 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
    onFunded?.();
  },[active,state.settled,onFunded]);
  useEffect(()=>()=>{if(notified.current)session.newTopUp();},[session,active]);
- const [pool,setPool]=useState<NeuronPool|undefined>(()=>knownNeuronPoint()?.pool);
+ const [observedPool,setPool]=useState<NeuronPool|undefined>(()=>knownNeuronPoint()?.pool);
+ const pool=identity.operations&&observedPool?.assetId!==neuronAssetId?undefined:observedPool;
  const view=useHeldAssetSources(identity,active,0,identity.readHeldDeposits??null);
  const {receipts,ready}=useHeldCurrencyReceipts(identity,active);
- const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,pool?.assetId),[view.sources,receipts,pool?.assetId]);
+ const official=identity.operations?neuronAssetId:undefined;
+ const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,official??pool?.assetId),[view.sources,receipts,official,pool?.assetId]);
  const quantity=position?.quantity;
  const available=!!quantity&&quantity!=='0';
  const uid=identity.walletReceivingAddress?.()??identity.knownWallet?.()?.wallet.userId;
@@ -66,10 +69,19 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
    }
    return recent;
  },[history]);
+ // A connected identity can open the same signed market order even before
+ // the first live pulse arrives. Never change funding paths on a slow read.
+ const marketId=official??pool?.assetId??position?.id;
+ const walletUnits=BigInt(quantity??'0')/1000000n;
+ const personal=BigInt(state.balance?.totalRemaining??'0');
+ // During a move the new receipt may precede the refreshed allocation.
+ // Never add the pre-move allowance to the post-move Wallet.
+ const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
+ const total=walletUnits+(showWalletOnly?0n:personal);
  const [selection,select]=useState<{owner:OpenIdentity;action:keyof typeof actions;id?:string;position?:typeof position}>();
  const current=selection?.owner===identity?selection:undefined;
  const action=current?.action;
- const choose=(next:keyof typeof actions)=>select({owner:identity,action:next,id:pool?.assetId??position?.id,position:available?position:undefined});
+ const choose=(next:keyof typeof actions)=>select({owner:identity,action:next,id:next==='buy'?marketId:position?.id??pool?.assetId,position:available?position:undefined});
  const [purpose,setPurpose]=useState<'send'|'sell'>();
  const [plans,showPlans]=useState(false);
  const back=()=>{showPlans(false);select(undefined);setPurpose(undefined);};
@@ -83,6 +95,10 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
  if(current&&action&&assetId&&!unavailable)return <>
    {backButton}
    {purpose&&available&&<button type="button" className="primary-button" onClick={()=>{choose(purpose);setPurpose(undefined);}}>Continue to {purpose}</button>}
+   {action==='plan'&&state.balance&&<div className="detail-list">
+     <div><span>Unused purchases</span><strong>{BigInt(state.balance.purchasedRemaining).toLocaleString()}</strong></div>
+     <div><span>Personal plan balance</span><strong>{BigInt(state.balance.grantRemaining).toLocaleString()}</strong></div>
+   </div>}
    {purpose&&!available&&<p className="small-copy">Move unused Neurons to your Wallet first. You’ll review the {purpose==='send'?'transfer':'sale'} separately.</p>}
    <Suspense fallback={<p>Opening {actions[action]}…</p>}>
      {action==='send'&&current.position?<Send key={assetId} identity={identity} selected={current.position.source}
@@ -90,12 +106,12 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
        sheetNavigation onRefresh={()=>{}} onBack={back}/>:
       action!=='send'&&<Trade key={assetId+action} identity={identity} initialDigest={assetId} heldView={view}
        nativeAssetId={assetId} assetName="Neuron" mode={action==='plan'?'buy':action==='use'?'sell':action}
-       twin={action==='plan'||action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:pool?String(BigInt(pool.units)*1000000n):current.position!.supplyMicro,
+       twin={action==='plan'||action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:current.position?.supplyMicro??String(BigInt(pool?.units??'0')*1000000n),
          priceUsdCentsPerUnit:'1',issueOnPurchase:true,issuerControls:true,preset:'currency'}}
-       onRefresh={()=>{if(action==='plan'||action==='use')void session.balance();}}/>}
+       onRefresh={()=>{if(action==='plan'||action==='use')session.refreshAfterSettlement();}}/>}
    </Suspense>
  </>;
- const marketReady=!!pool&&!quote&&!locking&&!state.pending&&state.amountUsd===null;
+ const marketReady=!!(identity.operations||pool)&&!quote&&!locking&&!state.fundingStarted;
  const add=()=>{
    if(marketReady)choose('buy');
    else document.getElementById('bank-neuron-funding')?.scrollIntoView({block:'center',behavior:'instant'});
@@ -123,8 +139,8 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
    {quote?.neuronPriceMicros&&<small>{dollars(quote.neuronPriceMicros)} each · Pulse {quote.neuronPulse?.toLocaleString()}</small>}
    <p>View receipt in Ledger → My history → Currencies.</p>
   </div>:!account&&!state.balance&&<h3>Add Neurons</h3>}
-  {(state.balance||account&&!state.settled)&&<div className="bank-credits-balance">
-    <div>{state.balance?<><strong>{BigInt(state.balance.totalRemaining).toLocaleString()}</strong><span>{state.awaitingBalance||state.readError?'Personal Neurons · last confirmed':'Personal Neurons'}</span></>:<span>Your Neurons</span>}</div>
+  {(state.balance||(account||marketReady||available)&&!state.settled)&&<div className="bank-credits-balance">
+    <div>{state.balance||available?<><strong>{total.toLocaleString()}</strong><span>{showWalletOnly?'NEU in Wallet':state.readError?'Personal Neurons · last confirmed':'Personal Neurons'}</span></>:<span>Your Neurons</span>}</div>
     {!state.settled&&!state.checkout&&!state.uncertain&&!state.fundingStarted&&<button type="button" className="bank-neuron-add"
       onPointerDown={touchNeuron} disabled={busy||marketReady&&pool?.paused} onClick={add}>
       <NeuronGlyph/>Add Neurons
@@ -132,7 +148,10 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
   </div>}
   {state.settled?<><button className="primary-button" type="button" onClick={()=>{session.newTopUp();onBack();}}>{account?'Done':'Continue your conversation'}<ArrowRight size={16}/></button><button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();}}>Add another top-up</button></>:state.fundingStarted&&state.pending&&!state.checkout?<div className="bank-neuron-confirmed" role="status"><NeuronGlyph/><strong>{q&&BigInt(q.credits).toLocaleString()} Neurons</strong><p>{q?.cardShortfallUsdCents==='0'?'Confirming your top-up…':'Preparing secure payment…'}</p></div>:state.checkout?<ReceizCardCheckout checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<>
    <section className="bank-neuron-market" aria-label="NEU market">
-     {quantity!==undefined&&<h3>{formatUnits(quantity)} NEU in Wallet</h3>}
+     {(marketReady||quantity!==undefined)&&<div className="bank-neuron-split">
+       <span>{formatUnits(quantity??'0')} NEU in Wallet</span>
+       {state.balance&&!showWalletOnly&&<span>{personal.toLocaleString()} for replies</span>}
+     </div>}
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
        if(key==='buy'||!pool&&(key==='plan'||key==='use'))return null;
        return <button key={key} type="button" disabled={busy||!!pool?.paused&&key==='plan'} onClick={()=>{
@@ -144,9 +163,9 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
        !pool?'No NEU confirmed in Wallet. Moving prepaid Neurons to Wallet requires a connected market.':
        pool.paused?'The pool has paused new purchases and moves to Wallet.':
        'You need NEU in your Wallet to '+intent+'. Buy or receive NEU first.'}</p>}
-     {pool&&<p className="small-copy">Move eligible Neurons to Wallet to send or sell. Sales pay your share of the pool, which can be higher or lower than you paid.</p>}
+     {marketReady&&<p className="small-copy">Buy NEU at the Market price. Send it, sell it or use it for Twin replies.</p>}
    </section>
-   <NeuronPrice active={active} onPool={setPool} onRate={setRate}/>
+   <NeuronPrice active={active} assetId={official} onPool={setPool} onRate={setRate}/>
    {!!purchases?.length&&<details className="bank-neuron-activity"><summary>Purchase history</summary>
      {purchases.map(row=>{
        const q=row.details?.neuronPurchase;
@@ -159,7 +178,7 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
      })}
      <small>See Ledger → My history → Currencies for all purchases.</small>
    </details>}
-   {marketReady?<button className="subtle-link" type="button" onClick={()=>session.select('25')}>Add directly for replies</button>:<>
+   {marketReady?<a className="subtle-link" href={assetPagePath(neuronListing)}>View NEU on Market</a>:<>
    <p className="bank-neuron-terms">Top-ups fund advanced Twin replies and never expire. {!pool&&'Moving them to Wallet is currently unavailable.'}</p>
    <div id="bank-neuron-funding" className="bank-credits-amounts" aria-label="Top-up amount">{['10','25','50','100'].map(value=>{
      const selected=cents===creditFundingCents(value);

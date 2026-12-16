@@ -143,3 +143,8 @@
 .currency-creation-launch .small-copy { margin: 8px 0 0; color: var(--bank-text-secondary, #52657b); line-height: 1.45; }
 .currency-creation-charter h1 { overflow-wrap: anywhere; }
 .currency-creation-charter h1:focus { outline: none; }
+
+.currency-complete { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); }
+.currency-complete > :is(.body-copy, .sheet-hero, button) { margin:0; }
+.currency-complete .currency-preview { min-height:104px; }
+.currency-complete .currency-preview-label strong { font-size:clamp(17px,4vw,22px); }

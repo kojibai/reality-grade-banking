@@ -13,7 +13,7 @@
 .bank-neurons .bank-credits-balance strong {display:block;line-height:1.08;font-size:32px;letter-spacing:-1.2px;color:var(--navy);overflow-wrap:anywhere}
 .bank-neurons .bank-credits-balance span {display:block;font-size:12px;color:var(--bank-text-secondary,#475c78);margin-top:3px}
 .bank-neurons .bank-neuron-add {display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);color:var(--bank-link,#244dcb);font-size:13px;font-weight:600;letter-spacing:-.2px;white-space:nowrap}
-.bank-neurons .bank-neuron-add svg {margin:0;width:23px;height:21px}
+.bank-neurons .bank-neuron-add img {margin:0;width:23px;height:23px}
 .bank-neurons .bank-neuron-add:active {background:color-mix(in srgb,currentColor 16%,transparent)}
 .bank-neurons .bank-neuron-add:focus-visible {outline:2px solid currentColor;outline-offset:3px}
 .bank-neurons .bank-neuron-terms {font-size:12px;line-height:1.45;color:var(--bank-text-secondary,#475c78);margin:18px 0 10px}
@@ -33,6 +33,7 @@
 .bank-neurons dd {font-weight:600;text-align:right;margin:0}
 .bank-neuron-order :is(dt,dd):nth-last-child(-n+2) {border-top:1px solid var(--bank-line-subtle,#dfe6ef);padding-top:10px;font-weight:600}
 .bank-neurons>.subtle-link {margin:16px 0}
+.dual-actions + .bank-neuron-graph {margin-top:18px}
 .bank-neuron-graph {font-variant-numeric:tabular-nums;font-size:11px;line-height:1.45}
 .bank-neuron-graph>div {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px}
 .bank-neuron-graph strong {font-size:16px;letter-spacing:-.4px}
@@ -80,7 +81,7 @@
 .bank-neuron-confirmed {display:grid;justify-items:center;gap:8px;text-align:center;padding:18px 6px;scroll-margin-block:72px}
 .bank-neurons .bank-neuron-confirmed+.bank-credits-balance {justify-content:center;text-align:center}
 .bank-neurons .bank-neuron-confirmed~button.bank-messaging-back {display:flex;justify-content:center;align-items:center;width:100%;min-height:44px;font-size:14px;color:var(--bank-link,var(--navy))}
-.bank-neuron-confirmed>svg {width:42px;height:36px;color:var(--navy)}
+.bank-neuron-confirmed>img {width:40px;height:40px;margin:0}
 .bank-neuron-confirmed>strong {font-size:clamp(20px,6vw,28px);letter-spacing:-.04em;overflow-wrap:anywhere}
 .bank-neuron-confirmed :is(h3,p) {margin:0}
 .bank-neuron-confirmed :is(p,small) {font-size:13px;line-height:1.45;color:var(--bank-text-secondary,currentColor)}
@@ -89,3 +90,6 @@
 .bank-neuron-activity summary {cursor:pointer;padding-block:10px;font-weight:600}
 .bank-neuron-activity div {padding-block:10px;border-top:1px solid var(--bank-line-subtle,#dfe6ef)}
 .bank-neuron-activity small {display:block;margin-block:4px;line-height:1.4}
+
+.bank-neuron-split {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.bank-neurons a.subtle-link {display:block;text-align:center}

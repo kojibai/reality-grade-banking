@@ -61,6 +61,12 @@ export function assetPageSeed(id:string):PublicMarketItem|null{
  try{const value=JSON.parse(document.getElementById('public-asset-seed')?.textContent??'null');if(value?.id!==id||value.authority!=='projection-only'||value.canTrade!==false||typeof value.assetId!=='string'||typeof value.title!=='string'||!Array.isArray(value.chart))return null;retainPublicAsset(value);return value;}catch{return null;}
 }
 
+// Public artwork and terms only. Ownership comes from a verified currency source.
+export const neuronAssetId = 'e4bd9f4110890d1817a876a10ca6ccc59d7c60787dbc34ab44ee2775fb2466ac';
+
+export const neuronListing='profile:bjklock:imported-92c44c2edf37e3c100180036a4db8632ab43eb34288e04bc5955b141d35c22a5';
+export const neuronCharterId='b361f9c11bb0a4561cb978b19c82ca60635ae7bc4cd3119deba3b14b0ccaafbb';
+
 export const spotlightGovernance = Object.freeze({
   assetId: 'c43488ba7629fd6c2343598325dcb0ccd9c0e0919ced9d4c554c8c1e3db43649',
   charter: '6be22d1ac5253f8137725d0e003c5c469df27be7e36dd65bdb07b8b805d03897',
@@ -68,6 +74,7 @@ export const spotlightGovernance = Object.freeze({
 });
 
 export function currencyGovernancePath(assetId:string){
+  if(assetId===neuronAssetId)return '/vote/charters/'+neuronCharterId+'/';
   return assetId===spotlightGovernance.assetId ? '/vote/charters/'+spotlightGovernance.charter+'/'
     : '/vote/?currency='+encodeURIComponent(assetId);
 }

@@ -2,8 +2,12 @@ import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useKaiKlok} from '../../components/useKaiKlok';
 
-export type NeuronPool={assetId:string;units:string;poolCents:string;paused:boolean};
-type Point={savingsMicrosMs?:string;pool?:NeuronPool;pulse:number;price:number;cost:string;units:string;messages:number;attempts:number};
+export type NeuronPool={assetId:string;units:string;poolCents:string;paused:boolean;allocated?:string};
+export type Point={savingsMicrosMs?:string;pool?:NeuronPool;pulse:number;price:number;cost:string;units:string;messages:number;attempts:number};
+export function baseMicros(point:Point){
+ const pool=point.pool;
+ return pool&&pool.units!=='0'?Math.max(point.price,Number(pool.poolCents)*10000/Number(pool.units)):point.price;
+}
 export const dollars=(micros:number)=>'$'+(micros/1e6).toFixed(6);
 function series(value:unknown):Point[]{
  if(!Array.isArray(value)||!value.length||value.length>60)throw Error('PRICE_UNAVAILABLE');
@@ -21,6 +25,7 @@ function series(value:unknown):Point[]{
   }
   if((units===0n)!==(p.messages===0)||(!units&&cost)||p.price!==price)throw Error('PRICE_INVALID');
   if(p.pool!==undefined&&(!p.pool||!/^[a-f0-9]{64}$/.test(p.pool.assetId)||typeof p.pool.paused!=='boolean'||
+    (p.pool.allocated!==undefined && (typeof p.pool.allocated!=='string'||!/^(0|[1-9]\d{0,18})$/.test(p.pool.allocated)))||
     ![p.pool.units,p.pool.poolCents].every(x=>typeof x==='string'&&/^(0|[1-9]\d{0,18})$/.test(x))))throw Error('PRICE_INVALID');
   previous=p.pulse;
  }
@@ -90,7 +95,7 @@ function read(pulse:number){
       // existing pool reference so the purchase form doesn't rerender for it.
       const old=retained.at(-1)?.pool,last=points.at(-1)!,next=last.pool;
       if(old&&next&&old.assetId===next.assetId&&old.units===next.units&&
-        old.poolCents===next.poolCents&&old.paused===next.paused)last.pool=old;
+        old.allocated===next.allocated&&old.poolCents===next.poolCents&&old.paused===next.paused)last.pool=old;
       retainPlot(points);
       return points;
     });

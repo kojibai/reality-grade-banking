@@ -85,3 +85,19 @@ it("refreshes an older cost-only snapshot once for the full price chart",async()
  expect(store.knownDays()?.prices).toEqual([[10,5000]]);
  expect(network).toHaveBeenCalledOnce();
 });
+
+it("coalesces repeated automatic failures while keeping manual Retry immediate",async()=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(day));
+  const network=vi.fn().mockRejectedValue(Error("offline"));
+  vi.stubGlobal("fetch",network);
+  const {readDays}=await import("../src/features/messages/neuron-days");
+  for(let i=0;i<100;i++)await expect(readDays(day,true,true)).rejects.toThrow('offline');
+  expect(network).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(30001);
+  await expect(readDays(day,true,true)).rejects.toThrow('offline');
+  network.mockResolvedValueOnce(Response.json({day,rows:[row]}));
+  expect((await readDays(day,true)).rows).toEqual([row]);
+  await readDays(day,true,true);
+  expect(network).toHaveBeenCalledTimes(3);
+});

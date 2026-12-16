@@ -1,3 +1,4 @@
+import { charterElectorate } from '../../receiz/governance-documents';
 import { useState, useSyncExternalStore } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { NativeOperation } from '../account/NativeOperation';
@@ -32,8 +33,10 @@ export function CurrencyCharterLink({ identity, assetId, digest, inIssuance, onR
     ? <p className="body-copy">Linking opens when all named founders publish their ratification.</p>
     : null;
 
+  const rules = choice?.document.terms.rules;
+  const voters = rules && rules.execution?.rule !== 'registered-roll-closure-v1' ? charterElectorate(rules) : undefined;
   const charterTerms = choice && <p className="currency-charter-terms">
-    <strong>{choice.document.terms.rules.name}</strong> gives the community control of these settings through signed votes. Linking is permanent.
+    <strong>{choice.document.terms.rules.name}</strong> requires signed votes for changes to these settings. {voters?.length===1 && <>Only {voters[0]} can vote. </>}Linking is permanent.
   </p>;
 
   return <section className="currency-charter-link" aria-label="Link community charter">

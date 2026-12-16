@@ -4,6 +4,12 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {it, expect, vi} from 'vitest';
 import {IssueCurrency} from '../src/features/assets/IssueCurrency';
+import {CharterCurrency} from '../src/features/voting/CharterCurrency';
+import {PublicAssetDetail} from '../src/features/market/PublicAssetDetail';
+import {LiveMarketTrade} from '../src/features/market/LiveMarketTrade';
+import {TwinCreditsPanel} from '../src/features/messages/TwinCreditsPanel';
+import type {PublicMarketItem} from '../src/receiz/public-market';
+import {neuronListing,neuronAssetId} from '../src/receiz/public-asset-page';
 import {neuronCharter} from '../src/features/voting/neuron-charter';
 import {LedgerCurrencyDetails} from '../src/features/ledger/LedgerCurrency';
 import {readGovernanceTerms} from '../src/receiz/governance-documents';
@@ -104,4 +110,55 @@ it('binds the measured order and Twin destination to the exact Wallet approval',
   const allocate={...review,terms:noQuote,request:{...request,kind:'sell-share',rail:'reserve',buyer:'currency-pool'}};
   expect(nativeAssetChallenge(inspectNativeAssetReview(allocate))).not.toBe(signed);
   expect(()=>inspectNativeAssetReview({...allocate,terms:{...noQuote,creditPhiMicro:'1'}})).toThrow();
+});
+
+it('distinguishes the NEU charter reference from its live market even without a catalog',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ try{
+  await act(async()=>root.render(<CharterCurrency charterDigest={assetId} scope={{
+   assetId:neuronAssetId,minimumPriceUsdCents:'1',maximumPriceUsdCents:'1',allowSalesPause:true}}/>));
+  expect(host.textContent).toContain('Live pulse or backing per NEU');
+  expect(host.textContent).toContain('Maximum reference price');
+  expect(host.querySelector('img')?.getAttribute('src')).toBe('/neuron.png');
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+});
+
+
+it('uses one pricing feed and the same native NEU review across Market and Add, including a cold Wallet',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const onTrade=vi.fn(),operations=vi.fn();
+ const identity={operations,knownDeposits:()=>[],binding:signer,walletReceivingAddress:()=>'holder'} as unknown as OpenIdentity;
+ const item={id:neuronListing,title:'Neuron',category:'proof',summary:'',assetId:assetId,ownerUsername:'bjklock',
+   sealedAt:null,priceUsd:.01,changePct:null,chart:[],sourceUrl:null,verifyUrl:null,artworkUrl:null,
+   nativeAsset:{id:neuronAssetId,headSourceSha256:assetId,currency:{symbol:'NEU',supplyMicro:'0',
+   priceUsdCentsPerUnit:'1',preset:'currency',issuerControls:true,issueOnPurchase:true}}} as unknown as PublicMarketItem;
+ const feed=vi.fn(async(url:string)=>String(url).endsWith('/usage/neurons')?Response.json([{
+  pulse:100,price:8000,cost:'16000',units:'10',attempts:2,messages:2,
+  pool:{assetId:neuronAssetId,poolCents:'125',units:'100',allocated:'600',paused:false}
+ }]):new Response(null,{status:503}));
+ vi.stubGlobal('fetch',feed);
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
+ try{
+   await act(async()=>root.render(<PublicAssetDetail item={item} onTrade={onTrade}/>));
+   await vi.waitFor(()=>expect(host.textContent).toContain('700 Neurons'));
+   expect(host.textContent).toContain('$0.012500 base per NEU');
+   expect(host.textContent).toContain('100 NEU in Wallets');
+   expect(host.textContent).toContain('600 allocated to Twins');
+   expect(host.textContent).not.toContain('supply cap is fixed');
+   await click('Buy NEU');await click('Sell NEU');
+   expect(onTrade.mock.calls).toEqual([['buy',neuronListing],['sell',neuronListing]]);
+   const order={assetId:neuronAssetId,quantityMicro:'1000000'};
+   for(const side of ['buy','sell'] as const){
+     await act(async()=>root.render(<LiveMarketTrade key={side} identity={identity} marketItemId={neuronListing} side={side} onRefresh={()=>{}}/>));
+     expect(review.input?.()).toEqual(side==='buy'?{...order,kind:'buy-currency'}:{...order,kind:'sell-share',buyer:'currency-pool',rail:'reserve'});
+   }
+   await act(async()=>root.render(<TwinCreditsPanel identity={identity} account onBack={()=>{}}/>));
+   await click('Add Neurons');
+   await vi.waitFor(()=>expect(host.textContent).toContain('Buy NEU'));
+   expect(review.input?.()).toEqual({...order,kind:'buy-currency'});
+   expect(operations).not.toHaveBeenCalled();
+   expect(feed.mock.calls.filter(([url])=>String(url).endsWith('/usage/neurons'))).toHaveLength(1);
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });

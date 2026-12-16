@@ -245,7 +245,7 @@ export function GovernanceComposer({currency,founding,member,identity,mode,owner
       {!holderVoting&&<label className="gov-check"><input type="checkbox" checked={rules.allowMandates} onChange={e=>setRepresentation(e.target.checked)}/>Permit scoped representative mandates</label>}
       {(Object.keys(ruleLabels) as (keyof typeof ruleLabels)[]).map(k=><label key={k}>{ruleLabels[k]}<textarea required maxLength={4000} value={rules[k]} onChange={e=>editRules({[k]:e.target.value})}/></label>)}
       {currency&&<fieldset className="gov-box gov-form"><legend>Currency rules</legend>
-        {currency.poolPricing?<p>The pool sets prices. This charter governs new sales.</p>:<><label>Lowest purchase price (USD)<input required inputMode="decimal" value={minimumPrice} onChange={e=>setMinimumPrice(e.target.value)}/></label>
+        {currency.poolPricing?<p>{neuron?'NEU uses the live pulse price or backing per unit, whichever is higher. The reference price stays fixed.':'The pool sets prices.'} This charter governs new sales.</p>:<><label>Lowest purchase price (USD)<input required inputMode="decimal" value={minimumPrice} onChange={e=>setMinimumPrice(e.target.value)}/></label>
         <label>{venuePricing?'Maximum purchase price (optional, USD)':'Highest purchase price (USD)'}<input required={!venuePricing} inputMode="decimal" value={maximumPrice} onChange={e=>setMaximumPrice(e.target.value)}/></label>
         {!currency.issueOnPurchase&&<label className="gov-check"><input type="checkbox" checked={venuePricing} onChange={e=>setVenuePricing(e.target.checked)}/>Set the purchase price from verified venue traffic</label>}
         {venuePricing&&<VenuePricingFields value={venueTerms} onChange={setVenueTerms}/>}</>}

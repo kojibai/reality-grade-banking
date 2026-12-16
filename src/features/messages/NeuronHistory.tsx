@@ -1,5 +1,5 @@
 import { NeuronPlot } from "./NeuronPlot";
-import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import styles from "./NeuronHistory.module.css";
 
 import {dayMs,iso,knownDays,readDays,subscribeDays,type Day} from "./neuron-days";
@@ -22,10 +22,13 @@ export const NeuronHistory=memo(function NeuronHistory({price,active=true,today}
   const [failed,fail]=useState(false);
   const [exportOpen,showExport]=useState(false);
   const [generation,retry]=useState(0);
+  const attempted=useRef(0);
   useEffect(()=>{
     if(!active)return;
     let watching=true;
-    void readDays(today,true).then(()=>{if(watching)fail(false);},()=>{if(watching)fail(true);});
+    const automatic=attempted.current===generation;
+    attempted.current=generation;
+    void readDays(today,true,automatic).then(()=>{if(watching)fail(false);},()=>{if(watching)fail(true);});
     return ()=>{watching=false;};
   },[generation,active,today]);
   const marginPrice=metric==="Margin"?price:undefined;

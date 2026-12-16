@@ -2,6 +2,7 @@ import {expect,it,vi} from 'vitest';
 import {canonicalizeReceizV122,sha256ReceizBytes} from '@receiz/sdk';
 import {createBackedAssetClient,readHeldCurrencyArtwork} from '../src/receiz/backed-asset-client';
 import type {BackedPublicationState} from '../src/receiz/backed-asset-publication';
+import * as nativeAsset from '../src/receiz/native-asset';
 import * as publicAsset from '../src/receiz/native-asset-public';
 import * as publicationRuntime from '../src/receiz/asset-publication-runtime';
 import {writeExactByteBlocks} from '../native/receiz/packages/receiz-sdk/src/exactByteBlocks';
@@ -75,20 +76,39 @@ it('retries a currency review with the exact artwork Source when preparation of 
    size:selected.files[0].file.size,sha256:(prepareDraft.mock.calls.length===1?'c':'d').repeat(64),
    bytes:{...reference.bytes,byteLength:selected.files[0].file.size,contentByteLength:selected.files[0].file.size}}],
  }));
- const prepare=vi.fn().mockRejectedValueOnce(Error('HTTP_503')).mockResolvedValueOnce({request:{requestId:'currency-review'}});
+ const request={kind:'issue-currency',requestId:'currency-review',actorReceizId:'artist.receiz.id'};
+ const prepare=vi.fn().mockRejectedValueOnce(Error('HTTP_503')).mockResolvedValueOnce({request});
+ const result={status:'committed',nativeAssetSource:{status:'committed'}};
+ const execute=vi.fn(async()=>result);
+ let release!:()=>void;
+ const delivery=new Promise<void>(resolve=>{release=resolve;});
+ const publicProjection=vi.fn(async()=>{await delivery;throw Error('HTTP_504');});
  const stage=vi.fn(async()=>reference);
  const client=createBackedAssetClient({ownerReceizId:'artist.receiz.id',assertOpen(){},lock:async run=>run(),
   read:async()=>state,write:async next=>{state=next;},prepareDraft,
   runtime:async()=>({prepareContent,stage,sealContent:async()=>({artifact:new File(['{}'],reference.filename,{type:reference.mimeType}),reference})})as never,
   retain:async()=>({digest:reference.artifactSha256})as never,restore:async()=>{throw Error('NO_DELIVERY');},
-  operations:async()=>({prepare})as never,recoverFunding:async()=>null,publicProjection:async()=>{throw Error('NO_FUNDING_EXECUTION');}});
+  operations:async()=>({prepare,execute})as never,recoverFunding:async()=>null,publicProjection});
  const operation={kind:'issue-currency',definition,policy:{kind:'fixed-reserve-pool',preset:'currency',priceUsdCentsPerUnit:'1'}} as const;
  await expect(client.operations(draft).prepare(operation)).rejects.toThrow('HTTP_503');
- await expect(client.operations(draft).prepare(operation)).resolves.toEqual({request:{requestId:'currency-review'}});
+ const api=client.operations(draft);
+ const review=await api.prepare(operation);
+ expect(review).toEqual({request});
  expect(prepareDraft).toHaveBeenCalledOnce();
  expect(prepareContent).toHaveBeenCalledOnce();
  expect(stage).toHaveBeenCalledOnce();
  expect(prepare.mock.calls[1][0]).toEqual(prepare.mock.calls[0][0]);
+ const assetId='c'.repeat(64);
+ const verified=vi.spyOn(nativeAsset,'verifyNativeAssetSource').mockResolvedValue({receipt:{
+   schema:'receiz.bank.native-asset-receipt.v1',review:{request},assetAfter:{id:assetId},nativeAssetSourceSha256:'d'.repeat(64)
+ }} as never);
+ try{
+  // Delivery cannot finish until after the currency editor has its receipt.
+  await expect(api.execute(review,'approval')).resolves.toBe(result);
+  expect(publicProjection).toHaveBeenCalledExactlyOnceWith(assetId);
+  expect(state).toMatchObject({stage:'funded',assetId});
+  expect(execute).toHaveBeenCalledOnce();
+ }finally{release();verified.mockRestore();}
 });
 
 it.each(['cancel','edit'] as const)('uses the new artwork after %s without reusing the previous publisher',async action=>{

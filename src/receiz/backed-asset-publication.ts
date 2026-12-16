@@ -18,10 +18,13 @@ export function createBackedAssetPublication(d:Dependencies){
  let reviews=new WeakMap<object,{state:BackedPublicationState;operationId:string}>(),editableIntent:string|undefined;
  const read=async()=>{d.assertOpen();const s=readBackedPublicationState(await d.read(),d.ownerReceizId);if(s&&await digest(s.intent)!==s.intentDigest)throw Error('BANK_BACKED_PUBLICATION_INTENT_MISMATCH');return s;};
  const write=async(next:BackedPublicationState|null,previous:unknown)=>{d.assertOpen();await d.write(next,previous);d.assertOpen();return next!;};
- async function finish(state:BackedPublicationState,funding?:Funding){
+ async function finish(state:BackedPublicationState,funding?:Funding,onFunded?:()=>void){
   if(state.stage==='funding-pending'){
    const result=funding??await d.recoverFunding(state.operationId!);d.assertOpen();if(result?.status==='zero-write'||result?.status==='not-started'){const {fundingStarted:_started,operationId:_operation,...original}=state;return write({...original,stage:'source-held'},state);}if(!result||result.status!=='committed')return state;
    if(!hex(result.assetId)||!hex(result.headSourceSha256))throw Error('BANK_BACKED_PUBLICATION_FUNDING_INVALID');state=await write({...state,stage:'funded',assetId:result.assetId,issuanceSourceSha256:result.headSourceSha256},state);
+   // The verified receipt and its recovery coordinates are now durable.
+   // Keep the same lock through delivery, even if the issuer leaves the form.
+   onFunded?.();
   }
   if(state.stage==='funded'){const source=await d.makePackage(state);d.assertOpen();if(!hex(source.digest))throw Error('BANK_BACKED_PUBLICATION_PACKAGE_INVALID');state=await write({...state,package:source,stage:'publication-pending'},state);}
   if(state.stage==='publication-pending'){const receipt=await d.publish(state.package!);d.assertOpen();if(!receipt||!['published','pending','rejected'].includes(receipt.status)||receipt.status==='published'&&!hex(receipt.artifactDigest))throw Error('BANK_BACKED_PUBLICATION_RECEIPT_INVALID');state=await write({...state,receipt,stage:receipt.status==='published'?'published':'publication-pending'},state);}
@@ -34,8 +37,8 @@ export function createBackedAssetPublication(d:Dependencies){
   if(s&&s.stage!=='published'&&s.intentDigest!==intentDigest&&!(s.stage==='source-held'&&editableIntent===s.intentDigest))throw Error('BANK_BACKED_PUBLICATION_PENDING');
   if(!s||(s.stage==='published'||s.stage==='source-held'&&editableIntent===s.intentDigest)&&s.intentDigest!==intentDigest){const source=await d.prepareSource(selected);if(!hex(source.digest))throw Error('BANK_BACKED_PUBLICATION_SOURCE_INVALID');s=await write({schema:'bank.backed-asset-publication.v1',ownerReceizId:d.ownerReceizId,intentDigest,intent:selected,source,stage:'source-held'},s);}
   if(s.stage!=='source-held')throw Error('BANK_BACKED_PUBLICATION_PENDING');const review=await d.prepareFunding(s.intent,s.source) as {request?:{requestId?:unknown}};d.assertOpen();if(!review||typeof review.request?.requestId!=='string'||!review.request.requestId)throw Error('BANK_BACKED_PUBLICATION_REVIEW_INVALID');reviews=new WeakMap();editableIntent=undefined;reviews.set(review,{state:s,operationId:review.request.requestId});return review;
- });},async execute(review:unknown,approval:string){return d.lock(async()=>{
+ });},async execute(review:unknown,approval:string,onFunded?:()=>void){return d.lock(async()=>{
   const held=review&&typeof review==='object'?reviews.get(review):undefined,s=await read();if(!held||!s||s.stage!=='source-held'||canonical(s)!==canonical(held.state))throw Error('BANK_BACKED_PUBLICATION_REVIEW_REQUIRED');
-  const next=await write({...s,stage:'funding-pending',operationId:held.operationId,fundingStarted:true},s);reviews.delete(review as object);const funding=await d.executeFunding(review,approval);d.assertOpen();return finish(next,funding);
+  const next=await write({...s,stage:'funding-pending',operationId:held.operationId,fundingStarted:true},s);reviews.delete(review as object);const funding=await d.executeFunding(review,approval);d.assertOpen();return finish(next,funding,onFunded);
  });},resume:()=>d.lock(async()=>{const s=await read();return s?finish(s):null;}),cancel:()=>d.lock(async()=>{const s=await read();if(s&&s.stage!=='source-held')throw Error('BANK_BACKED_PUBLICATION_PENDING');await write(null,s);reviews=new WeakMap();editableIntent=undefined;}),discard(review:unknown){if(!review||typeof review!=='object')return false;const held=reviews.get(review);if(!held)return false;editableIntent=held.state.intentDigest;reviews.delete(review);return true;}};
 }

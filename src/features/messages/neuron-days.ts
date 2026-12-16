@@ -66,10 +66,14 @@ export function knownDays(){
 }
 
 // The wallet preview and the panel share the same read, even across a close.
-export function readDays(day:string,includePrices=false){
+let failure:{day:string;until:number;read:Promise<History>}|undefined;
+export function readDays(day:string,includePrices=false,automatic=false){
   const known=knownDays();
   if(known&&(known.day>day||known.day===day&&(!includePrices&&!known.prices||refreshed>Date.now()-240000)))return Promise.resolve(known);
   if(pending?.day===day)return pending.read;
+  // A failed day is shared across panel remounts too. An explicit Retry
+  // always runs immediately and all concurrent callers join that read.
+  if(automatic&&failure?.day===day&&Date.now()<failure.until)return failure.read;
   const read:Promise<History>=fetch("https://receiz.com/api/usage/neurons/history?day="+day,{
     credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:AbortSignal.timeout(8000)
   }).then(async response=>{
@@ -77,6 +81,7 @@ export function readDays(day:string,includePrices=false){
     const next=parse(await response.json());
     if(next.day!==day)throw Error("History boundary changed");
     if(held&&held.day>next.day)return held;
+    failure=undefined;
     refreshed=Date.now();
     const prior=held?.prices;
     if(prior?.length&&(!next.prices?.length||prior[0][0]<next.prices[0][0]||
@@ -85,6 +90,9 @@ export function readDays(day:string,includePrices=false){
     try{localStorage.setItem(key,JSON.stringify(next.prices?{...next,refreshed}:next));}catch{/* Keep the in-memory display. */}
     for(const notify of listeners)notify();
     return next;
+  }).catch(error=>{
+    if(pending?.read===read)failure={day,until:Date.now()+30000,read};
+    throw error;
   }).finally(()=>{if(pending?.read===read)pending=undefined;});
   pending={day,read};
   return read;

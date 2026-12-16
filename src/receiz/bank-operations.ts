@@ -199,7 +199,7 @@ export function bankOperationFailureDetails(error:unknown){
 }
 export function bankOperationError(error: unknown, currencyPurchaseName?: string): string {
   const code = error instanceof Error ? error.message : '';
-  if(code==='BANK_ASSET_NEURON_FUNDING_REQUIRED')return 'Only unused Neurons from a settled paid plan can move to your wallet. Check your personal allocation and payment status.';
+  if(code==='BANK_ASSET_NEURON_FUNDING_REQUIRED')return 'Move unused Neurons from a settled purchase or paid plan. Choose an amount covered by one funding source.';
   if(code.startsWith('COMPOSER_'))return 'Check your original, cover and attached files, then review again.';
   if(code==='BANK_ASSET_FUNDED_OFFER_UNAVAILABLE')return 'There is no matching offer for this ownership yet. Your balance and ownership are unchanged.';
   if(code==='BANK_NATIVE_ASSET_CURRENCY_SOLD_OUT')return `${currencyPurchaseName || 'This currency'} is sold out.`;

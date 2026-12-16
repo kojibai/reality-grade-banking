@@ -14,11 +14,12 @@ import { shareCapitalizationUsdCents } from '../../receiz/market-share-inventory
 
 const NeuronCardFunding=lazy(()=>import('./NeuronCardFunding').then(m=>({default:m.NeuronCardFunding})));
 
-export function NativeOperation({ identity, input, inputKey, title, confirmLabel, onRefresh, children, operations, onResult, ownership, currencyTransfer, committedTitle, reviewDetails, currencyPurchaseName }: { identity?: OpenIdentity; input(): BankOperationInput | Promise<BankOperationInput>; inputKey: string; title: string; confirmLabel: string; committedTitle?: string; onRefresh(): void; children: ReactNode; reviewDetails?:ReactNode; currencyPurchaseName?:string; ownership?: { title: string; symbol: string }; currencyTransfer?: {unitPriceUsdCents: string; onCommitted(details:CurrencyTransferDetails):void}; operations?():Promise<BankOperations>; onResult?(result:BankOperationResult):Promise<void>|void }) {
+export function NativeOperation({ identity, input, inputKey, title, confirmLabel, onRefresh, children, operations, onResult, ownership, currencyTransfer, committedTitle, reviewDetails, currencyPurchaseName }: { identity?: OpenIdentity; input(): BankOperationInput | Promise<BankOperationInput>; inputKey: string; title: string; confirmLabel: string; committedTitle?: string; onRefresh(): void; children: ReactNode; reviewDetails?:ReactNode; currencyPurchaseName?:string; ownership?: { title: string; symbol: string }; currencyTransfer?: {neuron?:CurrencyTransferDetails['neuron'];unitPriceUsdCents: string; onCommitted(details:CurrencyTransferDetails):void}; operations?():Promise<BankOperations>; onResult?(result:BankOperationResult):Promise<void>|void }) {
   const [review, setReview] = useState<BankOperationReview | null>(null), [result, setResult] = useState<BankOperationResult | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [gap,setGap]=useState<NeuronFundingGap|null>(null);
   const [credited,setCredited]=useState<string>();
   const [reviewUnitPrice, setReviewUnitPrice] = useState<string>();
+  const reviewedCompute=useRef<CurrencyTransferDetails['neuron']>(undefined);
   const [failure,setFailure]=useState<(ReturnType<typeof bankOperationFailureDetails>&{phase:'Review'|'Submission'})|null>(null);
   const report=(cause:unknown,stage:'Review'|'Submission')=>{setError(bankOperationError(cause, currencyPurchaseName));setFailure({...bankOperationFailureDetails(cause),phase:stage});};
   const diagnostics=failure&&<details className="transaction-proof-details transaction-failure-details"><summary>Failure details</summary><p>{failure.phase}{failure.status!==null&&` · HTTP ${failure.status}`}</p><code>{failure.code}</code>{failure.stage&&<p>Stage: {failure.stage} · {failure.errorName}</p>}<p className="small-copy">These details contain no credentials or account data.</p></details>;
@@ -42,6 +43,7 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
       const next = await connected.prepare(request);
       if (ticket !== generation.current) { connected.discard(next); return; }
       if (!isBankOperationReview(next)) throw Error('BANK_OPERATION_SOURCE_MISMATCH');
+      reviewedCompute.current=currencyTransfer?.neuron;
       held.current = next; setReview(next); setReviewUnitPrice(currencyTransfer?.unitPriceUsdCents); setApproved(false);
     } catch (cause) {
       if(ticket===generation.current){
@@ -52,6 +54,7 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
     finally { if (ticket === generation.current) { running.current = false; setBusy(false); } }
   };
   const currencySummary = currencyTransfer && review?.request.kind === 'send-ownership' ? {
+    ...(reviewedCompute.current?{neuron:reviewedCompute.current}:{}),
     quantityMicro: review.terms.quantityMicro,
     recipient: review.terms.recipient,
     feeUsdCents: review.terms.feeUsdCents,

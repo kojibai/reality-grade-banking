@@ -180,6 +180,7 @@ it.each(['later','founder','managed'] as const)('opens the issued currency chart
  const host=document.createElement('div'),root=createRoot(host),id='a'.repeat(64),issuer='issuer.receiz.id';
  const actor={artifactSha256:'c'.repeat(64),artifactOwnerReceizId:issuer,keyId:'e'.repeat(64)};
  const readPublicAsset=vi.fn();
+ const done=vi.fn();
  const register={custodian:custodyMode==='managed'?'worker.receiz.id':issuer,registerProofObjectId:'1'.repeat(64),registerGenesisHead:'2'.repeat(64),head:'2'.repeat(64)};
  const createRegister=vi.fn(async()=>register),exportHeldRegister=vi.fn();
  const workerKey='7'.repeat(64);
@@ -212,7 +213,7 @@ it.each(['later','founder','managed'] as const)('opens the issued currency chart
  const click=(text:string)=>act(async()=>{findButton(text)!.click();await vi.dynamicImportSettled();});
  document.body.append(host);
  try {
-  await act(async()=>root.render(<CreateAsset identity={identity} onClose={()=>{}} onRefresh={()=>{}}/>));
+  await act(async()=>root.render(<CreateAsset identity={identity} onClose={done} onRefresh={()=>{}}/>));
   await click('Issue a currency');
   await act(async()=>{enter(host,'Name','Field credit');enter(host,'Currency code','FIELD');});
   const picker=host.querySelector<HTMLInputElement>('.currency-creation input[type=file]')!;
@@ -295,6 +296,12 @@ it.each(['later','founder','managed'] as const)('opens the issued currency chart
    }} as Awaited<ReturnType<typeof nativeAsset.verifyNativeAssetSource>>);
    await act(async()=>review.onResult?.({status:'committed',nativeAssetSource:packet}));
    expect(host.querySelector('.currency-creation-charter [role="status"]')?.textContent).toBe('Community governance is active.');
+   expect(findButton('Back to issuance')).toBeUndefined();
+   await click('View charter');
+   expect(host.textContent).toContain('Field credit members');
+   await click('Back to confirmation');
+   await click('Done');
+   expect(done).toHaveBeenCalledOnce();
    expect(readPublicAsset).not.toHaveBeenCalled();
   }
  } finally {
@@ -678,7 +685,35 @@ it('routes prepaid Send to a separate Wallet move review and continues only with
   expect(host.textContent).not.toContain('Continue to send');
   await act(async()=>{rows=[held];dispatchEvent(new Event('bankeiz:asset-sources'));});
   await click('Continue to send');await vi.waitFor(()=>expect(host.textContent).toContain('Whole units to send'));
+  expect(host.querySelector('.currency-send-identity img')?.getAttribute('src')).toBe('/neuron.png');
   await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
   expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'1000000',recipient:'@receiver'});
+  expect(host.textContent).toContain('Twin compute$0.002');
+  expect(host.textContent).toContain('base value$0.01');
+  await click('Back to Neurons');
+  expect(host.textContent).toContain('127Personal Neurons');
+  expect(host.textContent).toContain('2 NEU in Wallet');
+  await click('Sell');
+  expect(review.input?.()).toEqual({kind:'sell-share',assetId:asset.assetId,quantityMicro:'1000000',rail:'reserve',buyer:'currency-pool'});
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+});
+
+it('reopens signed NEU settings without offering a fixed price or another issuance',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),assetId='a'.repeat(64),head='b'.repeat(64),creator='founder';
+ const asset={id:assetId,headSourceSha256:head,currency:{
+   policy:{kind:'fixed-reserve-pool',preset:'currency',issueOnPurchase:true,issuerControls:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'},
+   issuerAccountId:creator,availableQuantityMicro:'0',liquidityReserveUsdCents:'0',liquidityReservePhiMicro:'0',liquiditySettlementPhiMicro:'0'}};
+ const readPublicAsset=vi.fn(async()=>({asset}));
+ const identity={backedAssetPublication:async()=>({readPublicAsset})} as unknown as OpenIdentity;
+ try{
+   await act(async()=>root.render(<CurrencySettings identity={identity} accountUid={creator} assetId={assetId} onRefresh={()=>{}}/>));
+   expect(host.textContent).toContain('live usage price');
+   expect(host.textContent).not.toContain('New purchase price');
+   expect(host.textContent).not.toContain('Current purchase price $0.01');
+   expect(host.querySelector('code')?.textContent).toBe(assetId);
+   expect(()=>review.input?.()).toThrow('Change the sales setting');
+   await act(async()=>host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+   expect(review.input?.()).toEqual({kind:'manage-currency',assetDigest:head,changes:{salesPaused:true}});
+   expect(readPublicAsset).toHaveBeenCalledOnce();
+ }finally{await act(async()=>root.unmount());}
 });

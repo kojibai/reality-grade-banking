@@ -4,7 +4,8 @@ import { AmountInput } from '../../components/AmountInput';
 import { CurrencyMark } from '../../components/CurrencyMark';
 import { InlineOpening } from '../../components/InlineOpening';
 import { formatMoney, formatUnits, parseAmount, SCALE } from '../../core/money';
-import { nativeCurrencyPrice, nativeCurrencyQuantityIncrement } from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
+import {useNeuronMarket} from '../messages/neuron-pulse';
+import { neuronTradeQuote, nativeCurrencyPrice, nativeCurrencyQuantityIncrement } from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import { bankOperationDollars } from '../../receiz/bank-operations';
 import { heldCurrencyPriceHistory, subscribeCurrencyPriceHistory } from '../../receiz/currency-ledger-view';
 import { currencyPresets } from '../../receiz/currency-presets';
@@ -17,7 +18,7 @@ import { BankExecutionRecoveryPanel } from '../account/BankExecutionRecoveryPane
 import { NativeOperation } from '../account/NativeOperation';
 import { RecipientInput } from '../account/RecipientInput';
 import { usePublicObjectArtwork } from '../media/usePublicObjectArtwork';
-import { CurrencyTransferAmount, type CurrencyTransferDetails } from './CurrencyTransferAmount';
+import { NeuronTransferBreakdown, CurrencyTransferAmount, type CurrencyTransferDetails } from './CurrencyTransferAmount';
 import './currency-send.css';
 
 const IssueCurrencyNote = lazy(() => import('../notes/CurrencyNotes').then(module => ({default:module.IssueCurrencyNote})));
@@ -78,7 +79,6 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
   const [note, showNote] = useState(false);
   const [receipt, setReceipt] = useState<CurrencyTransferDetails | null>(null);
   const [failedArtwork, setFailedArtwork] = useState<string | null>(null);
-  const artwork = usePublicObjectArtwork(listing?.artworkUrl, listing);
   const source = holding ?? selected;
   const {title} = source;
   const fromReceipt = 'receipt' in source;
@@ -95,6 +95,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
   const preset = currencyPresets[currency.policy.preset ?? 'currency'].label;
   const heldPrice = useHeldCurrencyUnitPrice(assetId,symbol,kai,nativeCurrencyPrice(currency));
   const measured=currency.policy.kind==='fixed-reserve-pool'&&currency.policy.neuronSpreadBps===50;
+  const artwork = usePublicObjectArtwork(measured?undefined:listing?.artworkUrl, measured?undefined:listing);
   const price=measured?'0':heldPrice;
   const lastFill=useSyncExternalStore(subscribeCurrencyPriceHistory,
     ()=>measured?heldCurrencyPriceHistory(assetId,symbol).at(-1)?.unitMicros:undefined,()=>undefined);
@@ -102,8 +103,23 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
   const wholeUnits = increment === SCALE;
   const units = exactCurrencyQuantity(value, entry, price, increment);
   const quantityMicro = units?.toString();
-  const estimate = measured&&units&&lastFill ? String((units*BigInt(lastFill)+SCALE*5000n)/(SCALE*10000n))
-    : quantityMicro && units !== 0n && price !== '0'
+  const market=useNeuronMarket(measured&&!receipt);
+  const point=market.series.at(-1);
+  const pool=point?.pool?.assetId===assetId?point.pool:undefined;
+  const count=measured&&units&&units>0n?units/SCALE:0n;
+  // Display only. The signed transfer remains denominated in whole units.
+  const compute=count*2n;
+  const base=count&&point&&pool&&(pool.units!=='0'||pool.poolCents==='0')
+    ?neuronTradeQuote(point.pulse,point.price,BigInt(pool.poolCents),BigInt(pool.units),count*SCALE,false).baseCents
+    :undefined;
+  const replies=point&&point.messages&&BigInt(point.units)>0n?count*BigInt(point.messages)/BigInt(point.units):0n;
+  const neuron=count?{
+    compute:'$'+(compute/1000n).toLocaleString('en-US')+'.'+(compute%1000n).toString().padStart(3,'0'),
+    ...(base?{basis:market.unavailable||point?.pulse!==market.pulse?'Last base value':'Market base value',base:formatMoney(base)}
+      :lastFill?{basis:'At the last trade',base:formatMoney(String((count*BigInt(lastFill)+5000n)/10000n))}:{}),
+    ...(replies?{replies:replies.toLocaleString()}:{}),
+  }:undefined;
+  const estimate = quantityMicro && units !== 0n && price !== '0'
     ? shareCapitalizationUsdCents(price, quantityMicro) : undefined;
   const roundsDown = entry === 'usd' && estimate !== undefined && estimate !== bankOperationDollars(value);
   const available = formatUnits(availableUnits);
@@ -117,7 +133,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
   }
 
   const identityBlock = <div className="currency-send-identity">
-    <CurrencyMark symbol={symbol} artwork={artwork === failedArtwork ? null : artwork}
+    <CurrencyMark symbol={symbol} artwork={measured?'/neuron.png':artwork === failedArtwork ? null : artwork}
       onArtworkError={() => setFailedArtwork(artwork ?? null)}/>
     <div><strong>{title}</strong><p>{symbol} · {preset}{currency.governanceCharterSha256 && ' · Community governed'}</p></div>
   </div>;
@@ -147,7 +163,7 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
     {!sheetNavigation && <button type="button" className="back-link" onClick={onBack}>All holdings</button>}
     {identityBlock}
     <NativeOperation identity={identity} title="Currency transfer" confirmLabel="Send currency" onRefresh={onRefresh}
-      ownership={{title,symbol}} currencyTransfer={{unitPriceUsdCents:price,onCommitted:setReceipt}}
+      ownership={{title,symbol}} currencyTransfer={{unitPriceUsdCents:price,neuron,onCommitted:setReceipt}}
       inputKey={JSON.stringify([holding ? head : null, entry, value, recipient, recipientUid])}
       input={() => {
         if (!holding) throw Error('This currency is no longer available in your holdings.');
@@ -183,7 +199,9 @@ export function CurrencySend({identity, holding, selected, listing, onBack, onRe
         {entry === 'usd' && quantityMicro && <p className="currency-send-equivalent" role="status">
           {units === 0n ? `One ${symbol} is ${formatMoney(price)}` : `You send ${formatUnits(quantityMicro)} ${symbol}`}
         </p>}
-        {estimate !== undefined && <p className="currency-send-estimate">{measured?'At the last trade':'Estimated market value'} {formatMoney(estimate)}</p>}
+        {neuron&&<NeuronTransferBreakdown value={neuron}/>}
+        {measured&&<p className="small-copy body-copy">Each NEU carries $0.002 of Twin compute. The recipient can use it for replies, send it or sell it. Sale proceeds depend on the pool.</p>}
+        {estimate !== undefined && <p className="currency-send-estimate">Estimated market value {formatMoney(estimate)}</p>}
         {roundsDown && <p className="small-copy body-copy">Rounded down to {wholeUnits?'whole':'0.001'} {symbol} units.</p>}
         {committed !== '0' && <p className="small-copy body-copy">{formatUnits(committed)} {symbol} committed to offers</p>}
       </div>

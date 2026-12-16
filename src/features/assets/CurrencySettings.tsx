@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Check, ChevronDown, ScrollText } from 'lucide-react';
+import {NeuronTerms} from './NeuronTerms';
+import {isFoundingSigner} from '../voting/founding/charters';
 import { AmountInput } from '../../components/AmountInput';
 import { InlineOpening } from '../../components/InlineOpening';
 import { formatMoney } from '../../core/money';
@@ -42,19 +44,22 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
   if (!head) return <InlineOpening label="Opening currency settings" />;
   const issuer = head.currency.issuerAccountId === accountUid;
   const pooled = head.currency.policy.kind === 'constant-product-pool';
+  const measured=head.currency.policy.kind==='fixed-reserve-pool'&&head.currency.policy.neuronSpreadBps===50;
+  const marketPriced=pooled||measured;
   const currentPrice = nativeCurrencyPrice(head.currency);
   const charter = head.currency.governanceCharterSha256;
   return <>
+  {measured&&issuer&&<NeuronTerms key={assetId} assetId={assetId}/>}
   {saved&&<p role="status">Currency settings saved.</p>}
   {issuer&&!charter&&<NativeOperation identity={identity} title="Currency settings" confirmLabel="Save currency settings"
     inputKey={JSON.stringify([head.digest, price, paused])} onRefresh={onRefresh}
     input={() => {
-      const newPrice = !pooled && price.trim() ? bankOperationDollars(price) : undefined;
+      const newPrice = !marketPriced && price.trim() ? bankOperationDollars(price) : undefined;
       const changes = {
         ...(newPrice && newPrice !== currentPrice ? { priceUsdCentsPerUnit: newPrice } : {}),
-        ...(paused !== head.currency.salesPaused ? { salesPaused: paused } : {}),
+        ...(paused !== (head.currency.salesPaused===true) ? { salesPaused: paused } : {}),
       };
-      if (!Object.keys(changes).length) throw Error(pooled ? 'Change the sales setting before reviewing.' : 'Change the price or sales setting before reviewing.');
+      if (!Object.keys(changes).length) throw Error(marketPriced ? 'Change the sales setting before reviewing.' : 'Change the price or sales setting before reviewing.');
       return { kind: 'manage-currency', assetDigest: head.digest, changes };
     }}
     onResult={async result => {
@@ -65,8 +70,8 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
         setHead({ digest: receipt.assetAfter.sourceSha256, currency: receipt.assetAfter.currency });
       }
     }}>
-    <p className="body-copy">{pooled ? 'Current pool quote' : 'Current purchase price'} {formatMoney(currentPrice)} per unit.</p>
-    {pooled ? <p className="small-copy">Buys and sells set the price through the pool.</p>
+    {!measured&&<p className="body-copy">{pooled ? 'Current pool quote' : 'Current purchase price'} {formatMoney(currentPrice)} per unit.</p>}
+    {measured ? null : pooled ? <p className="small-copy">Buys and sells set the price through the pool.</p>
       : <AmountInput label="New purchase price per unit" value={price} onChange={value=>{setPrice(value);setSaved(false);}} dollars />}
     <label className="consent-option"><input type="checkbox" checked={paused} onChange={event => {setPaused(event.target.checked);setSaved(false);}} />
       <span>Pause new sales</span>
@@ -76,20 +81,21 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
     <summary>
       <span className="currency-governance-icon"><ScrollText size={21} aria-hidden="true"/></span>
       <span className="currency-governance-heading">
-        <strong>Community governance</strong>
+        <strong>{measured?'Neuron governance':'Community governance'}</strong>
         {charter&&<small className="currency-governance-status"><Check size={13} aria-hidden="true" />Charter linked</small>}
       </span>
       <ChevronDown className="currency-governance-chevron" size={18} aria-hidden="true"/>
     </summary>
     {communityOpen&&<div className="currency-governance-body">
-      {charter&&<p className="currency-governance-note">{pooled ? 'Voting members can pause or resume sales under the charter.' : 'Voting members can change price and sales under the charter.'}</p>}
+      {charter&&<p className="currency-governance-note">{marketPriced ? 'Voting members can pause or resume sales under the charter.' : 'Voting members can change price and sales under the charter.'}</p>}
       {issuer&&!charter&&<CurrencyCharterLink identity={identity} assetId={assetId} digest={head.digest}
         onRefresh={onRefresh} onLinked={setHead} />}
       <Suspense fallback={<InlineOpening label="Opening community governance" />}>
         <VotingBoard accountIdentity={identity} accountUid={accountUid} currency={{
           assetId, charterArtwork, charterDigest:charter, settingsHead:head.currency.governanceSettingsHead,
           ...(head.currency.policy.kind==='fixed-reserve-pool'&&head.currency.policy.issueOnPurchase?{issueOnPurchase:true as const}:{}),
-          priceUsdCentsPerUnit:currentPrice, ...(pooled?{poolPricing:true}:{}), salesPaused:head.currency.salesPaused===true,
+          ...(measured&&issuer&&!charter&&isFoundingSigner(identity.binding)?{neuronDraft:true as const}:{}),
+          priceUsdCentsPerUnit:currentPrice, ...(marketPriced?{poolPricing:true}:{}), salesPaused:head.currency.salesPaused===true,
           onApplied:asset=>{
             if(asset.currency?.governanceCharterSha256===charter&&asset.currency){
               setHead({digest:asset.headSourceSha256,currency:asset.currency});onRefresh();
@@ -99,6 +105,6 @@ export function CurrencySettings({ identity, accountUid, assetId, onRefresh, com
       </Suspense>
     </div>}
   </details>}
-  {!issuer&&!charter&&<p className="body-copy">{pooled ? 'The pool sets prices and the issuer controls new sales.' : 'The issuer sets this currency’s price and sales terms.'}</p>}
+  {!issuer&&!charter&&<p className="body-copy">{marketPriced ? 'The pool sets prices and the issuer controls new sales.' : 'The issuer sets this currency’s price and sales terms.'}</p>}
   </>;
 }

@@ -112,3 +112,12 @@
 .currency-holding-value {
   flex-shrink: 0;
 }
+
+.neuron-transfer-value {
+  display:grid; gap:9px; margin:14px 0 8px; padding:13px 14px;
+  border-radius:15px; background:color-mix(in srgb,var(--bank-link,#3155d5) 7%,transparent);
+  font-size:13px; line-height:1.4; font-variant-numeric:tabular-nums;
+}
+.neuron-transfer-value>div {display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px}
+.neuron-transfer-value dt {color:var(--bank-text-secondary,#52698e)}
+.neuron-transfer-value dd {margin:0 0 0 auto; font-weight:650; overflow-wrap:anywhere}
