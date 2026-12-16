@@ -16,7 +16,7 @@ export function NeuronPreview({active=true}:{active?:boolean}){
     return ()=>observer.disconnect();
   },[]);
   const {series:live,pulse,unavailable,offline}=useNeuronMarket(active&&shown);
-  const series=useDisplayedPulses(live,active&&shown);
+  const series=useDisplayedPulses(live,active&&shown,pulse);
   const today=utcDay();
   useEffect(()=>{
     if(!active||!shown)return;
@@ -31,6 +31,6 @@ export function NeuronPreview({active=true}:{active?:boolean}){
   })),[series,prices]);
   return <span ref={host} style={{display:"inline-flex",alignItems:"center",gap:8,minWidth:0,fontVariantNumeric:"tabular-nums"}}>
     <NeuronSpark samples={samples} slots={Math.max(2,(samples.at(-1)?.index??0)+1)}/>
-    <span style={{whiteSpace:"nowrap"}}>{last?(!live.length||unavailable||last.pulse!==pulse?"Last ":!last.messages?"Est. ":"")+dollars(last.price):"View price"}</span>
+    <span style={{whiteSpace:"nowrap"}}>{last?(last.samplePulse&&last!==live.at(-1)?"Est. ":!live.length||unavailable||last.pulse!==pulse?"Last ":!last.messages?"Est. ":"")+dollars(last.price):"View price"}</span>
   </span>;
 }

@@ -10,6 +10,20 @@ export function baseMicros(point:Point){
  return pool&&pool.units!=='0'?Math.max(point.price,Number(pool.poolCents)*10000/Number(pool.units)):point.price;
 }
 export const dollars=(micros:number)=>'$'+(micros/1e6).toFixed(6);
+function priceFor(cost:bigint,units:bigint,savingsMicrosMs?:string){
+  let price=units?Math.max(2000,Number((5n*cost+units-1n)/units)):10000;
+  if(savingsMicrosMs!==undefined){
+    if(typeof savingsMicrosMs!=='string'||!/^(0|[1-9]\d{0,37})$/.test(savingsMicrosMs))throw Error('PRICE_INVALID');
+    const savings=BigInt(savingsMicrosMs);
+    if(savings>(2000n*units-cost)*86400000n)throw Error('PRICE_INVALID');
+    if(units)price=Math.max(price,10000-Number(5n*savings/(86400000n*units)));
+  }
+  return price;
+}
+function savingsAtPulse(cost:bigint,units:bigint,samplePulse:number,pulse:number){
+  const elapsed=BigInt(pulse-samplePulse)*1000000n;
+  return String((2000n*units-cost)*86400000n*N_DAY_MICRO/(N_DAY_MICRO+elapsed));
+}
 function series(value:unknown,prior:readonly Point[]=[]):Point[]{
  if(!Array.isArray(value)||!value.length||value.length>60)throw Error('PRICE_UNAVAILABLE');
  let previous=0, cursor=0;
@@ -32,22 +46,14 @@ function series(value:unknown,prior:readonly Point[]=[]):Point[]{
   if(![p?.pulse,p?.price,p?.messages,p?.attempts].every(Number.isSafeInteger)||p.pulse<=previous||
     p.messages<0||p.attempts<p.messages||!/^\d{1,19}$/.test(p.cost)||!/^\d{1,19}$/.test(p.units))throw Error('PRICE_INVALID');
   const units=BigInt(p.units),cost=BigInt(p.cost);
-  let price=units?Math.max(2000,Number((5n*cost+units-1n)/units)):10000;
-  if(p.savingsMicrosMs!==undefined){
-    if(typeof p.savingsMicrosMs!=='string'||!/^(0|[1-9]\d{0,37})$/.test(p.savingsMicrosMs))throw Error('PRICE_INVALID');
-    const savings=BigInt(p.savingsMicrosMs);
-    if(savings>(2000n*units-cost)*86400000n)throw Error('PRICE_INVALID');
-    if(units)price=Math.max(price,10000-Number(5n*savings/(86400000n*units)));
-  }
+  const price=priceFor(cost,units,p.savingsMicrosMs);
   if((units===0n)!==(p.messages===0)||(!units&&cost)||p.price!==price)throw Error('PRICE_INVALID');
   // The admitted sample stays fixed across quiet pulses. The old savings
   // field remains a fixed-point wire scale for compatibility with held quotes.
   if(p.samplePulse!==undefined){
     if(!Number.isSafeInteger(p.samplePulse)||p.samplePulse<1||p.samplePulse>p.pulse||!p.messages)
       throw Error("invalid_neuron_sample");
-    const elapsed=BigInt(p.pulse-p.samplePulse)*1000000n;
-    const expected=(2000n*units-cost)*86400000n*N_DAY_MICRO/(N_DAY_MICRO+elapsed);
-    if(p.savingsMicrosMs!==String(expected))throw Error("invalid_neuron_sample");
+    if(p.savingsMicrosMs!==savingsAtPulse(cost,units,p.samplePulse,p.pulse))throw Error("invalid_neuron_sample");
   }
   if(p.pool!==undefined&&(!p.pool||!/^[a-f0-9]{64}$/.test(p.pool.assetId)||typeof p.pool.paused!=='boolean'||
     (p.pool.allocated!==undefined && (typeof p.pool.allocated!=='string'||!/^(0|[1-9]\d{0,18})$/.test(p.pool.allocated)))||
@@ -90,9 +96,26 @@ function savedPlot(){
   }catch{/* Live readings still work without storage. */}
   return restored=empty;
 }
-export function useDisplayedPulses(live:Point[],active=true){
+// One temporary head per held plot. Never persist a forecast or use it as
+// an observed quote. A newer sample replaces it, including on the same pulse.
+const displayed=new WeakMap<Point[],Point[]>();
+export function displayedNeuronPlot(held:Point[],pulse?:number|null){
+  const last=held.at(-1);
+  if(!last?.samplePulse||!pulse||!Number.isSafeInteger(pulse)||pulse<=last.pulse)return held;
+  const prior=displayed.get(held);
+  if(prior&&prior.at(-1)!.pulse===pulse)return prior;
+  const {samplePulse,messages,attempts}=last;
+  const cost=BigInt(last.cost),units=BigInt(last.units);
+  const savingsMicrosMs=savingsAtPulse(cost,units,samplePulse,pulse);
+  const point={pulse,samplePulse,cost:last.cost,units:last.units,messages,attempts,savingsMicrosMs,
+    price:priceFor(cost,units,savingsMicrosMs)};
+  const plot=joinReading([point],held);
+  displayed.set(held,plot);
+  return plot;
+}
+export function useDisplayedPulses(live:Point[],active=true,pulse?:number|null){
   const previous=useSyncExternalStore(idle,!active||live.length?serverPlot:savedPlot,serverPlot);
-  return live.length?live:previous;
+  return displayedNeuronPlot(live.length?live:previous,active?pulse:null);
 }
 let savedPulse=0;
 function savePlot(){
@@ -104,9 +127,8 @@ function savePlot(){
 }
 // A native reading carries just the new measurement. Retain the checked
 // plot, never checkout terms from an earlier pulse or from storage.
-function joinReading(points:Point[]){
+function joinReading(points:Point[],prior=savedPlot()){
   if(points.length!==1||points[0].samplePulse===undefined)return points;
-  const prior=savedPlot();
   let end=prior.length;
   while(end&&prior[end-1].pulse>=points[0].pulse)end--;
   if(!end)return points;
@@ -153,7 +175,7 @@ function read(pulse:number){
 
 export function useNeuronMarket(active:boolean){
  const offline=useDeviceOffline(active);
- const {visible,pulse,readPulseMotion}=useKaiKlok(active&&!offline);
+ const {visible,pulse,readPulseMotion}=useKaiKlok(active&&(!offline||!!savedPlot().at(-1)?.samplePulse));
  const accepted=useRef<{local:number;observed:number}|null>(null);
  const [points,show]=useState(()=>retained);
  const [failed,fail]=useState(false);

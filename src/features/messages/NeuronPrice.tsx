@@ -36,12 +36,14 @@ function LastReplyCost(){
 export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,assetId,visible,pulse,offline,series:live,unavailable:failed}:PriceProps&ReturnType<typeof useNeuronMarket>){
  const [selection,select]=useState<number>();
  const [expanded,expand]=useState(false);
- const points=useDisplayedPulses(live);
+ const points=useDisplayedPulses(live,true,active&&visible?pulse:null);
  const saved=!live.length;
  const last=points.at(-1);
- const pool=last?.pool&&(!assetId||assetId===last.pool.assetId)?last.pool:undefined;
- useEffect(()=>{if(!saved&&!failed&&last)onPool?.(pool);},[pool,last,saved,failed,onPool]);
- useEffect(()=>{onRate?.(saved||failed?undefined:last?.price);},[saved,failed,last?.price,onRate]);
+ const forecast=!!last?.samplePulse&&last!==live.at(-1)&&last.pulse===pulse;
+ const observed=live.at(-1);
+ const pool=observed?.pool&&(!assetId||assetId===observed.pool.assetId)?observed.pool:undefined;
+ useEffect(()=>{if(!failed&&observed)onPool?.(pool);},[pool,observed,failed,onPool]);
+ useEffect(()=>{onRate?.(failed?undefined:observed?.price);},[failed,observed?.price,onRate]);
   const samples=useMemo(()=>points.map(p=>({
     index:points.length===1?1:p.pulse-points[0].pulse,
     value:forecastMicros(p),
@@ -60,10 +62,10 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
   const formatPlot=(value:number)=>"$"+(value/1e6).toFixed(last.savingsMicrosMs!==undefined?9:6);
   const measured=points.length>1&&last.messages>0&&first.messages>0;
   const delta=measured?(change>0?"+":"")+change.toFixed(change!==0&&Math.abs(change)<0.01?4:2)+"%":"";
-  const label=saved?"Last":failed?"Last":index>=0?"Pulse":last.pulse!==pulse?"Last":last.messages?"Live":"Estimate";
+  const label=forecast&&index<0?"Estimate":saved?"Last":failed?"Last":index>=0?"Pulse":last.pulse!==pulse?"Last":last.messages?"Live":"Estimate";
   return <section className="bank-neuron-graph" aria-label="Neuron price">
     <div><strong>{dollars(point.price)} {order?'rate':pool||assetId?'usage rate':'per Neuron'}</strong><small>{label} · {point.pulse.toLocaleString()}</small></div>
-    {(!order||saved||failed||index>=0)&&<p>{offline||saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
+    {(!order||saved||failed||index>=0)&&<p>{forecast&&index<0?"Kai forecast · Last measured replies":offline||saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
       point.messages.toLocaleString()+" replies · "+point.attempts.toLocaleString()+" inferences":
       point.samplePulse?"Usage rate · Kai forecast":!point.messages?"Opening rate · No new measurements in 24h":pool||assetId?"Usage rate · 24h forecast":"$10 prepays "+Math.floor(1e7/last.price).toLocaleString()+" Neurons for usage"}</p>}
     {!point.messages?(index<0?<LastReplyCost/>:null):<div title={point.samplePulse?"Average direct cost in the measured sample":"Total measured inference cost divided by completed Twin replies in the preceding 24 hours"}>
@@ -88,8 +90,8 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
    {(!order||expanded)&&<>
    {pool&&index<0&&<>
      <dl className="neuron-facts">
-       <div><dt>Purchase rate</dt><dd>{pool.paused?'Buys paused':dollars(baseMicros(last))+' base per NEU'}</dd></div>
-       <div><dt>{failed||last.pulse!==pulse?'Last reported supply':'Current supply'}</dt>
+       <div><dt>Purchase rate</dt><dd>{pool.paused?'Buys paused':dollars(baseMicros(observed!))+' base per NEU'}</dd></div>
+       <div><dt>{failed||observed?.pulse!==pulse?'Last reported supply':'Current supply'}</dt>
          <dd>{(BigInt(pool.units)+BigInt(pool.allocated??0)).toLocaleString()} Neurons</dd></div>
        {pool.planUnits!==undefined&&<div><dt>Subscription allocations</dt><dd>{BigInt(pool.planUnits).toLocaleString()} NEU</dd></div>}
        {pool.topUpCents!==undefined&&<div><dt>Verified backing</dt>

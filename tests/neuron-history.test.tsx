@@ -221,3 +221,44 @@ it("joins one new Kai reading to the saved plot, shares the request and retires 
     vi.doUnmock("../src/core/useDeviceOffline");
   }
 });
+
+it("advances a cold held sample offline once per Kai pulse without changing checkout",async()=>{
+  let pulse=50100;
+  vi.doMock("../src/components/useKaiKlok",()=>({useKaiKlok:()=>({visible:true,pulse,readPulseMotion:()=>({pulse})})}));
+  vi.doMock("../src/core/useDeviceOffline",()=>({useDeviceOffline:()=>true}));
+  const {act}=await import("react"),{createRoot}=await import("react-dom/client");
+  const {useNeuronMarket,useDisplayedPulses,knownNeuronPoint}=await import("../src/features/messages/neuron-pulse");
+  const key="receiz.neurons.plot.v1",network=vi.fn();
+  const held=JSON.stringify([{samplePulse:100,pulse:100,price:7500,cost:"3000",units:"2",
+    attempts:1,messages:1,savingsMicrosMs:"86400000000"}]);
+  localStorage.setItem(key,held);
+  vi.stubGlobal("fetch",network);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const root=createRoot(document.createElement("div"));
+  const plots:ReturnType<typeof useDisplayedPulses>[]=[];
+  function Panel({id}:{id:number}){
+    const market=useNeuronMarket(true);
+    plots[id]=useDisplayedPulses(market.series,true,market.pulse);
+    return null;
+  }
+  const render=()=>act(async()=>root.render(<><Panel id={0}/><Panel id={1}/></>));
+  try{
+    await render();
+    expect(plots[0]).toBe(plots[1]);
+    const first=plots[0];
+    expect(first.at(-1)).toMatchObject({samplePulse:100,pulse:50100,price:9353});
+    pulse+=10000;
+    await render();
+    expect(plots[0]).toBe(plots[1]);
+    expect(plots[0]).toHaveLength(2);
+    expect(plots[0].at(-1)!.price).toBeGreaterThan(first.at(-1)!.price);
+    expect(knownNeuronPoint()).toBeUndefined();
+    expect(localStorage.getItem(key)).toBe(held);
+    expect(network).not.toHaveBeenCalled();
+  }finally{
+    await act(async()=>root.unmount());
+    localStorage.removeItem(key);
+    vi.doUnmock("../src/components/useKaiKlok");
+    vi.doUnmock("../src/core/useDeviceOffline");
+  }
+});

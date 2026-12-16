@@ -29,7 +29,7 @@ function NeuronListingPrice({className}:{className?:string}){
     return ()=>observer.disconnect();
   },[]);
   const {series,pulse,unavailable,offline}=useNeuronMarket(visible);
-  const recent=useDisplayedPulses(series);
+  const recent=useDisplayedPulses(series,true,visible?pulse:null);
   const timeline=usePriceTimeline(recent);
   const day=utcDay();
   useEffect(()=>{
@@ -40,7 +40,7 @@ function NeuronListingPrice({className}:{className?:string}){
   const opening=last?timeline[neuronWindow(timeline,'1D').lo]:undefined;
   const delta=opening&&last&&opening[0]<last[0]?100*(last[1]/opening[1]-1):null;
   const stale=unavailable||!series.length||(last?.[0]??recent.at(-1)?.pulse)!==pulse;
-  const label=stale?'Last recorded NEU rate':'NEU usage rate';
+  const label=recent.at(-1)?.samplePulse&&recent.at(-1)!==series.at(-1)?'NEU Kai forecast':stale?'Last recorded NEU rate':'NEU usage rate';
   return <span className={className?`${className} price-stack`:undefined} style={className?undefined:{display:"contents"}} title={label+' · 1D change'}>
     <strong ref={ref}>{price===undefined?'—':dollars(price)}</strong>
     {delta!==null&&<span className={delta>0?'positive':delta<0?'negative':undefined} style={{display:'inline-flex',alignItems:'center',gap:2}}>
