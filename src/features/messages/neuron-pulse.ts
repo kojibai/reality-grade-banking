@@ -1,4 +1,4 @@
-import {N_DAY_MICRO} from "../../../native/receiz/app/utils/kai_pulse";
+import {N_DAY_MICRO, PULSES_BEAT, PULSES_STEP} from "../../../native/receiz/app/utils/kai_pulse";
 import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useKaiKlok} from '../../components/useKaiKlok';
@@ -20,9 +20,34 @@ function priceFor(cost:bigint,units:bigint,savingsMicrosMs?:string){
   }
   return price;
 }
-function savingsAtPulse(cost:bigint,units:bigint,samplePulse:number,pulse:number){
-  const elapsed=BigInt(pulse-samplePulse)*1000000n;
-  return String((2000n*units-cost)*86400000n*N_DAY_MICRO/(N_DAY_MICRO+elapsed));
+function savingsAtPulse(cost:bigint,units:bigint,samplePulse:number,pulse:number,messages:number,held?:string){
+  const age = BigInt(pulse - samplePulse);
+  const capacity = (2000n * units - cost) * 86400000n;
+  const aged = capacity * N_DAY_MICRO / (N_DAY_MICRO + age * 1000000n);
+  // Partial samples and previously issued observations use the original curve.
+  if (messages !== 64 || !units || capacity <= 0n || held === String(aged)) return String(aged);
+
+  // One chargeable microdollar in the carried savings scale. Only the discount
+  // above the cost floor can move. No synthetic usage or trade is recorded.
+  const tick = 86400000n * units / 5n;
+  const available = capacity / tick;
+  const room = available > 8000n ? 8000n : available;
+  if (!room) return String(aged);
+  if (room < 3n) return String((room - age % 2n) * tick);
+  const beat = BigInt(PULSES_BEAT);
+  const perPulse = (room + beat - 1n) / beat;
+  // Aging can consume one tick on a return pulse. Leave room for that rounding.
+  const stride = perPulse < 2n ? 2n : perPulse;
+  const span = BigInt(PULSES_STEP);
+  const width = (room - 1n) / stride;
+  const step = width < span ? width : span;
+  const phase = age % (2n * step);
+  const distance = phase <= step ? phase : 2n * step - phase;
+  // Withdraw a portion of the measured discount over a Kai step, restore it
+  // over the next. Keep that portion available even after long quiet periods.
+  const minimum = (step * stride + 1n) * tick;
+  const base = aged < minimum ? minimum : aged > 8000n * tick ? 8000n * tick : aged;
+  return String(base - distance * stride * tick);
 }
 function series(value:unknown,prior:readonly Point[]=[]):Point[]{
  if(!Array.isArray(value)||!value.length||value.length>60)throw Error('PRICE_UNAVAILABLE');
@@ -53,7 +78,7 @@ function series(value:unknown,prior:readonly Point[]=[]):Point[]{
   if(p.samplePulse!==undefined){
     if(!Number.isSafeInteger(p.samplePulse)||p.samplePulse<1||p.samplePulse>p.pulse||!p.messages)
       throw Error("invalid_neuron_sample");
-    if(p.savingsMicrosMs!==savingsAtPulse(cost,units,p.samplePulse,p.pulse))throw Error("invalid_neuron_sample");
+    if(p.savingsMicrosMs!==savingsAtPulse(cost,units,p.samplePulse,p.pulse,p.messages,p.savingsMicrosMs))throw Error("invalid_neuron_sample");
   }
   if(p.pool!==undefined&&(!p.pool||!/^[a-f0-9]{64}$/.test(p.pool.assetId)||typeof p.pool.paused!=='boolean'||
     (p.pool.allocated!==undefined && (typeof p.pool.allocated!=='string'||!/^(0|[1-9]\d{0,18})$/.test(p.pool.allocated)))||
@@ -106,7 +131,7 @@ export function displayedNeuronPlot(held:Point[],pulse?:number|null){
   if(prior&&prior.at(-1)!.pulse===pulse)return prior;
   const {samplePulse,messages,attempts}=last;
   const cost=BigInt(last.cost),units=BigInt(last.units);
-  const savingsMicrosMs=savingsAtPulse(cost,units,samplePulse,pulse);
+  const savingsMicrosMs=savingsAtPulse(cost,units,samplePulse,pulse,messages);
   const point={pulse,samplePulse,cost:last.cost,units:last.units,messages,attempts,savingsMicrosMs,
     price:priceFor(cost,units,savingsMicrosMs)};
   const plot=joinReading([point],held);

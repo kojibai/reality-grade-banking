@@ -1,6 +1,22 @@
 // @vitest-environment happy-dom
 import {afterEach,expect,it,vi} from "vitest";
 
+it("replays the sealed 64-reply rate through a quiet Kai step without a fetch or a second projection",async()=>{
+  const {displayedNeuronPlot}=await import("../src/features/messages/neuron-pulse");
+  const network=vi.fn();vi.stubGlobal("fetch",network);
+  const held=[{samplePulse:15656922,pulse:15684620,price:9796,cost:"1021052",units:"539",
+    attempts:66,messages:64,savingsMicrosMs:"1904488012039"}];
+  const first=displayedNeuronPlot(held,15684621);
+  expect(first.at(-1)).toMatchObject({price:9798,savingsMicrosMs:"1885818028276"});
+  expect(displayedNeuronPlot(held,15684621)).toBe(first);
+  expect(displayedNeuronPlot(held,15684631).at(-1)?.price).toBe(9818);
+  expect(displayedNeuronPlot(held,15684632).at(-1)?.price).toBe(9816);
+  expect(displayedNeuronPlot(held,15706922).at(-1)?.price).toBe(9876);
+  expect(displayedNeuronPlot(held,15706923).at(-1)?.price).toBe(9874);
+  expect(held[0].price).toBe(9796);
+  expect(network).not.toHaveBeenCalled();
+});
+
 const key="receiz.neurons.days.v1";
 const day="2026-12-14";
 const row={day:"2026-12-13",messages:1,attempts:2,incomplete:0,units:"5",cost:"9000"};
