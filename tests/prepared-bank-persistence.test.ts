@@ -36,6 +36,24 @@ it('restores the exact saved full family as historical display before any Source
  const held=await reader.bootstrap();expect(held?.seed.catalog.items[0].title).toBe('Saved C');expect(held?.history).toBeDefined();expect(held?.capitalization).toBeDefined();
  expect(reader.getSnapshot()).toMatchObject({phase:'carried',value:null});expect(held?.identity?.bodySha256).toBe(p.headers['x-receiz-public-html-sha256']);expect(fetcher).not.toHaveBeenCalled();expect(cache.read).toHaveBeenCalledOnce();
 });
+it('releases the startup result and answers repeat opens from the accepted successor',async()=>{
+ const old=await packet('Restored B'),next=await packet('Current E','e'.repeat(64)),cache=storage(old.response());
+ const fetcher=vi.fn(async(_path:string,init:RequestInit)=>next.response(init.method));
+ const reader=createPreparedBankCatalogReader(fetcher,undefined,cache);
+ const opening=reader.bootstrap();
+ expect(reader.bootstrap()).toBe(opening);
+ expect((await opening)?.seed.catalog.items[0].title).toBe('Restored B');
+ const selected=await reader.read();
+ expect(selected?.seed.catalog.items[0].title).toBe('Current E');
+ for(let i=0;i<30;i++){
+  const reopened=await reader.bootstrap();
+  expect(reopened?.seed===selected?.seed).toBe(true);
+  expect(reopened?.history===selected?.history).toBe(true);
+  expect(reopened?.capitalization===selected?.capitalization).toBe(true);
+ }
+ expect(cache.read).toHaveBeenCalledOnce();
+ expect(fetcher.mock.calls.map(([,init])=>init.method)).toEqual(['HEAD','GET']);
+});
 it('qualifies a restored exact family with one matching HEAD and no second decode or hash',async()=>{
  const p=await packet('Saved C'),cache=storage(p.response()),fetcher=vi.fn(async(_path:string,init:RequestInit)=>p.response(init.method)),reader=createPreparedBankCatalogReader(fetcher,undefined,cache),held=(await reader.bootstrap())!;
  expect(held).not.toBeNull();const parse=vi.spyOn(JSON,'parse'),hash=vi.spyOn(crypto.subtle,'digest'),current=await reader.read();

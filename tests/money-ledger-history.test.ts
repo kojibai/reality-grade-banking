@@ -3,12 +3,12 @@ import {createMoneyLedgerHistory} from '../src/receiz/money-ledger-history';
 import {parsePrivateHistoryPage} from '../src/receiz/private-history';
 import type {PrivateHistoryCache} from '../src/receiz/identity-vault';
 
-function cache():PrivateHistoryCache{
+function cache(){
  const page=parsePrivateHistoryPage({ok:true,accountUserId:'owner',nextCursor:'older',events:[
   {id:'sent',kind:'chat_transfer',direction:'debit',summary:'Studio rent',createdAt:'2026-11-01T12:00:00Z',amountUsdCents:'12500',sender:{userId:'owner',username:'me'},recipient:{userId:'peer',username:'studio'}},
   {id:'credit',kind:'reserve_credit',summary:'Card funding',createdAt:'2026-11-01T13:00:00Z',amountUsdCents:'20000'},
  ]},'owner');
- return{schema:'bank.private-history-cache.v1',accountUid:'owner',observedAt:'2026-11-01T13:00:00Z',records:page.records,nextCursor:page.nextCursor,pages:[{cursor:null,json:page.sourceJson}]};
+ return{schema:'bank.private-history-cache.v1',accountUid:'owner',observedAt:'2026-11-01T13:00:00Z',records:page.records,nextCursor:page.nextCursor,pages:[{cursor:null,json:page.sourceJson}]} satisfies PrivateHistoryCache;
 }
 it('explains the existing same-account Ledger without requesting a separate account-proof statement',async()=>{
  const held=cache(),read=vi.fn(),save=vi.fn();
@@ -19,6 +19,12 @@ it('explains the existing same-account Ledger without requesting a separate acco
  expect(result.transactions[0]).toMatchObject({recordLink:'bank-record:'+encodeURIComponent(result.transactions[0].recordId)});
  expect(result.coverage).toMatchObject({complete:false,hasMore:true,loadedRecordCount:2});
  expect(result).not.toHaveProperty('sourceDigest');expect(read).not.toHaveBeenCalled();expect(save).not.toHaveBeenCalled();
+});
+it('searches retained records with only the authenticated head cursor in memory',async()=>{
+ const held={...cache(),pages:[{cursor:null}]},read=vi.fn();
+ const history=createMoneyLedgerHistory({accountUid:'owner',assertOpen(){},retained:async()=>held,read,remember:vi.fn()});
+ expect((await history.search({query:'studio'})).transactions).toHaveLength(1);
+ expect(read).not.toHaveBeenCalled();
 });
 it('shares one first history read and reuses its parsed result for subsequent tool queries',async()=>{
  const held=cache();let current:PrivateHistoryCache|null=null;
@@ -39,7 +45,7 @@ it('keeps account isolation, exact recorded amounts, explicit coverage and genui
  await expect(unavailable.search({})).rejects.toThrow('PRIVATE_HISTORY_READ_UNAVAILABLE');
 });
 it('advances filtered searches through older pages even when the current page has no matches',async()=>{
- let current=cache();const read=vi.fn(async(cursor?:string)=>{expect(cursor).toBe('older');return parsePrivateHistoryPage({ok:true,accountUserId:'owner',nextCursor:null,events:[{id:'old-rent',kind:'reserve_credit',summary:'Earlier rent',createdAt:'2026-10-01T12:00:00Z',amountUsdCents:'35000'}]},'owner');});
+ let current:PrivateHistoryCache=cache();const read=vi.fn(async(cursor?:string)=>{expect(cursor).toBe('older');return parsePrivateHistoryPage({ok:true,accountUserId:'owner',nextCursor:null,events:[{id:'old-rent',kind:'reserve_credit',summary:'Earlier rent',createdAt:'2026-10-01T12:00:00Z',amountUsdCents:'35000'}]},'owner');});
  const history=createMoneyLedgerHistory({accountUid:'owner',assertOpen(){},retained:async()=>current,read,remember:value=>{current=value;}});
  const first=await history.search({query:'earlier'});expect(first.transactions).toEqual([]);expect(first.nextOffset).toBeGreaterThan(0);
  const next=await history.search({query:'earlier',offset:first.nextOffset!});expect(next.transactions).toHaveLength(1);expect(next.transactions[0].amountUsdCents).toBe('35000');expect(next.nextOffset).toBeNull();expect(read).toHaveBeenCalledOnce();

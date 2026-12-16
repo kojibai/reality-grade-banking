@@ -59,6 +59,19 @@ it('does not let an aborted old response overwrite a newer accepted generation',
  const a=await packet('A','a'.repeat(64)),b=await packet('B');let finish!:(response:Response)=>void;const fetcher=vi.fn().mockImplementationOnce(()=>new Promise<Response>(resolve=>{finish=resolve;})).mockResolvedValueOnce(b.response()),reader=createPreparedBankCatalogReader(fetcher);
  const old=reader.read(),next=reader.read({restart:true});await next;finish(a.response());await old;expect(reader.getSnapshot().value?.seed.catalog.items[0].title).toBe('B');
 });
+it('decodes the prepared HTML once after admission, never per chunk or for a rejected digest',async()=>{
+ const p=await packet('Split body'),data=strToU8(p.body);
+ const response=(headers:HeadersInit)=>new Response(new ReadableStream({
+  start(controller){controller.enqueue(data.subarray(0,13));controller.enqueue(data.subarray(13));controller.close();}
+ }),{headers});
+ const rejected=response({...p.headers,'x-receiz-public-html-sha256':'f'.repeat(64)}),valid=response(p.headers);
+ const decode=vi.spyOn(TextDecoder.prototype,'decode');
+ expect(await createPreparedBankCatalogReader(async()=>rejected).read()).toBeNull();
+ expect(decode.mock.calls.filter(([bytes])=>bytes?.byteLength===13||bytes?.byteLength===data.length-13||bytes?.byteLength===data.length)).toHaveLength(0);
+ const reader=createPreparedBankCatalogReader(async()=>valid);
+ expect((await reader.read())?.seed.catalog.items[0].title).toBe('Split body');
+ expect(decode.mock.calls.filter(([bytes])=>bytes?.byteLength===data.length)).toHaveLength(1);
+});
 it('refuses oversized and malformed UTF-8 data without releasing it into a display snapshot',async()=>{
  const p=await packet('B');for(const response of [new Response(p.body,{headers:{...p.headers,'content-length':String(32*1024*1024+1)}}),new Response(new Uint8Array([0xc3,0x28]),{headers:p.headers})]){
   const reader=createPreparedBankCatalogReader(async()=>response);expect(await reader.read()).toBeNull();expect(reader.getSnapshot()).toMatchObject({phase:'fallback',value:null});

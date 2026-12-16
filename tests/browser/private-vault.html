@@ -59,6 +59,19 @@ document.querySelector('#run').onclick = async () => {
    const edited={...extended,records:extended.records.map((row,i)=>i===1?{...row,title:'Changed display'}:row)};
    await savePrivateHistoryCache(binding,edited);
    assert(displayReads>0,'Changed display data under the same IDs must reopen the affected vault chunk');
+   const display=await loadPrivateHistoryCache(binding,wallet.userId,'display');
+   assert(display.pages.length===extended.pages.length&&display.pages.every(p=>p.json===undefined)&&display.records.length===extended.records.length,'Account releases raw page strings after opening the encrypted originals');
+   const beforeReads=reads,beforeWrites=writes;
+   const repeat=await savePrivateHistoryCache(binding,{...display,pages:[...display.pages,{cursor:null,json:largeA.sourceJson}]},'display');
+   assert(repeat.pages.length===display.pages.length&&reads===beforeReads&&writes===beforeWrites,'An old head delivered again needs no new page read or write');
+   let invalid=false;
+   try{await savePrivateHistoryCache(binding,structuredClone(display),'display');}catch{invalid=true;}
+   assert(invalid,'An unbound display copy cannot stand in for authenticated vault pages');
+   const nextPage=fullPage('after-display');
+   const nextView=await savePrivateHistoryCache(binding,{...repeat,records:[...repeat.records,...nextPage.records],pages:[...repeat.pages,{cursor:null,json:nextPage.sourceJson}]},'display');
+   assert(nextView.pages.every(p=>p.json===undefined)&&reads===beforeReads&&writes===beforeWrites+1,'Only the new page opens for retention and its raw string is released on commit');
+   const exact=await loadPrivateHistoryCache(binding,wallet.userId);
+   assert(exact.pages.length===extended.pages.length+1&&[largeA,largeB,nextPage].every(p=>exact.pages.some(page=>page.json===p.sourceJson)),'All page bytes still reopen through the exact vault reader');
    const second=fullPage('another-window');
    await savePrivateHistoryCache(binding,cacheFor(second));
    const union=await savePrivateHistoryCache(binding,extended);

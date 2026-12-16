@@ -8,7 +8,7 @@ export function usePrivateHistory(identity: OpenIdentity | null, accountUid: str
   const [frame, setCache] = useState<{ identity: OpenIdentity; accountUid: string; value: PrivateHistoryCache } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const [failureCode, setFailureCode] = useState<string | null>(null);
   const refreshQueued=useRef(false);
-  // A reference into the committed union, never a speculative or failed read.
+  // Keep only the last successfully saved head for exact repeat comparison.
   const committedHead=useRef<string|null>(null);
   const lastHeadRead=useRef<{at:number;failed:boolean}|null>(null);
   const held = useRef<PrivateHistoryCache | null>(null), generation = useRef(0), pending = useRef(false), paused = useRef(false), seen = useRef(new Set<string>()), restoring = useRef(Promise.resolve()), scope = useRef({ identity, accountUid });
@@ -70,9 +70,9 @@ export function usePrivateHistory(identity: OpenIdentity | null, accountUid: str
       const next: PrivateHistoryCache = { schema: 'bank.private-history-cache.v1', accountUid, observedAt: new Date().toISOString(), records: mergePublicRecords(previous, page.records), pages: appendPrivateLedgerPage(held.current?.pages,page,cursor??null), nextCursor: page.nextCursor };
       updatePrivateHistory(identity, accountUid, next); held.current = next; setCache({ identity, accountUid, value: next });
       try {
-        const retained = await savePrivateHistoryCache(identity.binding, next);
+        const retained = await savePrivateHistoryCache(identity.binding, next,'display');
         if (ticket === generation.current && retained) {
-          if(!older)committedHead.current=retained.pages?.find(p=>p.cursor===null&&p.json===page.sourceJson)?.json??null;
+          if(!older)committedHead.current=page.sourceJson;
           // A confirmed local receipt can arrive while this older snapshot is
           // being encrypted. Its already admitted rows remain in this frame.
           const latest=held.current,value=latest&&latest!==next?{...retained,records:mergePublicRecords(retained.records,latest.records)}:retained;

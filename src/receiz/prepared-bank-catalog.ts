@@ -41,18 +41,21 @@ export function untilAborted<T>(operation:Promise<T>,signal:AbortSignal):Promise
 }
 async function body(response:Response,signal:AbortSignal){
  if(!/^text\/html(?:;|$)/i.test(response.headers.get('content-type')??'')||Number(response.headers.get('content-length'))>MAX||!response.body)throw Error('PREPARED_PUBLIC_CATALOG_INVALID');
- const reader=response.body.getReader(),chunks:Uint8Array[]=[],decoder=new TextDecoder('utf-8',{fatal:true});let text='',size=0;
+ const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
  const cancel=()=>{void reader.cancel(signal.reason).catch(()=>{});};signal.addEventListener('abort',cancel,{once:true});
- try{for(;;){signal.throwIfAborted();const next=await untilAborted(reader.read(),signal);signal.throwIfAborted();if(next.done)break;size+=next.value.length;if(size>MAX)throw Error('PREPARED_PUBLIC_CATALOG_CAPACITY');chunks.push(next.value);text+=decoder.decode(next.value,{stream:true});}text+=decoder.decode();}finally{signal.removeEventListener('abort',cancel);void reader.cancel().catch(()=>{});reader.releaseLock();}
+ try{for(;;){signal.throwIfAborted();const next=await untilAborted(reader.read(),signal);signal.throwIfAborted();if(next.done)break;size+=next.value.length;if(size>MAX)throw Error('PREPARED_PUBLIC_CATALOG_CAPACITY');chunks.push(next.value);}}finally{signal.removeEventListener('abort',cancel);void reader.cancel().catch(()=>{});reader.releaseLock();}
  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
- const sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');return{text,sha256,bytes};
+ // Drop transport chunks before hashing. The same bounded bytes supply both
+ // the digest and the strict decode, without an overlapping HTML string.
+ chunks.length=0;
+ const sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');return{sha256,bytes};
 }
 /** Parse one exact complete public data response through the existing guards.
  * A disk restore uses its receipt as an identity hint, never as currentness. */
 async function openedResponse(response:Response,signal:AbortSignal){
  const accepted=receipt(response),document=await body(response,signal);
  if(document.sha256!==accepted.bodySha256)throw Error('PREPARED_PUBLIC_CATALOG_DIGEST_MISMATCH');
- const scripts=[...document.text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(match=>/(?:^|\s)id\s*=\s*(?:"public-market-seed"|'public-market-seed')(?=\s|$)/i.test(match[1])&&/(?:^|\s)type\s*=\s*(?:"application\/json"|'application\/json')(?=\s|$)/i.test(match[1]));
+ const scripts=[...new TextDecoder('utf-8',{fatal:true}).decode(document.bytes).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(match=>/(?:^|\s)id\s*=\s*(?:"public-market-seed"|'public-market-seed')(?=\s|$)/i.test(match[1])&&/(?:^|\s)type\s*=\s*(?:"application\/json"|'application\/json')(?=\s|$)/i.test(match[1]));
  if(scripts.length!==1)throw Error('PREPARED_PUBLIC_CATALOG_INVALID');
  const seed=await preparePublicMarketSeedText(scripts[0][2]);
  if(!seed||seed.path!=='bank'||seed.generation!==accepted.generation||!seed.capitalization)throw Error('PREPARED_PUBLIC_CATALOG_INVALID');
@@ -85,7 +88,7 @@ export function createPreparedBankCatalogReader(fetcher:Fetcher=(path,init)=>fet
  };
  if(bootstrapping)publish({phase:'pending',value:null,error:null});
  const bootRevision=displayRevision;
- const bootstrap:Promise<CarriedBankCatalog|null>=input||storage?(async()=>{let cached:Response|null=null;try{
+ let bootstrap:Promise<CarriedBankCatalog|null>|undefined=input||storage?(async()=>{let cached:Response|null=null;try{
   if(!input){
    // One local-read budget covers cache lookup and body decoding together.
    const signal=AbortSignal.timeout(15000);
@@ -138,6 +141,13 @@ export function createPreparedBankCatalogReader(fetcher:Fetcher=(path,init)=>fet
   if(!history||history.historyPolicy!==SHARE_MARKET_HISTORY_POLICY||seed.asOfPulse<history.summary.serverPulse)throw Error('PREPARED_PUBLIC_CARRIED_INVALID');
   observedDocuments.add(seed.generation);carried=immutable({seed,capitalization,history,identity:identity as PreparedBankIdentity,receivedAt:Date.now()});bootstrapping=false;publish({phase:flight?'pending':'carried',value:held,error:null});return carried;
  }catch{if(displayRevision!==bootRevision)return carried;if(cached)void Promise.resolve().then(()=>storage!.discard(cached!)).catch(()=>{});bootstrapping=false;publish({phase:input?'fallback':flight?'pending':'idle',value:held,error:input?'Carried public collection unavailable.':null});return null;}})():Promise.resolve(null);
+ // Share the restore while it is pending. A settled promise would otherwise
+ // keep the entire first catalog alive after its replacement.
+ const releaseBootstrap=()=>{bootstrap=undefined;};
+ void bootstrap.then(releaseBootstrap,releaseBootstrap);
+ const selectedDisplay=():CarriedBankCatalog|null=>held
+  ? {seed:held.seed,capitalization:held.capitalization,history:held.history,receivedAt:acceptedAt,...(held.fromCache?{fromCache:true as const}:{})}
+  : carried;
  function read(options:{restart?:boolean}={}):Promise<PreparedBankCatalog|null>{
   if(flight&&!options.restart)return flight;
   controller?.abort();const selected=new AbortController(),ticket=++epoch;controller=selected;
@@ -156,7 +166,7 @@ export function createPreparedBankCatalogReader(fetcher:Fetcher=(path,init)=>fet
    // HEAD is an invalidation hint. GET qualifies its own exact complete bytes.
    const value=await openedResponse(response,signal);if(!current())return null;
    if(refusesPublicMarketSelection(value.seed.catalog,selectedCatalog())){publish({phase:held?'ready':carried?'carried':'idle',value:held,error:null});return held;}
-   held=immutable({seed:value.seed,capitalization:value.capitalization,history:value.history,receipt:value.receipt});bareCatalog=null;carried=null;carriedBodyVerified=false;acceptedIdentity=held.seed;acceptedAt=Date.now();retain(value);publish({phase:'ready',value:held,error:null});return held;
+   held=immutable({seed:value.seed,capitalization:value.capitalization,history:value.history,receipt:value.receipt});bareCatalog=null;carried=null;initialDocumentSeed=null;carriedBodyVerified=false;acceptedIdentity=held.seed;acceptedAt=Date.now();retain(value);publish({phase:'ready',value:held,error:null});return held;
   }catch{if(selectedRead())publish({phase:'fallback',value:held,error:'Prepared public collection unavailable.'});return null;}
   })();flight=job;void job.finally(()=>{if(flight===job){flight=undefined;controller=undefined;}}).catch(()=>{});return job;
  }
@@ -166,7 +176,7 @@ export function createPreparedBankCatalogReader(fetcher:Fetcher=(path,init)=>fet
   // reader selection which finished restoring before this module mounted.
   if(options.initialDocument&&(bareCatalog?.complete||selected?.complete&&selected!==seed.catalog&&selected.items!==seed.catalog.items&&!initialSelection(selected))){observedDocuments.add(seed.generation);return null;}
   const current=held??carried;
-  const keep=()=>{if(!current||appliedFamilies.has(current.seed))return null;appliedFamilies.add(current.seed);const display=held?{seed:held.seed,capitalization:held.capitalization,history:held.history,receivedAt:acceptedAt}:carried!;accept(display);return display;};
+  const keep=()=>{if(!current||appliedFamilies.has(current.seed))return null;appliedFamilies.add(current.seed);const display=selectedDisplay()!;accept(display);return display;};
   // A real current Bank packet keeps its exact parsed identity. A retained or
   // late public response cannot replace a stronger family observed meanwhile.
   if(current?.seed.generation===seed.generation)return keep();
@@ -184,7 +194,7 @@ export function createPreparedBankCatalogReader(fetcher:Fetcher=(path,init)=>fet
   if(identity?.generation&&HEX.test(identity.generation))observedDocuments.add(identity.generation);if(held)observedDocuments.add(held.seed.generation);if(carried)observedDocuments.add(carried.seed.generation);observedDocuments.add(seed.generation);appliedFamilies.add(seed);++displayRevision;++epoch;controller?.abort();controller=undefined;flight=undefined;held=null;bareCatalog=null;carried=display;carriedBodyVerified=false;bootstrapping=false;acceptedIdentity=seed;acceptedAt=display.receivedAt;
   publish({phase:'carried',value:null,error:null},()=>accept(display));return display;
  }
- return{getSnapshot:()=>state,subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},read,bootstrap:()=>bootstrap,adoptDocument,identity:()=>acceptedIdentity};
+ return{getSnapshot:()=>state,subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},read,bootstrap:()=>bootstrap??Promise.resolve(selectedDisplay()),adoptDocument,identity:()=>acceptedIdentity};
 }
 function carriedDocumentInput():CarriedBankCatalogInput|undefined{
  if(typeof document==='undefined'||typeof location==='undefined'||location.pathname!=='/')return;

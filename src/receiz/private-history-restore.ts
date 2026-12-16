@@ -19,7 +19,7 @@ export function preloadPrivateHistory(identity: OpenIdentity, accountUid: string
   const entry: Restored = { value: null, loaded: false, revision: 0, pending: Promise.resolve(null) };
   values.set(accountUid, entry);
   const revision = entry.revision;
-  entry.pending = Promise.resolve().then(() => loadPrivateHistoryCache(identity.binding, accountUid)).then(value => {
+  entry.pending = Promise.resolve().then(() => loadPrivateHistoryCache(identity.binding, accountUid,'display')).then(value => {
     if (entry.revision === revision) entry.value = value?.accountUid === accountUid ? value : null;
     entry.loaded = true; return entry.value;
   }).catch(() => { entry.loaded = true; return entry.value; });
