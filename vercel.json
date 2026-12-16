@@ -1355,6 +1355,26 @@
   ],
   "headers": [
     {
+      "source": "/((?:index[.]html|__bank_static_entry/bank/index[.]html|app/android-launch|auth/receiz/callback|receive|(?:vault|pay|meet)/.*)?/?)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src-attr 'unsafe-hashes' 'sha256-DbFnBY3aJlZpmawhg8VJYkN+g9oFsPycWTv3IHnSeO0='; script-src 'self' 'wasm-unsafe-eval' 'sha256-oBQl4n4ReXP6jiX+2hzuxvYbh/PgWGA1Z5cSL1JVnwE=' 'sha256-WRxWPp5kPksggo4rYE+oNO85K6vMrBvKouxJoDF5VBQ=' https://cdn.jsdelivr.net/npm/livekit-client@2.15.4/dist/livekit-client.umd.min.js; worker-src 'self' blob:"
+        }
+      ]
+    },
+    {
+      "source": "/((?!(?:index[.]html|__bank_static_entry/bank/index[.]html|app/android-launch|auth/receiz/callback|receive|(?:vault|pay|meet)/.*)?/?$|api/(?!explore/?$)|read/(?:pages|public|catalog|ledger|profiles|assets)(?:/|$)|book/[a-z0-9_]{3,24}/?$|embed/(?:shop/[a-z0-9_]{3,24}|product/[a-f0-9-]{36})/?$|asset/[^/]+/player/?$).*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src-attr 'unsafe-hashes' 'sha256-DbFnBY3aJlZpmawhg8VJYkN+g9oFsPycWTv3IHnSeO0='"
+        }
+      ]
+    },
+    {
       "source": "/app/android-launch",
       "headers": [
         { "key": "Cache-Control", "value": "no-store" },

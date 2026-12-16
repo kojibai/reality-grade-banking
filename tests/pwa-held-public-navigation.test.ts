@@ -19,6 +19,8 @@ for(const restore of[false,true])it(`opens known same-build historical B without
  const pending=worker.load('/explore/',{navigate:true,signal:abort.signal}).then(response=>{settled=true;return response;});void pending.catch(()=>{});
  // Host WebCrypto readiness is independent of how many event-loop turns have passed.
  try{await expect.poll(()=>settled).toBe(true);expect(f.env.reads().slice(before)).toEqual([]);expect(f.env.cacheOpens()).toBe(opens+(restore?1:0));expect(digestCalls).toBe(hashes+(restore?1:0));const response=(await pending)!;expect(await response.text()).toBe('<html>Complete held B</html>');expect(response.headers.get('x-receiz-public-html-state')).toBe('historical');
+  expect(response.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+  expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
   const admittedOpens=f.env.cacheOpens(),admittedHashes=digestCalls;expect(await(await worker.load('/explore/',{navigate:true}))!.text()).toBe('<html>Complete held B</html>');expect(f.env.cacheOpens()).toBe(admittedOpens);expect(digestCalls).toBe(admittedHashes);expect(f.env.reads().slice(before)).toEqual([]);
   for(const name of ['material-revision','render-build','html-sha256','state-coordinate','pending-state-coordinate'])expect(response.headers.has('x-receiz-public-'+name)).toBe(false);
  }finally{abort.abort();}

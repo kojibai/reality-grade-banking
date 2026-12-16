@@ -48,7 +48,14 @@ function publicHeaders(response) {
   return headers;
 }
 function localHistoricalPublicBody(blob) {
-  return new Response(blob, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-receiz-public-html-state': 'historical' } });
+  // This local navigation has no HTTP response to supply the framing policy.
+  // Do not copy any former delivery or currentness claims into it.
+  return new Response(blob, { headers: {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff', 'x-receiz-public-html-state': 'historical',
+    'x-frame-options': 'SAMEORIGIN',
+    'content-security-policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+  } });
 }
 async function publicDocument(request, path, installedPath) {
   if (request.signal.aborted) throw request.signal.reason;
@@ -204,7 +211,7 @@ async function publicDocument(request, path, installedPath) {
       // This is local historical display, never Source currentness or a
       // public republication. HTTP503 can mean privacy/proof denial and is
       // deliberately excluded. Keep every old qualification header out.
-      return new Response(request.method === 'HEAD' ? null : historicalRoot.blob, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-receiz-public-html-state': 'historical' } });
+      return localHistoricalPublicBody(request.method === 'HEAD' ? null : historicalRoot.blob);
     }
     // Source503 is NOT retention permission. This exact installed document is
     // a historical offline closure, with no manufactured currentness receipt.

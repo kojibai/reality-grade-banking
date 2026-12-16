@@ -29,7 +29,46 @@ it('uses new subpaths without taking over a profile handle or another app route'
   {key:'Cache-Control',value:'no-store'},
   {key:'X-Robots-Tag',value:'noindex'},
  ]);
- for(const rule of deployment.headers.filter((header:{source:string})=>header.source!==androidLaunch)){
+ const {security,reading}=deliveryRules();
+ expect(security).toHaveLength(2);
+ for(const rule of reading){
   expect(rule.source).toMatch(/^\/read\/(?:pages|public|catalog|ledger)\//);
+ }
+});
+
+type Rule={source:string;headers:{key:string;value:string}[]};
+function deliveryRules(){
+ const rules:Rule[]=JSON.parse(readFileSync('vercel.json','utf8')).headers;
+ const security=rules.filter(rule=>rule.source.startsWith('/('));
+ return {security,reading:rules.filter(rule=>rule.source!=='/app/android-launch'&&!security.includes(rule))};
+}
+
+it('keeps each delivery policy scoped to its own documents and preserves public embeds',()=>{
+ const {security,reading}=deliveryRules();
+ expect(reading.map(rule=>rule.source).sort()).toEqual(['catalog','ledger','pages','public'].map(name=>'/read/'+name+'/:path*'));
+ for(const rule of reading)expect(rule.headers.find(h=>h.key==='Content-Security-Policy')?.value).toContain("frame-ancestors 'none'");
+ // These sources are bare regexp groups, with no named Vercel parameters.
+ const policies=(path:string)=>security.filter(rule=>new RegExp('^'+rule.source+'$').test(path));
+ for(const path of ['/book/bjklock/','/book/alex','/embed/shop/alex/','/embed/product/12345678-1234-4234-8234-123456789abc',
+  '/asset/profile%3Aartist%3Asource/player/','/asset/a/player','/api/bank/return','/api/asset','/read/assets/id/',
+  '/read/profiles/alex/','/read/pages/index.html','/read/public/a','/read/catalog/a','/read/ledger/a']){
+  expect(policies(path),path).toHaveLength(0);
+ }
+ const bank=['/','/index.html','/__bank_static_entry/bank/index.html','/app/android-launch','/auth/receiz/callback','/receive','/receive/','/vault/index.html','/pay/alex/','/meet/start/'];
+ for(const path of [...bank,'/api/explore','/read/','/book/','/shop/alex/','/pay/product/12345678-1234-4234-8234-123456789abc/','/asset/id/',
+  '/asset/a/player/other','/book/alex/other','/embed/other','/alex/','/u/alex/','/ledger/','/feed/','/discover/','/explore/','/verify/']){
+  const rules=policies(path);
+  expect(rules,path).toHaveLength(1);
+  const headers=rules[0].headers;
+  expect(headers.map(h=>h.key).sort()).toEqual(['Content-Security-Policy','X-Frame-Options']);
+  expect(headers.find(h=>h.key==='X-Frame-Options')?.value).toBe('SAMEORIGIN');
+  const policy=headers.find(h=>h.key==='Content-Security-Policy')!.value;
+  expect(policy.split('; ')).toEqual(expect.arrayContaining(["base-uri 'self'","object-src 'none'","frame-ancestors 'self'"]));
+  expect(policy).not.toMatch(/'unsafe-inline'|'unsafe-eval'|(?:^|; )(?:default|frame|connect|media)-src /);
+  if(bank.includes(path)){
+   expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval'");
+   expect(policy).toContain("worker-src 'self' blob:");
+   expect(policy).toContain('https://cdn.jsdelivr.net/npm/livekit-client@2.15.4/dist/livekit-client.umd.min.js');
+  }
  }
 });

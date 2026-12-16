@@ -377,6 +377,27 @@ assert.equal(analyticsImageBytes.readUInt32BE(16),analyticsImage.width);
 assert.equal(analyticsImageBytes.readUInt32BE(20),analyticsImage.height);
 const builds = JSON.parse(await readFile('dist/.vite/manifest.json', 'utf8'));
 const routeConfig=JSON.parse(await readFile('vercel.json','utf8'));
+// Check the exact shipped scripts, including the inline appearance and compact
+// navigation readers. A changed reader must never silently break a cold open.
+const entryPolicy=routeConfig.headers.find(rule=>rule.source.startsWith('/(')&&new RegExp('^'+rule.source+'$').test('/'))
+  .headers.find(header=>header.key==='Content-Security-Policy').value;
+const scriptSources=entryPolicy.split('; ').find(value=>value.startsWith('script-src ')).split(' ');
+function checkEntryScripts(document,path){
+  for(const [,attributes,body] of document.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+    if(/\btype="application\/(?:ld\+)?json"/i.test(attributes))continue;
+    const src=attributes.match(/\bsrc="([^"]+)"/i)?.[1];
+    if(src){
+      assert.equal(new URL(src,publicOrigin).origin,publicOrigin,path+' requires a reviewed script source: '+src);
+      continue;
+    }
+    const hash="'sha256-"+createHash('sha256').update(body).digest('base64')+"'";
+    assert.ok(scriptSources.includes(hash),path+' inline script requires CSP review: '+hash);
+  }
+}
+checkEntryScripts(html,'/');
+for(const path of ['vault/index.html','pay/index.html','pay/shop.html','meet/index.html','meet/room.html']){
+  checkEntryScripts(await readFile('dist/'+path,'utf8'),path);
+}
 const sourceArchive=JSON.parse(await readFile('dist/source/index.json','utf8'));
 const occupiedProfileRoutes=[
   ...Object.keys(bankNavigation.pages),
@@ -420,6 +441,7 @@ assert.ok(!learn.includes('still being connected'));
 console.log(`Verified ${publicPages.length} unique social cards and canonical page metadata, structured data, indexable public copy, sitemap, robots, inline entrance, iPhone artwork and public navigation.`);
 
 const checkout=await readFile('dist/pay/checkout.html','utf8');
+checkEntryScripts(checkout,'pay/checkout.html');
 assert.ok(builds['pay/checkout.html']?.isEntry,'Hosted checkout has a separate entry');
 assert.ok(checkout.includes('data-checkout-root')&&checkout.includes('<noscript>')&&!checkout.includes('receiz-navigation'),'Checkout has its own readable shell without the public catalog');
 const checkoutImports=new Set();
