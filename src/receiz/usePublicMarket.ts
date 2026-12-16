@@ -193,7 +193,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     const current=()=>!controller.signal.aborted&&attempt===quoteGeneration.current;
     setQuoteStatus('loading');
     const pending=fetchPublicQuotes(controller.signal,afterTrade).then(validatePublicQuotes).then(value=>{
-      if(!current())return;latestQuotes.current=value;quoteFailed.current=false;
+      if(!current())return;latestQuotes.current=readRetainedPublicQuotes()?null:value;quoteFailed.current=false;
       if(pendingMarketChange.current===afterTrade)pendingMarketChange.current=undefined;
       const before=readPublicCatalog(),selected=setCatalog(catalog=>catalog?mergePublicQuotes(catalog,value):catalog);if(before&&selected&&selected!==before)retainPublicMarket(before,value,selected);setQuoteStatus('fresh');updateRefreshError({quotes:null});
     },()=>{if(current()){quoteFailed.current=true;setQuoteStatus('stale');updateRefreshError({quotes:'New share and market observations are unavailable. Showing the last recorded inputs.'});}}).finally(()=>{

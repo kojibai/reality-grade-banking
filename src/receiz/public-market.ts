@@ -345,10 +345,12 @@ export function validatePublicQuotes(snapshot: unknown): unknown {
   if (envelope.ok !== true || data.schema !== 'receiz.market.public-snapshot.v1' || !Array.isArray(data.liveMarkets) || data.liveMarkets.length > 100_000) throw new Error('Public quotes returned an unsupported response.');
   return snapshot;
 }
-const publicMarketResponses=new WeakMap<PublicMarketCatalog,{response:Response|null;input:unknown;basis:PublicMarketCatalog;status:number;contentType:string;retained?:true;directory?:true;snapshot?:unknown;quotes?:unknown}>();
+const publicMarketResponses=new WeakMap<PublicMarketCatalog,{response:Response|null;input:unknown;basis:PublicMarketCatalog;status:number;contentType:string;retained?:true;directory?:true;lastSnapshot?:WeakSet<object>;quotes?:unknown}>();
 function publicQuoteSnapshot(snapshot:unknown,catalog:PublicMarketCatalog,previous?:unknown){
  validatePublicQuotes(snapshot);const data=record(record(snapshot).data),prior=record(record(previous).data),rows=new Map<string,RecordValue>();
- for(const raw of [...(Array.isArray(prior.liveMarkets)?prior.liveMarkets:[]),...data.liveMarkets as unknown[]]){const quote=record(raw),id=text(quote.itemId,256);if(id&&quote.visibility==='public')rows.set(id,quote);}
+ const collect=(values:unknown[])=>{for(const raw of values){const quote=record(raw),id=text(quote.itemId,256);if(id&&quote.visibility==='public')rows.set(id,quote);}};
+ if(Array.isArray(prior.liveMarkets)&&prior!==data)collect(prior.liveMarkets);
+ collect(data.liveMarkets as unknown[]);
  return{ok:true,data:{schema:'receiz.market.public-snapshot.v1',liveMarkets:catalog.items.flatMap(item=>{
   const quote=rows.get(item.id);if(!quote)return[];
   const inventory=compatibleShareInventory(item,item.shareInventory);
@@ -402,13 +404,17 @@ export function retainPublicMarket(catalog:PublicMarketCatalog,snapshot?:unknown
  const inherited=previousCatalog?publicMarketResponses.get(previousCatalog)?.quotes:undefined;snapshot??=inherited;
  const held=publicMarketResponses.get(catalog);if(!held)return;publicMarketResponses.set(selected,held);
  const carried=carryPublicProfileHeaders(held.input,selected,previousCatalog),input=carriedMomentInput(carried,held.basis,selected),changed=input!==held.input;if(changed){held.input=input;void held.response?.body?.cancel().catch(()=>{});held.response=null;}
- if(!changed&&held.retained&&(!snapshot||held.snapshot===snapshot))return;
+ if(!changed&&held.retained&&(!snapshot||held.lastSnapshot?.has(snapshot as object)))return;
  const quotes=snapshot?publicQuoteSnapshot(snapshot,selected,held.quotes??inherited):held.quotes,baseInput=quotes?{...record(held.input),snapshot:quotes}:held.input,retainedInput=held.directory&&selected.publicProfileHeadsRevision?{...record(baseInput),bankProfileDirectoryRevision:selected.publicProfileHeadsRevision}:baseInput,serialized=JSON.stringify(retainedInput);
  let previous:string|null|undefined,saved=false;
  try { previous=localStorage.getItem('receiz-bank-public-discovery-v2');localStorage.setItem('receiz-bank-public-discovery-v2',serialized);saved=true; } catch { /* Storage capacity does not change source availability. */ }
  const directory:Record<string,string>=held.directory&&selected.publicProfileHeadsRevision?{'x-bankeiz-profile-directory':selected.publicProfileHeadsRevision}:{};
  const exact=held.response&&!snapshot&&!held.directory?new Response(held.response.body,{status:held.status,headers:{'content-type':held.contentType}}):preparedPublicCatalogCache?new Response(serialized,{status:held.status,headers:{'content-type':held.contentType,...directory}}):null;
- held.response=null;held.retained=true;if(snapshot)held.snapshot=snapshot;if(quotes)held.quotes=quotes;
+ // The accepted projection carries the next partial update. Remember only
+ // identity for duplicates, without pinning the transport or its first quote set.
+ held.response=null;held.retained=true;held.input=baseInput;
+ if(snapshot)held.lastSnapshot=new WeakSet([snapshot as object]);
+ if(quotes)held.quotes=quotes;
  if(exact)void preparedPublicCatalogCache!.write(exact,()=>{if(!saved&&previous!==undefined)try{if(localStorage.getItem('receiz-bank-public-discovery-v2')===previous)localStorage.removeItem('receiz-bank-public-discovery-v2');}catch{/* A newer or unavailable copy stays untouched. */}}).catch(()=>{/* Optional display retention never gates the selected response. */});
 }
 type PublicMembershipResponse={catalog:PublicMarketCatalog;etag:string|null};

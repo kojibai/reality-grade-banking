@@ -147,7 +147,23 @@ it('advances retained object prices locally while every refresh fails',async()=>
  localStorage.setItem('receiz-bank-public-discovery-v2',JSON.stringify(input));network.membership.mockRejectedValue(Error('offline'));network.quotes.mockRejectedValue(Error('offline'));
  await observe(async read=>{
   const first=read().catalog!.items[0];expect(first.localValuationPulse).toBe(clock.pulse);expect(first.priceUsd).toBe(publicSigilQuoteAtPulse(seed,clock.pulse).priceUsd);expect(read().status).toBe('stale');
-  const reads=network.membership.mock.calls.length,basis=read().historyCatalog;clock.pulse++;await act(async()=>vi.advanceTimersByTimeAsync(1000));
+  const reads=network.membership.mock.calls.length,basis=read().historyCatalog;
+  const quotes=network.quotes.mock.calls.length,requests=vi.mocked(fetch).mock.calls.length;
+  const writes=vi.spyOn(Storage.prototype,'setItem');
+  const online=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+  try{
+   for(let tick=0;tick<30;tick++){
+    clock.pulse++;await act(async()=>vi.advanceTimersByTimeAsync(1000));
+    expect(read().catalog!.items[0].priceUsd).toBe(publicSigilQuoteAtPulse(seed,clock.pulse).priceUsd);
+   }
+   expect(network.quotes).toHaveBeenCalledTimes(quotes);
+   expect(vi.mocked(fetch).mock.calls.slice(requests).map(([url])=>String(url))).toEqual([]);
+   expect(writes).not.toHaveBeenCalled();
+   online.mockReturnValue(true);
+   await act(async()=>{window.dispatchEvent(new Event('online'));});
+   const connections=()=>vi.mocked(fetch).mock.calls.slice(requests).filter(([url])=>String(url)==='/api/bank/public-profile-directory/stream');
+   expect(connections()).toHaveLength(1);
+  }finally{online.mockRestore();writes.mockRestore();}
   expect(read().catalog!.items[0].localValuationPulse).toBe(clock.pulse);expect(read().catalog!.items[0].priceUsd).toBe(publicSigilQuoteAtPulse(seed,clock.pulse).priceUsd);expect(read().catalog!.items[0].priceUsd).not.toBe(first.priceUsd);expect(network.membership).toHaveBeenCalledTimes(reads);expect(read().historyCatalog).toBe(basis);
  });
 });

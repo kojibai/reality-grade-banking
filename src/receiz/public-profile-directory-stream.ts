@@ -5,9 +5,12 @@ import {publicProfileDirectoryUid} from './public-profile-directory-contract';
 export function createPublicProfileDirectoryStream(deps:{fetch:typeof fetch;receive(value:unknown):Promise<void>;refresh(changed?:boolean,scope?:"inventory"):unknown}){
  let closed=false,connecting=false,live=false,attempt=0,abort:AbortController|undefined,reader:ReadableStreamDefaultReader<Uint8Array>|undefined,retry:ReturnType<typeof setTimeout>|undefined;
  const visible=()=>typeof document==='undefined'||document.visibilityState==='visible';
+ // A failed stream needs no reconnect timer while the device is offline.
+ // Only this optional delivery channel waits. Held reads and prices continue.
+ const offline=()=>typeof window!=='undefined'&&window.navigator?.onLine===false;
  const disconnect=()=>{live=false;abort?.abort();void reader?.cancel().catch(()=>{});};
  async function connect(){
-  if(closed||connecting||!visible())return;connecting=true;abort=new AbortController();let rotate=false;
+  if(closed||connecting||!visible()||offline())return;connecting=true;abort=new AbortController();let rotate=false;
   try{
    const response=await deps.fetch('/api/bank/public-profile-directory/stream',{credentials:'omit',cache:'no-store',signal:abort.signal,headers:{accept:'text/event-stream'}});
    if(!response.ok||!response.headers.get('content-type')?.includes('text/event-stream')||!response.body){void response.body?.cancel();return;}
@@ -30,10 +33,11 @@ export function createPublicProfileDirectoryStream(deps:{fetch:typeof fetch;rece
     }
    }
   }catch{/* Disconnect does not invalidate held profiles or their public data. */}
-  finally{live=false;void reader?.cancel().catch(()=>{});reader?.releaseLock();reader=undefined;connecting=false;if(!closed&&visible())retry=setTimeout(()=>{void connect();},rotate?0:Math.min(30000,1000*2**Math.min(attempt++,5)));}
+  finally{live=false;void reader?.cancel().catch(()=>{});reader?.releaseLock();reader=undefined;connecting=false;if(!closed&&visible()&&!offline())retry=setTimeout(()=>{void connect();},rotate?0:Math.min(30000,1000*2**Math.min(attempt++,5)));}
  }
  const changed=()=>{clearTimeout(retry);if(visible())void connect();else disconnect();};
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',changed);
+ if(typeof window!=='undefined')window.addEventListener('online',changed);
  void connect();
- return{isLive:()=>live,close(){if(closed)return;closed=true;clearTimeout(retry);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',changed);disconnect();}};
+ return{isLive:()=>live,close(){if(closed)return;closed=true;clearTimeout(retry);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',changed);if(typeof window!=='undefined')window.removeEventListener('online',changed);disconnect();}};
 }

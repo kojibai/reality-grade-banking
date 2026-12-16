@@ -29,7 +29,11 @@ it('retains accepted quote operands for a selected item absent from a later part
  const membership={ok:true,transport:{publicMembership:{version:1,scope:'whole-market-visible-showcase',source:'canonical-complete',isComplete:true,itemCount:2,revision:'B'},publicOriginals:[{id:'a',receizId:'a',title:'A',valueUsd:1,profileOriginal:{media:null}},{id:'b',receizId:'b',title:'B',valueUsd:3,profileOriginal:{media:null}}]}};
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json(membership)));const module=await import('../src/receiz/public-market'),b=await module.fetchPublicMarket();
  const q1={ok:true,data:{schema:'receiz.market.public-snapshot.v1',liveMarkets:['a','b'].map(itemId=>({itemId,visibility:'public',priceUsd:20,quoteUsdPerPhi:2,chart:[{value:10}]}))}},selected1=module.mergePublicQuotes(b,q1);module.retainPublicMarket(b,q1,selected1);await vi.waitFor(()=>expect(saved.size).toBe(1));
+ const save=vi.spyOn(localStorage,'setItem');
+ for(let i=0;i<30;i++)module.retainPublicMarket(selected1,q1,selected1);
+ expect(save).not.toHaveBeenCalled();
  const q2={ok:true,data:{schema:'receiz.market.public-snapshot.v1',liveMarkets:[{itemId:'a',visibility:'public',priceUsd:10,quoteUsdPerPhi:2,chart:[{value:6}]}]}},selected2=module.mergePublicQuotes(selected1,q2);expect(selected2.items.find(item=>item.id==='b')!.priceUsd).toBe(20);module.retainPublicMarket(selected1,q2,selected2);
+ expect(save).toHaveBeenCalledOnce();
  const key=new URL('/api/explore?path=bank',location.origin).href;await vi.waitFor(async()=>expect((await saved.get(key)!.clone().json()).snapshot.data.liveMarkets.find((row:{itemId:string})=>row.itemId==='a').chart[0].value).toBe(6));const wire=await saved.get(key)!.clone().json(),cold=module.parsePublicMarket(wire,wire.snapshot),held=selected2.items.find(item=>item.id==='b')!,restored=cold.items.find(item=>item.id==='b')!;expect(restored.priceUsd).toBe(held.priceUsd);expect(restored.chart).toEqual(held.chart);
 });
 it('retains the accepted price when a later quote omits it and cold restore falls back to membership',async()=>{
