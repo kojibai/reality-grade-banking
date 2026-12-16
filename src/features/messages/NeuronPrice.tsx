@@ -65,9 +65,9 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
     <div><strong>{dollars(point.price)} {order?'rate':pool||assetId?'usage rate':'per Neuron'}</strong><small>{label} · {point.pulse.toLocaleString()}</small></div>
     {(!order||saved||failed||index>=0)&&<p>{offline||saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
       point.messages.toLocaleString()+" replies · "+point.attempts.toLocaleString()+" inferences":
-      pool||assetId?"Usage rate · 24h forecast":"$10 prepays "+Math.floor(1e7/last.price).toLocaleString()+" Neurons for usage"}</p>}
-    {!point.messages?(index<0?<LastReplyCost/>:null):<div title="Total measured inference cost divided by completed Twin replies in the preceding 24 hours">
-      <span>Cost per reply · 24h avg</span>
+      point.samplePulse?"Usage rate · Kai forecast":!point.messages?"Opening rate · No new measurements in 24h":pool||assetId?"Usage rate · 24h forecast":"$10 prepays "+Math.floor(1e7/last.price).toLocaleString()+" Neurons for usage"}</p>}
+    {!point.messages?(index<0?<LastReplyCost/>:null):<div title={point.samplePulse?"Average direct cost in the measured sample":"Total measured inference cost divided by completed Twin replies in the preceding 24 hours"}>
+      <span>Cost per reply · {point.samplePulse?point.messages.toLocaleString()+(point.messages===1?" reply":" replies"):"24h avg"}</span>
       <b>{dollars(cost/point.messages)}</b>
     </div>}
     {projected&&(!order||index>=0)&&<div><span>Forecast before rounding</span>
@@ -107,8 +107,8 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
     {pool&&<p>The higher of the usage rate and pool backing per NEU sets the base buy price. Each buy adds 0.5% to the pool, rounded to cents. Sellers receive their share of the backing. Any higher value at the quoted pulse is paid as Settlement. A small sale may need more units to reach wallet precision.</p>}
     <p>{dollars(point.price)} per Neuron · {point.messages.toLocaleString()} replies · {point.attempts.toLocaleString()} inferences · {units.toLocaleString()} Neurons</p>
     {!!units&&<p>{dollars(cost)} direct cost · {dollars(cost/point.messages)} per reply · {dollars(cost/point.attempts)} per inference · {dollars(cost/units)} per Neuron · {((1-cost/units/point.price)*100).toFixed(2)}% implied gross margin</p>}
-    {point.savingsMicrosMs!==undefined&&!!units&&<p>Each Neuron covers $0.002 of inference. Savings on completed replies lower the forecast. Each saving fades evenly over 24 hours. The rate is five times forecast cost, rounded up to a millionth of a dollar with a $0.002 minimum.</p>}
-    <small>The forecast uses the last 24 hours. If no replies were measured, the displayed cost uses the latest measured UTC day. Cost per reply uses completed replies, which can take multiple calls. Target gross margin on inference is 80%. Opening estimate $0.01 until measured. History connects recorded prices across quiet periods. Live shows the most recent pulses.</small>
+    {point.savingsMicrosMs!==undefined&&!!units&&(point.samplePulse?<p>Sample pulse {point.samplePulse.toLocaleString()} · {point.messages.toLocaleString()} measured {point.messages===1?"reply":"replies"}. The rate starts at five times the measured cost per Neuron, with a $0.002 minimum. The discount from $0.01 halves after one Kai day without a change in the sample and decreases more slowly after that.</p>:<p>Each Neuron covers $0.002 of inference. Savings on completed replies lower the forecast. Each saving fades evenly over 24 hours. The rate is five times forecast cost, rounded up to a millionth of a dollar with a $0.002 minimum.</p>)}
+    <small>{point.samplePulse?"The sample uses completed measurements from recent settlements.":"When the 24-hour window is empty, the opening rate applies and the cost shown is from the latest measured UTC day."} Cost per reply uses completed replies, which can take multiple calls. Target gross margin on inference is 80%. Opening estimate $0.01 until measured. History connects recorded prices across quiet periods. Live shows the most recent pulses.</small>
    </details>
     {history}
    </>}

@@ -150,3 +150,37 @@ it("shows the same dated one-day rate and change in Ledger and Market without re
     expect(network).not.toHaveBeenCalled();
   }finally{await act(async()=>root.unmount());}
 });
+
+it("restores the Kai rate without a request, and never treats the plot as a pool",async()=>{
+  const {createRoot}=await import("react-dom/client"),{act}=await import("react");
+  const {NeuronPrice}=await import("../src/features/messages/NeuronPrice");
+  const key="receiz.neurons.plot.v1";
+  const p={samplePulse:20000,pulse:20000,price:9472,cost:"1021052",units:"539",
+    attempts:64,messages:64,savingsMicrosMs:String((2000n*539n-1021052n)*86400000n)};
+  const host=document.createElement("div"),root=createRoot(host);
+  const network=vi.fn();vi.stubGlobal("fetch",network);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  localStorage.setItem(key,JSON.stringify([p]));
+  try{
+    await act(async()=>root.render(<NeuronPrice active={false}/>));
+    expect(host.textContent).toContain("$0.009472");
+    expect(host.textContent).toContain("64 replies");
+    expect(host.textContent).not.toContain("24h avg");
+    expect(host.textContent).not.toContain("Purchase rate");
+    expect(network).not.toHaveBeenCalled();
+  }finally{await act(async()=>root.unmount());localStorage.removeItem(key);}
+});
+
+it("rejects a restored price with a substituted Kai sample pulse",async()=>{
+  const {createRoot}=await import("react-dom/client"),{act}=await import("react");
+  const {NeuronPrice}=await import("../src/features/messages/NeuronPrice");
+  const key="receiz.neurons.plot.v1";
+  localStorage.setItem(key,JSON.stringify([{samplePulse:1,pulse:20000,price:9750,cost:"39000",
+    units:"20",attempts:2,messages:2,savingsMicrosMs:"86400000000"}]));
+  const host=document.createElement("div"),root=createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  try{
+    await act(async()=>root.render(<NeuronPrice active={false}/>));
+    expect(host.textContent).not.toContain("$0.009750");
+  }finally{await act(async()=>root.unmount());localStorage.removeItem(key);}
+});

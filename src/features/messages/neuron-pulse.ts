@@ -1,18 +1,34 @@
+import {N_DAY_MICRO} from "../../../native/receiz/app/utils/kai_pulse";
 import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useKaiKlok} from '../../components/useKaiKlok';
 
 export type NeuronPool={assetId:string;units:string;poolCents:string;paused:boolean;allocated?:string;planUnits?:string;topUpCents?:string;topUpUnits?:string;settlementCents?:string};
-export type Point={savingsMicrosMs?:string;pool?:NeuronPool;pulse:number;price:number;cost:string;units:string;messages:number;attempts:number};
+export type Point={samplePulse?:number;incomplete?:number;savingsMicrosMs?:string;pool?:NeuronPool;pulse:number;price:number;cost:string;units:string;messages:number;attempts:number};
 export function baseMicros(point:Point){
  const pool=point.pool;
  return pool&&pool.units!=='0'?Math.max(point.price,Number(pool.poolCents)*10000/Number(pool.units)):point.price;
 }
 export const dollars=(micros:number)=>'$'+(micros/1e6).toFixed(6);
-function series(value:unknown):Point[]{
+function series(value:unknown,prior:readonly Point[]=[]):Point[]{
  if(!Array.isArray(value)||!value.length||value.length>60)throw Error('PRICE_UNAVAILABLE');
- let previous=0;
- for(const p of value){
+ let previous=0, cursor=0;
+ for(let i=0;i<value.length;i++){
+  const p=value[i];
+  // Only unchanged, already checked historical points can bypass the math.
+  // Never carry a pool or an executable head across responses.
+  while(cursor<prior.length&&prior[cursor].pulse<p?.pulse)cursor++;
+  const held=prior[cursor];
+  if(i<value.length-1&&cursor<prior.length-1&&held&&p?.pulse===held.pulse&&p.pulse>previous&&
+    !held.pool&&p.pool===undefined&&p.price===held.price&&p.cost===held.cost&&
+    p.units===held.units&&p.messages===held.messages&&p.attempts===held.attempts&&
+    p.savingsMicrosMs===held.savingsMicrosMs&&p.samplePulse===held.samplePulse&&
+    p.incomplete===held.incomplete){
+    value[i]=held;
+    previous=p.pulse;
+    cursor++;
+    continue;
+  }
   if(![p?.pulse,p?.price,p?.messages,p?.attempts].every(Number.isSafeInteger)||p.pulse<=previous||
     p.messages<0||p.attempts<p.messages||!/^\d{1,19}$/.test(p.cost)||!/^\d{1,19}$/.test(p.units))throw Error('PRICE_INVALID');
   const units=BigInt(p.units),cost=BigInt(p.cost);
@@ -24,12 +40,22 @@ function series(value:unknown):Point[]{
     if(units)price=Math.max(price,10000-Number(5n*savings/(86400000n*units)));
   }
   if((units===0n)!==(p.messages===0)||(!units&&cost)||p.price!==price)throw Error('PRICE_INVALID');
+  // The admitted sample stays fixed across quiet pulses. The old savings
+  // field remains a fixed-point wire scale for compatibility with held quotes.
+  if(p.samplePulse!==undefined){
+    if(!Number.isSafeInteger(p.samplePulse)||p.samplePulse<1||p.samplePulse>p.pulse||!p.messages)
+      throw Error("invalid_neuron_sample");
+    const elapsed=BigInt(p.pulse-p.samplePulse)*1000000n;
+    const expected=(2000n*units-cost)*86400000n*N_DAY_MICRO/(N_DAY_MICRO+elapsed);
+    if(p.savingsMicrosMs!==String(expected))throw Error("invalid_neuron_sample");
+  }
   if(p.pool!==undefined&&(!p.pool||!/^[a-f0-9]{64}$/.test(p.pool.assetId)||typeof p.pool.paused!=='boolean'||
     (p.pool.allocated!==undefined && (typeof p.pool.allocated!=='string'||!/^(0|[1-9]\d{0,18})$/.test(p.pool.allocated)))||
     ![p.pool.units,p.pool.poolCents].every(x=>typeof x==='string'&&/^(0|[1-9]\d{0,18})$/.test(x))||
     (p.pool.topUpCents!==undefined&&(![p.pool.topUpCents,p.pool.topUpUnits,p.pool.settlementCents,p.pool.planUnits].every(x=>typeof x==='string'&&/^(0|[1-9]\d{0,18})$/.test(x))||
       BigInt(p.pool.topUpUnits!)+BigInt(p.pool.planUnits!)>BigInt(p.pool.allocated??'0')||
       BigInt(p.pool.settlementCents!)>BigInt(p.pool.topUpCents)+BigInt(p.pool.poolCents)))))throw Error('PRICE_INVALID');
+  if(i<value.length-1)Object.freeze(p);
   previous=p.pulse;
  }
  return value;
@@ -73,7 +99,7 @@ function savePlot(){
   const pulse=retained.at(-1)?.pulse;
   if(!pulse||savedPulse===pulse)return;
   savedPulse=pulse;
-  try{localStorage.setItem(plotKey,JSON.stringify(retained,["pulse","cost","units","messages","attempts","price","savingsMicrosMs"]));}
+  try{localStorage.setItem(plotKey,JSON.stringify(retained,["pulse","cost","units","messages","attempts","price","savingsMicrosMs","samplePulse"]));}
   catch{/* Optional public display retention. */}
 }
 function retainPlot(points:Point[]){
@@ -92,7 +118,7 @@ function read(pulse:number){
   const data=fetch('https://receiz.com/api/usage/neurons',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(4500)})
     .then(async response=>{
       if(!response.ok)throw Error('PRICE_UNAVAILABLE');
-      const points=series(await response.json());
+      const points=series(await response.json(),retained);
       if((retained.at(-1)?.pulse??0)>points.at(-1)!.pulse)throw Error('PRICE_STALE');
       // The pulse advances even when market terms are identical. Keep the
       // existing pool reference so the purchase form doesn't rerender for it.
