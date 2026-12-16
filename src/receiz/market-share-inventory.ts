@@ -17,13 +17,19 @@ const uint=(value:unknown):value is string=>typeof value==='string'&&/^(0|[1-9][
 const hex=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 // Remember only this reader's deeply frozen observations. A structured
 // clone, imported payload or different binding must pass the reader again.
-const checkedInventory=new WeakMap<PublicShareInventory,PublicMarketPricingItem['pulse']>();
+type CheckedInventory={pulse:PublicMarketPricingItem['pulse'];canonical:PublicShareInventory};
+const checkedInventory=new WeakMap<PublicShareInventory,CheckedInventory>();
+// The order of this projection participates in saved history digests.
+function projectInventory(v:Record<string,unknown>,marketItemId:string,assetId:string,history:PublicShareInventory['history'],capitalizationHistory:PublicShareInventory['capitalizationHistory'],releaseCapitalization:PublicShareInventory['releaseCapitalization'],capacity:PublicShareInventory['capacity']){
+ return Object.freeze({schema:v.schema,marketItemId,assetId,family:v.family,observedAtKaiUPulse:v.observedAtKaiUPulse,outstandingShareQuantityMicro:v.outstandingShareQuantityMicro,availableShareQuantityMicro:v.availableShareQuantityMicro,...(v.maxPurchaseShareQuantityMicro===null||uint(v.maxPurchaseShareQuantityMicro)?{maxPurchaseShareQuantityMicro:v.maxPurchaseShareQuantityMicro}:{}),availability:v.availability,...(v.family==='native'?{nativeAssetId:String(v.nativeAssetId),issuanceSourceSha256:String(v.issuanceSourceSha256),sourceHeadSha256:String(v.sourceHeadSha256),...(v.originalIssuedShareQuantityMicro!==undefined?{originalIssuedShareQuantityMicro:String(v.originalIssuedShareQuantityMicro)}:{})}:{quantityScope:'canonical-asset',positionsMicro:String(v.positionsMicro),certificatesMicro:String(v.certificatesMicro),reservedBuyMicro:String(v.reservedBuyMicro)}),...(history?{history}:{}),...(capitalizationHistory?{capitalizationHistory}:{}),...(releaseCapitalization?{releaseCapitalization}:{}),...(v.historyBasis?{historyBasis:v.historyBasis}:{}),...(capacity?{capacity}:{})}) as PublicShareInventory;
+}
 export function readPublicShareInventory(raw:unknown,item:PublicMarketPricingItem):PublicShareInventory|null{
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
  const held=raw as PublicShareInventory;
- if(checkedInventory.has(held)&&held.marketItemId===item.id&&held.assetId===item.assetId&&
-    checkedInventory.get(held)===item.pulse&&
-    (item.nativeAsset?held.family==='native'&&held.nativeAssetId===item.nativeAsset.id&&held.issuanceSourceSha256===item.nativeAsset.issuanceSourceSha256:held.family==='generic'))return held;
+ const binding=checkedInventory.get(held);
+ if(binding&&held.marketItemId===item.id&&held.assetId===item.assetId&&
+    binding.pulse===item.pulse&&
+    (item.nativeAsset?held.family==='native'&&held.nativeAssetId===item.nativeAsset.id&&held.issuanceSourceSha256===item.nativeAsset.issuanceSourceSha256:held.family==='generic'))return binding.canonical;
  const v=raw as Record<string,unknown>;
  if(v.schema!=='receiz.market.share-inventory.v1'||v.marketItemId!==item.id||v.assetId!==item.assetId||!uint(v.observedAtKaiUPulse)||v.observedAtKaiUPulse==='0'||BigInt(v.observedAtKaiUPulse)>10000000000000000n||!uint(v.outstandingShareQuantityMicro)||(v.availableShareQuantityMicro!==null&&!uint(v.availableShareQuantityMicro)))return null;
  if(v.originalIssuedShareQuantityMicro!==undefined&&(!uint(v.originalIssuedShareQuantityMicro)||BigInt(v.originalIssuedShareQuantityMicro)<BigInt(v.outstandingShareQuantityMicro)))return null;
@@ -58,8 +64,8 @@ export function readPublicShareInventory(raw:unknown,item:PublicMarketPricingIte
   for(const point of v.history){if(!point||typeof point!=='object'||!uint(point.kaiUPulse)||!uint(point.outstandingShareQuantityMicro)||BigInt(point.kaiUPulse)<=previous||BigInt(point.kaiUPulse)>BigInt(v.observedAtKaiUPulse))return null;if(point.unitPriceUsdCents!==undefined&&!uint(point.unitPriceUsdCents))return null;previous=BigInt(point.kaiUPulse);values.push(Object.freeze({kaiUPulse:point.kaiUPulse,outstandingShareQuantityMicro:point.outstandingShareQuantityMicro,...(point.unitPriceUsdCents!==undefined?{unitPriceUsdCents:point.unitPriceUsdCents}:{})}));}
   if(values.at(-1)!.outstandingShareQuantityMicro!==v.outstandingShareQuantityMicro)return null;history=Object.freeze(values);
  }
- const observation=Object.freeze({schema:v.schema,marketItemId:item.id,assetId:item.assetId,family:v.family,observedAtKaiUPulse:v.observedAtKaiUPulse,outstandingShareQuantityMicro:v.outstandingShareQuantityMicro,availableShareQuantityMicro:v.availableShareQuantityMicro,...(v.maxPurchaseShareQuantityMicro===null||uint(v.maxPurchaseShareQuantityMicro)?{maxPurchaseShareQuantityMicro:v.maxPurchaseShareQuantityMicro}:{}),availability:v.availability,...(v.family==='native'?{nativeAssetId:String(v.nativeAssetId),issuanceSourceSha256:String(v.issuanceSourceSha256),sourceHeadSha256:String(v.sourceHeadSha256),...(v.originalIssuedShareQuantityMicro!==undefined?{originalIssuedShareQuantityMicro:String(v.originalIssuedShareQuantityMicro)}:{})}:{quantityScope:'canonical-asset',positionsMicro:String(v.positionsMicro),certificatesMicro:String(v.certificatesMicro),reservedBuyMicro:String(v.reservedBuyMicro)}),...(history?{history}:{}),...(capitalizationHistory?{capitalizationHistory}:{}),...(releaseCapitalization?{releaseCapitalization}:{}),...(v.historyBasis?{historyBasis:v.historyBasis}:{}),...(capacity?{capacity}:{})}) as PublicShareInventory;
- checkedInventory.set(observation,item.pulse);
+ const observation=projectInventory(v,item.id,item.assetId,history,capitalizationHistory,releaseCapitalization,capacity);
+ checkedInventory.set(observation,{pulse:item.pulse,canonical:observation});
  return observation;
 }
 export function shareCapitalizationUsdCents(unitPriceUsdCents:string,quantityMicro:string):string{
@@ -109,25 +115,77 @@ export function mergeShareInventory(previous:PublicShareInventory|undefined,next
  if(!previous||previous.assetId!==next.assetId||previous.marketItemId!==next.marketItemId||previous.family!==next.family||previous.nativeAssetId!==next.nativeAssetId||previous.issuanceSourceSha256!==next.issuanceSourceSha256)return next;
  if(BigInt(next.observedAtKaiUPulse)<BigInt(previous.observedAtKaiUPulse))return previous;
  if(next.observedAtKaiUPulse===previous.observedAtKaiUPulse&&next.outstandingShareQuantityMicro!==previous.outstandingShareQuantityMicro)return previous;
+ // Only unions of two observations admitted by this reader for the same
+ // binding retain the check. Imported and mutable inputs still take the full reader.
+ const binding=checkedInventory.get(next),offered=next;
+ const checked=!!binding&&checkedInventory.has(previous)&&checkedInventory.get(previous)?.pulse===binding.pulse;
+ if(checked&&previous===next&&(next.history||next.historyBasis==='recorded-transactions'||next.historyBasis==='native-events'))return previous;
+ const finish=(value:PublicShareInventory)=>{
+  // Merging independently valid ranges can put a different quantity last.
+  if(checked&&(!value.history||value.history.at(-1)?.outstandingShareQuantityMicro===value.outstandingShareQuantityMicro)){
+   // Preserve the exact merged shape for its caller. If appending optional
+   // fields changed key order, the reader needs its canonical header only.
+   const reordered=binding.canonical!==offered||
+    (!offered.history&&value.history&&(offered.capitalizationHistory||value.releaseCapitalization||offered.historyBasis||offered.capacity))||
+    (!offered.capitalizationHistory&&value.capitalizationHistory&&(value.releaseCapitalization||offered.historyBasis||offered.capacity))||
+    (!offered.releaseCapitalization&&value.releaseCapitalization&&(offered.historyBasis||offered.capacity));
+   const canonical=reordered?projectInventory(value,value.marketItemId,value.assetId,value.history,value.capitalizationHistory,value.releaseCapitalization,value.capacity):value;
+   const result={pulse:binding.pulse,canonical};
+   checkedInventory.set(value,result);
+   if(canonical!==value)checkedInventory.set(canonical,result);
+  }
+  return value;
+ };
  const heldRelease=previous.releaseCapitalization,offeredRelease=next.releaseCapitalization;
  // A release checkpoint is a carried historical observation, not today's
  // remaining capacity. Retain it only under the same binding and valuation.
  if(heldRelease&&(!offeredRelease||heldRelease.kaiUPulse===offeredRelease.kaiUPulse&&heldRelease.modelVersion===offeredRelease.modelVersion&&heldRelease.unitPriceUsdCents===offeredRelease.unitPriceUsdCents&&heldRelease.outstandingShareQuantityMicro===offeredRelease.outstandingShareQuantityMicro))next=Object.freeze({...next,releaseCapitalization:heldRelease});
- const capPoints=new Map<string,NonNullable<PublicShareInventory['capitalizationHistory']>[number]>();
- for(const inventory of [previous,next])for(const point of inventory.capitalizationHistory??[]){
-  const held=capPoints.get(point.kaiUPulse);
-  if(held&&(held.unitPriceUsdCents!==point.unitPriceUsdCents||held.outstandingShareQuantityMicro!==point.outstandingShareQuantityMicro||held.availableShareQuantityMicro!==point.availableShareQuantityMicro))continue;
-  capPoints.set(point.kaiUPulse,point);
+ // Feeds can repeat a historical point before carrying a fresh tail. Reuse
+ // exact overlaps. A correction, gap or conflict takes the existing merge below.
+ const append=<T extends {kaiUPulse:string;outstandingShareQuantityMicro:string;unitPriceUsdCents?:string;availableShareQuantityMicro?:string}>(prior:readonly T[],incoming:readonly T[],limit:number)=>{
+  if(!checked)return;
+  if(!prior.length)return incoming;
+  if(!incoming.length||prior===incoming)return prior;
+  // Both readers have checked strict ordering and canonical unsigned digits.
+  const last=prior[prior.length-1].kaiUPulse;
+  let start=0,index=0;
+  for(const point of incoming){
+   const at=point.kaiUPulse;
+   if(at.length>last.length||at.length===last.length&&at>last)break;
+   while(index<prior.length&&prior[index].kaiUPulse!==at)index++;
+   const held=prior[index++];
+   if(!held||held.outstandingShareQuantityMicro!==point.outstandingShareQuantityMicro||
+      held.unitPriceUsdCents!==point.unitPriceUsdCents||held.availableShareQuantityMicro!==point.availableShareQuantityMicro)return;
+   start++;
+  }
+  if(start===incoming.length)return prior;
+  const excess=prior.length+incoming.length-start-limit;
+  if(excess===prior.length)return incoming;
+  return Object.freeze((excess>0?prior.slice(excess):prior).concat(start?incoming.slice(start):incoming));
+ };
+ let capitalizationHistory=append(previous.capitalizationHistory??[],next.capitalizationHistory??[],10001);
+ if(!capitalizationHistory){
+  const capPoints=new Map<string,NonNullable<PublicShareInventory['capitalizationHistory']>[number]>();
+  for(const inventory of [previous,next])for(const point of inventory.capitalizationHistory??[]){
+   const held=capPoints.get(point.kaiUPulse);
+   if(held&&(held.unitPriceUsdCents!==point.unitPriceUsdCents||held.outstandingShareQuantityMicro!==point.outstandingShareQuantityMicro||held.availableShareQuantityMicro!==point.availableShareQuantityMicro))continue;
+   capPoints.set(point.kaiUPulse,point);
+  }
+  capitalizationHistory=capPoints.size?Object.freeze([...capPoints.values()].sort((a,b)=>BigInt(a.kaiUPulse)<BigInt(b.kaiUPulse)?-1:1).slice(-10001)):undefined;
+ }else if(!capitalizationHistory.length)capitalizationHistory=undefined;
+ if(next.historyBasis==='recorded-transactions'||next.historyBasis==='native-events')return finish(capitalizationHistory&&capitalizationHistory!==next.capitalizationHistory?Object.freeze({...next,capitalizationHistory}):next);
+ const quantities=(inv:PublicShareInventory)=>inv.history??[Object.freeze({kaiUPulse:inv.observedAtKaiUPulse,outstandingShareQuantityMicro:inv.outstandingShareQuantityMicro})];
+ const prior=quantities(previous),incoming=quantities(next);
+ let history=append(prior,incoming,10000);
+ if(!history){
+  const points=new Map<string,NonNullable<PublicShareInventory['history']>[number]>();
+  for(const range of [prior,incoming])for(const point of range){
+   if(points.has(point.kaiUPulse)&&points.get(point.kaiUPulse)!.outstandingShareQuantityMicro!==point.outstandingShareQuantityMicro)return previous;
+   points.set(point.kaiUPulse,point);
+  }
+  history=Object.freeze([...points.values()].sort((a,b)=>BigInt(a.kaiUPulse)<BigInt(b.kaiUPulse)?-1:1).slice(-10000));
  }
- const capitalizationHistory=capPoints.size?Object.freeze([...capPoints.values()].sort((a,b)=>BigInt(a.kaiUPulse)<BigInt(b.kaiUPulse)?-1:1).slice(-10001)):undefined;
- if(next.historyBasis==='recorded-transactions'||next.historyBasis==='native-events')return capitalizationHistory?Object.freeze({...next,capitalizationHistory}):next;
- const points=new Map<string,NonNullable<PublicShareInventory['history']>[number]>();
- for(const inv of [previous,next])for(const point of inv.history??[{kaiUPulse:inv.observedAtKaiUPulse,outstandingShareQuantityMicro:inv.outstandingShareQuantityMicro}]){
-  if(points.has(point.kaiUPulse)&&points.get(point.kaiUPulse)!.outstandingShareQuantityMicro!==point.outstandingShareQuantityMicro)return previous;
-  points.set(point.kaiUPulse,point);
- }
- const history=[...points.values()].sort((a,b)=>BigInt(a.kaiUPulse)<BigInt(b.kaiUPulse)?-1:1).slice(-10000);
- return Object.freeze({...next,history:Object.freeze(history),...(capitalizationHistory?{capitalizationHistory}:{})});
+ return finish(Object.freeze({...next,history,...(capitalizationHistory?{capitalizationHistory}:{})}));
 }
 
 export function compatibleShareInventory(item:PublicMarketPricingItem,inventory:PublicShareInventory|undefined){

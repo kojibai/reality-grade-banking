@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {readPublicShareInventory,shareCapitalizationUsdCents,shareQuantityAtPulse,publicShareCapitalization} from '../src/receiz/market-share-inventory';
+import {mergeShareInventory,readPublicShareInventory,shareCapitalizationUsdCents,shareQuantityAtPulse,publicShareCapitalization} from '../src/receiz/market-share-inventory';
 import type {PublicMarketItem,PublicMarketCatalog} from '../src/receiz/public-market';
 const item=(extra:Partial<PublicMarketItem>={})=>({id:'profile:one:asset',assetId:'asset',category:'proof',priceUsd:12.34,...extra}) as PublicMarketItem;
 const inventory=(extra:Record<string,unknown>={})=>({schema:'receiz.market.share-inventory.v1',marketItemId:'profile:one:asset',assetId:'asset',family:'generic',quantityScope:'canonical-asset',observedAtKaiUPulse:'15000000000000',outstandingShareQuantityMicro:'2500000',availableShareQuantityMicro:'4000000',positionsMicro:'2000000',certificatesMicro:'500000',reservedBuyMicro:'1000000',availability:'quote-capacity',...extra});
@@ -102,4 +102,79 @@ it('keeps a known native pre-issuance zero explainable instead of reporting miss
  const native=item({nativeAsset:{id:'a'.repeat(64),issuanceSourceSha256:'b'.repeat(64),headSourceSha256:'c'.repeat(64),publicCertificateSha256:'d'.repeat(64)}}),source=readPublicShareInventory(inventory({family:'native',nativeAssetId:'a'.repeat(64),issuanceSourceSha256:'b'.repeat(64),sourceHeadSha256:'c'.repeat(64),outstandingShareQuantityMicro:'100000000',availableShareQuantityMicro:'40000000',availability:'open-offers',observedAtKaiUPulse:'15000001000000',history:[{kaiUPulse:'15000000500000',outstandingShareQuantityMicro:'100000000'}]}),native)!;
  let trace:unknown;expect(prepareShareCapitalizationAtPulse(source)(15000000,'1234',value=>{trace=value;})).toBe('0');
  expect(trace).toMatchObject({quantityMicro:'0',usdCents:'0',beforeIssuance:true});
+});
+
+it('reuses the checked history union through repeats and a successor without trusting clones',()=>{
+ const asset=item({pulse:'42'});
+ const point=(pulse:number)=>({kaiUPulse:String(pulse),outstandingShareQuantityMicro:'2500000',unitPriceUsdCents:'300'});
+ const frame=(pulses:number[])=>readPublicShareInventory(inventory({
+  observedAtKaiUPulse:String(pulses.at(-1)),history:pulses.map(point),
+  capitalizationHistory:pulses.map(n=>({...point(n),availableShareQuantityMicro:'4000000'}))
+ }),asset)!;
+ const before=frame([42000000,42000001]),after=frame([42000002]);
+ const held=mergeShareInventory(before,after)!;
+ expect(held.history).toEqual([...before.history!,...after.history!]);
+ expect(held.capitalizationHistory).toEqual([...before.capitalizationHistory!,...after.capitalizationHistory!]);
+ for(let i=0;i<30;i++){
+  expect(readPublicShareInventory(held,asset)).toBe(held);
+  expect(mergeShareInventory(held,held)).toBe(held);
+ }
+ const overlap=frame([42000001,42000003]);
+ const successor=mergeShareInventory(held,overlap)!;
+ expect(successor.history?.[1]).toBe(held.history?.[1]);
+ expect(successor.capitalizationHistory?.[1]).toBe(held.capitalizationHistory?.[1]);
+ const replay=mergeShareInventory(successor,overlap)!;
+ expect(replay.history).toBe(successor.history);
+ expect(replay.capitalizationHistory).toBe(successor.capitalizationHistory);
+ expect(successor.history?.map(x=>x.kaiUPulse)).toEqual(['42000000','42000001','42000002','42000003']);
+ expect(readPublicShareInventory(successor,asset)).toBe(successor);
+ expect(readPublicShareInventory(structuredClone(successor),asset)).toEqual(successor);
+ expect(readPublicShareInventory(successor,{...asset,pulse:'43'})).not.toBe(successor);
+ const clone=structuredClone(after);
+ const mixed=mergeShareInventory(before,clone)!;
+ expect(readPublicShareInventory(mixed,asset)).not.toBe(mixed);
+ expect(readPublicShareInventory({...mixed,history:[{...point(42000005)}]},asset)).toBeNull();
+});
+it('freezes synthesized quantity points and refuses a merged history whose last quantity conflicts',()=>{
+ const asset=item({pulse:'42'});
+ const first=readPublicShareInventory(inventory({observedAtKaiUPulse:'42000002'}),asset)!;
+ const second=readPublicShareInventory(inventory({observedAtKaiUPulse:'42000003'}),asset)!;
+ const joined=mergeShareInventory(first,second)!;
+ expect(joined.history?.every(Object.isFrozen)).toBe(true);
+ expect(readPublicShareInventory(joined,asset)).toBe(joined);
+ const conflicting=readPublicShareInventory(inventory({observedAtKaiUPulse:'42000004',outstandingShareQuantityMicro:'3500000',positionsMicro:'3000000',history:[{kaiUPulse:'42000001',outstandingShareQuantityMicro:'3500000'}]}),asset)!;
+ expect(conflicting).not.toBeNull();
+ expect(readPublicShareInventory(mergeShareInventory(joined,conflicting),asset)).toBeNull();
+});
+
+it('shares points while preserving both the carried and the reader field order across cold reopen',()=>{
+ const asset=item({pulse:'42'});
+ const frame=(at:string)=>readPublicShareInventory(inventory({
+  observedAtKaiUPulse:at,historyBasis:'observations',
+  capitalizationHistory:[{kaiUPulse:at,unitPriceUsdCents:'100',outstandingShareQuantityMicro:'2500000',availableShareQuantityMicro:'4000000'}]
+ }),asset)!;
+ const before=frame('42000001'),after=frame('42000002');
+ const merged=mergeShareInventory(before,after)!;
+ const wire=mergeShareInventory(structuredClone(before),structuredClone(after))!;
+ expect(JSON.stringify(merged)).toBe(JSON.stringify(wire));
+ const checked=readPublicShareInventory(merged,asset)!;
+ expect(JSON.stringify(checked)).toBe(JSON.stringify(readPublicShareInventory(JSON.parse(JSON.stringify(wire)),asset)));
+ expect(checked.history).toBe(merged.history);
+ expect(checked.capitalizationHistory).toBe(merged.capitalizationHistory);
+ expect(readPublicShareInventory(merged,asset)).toBe(checked);
+ expect(readPublicShareInventory(checked,asset)).toBe(checked);
+});
+
+it('preserves the reader digest order when a quote omits both release and capitalization history',()=>{
+ const asset=item({pulse:'42'});
+ const first=readPublicShareInventory(inventory({
+  releaseCapitalization:{modelVersion:'market-share-quote-v1',kaiUPulse:'42000000',unitPriceUsdCents:'100',outstandingShareQuantityMicro:'0',availableShareQuantityMicro:'4000000'},
+  capitalizationHistory:[{kaiUPulse:'42000001',unitPriceUsdCents:'100',outstandingShareQuantityMicro:'2500000',availableShareQuantityMicro:'4000000'}]
+ }),asset)!;
+ const next=readPublicShareInventory(inventory({observedAtKaiUPulse:'15000000000001'}),asset)!;
+ const held=mergeShareInventory(first,next)!;
+ const projection=readPublicShareInventory(held,asset)!;
+ expect(projection.releaseCapitalization).toBe(first.releaseCapitalization);
+ expect(projection.capitalizationHistory).toBe(first.capitalizationHistory);
+ expect(JSON.stringify(projection)).toBe(JSON.stringify(readPublicShareInventory(structuredClone(held),asset)));
 });
