@@ -3,12 +3,20 @@ import {formatMoney} from '../../core/money';
 import {NeuronTimeline} from "./NeuronTimeline";
 import { NeuronPlot } from "./NeuronPlot";
 import { NeuronHistory } from "./NeuronHistory";
-import {useEffect,useMemo,useState} from "react";
+import {memo,useEffect,useMemo,useState} from "react";
 import {useDisplayedPulses,useNeuronMarket,forecastMicros,baseMicros,dollars,type NeuronPool} from "./neuron-pulse";
 export type {NeuronPool} from "./neuron-pulse";
-export function NeuronPrice({active,onPool,onRate,assetId}:{active:boolean;assetId?:string;onPool?:(pool:NeuronPool|undefined)=>void;onRate?:(rate:number|undefined)=>void}){
- const {visible,pulse,offline,series:live,unavailable:failed}=useNeuronMarket(active);
+type PriceProps={active:boolean;order?:boolean;assetId?:string;onPool?:(pool:NeuronPool|undefined)=>void;onRate?:(rate:number|undefined)=>void};
+export function NeuronPrice(props:PriceProps){
+ const market=useNeuronMarket(props.active);
+ return <NeuronGraph {...props} {...market}/>;
+}
+
+// On an order screen the estimate and plot share the same subscription.
+// Editing units leaves the plot and its selected pulse untouched.
+export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,assetId,visible,pulse,offline,series:live,unavailable:failed}:PriceProps&ReturnType<typeof useNeuronMarket>){
  const [selection,select]=useState<number>();
+ const [expanded,expand]=useState(false);
  const points=useDisplayedPulses(live);
  const saved=!live.length;
  const last=points.at(-1);
@@ -23,7 +31,7 @@ export function NeuronPrice({active,onPool,onRate,assetId}:{active:boolean;asset
   const history=<NeuronHistory key="history" price={last?.price} active={active&&!offline} today={new Date().toISOString().slice(0,10)}/>;
   if(!last)return <section className="bank-neuron-graph" aria-label="Neuron price"><p>{offline?'Reconnect for a live price.':failed?'Live price unavailable. Check your funding quote below.':'Reading the latest pulse…'}</p>
     <NeuronTimeline recent={points} reset={()=>select(undefined)}>{null}</NeuronTimeline>
-    {history}</section>;
+    {!order&&history}</section>;
   const index=selection===undefined?-1:points.findIndex(p=>p.pulse===selection);
   const point=points[index]??last;
   const cost=Number(point.cost),units=Number(point.units);
@@ -35,15 +43,15 @@ export function NeuronPrice({active,onPool,onRate,assetId}:{active:boolean;asset
   const delta=measured?(change>0?"+":"")+change.toFixed(change!==0&&Math.abs(change)<0.01?4:2)+"%":"";
   const label=saved?"Last":failed?"Last":index>=0?"Pulse":last.pulse!==pulse?"Last":last.messages?"Live":"Estimate";
   return <section className="bank-neuron-graph" aria-label="Neuron price">
-    <div><strong>{dollars(point.price)} {pool||assetId?"usage rate":"per Neuron"}</strong><small>{label} · {point.pulse.toLocaleString()}</small></div>
-    <p>{offline||saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
+    <div><strong>{dollars(point.price)} {order?'rate':pool||assetId?'usage rate':'per Neuron'}</strong><small>{label} · {point.pulse.toLocaleString()}</small></div>
+    {(!order||saved||failed||index>=0)&&<p>{offline||saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
       point.messages.toLocaleString()+" replies · "+point.attempts.toLocaleString()+" inferences":
-      pool||assetId?"Usage rate · 24h forecast":"$10 prepays "+Math.floor(1e7/last.price).toLocaleString()+" Neurons for usage"}</p>
+      pool||assetId?"Usage rate · 24h forecast":"$10 prepays "+Math.floor(1e7/last.price).toLocaleString()+" Neurons for usage"}</p>}
     <div title="Total measured inference cost divided by completed Twin replies in the preceding 24 hours">
       <span>Cost per reply · 24h avg</span>
       <b>{point.messages?dollars(cost/point.messages):"No measured replies"}</b>
     </div>
-    {projected&&<div><span>Forecast before rounding</span>
+    {projected&&(!order||index>=0)&&<div><span>Forecast before rounding</span>
       <b>{formatPlot(prices[index>=0?index:prices.length-1])}</b></div>}
     <NeuronTimeline recent={points} pulse={saved||failed||last.pulse!==pulse||!active||!visible?undefined:last.pulse} reset={()=>select(undefined)}>
     <NeuronPlot samples={samples} slots={Math.max(2,last.pulse-first.pulse+1)} selected={index} pulse={saved||failed||last.pulse!==pulse||!active||!visible?undefined:last.pulse}
@@ -55,6 +63,10 @@ export function NeuronPrice({active,onPool,onRate,assetId}:{active:boolean;asset
       <small>{formatPlot(Math.min(...prices))} – {formatPlot(Math.max(...prices))}</small></div>
     </NeuronTimeline>
 
+   {order&&<button type="button" className="back-link" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
+     {expanded?'Hide market details':'Price history and pool details'}
+   </button>}
+   {(!order||expanded)&&<>
    {pool&&index<0&&<>
      <div><strong>{pool.paused?'Buys paused':dollars(baseMicros(last))+' base per NEU'}</strong>
        <small>{failed||last.pulse!==pulse?'Last reported backing':'Pool backing'} · {formatMoney(pool.poolCents)}</small></div>
@@ -64,12 +76,13 @@ export function NeuronPrice({active,onPool,onRate,assetId}:{active:boolean;asset
        {pool.allocated!==undefined&&<small>{BigInt(pool.allocated).toLocaleString()} allocated to Twins</small>}</div>
    </>}
    <details><summary>How the price works</summary>
-    {pool&&<p>The higher of the usage rate and pool backing per NEU sets the base buy price. Each buy adds 0.5% to the pool, rounded to cents. Sellers receive their share of the backing. A small sale may need more units to reach wallet precision.</p>}
+    {pool&&<p>The higher of the usage rate and pool backing per NEU sets the base buy price. Each buy adds 0.5% to the pool, rounded to cents. Sellers receive their share of the backing. Any higher value at the quoted pulse is paid as Settlement. A small sale may need more units to reach wallet precision.</p>}
     <p>{dollars(point.price)} per Neuron · {point.messages.toLocaleString()} replies · {point.attempts.toLocaleString()} inferences · {units.toLocaleString()} Neurons</p>
     {!!units&&<p>{dollars(cost)} direct cost · {dollars(cost/point.messages)} per reply · {dollars(cost/point.attempts)} per inference · {dollars(cost/units)} per Neuron · {((1-cost/units/point.price)*100).toFixed(2)}% implied gross margin</p>}
     {point.savingsMicrosMs!==undefined&&!!units&&<p>Each Neuron covers $0.002 of inference. Savings on completed replies lower the forecast. Each saving fades evenly over 24 hours. The rate is five times forecast cost, rounded up to a millionth of a dollar with a $0.002 minimum.</p>}
     <small>The measured average uses 24 hours of completed replies. Cost per reply uses completed replies, which can take multiple calls. Target gross margin on inference is 80%. Opening estimate $0.01 until measured. Only Wallet NEU participates in pool sales. All time connects the first recorded quote and sampled closing prices. Live shows the most recent pulses.</small>
    </details>
     {history}
+   </>}
   </section>;
-}
+});

@@ -19,7 +19,7 @@ import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
 const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(m=>({default:m.TwinUpgradePanel})));
 const Send=lazy(()=>import('../assets/CurrencySend').then(m=>({default:m.CurrencySend})));
 const Trade=lazy(()=>import('../assets/LiveOwnership').then(m=>({default:m.LiveOwnership})));
-const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',plan:'Move to Wallet',use:'Use for replies'} as const;
+const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',plan:'Prepaid Neurons',use:'Use for replies'} as const;
 export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onFunded?():void}){
  const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);
  const offline=useDeviceOffline(active);
@@ -78,33 +78,44 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
  // Never add the pre-move allowance to the post-move Wallet.
  const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
  const total=walletUnits+(showWalletOnly?0n:personal);
- const [selection,select]=useState<{owner:OpenIdentity;action:keyof typeof actions;id?:string;position?:typeof position}>();
+ const [selection,select]=useState<{owner:OpenIdentity;action:keyof typeof actions;id?:string;initialUnits?:string;position?:typeof position}>();
  const current=selection?.owner===identity?selection:undefined;
  const action=current?.action;
- const choose=(next:keyof typeof actions)=>select({owner:identity,action:next,id:next==='buy'?marketId:position?.id??pool?.assetId,position:available?position:undefined});
- const [purpose,setPurpose]=useState<'send'|'sell'>();
+ const choose=(next:keyof typeof actions,initialUnits?:string)=>select({owner:identity,action:next,initialUnits,id:next==='buy'?marketId:position?.id??pool?.assetId,position:available?position:undefined});
+ const [purpose,setPurpose]=useState<{intent:'send'|'sell';held:string;confirmed?:string}>();
+ const includePrepaid=(intent:'send'|'sell')=>{
+   setPurpose({intent,held:String(walletUnits)});
+   choose('plan');
+ };
  const [plans,showPlans]=useState(false);
  const back=()=>{showPlans(false);select(undefined);setPurpose(undefined);};
  const backButton=<button className="bank-messaging-back" type="button" onClick={back}><ChevronLeft size={15}/>Back to Neurons</button>;
  if(plans)return <Suspense fallback={backButton}><TwinUpgradePanel identity={identity} initialReview backLabel="Back to Neurons" onBack={()=>showPlans(false)} onUpgraded={()=>{showPlans(false);void session.balance();}}/></Suspense>;
  if(action==='receive')return <>{backButton}<h2>Receive NEU</h2>{identity.binding?.artifactOwnerReceizId?<><p>Senders can use your Receiz ID.</p><strong style={{overflowWrap:'anywhere'}}>{identity.binding.artifactOwnerReceizId}</strong></>:<p>Open your Wallet to confirm your Receiz ID.</p>}</>;
  const assetId=current?.id;
- const canMove=!!pool&&!pool.paused&&!!state.balance&&state.balance.totalRemaining!=='0';
+ const canInclude=!!pool&&!pool.paused&&!showWalletOnly&&personal>0n;
  const intent=action==='send'||action==='sell'?action:undefined;
  const unavailable=intent&&!current?.position;
  if(current&&action&&assetId&&!unavailable)return <>
    {backButton}
-   {purpose&&available&&<button type="button" className="primary-button" onClick={()=>{choose(purpose);setPurpose(undefined);}}>Continue to {purpose}</button>}
+   {purpose?.confirmed&&available&&position?.id===assetId&&walletUnits>=BigInt(purpose.confirmed)&&
+     <button type="button" className="primary-button" onClick={()=>{choose(purpose.intent,purpose.confirmed);setPurpose(undefined);}}>
+       Continue to {purpose.intent}
+     </button>}
+   {intent&&canInclude&&available&&!current.initialUnits&&<button type="button" className="bank-messaging-back" onClick={()=>includePrepaid(intent)}>
+     Include prepaid Neurons
+   </button>}
    {action==='plan'&&state.balance&&<div className="detail-list">
      <div><span>Unused purchases</span><strong>{BigInt(state.balance.purchasedRemaining).toLocaleString()}</strong></div>
      <div><span>Personal plan balance</span><strong>{BigInt(state.balance.grantRemaining).toLocaleString()}</strong></div>
    </div>}
-   {purpose&&!available&&<p className="small-copy">Move unused Neurons to your Wallet first. You’ll review the {purpose==='send'?'transfer':'sale'} separately.</p>}
    <Suspense fallback={<p>Opening {actions[action]}…</p>}>
-     {action==='send'&&current.position?<Send key={assetId} identity={identity} selected={current.position.source}
+     {action==='send'&&current.position?<Send key={assetId} initialUnits={current.initialUnits} identity={identity} selected={current.position.source}
        holding={available&&position?.id===assetId?position.source:null}
        sheetNavigation onRefresh={()=>{}} onBack={back}/>:
       action!=='send'&&<Trade key={assetId+action} identity={identity} initialDigest={assetId} heldView={view}
+       initialUnits={current.initialUnits}
+       issuance={action==='plan'&&purpose?{...purpose,onCommitted:confirmed=>setPurpose({...purpose,confirmed})}:undefined}
        nativeAssetId={assetId} assetName="Neuron" mode={action==='plan'?'buy':action==='use'?'sell':action}
        twin={action==='plan'||action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:current.position?.supplyMicro??String(BigInt(pool?.units??'0')*1000000n),
          priceUsdCentsPerUnit:'1',issueOnPurchase:true,issuerControls:true,preset:'currency'}}
@@ -153,15 +164,15 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
        {state.balance&&!showWalletOnly&&<span>{personal.toLocaleString()} for replies</span>}
      </div>}
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
-       if(key==='buy'||!pool&&(key==='plan'||key==='use'))return null;
-       return <button key={key} type="button" disabled={busy||!!pool?.paused&&key==='plan'} onClick={()=>{
-         if((key==='send'||key==='sell')&&!available&&canMove){setPurpose(key);choose('plan');return;}
+       if(key==='buy'||key==='plan'||key==='use'&&(!pool||!available))return null;
+       return <button key={key} type="button" disabled={busy} onClick={()=>{
+         if((key==='send'||key==='sell')&&!available&&canInclude){includePrepaid(key);return;}
          choose(key);
        }}>{actions[key]}</button>;
      })}</div>
      {unavailable&&<p role="status" className="small-copy">{available?'Your Wallet is ready. Select '+intent+' to continue.':!ready||view.busy?'Checking your Wallet…':
-       !pool?'No NEU confirmed in Wallet. Moving prepaid Neurons to Wallet requires a connected market.':
-       pool.paused?'The pool has paused new purchases and moves to Wallet.':
+       !pool?'No NEU confirmed in Wallet. Reconnect to verify your prepaid Neurons.':
+       pool.paused?'New purchases and prepaid issuance are paused.':
        'You need NEU in your Wallet to '+intent+'. Buy or receive NEU first.'}</p>}
      {marketReady&&<p className="small-copy">Buy NEU at the Market price. Send it, sell it or use it for Twin replies.</p>}
    </section>
@@ -179,7 +190,7 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
      <small>See Ledger → My history → Currencies for all purchases.</small>
    </details>}
    {marketReady?<a className="subtle-link" href={assetPagePath(neuronListing)}>View NEU on Market</a>:<>
-   <p className="bank-neuron-terms">Top-ups fund advanced Twin replies and never expire. {!pool&&'Moving them to Wallet is currently unavailable.'}</p>
+   <p className="bank-neuron-terms">Top-ups fund advanced Twin replies and never expire.</p>
    <div id="bank-neuron-funding" className="bank-credits-amounts" aria-label="Top-up amount">{['10','25','50','100'].map(value=>{
      const selected=cents===creditFundingCents(value);
      const units=selected&&q?Number(q.credits):displayRate?Math.floor(Number(value)*1e6/displayRate):undefined;

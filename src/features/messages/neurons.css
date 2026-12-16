@@ -69,7 +69,7 @@
 
 .bank-neurons .bank-neuron-actions {margin:12px 0;grid-template-columns:repeat(6,minmax(0,1fr))}
 .bank-neurons .bank-neuron-actions button {grid-column:span 2;min-width:0;padding:6px 2px;font-size:13px;white-space:normal;overflow-wrap:anywhere}
-.bank-neurons .bank-neuron-actions button:nth-child(n+4) {grid-column:span 3}
+.bank-neurons .bank-neuron-actions button:nth-child(4) {grid-column:1/-1}
 .bank-neuron-market h3 {margin:18px 0 10px;font-size:20px;letter-spacing:-.5px}
 .bank-neuron-market .small-copy {margin:10px 0;line-height:1.5;color:var(--bank-text-muted,#52698e)}
 .bank-neuron-market h3:last-child {padding-top:16px;border-top:1px solid var(--line,var(--bank-line-subtle,#dfe6ef))}

@@ -1,6 +1,6 @@
 import {readPublicCurrencyActivity} from '../../receiz/currency-ledger-view';
 import {ledgerCurrencyListing} from '../../receiz/ledger-currency';
-import {CurrencyMarketDetails} from '../market/CurrencyMarketDetails';
+import {CurrencyMarketDetails,NeuronMarketChart} from '../market/CurrencyMarketDetails';
 import {LedgerCurrencyArtwork,LedgerCurrencyDetails} from './LedgerCurrency';
 import type {HeldLedgerOriginalReader} from '../../receiz/held-ledger-original';
 import {ledgerShareCertificate} from '../../receiz/ledger-share-certificate';
@@ -47,7 +47,7 @@ function ExactRecordJson({value,initiallyExpanded=false}:{value:unknown;initiall
  return <details className="ledger-exact-json" onToggle={event=>{if(event.currentTarget.open)setOpened(true);}}><summary>Exact selected record · JSON</summary>{opened&&<pre>{text}</pre>}</details>;
 }
 
-export function LedgerInspector({sourceReader,record,value,currentValue,valuation,relations,valueSource=null,inApp=false,receiptMode=false,preparedReceipt,initiallyExpanded=false}:{sourceReader?:HeldLedgerOriginalReader;record:PublicRecord;value:LedgerValueDisplay;currentValue?:LedgerValueDisplay|null;valuation?:LedgerFields|null;relations?:ReturnType<typeof indexLedgerRelations>;valueSource?:LedgerValueIndex|null;inApp?:boolean;receiptMode?:boolean;preparedReceipt?:string|null;initiallyExpanded?:boolean}){
+export function LedgerInspector({liveNeuron=false,sourceReader,record,value,currentValue,valuation,relations,valueSource=null,inApp=false,receiptMode=false,preparedReceipt,initiallyExpanded=false}:{liveNeuron?:boolean;sourceReader?:HeldLedgerOriginalReader;record:PublicRecord;value:LedgerValueDisplay;currentValue?:LedgerValueDisplay|null;valuation?:LedgerFields|null;relations?:ReturnType<typeof indexLedgerRelations>;valueSource?:LedgerValueIndex|null;inApp?:boolean;receiptMode?:boolean;preparedReceipt?:string|null;initiallyExpanded?:boolean}){
  const currency=readPublicCurrencyActivity(record.details?.currency),listing=ledgerCurrencyListing(record);
  const title=ledgerRecordTitle(record),paymentRole=ledgerPaymentRole(record);
  const recordedAt=ledgerRecordedTime(record),scheduledFor=record.appointment?.scheduledFor;
@@ -74,7 +74,7 @@ export function LedgerInspector({sourceReader,record,value,currentValue,valuatio
   {record.detail&&record.detail!==record.title&&(record.source==='proofs'?<ProofCaption caption={record.detail}/>:<p className="ledger-inspector-description">{record.detail}</p>)}
   {!listing&&!currency&&<div className="ledger-inspector-values"><div><span>{paymentRole==='execution'?'Referenced transfer amount':value.basis==='unavailable'?'No amount carried':ledgerValueLabel(value)}</span><LedgerValue value={value} showPulse={false}/>{value.amountUsdCents!==null&&value.pulse&&<small>Value at ☤KAI {value.pulse}</small>}</div>{value.considerationUsdCents!==null&&<div><span>Consideration</span><strong>{formatMoney(value.considerationUsdCents)}</strong><small>Recorded payment, separate from asset value.</small></div>}{currentValue&&currentValue.amountUsdCents!==null&&<div><span>{currentValue.basis==='intrinsic-model'||currentValue.basis==='live-model'?'Current live value':'Latest source quote'}</span><LedgerValue value={currentValue}/><small>Separate from the value at this event.</small></div>}<LedgerValueChange value={value} currentValue={currentValue}/></div>}
   {ledgerShareCertificate(record)&&<section className="detail-list" aria-label="Certificate movement"><div><span>Shares {record.kind.endsWith('export')?'in certificate':'deposited'}</span><strong>{formatUnits(ledgerShareCertificate(record)!.shareQuantityMicro)}</strong></div><div><span>Share certificate</span><a className="source-link" href={'/shares/'+encodeURIComponent(ledgerShareCertificate(record)!.noteToken)+'/'}>Live value &amp; shares<ArrowUpRight size={14}/></a></div></section>}
-  {listing?<CurrencyMarketDetails assetId={listing.asset.id} currency={listing.currency} sealedAt={listing.item.sealedAt}/>:currency?<LedgerCurrencyDetails currency={currency} at={recordedAt} kind={record.kind}/>:<LedgerAssetChart record={record} valueSource={valueSource}/>}
+  {listing?<CurrencyMarketDetails liveNeuron={liveNeuron} assetId={listing.asset.id} currency={listing.currency} sealedAt={listing.item.sealedAt}/>:currency?<LedgerCurrencyDetails liveNeuron={liveNeuron} currency={currency} at={recordedAt} kind={record.kind}/>:liveNeuron&&record.source==='wallet'&&record.details?.ledgerEntryKind==='ai_credit_purchase'?<NeuronMarketChart/>:<LedgerAssetChart record={record} valueSource={valueSource}/>}
   <LedgerTradeDetails trade={ledgerAssetTrade(record)}/>
   {!receiptMode&&<LedgerFundingTrace record={record} relations={relations} initiallyExpanded={initiallyExpanded}/>}
   {typeof details.publicNote==='string'&&<section className="ledger-public-note"><h4>Payment memo</h4><p>{details.publicNote}</p></section>}

@@ -112,19 +112,6 @@ it('binds the measured order and Twin destination to the exact Wallet approval',
   expect(()=>inspectNativeAssetReview({...allocate,terms:{...noQuote,creditPhiMicro:'1'}})).toThrow();
 });
 
-it('distinguishes the NEU charter reference from its live market even without a catalog',async()=>{
- const host=document.createElement('div'),root=createRoot(host);
- vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
- try{
-  await act(async()=>root.render(<CharterCurrency charterDigest={assetId} scope={{
-   assetId:neuronAssetId,minimumPriceUsdCents:'1',maximumPriceUsdCents:'1',allowSalesPause:true}}/>));
-  expect(host.textContent).toContain('Live pulse or backing per NEU');
-  expect(host.textContent).toContain('Maximum reference price');
-  expect(host.querySelector('img')?.getAttribute('src')).toBe('/neuron.png');
- }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
-});
-
-
 it('uses one pricing feed and the same native NEU review across Market and Add, including a cold Wallet',async()=>{
  const host=document.createElement('div'),root=createRoot(host);
  const onTrade=vi.fn(),operations=vi.fn();
@@ -149,9 +136,20 @@ it('uses one pricing feed and the same native NEU review across Market and Add, 
    expect(host.textContent).not.toContain('supply cap is fixed');
    await click('Buy NEU');await click('Sell NEU');
    expect(onTrade.mock.calls).toEqual([['buy',neuronListing],['sell',neuronListing]]);
+   const chart=()=>expect(host.querySelectorAll('section[aria-label="Neuron price"]')).toHaveLength(1);
+   chart();
+   const recorded=readPublicCurrencyActivity({assetId:neuronAssetId,symbol:'NEU',priceUsdCentsPerUnit:'2',quantityMicro:'7000000',tradeUsdCents:'7',neuronEvent:'sell'});
+   await act(async()=>root.render(<LedgerCurrencyDetails liveNeuron currency={recorded!} at={null} kind="asset.sell-currency"/>));
+   chart();
+   expect(host.textContent).toContain('$0.012500 base per NEU');
+   expect(host.textContent).toContain('Trade price');
+   await act(async()=>root.render(<CharterCurrency charterDigest={assetId} scope={{assetId:neuronAssetId,minimumPriceUsdCents:'1',maximumPriceUsdCents:'1',allowSalesPause:true}}/>));
+   chart();
+   expect(host.textContent).toContain('Maximum reference price');
    const order={assetId:neuronAssetId,quantityMicro:'1000000'};
    for(const side of ['buy','sell'] as const){
      await act(async()=>root.render(<LiveMarketTrade key={side} identity={identity} marketItemId={neuronListing} side={side} onRefresh={()=>{}}/>));
+     chart();
      expect(review.input?.()).toEqual(side==='buy'?{...order,kind:'buy-currency'}:{...order,kind:'sell-share',buyer:'currency-pool',rail:'reserve'});
    }
    await act(async()=>root.render(<TwinCreditsPanel identity={identity} account onBack={()=>{}}/>));
@@ -160,5 +158,18 @@ it('uses one pricing feed and the same native NEU review across Market and Add, 
    expect(review.input?.()).toEqual({...order,kind:'buy-currency'});
    expect(operations).not.toHaveBeenCalled();
    expect(feed.mock.calls.filter(([url])=>String(url).endsWith('/usage/neurons'))).toHaveLength(1);
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+});
+
+it('distinguishes the NEU charter reference from its live market even without a catalog',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ try{
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(null,{status:503})));
+  await act(async()=>root.render(<CharterCurrency charterDigest={assetId} scope={{
+   assetId:neuronAssetId,minimumPriceUsdCents:'1',maximumPriceUsdCents:'1',allowSalesPause:true}}/>));
+  expect(host.textContent).toContain('Live pulse or backing per NEU');
+  expect(host.textContent).toContain('Maximum reference price');
+  expect(host.querySelector('img')?.getAttribute('src')).toBe('/neuron.png');
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });

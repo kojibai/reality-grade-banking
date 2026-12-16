@@ -50,7 +50,7 @@ function rowPresentation(record:PublicRecord,valueSource:LedgerValueIndex|null){
   const result={valueKey:valueKey??null,value,valuation,link:held?.value===value&&held.valuation===valuation?held.link:receiptLink(record,value,valuation)};
   rowPresentations.set(record,result);return result;
 }
-const LedgerRow=memo(function LedgerRow({ sourceReader,record, expanded, onExpand, personal = false, valueSource, relations, executionRecords = [] }: { sourceReader?:HeldLedgerOriginalReader;personal?: boolean; executionRecords?:PublicRecord[]; record: PublicRecord; expanded: boolean; onExpand: (id:string) => void; valueSource: LedgerValueIndex | null; relations:ReturnType<typeof indexLedgerRelations> }) {
+const LedgerRow=memo(function LedgerRow({ liveNeuron,sourceReader,record, expanded, onExpand, personal = false, valueSource, relations, executionRecords = [] }: { liveNeuron:boolean;sourceReader?:HeldLedgerOriginalReader;personal?: boolean; executionRecords?:PublicRecord[]; record: PublicRecord; expanded: boolean; onExpand: (id:string) => void; valueSource: LedgerValueIndex | null; relations:ReturnType<typeof indexLedgerRelations> }) {
   const listing=ledgerCurrencyListing(record);
   const currency:PublicCurrencyActivity|null=listing?{assetId:listing.asset.id,symbol:listing.currency.symbol,priceUsdCentsPerUnit:listing.currency.priceUsdCentsPerUnit}
     :readPublicCurrencyActivity(record.details?.currency);
@@ -70,7 +70,7 @@ const LedgerRow=memo(function LedgerRow({ sourceReader,record, expanded, onExpan
       <h3>{Number(detail.credits).toLocaleString()} Neurons · Personal</h3>
       <p>Purchased at ${(Number(detail.neuronPriceMicros)/1e6).toFixed(6)} each{detail.neuronPulse?' · Pulse '+Number(detail.neuronPulse).toLocaleString():''}</p>
       <p>Wallet → Personal Twin usage</p>
-    </section>}<LedgerInspector sourceReader={sourceReader} preparedReceipt={link} record={record} value={value} currentValue={/transfer|send/i.test(record.kind)||isCertificateMovement(record.kind)?ledgerCurrentAssetValue(record,valueSource):null} valuation={valuation} relations={relations} valueSource={valueSource} inApp/><LedgerExecutionRecords sourceReader={sourceReader} records={executionRecords} valueSource={valueSource} relations={relations}/><p className="body-copy small-copy">{personal ? record.origin === 'private-account' ? 'Private activity from your authenticated account. Held proof history remains authoritative.' : 'History carried by your opened Identity Record.' : 'Public source record. Inspect the original proof for independent verification.'}</p></div>}
+    </section>}<LedgerInspector liveNeuron={liveNeuron} sourceReader={sourceReader} preparedReceipt={link} record={record} value={value} currentValue={/transfer|send/i.test(record.kind)||isCertificateMovement(record.kind)?ledgerCurrentAssetValue(record,valueSource):null} valuation={valuation} relations={relations} valueSource={valueSource} inApp/><LedgerExecutionRecords sourceReader={sourceReader} records={executionRecords} valueSource={valueSource} relations={relations}/><p className="body-copy small-copy">{personal ? record.origin === 'private-account' ? 'Private activity from your authenticated account. Held proof history remains authoritative.' : 'History carried by your opened Identity Record.' : 'Public source record. Inspect the original proof for independent verification.'}</p></div>}
   </div>;
 });
 export function Ledger({ sourceReader,active = true, personalHistory = null, privateHistory,initialTab='public' }: { sourceReader?:HeldLedgerOriginalReader;initialTab?:'mine'|'public';active?: boolean; personalHistory?: PersonalHistory | null; privateHistory?: ReturnType<typeof usePrivateHistory> }) {
@@ -100,9 +100,9 @@ export function Ledger({ sourceReader,active = true, personalHistory = null, pri
   const mineRelations=useMemo(()=>indexLedgerRelations(mine),[mine]);
   const relations=tab==='mine'?mineRelations:publicRelations;
   const renderRow=useCallback(({record,executionRecords}:LedgerPaymentGroup)=>
-    <LedgerRow key={record.id} sourceReader={sourceReader} personal={tab==='mine'} executionRecords={executionRecords}
+    <LedgerRow liveNeuron={active&&expanded===record.id} key={record.id} sourceReader={sourceReader} personal={tab==='mine'} executionRecords={executionRecords}
       record={record} valueSource={valueSource} relations={relations} expanded={expanded===record.id} onExpand={toggleExpanded}/>,
-    [sourceReader,tab,valueSource,relations,expanded,toggleExpanded]);
+    [active,sourceReader,tab,valueSource,relations,expanded,toggleExpanded]);
   const mineGroups=useMemo(()=>groupLedgerPaymentRecords(mine),[mine]);
   const visibleMine=useMemo(()=>filterLedgerGroups(historyFilter==='all'?mineGroups:mineGroups.filter(group=>historyFilter==='currencies'?activityCategory(group.record)==='currencies':group.record.accountFlow===historyFilter),queries.mine),[mineGroups,historyFilter,queries.mine]);
   const publicGroups=useMemo(()=>groupLedgerPaymentRecords(records,{matchPublicProofs:true}),[records]);

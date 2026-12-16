@@ -7,7 +7,7 @@ import {assetPagePath,retainedPublicCurrencyAsset,retainPublicAsset,neuronAssetI
 import type {GovernanceTerms} from '../../receiz/governance-documents';
 import {currencyPresets} from '../../receiz/currency-presets';
 import type {PublicMarketItem} from '../../receiz/public-market';
-import {CurrencyMarketDetails} from '../market/CurrencyMarketDetails';
+import {CurrencyMarketDetails,NeuronMarketChart} from '../market/CurrencyMarketDetails';
 import spotlightListing from './spotlight-currency.json';
 
 type Charter = Extract<GovernanceTerms,{kind:'charter'}>;
@@ -33,7 +33,7 @@ export function CharterCurrency({scope,charterDigest,artwork}:{scope:Scope;chart
       {market&&listing&&<a className="gov-link" href={assetPagePath(listing.id)}
         onClick={()=>retainPublicAsset(listing)}>View currency<ArrowUpRight size={16}/></a>}
     </div>
-    {market&&<CurrencyMarketDetails {...market}/>}
+    {market?<CurrencyMarketDetails {...market} liveNeuron={neuron}/>:neuron&&<NeuronMarketChart/>}
     <dl className="gov-currency-rules">
       {scope.servicePricing&&<div><dt>Pricing basis</dt><dd>{pricing==='funded-booking-requests'?'Verified funded booking requests':pricing==='paid-bookings'?'Verified paid bookings':'Verified venue observations'}</dd></div>}
        {neuron&&<div><dt>Purchase price</dt><dd>Live pulse or backing per NEU, whichever is higher, plus 0.5% to the pool.</dd></div>}

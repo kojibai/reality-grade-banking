@@ -63,17 +63,18 @@ function editableDollars(cents: string) {
   return (BigInt(cents) / 100n).toString() + '.' + (BigInt(cents) % 100n).toString().padStart(2, '0');
 }
 
-export function CurrencySend({identity, holding, selected, listing, onBack, onRefresh, sheetNavigation = false}: {
+export function CurrencySend({initialUnits,identity, holding, selected, listing, onBack, onRefresh, sheetNavigation = false}: {
   identity: OpenIdentity;
   holding: CurrencySendSource | null;
   selected: CurrencySendSource;
   listing?: PublicMarketItem;
+  initialUnits?: string;
   sheetNavigation?: boolean;
   onBack(): void;
   onRefresh(): void;
 }) {
   const [entry, setEntry] = useState<Entry>('units');
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(initialUnits??'');
   const [recipient, setRecipient] = useState('');
   const [recipientUid, setRecipientUid] = useState('');
   const [note, showNote] = useState(false);

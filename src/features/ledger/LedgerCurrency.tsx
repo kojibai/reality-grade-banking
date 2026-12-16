@@ -1,3 +1,5 @@
+import {neuronAssetId} from '../../receiz/public-asset-page';
+import {NeuronMarketChart} from '../market/CurrencyMarketDetails';
 import { useSyncExternalStore } from 'react';
 import { CurrencyMark } from '../../components/CurrencyMark';
 import { formatMoney, formatUnits } from '../../core/money';
@@ -26,8 +28,10 @@ export function LedgerCurrencyAmount({currency,className,kind}:{currency:PublicC
   return <strong className={className} title={title}>{formatMoney(currency.tradeUsdCents??currency.priceUsdCentsPerUnit)}</strong>;
 }
 
-export function LedgerCurrencyDetails({ currency, at, kind }: {currency: PublicCurrencyActivity; at:string|null; kind:string}) {
+export function LedgerCurrencyDetails({ currency, at, kind, liveNeuron=false }: {liveNeuron?:boolean;currency: PublicCurrencyActivity; at:string|null; kind:string}) {
   const executed=executedUnitMicros(currency);
+  const trades=<CurrencyPriceHistory assetId={currency.assetId} symbol={currency.symbol}
+      opening={currency.neuronEvent?undefined:{priceUsdCentsPerUnit:currency.priceUsdCentsPerUnit,at}}/>;
   return <section aria-label={`${currency.symbol} details`}>
     {currency.neuronEvent==='plan'&&<p>Funded Neurons → Wallet</p>}
     {currency.neuronEvent==='usage'&&<p>Wallet → Twin usage</p>}
@@ -37,7 +41,7 @@ export function LedgerCurrencyDetails({ currency, at, kind }: {currency: PublicC
       {executed?<div><span>Trade price</span><strong>{unitDollars(executed)} per NEU</strong></div>:
         !currency.neuronEvent&&<div><span>Purchase price at this event</span><strong>{formatMoney(currency.priceUsdCentsPerUnit)} per {currency.symbol}</strong></div>}
     </div>
-    <CurrencyPriceHistory assetId={currency.assetId} symbol={currency.symbol}
-      opening={currency.neuronEvent?undefined:{priceUsdCentsPerUnit:currency.priceUsdCentsPerUnit,at}}/>
+    {liveNeuron&&currency.assetId===neuronAssetId&&currency.symbol==='NEU'
+      ?<NeuronMarketChart>{trades}</NeuronMarketChart>:trades}
   </section>;
 }

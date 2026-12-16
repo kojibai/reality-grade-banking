@@ -1,3 +1,4 @@
+import {neuronAssetId} from '../../receiz/public-asset-page';
 import {NeuronFundingGap} from '../../receiz/neuron-funding';
 import { currencyPresets } from '../../receiz/currency-presets';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -128,7 +129,7 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
           {request.changes.salesPaused!==undefined&&<div><span>New sales</span><strong>{request.changes.salesPaused?'Paused':'Open'}</strong></div>}
         </>}
         {request.kind==='issue-currency-note'&&<div><span>Payable to</span><strong>{request.recipient??'Holder of the note'}</strong></div>}
-        {twin&&<div><span>Move NEU</span><strong>{request.kind==='buy-currency'?'Funded Neurons → Wallet':'Wallet → Twin usage'}</strong></div>}
+        {twin&&<div><span>Neurons</span><strong>{request.kind==='buy-currency'?'Paid plan or purchase':'Wallet → Twin usage'}</strong></div>}
         {quote&&<>
           <div><span>Inference · Pulse {quote.pulse.toLocaleString()}</span><strong>${(quote.priceMicros/1e6).toFixed(6)}</strong></div>
           {quote.units!=='0'&&<div><span>Backing per NEU</span><strong>${(Number(quote.poolCents)/Number(quote.units)/100).toFixed(6)}</strong></div>}
@@ -143,6 +144,11 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
         {t.recipient && <div><span>Recipient</span><strong>{t.recipient}</strong></div>}
         {t.debitUsdCents !== '0' && <div><span>{fundingPlacement?'Maximum balance hold':issuePolicy?.kind==='constant-product-pool'?'Starting liquidity from your Wallet':'You pay'}</span><strong>{formatMoney(t.debitUsdCents)}</strong></div>}
         {t.debitPhiMicro !== '0' && <div><span>{fundingPlacement?'Exact hold':'Exact value'}</span><strong>{formatUnits(t.debitPhiMicro)} Φ</strong></div>}
+        {request.kind==='sell-share'&&request.buyer==='currency-pool'&&'assetId'in request&&request.assetId===neuronAssetId&&!twin&&t.payoutComponents&&
+          (['reserve','settlement'] as const).map(rail=><div key={rail}>
+            <span>{rail==='reserve'?'Reserve':'Settlement'}</span>
+            <strong>{formatMoney(t.payoutComponents?.find(part=>part.rail===rail)?.amountUsdCents??'0')}</strong>
+          </div>)}
         {t.creditUsdCents !== '0' && <div><span>{refundingPlacement?'Balance returned':'You receive'}</span><strong>{formatMoney(t.creditUsdCents)}</strong></div>}
         {t.creditPhiMicro !== '0' && <div><span>{refundingPlacement?'Exact return':'Exact received value'}</span><strong>{formatUnits(t.creditPhiMicro)} Φ</strong></div>}
         {onPurchase&&<div><span>Supply</span><strong>On purchase · No cap</strong></div>}
