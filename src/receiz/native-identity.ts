@@ -17,7 +17,7 @@ import {openMessagingRetention} from './messaging-retention';
 import {loadMessagingConsent,saveMessagingConsent,loadMessagingDisplay,saveMessagingDisplay} from './identity-vault';
 import {permittedNativeChatPath} from './native-chat-paths';
 import {loadReceivedProofState,saveReceivedProofState} from './identity-vault';
-import {loadMarketGuardStates,loadMarketTradeState,saveMarketTradeState} from './identity-vault';
+import {loadExecutionGuardStates,loadMarketTradeState,saveMarketTradeState} from './identity-vault';
 import {BANK_MARKET_READ_SCOPES,BANK_MARKET_TRADE_SCOPES,BANK_MARKET_CONSENT,BANK_MARKET_READ_CONSENT} from './config';
 import {loadWalletSendState,saveWalletSendState,assertWalletSendCustody,loadDeferredWalletSends,saveDeferredWalletSends,loadNearbyWalletReceipts,saveNearbyWalletReceipts} from './identity-vault';
 import {loadTwinCreditPurchaseState,saveTwinCreditPurchaseState} from './identity-vault';
@@ -2263,22 +2263,19 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       || [...state.history, state.current].some(checkpoint => !checkpoint || !['prepared', 'unknown', 'committed', 'zero-write'].includes(String(checkpoint.state)))) throw Error('BANK_EXECUTION_CHECKPOINT_INVALID');
     return [...state.history, state.current].some(checkpoint => checkpoint.state === 'prepared' || checkpoint.state === 'unknown');
   }
-  async function assertNoOtherPending(reconcileNotes=true,continuingFundingNonce?:string,checkedMarket?:{state:import('./market-trade').MarketTradeState|null},continuingCreditOperation?:string) {
+  async function assertNoOtherPending(reconcileNotes=true,continuingFundingNonce?:string,checkedMarket?:{state:import('./market-trade').MarketTradeState|null;snapshot?:Awaited<ReturnType<typeof loadExecutionGuardStates>>},continuingCreditOperation?:string) {
     noteOpen();
-    const batch=checkedMarket?await loadMarketGuardStates(binding):null;
+    const batch=checkedMarket?.snapshot??await loadExecutionGuardStates(binding);
     noteOpen();
-    if(batch){
-      const pending=readTwinCreditPurchaseIntent(batch.credits,binding.artifactSha256,accountUid??undefined);
-      if(pending&&pending.operationId!==continuingCreditOperation)throw Error('BANK_EXECUTION_PENDING');
-    }else await assertNoPendingTwinCreditPurchase(continuingCreditOperation);
-    const certificates=batch?batch.certificates:await loadShareCertificateState(binding);
+    const pendingCredit=readTwinCreditPurchaseIntent(batch.credits,binding.artifactSha256,accountUid??undefined);
+    if(pendingCredit&&pendingCredit.operationId!==continuingCreditOperation)throw Error('BANK_EXECUTION_PENDING');
+    const {certificates,checkout:heldCheckout,payments,assets,sends}=batch;
+    const market=checkedMarket?checkedMarket.state:batch.market;
     if(certificates&&(await import('./share-certificates')).readShareCertificateCheckpoint(certificates,binding.artifactSha256)?.current.status==='pending')throw Error('BANK_EXECUTION_PENDING');
     const legacy = await deviceBankExecutionStore(binding).load();
     if (legacy && ['prepared', 'unknown'].includes(legacy.state)) throw Error('BANK_EXECUTION_PENDING');
-    const heldCheckout=batch?batch.checkout:await loadHostedCheckoutState(binding);noteOpen();
-    if(heldCheckout){const {readHostedCheckoutState,hasPendingBookingCheckout}=await import('./checkout-state');const bookingState=await readHostedCheckoutState(heldCheckout,binding.artifactSha256);noteOpen();if(bookingState&&hasPendingBookingCheckout(bookingState,continuingFundingNonce))throw Error('BANK_EXECUTION_PENDING');}
-    const [payments, assets, sends, market] = batch&&checkedMarket?[batch.payments,batch.assets,batch.sends,checkedMarket.state]:await Promise.all([loadNativePaymentState(binding), loadNativeAssetState(binding),loadWalletSendState(binding),loadMarketTradeState(binding)]);
     noteOpen();
+    if(heldCheckout){const {readHostedCheckoutState,hasPendingBookingCheckout}=await import('./checkout-state');const bookingState=await readHostedCheckoutState(heldCheckout,binding.artifactSha256);noteOpen();if(bookingState&&hasPendingBookingCheckout(bookingState,continuingFundingNonce))throw Error('BANK_EXECUTION_PENDING');}
     if (hasPendingNative(payments, 'payments') || hasPendingNative(assets, 'assets') || hasPendingWalletSend(sends,continuingFundingNonce) || await hasPendingMarketTrade(market,!!checkedMarket)) throw Error('BANK_EXECUTION_PENDING');
     if(reconcileNotes){
       await reconcileReceivedNotesLocked();
@@ -2970,8 +2967,8 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     ownerReceizId:binding.artifactOwnerReceizId,assertOpen:noteOpen,
     onRecorded:async(_uid,original)=>{if(!lifetime.signal.aborted){walletRevision++;const api=await marketPortfolio();noteOpen();api.adoptRecorded(original);}},
     afterRecorded:async(uid)=>{if(!lifetime.signal.aborted){try{const api=await marketPortfolio();noteOpen();api.invalidate();}finally{if(!lifetime.signal.aborted)dispatchEvent(new CustomEvent('bankeiz:wallet-send-recorded',{detail:{identityDigest:binding.artifactSha256,accountUid:uid}}));}}},
-    assertNoOtherPending:async checkedMarket=>{if(hasLocalWalletHead())throw Error('BANK_WALLET_LOCAL_HEAD_REQUIRED');await assertNoOtherPending(true,undefined,{state:checkedMarket});if(await(await offlineNotes()).pending())throw Error('BANK_NOTE_ATTEMPT_PENDING');await assertWalletSendCustody(binding);if(hasLocalWalletHead())throw Error('BANK_WALLET_LOCAL_HEAD_REQUIRED');},
-    store:{read:()=>loadMarketTradeState(binding),write:(next,previous)=>saveMarketTradeState(binding,next,previous)},
+    assertNoOtherPending:async (checkedMarket,snapshot)=>{if(hasLocalWalletHead())throw Error('BANK_WALLET_LOCAL_HEAD_REQUIRED');await assertNoOtherPending(true,undefined,{state:checkedMarket,snapshot});if(await(await offlineNotes()).pending())throw Error('BANK_NOTE_ATTEMPT_PENDING');await assertWalletSendCustody(binding);if(hasLocalWalletHead())throw Error('BANK_WALLET_LOCAL_HEAD_REQUIRED');},
+    store:{read:()=>loadMarketTradeState(binding),snapshot:()=>loadExecutionGuardStates(binding),write:(next,previous)=>saveMarketTradeState(binding,next,previous)},
     connect:async readOnly=>{const connected=await connectClient(readOnly?BANK_MARKET_READ_SCOPES:BANK_MARKET_TRADE_SCOPES,readOnly?BANK_MARKET_READ_CONSENT:BANK_MARKET_CONSENT);noteOpen();const account=clientAccounts.get(connected);if(!account)throw Error('BANK_MARKET_IDENTITY_CHANGED');return{client:connected,accountUid:account.accountUid};},
     lock:async operation=>withAccountExecutionLock(async()=>await navigator.locks.request(`receiz-bank-notes:${binding.keyId}`,{signal:lifetime.signal},operation)),
   })).catch(error=>{marketTradePromise=undefined;throw error;});

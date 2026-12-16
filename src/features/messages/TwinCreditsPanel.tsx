@@ -3,7 +3,6 @@ import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {peekPrivateHistory} from '../../receiz/private-history-restore';
 import {useHeldAssetSources} from '../assets/useHeldAssetSources';
 import {heldNeuronPosition,useHeldCurrencyReceipts} from '../assets/useHeldCurrencyReceipts';
-import {formatUnits} from '../../core/money';
 import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useMemo,useState,useSyncExternalStore} from 'react';
 import {NeuronGlyph,touchNeuron} from './NeuronGlyph';
 import {VisitorShare} from './VisitorShare';
@@ -137,8 +136,8 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
    {quote?.neuronPriceMicros&&<small>{dollars(quote.neuronPriceMicros)} each · Pulse {quote.neuronPulse?.toLocaleString()}</small>}
    <p>View receipt in Ledger → My history → Currencies.</p>
   </div>:!account&&!state.balance&&<h3>Add Neurons</h3>}
-  {(state.balance||(account||marketReady||available)&&!state.settled)&&<div className="bank-credits-balance">
-    <div>{state.balance||available?<><strong>{total.toLocaleString()}</strong><span>{showWalletOnly?'NEU in Wallet':state.readError?'Personal Neurons · last confirmed':'Personal Neurons'}</span></>:<span>Your Neurons</span>}</div>
+  {(state.balance||available||(account||marketReady)&&!state.settled)&&<div className="bank-credits-balance">
+    <div>{state.balance||available?<><strong>{total.toLocaleString()}</strong><span>{showWalletOnly||!state.balance?'NEU in Wallet':state.readError?'Personal Neurons · last confirmed':'Personal Neurons'}</span></>:<span>Your Neurons</span>}</div>
     {!state.settled&&!state.checkout&&!state.uncertain&&!state.fundingStarted&&<button type="button" className="bank-neuron-add"
       onPointerDown={touchNeuron} disabled={busy||marketReady&&pool?.paused} onClick={add}>
       <NeuronGlyph/>Add Neurons
@@ -146,10 +145,6 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
   </div>}
   {state.settled?<><button className="primary-button" type="button" onClick={()=>{session.newTopUp();onBack();}}>{account?'Done':'Continue your conversation'}<ArrowRight size={16}/></button><button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();}}>Add another top-up</button></>:state.fundingStarted&&state.pending&&!state.checkout?<div className="bank-neuron-confirmed" role="status"><NeuronGlyph/><strong>{q&&BigInt(q.credits).toLocaleString()} Neurons</strong><p>{q?.cardShortfallUsdCents==='0'?'Confirming your top-up…':'Preparing secure payment…'}</p></div>:state.checkout?<ReceizCardCheckout checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<>
    <section className="bank-neuron-market" aria-label="NEU market">
-     {(marketReady||quantity!==undefined)&&<div className="bank-neuron-split">
-       <span>{formatUnits(quantity??'0')} NEU in Wallet</span>
-       {state.balance&&!showWalletOnly&&<span>{personal.toLocaleString()} for replies</span>}
-     </div>}
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
        if(key==='buy'||key==='use'&&(!pool||!available))return null;
        return <button key={key} type="button" disabled={busy} onClick={()=>{

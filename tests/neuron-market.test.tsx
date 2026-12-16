@@ -130,7 +130,7 @@ it('uses one pricing feed and the same native NEU review across Market and Add, 
    priceUsdCentsPerUnit:'1',preset:'currency',issuerControls:true,issueOnPurchase:true}}} as unknown as PublicMarketItem;
  const feed=vi.fn(async(url:string)=>String(url).endsWith('/usage/neurons')?Response.json([{
   pulse:100,price:8000,cost:'16000',units:'10',attempts:2,messages:2,
-  pool:{assetId:neuronAssetId,poolCents:'125',units:'100',allocated:'600',paused:false}
+  pool:{assetId:neuronAssetId,poolCents:'125',units:'100',allocated:'600',paused:false,topUpUnits:'250',topUpCents:'250',settlementCents:'250',planUnits:'350'}
  }]):new Response(null,{status:503}));
  vi.stubGlobal('fetch',feed);
  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
@@ -141,6 +141,15 @@ it('uses one pricing feed and the same native NEU review across Market and Add, 
    expect(host.textContent).toContain('$0.012500 base per NEU');
    expect(host.textContent).toContain('100 NEU in Wallets');
    expect(host.textContent).toContain('600 allocated to Twins');
+   expect(host.textContent).toContain('Verified backing$3.75');
+   expect(host.textContent).toContain('Subscription allocations350 NEU');
+   const reads=feed.mock.calls.length;
+   for(const range of ['Live','1D','1W','1M','3M','1Y','ALL']){
+     const control=[...host.querySelectorAll<HTMLButtonElement>('section[aria-label="Neuron price history"] button')].find(b=>b.textContent===range)!;
+     await act(async()=>control.click());
+     expect(control.getAttribute('aria-pressed')).toBe('true');
+   }
+   expect(feed.mock.calls.length).toBe(reads);
    expect(host.textContent).not.toContain('supply cap is fixed');
    await click('Buy NEU');await click('Sell NEU');
    expect(onTrade.mock.calls).toEqual([['buy',neuronListing],['sell',neuronListing]]);

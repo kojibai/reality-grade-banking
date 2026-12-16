@@ -732,13 +732,13 @@ async function loadNoteState(binding: { artifactSha256: string }, family: string
   return (await loadNoteStates(binding,[family]))[0];
 }
 
-// The Market guard runs under the account and Note locks. Take a fresh
+// Each spend guard runs under its existing locks. Take a fresh
 // snapshot on review and again on approval, using the same identity read.
-export async function loadMarketGuardStates(binding:{artifactSha256:string}) {
-  const [credits,certificates,checkout,payments,assets,sends]=await loadNoteStates(binding,[
-    'twin-credit-purchase','share-certificates','hosted-checkouts','native-payments','native-assets',walletSendFamily(),
+export async function loadExecutionGuardStates(binding:{artifactSha256:string}) {
+  const [credits,certificates,checkout,payments,assets,sends,market]=await loadNoteStates(binding,[
+    'twin-credit-purchase','share-certificates','hosted-checkouts','native-payments','native-assets',walletSendFamily(),'market-trades',
   ]);
-  return {credits,certificates,checkout,payments,assets,sends};
+  return {credits,certificates,checkout,payments,assets,sends,market};
 }
 async function loadNoteStates(binding:{artifactSha256:string},families:readonly string[]):Promise<unknown[]> {
   const keys=families.map(family=>`${family}|${BANK_STORAGE_APPLICATION_ID}|${binding.artifactSha256}`), db = await database();

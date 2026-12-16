@@ -321,3 +321,14 @@
 .gov-currency-rules{display:grid;gap:10px;margin:0;padding-top:12px;border-top:1px solid var(--gov-rule)}
 .gov-currency-rules>div{display:flex;justify-content:space-between;gap:12px}
 .gov-currency-rules dd{margin:0;text-align:right;font-weight:600}
+
+.gov-currency-market {grid-template-columns:minmax(0,1fr)}
+.gov-currency-rules>div {flex-wrap:wrap;gap:4px 12px}
+.gov-currency-rules dt {overflow-wrap:normal}
+.gov-currency-rules dd {margin-left:auto}
+.gov-currency-rules>.gov-neuron-pricing {display:grid;gap:4px}
+.gov-neuron-pricing dd {margin:0;text-align:left;font-weight:500}
+.voting-board .bank-neuron-graph details {margin:0;border:0;background:transparent;padding:0}
+.voting-board .bank-neuron-graph summary {font-size:13px;padding:12px 0}
+.voting-board .bank-neuron-graph :is(header,nav) button {font-size:11px;min-height:36px;min-width:0;padding:4px;line-height:1.2}
+.voting-board .bank-neuron-graph button[aria-pressed=true] {color:var(--gov-accent);background:var(--bank-info-surface);border-color:var(--gov-accent)}

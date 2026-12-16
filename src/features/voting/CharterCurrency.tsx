@@ -1,3 +1,5 @@
+import '../messages/neurons.css';
+import '../messages/NeuronHistory.module.css';
 import {useSyncExternalStore} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {CurrencyMark} from '../../components/CurrencyMark';
@@ -36,7 +38,7 @@ export function CharterCurrency({scope,charterDigest,artwork}:{scope:Scope;chart
     {market?<CurrencyMarketDetails {...market} liveNeuron={neuron}/>:neuron&&<NeuronMarketChart/>}
     <dl className="gov-currency-rules">
       {scope.servicePricing&&<div><dt>Pricing basis</dt><dd>{pricing==='funded-booking-requests'?'Verified funded booking requests':pricing==='paid-bookings'?'Verified paid bookings':'Verified venue observations'}</dd></div>}
-       {neuron&&<div><dt>Purchase price</dt><dd>Live pulse or backing per NEU, whichever is higher, plus 0.5% to the pool.</dd></div>}
+       {neuron&&<div className="gov-neuron-pricing"><dt>Purchase price</dt><dd>Live pulse or backing per NEU, whichever is higher, plus 0.5% to the pool.</dd></div>}
       <div><dt>{neuron?'Minimum reference price':'Minimum price'}</dt><dd>{formatMoney(scope.minimumPriceUsdCents)}</dd></div>
       {scope.maximumPriceUsdCents&&<div><dt>{neuron?'Maximum reference price':'Maximum price'}</dt><dd>{formatMoney(scope.maximumPriceUsdCents)}</dd></div>}
       <div><dt>Votes can pause new sales</dt><dd>{scope.allowSalesPause?'Yes':'No'}</dd></div>

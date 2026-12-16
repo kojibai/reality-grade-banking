@@ -2,7 +2,7 @@ import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useKaiKlok} from '../../components/useKaiKlok';
 
-export type NeuronPool={assetId:string;units:string;poolCents:string;paused:boolean;allocated?:string};
+export type NeuronPool={assetId:string;units:string;poolCents:string;paused:boolean;allocated?:string;planUnits?:string;topUpCents?:string;topUpUnits?:string;settlementCents?:string};
 export type Point={savingsMicrosMs?:string;pool?:NeuronPool;pulse:number;price:number;cost:string;units:string;messages:number;attempts:number};
 export function baseMicros(point:Point){
  const pool=point.pool;
@@ -26,7 +26,10 @@ function series(value:unknown):Point[]{
   if((units===0n)!==(p.messages===0)||(!units&&cost)||p.price!==price)throw Error('PRICE_INVALID');
   if(p.pool!==undefined&&(!p.pool||!/^[a-f0-9]{64}$/.test(p.pool.assetId)||typeof p.pool.paused!=='boolean'||
     (p.pool.allocated!==undefined && (typeof p.pool.allocated!=='string'||!/^(0|[1-9]\d{0,18})$/.test(p.pool.allocated)))||
-    ![p.pool.units,p.pool.poolCents].every(x=>typeof x==='string'&&/^(0|[1-9]\d{0,18})$/.test(x))))throw Error('PRICE_INVALID');
+    ![p.pool.units,p.pool.poolCents].every(x=>typeof x==='string'&&/^(0|[1-9]\d{0,18})$/.test(x))||
+    (p.pool.topUpCents!==undefined&&(![p.pool.topUpCents,p.pool.topUpUnits,p.pool.settlementCents,p.pool.planUnits].every(x=>typeof x==='string'&&/^(0|[1-9]\d{0,18})$/.test(x))||
+      BigInt(p.pool.topUpUnits!)+BigInt(p.pool.planUnits!)>BigInt(p.pool.allocated??'0')||
+      BigInt(p.pool.settlementCents!)>BigInt(p.pool.topUpCents)+BigInt(p.pool.poolCents)))))throw Error('PRICE_INVALID');
   previous=p.pulse;
  }
  return value;
@@ -95,6 +98,7 @@ function read(pulse:number){
       // existing pool reference so the purchase form doesn't rerender for it.
       const old=retained.at(-1)?.pool,last=points.at(-1)!,next=last.pool;
       if(old&&next&&old.assetId===next.assetId&&old.units===next.units&&
+        old.planUnits===next.planUnits&&old.topUpCents===next.topUpCents&&old.topUpUnits===next.topUpUnits&&old.settlementCents===next.settlementCents&&
         old.allocated===next.allocated&&old.poolCents===next.poolCents&&old.paused===next.paused)last.pool=old;
       retainPlot(points);
       return points;

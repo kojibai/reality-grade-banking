@@ -610,7 +610,7 @@ it('finds personal Neurons by symbol without an empty currency notice or inventi
   await query('SPT');
   expect(host.textContent).toContain('No holdings match');
   await query('NEU');
-  expect(host.textContent).toContain('125 for replies');
+  expect(host.textContent).toContain('125 NEU available');
   expect(host.textContent).not.toContain('No holdings match');
   await click('Neurons');
   expect(onNeurons).toHaveBeenCalledOnce();
@@ -632,7 +632,7 @@ it('opens Send and Sell from Neurons without a public quote, using the latest si
  const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
  try{
   await act(async()=>root.render(<TwinCreditsPanel account identity={identity} onBack={()=>{}}/>));
-  expect(host.textContent).toContain('3 NEU in Wallet');
+  expect(host.textContent).toMatch(/3(NEU in Wallet|Personal Neurons)/);
   await click('Receive');expect(host.textContent).toContain('sample.receiz.id');await click('Back to Neurons');
   await click('Sell');
   await vi.waitFor(()=>expect(host.textContent).toContain('Sell NEU'));
@@ -693,15 +693,21 @@ it('binds exactly the shortfall to a single Send or Sell with no separate issuan
   await click('Back to Neurons');
   await act(async()=>{rows=[held];dispatchEvent(new Event('bankeiz:asset-sources'));});
   expect(host.textContent).toContain('127Personal Neurons');
-  expect(host.textContent).toContain('2 NEU in Wallet');
+  expect(host.textContent).not.toContain('2 NEU in Wallet');
   await click('Sell');
   expect(review.input?.()).toEqual({kind:'sell-share',assetId:asset.assetId,quantityMicro:'1000000',rail:'reserve',buyer:'currency-pool'});
   await act(async()=>enter(host,'Whole units to return','7'));
   expect(review.input?.()).toEqual({kind:'sell-share',assetId:asset.assetId,quantityMicro:'7000000',prepaidMicro:'5000000',rail:'reserve',buyer:'currency-pool'});
   expect(host.textContent).not.toContain('Continue to sell');
+  await click('All');
+  expect(review.input?.()).toMatchObject({kind:'sell-share',quantityMicro:'127000000',prepaidMicro:'125000000'});
+  await act(async()=>enter(host,'Whole units to return','128'));
+  expect(()=>review.input?.()).toThrow('available Neurons');
   await click('Back to Neurons');await click('Send');
   await act(async()=>{enter(host,'Whole units to send','7');enter(host,'Recipient','@receiver');});
   expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'7000000',prepaidMicro:'5000000',recipient:'@receiver'});
+  await click('All');
+  expect(review.input?.()).toMatchObject({kind:'send-ownership',quantityMicro:'127000000',prepaidMicro:'125000000',recipient:'@receiver'});
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });
 

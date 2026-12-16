@@ -22,6 +22,7 @@ function fixture(){
  const lifetime=new AbortController();
  const messagingRetention=openMessagingRetention({load:async()=>null,save:async()=>{},isOpen:()=>!lifetime.signal.aborted});
  const deps={
+  loadExecutionGuardStates:async()=>({credits:structuredClone(retained),certificates:null,checkout:null,payments:null,assets:null,sends:null,market:null}),
   loadHostedCheckoutState:async()=>null,loadShareCertificateState:async()=>null,
   lifetime,initial:null,walletReading:undefined as Promise<unknown>|undefined,
   prepareTransport:async()=>{},connectClient:async()=>{},unsigned:{identity:{buildReceizIdContinueRequest:async()=>({})}},keyFile:{issuedAt:'2026-10-25',owner:{uid:'owner',username:'owner'}},transportKeyFile:{},transportPhrase:null,messagingRetention,
@@ -41,7 +42,7 @@ function fixture(){
   navigator:{locks:{request:async<T,>(_name:string,_options:unknown,work:()=>Promise<T>)=>{state.notesLocked=true;trace.push('notes-lock');try{return await work();}finally{state.notesLocked=false;}}}},
   requestTwinUpgrade:vi.fn(async(_uid:string,_proof:unknown,input:{action:string})=>{trace.push('request:'+input.action);return{accountUid:'owner',twinAccess:true,creditFunding:{quote,...(input.action==='credits-quote'?{}:{purchase:input.action==='credits-purchase-status'?{status:'ready'}:{status:'completed',amountUsdCents:'2500',purchasedCredits:'2500',bucketId:'native-bucket',walletDebitId:'native-debit',balanceAfterPhiMicro:'999999999999'}})}};}),
  };
- const code=transformSync(`function harness(deps:any){const{lifetime,prepareTransport,connectClient,unsigned,keyFile,transportKeyFile,transportPhrase,messagingRetention,noteOpen,hasLocalWalletHead,cancelUnsentNotesLocked,offlineNotes,assertWalletSendCustody,isWalletQuoteHeld,adoptConnectedWalletResponse,readWallet,navigator,dispatchEvent,CustomEvent,Event,withAccountExecutionLock,createTwinCreditPurchaseCoordination,readTwinCreditPurchaseIntent,loadTwinCreditPurchaseState,saveTwinCreditPurchaseState,deviceBankExecutionStore,loadNativePaymentState,loadNativeAssetState,loadWalletSendState,loadMarketTradeState,loadHostedCheckoutState,loadShareCertificateState,reconcileReceivedNotesLocked,localReceivedNotes}=deps;const binding={artifactSha256:'identity-digest',keyId:'identity-key'},BANK_MESSAGING_SCOPES=[],BANK_MESSAGING_CONSENT='';let accountUid='owner',confirmedTwinAccess=false,walletRevision=0,knownWallet=deps.initial,walletReading=deps.walletReading;${pendingSource}${notesLock}${helpers}${body};return{run:upgradeTwin,recover:recoverTwinCreditPurchase,otherMoney:()=>assertNoOtherPending(false),revision:()=>walletRevision};}`,{loader:'ts',target:'es2022'}).code;
+ const code=transformSync(`function harness(deps:any){const{loadExecutionGuardStates,lifetime,prepareTransport,connectClient,unsigned,keyFile,transportKeyFile,transportPhrase,messagingRetention,noteOpen,hasLocalWalletHead,cancelUnsentNotesLocked,offlineNotes,assertWalletSendCustody,isWalletQuoteHeld,adoptConnectedWalletResponse,readWallet,navigator,dispatchEvent,CustomEvent,Event,withAccountExecutionLock,createTwinCreditPurchaseCoordination,readTwinCreditPurchaseIntent,loadTwinCreditPurchaseState,saveTwinCreditPurchaseState,deviceBankExecutionStore,loadNativePaymentState,loadNativeAssetState,loadWalletSendState,loadMarketTradeState,loadHostedCheckoutState,loadShareCertificateState,reconcileReceivedNotesLocked,localReceivedNotes}=deps;const binding={artifactSha256:'identity-digest',keyId:'identity-key'},BANK_MESSAGING_SCOPES=[],BANK_MESSAGING_CONSENT='';let accountUid='owner',confirmedTwinAccess=false,walletRevision=0,knownWallet=deps.initial,walletReading=deps.walletReading;${pendingSource}${notesLock}${helpers}${body};return{run:upgradeTwin,recover:recoverTwinCreditPurchase,otherMoney:()=>assertNoOtherPending(false),revision:()=>walletRevision};}`,{loader:'ts',target:'es2022'}).code;
  return{state,deps,trace,events,quote,retained:()=>retained,open:()=>new Function(code+';return harness;')()(deps)};
 }
 
@@ -125,7 +126,8 @@ it('prepares identity while read-only custody checks run and stops if closed bef
  const f=fixture();
  let release!:()=>void;
  const held=new Promise<void>(resolve=>{release=resolve;});
- f.deps.loadShareCertificateState=async()=>{await held;return null;};
+ const snapshot=f.deps.loadExecutionGuardStates;
+ f.deps.loadExecutionGuardStates=async()=>{await held;return snapshot();};
  const proof=vi.spyOn(f.deps.unsigned.identity,'buildReceizIdContinueRequest');
  const quote=f.open().run({action:'credits-quote',operationId:'approved-operation',amountUsd:'25'});
  try{

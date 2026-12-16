@@ -138,7 +138,7 @@ function TradeOwnership({ neuronBalance,onPrepaid,twin,heldView,identity, mode, 
     currencyPurchaseName={mode==='buy'&&currency?assetName??heldCurrency?.title:undefined}
     confirmLabel={confirmLabel} onRefresh={onRefresh} ownership={heldCurrency&&currency?{title:heldCurrency.title,symbol:currency.symbol}:undefined}>
     <h1 className="sheet-hero">{neuron&&<NeuronGlyph/>}{neuron?(twin?(mode==='buy'?'Prepaid Neurons':'Power your Twin'):mode==='buy'?'Buy NEU':'Sell NEU'):{ sell: 'Unlock what you need.', buy: 'Make it yours.', redeem: 'Redeem your asset.' }[mode]}</h1>
-    <p className="body-copy">{twin?(mode==='buy'?'Review the exact Neurons from your paid plan or purchase.':'Turn NEU into prepaid Twin usage one for one. This is final. You won’t receive a cash payout.'):
+    <p className="body-copy">{twin?(mode==='buy'?'Review the exact Neurons from your paid plan or purchase.':'Set aside NEU for Twin replies. You can send or sell any unused Neurons.'):
     neuron&&mode==='sell'?'Review your share of the pool and any gain in Settlement before signing.':
     neuron&&mode==='buy'?'Use Reserve first, then Settlement. Add only what’s missing by card. The pool keeps the 0.5% spread.':currency ? currency.poolPricing ? 'The pool prices your whole-unit trade. Review the exact quote before approving.' : mode==='sell'?
     'Return units for their share of the currency pool. Review the exact proceeds before selling.':wholeUnits
@@ -146,7 +146,11 @@ function TradeOwnership({ neuronBalance,onPrepaid,twin,heldView,identity, mode, 
       : `Purchase in increments of 0.001 ${currency.symbol} at ${formatMoney(currency.priceUsdCentsPerUnit)} per unit from your available balance.`
     : mode === 'redeem' ? 'Review your ownership and the custodian’s release terms.' : 'Choose the exact ownership to move. Its original proof stays connected.'}</p>
     {!nativeAssetId&&<label className="form-field"><span>Asset</span><select aria-label="Owned asset" value={assetDigest} onChange={event => setDigest(event.target.value)}><option value="">Choose an original source</option>{assetDigest && !sources.some(source => source.digest === assetDigest || source.nativeAsset?.assetId===(nativeAssetId??assetDigest)) && <option value={assetDigest}>Selected asset · {assetDigest.slice(0, 12)}…</option>}{sources.map(source => <option key={source.digest} value={source.nativeAsset?.assetId??source.digest}>{source.title}</option>)}</select></label>}
-    {neuronBalance&&<p className="small-copy">{(neuronBalance.held+neuronBalance.personal).toLocaleString()} NEU available</p>}
+    {neuronBalance&&<div className="bank-neuron-split">
+      <span>{(neuronBalance.held+neuronBalance.personal).toLocaleString()} NEU available</span>
+      {neuronBalance.held+neuronBalance.personal>0n&&<button type="button" className="text-button"
+        onClick={()=>setQuantity(String(neuronBalance.held+neuronBalance.personal))}>All</button>}
+    </div>}
     {mode!=='redeem'&&(neuron&&!twin&&nativeAssetId
       ?<NeuronOrder sell={mode==='sell'} assetId={nativeAssetId} quantity={quantity}>{amount}</NeuronOrder>:amount)}
     {mode === 'sell' && !nativeAssetId && <div className="segmented"><button className={buyer === 'bank' ? 'active' : ''} onClick={() => setBuyer('bank')}>Sell to bank</button><button className={buyer === 'market' ? 'active' : ''} onClick={() => setBuyer('market')}>Sell on Market</button></div>}

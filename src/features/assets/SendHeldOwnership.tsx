@@ -291,7 +291,7 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCur
       })}{matchNeurons&&matchingCurrencies.length<limit&&
       <button type="button" className="asset-row" onClick={onNeurons}>
         <span className="asset-mark"><NeuronGlyph/></span><span className="row-copy"><strong>Neurons</strong>
-        <span>{personal!==undefined?BigInt(personal).toLocaleString()+' for replies · ':''}Open Neurons</span></span><ChevronRight size={17} aria-hidden="true"/>
+        <span>{personal!==undefined?BigInt(personal).toLocaleString()+' NEU available · ':''}Open Neurons</span></span><ChevronRight size={17} aria-hidden="true"/>
       </button>}
       {matchingIssued.slice(0,Math.max(0,limit-matchingCurrencies.length-Number(matchNeurons))).map(item=>{
         const symbol=item.nativeAsset!.currency!.symbol;

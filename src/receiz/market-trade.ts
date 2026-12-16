@@ -51,11 +51,24 @@ export async function validateMarketTradeState(raw:unknown,ownerReceizId?:string
 }
 /** Connected Market observations retain original transaction rows. They are not
  * native receipts and do not establish irreversible Offline Note custody. */
-export function createMarketTrade(input:{ownerReceizId:string;assertOpen():void;assertNoOtherPending(checkedMarket:MarketTradeState|null):Promise<void>;onRecorded?(accountUid:string,original:unknown):Promise<void>;afterRecorded?(accountUid:string,original:unknown):Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;write(next:MarketTradeState,previous:unknown):Promise<void>};connect(readOnly?:boolean):Promise<{client:MarketClient;accountUid:string}>}){
+type GuardSnapshot=Awaited<ReturnType<typeof import('./identity-vault').loadExecutionGuardStates>>;
+export function createMarketTrade(input:{ownerReceizId:string;assertOpen():void;assertNoOtherPending(checkedMarket:MarketTradeState|null,snapshot?:GuardSnapshot):Promise<void>;onRecorded?(accountUid:string,original:unknown):Promise<void>;afterRecorded?(accountUid:string,original:unknown):Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;snapshot?():Promise<GuardSnapshot>;write(next:MarketTradeState,previous:unknown):Promise<void>};connect(readOnly?:boolean):Promise<{client:MarketClient;accountUid:string}>}){
  const held=new WeakSet<MarketTradeReview>(),digest=async(value:unknown)=>(await loadReceiz()).digestReceizCanonicalV122(value);
  const unsigned=(r:MarketTradeReview)=>Object.fromEntries(Object.entries(r).filter(([k])=>k!=='digest'));
  async function read(){input.assertOpen();const raw=await input.store.read();input.assertOpen();return validateMarketTradeState(raw,input.ownerReceizId);}
 
+ // One fresh authenticated transaction per locked action. Status and
+ // recovery still open only the trade checkpoint. Never cache across locks.
+ async function checkedState(){
+  input.assertOpen();
+  const snapshot=await input.store.snapshot?.();
+  input.assertOpen();
+  const previous=snapshot?await validateMarketTradeState(snapshot.market,input.ownerReceizId):await read();
+  input.assertOpen();
+  await input.assertNoOtherPending(previous,snapshot);
+  if(previous?.current.status==='unknown')throw Error('BANK_EXECUTION_PENDING');
+  return previous;
+ }
  const outcome=(c:Checkpoint):MarketTradeOutcome=>c.status==='recorded'?recorded(c.record,c):c.status==='not-sent'?{status:'not-sent',clientNonce:c.body.clientNonce,reason:c.reason!,...(c.failure?{failure:c.failure}:{})}:{status:'unknown',clientNonce:c.body.clientNonce};
  async function retainRecorded(s:MarketTradeState,raw:unknown,result:MarketTradeOutcome){await input.store.write({...s,current:{...s.current,status:'recorded',record:raw}},s);input.assertOpen();try{await input.onRecorded?.(s.current.review.accountUid,raw);}catch{/* Terminal original retained even when refresh fails. */}try{if(typeof dispatchEvent==='function')dispatchEvent(new CustomEvent('bankeiz:market-shares-changed',{detail:{clientNonce:s.current.body.clientNonce}}));}catch{/* A display refresh cannot change a retained financial outcome. */}void Promise.resolve().then(()=>input.afterRecorded?.(s.current.review.accountUid,raw)).catch(()=>{});return result;}
  async function retainClosed(s:MarketTradeState,raw:unknown,failure?:MarketFailure){const current={...s.current,...(failure?{failure}:{})},result=closed(raw,current);if(result.status!=='not-sent')throw Error('BANK_MARKET_OUTCOME_MISMATCH');await input.store.write({...s,current:{...s.current,status:'not-sent',reason:result.reason,record:raw,...(result.failure?{failure:result.failure}:{})}},s);input.assertOpen();return result;}
@@ -66,7 +79,7 @@ export function createMarketTrade(input:{ownerReceizId:string;assertOpen():void;
  }
  return Object.freeze({
   async status(){const s=await read();return s?outcome(s.current):null;},
-  async prepare(value:MarketTradeInput):Promise<MarketTradeReview>{return input.lock(async()=>{const previous=await read();await input.assertNoOtherPending(previous);if(previous?.current.status==='unknown')throw Error('BANK_EXECUTION_PENDING');
+  async prepare(value:MarketTradeInput):Promise<MarketTradeReview>{return input.lock(async()=>{await checkedState();
    if(value.amountUsdCents!==undefined&&value.shareQuantityMicro!==undefined)throw Error('BANK_MARKET_REQUEST_INVALID');
    const dollars=value.side==='buy'||value.amountUsdCents!==undefined;
    const body:MarketBody={marketItemId:value.marketItemId,side:value.side,clientNonce:crypto.randomUUID(),...(dollars?{amountUsd:integer(value.amountUsdCents,true)?units(value.amountUsdCents,100n,2):''}:{shareQuantity:integer(value.shareQuantityMicro,true)?units(value.shareQuantityMicro):''})};validateBody(body);
@@ -79,7 +92,7 @@ export function createMarketTrade(input:{ownerReceizId:string;assertOpen():void;
    if(body.side==='sell'&&dollars){const position=object(observation.position);if(position.owner_user_id!==context.accountUid||position.market_item_id!==body.marketItemId||!integer(position.share_quantity_micro,true)||BigInt(preview.shareQuantityMicro)>BigInt(position.share_quantity_micro)||BigInt(preview.settlementUsdCents)>cents(body.amountUsd)!)throw Error('BANK_MARKET_QUOTE_INVALID');}
    const valueToHold={schema:'bank.market-review.v1' as const,ownerReceizId:input.ownerReceizId,accountUid:context.accountUid,title:String(observation.item.title??'Proof object').slice(0,200),body:Object.freeze(body),observation};const review=Object.freeze({...valueToHold,digest:await digest(valueToHold)});input.assertOpen();held.add(review);return review;
   });},
-  async execute(review:MarketTradeReview,confirmation:string):Promise<MarketTradeOutcome>{return input.lock(async()=>{input.assertOpen();if(!held.has(review)||confirmation!==review.digest||review.digest!==await digest(unsigned(review)))throw Error('BANK_MARKET_EXACT_CONFIRMATION_REQUIRED');const previous=await read();await input.assertNoOtherPending(previous);if(previous?.current.status==='unknown')throw Error('BANK_EXECUTION_PENDING');
+  async execute(review:MarketTradeReview,confirmation:string):Promise<MarketTradeOutcome>{return input.lock(async()=>{input.assertOpen();if(!held.has(review)||confirmation!==review.digest||review.digest!==await digest(unsigned(review)))throw Error('BANK_MARKET_EXACT_CONFIRMATION_REQUIRED');const previous=await checkedState();
    const context=await input.connect();input.assertOpen();if(context.accountUid!==review.accountUid)throw Error('BANK_MARKET_IDENTITY_CHANGED');const next:MarketTradeState={schema:'bank.market-trades.v1',authority:'market-observation',current:{review,body:{...review.body},status:'unknown'},history:previous?[...previous.history,previous.current]:[]};if(next.history.length>1000)throw Error('BANK_MARKET_CAPACITY');await input.store.write(next,previous);input.assertOpen();held.delete(review);
    let returned:unknown,failure:MarketFailure|undefined;
    try{returned=await context.client.request('/api/connect/market/shares/trade',{method:'POST',body:{...next.current.body}});}catch(cause){

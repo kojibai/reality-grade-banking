@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest';
-import {loadMarketGuardStates,loadOfflineNoteState,loadPreparedNoteState,loadReceivedNoteDepositState,loadConnectedNoteState,loadAssetPublicationState,loadTwinCreditPurchaseState,assertWalletSendCustody,loadWalletObservation,forgetDeviceIdentity,saveDeviceIdentity} from '../src/receiz/identity-vault';
+import {loadExecutionGuardStates,loadOfflineNoteState,loadPreparedNoteState,loadReceivedNoteDepositState,loadConnectedNoteState,loadAssetPublicationState,loadTwinCreditPurchaseState,assertWalletSendCustody,loadWalletObservation,forgetDeviceIdentity,saveDeviceIdentity} from '../src/receiz/identity-vault';
 import {atNoteStage,noteFailureStage} from '../src/receiz/note-stage';
 import {BANK_STORAGE_APPLICATION_ID} from '../src/receiz/config';
 
@@ -79,12 +79,12 @@ it('retains an unknown public asset publication and its exact source when replac
 
 it.each([
  ['twin-credit-purchase','credits'],['share-certificates','certificates'],['hosted-checkouts','checkout'],
- ['native-payments','payments'],['native-assets','assets'],['wallet-sends','sends'],
+ ['native-payments','payments'],['native-assets','assets'],['wallet-sends','sends'],['market-trades','market'],
 ])('reads Market guard %s in a single authenticated snapshot and checks fresh bytes on approval',async(family,field)=>{
  const f=await fixture(family);
- expect(await loadMarketGuardStates(f.binding)).toEqual({credits:null,certificates:null,checkout:null,payments:null,assets:null,sends:null,[field]:f.state});
+ expect(await loadExecutionGuardStates(f.binding)).toEqual({credits:null,certificates:null,checkout:null,payments:null,assets:null,sends:null,market:null,[field]:f.state});
  expect(f.transactions).toEqual(['identity,operations']);
  new Uint8Array(f.row.bytes)[0]^=1;
- await expect(loadMarketGuardStates(f.binding)).rejects.toMatchObject({name:'OperationError'});
+ await expect(loadExecutionGuardStates(f.binding)).rejects.toMatchObject({name:'OperationError'});
  expect(f.writes).not.toHaveBeenCalled();
 });

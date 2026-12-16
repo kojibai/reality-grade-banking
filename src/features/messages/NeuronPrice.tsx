@@ -68,19 +68,28 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
    </button>}
    {(!order||expanded)&&<>
    {pool&&index<0&&<>
-     <div><strong>{pool.paused?'Buys paused':dollars(baseMicros(last))+' base per NEU'}</strong>
-       <small>{failed||last.pulse!==pulse?'Last reported backing':'Pool backing'} · {formatMoney(pool.poolCents)}</small></div>
-     {pool.allocated!==undefined&&<div><span>{failed||last.pulse!==pulse?'Last reported supply':'Current supply'}</span>
-       <strong>{(BigInt(pool.units)+BigInt(pool.allocated)).toLocaleString()} Neurons</strong></div>}
-     <div><small>{BigInt(pool.units).toLocaleString()} NEU in Wallets</small>
-       {pool.allocated!==undefined&&<small>{BigInt(pool.allocated).toLocaleString()} allocated to Twins</small>}</div>
+     <dl className="neuron-facts">
+       <div><dt>Purchase rate</dt><dd>{pool.paused?'Buys paused':dollars(baseMicros(last))+' base per NEU'}</dd></div>
+       <div><dt>{failed||last.pulse!==pulse?'Last reported supply':'Current supply'}</dt>
+         <dd>{(BigInt(pool.units)+BigInt(pool.allocated??0)).toLocaleString()} Neurons</dd></div>
+       {pool.planUnits!==undefined&&<div><dt>Subscription allocations</dt><dd>{BigInt(pool.planUnits).toLocaleString()} NEU</dd></div>}
+       {pool.topUpCents!==undefined&&<div><dt>Verified backing</dt>
+         <dd>{formatMoney(String(BigInt(pool.poolCents)+BigInt(pool.topUpCents)))}</dd></div>}
+       <div><dt>In the trading pool</dt><dd>{formatMoney(pool.poolCents)}</dd></div>
+       {pool.topUpCents!==undefined&&<div><dt>Unused Wallet top-ups</dt><dd>{formatMoney(pool.topUpCents)}</dd></div>}
+     </dl>
+     <details><summary>Supply and backing</summary>
+       <p>{BigInt(pool.units).toLocaleString()} NEU in Wallets with pooled backing. {BigInt(pool.allocated??0).toLocaleString()} allocated to Twins.</p>
+       {pool.topUpCents!==undefined&&<p>{BigInt(pool.topUpUnits!).toLocaleString()} NEU from unused Wallet top-ups are included once. Verified backing includes {formatMoney(pool.settlementCents!)} in Settlement and {formatMoney(String(BigInt(pool.poolCents)+BigInt(pool.topUpCents)-BigInt(pool.settlementCents!)))} in Reserve.</p>}
+       <p>Top-ups keep their original backing until you send or sell. Your subscription payment backs plan Neurons. We verify settled plan and card payments at approval before adding their backing to the pool. Visitor allocations stay reserved until reassigned.</p>
+     </details>
    </>}
    <details><summary>How the price works</summary>
     {pool&&<p>The higher of the usage rate and pool backing per NEU sets the base buy price. Each buy adds 0.5% to the pool, rounded to cents. Sellers receive their share of the backing. Any higher value at the quoted pulse is paid as Settlement. A small sale may need more units to reach wallet precision.</p>}
     <p>{dollars(point.price)} per Neuron · {point.messages.toLocaleString()} replies · {point.attempts.toLocaleString()} inferences · {units.toLocaleString()} Neurons</p>
     {!!units&&<p>{dollars(cost)} direct cost · {dollars(cost/point.messages)} per reply · {dollars(cost/point.attempts)} per inference · {dollars(cost/units)} per Neuron · {((1-cost/units/point.price)*100).toFixed(2)}% implied gross margin</p>}
     {point.savingsMicrosMs!==undefined&&!!units&&<p>Each Neuron covers $0.002 of inference. Savings on completed replies lower the forecast. Each saving fades evenly over 24 hours. The rate is five times forecast cost, rounded up to a millionth of a dollar with a $0.002 minimum.</p>}
-    <small>The measured average uses 24 hours of completed replies. Cost per reply uses completed replies, which can take multiple calls. Target gross margin on inference is 80%. Opening estimate $0.01 until measured. Only Wallet NEU participates in pool sales. All time connects the first recorded quote and sampled closing prices. Live shows the most recent pulses.</small>
+    <small>The measured average uses 24 hours of completed replies. Cost per reply uses completed replies, which can take multiple calls. Target gross margin on inference is 80%. Opening estimate $0.01 until measured. History connects recorded prices across quiet periods. Live shows the most recent pulses.</small>
    </details>
     {history}
    </>}
