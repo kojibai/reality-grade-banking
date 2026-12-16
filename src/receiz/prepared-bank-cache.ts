@@ -2,6 +2,7 @@
  * an identity store, artifact admission, or a Source-currentness verdict. */
 export interface PreparedBankCache {
  read():Promise<Response|null>;
+ /** Takes ownership of the already checked response, including its body. */
  write(response:Response,onSelected?:()=>void):Promise<void>;
  discard(response:Response):Promise<void>;
 }
@@ -18,7 +19,7 @@ export function browserPreparedBankCache(path:string):PreparedBankCache|undefine
  const enqueue=(operation:()=>Promise<void>)=>{const next=writes.catch(()=>{}).then(operation);writes=next;return next;};
  return {
   async read(){await writes.catch(()=>{});const at=revision,value=await(await cache()).match(key);if(value)reads.set(value,at);return value??null;},
-  write(response,onSelected){const exact=response.clone(),at=++revision;return enqueue(async()=>{await(await cache()).put(key,exact);if(at===revision)onSelected?.();});},
+  write(response,onSelected){const at=++revision;return enqueue(async()=>{await(await cache()).put(key,response);if(at===revision)onSelected?.();});},
   discard(response){const at=reads.get(response);return enqueue(async()=>{if(at===revision)await(await cache()).delete(key);});},
  };
 }

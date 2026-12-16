@@ -13,6 +13,18 @@ it('stores only the explicit public data key and shares one browser cache handle
  await port.write(new Response('accepted public bytes'));expect(await(await port.read())?.text()).toBe('accepted public bytes');
  expect(b.storage.open).toHaveBeenCalledOnce();expect([...b.rows.keys()]).toEqual([b.key]);expect(b.storage.open.mock.calls[0]).toEqual(['bankeiz-held-public-catalog-v1']);
 });
+it('passes each owned response directly to storage without a second stream',async()=>{
+ const b=browser(),port=browserPreparedBankCache(path)!;
+ const put=b.cache.put.mockImplementation(async(key,response)=>{b.rows.set(key,new Response(await response.text()));});
+ for(let i=0;i<30;i++){
+  const accepted=new Response('frame '+i);
+  const clone=vi.spyOn(accepted,'clone');
+  await port.write(accepted);
+  expect(clone).not.toHaveBeenCalled();
+  expect(put.mock.calls[i][1]).toBe(accepted);
+ }
+ expect(await(await port.read())?.text()).toBe('frame 29');
+});
 it('serializes accepted writes so a slow old write cannot land after the newer accepted frame',async()=>{
  const b=browser(),port=browserPreparedBankCache(path)!;let finish!:()=>void;
  b.cache.put.mockImplementationOnce(async(key,response)=>{await new Promise<void>(resolve=>{finish=resolve;});b.rows.set(key,response.clone());});
