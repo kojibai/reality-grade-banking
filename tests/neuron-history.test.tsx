@@ -184,3 +184,40 @@ it("rejects a restored price with a substituted Kai sample pulse",async()=>{
     expect(host.textContent).not.toContain("$0.009750");
   }finally{await act(async()=>root.unmount());localStorage.removeItem(key);}
 });
+
+it("joins one new Kai reading to the saved plot, shares the request and retires earlier pool terms",async()=>{
+  let pulse=100;
+  vi.doMock("../src/components/useKaiKlok",()=>({useKaiKlok:()=>({visible:true,pulse,readPulseMotion:()=>({pulse})})}));
+  vi.doMock("../src/core/useDeviceOffline",()=>({useDeviceOffline:()=>false}));
+  const {act}=await import("react"),{createRoot}=await import("react-dom/client");
+  const {useNeuronMarket}=await import("../src/features/messages/neuron-pulse");
+  const key="receiz.neurons.plot.v1";
+  const point=(p:number)=>({samplePulse:p,pulse:p,price:7500,cost:"3000",units:"2",
+    attempts:1,messages:1,savingsMicrosMs:"86400000000"});
+  localStorage.setItem(key,JSON.stringify(Array.from({length:60},(_,i)=>point(i+40))));
+  const network=vi.fn(async()=>Response.json([{...point(pulse),pool:{assetId:"a".repeat(64),units:"2",poolCents:"1",paused:false}}]));
+  vi.stubGlobal("fetch",network);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const root=createRoot(document.createElement("div"));
+  let plot:ReturnType<typeof useNeuronMarket>["series"]=[];
+  function Chart(){plot=useNeuronMarket(true).series;return null;}
+  const render=()=>act(async()=>root.render(<><Chart/><Chart/></>));
+  try{
+    await render();
+    expect(plot).toHaveLength(60);
+    expect(plot[0].pulse).toBe(41);
+    const first=plot[1];
+    pulse++;
+    await render();
+    expect(plot[0]).toBe(first);
+    expect(plot.at(-1)?.pulse).toBe(101);
+    expect(plot.at(-1)?.pool?.poolCents).toBe("1");
+    expect(plot.at(-2)?.pool).toBeUndefined();
+    expect(network).toHaveBeenCalledTimes(2);
+  }finally{
+    await act(async()=>root.unmount());
+    localStorage.removeItem(key);
+    vi.doUnmock("../src/components/useKaiKlok");
+    vi.doUnmock("../src/core/useDeviceOffline");
+  }
+});

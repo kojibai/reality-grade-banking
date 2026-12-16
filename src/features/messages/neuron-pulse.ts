@@ -102,6 +102,23 @@ function savePlot(){
   try{localStorage.setItem(plotKey,JSON.stringify(retained,["pulse","cost","units","messages","attempts","price","savingsMicrosMs","samplePulse"]));}
   catch{/* Optional public display retention. */}
 }
+// A native reading carries just the new measurement. Retain the checked
+// plot, never checkout terms from an earlier pulse or from storage.
+function joinReading(points:Point[]){
+  if(points.length!==1||points[0].samplePulse===undefined)return points;
+  const prior=savedPlot();
+  let end=prior.length;
+  while(end&&prior[end-1].pulse>=points[0].pulse)end--;
+  if(!end)return points;
+  const plot=prior.slice(Math.max(0,end-59),end);
+  const tail=plot[plot.length-1];
+  if(tail.pool){
+    const {pool:_,...display}=tail;
+    plot[plot.length-1]=display;
+  }
+  plot.push(points[0]);
+  return plot;
+}
 function retainPlot(points:Point[]){
   const first=!retained.length;
   retained=points;
@@ -126,8 +143,9 @@ function read(pulse:number){
       if(old&&next&&old.assetId===next.assetId&&old.units===next.units&&
         old.planUnits===next.planUnits&&old.topUpCents===next.topUpCents&&old.topUpUnits===next.topUpUnits&&old.settlementCents===next.settlementCents&&
         old.allocated===next.allocated&&old.poolCents===next.poolCents&&old.paused===next.paused)last.pool=old;
-      retainPlot(points);
-      return points;
+      const plot=joinReading(points);
+      retainPlot(plot);
+      return plot;
     });
   request={pulse,data};
   return data;
