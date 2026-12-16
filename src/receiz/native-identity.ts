@@ -1835,11 +1835,20 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     const wire=await current.request(`/api/connect/bank/assets/portfolio?applicationId=${BANK_APPLICATION_ID}`,{method:'POST',body:{connectedCurrencies:true}}) as {schema?:unknown;sources?:unknown};
     if(!wire||Object.keys(wire).sort().join('|')!=='schema|sources'||wire.schema!=='receiz.bank.native-asset-portfolio.v1'||!Array.isArray(wire.sources)||wire.sources.length>1000)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
     const verified:HeldDeposit[]=[];let bytesTotal=0;
+    // This identity's held reader has already admitted these exact certificates.
+    // A claimed digest alone never establishes equality with the delivery.
+    const admitted=new Set((heldSourceView.known()??[]).filter(source=>source.nativeAsset).map(source=>source.digest));
     const {openNativeAssetHolding}=await import('./native-asset-holding');
     for(const value of wire.sources){const p=value as {filename:string;mimeType:string;artifactSha256:string;exactBytesB64u:string};
       if(!p||Object.keys(p).sort().join('|')!=='artifactSha256|exactBytesB64u|filename|mimeType'||p.filename!=='native-asset-holding.receizbundle'||p.mimeType!=='application/vnd.receiz.bundle+json'||typeof p.exactBytesB64u!=='string'||p.exactBytesB64u.length>32*1024*1024)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
       const exact=sdk.receizBase64UrlDecode(p.exactBytesB64u);bytesTotal+=exact.length;if(bytesTotal>32*1024*1024)throw Error('BANK_ASSET_PORTFOLIO_CAPACITY');
-      const held=await openNativeAssetHolding(exact,p.filename,binding);if(held.deposit.digest!==p.artifactSha256)throw Error('BANK_ASSET_PORTFOLIO_INVALID');verified.push(held.deposit);
+      if(admitted.has(p.artifactSha256)){
+        if(await sdk.sha256ReceizBytes(exact)!==p.artifactSha256)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
+        continue;
+      }
+      const held=await openNativeAssetHolding(exact,p.filename,binding);
+      if(held.deposit.digest!==p.artifactSha256)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
+      verified.push(held.deposit);admitted.add(held.deposit.digest);
     }
     if(lifetime.signal.aborted)return;
     const knownConnected=new Map((heldSourceView.known()??[]).filter(source=>source.nativeAsset?.custody==='connected-wallet')
@@ -1852,8 +1861,22 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         ||position.nativeAsset!.quantityMicro!==asset.quantityMicro||position.nativeAsset!.status!==asset.status;
     });
     if(!incoming.length)return;
-    const prior=await loadDepositSources(binding),known=new Set(await Promise.all(prior.map(s=>sdk.sha256ReceizBytes(s.bytes))));let changed=false;
-    for(const source of incoming){if(lifetime.signal.aborted)return;if(!known.has(source.digest)){await saveDepositSource(binding,source.bytes,source.filename,source.digest);changed=true;}}
+    // Use the vault's bounded digest lookup. Never decrypt or hash unrelated
+    // originals to check a portfolio delivery.
+    let changed=false;
+    for(let offset=0;offset<incoming.length;offset+=8){
+      if(lifetime.signal.aborted)return;
+      const batch=incoming.slice(offset,offset+8);
+      const prior=await loadDepositSources(binding,{digests:batch.map(source=>source.digest)});
+      const known=new Set<string>();
+      for(const source of prior)known.add(await sdk.sha256ReceizBytes(source.bytes));
+      for(const source of batch){
+        if(lifetime.signal.aborted)return;
+        if(known.has(source.digest))continue;
+        await saveDepositSource(binding,source.bytes,source.filename,source.digest);
+        changed=true;
+      }
+    }
     if(changed&&!lifetime.signal.aborted)dispatchEvent(new Event('bankeiz:asset-sources'));
   }
   function scheduleNativeHoldingsRefresh(force=false){

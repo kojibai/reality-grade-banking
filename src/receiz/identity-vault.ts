@@ -557,6 +557,10 @@ function validatePrivateHistoryCache(value: PrivateHistoryCache, accountUid: str
     }});
     value.records=value.records.map(record=>{
       const purpose=purposes.get(record.id),details=purpose?.kind===record.kind?{...(purpose.ledgerEntryKind?{ledgerEntryKind:purpose.ledgerEntryKind}:{}),...(purpose.reserveCreditKind?{reserveCreditKind:purpose.reserveCreditKind}:{})}:{};
+      if((!flows.has(record.id)||flows.get(record.id)===record.accountFlow)&&
+        (!flowConflicts.has(record.id)||record.accountFlowConflict)&&
+        (!details.ledgerEntryKind||record.details?.ledgerEntryKind===details.ledgerEntryKind)&&
+        (!details.reserveCreditKind||record.details?.reserveCreditKind===details.reserveCreditKind))return record;
       return {...record,...(flows.has(record.id)?{accountFlow:flows.get(record.id)}:{}),...(flowConflicts.has(record.id)?{accountFlowConflict:true as const}:{}),...(Object.keys(details).length?{details:{...record.details,...details}}:{})};
     });
   }
@@ -598,7 +602,21 @@ async function encodePrivateHistoryRow(saved: SavedIdentity, key: string, clear:
   const iv = crypto.getRandomValues(new Uint8Array(12));
   return { key, iv, bytes: await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(key) }, saved.wrappingKey, clear) };
 }
-async function decodePrivateHistoryRow(db: IDBDatabase, row: PrivateBankOperation, saved: SavedIdentity, key: string, accountUid: string): Promise<PrivateHistoryCache> {
+type HistoryRecords=PrivateHistoryCache['records'];
+// A weak hint locates a candidate range without keeping any rows alive.
+// Only bytes matching this read's authenticated index can replace a vault read.
+type ChunkHint={digest:string;count:number};
+const historyChunkHints=new WeakMap<HistoryRecords[number],ChunkHint>();
+type MatchedChunks=Map<HistoryRecords[number],{digest:string;rows:HistoryRecords}>;
+type HistoryPage=NonNullable<PrivateHistoryCache['pages']>[number];
+// Only a successful digest check or completed transaction binds a page.
+// No global history list. Losing the held page releases its binding too.
+const heldHistoryPages=new WeakMap<HistoryPage,{key:string;json:string;digest:string}>();
+function heldPageDigest(page:HistoryPage,key:string){
+  const bound=heldHistoryPages.get(page);
+  return bound?.key===key&&bound.json===page.json?bound.digest:undefined;
+}
+async function decodePrivateHistoryRow(db: IDBDatabase, row: PrivateBankOperation, saved: SavedIdentity, key: string, accountUid: string, offered?:PrivateHistoryCache): Promise<{value:PrivateHistoryCache;index:PrivateHistoryIndex|null;matched?:MatchedChunks}> {
   const value = JSON.parse(new TextDecoder().decode(await privateHistoryClear(row, saved, key)));
   if (value?.schema === 'bank.private-history-index.v2') {
     if (value.accountUid !== accountUid || !Array.isArray(value.recordChunks) || value.recordChunks.length > 100000 || !Array.isArray(value.pages) || value.pages.length > 100000) throw Error('PRIVATE_HISTORY_CACHE_INVALID');
@@ -611,47 +629,101 @@ async function decodePrivateHistoryRow(db: IDBDatabase, row: PrivateBankOperatio
       return new TextDecoder().decode(clear);
     };
     const records: PrivateHistoryCache['records'] = [], pages: NonNullable<PrivateHistoryCache['pages']> = [];
+    const candidates=new Map<string,number>(), matched:MatchedChunks=new Map();
+    offered?.records.forEach((record,i)=>{
+      const hint=historyChunkHints.get(record);
+      if(hint)candidates.set(hint.digest,i);
+    });
     for (const digest of value.recordChunks) {
-      const chunk = JSON.parse(await read('records', digest));
+      const start=candidates.get(digest);
+      let chunk:HistoryRecords|undefined;
+      if(start!==undefined&&offered){
+        const hint=historyChunkHints.get(offered.records[start]);
+        if(hint&&start+hint.count<=offered.records.length){
+          const rows=offered.records.slice(start,start+hint.count);
+          if(await historyDigest(new TextEncoder().encode(JSON.stringify(rows)))===digest){
+            chunk=rows;
+            matched.set(rows[0],{digest,rows});
+          }
+        }
+      }
+      if(!chunk)chunk=JSON.parse(await read('records', digest));
       if (!Array.isArray(chunk) || chunk.length > 256 || records.length + chunk.length > 100000) throw Error('PRIVATE_HISTORY_CACHE_INVALID');
+      if(chunk.length)historyChunkHints.set(chunk[0],{digest,count:chunk.length});
       records.push(...chunk);
+    }
+    // Reconcile against the current authenticated index, including any other
+    // tab's appends. A cold read always goes through the original opener.
+    const heldPages=new Map<string,HistoryPage>();
+    for(const page of offered?.pages??[]){
+      const digest=heldPageDigest(page,key);
+      if(digest)heldPages.set(digest,page);
     }
     for (const page of value.pages) {
       if (!page || page.cursor !== null && (typeof page.cursor !== 'string' || !/^[A-Za-z0-9_-]{1,2048}$/.test(page.cursor))) throw Error('PRIVATE_HISTORY_CACHE_INVALID');
-      pages.push({ cursor: page.cursor, json: await read('page', page.sha256) });
+      const existing=heldPages.get(page.sha256);
+      if(existing&&existing.cursor===page.cursor){pages.push(existing);continue;}
+      const opened={cursor:page.cursor,json:await read('page',page.sha256)};
+      heldHistoryPages.set(opened,{key,json:opened.json,digest:page.sha256});
+      pages.push(opened);
     }
     const restored: PrivateHistoryCache = { schema: 'bank.private-history-cache.v1', accountUid, observedAt: value.observedAt, nextCursor: value.nextCursor, records, pages };
     validatePrivateHistoryCache(restored, accountUid);
-    return restored;
+    return {value:restored,index:value,matched};
   }
   validatePrivateHistoryCache(value, accountUid);
-  return value;
+  return {value,index:null};
 }
-async function preparePrivateHistoryRows(saved: SavedIdentity, key: string, value: PrivateHistoryCache) {
+type PrivateHistoryIndex=Awaited<ReturnType<typeof preparePrivateHistoryRows>>['index'];
+async function preparePrivateHistoryRows(saved: SavedIdentity, key: string, value: PrivateHistoryCache, previousChunks:readonly string[], matched?:MatchedChunks) {
   const objects: PrivateBankOperation[] = [];
+  const knownChunks=new Set(previousChunks);
   const retain = async (kind: string, text: string) => {
     const clear = new TextEncoder().encode(text), digest = await historyDigest(clear);
-    objects.push(await encodePrivateHistoryRow(saved, `${key}|${kind}|${digest}`, clear));
+    if(kind!=='records'||!knownChunks.has(digest))objects.push(await encodePrivateHistoryRow(saved, `${key}|${kind}|${digest}`, clear));
     return digest;
   };
   const recordChunks: string[] = [], pages: {cursor:string|null;sha256:string}[] = [];
   let chunk: string[] = [], chunkBytes = 2;
-  const flush = async () => { if (chunk.length) recordChunks.push(await retain('records', '[' + chunk.join(',') + ']')); chunk = []; chunkBytes = 2; };
-  for (const record of value.records) {
+  let first:HistoryRecords[number]|undefined;
+  const flush = async () => {
+    if(!first)return;
+    const digest=await retain('records','['+chunk.join(',')+']');
+    recordChunks.push(digest);
+    historyChunkHints.set(first,{digest,count:chunk.length});
+    chunk=[];chunkBytes=2;first=undefined;
+  };
+  for (let i=0;i<value.records.length;i++) {
+    const record=value.records[i], retained=matched?.get(record);
+    // Keep full ranges in place when a new event sorts to the front.
+    // Repack partial neighbours so tiny appends cannot create one row per chunk.
+    if(retained&&(retained.rows.length>=128||(!chunk.length&&i+retained.rows.length===value.records.length))&&
+       retained.rows.every((row,j)=>row===value.records[i+j])){
+      await flush();
+      recordChunks.push(retained.digest);
+      i+=retained.rows.length-1;
+      continue;
+    }
     const json = JSON.stringify(record), bytes = new TextEncoder().encode(json).length;
     if (chunk.length && (chunk.length === 256 || chunkBytes + bytes + 1 > 1024 * 1024)) await flush();
-    chunk.push(json); chunkBytes += bytes + 1;
+    first??=record;chunk.push(json); chunkBytes += bytes + 1;
   }
   await flush();
-  for (const page of value.pages ?? []) pages.push({ cursor: page.cursor, sha256: await retain('page', page.json) });
+  const additions:{page:HistoryPage;json:string;digest:string}[]=[];
+  for (const page of value.pages ?? []) {
+    const {cursor,json}=page, held=heldPageDigest(page,key);
+    const digest=held??await retain('page',json);
+    pages.push({cursor,sha256:digest});
+    if(!held)additions.push({page,json,digest});
+  }
   const index = { schema: 'bank.private-history-index.v2', accountUid: value.accountUid, observedAt: value.observedAt, nextCursor: value.nextCursor, recordChunks, pages };
-  return { root: await encodePrivateHistoryRow(saved, key, new TextEncoder().encode(JSON.stringify(index))), objects };
+  return { index, objects, additions };
 }
-async function readPrivateHistorySnapshot(db: IDBDatabase, saved: SavedIdentity, key: string, accountUid: string) {
+async function readPrivateHistorySnapshot(db: IDBDatabase, saved: SavedIdentity, key: string, accountUid: string, offered?:PrivateHistoryCache) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const row = await readPrivateHistoryRow(db, key);
-    if (!row) return { row, value: null };
-    try { return { row, value: await decodePrivateHistoryRow(db, row, saved, key, accountUid) }; }
+    if (!row) return { row, value: null, index:null, matched:undefined };
+    try { return { row, ...await decodePrivateHistoryRow(db, row, saved, key, accountUid, offered) }; }
     catch (cause) {
       if (!(cause instanceof Error) || cause.message !== 'PRIVATE_HISTORY_OBJECT_MISSING') throw cause;
       const current = await readPrivateHistoryRow(db, key);
@@ -665,7 +737,7 @@ async function readPrivateHistorySnapshot(db: IDBDatabase, saved: SavedIdentity,
 async function legacyPrivateHistory(db: IDBDatabase, saved: SavedIdentity, key: string, accountUid: string) {
   const row = await readPrivateHistoryRow(db, key);
   if (!row) return null;
-  try { return await decodePrivateHistoryRow(db, row, saved, key, accountUid); }
+  try { return (await decodePrivateHistoryRow(db, row, saved, key, accountUid)).value; }
   catch (cause) {
     // An old wrapping key was erased on removal. Keep its opaque record intact;
     // it cannot block fresh authenticated activity under the current key.
@@ -686,18 +758,22 @@ export async function savePrivateHistoryCache(binding: { artifactSha256: string 
   try {
     const key = `${legacyKey}|${await privateHistoryScope(db, saved)}`;
     for (let attempt = 0; attempt < 3; attempt++) {
-      const snapshot = await readPrivateHistorySnapshot(db, saved, key, value.accountUid), prior = snapshot.row;
+      const snapshot = await readPrivateHistorySnapshot(db, saved, key, value.accountUid, value), prior = snapshot.row;
       const previous = prior ? snapshot.value : await legacyPrivateHistory(db, saved, legacyKey, value.accountUid);
       const pages = [...previous?.pages ?? []], originals = new Set(pages.map(page => page.json));
       for (const page of value.pages ?? []) if (!originals.has(page.json)) { originals.add(page.json); pages.push(page); }
       const latest = previous && Date.parse(previous.observedAt) > Date.parse(value.observedAt) ? previous : value;
       const merged: PrivateHistoryCache = { ...latest, records: mergePublicRecords(previous?.records ?? [], value.records), ...(pages.length ? { pages } : {}) };
       validatePrivateHistoryCache(merged, value.accountUid);
-      const prepared = await preparePrivateHistoryRows(saved, key, merged);
-      const priorIndex = prior ? JSON.parse(new TextDecoder().decode(await privateHistoryClear(prior, saved, key))) : null;
-      const retainedObjects = new Set(prepared.objects.map(object => object.key));
-      const obsoleteRows: string[] = priorIndex?.schema === 'bank.private-history-index.v2'
-        ? priorIndex.recordChunks.map((digest: string) => `${key}|records|${digest}`).filter((objectKey: string) => !retainedObjects.has(objectKey)) : [];
+      const priorIndex=snapshot.index, previousChunks=priorIndex?.recordChunks??[];
+      const {index,objects,additions}=await preparePrivateHistoryRows(saved,key,merged,previousChunks,snapshot.matched);
+      // An identical observation has no new source, cursor or display chunk.
+      if(priorIndex?.schema===index.schema&&index.observedAt===priorIndex.observedAt&&index.nextCursor===priorIndex.nextCursor&&
+        index.pages.length===priorIndex.pages.length&&index.pages.every((page,i)=>page.sha256===priorIndex.pages[i].sha256&&page.cursor===priorIndex.pages[i].cursor)&&
+        index.recordChunks.length===previousChunks.length&&index.recordChunks.every((digest,i)=>digest===previousChunks[i]))return merged;
+      const root=await encodePrivateHistoryRow(saved,key,new TextEncoder().encode(JSON.stringify(index)));
+      const retainedChunks=new Set(index.recordChunks);
+      const obsoleteRows=previousChunks.filter(digest=>!retainedChunks.has(digest)).map(digest=>`${key}|records|${digest}`);
       try {
         await new Promise<void>((resolve, reject) => {
           const tx = db.transaction(['identity', 'operations'], 'readwrite'), identities = tx.objectStore('identity'), operations = tx.objectStore('operations'), request = identities.get('current');
@@ -712,12 +788,13 @@ export async function savePrivateHistoryCache(binding: { artifactSha256: string 
               // Only obsolete display chunks are reclaimed. Complete source
               // pages and all financial checkpoints stay retained.
               for (const objectKey of obsoleteRows) operations.delete(objectKey);
-              for (const object of prepared.objects) operations.put(object, object.key);
-              operations.put(prepared.root, key);
+              for (const object of objects) operations.put(object, object.key);
+              operations.put(root, key);
             };
           };
           tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(Error(conflict));
         });
+        for(const {page,json,digest} of additions)heldHistoryPages.set(page,{key,json,digest});
         return merged;
       } catch (cause) {
         if (!(cause instanceof Error) || cause.message !== 'PRIVATE_HISTORY_CACHE_CHANGED') throw cause;

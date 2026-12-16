@@ -9,19 +9,38 @@ import {parsePublicProfile} from '../src/receiz/public-profile';
 import {profileFixture} from './fixtures/public-profile';
 import {businessCheckout,businessMobileAction} from '../scripts/business-page.mjs';
 import {businessCheckoutHash} from '../src/content/business-offer.mjs';
-const fixture = vi.hoisted(() => ({ identity: { binding: { identityOwnerReceizId: 'receiz_device_fixture', artifactOwnerReceizId: 'fixture.receiz.id' }, localHistory: {}, listDeposits: async () => [], pendingCardDeposit: async () => null } }));
+const fixture = vi.hoisted(() => ({ market:vi.fn(), identity: { binding: { identityOwnerReceizId: 'receiz_device_fixture', artifactOwnerReceizId: 'fixture.receiz.id' }, localHistory: {}, listDeposits: async () => [], pendingCardDeposit: async () => null } }));
 vi.mock('../src/receiz/useNativeAccount', () => ({ useNativeAccount: () => ({ identity: fixture.identity, wallet: null, opening: false, busy: false, error: null, observedAt: null, refresh: async () => {}, forget: async () => {} }) }));
 vi.mock('../src/features/market/Market', () => ({ Market: ({active}:{active:boolean}) => <span data-market-active={String(active)}/> }));
 vi.mock('../src/features/ledger/Ledger', () => ({ Ledger: () => null }));
 // Route/modal tests use a local account fixture. Public discovery has its own
 // tests and must not make localhost requests while exercising navigation.
-vi.mock('../src/receiz/usePublicMarket', () => ({ usePublicMarket: () => ({ catalog: null, status: 'loading', refresh: async () => {} }) }));
+vi.mock('../src/receiz/usePublicMarket', () => ({ usePublicMarket: (active:boolean,display:boolean) => {fixture.market(active,display);return { catalog: null, status: 'loading', refresh: async () => {} };} }));
 vi.mock('../src/features/messages/MessagesPanel',()=>({MessagesPanel:({active,initialBusinessRequest,initialRecipient}:{active:boolean;initialBusinessRequest?:{id:string}|null;initialRecipient?:{person:{userId:string}}|null})=><section data-messaging-active={String(active)} data-message-recipient={initialRecipient?.person.userId??''} data-business-entry={initialBusinessRequest?.id??''}><input aria-label="Retained message draft" defaultValue=""/></section>}));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 it('opens the chosen profile recipient after account admission without dropping the Message intent',async()=>{
  history.replaceState(null,'','/#account');const host=document.createElement('div'),root=createRoot(host);document.body.append(host);const profile=parsePublicProfile(profileFixture(),'alexmorgan');
  try{await act(async()=>root.render(<App/>));await act(async()=>beginProfileAccountAction('messages',profile));expect(host.querySelector('[data-messaging-active="true"]')?.getAttribute('data-message-recipient')).toBe(profile.userId);expect(location.hash).toBe('#account/messages');expect(readProfileAccountAction()).toBeNull();}
  finally{const action=readProfileAccountAction();if(action)consumeProfileAccountAction(action.id);act(()=>root.unmount());host.remove();history.replaceState(null,'','/');}
+});
+it('keeps Market mounted and subscribed without running pricing or chart jobs under Create an asset',async()=>{
+ history.replaceState(null,'','/#market');
+ const host=document.createElement('div'),root=createRoot(host);document.body.append(host);
+ const route=async(hash:string)=>{history.replaceState(null,'','/'+hash);await act(async()=>window.dispatchEvent(new PopStateEvent('popstate')));};
+ try{
+  await act(async()=>root.render(<App/>));
+  const market=host.querySelector('[data-market-active]')!;
+  expect(market.getAttribute('data-market-active')).toBe('true');
+  for(let i=0;i<5;i++){
+   await route('#market/currency');
+   expect(fixture.market).toHaveBeenLastCalledWith(false,true);
+   expect(market.getAttribute('data-market-active')).toBe('false');
+   await route('#market');
+   expect(host.querySelector('[data-market-active]')).toBe(market);
+   expect(market.getAttribute('data-market-active')).toBe('true');
+   expect(fixture.market).toHaveBeenLastCalledWith(true,true);
+  }
+ }finally{act(()=>root.unmount());host.remove();history.replaceState(null,'','/');}
 });
 it('resumes the retained bank surface after returning from an in-app receipt',async()=>{
  history.replaceState(null,'','/#market');const host=document.createElement('div'),root=createRoot(host);document.body.append(host);

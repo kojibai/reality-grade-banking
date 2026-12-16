@@ -3,6 +3,18 @@ import {readPublicShareInventory,shareCapitalizationUsdCents,shareQuantityAtPuls
 import type {PublicMarketItem,PublicMarketCatalog} from '../src/receiz/public-market';
 const item=(extra:Partial<PublicMarketItem>={})=>({id:'profile:one:asset',assetId:'asset',category:'proof',priceUsd:12.34,...extra}) as PublicMarketItem;
 const inventory=(extra:Record<string,unknown>={})=>({schema:'receiz.market.share-inventory.v1',marketItemId:'profile:one:asset',assetId:'asset',family:'generic',quantityScope:'canonical-asset',observedAtKaiUPulse:'15000000000000',outstandingShareQuantityMicro:'2500000',availableShareQuantityMicro:'4000000',positionsMicro:'2000000',certificatesMicro:'500000',reservedBuyMicro:'1000000',availability:'quote-capacity',...extra});
+it('reuses only a reader-frozen observation against the same share binding',()=>{
+ const asset=item({pulse:'42'});
+ const raw=inventory({history:[{kaiUPulse:'42000000',outstandingShareQuantityMicro:'2500000'}],releaseCapitalization:{modelVersion:'market-share-quote-v1',kaiUPulse:'42000000',unitPriceUsdCents:'5',outstandingShareQuantityMicro:'0',availableShareQuantityMicro:'10'}});
+ const held=readPublicShareInventory(raw,asset)!;
+ expect(held).not.toBeNull();
+ for(let i=0;i<100;i++)expect(readPublicShareInventory(held,{...asset})).toBe(held);
+ expect(readPublicShareInventory(held,{...asset,pulse:'43'})).toBeNull();
+ expect(readPublicShareInventory(held,{...asset,assetId:'different'})).toBeNull();
+ expect(readPublicShareInventory(held,{...asset,id:'changed'})).toBeNull();
+ expect(readPublicShareInventory(Object.freeze({...held,positionsMicro:'9'}),asset)).toBeNull();
+ expect(readPublicShareInventory(structuredClone(held),asset)).not.toBe(held);
+});
 it('retains exact issued quantities while separating unissued buying reservations',()=>{
  const parsed=readPublicShareInventory(inventory(),item());expect(parsed?.outstandingShareQuantityMicro).toBe('2500000');expect(parsed?.reservedBuyMicro).toBe('1000000');expect(shareCapitalizationUsdCents('1234','2500000')).toBe('3085');
  expect(readPublicShareInventory(inventory({outstandingShareQuantityMicro:'3500000'}),item())).toBeNull();

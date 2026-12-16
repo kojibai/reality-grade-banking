@@ -13,9 +13,31 @@ vi.mock('../src/receiz/client',()=>({loadReceiz:async()=>({...await import('@rec
  readReceizIdentityPublicBinding:async()=>({keyId:'a'.repeat(64),artifactSha256:'b'.repeat(64),artifactOwnerReceizId:'sender.receiz.id'}),readReceizIdentityArtifact:async()=>({owner:{uid:'fixture-user',username:'fixture'},issuedAt:'2026-10-18T00:00:00Z',keyId:'a'.repeat(64),crypto:{}}),projectReceizIdentityAccount:async()=>({authority:'identity-only'}),receizKaiNow:()=>({pulse:100,uPulse:100000000}),
  createReceizClient:({accessToken}:{accessToken?:string}={})=>accessToken?{auth:{grantedScopes:async()=>[...BANK_NATIVE_SCOPES]},request:p.request}:{artifacts:{verifyAndOpen:p.open},identity:{continueReceizId:async()=>({ok:true,session:{uid:'fixture-user'}}),signLoginProof:async({challengeB64Url}:{challengeB64Url:string})=>({schema:'receiz.identity.login_proof.v1',keyId:'a'.repeat(64),alg:'Ed25519',challengeB64Url,signatureB64Url:'fixture-signature'}),exchangeProofAuthority:async({applicationId,scopes}:{applicationId:string;scopes:string[]})=>({applicationId,keyId:'a'.repeat(64),artifactDigest:'b'.repeat(64),grantedScopes:scopes,accessToken:'fixture-only',expiresAtKai:1000})}},
 })}));
+import * as holding from '../src/receiz/native-asset-holding';
+import {receizBase64UrlEncode,sha256ReceizBytes} from '@receiz/sdk';
 const empty={schema:'receiz.bank.native-asset-portfolio.v1',sources:[]};
 beforeEach(()=>{p.committed=undefined;p.open.mockReset().mockRejectedValue(Error('CANONICAL_SOURCE_REQUIRED'));p.sources.mockReset().mockResolvedValue([]);p.request.mockReset().mockResolvedValue(empty);vi.stubGlobal('navigator',{locks:{request:async(_name:unknown,_options:unknown,operation:()=>Promise<unknown>)=>operation()}});});
 afterEach(()=>vi.unstubAllGlobals());
+it('checks only incoming digests once, in bounded vault batches, without opening unrelated originals',async()=>{
+ // Exercise the scheduler and vault boundary. Signature admission is tested separately below.
+ const filename='native-asset-holding.receizbundle',mimeType='application/vnd.receiz.bundle+json';
+ const originals=await Promise.all(Array.from({length:9},async(_,i)=>{
+  const bytes=new Uint8Array([i+1]);
+  return {bytes,filename,digest:await sha256ReceizBytes(bytes)};
+ }));
+ const sources=originals.map(({digest,bytes})=>({artifactSha256:digest,filename,mimeType,exactBytesB64u:receizBase64UrlEncode(bytes)}));
+ const open=vi.spyOn(holding,'openNativeAssetHolding').mockImplementation(async bytes=>({
+  deposit:originals[bytes[0]-1],
+ } as unknown as holding.VerifiedNativeHolding));
+ p.sources.mockImplementation(async(_binding,options)=>originals.filter(o=>options?.digests?.includes(o.digest)));
+ p.request.mockResolvedValue({...empty,sources:[...sources,sources[0]]});
+ const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ try{
+  await identity.refreshHeldCurrencyPositions!();
+  expect(p.sources.mock.calls.map(([,options])=>options?.digests)).toEqual([originals.slice(0,8).map(o=>o.digest),[originals[8].digest]]);
+  expect(open).toHaveBeenCalledTimes(9);
+ }finally{identity.dispose();open.mockRestore();}
+});
 it('coalesces commits during an old pending read into one fresh portfolio read after it settles',async()=>{
  let finish!:(value:unknown)=>void;p.request.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
  const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);

@@ -55,6 +55,25 @@ it('syncs a recorded Send into an inactive Ledger and refuses events from anothe
  await act(async()=>window.dispatchEvent(new CustomEvent('bankeiz:wallet-send-recorded',{detail:{identityDigest:'a'.repeat(64),accountUid:'A'}})));
  expect(id.readPrivateHistory).toHaveBeenCalledTimes(1);
 });
+it('does not write the archive again for identical heads, but retains changes under the same event id',async()=>{
+ vi.useFakeTimers();const id=identity(),view=await mount(id);
+ const first=view.read().cache;
+ for(let i=0;i<60;i++)await act(async()=>vi.advanceTimersByTimeAsync(60_000).then(()=>{}));
+ expect(id.readPrivateHistory).toHaveBeenCalledTimes(61);
+ expect(vault.save).toHaveBeenCalledOnce();expect(view.read().cache).toBe(first);
+ const raw=JSON.parse(page('head').sourceJson);raw.events[0].valueReceipt={updated:true};
+ const changed=parsePrivateHistoryPage(raw,'A');
+ vi.mocked(id.readPrivateHistory).mockResolvedValue(changed);
+ await act(async()=>view.read().refresh());
+ expect(vault.save).toHaveBeenCalledTimes(2);
+ expect(view.read().cache?.pages?.map(p=>p.json)).toEqual([page('head').sourceJson,changed.sourceJson]);
+});
+it('retries an unsuccessful save even when the head repeats',async()=>{
+ vault.save.mockRejectedValueOnce(Error('quota'));
+ const view=await mount(identity());expect(view.read().error).toBeTruthy();
+ await act(async()=>view.read().refresh());
+ expect(vault.save).toHaveBeenCalledTimes(2);expect(view.read().error).toBeNull();
+});
 it('polls every 60 seconds only on the active visible bank and wakes when its surface returns', async () => {
   vi.useFakeTimers(); const id = identity(), view = await mount(id);
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); }); expect(id.readPrivateHistory).toHaveBeenCalledTimes(2);

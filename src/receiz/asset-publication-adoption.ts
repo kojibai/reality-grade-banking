@@ -110,7 +110,15 @@ export function readAdmittedAssetSignatureHash(identityDigest:string,accountUid:
 /** Bounded owner display locators only. Exact bytes and the canonical Source
  * opener, never delivery status or these rows, decide local projection. */
 export function retainedAssetPublicationDigests(identityDigest:string,accountUid:string,username:string):readonly string[]{
- restore();return [...additions.values()].filter(entry=>entry.owner.identityDigest===identityDigest&&entry.owner.accountUid===accountUid&&entry.username===username).slice(-32).map(entry=>entry.sourceDigest);
+ restore();return [...additions.values()]
+  .filter(entry=>entry.owner.identityDigest===identityDigest&&entry.owner.accountUid===accountUid&&entry.username===username)
+  .slice(-32)
+  // A wake must not reopen and republish the same local preview. Cold
+  // locators never contain object URLs. Replacement files, lost previews
+  // and evictions still go through the canonical source reader.
+  .filter(entry=>!entry.artworkUrl||entry.artworkUrl!==retainedAssetPublicationArtwork(entry.sourceDigest,username)
+    ||!sourceFiles.has(entry.sourceDigest)||replacedSource.has(entry))
+  .map(entry=>entry.sourceDigest);
 }
 const publicDisplayReaders=new Set<()=>PublicMarketCatalog|null>();
 export function subscribeAssetPublicationAdmissions(listener:(catalog?:PublicMarketCatalog,snapshot?:unknown)=>void,selected?:()=>PublicMarketCatalog|null){listeners.add(listener);if(selected)publicDisplayReaders.add(selected);return()=>{listeners.delete(listener);if(selected)publicDisplayReaders.delete(selected);};}
@@ -252,8 +260,12 @@ export function refreshAssetPublicationCatalog(sourceDigest:string):Promise<void
 // Exact source bytes stay in the existing encrypted vault. This bounded memory
 // handoff only avoids downloading the public artifact we just retained.
 const sourceFiles=new Map<string,File>();
+// Admission replaces the display entry only after the new source is opened.
+const replacedSource=new WeakSet<Addition>();
 export function retainAssetPublicationSource(digest:string,file:File):void{
  if(!hex(digest)||!file.size||file.size>16*1024*1024)throw Error('BANK_ASSET_PUBLICATION_SOURCE_INVALID');
+ const previous=additions.get(digest);
+ if(previous&&sourceFiles.get(digest)!==file)replacedSource.add(previous);
  sourceFiles.delete(digest);sourceFiles.set(digest,file);
  while(sourceFiles.size>32||[...sourceFiles.values()].reduce((total,item)=>total+item.size,0)>32*1024*1024)sourceFiles.delete(sourceFiles.keys().next().value!);
 }

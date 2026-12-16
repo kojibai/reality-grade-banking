@@ -30,7 +30,12 @@ export function preloadPrivateHistory(identity: OpenIdentity, accountUid: string
 export function updatePrivateHistory(identity: OpenIdentity, accountUid: string, value: PrivateHistoryCache): boolean {
   if (value.schema !== 'bank.private-history-cache.v1' || value.accountUid !== accountUid) return false;
   const values = entries(identity), entry = values.get(accountUid);
-  if (entry) { entry.revision++; entry.value = value; entry.loaded = true; }
-  else values.set(accountUid, { value, loaded: true, revision: 1, pending: Promise.resolve(value) });
+  if (entry) {
+    entry.revision++; entry.value = value; entry.loaded = true;
+    // A resolved restore promise otherwise pins the first full projection
+    // for the entire open identity, long after a stronger union replaces it.
+    entry.pending=Promise.resolve(null);
+  }
+  else values.set(accountUid, { value, loaded: true, revision: 1, pending: Promise.resolve(null) });
   return true;
 }

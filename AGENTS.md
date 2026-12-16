@@ -9,6 +9,14 @@ Account entry is frozen to the exact working creation path preserved in `tests/f
 - Never replace the real SDK guard with a permissive mock or update the frozen fixture/tests to ratify a regression. An intentional entry change requires an explicit user request and passing real SDK and end-to-end evidence.
 - Preserve existing identities and other agents' changes. Do not reset the branch, erase device custody or weaken artifact verification to make entry pass.
 
+## Reuse the existing result across every Bankeiz surface
+
+- Before editing, trace the owning Source reader, projector, in-flight work, subscribers and retention writer. Reuse them. Do not add another loader, projection, verifier, worker, timer, cache or write for the same input and scope.
+- Treat repeated work inside a single request as duplication too. Count reads, parsing, verification, graph walks, serialization, hashing, encryption, copying, writes, worker jobs, notifications and retained copies. Count again on idle pulses, bursts of wake events, navigation and repeated panel opens. Reuse the result when the owner, exact input, custody generation and relevant calculation coordinates have not changed.
+- Process the changed part only. Keep a single current view. Release superseded data and pause work behind covered views. Never skip required cold admission, a binding change, recovery from a failed write, a new verified descendant, a fresh spend check or a genuinely new calculation. An ID or timestamp alone is not evidence of equality.
+- Add a regression to the existing owning test that counts operations before and after a repeat and a real change. Verify cold reopen, offline retention and owner isolation where applicable. A correct visible result with duplicate work fails review. Report the counts and untested paths. Do not relax the checks to ship.
+- Existing CI runs the owning Vitest suites and `npm run test:vault-browser`. Use the same checks locally. Run suites that share a test cache sequentially.
+
 Public rendering and navigation must follow [docs/held-state-navigation-invariants.md](docs/held-state-navigation-invariants.md). Read it before changing public delivery, saved HTML, worker navigation or runtime handoff. Static entry and already-held public views must not wait for Source freshness or duplicate document/catalog reads. Repair accepted publication and its saved projections at the state transition; never compensate by blocking page opening.
 
 Bankeiz integration and its documentation use the installed SDK, MCP and AI skill contracts. Receiz backend storage operations and operational records belong only in the Receiz repository.

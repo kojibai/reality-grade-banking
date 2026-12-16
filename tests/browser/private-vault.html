@@ -38,6 +38,36 @@ document.querySelector('#run').onclick = async () => {
   await savePrivateHistoryCache(binding,cacheFor(largeA));await savePrivateHistoryCache(binding,cacheFor(largeB));
   const reopenedLarge=await loadPrivateHistoryCache(binding,wallet.userId);
   assert(reopenedLarge.pages.some(page=>page.json===largeA.sourceJson)&&reopenedLarge.pages.some(page=>page.json===largeB.sourceJson),'Complete originals larger than one cache blob reopen without dropping bytes');
+  {
+  // Count actual archive IO, not just what is shown in the Ledger.
+  const encrypt=crypto.subtle.encrypt,openCipher=crypto.subtle.decrypt;
+  let reads=0,writes=0,allWrites=0,indexReads=0,displayReads=0;
+  const pageCipher=algorithm=>new TextDecoder().decode(algorithm.additionalData).includes('|page|');
+  crypto.subtle.encrypt=function(algorithm,...args){allWrites++;if(pageCipher(algorithm))writes++;return encrypt.call(this,algorithm,...args);};
+  crypto.subtle.decrypt=function(algorithm,...args){const key=new TextDecoder().decode(algorithm.additionalData);
+    if(key.startsWith(legacyKey+'|')&&!key.slice(legacyKey.length+1).includes('|'))indexReads++;
+    if(key.includes('|records|'))displayReads++;
+    if(pageCipher(algorithm))reads++;return openCipher.call(this,algorithm,...args);};
+  try{
+   const unchanged=await savePrivateHistoryCache(binding,reopenedLarge);
+   assert(unchanged.pages.length===reopenedLarge.pages.length&&reads===0&&allWrites===0,'An identical retained head does not reopen pages or write ciphertext');
+   const appended=fullPage('one-new-event');
+   const extended=await savePrivateHistoryCache(binding,{...unchanged,records:[...unchanged.records,...appended.records],pages:[...unchanged.pages,{cursor:null,json:appended.sourceJson}]});
+   assert(reads===0&&writes===1&&extended.pages.length===unchanged.pages.length+1,'One append encrypts only the new page without reading back held pages');
+   assert(indexReads===2,'Each save opens the current encrypted index exactly once');
+   assert(displayReads===0,'Held display rows matching the encrypted index need no additional vault reads');
+   const edited={...extended,records:extended.records.map((row,i)=>i===1?{...row,title:'Changed display'}:row)};
+   await savePrivateHistoryCache(binding,edited);
+   assert(displayReads>0,'Changed display data under the same IDs must reopen the affected vault chunk');
+   const second=fullPage('another-window');
+   await savePrivateHistoryCache(binding,cacheFor(second));
+   const union=await savePrivateHistoryCache(binding,extended);
+   assert(union.pages.some(p=>p.json===second.sourceJson),'A remote tab changing the encrypted root prevents a stale fast return');
+   const altered={...union,pages:union.pages.map((p,i)=>i?p:{...p,json:JSON.stringify({ok:true,events:[],accountUserId:'other',nextCursor:null})})};
+   let refused=false;try{await savePrivateHistoryCache(binding,altered);}catch{refused=true;}
+   assert(refused,'A changed page must pass account admission');
+  }finally{crypto.subtle.encrypt=encrypt;crypto.subtle.decrypt=openCipher;}
+  }
   const integrityDb=await openDb(),current=await new Promise(resolve=>{const r=integrityDb.transaction('identity').objectStore('identity').get('current');r.onsuccess=()=>resolve(r.result);}),currentKey=legacyKey+'|'+current.privateHistoryScopeId;
   const indexRow=await new Promise(resolve=>{const r=integrityDb.transaction('operations').objectStore('operations').get(currentKey);r.onsuccess=()=>resolve(r.result);});
   const changed=new Uint8Array(indexRow.bytes.slice(0));changed[0]^=1;

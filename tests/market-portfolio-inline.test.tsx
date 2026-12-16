@@ -5,12 +5,33 @@ import {expect,it,vi} from 'vitest';
 import {Investments} from '../src/features/assets/Investments';
 import {OpenInvestment} from '../src/features/assets/OpenInvestment';
 import {createMarketPortfolio,parseMarketPortfolio} from '../src/receiz/market-portfolio';
-import {publishOpenPortfolio} from '../src/receiz/market-portfolio-presentation';
+import {useMarketPortfolio} from '../src/receiz/useMarketPortfolio';
+import type {OpenIdentity} from '../src/receiz/native-identity';
+import {subscribeOpenPortfolio,publishOpenPortfolio} from '../src/receiz/market-portfolio-presentation';
 import {portfolioItem} from '../src/receiz/market-portfolio-value';
 import {createMarketTrade} from '../src/receiz/market-trade';
 import {portfolioFixture,portfolioUid} from './fixtures/market-portfolio';
 import {syntheticMarketQuote,syntheticMarketRecord} from './fixtures/market-trade';
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+it('publishes each owner portfolio once across identity, hook, completion and repeated returns',async()=>{
+ const initial=parseMarketPortfolio(portfolioFixture(),portfolioUid),request=vi.fn(async()=>portfolioFixture());
+ const api=createMarketPortfolio({accountUid:portfolioUid,initial,assertOpen(){},request});
+ const identity={binding:{artifactSha256:'owner'},knownMarketPortfolio:api.known,marketPortfolio:async()=>api} as unknown as OpenIdentity;
+ const disconnect=api.subscribe(()=>publishOpenPortfolio('owner',api.known()));
+ const events=vi.fn(),stop=subscribeOpenPortfolio(events);
+ function Probe(){useMarketPortfolio(identity,true);return null;}
+ const root=createRoot(document.createElement('div'));
+ try{
+  await act(async()=>root.render(<Probe/>));
+  expect(request).toHaveBeenCalledOnce();
+  expect(events).toHaveBeenCalledTimes(2); // held frame, then its successor
+  events.mockClear();
+  for(let i=0;i<30;i++)await act(async()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'));});
+  expect(request).toHaveBeenCalledOnce();expect(events).not.toHaveBeenCalled();
+  await act(async()=>{await api.refresh(true);});
+  expect(events).toHaveBeenCalledOnce();
+ }finally{stop();disconnect();act(()=>root.unmount());}
+});
 it('updates Assets and the open asset investment together from the confirmed POST before any portfolio fetch',async()=>{
  const initial=parseMarketPortfolio(portfolioFixture(),portfolioUid),request=vi.fn(),portfolio=createMarketPortfolio({accountUid:portfolioUid,initial,assertOpen(){},request}),item=portfolioItem(initial.positions[0],null);
  const publish=()=>publishOpenPortfolio('fixture',portfolio.known()),unsubscribe=portfolio.subscribe(publish);publish();

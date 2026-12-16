@@ -97,6 +97,9 @@ it.each(['pending','rejected','published-retired','published-observed'] as const
   sync.start();await sync.done();atBoundary=observedCatalog?coldAdoption.mergeAdmittedPublicAssets(observedCatalog).items[0]:coldAdoption.admittedAssetPublicationItem(prepared.reference.artifactSha256,username,uid);
   if(observedCatalog)expect(coldAdoption.admittedAssetPublicationItem(prepared.reference.artifactSha256,username,uid)).toBeNull();
   expect(neverPublish).not.toHaveBeenCalled();
+  for(let i=0;i<12;i++){sync.start();await sync.done();}
+  expect(localAdmission).toHaveBeenCalledOnce();expect(load).toHaveBeenCalledOnce();
+  expect(neverPublish).not.toHaveBeenCalled();
   repeatLocal=async()=>{sync.start();await sync.done();expect(load).toHaveBeenCalledOnce();expect(neverPublish).not.toHaveBeenCalled();};
  }else{
   void create(null,undefined,false,undefined,undefined,prepared.reference.artifactSha256).catch((error:Error)=>{atBoundary={error:error.message};entered();});

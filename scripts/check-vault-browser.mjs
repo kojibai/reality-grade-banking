@@ -11,13 +11,18 @@ import {chromium} from 'playwright';
 const directory=await mkdtemp(join(tmpdir(),'bank-vault-browser-'));
 let browser,server;
 try{
- const fixture=await readFile(resolve('tests/browser/vault-protection.html'),'utf8'),script=fixture.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
- assert.ok(script,'Vault browser qualification fixture is missing');
- await build({stdin:{contents:script.replaceAll("from '/src/","from './src/"),resolveDir:process.cwd(),sourcefile:'vault-qualification.ts'},bundle:true,platform:'browser',format:'esm',outfile:join(directory,'qualification.js'),logLevel:'silent'});
- const javascript=await readFile(join(directory,'qualification.js')),html=fixture.replace(/<script type="module">[\s\S]*?<\/script>/,'<script type="module" src="/qualification.js"></script>');
+ const routes=new Map();
+ for(const [name,path] of [['vault-protection','/'],['private-vault','/history']]){
+  const fixture=await readFile(resolve('tests/browser/'+name+'.html'),'utf8'),script=fixture.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script,'Missing browser fixture '+name);
+  const entry='/'+name+'.js',file=join(directory,name+'.js');
+  await build({stdin:{contents:script.replaceAll("from '/src/","from './src/"),resolveDir:process.cwd(),sourcefile:name+'.ts'},bundle:true,platform:'browser',format:'esm',outfile:file,logLevel:'silent'});
+  routes.set(entry,['application/javascript',await readFile(file)]);
+  routes.set(path,['text/html',fixture.replace(/<script type="module">[\s\S]*?<\/script>/,'<script type="module" src="'+entry+'"></script>')]);
+ }
  server=createServer((request,response)=>{
-  if(request.url==='/'){response.writeHead(200,{'Content-Type':'text/html'}).end(html);return;}
-  if(request.url==='/qualification.js'){response.writeHead(200,{'Content-Type':'application/javascript'}).end(javascript);return;}
+  const route=routes.get(request.url);
+  if(route){response.writeHead(200,{'Content-Type':route[0]}).end(route[1]);return;}
   response.writeHead(404).end();
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
@@ -32,6 +37,12 @@ try{
  await page.waitForFunction(()=>Boolean(window.qualification),{timeout:30000});
  const result=await page.evaluate(()=>window.qualification);
  assert.equal(result.passed,true,JSON.stringify(result));assert.equal(result.encryptedStorage,true);assert.equal(result.concurrentConflictRefused,true);assert.equal(result.financialActions,0);
+ await page.goto(origin+'/history');
+ await page.locator('#run').click();
+ await page.waitForFunction(()=>/^(PASS|FAIL)/.test(document.querySelector('#output').textContent),null,{timeout:60000});
+ const history=await page.locator('#output').textContent();
+ assert.match(history,/^PASS/,history);
+ console.log('Verified encrypted history reuse, append, concurrent writes and cold reopen.');
  assert.deepEqual(errors,[]);assert.deepEqual(external,[],'Vault qualification attempted an external service');
  console.log(JSON.stringify(result));
 }finally{

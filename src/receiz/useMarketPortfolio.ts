@@ -7,10 +7,26 @@ export function useMarketPortfolio(identity:OpenIdentity|null,active:boolean){
  useEffect(()=>{if(!identity)return;const owner=identity.binding.artifactSha256;return()=>publishOpenPortfolio(owner,null);},[identity]);
  useEffect(()=>{
   if(!identity||!active||!identity.marketPortfolio)return;let alive=true,unsubscribe:undefined|(()=>void);const owner=identity.binding.artifactSha256;
-  const publish=(data:MarketPortfolio|null,busy=false,error=false)=>{if(alive){setView({owner:identity,data,busy,error});publishOpenPortfolio(owner,data);}};
+  let last:typeof view=null;
+  const publish=(data:MarketPortfolio|null,busy=false,error=false)=>{
+   if(!alive||last&&last.data===data&&last.busy===busy&&last.error===error)return;
+   if(!last||last.data!==data)publishOpenPortfolio(owner,data);
+   last={owner:identity,data,busy,error};
+   setView(last);
+  };
   publish(identity.knownMarketPortfolio?.()??null,true);
   let refresh:()=>void=()=>{};
-  void identity.marketPortfolio().then(api=>{if(!alive)return;unsubscribe=api.subscribe(()=>publish(api.known()));refresh=()=>{void api.refresh().then(()=>publish(api.known()),()=>publish(api.known(),false,true));};publish(api.known(),true);refresh();},()=>publish(identity.knownMarketPortfolio?.()??null,false,true));
+  void identity.marketPortfolio().then(api=>{
+   if(!alive)return;
+   unsubscribe=api.subscribe(()=>publish(api.known()));
+   let pending=false;
+   refresh=()=>{
+    if(pending)return;
+    pending=true;
+    void api.refresh().then(()=>{pending=false;publish(api.known());},()=>{pending=false;publish(api.known(),false,true);});
+   };
+   publish(api.known(),true);refresh();
+  },()=>publish(identity.knownMarketPortfolio?.()??null,false,true));
   const wake=()=>{if(document.visibilityState==='visible')refresh();};addEventListener('online',wake);addEventListener('focus',wake);document.addEventListener('visibilitychange',wake);
   return()=>{alive=false;unsubscribe?.();removeEventListener('online',wake);removeEventListener('focus',wake);document.removeEventListener('visibilitychange',wake);};
  },[identity,active]);
