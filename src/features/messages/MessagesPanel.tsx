@@ -78,7 +78,7 @@ export interface MessagesPanelProps {
   onVisit?:(destination:BankDestination)=>void;
   identity:OpenIdentity;active:boolean;onClose():void;onOpen?():void;onPreparePayment?:(recipient?:{userId:string;username:string})=>void;
   heldLedger?:HeldMindLedger;
-  twinContextRecords?:ReadonlyArray<{id:string;title:string;text:string}>;
+  twinContextRecords?:TwinRecords|(()=>TwinRecords);
   initialRecipient?:{id:number;person:{userId:string;username:string;displayName:string;avatarUrl:string|null}}|null;
   initialNotification?:NotificationTarget|null;
   initialEmailMessage?:EmailMessageObservation|null;
@@ -175,6 +175,7 @@ function pollMessages(refresh:()=>void,remaining:number){
  else tick();
  return ()=>window.clearTimeout(timer);
 }
+type TwinRecords=ReadonlyArray<{id:string;title:string;text:string}>;
 function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePayment,heldLedger,twinContextRecords=[],initialRecipient,initialNotification,initialEmailMessage,initialMeeting,initialBusinessRequest,onBusinessConsumed}:MessagesPanelProps){
   const [organizerEntry,setOrganizerEntry]=useState<OrganizerEntry|null>(null),[lastOrganizerEntry,setLastOrganizerEntry]=useState<OrganizerEntry|null>(null);
   const messagesHost=useRef<HTMLDivElement>(null);
@@ -637,7 +638,7 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
       const work=tasks.slice(0,4).map(task=>({id:task.id,actions:task.actions,title:task.title.slice(0,80),status:task.status,summary:task.summary.slice(0,180),nextAction:task.nextAction.slice(0,100)}));
       return{id:'setup:'+receipt.id,title:receipt.title,text:JSON.stringify({status:receipt.status,summary:receipt.summary,...(work.length?{work,progressAvailable:!receipt.workUnavailable}:{}),...(receipt.domain?{hostname:receipt.domain.hostname,warning:receipt.domain.warning}:{}),...(receipt.details?{nativeResultExcerpt:receipt.details.slice(0,1200)}:{})})};
     });
-    let records:ReadonlyArray<{id:string;title:string;text:string}>;try{const source=workspaceScope?(api.knownMessages(workspaceScope.conversationId)??page):null;if(workspaceScope&&(!workspaceReady||!source))throw Error('Open the selected relationship before asking your Twin.');records=openingId?[]:source?relationshipContext(source,api.accountUid,text):automaticTwinOwnerContext(text,twinContextRecords,receipts);}catch(cause){setNotice(errorText(cause));return;}
+    let records:ReadonlyArray<{id:string;title:string;text:string}>;try{const source=workspaceScope?(api.knownMessages(workspaceScope.conversationId)??page):null;if(workspaceScope&&(!workspaceReady||!source))throw Error('Open the selected relationship before asking your Twin.');records=openingId?[]:source?relationshipContext(source,api.accountUid,text):automaticTwinOwnerContext(text,typeof twinContextRecords==='function'?twinContextRecords():twinContextRecords,receipts);}catch(cause){setNotice(errorText(cause));return;}
     const question:MoneyQuestion={message:text,requestId,threadKey:selectedTwinKey,quoteExpiresAt:new Date(Date.now()+5*60*1000).toISOString(),...(identity.businessSetup?{businessSetup:true}:{}),...(identity.organizer?{organizerTools:true}:{}),...(identity.twinWorkspace?{worldTools:true,worldWorkActions:true}:{}),...(identity.sealRecordExport&&identity.proofLibrary?{documentTools:true}:{}),...(identity.receizTools?{receizTools:true}:{}),...(!conversational&&identity.moneyTools?{moneyTools:true}:{}),...(records.length?{context:{schema:'receiz.owner-twin.context.v1',ownerUid:api.accountUid,disclosure:'owner-approved-for-this-request',records:records.map(({id,title,text})=>({id,title,text}))}}:{})};
     const pending=controller();twinWork.current.set(requestId,question);twinTurnOwners.current.set(requestId,selectedTwinKey);followLatest.current=true;setBusy(true);setNotice('');
     setExchanges(rows=>[...rows,openingTwinExchange(question)]);if(!openingId)setTwinDraft('');if(!conversational)setPendingTwin(question);
@@ -857,7 +858,7 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
       if(!workspace||['sent','created'].includes(workspace.snapshot().phase)){created=true;
         if(privateWork){const {createOwnerDocumentWorkspace}=await import('../../receiz/owner-document-workspace');if(!live()||twinThreadRef.current!==context)return;
           const recent=[...twinHistory.slice(-6).map(row=>({id:'twin:'+row.id,title:row.role==='user'?'Your earlier message':'Your agent’s earlier work',text:row.body.slice(0,1600)})),...exchanges.slice(-4).flatMap(row=>[{id:'question:'+row.id,title:'Your message',text:row.question.slice(0,1600)},...row.reply.message?[{id:'answer:'+row.id,title:'Your agent’s work',text:row.reply.message.slice(0,1600)}]:[]])];
-          workspace=createOwnerDocumentWorkspace({identity,api,threadKey:context,parties,context:workspaceScope?relationshipContext(api.knownMessages(workspaceScope.conversationId)??page!,api.accountUid,instruction):automaticTwinOwnerContext(instruction,twinContextRecords,recent),files:selectedTwinFiles.current,isCurrent:()=>live()&&providerOwner.current===identity&&twinThreadRef.current===context&&documentOpen.current===context});
+          workspace=createOwnerDocumentWorkspace({identity,api,threadKey:context,parties,context:workspaceScope?relationshipContext(api.knownMessages(workspaceScope.conversationId)??page!,api.accountUid,instruction):automaticTwinOwnerContext(instruction,typeof twinContextRecords==='function'?twinContextRecords():twinContextRecords,recent),files:selectedTwinFiles.current,isCurrent:()=>live()&&providerOwner.current===identity&&twinThreadRef.current===context&&documentOpen.current===context});
         }else{const {createChatDocumentWorkspace}=await import('../../receiz/chat-document-workspace');if(!live()||selection.current!==context||!selected)return;workspace=createChatDocumentWorkspace({identity,api,conversation:api.knownMessages(context)?.conversation??selected,parties,isCurrent:()=>live()&&providerOwner.current===identity&&selection.current===context&&documentOpen.current===context});}
         documentWorkspaces.current.set(context,workspace);
       }

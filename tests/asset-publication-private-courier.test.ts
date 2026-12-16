@@ -20,7 +20,7 @@ afterEach(()=>{vi.unstubAllGlobals();adoption.forgetAssetPublicationAdmissions()
 // Scheduling owns no proof authority. Each case uses actual preferred-SDK
 // sealed/admitted protected Originals and the actual Native private writer.
 // Only public/private HTTP byte-provider ports and the checkpoint store are fixtures.
-for(const mode of ['normal','failure','abort'] as const)it(`independent public Source progresses with two bounded private jobs: ${mode}`,async()=>{
+for(const mode of ['normal','failure','abort','lost-completion'] as const)it(`independent public Source progresses with two bounded private jobs: ${mode}`,async()=>{
 const lockTails=new Map<string,Promise<void>>();
 const store=new Map<string,string>(),events=new EventTarget(),storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>store.set(k,v),removeItem:(k:string)=>store.delete(k),key:(i:number)=>[...store.keys()][i]??null,get length(){return store.size;}};
 Object.defineProperty(globalThis,'indexedDB',{configurable:true,value:new IDBFactory()});Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
@@ -46,7 +46,7 @@ for(let i=0;i<3;i++){
  originals.push({digest:prepared.reference.artifactSha256,file:prepared.artifact,content,exact:new Uint8Array(await prepared.artifact.arrayBuffer())});
 }
 assert.equal(new Set(originals.map(x=>x.content.protectedOriginal.file.sha256)).size,3,'private Originals must not share the Native per-file transfer key');originals.sort((a,b)=>a.digest.localeCompare(b.digest));const byDigest=new Map(originals.map(x=>[x.digest,x]));let state:publication.AssetPublicationState|null=null;const readState=()=>state as publication.AssetPublicationState;
-const gate=deferred(),privateEntered=deferred(),thirdPublicStarted=deferred(),publicAttempts:string[]=[],privateAttempts:string[]=[];let failPrivate=mode==='failure';const providerFinished=deferred(),recoveryFinished=deferred();const lifetime=new AbortController();let seedIndex=0,activePrivate=0,maxPrivate=0;
+const gate=deferred(),privateEntered=deferred(),thirdPublicStarted=deferred(),publicAttempts:string[]=[],privateAttempts:string[]=[];const recover=mode==='failure'||mode==='lost-completion';let failPrivate=recover,puts=0,checks=0;const providerFinished=deferred(),recoveryFinished=deferred();const lifetime=new AbortController();let seedIndex=0,activePrivate=0,maxPrivate=0;
 const receipt=(source:any)=>({status:'published' as const,artifactDigest:source.digest,operationCount:3,visibleChildCount:3});
 // These fixtures create only the existing encrypted-checkpoint shape. They do
 // not admit any public Source or stand in for the server receiver. All three
@@ -66,7 +66,7 @@ vi.stubGlobal('fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
  const url=new URL(String(input),'https://bankeiz.test');
  if(url.origin==='https://bankeiz.test')return relayNativeAccount(new Request(url,init));
  if(url.origin==='https://fixture.supabase.co'){
-  assert.equal(init?.method,'PUT');assert.equal(init?.credentials,'omit');
+  puts++;assert.equal(init?.method,'PUT');assert.equal(init?.credentials,'omit');
   const exact=new Uint8Array(await new Response(init?.body).arrayBuffer());
   const digest=await r.sha256ReceizBytes(exact);
   assert.equal(url.pathname,`/storage/v1/object/upload/sign/${privateBucket}/originals/${uid}/${digest}.png`,'private PUT carries exact sealed bytes');
@@ -76,6 +76,11 @@ vi.stubGlobal('fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
  assert.equal(new Headers(init?.headers).get('x-receiz-profile-username'),username);
  const body=JSON.parse(String(init?.body)),path=`originals/${uid}/${body.sha256Hex}.png`;
  const source=originals.find(x=>x.content.protectedOriginal.file.sha256===body.sha256Hex);assert.ok(source,'private transport must select one exact admitted Original');
+ if(mode==='lost-completion'&&!failPrivate){
+  assert.equal(body.action,undefined);
+  if(++checks===3)recoveryFinished.resolve();
+  return Response.json({ok:true,provider:'supabase',upload:{path,sha256Hex:body.sha256Hex,size:body.size,mime:body.mime,storage:{bucket:privateBucket,path},alreadyStored:true}});
+ }
  if(body.action==='complete'){
   assert.equal(body.path,path);
   privateAttempts.push(source.digest);activePrivate++;maxPrivate=Math.max(maxPrivate,activePrivate);
@@ -106,9 +111,16 @@ if(mode==='normal'){
   await assert.rejects(foreign.deliverPrivateOriginal(originals[2].file),(error:Error)=>{foreignErrors.push(error.message);return /OWNER_MISMATCH/.test(error.message);});assert.equal(requests,0);
  }
 }
-const failedBeforeRecovery=mode==='failure'?[readState(),...readState().pendingSources??[]].filter(x=>x.privateOriginalDeliveryPending).length:null;
-if(mode==='failure'){
+const failedBeforeRecovery=recover?[readState(),...readState().pendingSources??[]].filter(x=>x.privateOriginalDeliveryPending).length:null;
+if(recover){
  assert.equal(failedBeforeRecovery,3,'all failed private intents remain durable');const beforePublic=[...publicAttempts];failPrivate=false;actualPrivate=await openPrivate(await f.reloadRuntime());courier.start();await courier.done();await recoveryFinished.promise;for(let i=0;i<20;i++)await new Promise<void>(resolve=>setImmediate(resolve));assert.equal([readState(),...readState().pendingSources??[]].filter(x=>x.privateOriginalDeliveryPending).length,0,'cold native module resumes exact private-only custody');assert.deepEqual(publicAttempts,beforePublic,'private-only recovery never republishes public Source');
+ if(mode==='lost-completion'){
+  for(let wake=0;wake<12;wake++){courier.start();await courier.done();}
+  assert.equal(checks,3,'one check per unconfirmed Original, none after receipt');
+  assert.equal(puts,3,'only the three initial uploads');
+  assert.deepEqual(publicAttempts,beforePublic);
+  assert.deepEqual(publication.readPendingAssetPublicationDigests(state,owner),[]);
+ }
 }
 const evidence={case:'actual current courier and createAsset: two stalled private-only checkpoints precede third genuine held Original public delivery',sdkIssuedOriginals:originals.map(x=>x.digest),distinctPrivateOriginalDigests:originals.map(x=>x.content.protectedOriginal.file.sha256),beforePrivateReleased:before,afterRelease:{publicAttempts,privateAttempts,privateErrors,foreignErrors,maxPrivate,failedBeforeRecovery,privateEffectsRemaining:[readState(),...readState().pendingSources??[]].filter(x=>x.privateOriginalDeliveryPending).length,mode},boundaries:'Genuine SDK Original Source admission/custody; actual extracted scheduler/createAsset and real checkpoint controller. Public/private HTTP transport ports only; no actual server append or deployed/phone claim.'};console.info(JSON.stringify(evidence));assert.equal(maxPrivate,2);{assert.equal(before.privateAttempts.length,2,'repeated wakes cannot execute a third private transfer while slots are occupied');assert.ok(before.publicAttempts.includes(originals[2].digest));assert.equal(readState().status,'published');if(mode==='abort')assert.equal(privateAttempts.length,2,'cancelled queued private work never begins');if(mode==='abort')assert.equal([readState(),...readState().pendingSources??[]].filter(x=>x.privateOriginalDeliveryPending).length,3,'failed/cancelled private work stays durable');}assert.ok(publicAttempts.includes(originals[2].digest),'fixture must reach third Source once private work is released');assert.ok(before.publicAttempts.includes(originals[2].digest),'independent third public Source must start while the first two optional private transfers remain stalled');
 

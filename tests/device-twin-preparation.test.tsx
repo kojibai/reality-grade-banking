@@ -151,3 +151,40 @@ it('serializes a follow-up against the completed reply and drops deferred work o
   act(()=>root.unmount());vi.useRealTimers();vi.unstubAllGlobals();
  }
 });
+
+it.each([['iPhone','Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X)'],['MacIntel','Mozilla/5.0 (Macintosh; Intel Mac OS X)']])('answers free turns on %s without reopening an idle model after resume',async(platform,userAgent)=>{
+ const owner={},root=createRoot(document.createElement('div')),commit=vi.fn(),terminate=vi.fn(),created=vi.fn();
+ let worker!:Worker,compose!:ReturnType<typeof useDeviceTwin>['compose'];
+ vi.stubGlobal('navigator',{gpu:{},onLine:true,platform,userAgent,maxTouchPoints:5});
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ vi.stubGlobal('isSecureContext',true);
+ vi.stubGlobal('Worker',class{
+  terminate=terminate;postMessage=vi.fn();
+  constructor(){created();worker=this as unknown as Worker;}
+ });
+ vi.stubGlobal('requestIdleCallback',(fn:()=>void)=>setTimeout(fn,0));
+ vi.stubGlobal('cancelIdleCallback',clearTimeout);
+ vi.useFakeTimers();
+ function Chat(){compose=useDeviceTwin(true,owner,'private').compose;return null;}
+ try{
+  await act(async()=>root.render(<Chat/>));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(created).not.toHaveBeenCalled();
+  act(()=>compose({id:'1',question:'Help me draft a plan'},[],null,commit));
+  await vi.advanceTimersByTimeAsync(80);
+  await act(async()=>{worker.onmessage!(new MessageEvent('message',{data:{type:'ready'}}));});
+  expect(worker.postMessage).toHaveBeenCalledOnce();
+  await act(async()=>{worker.onmessage!(new MessageEvent('message',{data:{type:'done',value:'Draft'}}));});
+  expect(commit).toHaveBeenCalledWith('Draft');
+  const hidden=vi.spyOn(document,'hidden','get').mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(terminate).toHaveBeenCalledOnce();
+  hidden.mockRestore();
+  for(let i=0;i<30;i++){
+   window.dispatchEvent(new Event('online'));
+   document.dispatchEvent(new Event('visibilitychange'));
+   await vi.advanceTimersByTimeAsync(100);
+  }
+  expect(created).toHaveBeenCalledOnce();
+ }finally{act(()=>root.unmount());vi.restoreAllMocks();vi.useRealTimers();vi.unstubAllGlobals();}
+});

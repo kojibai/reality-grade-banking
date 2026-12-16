@@ -6,11 +6,14 @@ import {publicSigilQuoteAtPulse,publicSportsQuoteAtPulse,publicSportsCapitalizat
 import type {MarketUnitCalculation,MarketQuoteMovementCalculation} from './calculation';
 /** Revalue retained public operands locally. A failed collection read cannot
  * freeze supported object prices, and an unsupported object gains no model. */
-export function publicCatalogAtPulse<T extends PublicMarketPricingCatalog|null>(catalog:T,source:MarketCapSource|null,pulse:number,selectedItemId?:string|null,explain?:(id:string,value:MarketUnitCalculation)=>void,explainMovement?:(value:MarketQuoteMovementCalculation)=>void):T{
+export function publicCatalogAtPulse<T extends PublicMarketPricingCatalog|null>(catalog:T,source:MarketCapSource|null,pulse:number,selectedItemId?:string|null|ReadonlySet<string>,explain?:(id:string,value:MarketUnitCalculation)=>void,explainMovement?:(value:MarketQuoteMovementCalculation)=>void):T{
  if(!catalog||!Number.isSafeInteger(pulse)||pulse<0)return catalog;
+ if(selectedItemId!=null&&typeof selectedItemId!=='string'&&!selectedItemId.size)return catalog;
  let quoteMove:number|undefined;
  return {...catalog,items:catalog.items.map(item=>{
-  if(selectedItemId!==undefined&&selectedItemId!==null&&item.id!==selectedItemId)return item;
+  if(selectedItemId!=null&&(typeof selectedItemId==='string'
+    ?item.id!==selectedItemId
+    :!selectedItemId.has(item.id)&&!selectedItemId.has(item.assetId)))return item;
   const asset=item.nativeAsset,currency=asset?.currency;
   if(currency){
    const priceUsd=Number(heldCurrencyQuote(asset.id,currency.symbol,currency.priceUsdCentsPerUnit))/100;

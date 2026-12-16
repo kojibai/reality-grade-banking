@@ -29,6 +29,20 @@ function retainWalletPoints(history: readonly WalletPoint[]): WalletPoint[] {
 }
 /** Merge display observations beneath their already-admitted same-account sources. */
 export function mergeWalletPoints(histories: readonly (readonly WalletPoint[])[], userId: string): WalletPoint[] {
+  // An ordinary pulse appends one strictly newer point. Ordered, disjoint
+  // coordinates already satisfy the merge rules. Keep the full merge for
+  // ties (including recorded quotes), out-of-order history or mixed owners.
+  if(histories.length===2 && histories[1].length===1){
+    const [prior,[next]]=histories;
+    let previous=-Infinity;
+    const ordered=(point:WalletPoint)=>{
+      const at=Date.parse(point.at);
+      if(point.userId!==userId||!Number.isFinite(at)||at<=previous)return false;
+      previous=at;
+      return true;
+    };
+    if(prior.every(ordered)&&ordered(next))return retainWalletPoints([...prior,next]);
+  }
   const points = new Map<string, WalletPoint>(), observedCoordinates = new Set<string>();
   for (const history of histories) for (const point of history) {
     if (point.userId !== userId) continue;

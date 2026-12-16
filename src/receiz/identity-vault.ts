@@ -278,7 +278,7 @@ export async function loadDepositSources(binding: { artifactSha256: string }, op
   try {
     const store = db.transaction('sources').objectStore('sources');
     values = options.digests ? (await Promise.all([...new Set(options.digests)].map(digest => new Promise<PrivateSource | undefined>((resolve, reject) => { const req = store.get(`${binding.artifactSha256}|${digest}`); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); })))).filter((value): value is PrivateSource => Boolean(value))
-      : await new Promise((resolve, reject) => { const req = store.getAll(); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+      : await new Promise((resolve, reject) => { const prefix=binding.artifactSha256+'|'; const req = store.getAll(typeof IDBKeyRange==='undefined'?undefined:IDBKeyRange.bound(prefix,prefix+'\uffff')); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
   } finally { db.close(); }
   const sources: { bytes: Uint8Array; filename: string; role?: PrivateSource['role'] }[] = [];
   for (const value of values.filter(value => value.identityDigest === binding.artifactSha256 && (!options.originalsOnly || !value.role))) {

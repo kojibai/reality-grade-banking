@@ -1,5 +1,8 @@
 import {neuronAssetId} from '../../receiz/public-asset-page';
-import {baseMicros,dollars,useNeuronMarket} from '../messages/neuron-pulse';
+import {dollars,useDisplayedPulses,useNeuronMarket} from '../messages/neuron-pulse';
+import {neuronWindow,usePriceTimeline} from '../messages/NeuronTimeline';
+import {readDays,utcDay} from '../messages/neuron-days';
+import {ArrowDownRight,ArrowUpRight} from 'lucide-react';
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {formatMoney} from '../../core/money';
 import {heldCurrencyPriceHistory,unitDollars,heldCurrencyQuote,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
@@ -13,30 +16,50 @@ export function useCurrencyQuote({assetId,currency,sealedAt}:CurrencyMarket){
     ()=>currency.priceUsdCentsPerUnit);
 }
 
-// Only a visible Market row follows the pulse. Ledger event prices remain held.
-function NeuronListingPrice(){
+// Only visible listing rows follow the pulse. Settled event amounts stay historical.
+function NeuronListingPrice({className}:{className?:string}){
+
   const ref=useRef<HTMLElement>(null);
   const [visible,setVisible]=useState(false);
   useEffect(()=>{
-    if(!ref.current||typeof IntersectionObserver==='undefined')return;
+    if(!ref.current)return;
+    if(typeof IntersectionObserver==='undefined'){setVisible(true);return;}
     const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting));
     observer.observe(ref.current);
     return ()=>observer.disconnect();
   },[]);
-  const {series,pulse,unavailable}=useNeuronMarket(visible);
-  const point=series.at(-1);
-  const live=point?.pool?.assetId===neuronAssetId?point:undefined;
-  return <strong ref={ref} title="NEU base price before the purchase spread">
-    {live?<>{dollars(baseMicros(live))}<small style={{display:"block"}}>{unavailable||live.pulse!==pulse?'Last base':live.pool?.paused?'Buys paused':'Base per NEU'}</small></>:'Live quote'}
-  </strong>;
+  const {series,pulse,unavailable,offline}=useNeuronMarket(visible);
+  const recent=useDisplayedPulses(series);
+  const timeline=usePriceTimeline(recent);
+  const day=utcDay();
+  useEffect(()=>{
+    if(visible&&!offline)void readDays(day,true,true).catch(()=>{});
+  },[visible,offline,day]);
+  const last=timeline.at(-1)??null;
+  const price=last?.[1]??recent.at(-1)?.price;
+  const opening=last?timeline[neuronWindow(timeline,'1D').lo]:undefined;
+  const delta=opening&&last&&opening[0]<last[0]?100*(last[1]/opening[1]-1):null;
+  const stale=unavailable||!series.length||(last?.[0]??recent.at(-1)?.pulse)!==pulse;
+  const label=stale?'Last recorded NEU rate':'NEU usage rate';
+  return <span className={className?`${className} price-stack`:undefined} style={className?undefined:{display:"contents"}} title={label+' · 1D change'}>
+    <strong ref={ref}>{price===undefined?'—':dollars(price)}</strong>
+    {delta!==null&&<span className={delta>0?'positive':delta<0?'negative':undefined} style={{display:'inline-flex',alignItems:'center',gap:2}}>
+      {delta>0?<ArrowUpRight size={12}/>:delta<0?<ArrowDownRight size={12}/>:null}
+      {delta>0?'+':''}{delta.toFixed(Math.abs(delta)<0.01&&delta!==0?4:2)}%
+    </span>}
+    {series.at(-1)?.pool?.paused&&<small>Buys paused</small>}
+  </span>;
 }
 
-export function CurrencyMarketPrice({className,listing,...market}:CurrencyMarket&{className?:string;listing?:boolean}){
+export function CurrencyMarketPrice({className,...market}:CurrencyMarket&{className?:string;listing?:boolean}){
+  if(market.assetId===neuronAssetId&&market.currency.issueOnPurchase&&market.currency.symbol==='NEU')return <NeuronListingPrice className={className}/>;
+  return <HeldCurrencyPrice {...market} className={className}/>;
+}
+
+function HeldCurrencyPrice({className,...market}:CurrencyMarket&{className?:string}){
   const quote=useCurrencyQuote(market);
   const micros=useSyncExternalStore(subscribeCurrencyPriceHistory,
     ()=>heldCurrencyPriceHistory(market.assetId,market.currency.symbol).at(-1)?.unitMicros,()=>undefined);
-  if(listing&&market.assetId===neuronAssetId&&market.currency.issueOnPurchase&&market.currency.symbol==='NEU')return <NeuronListingPrice/>;
   if(micros)return <strong className={className} title="Last settled trade">{unitDollars(micros)}</strong>;
-  if(market.currency.issueOnPurchase&&market.currency.symbol==='NEU')return <strong className={className}>Live quote</strong>;
   return <strong className={className} title={`Market price per ${market.currency.symbol}`}>{formatMoney(quote)}</strong>;
 }

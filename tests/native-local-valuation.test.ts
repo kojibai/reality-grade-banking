@@ -81,3 +81,32 @@ it('permits supported current reconciliation after the held financial head has g
  value.history![1]={...value.history![1],kaiUPulse:'3000000',at:walletPointTime('3000000')};value.observedAt=walletPointTime('3000000');
  const identity=await open();try{expect((await identity.refreshLocalValuation!())?.wallet.totalUsdCents).toBe('8285');expect(p.network).not.toHaveBeenCalled();}finally{identity.dispose();}
 });
+
+it('projects repeated display pulses from the same sealed operands and flushes the latest display only once',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {parseSharedWallet}=await import('../src/receiz/shared-wallet');
+ const {currentWalletObservation,advanceCurrentWalletObservation}=await import('../src/receiz/current-wallet-valuation');
+ const data=JSON.parse(readFileSync(new URL('./fixtures/current-balance/mixed.json',import.meta.url),'utf8'));
+ const wallet=parseSharedWallet(data,data.wallet.userId);
+ const held=currentWalletObservation(wallet)!;
+ expect(held).toBeTruthy();
+ p.known=held;
+ const target=new EventTarget();
+ vi.stubGlobal('addEventListener',target.addEventListener.bind(target));
+ try{
+  const identity=await open();
+  try{
+   for(let n=1;n<=36;n++){
+    p.now=String(BigInt(held.historyBasis!.endKaiUPulse)+BigInt(n)*1000000n);
+    expect(await identity.refreshLocalValuation!()).toBeTruthy();
+   }
+   expect(p.save).not.toHaveBeenCalled();
+   expect(p.network).not.toHaveBeenCalled();
+   expect(identity.knownWallet()!.wallet).toEqual(advanceCurrentWalletObservation(held,p.now)!.wallet);
+   target.dispatchEvent(new Event('pagehide'));
+   target.dispatchEvent(new Event('pagehide'));
+   await vi.waitFor(()=>expect(p.save).toHaveBeenCalledTimes(1));
+   expect(p.save.mock.calls[0][1]).toEqual(identity.knownWallet()!.wallet);
+  }finally{identity.dispose();}
+ }finally{vi.unstubAllGlobals();}
+});

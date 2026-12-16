@@ -35,8 +35,8 @@
 .bank-neurons>.subtle-link {margin:16px 0}
 .dual-actions + .bank-neuron-graph {margin-top:18px}
 .bank-neuron-graph {font-variant-numeric:tabular-nums;font-size:12px;line-height:1.45;min-width:0;max-width:100%;text-align:left}
-.bank-neuron-graph .neuron-facts {margin:10px 0;display:grid;gap:8px;line-height:1.5}
-.bank-neuron-graph .neuron-facts>div {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+.bank-neuron-graph .neuron-facts {margin:14px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;line-height:1.5;font-size:clamp(12px,3.5vw,13px)}
+.bank-neuron-graph .neuron-facts>div {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
 .bank-neuron-graph .neuron-facts dt {color:var(--bank-text-secondary,inherit);overflow-wrap:normal}
 .bank-neuron-graph .neuron-facts dd {margin:0 0 0 auto;text-align:right;font-weight:600}
 .bank-neuron-graph summary::-webkit-details-marker {display:none}
@@ -44,6 +44,7 @@
 .bank-neuron-graph button {min-width:0}
 
 .bank-neuron-graph>div {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px}
+.bank-neuron-graph .neuron-sample {flex-basis:100%;color:var(--bank-text-secondary,inherit);font-size:11px}
 .bank-neuron-graph strong {font-size:16px;letter-spacing:-.4px}
 .bank-neuron-graph>svg {margin-block:5px}
 .bank-neuron-graph svg {color:var(--bank-link,#3155d5);display:block}

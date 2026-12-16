@@ -58,3 +58,20 @@ it('keeps price extrema in time order and bounds the Wallet sparkline',async()=>
   expect(line).toMatch(/^M7 38.* 8L.* 68L.*307 38$/);
  }finally{await act(async()=>root.unmount());}
 });
+
+it('keeps the last price marker mounted through ticks, a pending quote and inspection',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const render=(selected:number,pulse?:number)=>act(async()=>root.render(<NeuronPlot
+   samples={[{index:0,value:1},{index:1,value:2}]} slots={2} pulse={pulse} name="Price"
+   selected={selected} describe={String} inspect={()=>{}}/>));
+ try{
+  await render(-1,1);
+  const head=host.querySelector('g[transform="translate(307 8)"]');
+  expect(head).toBeTruthy();
+  for(const [selected,pulse] of [[-1,undefined],[-1,2],[0,2],[-1,3]] as const){
+   await render(selected,pulse);
+   expect(host.querySelector('g[transform="translate(307 8)"]')).toBe(head);
+   expect(host.querySelector('svg')?.getAttribute('aria-valuenow')).toBe(selected===0?'0':'1');
+  }
+ }finally{await act(async()=>root.unmount());}
+});

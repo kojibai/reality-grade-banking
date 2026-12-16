@@ -19,17 +19,17 @@ function harness(){
  class HeldWorker {
   onmessage:((event:{data:{id:number;investments:InvestmentHistory|null}})=>void)|null=null;onerror:(()=>void)|null=null;
   messages:{id:number;pulse:number;investmentRows?:InvestmentHistoryRow[]}[]=[];rows:InvestmentHistoryRow[]=[];history:InvestmentHistory|null=null;
-  constructor(){workers.push(this);}postMessage(message:HeldWorker['messages'][number]){this.messages.push(message);}terminate(){}
+  terminated=false;constructor(){workers.push(this);}postMessage(message:HeldWorker['messages'][number]){this.messages.push(message);}terminate(){this.terminated=true;}
   async complete(){const message=this.messages.at(-1)!;if(message.investmentRows)this.rows=message.investmentRows;this.history=await buildInvestmentHistory(this.rows,message.pulse,()=>true,async()=>{},this.history);this.onmessage?.({data:{id:message.id,investments:this.history}});}
  }
  vi.stubGlobal('Worker',HeldWorker);
  const host=document.createElement('div'),root=createRoot(host),frames:(string|null)[]=[];
- function Probe({value,items,pulse=14000200}:{value:MarketPortfolio;items:PublicMarketItem[];pulse?:number}){
-  const history=useInvestmentHistory(value,items,null,pulse,true,true);
+ function Probe({value,items,pulse=14000200,visible=true}:{visible?:boolean;value:MarketPortfolio;items:PublicMarketItem[];pulse?:number}){
+  const history=useInvestmentHistory(value,items,null,pulse,true,visible);
   useLayoutEffect(()=>{frames.push(host.querySelector('path[fill="none"]')?.getAttribute('d')??null);});
   return <InvestmentChart history={history} value="3000"/>;
  }
- return{workers,host,root,frames,render:async(value:MarketPortfolio,items=[item],pulse=14000200)=>act(async()=>root.render(<Probe value={value} items={items} pulse={pulse}/>)),path:()=>host.querySelector('path[fill="none"]')?.getAttribute('d')};
+ return{workers,host,root,frames,render:async(value:MarketPortfolio,items=[item],pulse=14000200,visible=true)=>act(async()=>root.render(<Probe visible={visible} value={value} items={items} pulse={pulse}/>)),path:()=>host.querySelector('path[fill="none"]')?.getAttribute('d')};
 }
 it('keeps the completed investment curve through an equivalent portfolio/catalog refresh without a flat frame',async()=>{
  const h=harness(),p=portfolio();
@@ -78,4 +78,18 @@ it('renders a full explicitly legacy UTC curve when exact certificate time has n
  const h=harness(),p=portfolio();p.positions[0].shareQuantityMicro='2000000';p.trades[0].kaiUPulse='14000100000000';p.shareMovements=[{id:'certificate-export',marketItemId:item.id,kind:'certificate-export',shareQuantityMicroDelta:'-500000',kaiUPulse:null,kaiBasis:'legacy-chronos-projection',at:new Date(marketPulseTime(14000150)).toISOString()}];
  try{await h.render(p);expect(h.workers).toHaveLength(1);await act(async()=>h.workers[0].complete());expect(h.path()).toContain('C');expect(h.host.querySelectorAll('.periods button')).toHaveLength(6);expect(h.host.textContent).toContain('Legacy UTC history');expect(h.workers[0].rows[0]).toHaveProperty('timeBasis','legacy-chronos-projection');}
  finally{act(()=>h.root.unmount());}
+});
+
+it('keeps the prepared curve while hidden and releases the worker until Assets resumes',async()=>{
+ const h=harness(),p=portfolio();
+ try{
+  await h.render(p,[item],14000200,false);
+  await act(async()=>h.workers[0].complete());
+  const path=h.path();expect(path).toContain('C');expect(h.workers[0].terminated).toBe(true);
+  for(let i=1;i<=20;i++)await h.render(p,[item],14000200+i,false);
+  expect(h.workers).toHaveLength(1);
+  await h.render(p,[item],14000221,true);
+  expect(h.path()).toEqual(path);
+  expect(h.workers[1].messages[0]).toMatchObject({investmentHistory:h.workers[0].history,pulse:14000221});
+ }finally{act(()=>h.root.unmount());}
 });

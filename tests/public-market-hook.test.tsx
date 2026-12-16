@@ -295,3 +295,18 @@ it('selects the accepted Showcase successor without letting a display timestamp 
  let state!:ReturnType<typeof usePublicMarket>;function Probe(){state=usePublicMarket(false,true);return null;}const root=createRoot(document.createElement('div'));
  try{await act(async()=>root.render(<Probe/>));const {publishDiscoveredPublicCatalog}=await import('../src/receiz/asset-publication-adoption');await act(async()=>publishDiscoveredPublicCatalog(parsePublicMarket(next)));expect(state.historyCatalog?.items.map(item=>item.id)).toEqual(['old','new']);}finally{act(()=>root.unmount());}
 });
+
+it('keeps the repriced collection intact when unchanged membership arrives after quotes',async()=>{
+ let finish!:(value:null)=>void;
+ network.membership.mockResolvedValueOnce(parsePublicMarket(sourceInput())).mockImplementationOnce(()=>new Promise<null>(resolve=>{finish=resolve;}));
+ network.quotes.mockResolvedValueOnce(quoteInput(10)).mockResolvedValueOnce(quoteInput(30));
+ await observe(async read=>{
+  let pending!:Promise<void>;
+  await act(async()=>{pending=read().refresh();});
+  const priced=read().historyCatalog;
+  expect(priced?.items[0].priceUsd).toBe(30);
+  await act(async()=>{finish(null);await pending;});
+  expect(read().historyCatalog).toBe(priced);
+  expect(read().status).toBe('live');
+ });
+});

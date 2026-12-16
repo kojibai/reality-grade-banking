@@ -117,11 +117,14 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
   if(memory!==undefined&&memory<=2)return;
   // Even cached weights need GPU memory. On smaller touch devices wait
   // for a turn that can actually benefit, after the immediate local reply.
-  let requested=!(navigator.maxTouchPoints>0&&(memory===undefined||memory<=4));
+  const onDemand=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+   navigator.maxTouchPoints>0&&(navigator.platform==='MacIntel'||memory===undefined||memory<=4);
+  // The pending turn itself is the request. A past request must not boot
+  // a new GPU session after a visibility change, reconnect or thread switch.
   const network=(navigator as Navigator&{connection?:Connection}).connection;
   let closed=false,loading=false,frame=0,idle=0;
   let client:DeviceTwin|undefined;
-  const eligible=()=>requested&&!closed&&!document.hidden&&!model.current&&(!navigator.onLine||allowTwinPreparation(network));
+  const eligible=()=>(!onDemand||!!waiting.current)&&!closed&&!document.hidden&&!model.current&&(!navigator.onLine||allowTwinPreparation(network));
   async function prepare(){
    idle=frame=0;
    if(!eligible()||loading)return;
@@ -137,6 +140,7 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
     pending.users++;
     await pending.ready;
     if(eligible()&&client===pending){model.current=pending;resume();}
+    else if(client===pending)release();
    }catch{
     clearPending();release();
    }finally{loading=false;}
@@ -164,7 +168,7 @@ export function useDeviceTwin(active:boolean,owner:object,thread:string){
     if(!model.current||document.hidden&&!turn.current)release();
    }else schedule();
   }
-  requestPreparation.current=()=>{requested=true;schedule();};
+  requestPreparation.current=schedule;
   releaseModel.current=release;
   schedule();
   window.addEventListener('online',schedule);

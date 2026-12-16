@@ -94,3 +94,17 @@ it('uses the same share quantities and prices for an unsigned public Original wi
  expect(history.summary.shareCapitalization).toEqual(publicShareCapitalization(publicCatalogAtPulse(held,source,end)));
  expect(history.summary.shareCapitalization).toMatchObject({listed:1,covered:1,complete:true});expect(held.items[0].hasPbiSignature).toBe(false);
 });
+
+it('prices only held positions on Account without losing the full catalog for Market',()=>{
+ const held=catalog(),original=held.items[0];
+ const other={...original,id:'unheld',assetId:'unheld'};
+ held.items.push(other);
+ expect(publicCatalogAtPulse(held,source,end,new Set<string>())).toBe(held);
+ const full=publicCatalogAtPulse(held,source,end);
+ for(const key of [original.id,original.assetId]){
+  const scoped=publicCatalogAtPulse(held,source,end,new Set([key]));
+  expect(scoped.items[0]).toEqual(full.items[0]);
+  expect(scoped.items[1]).toBe(other);
+ }
+ expect(held.items[0]).toBe(original);
+});

@@ -224,8 +224,16 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   let walletRevision = 0;
   let activeNoteOperations = 0, noteOperationEpoch = 0;
   let walletPersistence = Promise.resolve();
+  let displayedOnly:NonNullable<typeof knownWallet>|undefined;
+  let pendingSave:{observation:NonNullable<typeof knownWallet>}|undefined;
   function persistWalletObservation(observation: NonNullable<typeof knownWallet>) {
+    if (knownWallet !== observation) return Promise.resolve();
+    displayedOnly=undefined;
+    const request=pendingSave={observation};
     const write = walletPersistence.catch(() => {}).then(async () => {
+      if (pendingSave!==request) return;
+      pendingSave=undefined;
+      const {observation}=request;
       if (lifetime.signal.aborted || knownWallet !== observation) return;
       await saveWalletObservation(binding, observation.wallet, observation.observedAt, observation.history, observation.source, observation.localHeadDigest, observation.historyBasis, observation.walletScope, observation.quoteHold, observation.chartSource);
     });
@@ -1108,18 +1116,38 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     }
     return knownWallet?.chartSource||knownWallet?.historyBasis?.kind==='current-valuation-v129'||startedRevision!==walletRevision?knownWallet?.wallet??wallet:wallet;
   }
+  // A display pulse extends the same held source. Persist real changes through
+  // the existing writer immediately. Derived points ride the next observation
+  // or background transition, without re-encrypting the identity on every tick.
+  function advanceDisplay(next:NonNullable<typeof knownWallet>) {
+    // A display tick must never cancel an already queued source save.
+    if(pendingSave&&pendingSave.observation===knownWallet)pendingSave.observation=next;
+    else displayedOnly=next;
+    knownWallet=next;
+    return next;
+  }
+  function flushDisplay(){
+    const observation=displayedOnly;
+    displayedOnly=undefined;
+    if(observation&&knownWallet===observation&&!lifetime.signal.aborted)
+      void persistWalletObservation(observation).catch(()=>{});
+  }
+  if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDisplay();},{signal:lifetime.signal});
+  }
+  if(typeof addEventListener==='function')addEventListener('pagehide',flushDisplay,{signal:lifetime.signal});
   async function refreshLocalValuation() {
     const before = knownWallet, basis = before?.historyBasis, startedNoteEpoch = noteOperationEpoch;
     if(before?.chartSource&&basis?.kind==='portfolio-model-v129'&&!activeNoteOperations&&!lifetime.signal.aborted){
       const kai=String(sdk.receizKaiNow().uPulse);
       if(BigInt(kai)/1000000n<=BigInt(basis.endKaiUPulse)/1000000n)return null;
       const next=advanceCompositeWalletObservation(before,kai);
-      if(next&&knownWallet===before&&startedNoteEpoch===noteOperationEpoch){knownWallet=next;void persistWalletObservation(next).catch(()=>{});return next;}
+      if(next&&knownWallet===before&&startedNoteEpoch===noteOperationEpoch)return advanceDisplay(next);
       return null;
     }
     if(before?.wallet.currentBalanceSource&&basis?.kind==='current-valuation-v129'&&!activeNoteOperations&&!lifetime.signal.aborted){
       const next=advanceCurrentWalletObservation(before,String(sdk.receizKaiNow().uPulse));
-      if(next&&knownWallet===before&&startedNoteEpoch===noteOperationEpoch){knownWallet=next;void persistWalletObservation(next).catch(()=>{});return next;}
+      if(next&&knownWallet===before&&startedNoteEpoch===noteOperationEpoch)return advanceDisplay(next);
       return null;
     }
     if (lifetime.signal.aborted || activeNoteOperations || !before || isWalletQuoteHeld(before) || !basis || basis.kind !== undefined || before.walletScope !== 'native-full' || before.wallet.projectionComplete !== true
@@ -1839,7 +1867,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   }
   async function refreshHeldCurrencyPositions(){noteOpen();await scheduleNativeHoldingsRefresh();noteOpen();}
   const heldSourceView=createHeldSourceView<HeldDeposit>({assertOpen:noteOpen,read:async()=>{
-    const sources = await loadDepositSources(binding,{requireComplete:true}), result: HeldDeposit[] = [];
+    const sources = await loadDepositSources(binding,{requireComplete:true,originalsOnly:true}), result: HeldDeposit[] = [];
     for (const source of sources) {
       if (source.role === 'account-coordination' || source.role === 'account-genesis') continue;
       // A failed successor cannot replace the settled display with a partial

@@ -3,13 +3,32 @@ import {formatMoney} from '../../core/money';
 import {NeuronTimeline} from "./NeuronTimeline";
 import { NeuronPlot } from "./NeuronPlot";
 import { NeuronHistory } from "./NeuronHistory";
-import {memo,useEffect,useMemo,useState} from "react";
+import {memo,useEffect,useMemo,useState,useSyncExternalStore} from "react";
+import {knownDays,subscribeDays} from "./neuron-days";
 import {useDisplayedPulses,useNeuronMarket,forecastMicros,baseMicros,dollars,type NeuronPool} from "./neuron-pulse";
 export type {NeuronPool} from "./neuron-pulse";
 type PriceProps={active:boolean;order?:boolean;assetId?:string;onPool?:(pool:NeuronPool|undefined)=>void;onRate?:(rate:number|undefined)=>void};
 export function NeuronPrice(props:PriceProps){
  const market=useNeuronMarket(props.active);
  return <NeuronGraph {...props} {...market}/>;
+}
+
+const noDay=()=>undefined;
+function lastMeasuredDay(){
+  const rows=knownDays()?.rows;
+  if(rows)for(let i=rows.length-1;i>=0;i--)if(rows[i].messages>0)return rows[i];
+}
+// Reuse completed days from the history chart. This is a display statistic
+// only and must never be treated as the current 24-hour pricing sample.
+function LastReplyCost(){
+  const day=useSyncExternalStore(subscribeDays,lastMeasuredDay,noDay);
+  if(!day)return null;
+  const date=new Date(day.day).toLocaleDateString(undefined,{timeZone:"UTC",month:"short",day:"numeric"});
+  return <div title="Average for the latest completed UTC day with measured replies">
+    <span>Cost per reply · {date} UTC</span>
+    <b>{dollars(Number(day.cost)/day.messages)}</b>
+    <small className="neuron-sample">{day.messages.toLocaleString()} {day.messages===1?"reply":"replies"} · Last measured day</small>
+  </div>;
 }
 
 // On an order screen the estimate and plot share the same subscription.
@@ -47,10 +66,10 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
     {(!order||saved||failed||index>=0)&&<p>{offline||saved?"Last recorded price":failed?"Price unavailable · retrying next pulse":index>=0?
       point.messages.toLocaleString()+" replies · "+point.attempts.toLocaleString()+" inferences":
       pool||assetId?"Usage rate · 24h forecast":"$10 prepays "+Math.floor(1e7/last.price).toLocaleString()+" Neurons for usage"}</p>}
-    <div title="Total measured inference cost divided by completed Twin replies in the preceding 24 hours">
+    {!point.messages?(index<0?<LastReplyCost/>:null):<div title="Total measured inference cost divided by completed Twin replies in the preceding 24 hours">
       <span>Cost per reply · 24h avg</span>
-      <b>{point.messages?dollars(cost/point.messages):"No measured replies"}</b>
-    </div>
+      <b>{dollars(cost/point.messages)}</b>
+    </div>}
     {projected&&(!order||index>=0)&&<div><span>Forecast before rounding</span>
       <b>{formatPlot(prices[index>=0?index:prices.length-1])}</b></div>}
     <NeuronTimeline recent={points} pulse={saved||failed||last.pulse!==pulse||!active||!visible?undefined:last.pulse} reset={()=>select(undefined)}>
@@ -58,7 +77,7 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
       name="Inspect Neuron price" inspect={i=>select(i===undefined?undefined:points[i]?.pulse)}
       describe={i=>"Pulse "+points[i].pulse.toLocaleString()+" · "+dollars(points[i].price)+
         (points[i].savingsMicrosMs!==undefined&&points[i].messages?" · "+formatPlot(prices[i])+" forecast before rounding":"")+
-        (points[i].messages?" · "+dollars(Number(points[i].cost)/points[i].messages)+" average inference cost per reply":" · No measured replies")}/>
+        (points[i].messages?" · "+dollars(Number(points[i].cost)/points[i].messages)+" average inference cost per reply":"")}/>
     <div><small>{last.pulse-first.pulse+1} {last.pulse===first.pulse?"pulse":"pulses"} {delta}</small>
       <small>{formatPlot(Math.min(...prices))} – {formatPlot(Math.max(...prices))}</small></div>
     </NeuronTimeline>
@@ -89,7 +108,7 @@ export const NeuronGraph=memo(function NeuronGraph({active,order,onPool,onRate,a
     <p>{dollars(point.price)} per Neuron · {point.messages.toLocaleString()} replies · {point.attempts.toLocaleString()} inferences · {units.toLocaleString()} Neurons</p>
     {!!units&&<p>{dollars(cost)} direct cost · {dollars(cost/point.messages)} per reply · {dollars(cost/point.attempts)} per inference · {dollars(cost/units)} per Neuron · {((1-cost/units/point.price)*100).toFixed(2)}% implied gross margin</p>}
     {point.savingsMicrosMs!==undefined&&!!units&&<p>Each Neuron covers $0.002 of inference. Savings on completed replies lower the forecast. Each saving fades evenly over 24 hours. The rate is five times forecast cost, rounded up to a millionth of a dollar with a $0.002 minimum.</p>}
-    <small>The measured average uses 24 hours of completed replies. Cost per reply uses completed replies, which can take multiple calls. Target gross margin on inference is 80%. Opening estimate $0.01 until measured. History connects recorded prices across quiet periods. Live shows the most recent pulses.</small>
+    <small>The forecast uses the last 24 hours. If no replies were measured, the displayed cost uses the latest measured UTC day. Cost per reply uses completed replies, which can take multiple calls. Target gross margin on inference is 80%. Opening estimate $0.01 until measured. History connects recorded prices across quiet periods. Live shows the most recent pulses.</small>
    </details>
     {history}
    </>}

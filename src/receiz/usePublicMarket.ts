@@ -149,7 +149,7 @@ function selectedMembershipObservation(catalog:PublicMarketCatalog|null,signal:A
  }
  return fetchPublicMarket(signal,afterPublication);
 }
-export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null, prepareProfileDisplay=false, hasCarriedProfileFrame=false, standaloneProof=false) {
+export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null|ReadonlySet<string>, prepareProfileDisplay=false, hasCarriedProfileFrame=false, standaloneProof=false) {
   const preparedSnapshot=useSyncExternalStore(active||displayActive?subscribePreparedBankCatalog:inactiveCatalog,preparedBankCatalogState,preparedBankCatalogState);
   const pricingSource=useMarketDisplaySource(),[pulse,setPulse]=useState(()=>receizKaiNow().pulse);
   // Profile display subscribes to existing public state without activating
@@ -253,7 +253,9 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     const membershipAttempt = membershipRead.then(value=>({value,error:null}),cause=>({value:null,error:cause instanceof Error?cause.message:'The public Market could not be refreshed.'})).then(membership=>{
       if(!currentAttempt())return;const next=membership.value,quotes=readRetainedPublicQuotes()?.snapshot??latestQuotes.current;if(!next?.complete)lastRefreshFailed=true;
       const before=readPublicCatalog();
-      if(next?.complete&&next===before){setStatus('live');updateRefreshError({membership:null});return;}
+      // A conditional miss can arrive after quotes already replaced the
+      // catalog. The earlier membership adds nothing to that complete view.
+      if(next?.complete&&(next===before||next===previousMembership&&before?.complete)){setStatus('live');updateRefreshError({membership:null});return;}
       const selected=setCatalog(current=>{
         if(!next||!next.complete&&current)return current;
         const previous=new Map(current?.items.map(item=>[item.id,item]));

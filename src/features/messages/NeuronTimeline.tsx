@@ -17,15 +17,7 @@ export function usePriceTimeline(recent:readonly Reading[]){
   return useMemo(()=>priceTimeline(prices,recent),[prices,recent]);
 }
 
-export function NeuronTimeline({recent,pulse,children,reset}:{
-  recent:readonly Reading[];pulse?:number;children:ReactNode;reset:()=>void;
-}){
-  const timeline=usePriceTimeline(recent);
-  const [range,choose]=useState<ChartPeriod|'Live'>('ALL');
-  const [selection,inspect]=useState<number>();
-  const {points,samples,bounds}=useMemo(()=>{
-    const all=timeline.length?timeline:recent.map(p=>[p.pulse,p.price] as [number,number]);
-    if(!all.length||range==='Live')return {points:[],samples:[],bounds:undefined};
+export function neuronWindow(all:readonly [number,number][],range:ChartPeriod){
     // Use the same elapsed windows as the account chart. Only convert
     // endpoints and the binary search path, not every archived pulse.
     const at=(i:number)=>({at:date(all[i][0]).toISOString()});
@@ -35,6 +27,19 @@ export function NeuronTimeline({recent,pulse,children,reset}:{
       const mid=(lo+hi)>>1;
       if(date(all[mid][0]).getTime()<bounds.start)lo=mid+1;else hi=mid;
     }
+    return {lo,bounds};
+}
+
+export function NeuronTimeline({recent,pulse,children,reset}:{
+  recent:readonly Reading[];pulse?:number;children:ReactNode;reset:()=>void;
+}){
+  const timeline=usePriceTimeline(recent);
+  const [range,choose]=useState<ChartPeriod|'Live'>('ALL');
+  const [selection,inspect]=useState<number>();
+  const {points,samples,bounds}=useMemo(()=>{
+    const all=timeline.length?timeline:recent.map(p=>[p.pulse,p.price] as [number,number]);
+    if(!all.length||range==='Live')return {points:[],samples:[],bounds:undefined};
+    const {lo,bounds}=neuronWindow(all,range);
     const points=lo?all.slice(lo):all;
     const samples=points.map(([p,value])=>({index:points.length===1?1:p-points[0][0],value}));
     return {points,samples,bounds};

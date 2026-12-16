@@ -38,7 +38,7 @@ export function NeuronPlot({samples,slots,name,describe,selected,inspect,pulse}:
   if(last<0)return null;
   const inspecting=selected>=0&&selected<=last;
   const current=inspecting?selected:last;
-  const dot=dots[current];
+  const dot=dots[current],head=dots[last];
   const bars=samples[0]?.count!==undefined;
   const height=bars?112:78;
   const follow=()=>inspect(undefined);
@@ -92,8 +92,9 @@ export function NeuronPlot({samples,slots,name,describe,selected,inspect,pulse}:
         x={p.x-90/slots} width={180/slots} y={109-p.bar} height={p.bar}/>:
       !i?<circle key={p.index} cx={p.x} cy={p.y} r="2" fill="currentColor"/>:null)}
     {inspecting&&<path d={"M"+dot.x+" 1V"+height+"M7 "+dot.y+"H307"} fill="none" stroke="currentColor" opacity=".57" strokeDasharray="3 3"/>}
-    {(inspecting||pulse!==undefined)&&<g transform={"translate("+dot.x+" "+dot.y+")"}>
-      {!inspecting&&<circle key={pulse} className={styles.pulse} r="3.5" stroke="currentColor" fill="none" opacity="0"/>}
+    {inspecting&&(bars||current!==last)&&<circle cx={dot.x} cy={dot.y} r="3.6" fill="currentColor"/>}
+    {!bars&&<g transform={"translate("+head.x+" "+head.y+")"}>
+      {pulse!==undefined&&<circle className={styles.pulse} r="3.5" stroke="currentColor" fill="none" opacity="0"/>}
       <circle r="6" fill="currentColor" opacity=".18"/>
       <circle r="3.6" fill="currentColor"/>
     </g>}

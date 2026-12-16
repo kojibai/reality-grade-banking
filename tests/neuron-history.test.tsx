@@ -101,3 +101,52 @@ it("coalesces repeated automatic failures while keeping manual Retry immediate",
   await readDays(day,true,true);
   expect(network).toHaveBeenCalledTimes(3);
 });
+
+it("shows the last measured day when the rolling window is empty and switches back on a new measurement",async()=>{
+  const today=new Date().toISOString().slice(0,10);
+  const prior=new Date(Date.parse(today)-2*86400000).toISOString().slice(0,10);
+  localStorage.setItem(key,JSON.stringify({day:today,rows:[
+    {...row,day:prior,messages:16,attempts:16,cost:"230870",units:"123"},
+    {...row,day:new Date(Date.parse(today)-86400000).toISOString().slice(0,10),messages:0,attempts:0,units:"0",cost:"0"}
+  ]}));
+  const {createRoot}=await import("react-dom/client"),{act}=await import("react");
+  const {NeuronGraph}=await import("../src/features/messages/NeuronPrice");
+  const host=document.createElement("div"),root=createRoot(host);
+  const network=vi.fn();vi.stubGlobal("fetch",network);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const show=(messages:number)=>act(async()=>root.render(<NeuronGraph active={false} order visible offline={false} unavailable={false} pulse={100}
+    series={[{pulse:100,price:10000,cost:messages?"10000":"0",units:messages?"5":"0",messages,attempts:messages}]}/>));
+  try{
+    await show(0);
+    expect(host.textContent).toContain("$0.014429");
+    expect(host.textContent).toContain("16 replies · Last measured day");
+    expect(host.textContent).not.toContain("No measured replies");
+    await show(1);
+    expect(host.textContent).toContain("24h avg");
+    expect(host.textContent).not.toContain("Last measured day");
+    expect(network).not.toHaveBeenCalled();
+  }finally{await act(async()=>root.unmount());}
+});
+
+it("shows the same dated one-day rate and change in Ledger and Market without reading funding",async()=>{
+  const today=new Date().toISOString().slice(0,10);
+  const last=15680738;
+  localStorage.setItem(key,JSON.stringify({day:today,refreshed:Date.now(),rows:[],prices:[[last-18000,9200],[last-13000,9885],[last,10000]]}));
+  const network=vi.fn();vi.stubGlobal("fetch",network);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+  const observed:Element[]=[];
+  vi.stubGlobal("IntersectionObserver",class {observe(target:Element){observed.push(target);} disconnect(){}});
+  const {createRoot}=await import("react-dom/client"),{act}=await import("react");
+  const {CurrencyMarketPrice}=await import("../src/features/market/CurrencyMarketPrice");
+  const {neuronAssetId}=await import("../src/receiz/public-asset-page");
+  const market={assetId:neuronAssetId,sealedAt:null,currency:{symbol:"NEU",supplyMicro:"0",priceUsdCentsPerUnit:"1",issueOnPurchase:true as const}};
+  const host=document.createElement("div"),root=createRoot(host);
+  try{
+    await act(async()=>root.render(<><CurrencyMarketPrice {...market} className="row-value"/><CurrencyMarketPrice {...market} listing/></>));
+    expect(host.querySelector('.row-value')?.textContent).toBe("$0.010000+1.16%");
+    expect(host.querySelectorAll('.positive')).toHaveLength(2);
+    expect(observed).toEqual(Array.from(host.querySelectorAll('strong')));
+    expect(host.textContent).not.toContain("Live quote");
+    expect(network).not.toHaveBeenCalled();
+  }finally{await act(async()=>root.unmount());}
+});

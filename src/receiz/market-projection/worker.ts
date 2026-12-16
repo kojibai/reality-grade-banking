@@ -14,14 +14,14 @@ let marketCalculation:GlobalMarketCalculation|null=null,inspectMarket=false;
 let completedMarketInput:{source:MarketCapSource;catalog:PublicMarketPricingCatalog}|undefined;
 // Publish only complete curves. Ordinary same-basis refreshes retain every
 // prior sample and calculate just the moving opening bounds and newest point.
-self.onmessage = async (event: MessageEvent<{ id: number; source?: unknown; history?: unknown; cancel?: boolean;catalog?:PublicMarketPricingCatalog|null;pulse?:number;marketTick?:boolean;marketInspect?:boolean;readCalculation?:boolean;shareCapitalization?:boolean;profileRows?:ProfileGrowthRow[];profileHistory?:ProfileGrowthHistory|null;profileTick?:boolean;investmentRows?:InvestmentHistoryRow[];investmentTick?:boolean }>) => {
+self.onmessage = async (event: MessageEvent<{ id: number; source?: unknown; history?: unknown; cancel?: boolean;catalog?:PublicMarketPricingCatalog|null;pulse?:number;marketTick?:boolean;marketInspect?:boolean;readCalculation?:boolean;shareCapitalization?:boolean;profileRows?:ProfileGrowthRow[];profileHistory?:ProfileGrowthHistory|null;profileTick?:boolean;investmentRows?:InvestmentHistoryRow[];investmentHistory?:InvestmentHistory;investmentTick?:boolean }>) => {
   // Inspection reads the completed calculation already held by this worker.
   // It must not cancel an in-flight publication or start another valuation.
   if(event.data.marketInspect!==undefined){inspectMarket=event.data.marketInspect;if(inspectMarket&&event.data.readCalculation!==false)self.postMessage({inspectionOnly:true,marketCalculation});return;}
   const { id } = event.data; latest = id;
   if (event.data.cancel) return;
   try {
-    if(event.data.investmentRows||event.data.investmentTick){if(event.data.investmentRows){investmentRows=event.data.investmentRows;investmentHistory=null;}if(!investmentRows)return;const investments=await buildInvestmentHistory(investmentRows,event.data.pulse!,()=>latest===id,()=>new Promise(resolve=>setTimeout(resolve,0)),investmentHistory);if(latest===id){if(investments)investmentHistory=investments;self.postMessage({id,investments});}return;}
+    if(event.data.investmentRows||event.data.investmentTick){if(event.data.investmentRows){investmentRows=event.data.investmentRows;investmentHistory=event.data.investmentHistory??null;}if(!investmentRows)return;const investments=await buildInvestmentHistory(investmentRows,event.data.pulse!,()=>latest===id,()=>new Promise(resolve=>setTimeout(resolve,0)),investmentHistory);if(latest===id){if(investments)investmentHistory=investments;self.postMessage({id,investments});}return;}
     if(event.data.profileRows||event.data.profileTick){if(event.data.profileRows){profileRows=event.data.profileRows;profileHistory=event.data.profileHistory??null;}if(!profileRows)return;let samples=0;const growth=await buildProfileGrowth(profileRows,event.data.pulse!,profileHistory,()=>latest===id,async()=>{if(++samples%8===0)await new Promise(resolve=>setTimeout(resolve,0));});if(latest===id&&growth){profileHistory=growth;self.postMessage({id,growth});}return;}
     if(event.data.source)marketSource=null;
     if (event.data.history) retained = parseMarketHistory(event.data.history);

@@ -40,9 +40,9 @@ it('reuses the exact settled held-source view until a committed asset change inv
   p.committed!();const successor=await identity.listDeposits();expect(successor).not.toBe(first);expect(successor).toEqual([]);
  }finally{identity.dispose();}
 });
-it('requires a complete owner-bound vault read before settling a held inventory snapshot',async()=>{
+it('requires a complete owner-bound read of every Original before settling a held inventory snapshot',async()=>{
  const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
- try{await identity.listDeposits();expect(p.sources).toHaveBeenCalledWith(identity.binding,{requireComplete:true});}
+ try{await identity.listDeposits();expect(p.sources).toHaveBeenCalledWith(identity.binding,{requireComplete:true,originalsOnly:true});}
  finally{identity.dispose();}
 });
 it('invalidates the held view on a source event and refuses another read after identity closure',async()=>{

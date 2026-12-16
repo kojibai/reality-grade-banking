@@ -94,7 +94,26 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const [messageRecipient,setMessageRecipient]=useState<{owner:typeof account.identity;id:number;person:{userId:string;username:string;displayName:string;avatarUrl:string|null}}|null>(null);
   // The entrance has no market consumers. Reuse any carried catalog when
   // the account opens, then start the existing live reconciliation.
-  const publicMarket = usePublicMarket(onBank && Boolean(account.identity));
+  const entryRoute=useMemo(()=>parseRoute(location.hash),[]);
+  const [panel, setPanel] = useState<Panel>(entryRoute.panel), [sheet, setSheet] = useState<UIAction | null>(entryRoute.sheet);
+  const investments=useMarketPortfolio(account.identity,onBank);
+  // Account displays investment values, plus titles for the public showcase.
+  // Preserve the full held catalog. Price the rest synchronously on navigation.
+  const accountPricing=useMemo(()=>{
+    const ids=new Set<string>();
+    for(const position of investments.data?.positions??[]){
+      ids.add(position.marketItemId);
+      if(position.assetId)ids.add(position.assetId);
+    }
+    return ids;
+  },[investments.data?.positions]);
+  const marketActive=onBank&&Boolean(account.identity);
+  // These sheets use their own data. Opening one over Account or Ledger
+  // must not start repricing the entire hidden Market on every pulse.
+  const accountOnly=(panel==='account'||panel==='ledger')&&
+    (!sheet||sheet.kind==='neurons'||sheet.kind==='messages'||sheet.kind==='receive'||sheet.kind==='balance');
+  const publicMarket = usePublicMarket(marketActive,marketActive,
+    onBank&&accountOnly?accountPricing:undefined);
   const accountName = account.identity?.accountUsername?.() ?? account.identity?.username ?? null;
   const showcaseUid = account.wallet?.userId ?? account.identity?.walletReceivingAddress?.();
   const showcase = useMemo(() => {
@@ -105,16 +124,20 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const [cardResumeSessionId,setCardResumeSessionId]=useState(()=>readCardResume(location.search));
   const consumeCardResume=()=>{setCardResumeSessionId(null);const url=new URL(location.href);url.searchParams.delete('resumeCardSession');history.replaceState(history.state,'',url.pathname+url.search+url.hash);};
   const [sourceRevision, setSourceRevision] = useState(0);
-  const entryRoute=useMemo(()=>parseRoute(location.hash),[]);
-  const [panel, setPanel] = useState<Panel>(entryRoute.panel), [sheet, setSheet] = useState<UIAction | null>(entryRoute.sheet);
   const privateHistory = usePrivateHistory(account.identity, account.wallet?.userId, onBank && Boolean(account.identity));
   const investmentPricing=useMarketDisplaySource();
-  const investments=useMarketPortfolio(account.identity,onBank);
   const investmentHistory=useInvestmentHistory(investments.data,publicMarket.historyCatalog?.items??EMPTY_MARKET_ITEMS,investmentPricing,publicMarket.pulse,onBank&&!!account.identity,panel==='assets');
   const messagesMounted=useRef(false);if(sheet?.kind==='messages')messagesMounted.current=true;
   const positions = useRef<Partial<Record<Panel, number>>>({});
   const personalHistory = useMemo(() => { if (!account.identity) return null; try { return projectPersonalHistory(account.identity.localHistory, account.wallet?.userId); } catch { return { records: [], available: false, completeAtSealedHead: false }; } }, [account.identity, account.wallet?.userId]);
-  const twinLedger=useMemo(()=>{try{const records=mergePublicRecords(personalHistory?.records??[],privateHistory.cache?.records??[]);return{records,context:bankTwinContextRecords(records),accountUid:account.wallet?.userId??privateHistory.cache?.accountUid??''};}catch{return{records:[],context:[],accountUid:''};}},[personalHistory,privateHistory.cache?.records,privateHistory.cache?.accountUid,account.wallet?.userId]);
+  // The ledger itself remains held. Build the separate conversation view
+  // only when Messages needs it, and format its context on the first question.
+  const messagesReady=messagesMounted.current;
+  const twinLedger=useMemo(()=>{
+    if(!messagesReady)return;
+    try{const records=mergePublicRecords(personalHistory?.records??[],privateHistory.cache?.records??[]);
+      let context:ReturnType<typeof bankTwinContextRecords>|undefined;
+      return{records,context:()=>context??=bankTwinContextRecords(records),accountUid:account.wallet?.userId??privateHistory.cache?.accountUid??''};}catch{return undefined;}},[messagesReady,personalHistory,privateHistory.cache?.records,privateHistory.cache?.accountUid,account.wallet?.userId]);
   const refreshAccountSources=()=>{setSourceRevision(value=>value+1);void account.refresh();void privateHistory.refresh();};
   const transientParent=useRef<UIAction|null|undefined>(undefined);
   const open = (action: UIAction) => {
@@ -192,7 +215,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
     {messagesMounted.current&&<MessagesPanel onVisit={destination=>{
       if(destination==='profile'||destination==='neurons')open({kind:destination});
       else navigate(destination==='wallet'?'account':destination);
-    }} initialEmailMessage={verifiedEmailMessage} initialMeeting={meetingEntry} initialBusinessRequest={businessEntry.request?.owner===account.identity?businessEntry.request:null} onBusinessConsumed={businessEntry.consume} identity={account.identity} initialNotification={notification} initialRecipient={messageRecipient?.owner===account.identity?messageRecipient:null} active={onBank&&sheet?.kind==='messages'} twinContextRecords={twinLedger.context} heldLedger={twinLedger} onOpen={restoreMessages} onClose={close} onPreparePayment={recipient=>open({kind:'send',...(recipient?{recipient}:{})})}/>}
+    }} initialEmailMessage={verifiedEmailMessage} initialMeeting={meetingEntry} initialBusinessRequest={businessEntry.request?.owner===account.identity?businessEntry.request:null} onBusinessConsumed={businessEntry.consume} identity={account.identity} initialNotification={notification} initialRecipient={messageRecipient?.owner===account.identity?messageRecipient:null} active={onBank&&sheet?.kind==='messages'} twinContextRecords={twinLedger?.context} heldLedger={twinLedger} onOpen={restoreMessages} onClose={close} onPreparePayment={recipient=>open({kind:'send',...(recipient?{recipient}:{})})}/>}
     {sheet && sheet.kind!=='messages' && <LiveActions onOpen={open} onVaultsEntryConsumed={consumeVaultsEntry} onLinkedPaymentSaved={consumeLinkedPayment} onOpenAssistant={()=>{if(location.pathname==='/'&&parseRoute(location.hash).sheet?.kind==='business')open({kind:'messages'});}} marketItems={publicMarket.catalog?.items} showcase={showcase} key={sheet.kind==='send'?'send:'+(sheet.recipient?.userId??'')+':'+(sheet.recipient?.username??''):sheet.kind} active={onBank} action={sheet} identity={account.identity} wallet={account.wallet} paymentRequest={paymentRequest} cardResumeSessionId={cardResumeSessionId} onCardResumeConsumed={consumeCardResume} onClose={close} onRefresh={refreshAccountSources} onForget={async () => { await account.forget(); setSheet(null); }} />}
   </ConsoleShell></>;
 }
