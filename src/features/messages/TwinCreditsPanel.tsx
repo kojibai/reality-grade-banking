@@ -19,7 +19,7 @@ import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
 const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(m=>({default:m.TwinUpgradePanel})));
 const Send=lazy(()=>import('../assets/CurrencySend').then(m=>({default:m.CurrencySend})));
 const Trade=lazy(()=>import('../assets/LiveOwnership').then(m=>({default:m.LiveOwnership})));
-const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',plan:'Prepaid Neurons',use:'Use for replies'} as const;
+const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',use:'Use for replies'} as const;
 export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onFunded?():void}){
  const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);
  const offline=useDeviceOffline(active);
@@ -78,48 +78,35 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
  // Never add the pre-move allowance to the post-move Wallet.
  const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
  const total=walletUnits+(showWalletOnly?0n:personal);
- const [selection,select]=useState<{owner:OpenIdentity;action:keyof typeof actions;id?:string;initialUnits?:string;position?:typeof position}>();
+ const [selection,select]=useState<{owner:OpenIdentity;action:keyof typeof actions;id?:string;position?:typeof position;personal:bigint;held:bigint}>();
  const current=selection?.owner===identity?selection:undefined;
  const action=current?.action;
- const choose=(next:keyof typeof actions,initialUnits?:string)=>select({owner:identity,action:next,initialUnits,id:next==='buy'?marketId:position?.id??pool?.assetId,position:available?position:undefined});
- const [purpose,setPurpose]=useState<{intent:'send'|'sell';held:string;confirmed?:string}>();
- const includePrepaid=(intent:'send'|'sell')=>{
-   setPurpose({intent,held:String(walletUnits)});
-   choose('plan');
- };
+ const choose=(next:keyof typeof actions)=>select({owner:identity,action:next,id:position?.id??marketId,
+   position:available?position:undefined,held:walletUnits,
+   personal:pool?.paused||showWalletOnly?0n:personal});
  const [plans,showPlans]=useState(false);
- const back=()=>{showPlans(false);select(undefined);setPurpose(undefined);};
+ const back=()=>{showPlans(false);select(undefined);};
  const backButton=<button className="bank-messaging-back" type="button" onClick={back}><ChevronLeft size={15}/>Back to Neurons</button>;
  if(plans)return <Suspense fallback={backButton}><TwinUpgradePanel identity={identity} initialReview backLabel="Back to Neurons" onBack={()=>showPlans(false)} onUpgraded={()=>{showPlans(false);void session.balance();}}/></Suspense>;
  if(action==='receive')return <>{backButton}<h2>Receive NEU</h2>{identity.binding?.artifactOwnerReceizId?<><p>Senders can use your Receiz ID.</p><strong style={{overflowWrap:'anywhere'}}>{identity.binding.artifactOwnerReceizId}</strong></>:<p>Open your Wallet to confirm your Receiz ID.</p>}</>;
  const assetId=current?.id;
- const canInclude=!!pool&&!pool.paused&&!showWalletOnly&&personal>0n;
  const intent=action==='send'||action==='sell'?action:undefined;
- const unavailable=intent&&!current?.position;
+ const unavailable=intent&&!current?.position&&!current?.personal;
  if(current&&action&&assetId&&!unavailable)return <>
    {backButton}
-   {purpose?.confirmed&&available&&position?.id===assetId&&walletUnits>=BigInt(purpose.confirmed)&&
-     <button type="button" className="primary-button" onClick={()=>{choose(purpose.intent,purpose.confirmed);setPurpose(undefined);}}>
-       Continue to {purpose.intent}
-     </button>}
-   {intent&&canInclude&&available&&!current.initialUnits&&<button type="button" className="bank-messaging-back" onClick={()=>includePrepaid(intent)}>
-     Include prepaid Neurons
-   </button>}
-   {action==='plan'&&state.balance&&<div className="detail-list">
-     <div><span>Unused purchases</span><strong>{BigInt(state.balance.purchasedRemaining).toLocaleString()}</strong></div>
-     <div><span>Personal plan balance</span><strong>{BigInt(state.balance.grantRemaining).toLocaleString()}</strong></div>
-   </div>}
    <Suspense fallback={<p>Opening {actions[action]}…</p>}>
-     {action==='send'&&current.position?<Send key={assetId} initialUnits={current.initialUnits} identity={identity} selected={current.position.source}
+     {action==='send'?<Send key={assetId} identity={identity}
+       selected={current.position?.source??{neuronId:assetId,title:'Neuron'}}
        holding={available&&position?.id===assetId?position.source:null}
-       sheetNavigation onRefresh={()=>{}} onBack={back}/>:
-      action!=='send'&&<Trade key={assetId+action} identity={identity} initialDigest={assetId} heldView={view}
-       initialUnits={current.initialUnits}
-       issuance={action==='plan'&&purpose?{...purpose,onCommitted:confirmed=>setPurpose({...purpose,confirmed})}:undefined}
-       nativeAssetId={assetId} assetName="Neuron" mode={action==='plan'?'buy':action==='use'?'sell':action}
-       twin={action==='plan'||action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:current.position?.supplyMicro??String(BigInt(pool?.units??'0')*1000000n),
+       prepaidUnits={current.personal} sheetNavigation onRefresh={()=>{}} onBack={back}
+       onPrepaid={()=>session.refreshAfterSettlement()}/>:
+      <Trade key={assetId+action} identity={identity} initialDigest={assetId} heldView={view}
+       neuronBalance={action==='sell'?{held:current.held,personal:current.personal}:undefined}
+       nativeAssetId={assetId} assetName="Neuron" mode={action==='use'?'sell':action}
+       twin={action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:current.position?.supplyMicro??String(BigInt(pool?.units??'0')*1000000n),
          priceUsdCentsPerUnit:'1',issueOnPurchase:true,issuerControls:true,preset:'currency'}}
-       onRefresh={()=>{if(action==='plan'||action==='use')session.refreshAfterSettlement();}}/>}
+       onRefresh={()=>{if(action==='use')session.refreshAfterSettlement();}}
+       onPrepaid={()=>session.refreshAfterSettlement()}/>}
    </Suspense>
  </>;
  const marketReady=!!(identity.operations||pool)&&!quote&&!locking&&!state.fundingStarted;
@@ -164,9 +151,8 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
        {state.balance&&!showWalletOnly&&<span>{personal.toLocaleString()} for replies</span>}
      </div>}
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
-       if(key==='buy'||key==='plan'||key==='use'&&(!pool||!available))return null;
+       if(key==='buy'||key==='use'&&(!pool||!available))return null;
        return <button key={key} type="button" disabled={busy} onClick={()=>{
-         if((key==='send'||key==='sell')&&!available&&canInclude){includePrepaid(key);return;}
          choose(key);
        }}>{actions[key]}</button>;
      })}</div>

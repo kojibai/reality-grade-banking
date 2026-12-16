@@ -63,7 +63,7 @@ function bankHelp(q:string,prior?:TwinAccessQuestion){
  if(/\b(?:visitors?|share)\b/.test(q))
   return 'Open Neurons and choose Visitor share to move unused monthly Neurons between you and your visitors. Top-ups stay personal.';
  if(/\b(?:send|sending|transfer)\b/.test(q))
-  return 'Open Neurons and choose Send when available. Enter the recipient’s Receiz ID or public username and review the amount. If you include prepaid Neurons, confirm that portion before approving the transfer.';
+  return 'Open Neurons and choose Send when available. Enter the recipient’s Receiz ID or public username and review the amount. One approval covers the whole transfer, including eligible Neurons from your plan or purchases.';
  if(/\b(?:receive|receiving)\b/.test(q))
   return 'Open Neurons and choose Receive when available. Share your Receiz ID with the sender.';
  if(/\b(?:sell|selling)\b/.test(q))

@@ -191,7 +191,8 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCur
   if (currency) {
     const id = 'receipt' in currency ? currency.receipt.assetAfter.id : currency.nativeAsset.assetId;
     const symbol = 'receipt' in currency ? currency.symbol : currency.nativeAsset.symbol;
-    return <CurrencySend key={id} identity={identity} holding={selectedCurrency} selected={currency} listing={currencyListing(id,symbol)}
+    return <CurrencySend key={id} identity={identity} prepaidUnits={neuronHolding?.id===id?BigInt(personal??'0'):0n}
+      onPrepaid={session.refreshAfterSettlement} holding={selectedCurrency} selected={currency} listing={currencyListing(id,symbol)}
       onBack={() => {setSelectedId('');setCurrencySelection(null);setCategory('currencies');}} onRefresh={onRefresh}/>;
   }
 
@@ -282,7 +283,7 @@ export function SendHeldOwnership({ identity, initialDigest, onNeurons, onBuyCur
         }}>
           {neuronHolding?.id===id?<span className="asset-mark"><NeuronGlyph/></span>:listing ? <AssetsRowArtwork item={listing} initiallyNear={index < 8}/> : <CurrencyMark symbol={symbol}/>}
           <span className="row-copy"><strong>{source.title}</strong>
-            <span>{formatUnits(quantity)} {symbol}{'receipt' in source ? ' · Last confirmed' : ' available'}</span>
+            <span>{formatUnits(neuronHolding?.id===id?String(BigInt(quantity)+BigInt(personal??'0')*1000000n):quantity)} {symbol}{'receipt' in source ? ' · Last confirmed' : ' available'}</span>
           </span>
           <CurrencyHoldingValue source={source}/>
           <ChevronRight size={17} aria-hidden="true"/>

@@ -130,7 +130,7 @@ it('explains Bankeiz locally and keeps navigation separate from authorization',(
  expect(ask('What is the difference between Reserve and Settlement?')).toMatch(/Reserve.*first.*Settlement.*Open your wallet/);
  expect(ask('What are Neurons?')).toMatch(/advanced Twin replies.*Open Neurons/);
  expect(ask('How do I send them?')).toMatch(/Send.*Receiz ID/);
- expect(ask('How do I send Neurons?')).toContain('confirm that portion');
+ expect(ask('How do I send Neurons?')).toContain('approval covers the whole transfer');
  expect(ask('Can I sell NEU?')).toMatch(/Sell.*pool/i);
  expect(ask('Where are my Neuron purchases?')).toContain('Open Ledger');
  expect(ask('What is my Neuron balance?')).toContain('Open Neurons');

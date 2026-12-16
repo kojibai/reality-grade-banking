@@ -664,7 +664,7 @@ it('finds the owner’s Spotlight listing in Send without representing issuance 
  }finally{await act(async()=>root.unmount());}
 });
 
-it('keeps prepaid approval inside Send or Sell and waits for both consent and held proof',async()=>{
+it('binds exactly the shortfall to a single Send or Sell with no separate issuance screen',async()=>{
  const host=document.createElement('div'),root=createRoot(host),held=heldCurrency(),asset=held.nativeAsset!;
  held.title='Neuron';asset.symbol='NEU';asset.custody='connected-wallet';
  asset.currency={...asset.currency!,policy:{kind:'fixed-reserve-pool',preset:'currency',issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
@@ -682,28 +682,26 @@ it('keeps prepaid approval inside Send or Sell and waits for both consent and he
   await click('Add Neurons');await vi.waitFor(()=>expect(host.textContent).toContain('Buy NEU'));
   expect(review.input?.()).toEqual({kind:'buy-currency',assetId:asset.assetId,quantityMicro:'1000000'});
   await click('Back to Neurons');await click('Send');
-  expect(review.input?.()).toEqual({kind:'buy-currency',assetId:asset.assetId,quantityMicro:'1000000',twin:true});
-  expect(host.textContent).not.toContain('Continue to send');
-  await act(async()=>{rows=[held];dispatchEvent(new Event('bankeiz:asset-sources'));});
-  expect(host.textContent).not.toContain('Continue to send');
-  await act(async()=>{await review.onResult?.({status:'committed'} as BankOperationResult);});
-  await click('Continue to send');await vi.waitFor(()=>expect(host.textContent).toContain('Whole units to send'));
+  await vi.waitFor(()=>expect(host.textContent).toContain('Whole units to send'));
   expect(host.querySelector('.currency-send-identity img')?.getAttribute('src')).toBe('/neuron.png');
-  expect(host.querySelector<HTMLInputElement>('input')?.value).toBe('1');
   await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
-  expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'1000000',recipient:'@receiver'});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'1000000',prepaidMicro:'1000000',recipient:'@receiver'});
   expect(host.textContent).toContain('Twin compute$0.002');
   expect(host.textContent).toContain('base value$0.01');
+  await act(async()=>enter(host,'Whole units to send','126'));
+  expect(()=>review.input?.()).toThrow('available units');
   await click('Back to Neurons');
+  await act(async()=>{rows=[held];dispatchEvent(new Event('bankeiz:asset-sources'));});
   expect(host.textContent).toContain('127Personal Neurons');
   expect(host.textContent).toContain('2 NEU in Wallet');
   await click('Sell');
   expect(review.input?.()).toEqual({kind:'sell-share',assetId:asset.assetId,quantityMicro:'1000000',rail:'reserve',buyer:'currency-pool'});
-  await click('Include prepaid Neurons');
-  await act(async()=>enter(host,'Total NEU to sell','7'));
-  expect(review.input?.()).toEqual({kind:'buy-currency',assetId:asset.assetId,quantityMicro:'5000000',twin:true});
-  await act(async()=>{await review.onResult?.({status:'committed'} as BankOperationResult);});
+  await act(async()=>enter(host,'Whole units to return','7'));
+  expect(review.input?.()).toEqual({kind:'sell-share',assetId:asset.assetId,quantityMicro:'7000000',prepaidMicro:'5000000',rail:'reserve',buyer:'currency-pool'});
   expect(host.textContent).not.toContain('Continue to sell');
+  await click('Back to Neurons');await click('Send');
+  await act(async()=>{enter(host,'Whole units to send','7');enter(host,'Recipient','@receiver');});
+  expect(review.input?.()).toEqual({kind:'send-ownership',assetId:asset.assetId,quantityMicro:'7000000',prepaidMicro:'5000000',recipient:'@receiver'});
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });
 

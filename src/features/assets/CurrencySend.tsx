@@ -63,18 +63,19 @@ function editableDollars(cents: string) {
   return (BigInt(cents) / 100n).toString() + '.' + (BigInt(cents) % 100n).toString().padStart(2, '0');
 }
 
-export function CurrencySend({initialUnits,identity, holding, selected, listing, onBack, onRefresh, sheetNavigation = false}: {
+export function CurrencySend({prepaidUnits=0n,onPrepaid,identity, holding, selected, listing, onBack, onRefresh, sheetNavigation = false}: {
   identity: OpenIdentity;
   holding: CurrencySendSource | null;
-  selected: CurrencySendSource;
+  selected: CurrencySendSource|{neuronId:string;title:string};
   listing?: PublicMarketItem;
-  initialUnits?: string;
+  prepaidUnits?:bigint;
+  onPrepaid?():void;
   sheetNavigation?: boolean;
   onBack(): void;
   onRefresh(): void;
 }) {
   const [entry, setEntry] = useState<Entry>('units');
-  const [value, setValue] = useState(initialUnits??'');
+  const [value, setValue] = useState('');
   const [recipient, setRecipient] = useState('');
   const [recipientUid, setRecipientUid] = useState('');
   const [note, showNote] = useState(false);
@@ -82,28 +83,31 @@ export function CurrencySend({initialUnits,identity, holding, selected, listing,
   const [failedArtwork, setFailedArtwork] = useState<string | null>(null);
   const source = holding ?? selected;
   const {title} = source;
-  const fromReceipt = 'receipt' in source;
-  const asset = fromReceipt ? source.receipt.assetAfter : source.nativeAsset;
-  const assetId = fromReceipt ? source.receipt.assetAfter.id : source.nativeAsset.assetId;
-  const head = fromReceipt ? source.receipt.assetAfter.sourceSha256 : source.executionDigest;
-  const kai = fromReceipt ? source.receipt.kaiUPulse : source.nativeAsset.sourceKaiUPulse;
-  const committed = fromReceipt ? '0' : source.nativeAsset.lockedQuantityMicro;
-  const currency = asset.currency!;
-  const symbol = fromReceipt ? source.symbol : source.nativeAsset.symbol;
-  const availableUnits = !holding ? '0' : 'receipt' in holding
-    ? holding.receipt.assetAfter.ownerQuantityMicro : holding.nativeAsset.quantityMicro;
+  // A paid allocation has no currency receipt yet. Keep its display
+  // coordinate separate from the held source until the signed operation.
+  const fromReceipt='receipt'in source;
+  const native='nativeAsset'in source?source.nativeAsset:undefined;
+  const assetId=fromReceipt?source.receipt.assetAfter.id:'neuronId'in source?source.neuronId:source.nativeAsset.assetId;
+  const head=fromReceipt?source.receipt.assetAfter.sourceSha256:'executionDigest'in source?source.executionDigest:null;
+  const kai=fromReceipt?source.receipt.kaiUPulse:native?.sourceKaiUPulse??'0';
+  const committed=native?.lockedQuantityMicro??'0';
+  const currency=fromReceipt?source.receipt.assetAfter.currency:native?.currency;
+  const symbol=fromReceipt?source.symbol:native?.symbol??'NEU';
+  const heldUnits=!holding?0n:BigInt('receipt'in holding?holding.receipt.assetAfter.ownerQuantityMicro:holding.nativeAsset.quantityMicro);
+  const measured='neuronId'in source||currency?.policy.kind==='fixed-reserve-pool'&&currency.policy.neuronSpreadBps===50;
+  const availableUnits=String(heldUnits+(measured?prepaidUnits*SCALE:0n));
   const noteHolding = holding && 'nativeAsset' in holding && holding.nativeAsset.custody !== 'connected-wallet' ? holding : null;
-  const preset = currencyPresets[currency.policy.preset ?? 'currency'].label;
-  const heldPrice = useHeldCurrencyUnitPrice(assetId,symbol,kai,nativeCurrencyPrice(currency));
-  const measured=currency.policy.kind==='fixed-reserve-pool'&&currency.policy.neuronSpreadBps===50;
+  const preset = currencyPresets[currency?.policy.preset ?? 'currency'].label;
+  const heldPrice = useHeldCurrencyUnitPrice(assetId,symbol,kai,currency?nativeCurrencyPrice(currency):'0');
   const artwork = usePublicObjectArtwork(measured?undefined:listing?.artworkUrl, measured?undefined:listing);
   const price=measured?'0':heldPrice;
   const lastFill=useSyncExternalStore(subscribeCurrencyPriceHistory,
     ()=>measured?heldCurrencyPriceHistory(assetId,symbol).at(-1)?.unitMicros:undefined,()=>undefined);
-  const increment = nativeCurrencyQuantityIncrement(currency.policy);
+  const increment = nativeCurrencyQuantityIncrement(currency?.policy);
   const wholeUnits = increment === SCALE;
   const units = exactCurrencyQuantity(value, entry, price, increment);
   const quantityMicro = units?.toString();
+  const prepaidMicro=measured&&units&&units>heldUnits?String(units-heldUnits):undefined;
   const market=useNeuronMarket(measured&&!receipt);
   const point=market.series.at(-1);
   const pool=point?.pool?.assetId===assetId?point.pool:undefined;
@@ -136,7 +140,7 @@ export function CurrencySend({initialUnits,identity, holding, selected, listing,
   const identityBlock = <div className="currency-send-identity">
     <CurrencyMark symbol={symbol} artwork={measured?'/neuron.png':artwork === failedArtwork ? null : artwork}
       onArtworkError={() => setFailedArtwork(artwork ?? null)}/>
-    <div><strong>{title}</strong><p>{symbol} · {preset}{currency.governanceCharterSha256 && ' · Community governed'}</p></div>
+    <div><strong>{title}</strong><p>{symbol} · {preset}{currency?.governanceCharterSha256 && ' · Community governed'}</p></div>
   </div>;
 
   if (receipt) return <section className="currency-send-receipt" aria-live="polite">
@@ -164,10 +168,11 @@ export function CurrencySend({initialUnits,identity, holding, selected, listing,
     {!sheetNavigation && <button type="button" className="back-link" onClick={onBack}>All holdings</button>}
     {identityBlock}
     <NativeOperation identity={identity} title="Currency transfer" confirmLabel="Send currency" onRefresh={onRefresh}
+      onResult={prepaidMicro?result=>{if(result.status==='committed')onPrepaid?.();}:undefined}
       ownership={{title,symbol}} currencyTransfer={{unitPriceUsdCents:price,neuron,onCommitted:setReceipt}}
-      inputKey={JSON.stringify([holding ? head : null, entry, value, recipient, recipientUid])}
+      inputKey={JSON.stringify([measured?assetId:holding ? head : null, entry, value, recipient, recipientUid])}
       input={() => {
-        if (!holding) throw Error('This currency is no longer available in your holdings.');
+        if (!holding&&(!measured||!prepaidUnits)) throw Error('This currency is no longer available in your holdings.');
         if (entry === 'usd' && units === 0n) {
           const minimum = (BigInt(price)*increment+SCALE-1n)/SCALE;
           throw Error(`Enter at least ${formatMoney(minimum.toString())} for ${wholeUnits?'one':formatUnits(increment.toString())} ${symbol}.`);
@@ -176,9 +181,9 @@ export function CurrencySend({initialUnits,identity, holding, selected, listing,
           ? wholeUnits?'Enter a positive whole number of units.':'Enter units in increments of 0.001.'
           : 'Enter a valid amount in USD.');
         if (BigInt(quantityMicro) > BigInt(availableUnits)) throw Error('Enter a quantity within your available units.');
-        const coordinate = 'receipt' in holding || holding.nativeAsset.custody === 'connected-wallet'
+        const coordinate = !holding || 'receipt' in holding || holding.nativeAsset.custody === 'connected-wallet'
           ? {assetId} : {assetDigest:holding.executionDigest};
-        return {kind:'send-ownership',...coordinate,quantityMicro,recipient:recipientUid || recipient};
+        return {kind:'send-ownership',...coordinate,quantityMicro,...(prepaidMicro?{prepaidMicro}:{}),recipient:recipientUid || recipient};
       }}>
       <div className="currency-send-amount">
         <div className="currency-send-amount-top">

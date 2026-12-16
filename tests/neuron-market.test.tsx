@@ -107,6 +107,14 @@ it('binds the measured order and Twin destination to the exact Wallet approval',
   expect(()=>inspectNativeAssetReview({...review,terms:{...terms,neuronQuote:{...terms.neuronQuote,spreadCents:'1'}}})).toThrow();
   const {neuronQuote,...noQuote}=terms;
   expect(neuronQuote.totalCents).toBe('101');
+  const direct={...review,request:{schema:request.schema,applicationId:request.applicationId,requestId:request.requestId,
+    actorReceizId:request.actorReceizId,assetId,kind:'send-ownership',recipient:'@receiver',quantityMicro:'250000000',prepaidMicro:'249000000'},
+    terms:{...noQuote,recipient:'@receiver'}};
+  const signedSend=nativeAssetChallenge(inspectNativeAssetReview(direct));
+  expect(nativeAssetReviewFromChallenge(signedSend)).toEqual(direct);
+  const withPrepaid=(prepaidMicro:string)=>inspectNativeAssetReview({...direct,request:{...direct.request,prepaidMicro}});
+  expect(nativeAssetChallenge(withPrepaid('248000000'))).not.toBe(signedSend);
+  for(const amount of ['0','1000001','251000000'])expect(()=>withPrepaid(amount)).toThrow();
   const allocate={...review,terms:noQuote,request:{...request,kind:'sell-share',rail:'reserve',buyer:'currency-pool'}};
   expect(nativeAssetChallenge(inspectNativeAssetReview(allocate))).not.toBe(signed);
   expect(()=>inspectNativeAssetReview({...allocate,terms:{...noQuote,creditPhiMicro:'1'}})).toThrow();
