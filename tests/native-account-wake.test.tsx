@@ -137,6 +137,33 @@ it('uses the existing wallet reader on navigation when the held account frame is
  expect(identity.readWallet).toHaveBeenCalledTimes(1);
 });
 
+it('reuses only an unchanged incomplete wallet after failure, then retries on change and reconnect',async()=>{
+ const identity=held(),view=await mount(identity);
+ identity.setKnown({...observation(),historyBasis:undefined});
+ vi.mocked(identity.readWallet).mockRejectedValue(Error('503'));
+ await act(async()=>view.read().refresh());
+ for(let i=0;i<7;i++)await act(async()=>wake('popstate'));
+ expect(identity.readWallet).toHaveBeenCalledTimes(1);
+ expect(view.read().syncPending).toBe(true);
+ identity.setKnown({...observation('450'),historyBasis:undefined});
+ await act(async()=>wake('receiz-bank:surface'));
+ expect(identity.readWallet).toHaveBeenCalledTimes(2);
+ expect(view.read().wallet?.totalUsdCents).toBe('450');
+ await act(async()=>wake('online'));
+ expect(identity.readWallet).toHaveBeenCalledTimes(3);
+});
+it('retries a failed wallet at the next deadline even if the poll fired just before it',async()=>{
+ vi.useFakeTimers();
+ const identity=held(),view=await mount(identity);
+ await act(async()=>vi.advanceTimersByTimeAsync(1000));
+ vi.mocked(identity.readWallet).mockRejectedValueOnce(Error('503'));
+ await act(async()=>view.read().refresh());
+ await act(async()=>vi.advanceTimersByTimeAsync(59_999));
+ expect(identity.readWallet).toHaveBeenCalledTimes(1);
+ await act(async()=>vi.advanceTimersByTimeAsync(1));
+ expect(identity.readWallet).toHaveBeenCalledTimes(2);
+ expect(view.read().syncPending).toBe(false);
+});
 it('paints a supported local valuation before the network starts and retains it through network failure', async () => {
   const identity = held(), order: string[] = [];
   identity.refreshLocalValuation = vi.fn(async () => { order.push('local'); identity.setKnown(observation('300')); return identity.knownWallet(); });

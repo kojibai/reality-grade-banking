@@ -52,7 +52,14 @@ it('opens existing products and order activity only for the admitted storefront 
   expect(host.querySelector('[aria-label="Store management"]')).toBeNull();
   expect(merchantCounter).not.toHaveBeenCalled();
 
+  merchantCounter.mockRejectedValueOnce(Error('{}'));
   await render(ownerUid);
+  await vi.waitFor(()=>expect(host.textContent).toContain('Your saved products could not be opened.'));
+  expect(merchantCounter).toHaveBeenCalledOnce();
+  const retry=[...host.querySelectorAll('button')].find(button=>button.textContent==='Try again')!;
+  await act(async()=>retry.click());
+  expect(merchantCounter).toHaveBeenCalledTimes(2);
+  expect(host.textContent).not.toContain('Your saved products could not be opened.');
   const nav=host.querySelector('[aria-label="Store management"]')!;
   const orders=Array.from(nav.querySelectorAll('button')).find(button=>button.textContent==='Orders')!;
   await act(async()=>{orders.click();await vi.dynamicImportSettled();});

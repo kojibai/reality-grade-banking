@@ -33,6 +33,19 @@ try{
   const before=await geometry();releaseModule();await page.waitForFunction(()=>!document.querySelector('[data-guide-search] input').disabled);const after=await geometry();assert.deepEqual(after,before,'Enhancement reserves exactly the same form height and first-group position');
   await input.fill('how do I sign an Original');assert.ok(await page.locator('[data-guide-card][href="/learn/earn-from-originals/"]').isVisible());
   await input.fill('how do I get paid for originals');assert.ok(await page.locator('[data-guide-card][href="/learn/earn-from-originals/"]').isVisible());
+  const writes=await input.evaluate(search=>{
+   const observer=new MutationObserver(()=>{});
+   observer.observe(search.closest('[data-guide-directory]'),{subtree:true,attributes:true,childList:true});
+   const change=value=>{
+    search.value=value;
+    search.dispatchEvent(new Event('input',{bubbles:true}));
+    return observer.takeRecords().map(row=>row.attributeName);
+   };
+   change('governance');
+   return {repeat:change('Governance  '),changed:change('email'),again:change('email  ')};
+  });
+  assert.deepEqual(writes.repeat,[]);assert.deepEqual(writes.again,[]);
+  assert.ok(writes.changed.includes('hidden'));assert.ok(writes.changed.includes('href'));
   await input.fill('how can I send money by email');assert.ok(await page.locator('[data-guide-card][href="/accept/#email-payments"]').isVisible());
   await follow(page,'/accept/#email-payments');await follow(page,'/build/');await follow(page,'/accept/');
   assert.equal(await page.locator('#keep-moving .am-actions a[href="https://receiz.com/developers"]').count(),1,'The explicit final SDK choice remains');

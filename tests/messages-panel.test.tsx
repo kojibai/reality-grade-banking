@@ -33,6 +33,19 @@ function fixture(consented=true){
  const submit=()=>act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
  return{api:api as typeof api&NativeMessaging,identity,host,render,click,input,submit,onClose,onOpen,onVisit,onPreparePayment,unmount(){act(()=>root.unmount());host.remove();}};
 }
+it('keeps a failed Messages connection readable and waits for one explicit retry',async()=>{
+ const f=fixture();
+ const connect=vi.mocked(f.identity.messaging!);
+ connect.mockRejectedValueOnce(Error('{}'));
+ try{
+  await f.render();
+  expect(f.host.textContent).toContain('Messages could not connect.');
+  expect(connect).toHaveBeenCalledTimes(1);
+  await f.click('Reconnect');
+  expect(connect).toHaveBeenCalledTimes(2);
+  expect(f.host.textContent).not.toContain('Messages could not connect.');
+ }finally{f.unmount();}
+});
 it('opens Messages first and places Twin second when the existing account has no Twin access',async()=>{
  const f=fixture(),identity={...f.identity,knownTwinAccess:()=>false};
  try{await f.render(true,identity);expect([...f.host.querySelectorAll('.bank-messaging-nav>button')].slice(0,2).map(button=>button.textContent)).toEqual(['Messages','Your agent']);expect(f.host.querySelector('.sheet-header h2')?.textContent).toBe('Messages');expect(f.host.querySelector('[aria-label="Search messages"]')).not.toBeNull();await f.click('Your agent');expect(f.host.querySelector('[aria-label="Ask your agent…"]')).not.toBeNull();expect(f.host.textContent).not.toContain('Explore Twin access');}finally{f.unmount();}

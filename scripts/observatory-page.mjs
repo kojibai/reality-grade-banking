@@ -18,6 +18,16 @@ export function observatoryPage(ledger, state) {
   const {generation,locale,timeZone,directory}=JSON.parse(state.seedScript.slice(state.seedScript.indexOf('>')+1,-'</script>'.length));
   const {revision,publicProfileHeadsRevision,observedAt}=directory;
   const page = {...ledger, title, head, content:state.content, analyticsSeed:{generation,locale,timeZone,revision,publicProfileHeadsRevision,observedAt}};
-  const document = '<!doctype html><html lang="en"><head>'+head+'<script type="module" src="'+ledger.entry+'"></script></head><body><div id="public-ledger-root" data-public-runtime="ledger">'+state.content+'</div>'+state.seedScript+'</body></html>';
+  // Only the two chart selectors are safe to carry across hydration.
+  // Capture the last choice per group, never replay clicks or requests.
+  const choices = `<script>(()=>{const picked={};
+const hold=event=>{
+ const button=event.target.closest?.('.obs-period button,.obs-streams button');
+ if(button?.closest('#public-ledger-root')&&!event.defaultPrevented)picked[button.closest('.obs-period')?'period':'source']=button.textContent;
+};
+document.addEventListener('click',hold);
+document.takeChartChoices=()=>{document.removeEventListener('click',hold);delete document.takeChartChoices;return picked};
+})()</script>`;
+  const document = '<!doctype html><html lang="en"><head>'+head+'<script type="module" src="'+ledger.entry+'"></script></head><body>'+choices+'<div id="public-ledger-root" data-public-runtime="ledger">'+state.content+'</div>'+state.seedScript+'</body></html>';
   return {page, document:withAppAppearance(document)};
 }

@@ -1,6 +1,6 @@
 import {chartScrub,ChartTooltip,useChartTooltips} from './ChartScrub';
 import {projectDatedAssetInventory,issuanceTimeline} from './circulation-history';
-import {useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {ArrowDown, ArrowUpRight, ChartArea, ChartColumn, ChartNoAxesCombined, ChevronLeft, ChevronRight, Pause, Play} from 'lucide-react';
 import {ObservatoryHeader} from './ObservatoryHeader';
 import {ProfileFooter} from '../public-explorer/ProfileFooter';
@@ -209,6 +209,15 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
   const index=useMemo(()=>indexActivity(network.records),[network.records]);
   const [source,setSource]=useState<PublicSource>('actions'), [period,setPeriod]=useState<Period>('7D');
   const [paused,setPaused]=useState<number|null>(null), [picked,setPicked]=useState<number|null>(null), [limit,setLimit]=useState(8);
+  useLayoutEffect(()=>{
+    const root=surface.current?.ownerDocument as (Document & {takeChartChoices?:()=>{source?:string;period?:string}})|undefined;
+    const chosen=root?.takeChartChoices?.();
+    if(!chosen)return;
+    const range=periods.find(value=>value===chosen.period);
+    const stream=PUBLIC_SOURCES.find(value=>sourceNames[value]===chosen.source);
+    if(range)setPeriod(range);
+    if(stream)setSource(stream);
+  },[surface]);
   const [online,setOnline]=useState(true), [historyOpen,setHistoryOpen]=useState(false);
   useEffect(()=>{const change=()=>setOnline(navigator.onLine);change();window.addEventListener('offline',change);window.addEventListener('online',change);return()=>{window.removeEventListener('offline',change);window.removeEventListener('online',change);};},[]);
   const [filter,setFilter]=useState('');

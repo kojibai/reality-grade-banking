@@ -53,6 +53,16 @@ const cases=[
 let browser,passed=false;
 try{
  browser=await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE?{executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{})});
+ const invalid=await browser.newPage({serviceWorkers:'block'}),bookingErrors=[],calls=[];
+ try{
+  invalid.on('pageerror',error=>bookingErrors.push(error.message));
+  await invalid.route('**/api/**',route=>{calls.push(route.request().url());return route.abort();});
+  for(const query of ['offer=a&offer=b','offer=INVALID','daysForward=2&daysForward=3']){
+   await invalid.goto(origin+'/book/bjklock/?'+query,{waitUntil:'domcontentloaded'});
+   await invalid.getByText('Booking link unavailable.',{exact:true}).waitFor();
+  }
+  assert.deepEqual(bookingErrors,[]);assert.deepEqual(calls,[]);
+ }finally{await invalid.close();}
  for(const item of cases){
   const cold=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}}),page=await cold.newPage();
   try{
@@ -90,6 +100,12 @@ try{
    await interactive.goto(origin+item.path,{waitUntil:'commit'});await interactive.locator(item.selector).waitFor();
    await interactive.evaluate(selector=>{window.firstFrameNode=document.querySelector(selector);},item.selector);
    let timer;try{await Promise.race([entryRequested,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(item.name+' entry was not intercepted')),15000);})]);}finally{clearTimeout(timer);}
+   if(item.name==='analytics'){
+    const chart=interactive.locator('.obs-period');
+    await chart.getByRole('button',{name:'1H',exact:true}).tap();
+    await interactive.locator('.obs-streams').getByRole('button',{name:'Wallet records',exact:true}).tap();
+    await chart.getByRole('button',{name:'24H',exact:true}).tap();
+   }
    if(item.name==='booking')assert.deepEqual(bookingReads,['GET ?slotMinutes=30&timezone=UTC'],'Availability must start before the booking entry runs');
    await interactive.unroute(/\/assets\/(?:explore|receipt|verify|booking|ledger)-[^/]+\.js(?:\?|$)/);for(const held of pending){await held.route.continue();held.resolve();}
    await interactive.waitForFunction(selector=>{const node=document.querySelector(selector);return !!node&&Object.keys(node).some(key=>key.startsWith('__reactFiber$'));},item.selector,{timeout:15000});
@@ -101,6 +117,10 @@ try{
     assert.deepEqual(redundant,[],'An already rendered Original must not launch unrelated catalog or guide reads.');
    }
    if(item.name==='analytics'){
+    await interactive.locator('.obs-period [aria-pressed=true]').filter({hasText:'24H'}).waitFor();
+    await interactive.locator('.obs-streams [aria-pressed=true]').filter({hasText:'Wallet records'}).waitFor();
+    await interactive.locator('.obs-streams').getByRole('button',{name:'Actions',exact:true}).tap();
+    await interactive.locator('.obs-period').getByRole('button',{name:'7D',exact:true}).tap();
     const slider=interactive.getByRole('slider',{name:'Activity interval'});
     const tips=interactive.locator('.obs-chart-tooltip:visible');
     assert.equal(await tips.count(),0,'Initial readings leave the plot unobscured');
@@ -264,6 +284,13 @@ try{
   // A new document has no receipt handoff memo or hydrated Ledger row. Reuse
   // the existing portable receipt URL while all API responses remain stalled.
   await receiptPage.goto(origin+target.pathname+target.search+target.hash,{waitUntil:'domcontentloaded'});
+  await receiptPage.getByText('Showing the transaction carried by your receipt.').waitFor();
+  assert.ok((await receiptPage.locator('.public-ledger-row.is-open').textContent()).includes('$125.00'));
+  const search=receiptPage.getByLabel('Search public activity');
+  await search.fill('zzzz__norecord131');
+  await receiptPage.getByText('No matching public records.',{exact:true}).waitFor();
+  assert.equal(await receiptPage.getByText('Showing the transaction carried by your receipt.').count(),0);
+  await search.clear();
   await receiptPage.getByText('Showing the transaction carried by your receipt.').waitFor();
   assert.ok((await receiptPage.locator('.public-ledger-row.is-open').textContent()).includes('$125.00'));
   results.push({page:'receipt-to-ledger',newDocument:true,APIsStalled:true,selectedCarriedTransactionVisible:true});

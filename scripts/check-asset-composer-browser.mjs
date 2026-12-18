@@ -129,8 +129,15 @@ try {
       assert.equal(await page.evaluate(() => window.__assetComposerMediaRequests), 0, 'Opening Create must not request camera permission');
       assert.deepEqual(await page.evaluate(() => ({created: window.composerFixture.created, retried: window.composerFixture.retried, funded: window.composerFixture.funded})), {created: 0, retried: 0, funded: 0});
       const original = page.getByLabel('Choose original', {exact: true});
+      for(const [bytes,reason] of [[0,'empty'],[17*1024*1024,'16 MB']]){
+        await original.setInputFiles({name:'rejected.png',mimeType:'image/png',buffer:Buffer.alloc(bytes)});
+        const alert=page.getByRole('alert').filter({hasText:reason});
+        await alert.waitFor();
+        assert.ok(await alert.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight&&el.getBoundingClientRect().top>=0));
+      }
       await original.evaluate(input => input.addEventListener('change', () => { window.__chosenOriginal = input.files[0]; }, {capture: true, once: true}));
       await original.setInputFiles({name: 'local-original.png', mimeType: 'image/png', buffer: png});
+      assert.equal(await page.getByRole('alert').count(),0);
       await page.getByLabel('Title', {exact: true}).fill('A complete release');
       await page.getByLabel('Description', {exact: true}).fill('Local original with its complete source material.');
       await page.getByRole('button', {name: 'Review original', exact: true}).click();

@@ -93,8 +93,11 @@ export function usePrivateHistory(identity: OpenIdentity | null, accountUid: str
     const age=()=>lastHeadRead.current?Date.now()-lastHeadRead.current.at:60_000;
     const due=()=>!held.current||!lastHeadRead.current||lastHeadRead.current.failed||age()<0||age()>=60_000;
     const canRead=()=>foreground()&&due();
-    const wake = () => {
+    const wake = (event?:Event) => {
       if (!foreground() || queued) return;
+      // Dismissing another sheet is not a connectivity change. Keep the
+      // failure visible until the normal poll, recovery or explicit retry.
+      if((event?.type==='popstate'||event?.type==='receiz-bank:surface')&&lastHeadRead.current?.failed&&age()>=0&&age()<60_000)return;
       queued = true;
       queueMicrotask(() => { queued = false; if (canRead()) void read(false, canRead); });
     };

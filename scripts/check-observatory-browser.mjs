@@ -4,6 +4,8 @@ import {tmpdir} from 'node:os';
 import {gunzipSync} from 'node:zlib';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
+import {createServer} from 'vite';
+import {PUBLIC_PROFILE_GROWTH_START} from '../src/observatory/profile-growth-window.mjs';
 
 // Run against the compiled public document. Replay only inside the disposable
 // browser context so the real reader, chart and durable cache handle the change.
@@ -14,7 +16,27 @@ const launch={viewport:{width:1440,height:1000},headless:true,...(process.env.BA
 const id='observatory-local-browser-check';
 let context, actionReads=0, replay=false;
 const errors=[];
-const directory=JSON.parse(await readFile(new URL('../src/observatory/public-directory.json',import.meta.url),'utf8'));
+// The shipped directory is a baseline. A prepared Ledger can already carry
+// newer public profiles and audience observations before the first request.
+async function expectedReading(){
+  const html=await readFile(new URL('../dist/analytics/index.html',import.meta.url),'utf8');
+  const marker=html.match(/<script id="public-ledger-document-seed" type="application\/json">([^<]+)<\/script>/);
+  assert.ok(marker,'The compiled Analytics page must carry the Ledger seed');
+  const server=await createServer({server:{middlewareMode:true,watch:null,ws:false,hmr:false},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'});
+  try{
+    const load=name=>server.ssrLoadModule('/src/'+name+'.ts');
+    const [{readPublicLedgerDocumentSeed},{documentCatalog,observeCatalog},{retainPublicProfileHeaders},{shippedObservatoryDirectory}]=await Promise.all([
+      load('receiz/public-ledger-document-seed'),load('observatory/catalog'),load('receiz/public-market'),load('observatory/directory'),
+    ]);
+    const seed=await readPublicLedgerDocumentSeed({getElementById:()=>({textContent:marker[1]})});
+    assert.ok(seed?.directory&&seed.path==='observatory');
+    const shipped=shippedObservatoryDirectory();
+    const carried=retainPublicProfileHeaders(documentCatalog(seed.snapshot,seed.directory),shipped);
+    return observeCatalog(carried,seed.directory.audience??shipped.audience,carried);
+  }finally{await server.close();}
+}
+const reading=await expectedReading();
+const profiles=reading.profiles;
 const publishedAudience=JSON.parse(await readFile(new URL('../src/observatory/audience-observations.json',import.meta.url),'utf8'));
 const traffic=JSON.parse(await readFile(new URL('../src/observatory/network-activity.json',import.meta.url),'utf8'));
 const trafficTotal=traffic.days.reduce((sum,row)=>sum+Object.values(row.routes).reduce((a,b)=>a+b,0),0);
@@ -59,24 +81,24 @@ try{
   assert.ok(await page.getByRole('heading',{name:'Audience',exact:true}).isVisible());
   assert.ok(Number((await page.locator('#obs-audience .obs-audience-grid strong').last().innerText()).replaceAll(',',''))>0);
   initialProfiles=Number((await page.locator('#obs-audience .obs-audience-grid strong').first().innerText()).replaceAll(',',''));
-  assert.equal(initialProfiles,directory.cards.length);
+  assert.equal(initialProfiles,profiles.length);
   assert.equal(await page.locator('.obs-traffic-block').first().locator('.obs-section-head strong').innerText(),trafficText(trafficTotal));
   assert.equal(await page.locator('.obs-app-metrics strong').first().innerText(),trafficText(traffic.identities));
   assert.equal(await page.locator('.obs-app-table tbody tr').count(),traffic.apps.length);
-  const profileGrowth=page.locator('#obs-growth .obs-growth').filter({has:page.getByRole('heading',{name:'Profiles by creation date'})});
+  const profileGrowth=page.locator('#obs-growth .obs-growth').filter({has:page.getByRole('heading',{name:'Public profiles dated since Feb 2026'})});
   await profileGrowth.locator('summary').click();
   const months=new Map();
-  for(const profile of directory.cards){const month=new Date(profile.createdAt).toISOString().slice(0,7);months.set(month,(months.get(month)??0)+1);}
+  for(const profile of profiles){if(!(Date.parse(profile.createdAt)>=Date.parse(PUBLIC_PROFILE_GROWTH_START)))continue;const month=new Date(profile.createdAt).toISOString().slice(0,7);months.set(month,(months.get(month)??0)+1);}
   assert.deepEqual(await profileGrowth.locator('tbody tr').evaluateAll(rows=>rows.map(row=>[row.querySelector('time').dateTime,Number(row.lastElementChild.textContent.replaceAll(',',''))])),[...months].sort(([a],[b])=>b.localeCompare(a)));
   assert.ok(await page.locator('#obs-profiles tbody tr').count()>0);
   const expectedActions=Number((await page.locator('.obs-breakdown button').first().locator('strong').innerText()).replaceAll(',',''));
   assert.equal(await page.locator('#obs-wallets svg.obs-wallet-chart').count(),4);
   assert.equal(await page.locator('#obs-audience .obs-audience-spark svg').count(),4);
-  assert.equal(await page.locator('.obs-action-growth .obs-growth>svg').count(),4);
+  assert.equal(await page.locator('.obs-action-growth .obs-growth svg[role=img]').count(),4);
   assert.ok((await page.locator('.obs-observation-dates').innerText()).includes('May 19, 2026'));
   assert.equal(await page.locator('#obs-audience .obs-audience-spark .obs-wallet-series').count(),4);
   const audienceCards=page.locator('#obs-audience .obs-audience-grid strong');
-  const latestAudience=publishedAudience.at(-1);
+  const published=publishedAudience.at(-1),latestAudience=Date.parse(reading.observedAt)>Date.parse(published.at)?reading:published;
   assert.equal(await audienceCards.nth(1).innerText(),new Intl.NumberFormat('en-US').format(latestAudience.views.value));
   assert.equal(await audienceCards.nth(2).innerText(),new Intl.NumberFormat('en-US').format(latestAudience.plays.value));
   assert.equal(await audienceCards.nth(3).innerText(),new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(latestAudience.seconds.value/3600));
@@ -106,7 +128,7 @@ try{
   await plays.click();
   await page.waitForFunction(()=>document.querySelector('#obs-audience button[aria-pressed=true]')?.textContent==='Stream plays');
   assert.deepEqual(await page.locator('#obs-audience .obs-audience-grid strong').allTextContents(),
-    [directory.cards.length,latestAudience.views.value,latestAudience.plays.value,latestAudience.seconds.value/3600]
+    [profiles.length,latestAudience.views.value,latestAudience.plays.value,latestAudience.seconds.value/3600]
       .map(value=>new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(value)));
   await context.close();
 
@@ -329,10 +351,10 @@ try{
   await page.locator('.obs-period').getByRole('button',{name:'All',exact:true}).click();
   assert.equal(await page.locator('.obs-ticks').innerText(),heldDates);
   const find=page.getByRole('searchbox',{name:'Search public profiles'});
-  await find.fill(directory.cards.at(-1).username);
+  await find.fill(profiles.at(-1).username);
   initialProfiles=Number((await page.locator('#obs-audience .obs-audience-grid strong').first().innerText()).replaceAll(',',''));
-  assert.equal(initialProfiles,directory.cards.length);
-  assert.ok(await page.locator('#obs-profiles tbody a').filter({hasText:'@'+directory.cards.at(-1).username}).count()>0);
+  assert.equal(initialProfiles,profiles.length);
+  assert.ok(await page.locator('#obs-profiles tbody a').filter({hasText:'@'+profiles.at(-1).username}).count()>0);
   await find.fill('');
   await page.locator('.obs-period').getByRole('button',{name:'24H',exact:true}).click();
 

@@ -7,13 +7,30 @@ export function init(){
  const form=root.querySelector('[data-guide-search]'),search=form.elements.q;
  const items=[...root.querySelectorAll('[data-guide-card]')].map(link=>({link,text:normalize(link.dataset.search),href:link.getAttribute('href')}));
  const groups=[...root.querySelectorAll('[data-guide-group]')],subjects=[...root.querySelectorAll('[data-guide-subject]')];
+ const countLabel=root.querySelector('[data-guide-count]'),empty=root.querySelector('[data-guide-empty]');
+ const visibility=(node,hidden)=>{if(node.hidden!==hidden)node.hidden=hidden;};
+ let previous;
  const update=()=>{
-  const terms=normalize(search.value).split(' ').filter(term=>term&&!filler.has(term));let count=0;
-  for(const {link,text,href} of items){link.hidden=terms.some(term=>!text.includes(term));if(!link.hidden)count++;link.setAttribute('href',terms.includes('email')&&link.dataset.guideTarget?link.dataset.guideTarget:href);}
-  for(const group of groups)group.hidden=![...group.querySelectorAll('[data-guide-card]')].some(link=>!link.hidden);
-  for(const link of subjects)link.hidden=groups.find(group=>group.id===link.dataset.guideSubject)?.hidden??false;
-  root.querySelector('[data-guide-count]').textContent=`${count} ${count===1?'guide':'guides'}`;
-  root.querySelector('[data-guide-empty]').hidden=count!==0;
+  const terms=normalize(search.value).split(' ').filter(term=>term&&!filler.has(term));
+  const query=terms.join(' ');
+  if(previous===query)return;
+  previous=query;
+  const email=terms.includes('email');
+  let count=0;
+  for(const {link,text,href} of items){
+   const hidden=terms.some(term=>!text.includes(term));
+   visibility(link,hidden);
+   if(!hidden)count++;
+   if(link.dataset.guideTarget){
+    const target=email?link.dataset.guideTarget:href;
+    if(link.getAttribute('href')!==target)link.setAttribute('href',target);
+   }
+  }
+  for(const group of groups)visibility(group,!group.querySelector('[data-guide-card]:not([hidden])'));
+  for(const link of subjects)visibility(link,groups.find(group=>group.id===link.dataset.guideSubject)?.hidden??false);
+  const label=`${count} ${count===1?'guide':'guides'}`;
+  if(countLabel.textContent!==label)countLabel.textContent=label;
+  visibility(empty,count!==0);
  };
  form.addEventListener('submit',event=>event.preventDefault());form.addEventListener('input',update);
  form.addEventListener('reset',event=>{event.preventDefault();search.value='';update();search.focus();});

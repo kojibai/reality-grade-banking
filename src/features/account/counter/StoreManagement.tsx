@@ -59,7 +59,7 @@ function StoreSession({identity,username,onBack,backLabel='Receive'}:StoreManage
    const update=()=>{if(current)setItems(register.snapshot().items);};
    setApi(register);update();unsubscribe=register.subscribe(update);
    if(!register.snapshot().synced)await register.sync();
-  })().catch(cause=>{if(current)setError(cause instanceof Error?cause.message:'Your saved products could not be opened.');})
+  })().catch(cause=>{if(current)setError(cause instanceof Error&&cause.message.trim()&&!/^\s*\{\s*\}\s*$/.test(cause.message)?cause.message:'Your saved products could not be opened.');})
    .finally(()=>{if(current)setOpening(false);});
   return()=>{current=false;unsubscribe?.();};
  },[identity,retry]);

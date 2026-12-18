@@ -31,6 +31,21 @@ it.each(['focus', 'pageshow', 'visibilitychange', 'online'])('refreshes the expi
   await act(async () => wake(event));
   expect(id.readPrivateHistory).toHaveBeenCalledTimes(2); expect(view.read().cache?.records.map(row => row.sourceId)).toContain('retained'); expect(view.read().failureCode).toBe('HTTP_503');
 });
+it.each([true,false])('skips duplicate navigation retries after a 503, retained history %s',async retained=>{
+  if(!retained)vault.load.mockResolvedValue(null);
+  const id=identity();
+  vi.mocked(id.readPrivateHistory).mockRejectedValueOnce(Object.assign(Error('offline'),{status:503}));
+  const view=await mount(id);
+  for(let i=0;i<7;i++)await act(async()=>{wake('popstate');wake('receiz-bank:surface');});
+  expect(id.readPrivateHistory).toHaveBeenCalledTimes(1);
+  expect(vault.save).not.toHaveBeenCalled();
+  expect(view.read().failureCode).toBe('HTTP_503');
+  if(retained)expect(view.read().cache?.records[0].sourceId).toBe('retained');
+  await act(async()=>wake('online'));
+  expect(id.readPrivateHistory).toHaveBeenCalledTimes(2);
+  expect(vault.save).toHaveBeenCalledOnce();
+  expect(view.read().failureCode).toBeNull();
+});
 it('coalesces wake bursts and overlapping pending reads into one head request', async () => {
   const id = identity(), view = await mount(id); let finish!: (value: ReturnType<typeof page>) => void;
   vi.mocked(id.readPrivateHistory).mockReturnValue(new Promise(resolve => { finish = resolve; }));

@@ -70,7 +70,7 @@ const prepareBusinessReceiptCode=()=>receiptCode??=import('./BusinessReceipts').
 import type {BusinessChatReceipt,TwinDocumentDraft} from '../../receiz/business-chat';
 
 const DocumentComposer=lazy(()=>import('./documents/DocumentComposer').then(module=>({default:module.DocumentComposer})));
-const ProposalComposer=lazy(()=>import('./proposals/ProposalComposer').then(module=>({default:module.ProposalComposer})));
+
 const CallPanel=lazy(()=>import('./CallPanel').then(module=>({default:module.CallPanel})));
 import './messages.css';
 
@@ -148,7 +148,7 @@ function ChatProfiles({thread,owner,active,onContact}:{thread:ChatConversation;o
 function personName(person:ChatPerson){return publicContactDisplayName(person);}
 function exhaustedCredits(cause:unknown){return cause instanceof Error&&cause.message==='usage_insufficient_credits';}
 function providerTurnLimit(cause:unknown){return cause instanceof Error&&['usage_provider_allowance_exhausted','usage_provider_budget_exhausted'].includes(cause.message);}
-function errorText(cause:unknown){const code=cause instanceof Error?cause.message:'Request failed';if(providerTurnLimit(cause))return 'This request reached its provider limit. Any completed work is shown here.';if(code==='usage_provider_response_incomplete')return 'The agent reached its response limit. Any text already streamed is shown here.';if(code==='BANK_TWIN_RESPONSE_TOO_LARGE')return 'The reply exceeded the Messages size limit. Any text already streamed is shown here.';return code==='insufficient_scope'?'Receiz has not granted this permission. Close and reopen messages to review access.':code;}
+function errorText(cause:unknown){const code=cause instanceof Error?cause.message:'Request failed';if(!code.trim()||/^\s*\{\s*\}\s*$/.test(code))return 'Messages could not connect. Please try again.';if(providerTurnLimit(cause))return 'This request reached its provider limit. Any completed work is shown here.';if(code==='usage_provider_response_incomplete')return 'The agent reached its response limit. Any text already streamed is shown here.';if(code==='BANK_TWIN_RESPONSE_TOO_LARGE')return 'The reply exceeded the Messages size limit. Any text already streamed is shown here.';return code==='insufficient_scope'?'Receiz has not granted this permission. Close and reopen messages to review access.':code;}
 function timeLabel(raw:string|null){if(!raw)return '';const date=new Date(raw);return Number.isFinite(date.getTime())?new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(date):'';}
 const mergedMessages=mergeChatMessages;
 function memoryIdentity(row:NativeTwinMemory){return [row.id,row.persistedId,row.transportId].filter((id):id is string=>!!id);}
@@ -235,6 +235,8 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
   const chooseView=(keepRelationship=false)=>{if(!keepRelationship&&relationshipWorkspace)exitRelationshipWorkspace();messageFocus.current=null;meetingAttempt.current=initialMeeting??null;organizerIntent.current++;viewChosen.current=true;notificationEpoch.current++;notificationWork.current?.abort();notificationCall.current=null;freshNotificationThread.current=null;notificationAttempt.current=entryNotification??null;};
   const [twinWorkspaceOpen,setTwinWorkspaceOpen]=useState(false),[twinWorkspaceTab,setTwinWorkspaceTab]=useState<'settings'|'mind'|'work'|'embed'>('settings');
   const [proposal,setProposal]=useState<string|null>(null);
+  const [ProposalComposer,setProposalComposer]=useState<typeof import('./proposals/ProposalComposer').ProposalComposer>();
+  const [openingProposal,setOpeningProposal]=useState<string|null>(null);
   const [proposalWorkspace,setProposalWorkspace]=useState<ChatProposalWorkspace|null>(null),proposalWorkspaces=useRef(new Map<string,ChatProposalWorkspace>()),proposalOpen=useRef<string|null>(null),proposalOpening=useRef(false);
   useEffect(()=>{if(!active)proposalOpen.current=null;else if(proposalWorkspace)proposalOpen.current=selected?.id??null;},[active,proposalWorkspace,selected?.id]);
   const [documentWorkspace,setDocumentWorkspace]=useState<DocumentAuthoringWorkspace|null>(null),documentWorkspaces=useRef(new Map<string,DocumentAuthoringWorkspace>()),documentOpen=useRef<string|null>(null),documentOpening=useRef(false);
@@ -842,11 +844,15 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
   };
 
   const openProposal=async(kind?:'proposal'|'invoice',useTwin=false)=>{
-    if(!api||!selected||!live()||proposalOpening.current)return;const id=selected.id;proposalOpening.current=true;
-    try{const [{createChatProposalWorkspace},{resolveRelationshipDocumentParties}]=await Promise.all([import('../../receiz/chat-proposal-workspace'),import('../../receiz/relationship-document-parties')]);if(!live()||selection.current!==id)return;
+    if(!api||!selected||!live()||proposalOpening.current)return;const id=selected.id;proposalOpening.current=true;setOpeningProposal(id);
+    try{const [{createChatProposalWorkspace},{resolveRelationshipDocumentParties},composer]=await Promise.all([
+      import('../../receiz/chat-proposal-workspace'),import('../../receiz/relationship-document-parties'),
+      ProposalComposer?null:import('./proposals/ProposalComposer')
+    ]);if(!live()||providerOwner.current!==identity||selection.current!==id)return;
+      if(composer)setProposalComposer(()=>composer.ProposalComposer);
       let workspace=proposalWorkspaces.current.get(id);if(!workspace||workspace.snapshot().phase==='sent'){const conversation=api.knownMessages(id)?.conversation??selected,parties=await resolveRelationshipDocumentParties({identity,api,conversation,isCurrent:()=>live()&&providerOwner.current===identity&&selection.current===id});if(!live()||providerOwner.current!==identity||selection.current!==id)return;workspace=createChatProposalWorkspace({identity,api,conversation,parties:{...parties,issuerName:parties.issuerName||'Your business'},isCurrent:()=>live()&&providerOwner.current===identity&&selection.current===id&&proposalOpen.current===id});proposalWorkspaces.current.set(id,workspace);}
       proposalOpen.current=id;setProposalWorkspace(workspace);if(kind&&workspace.snapshot().draft.kind!==kind)workspace.updateDraft({...workspace.snapshot().draft,kind});if(useTwin&&agentEntitled)void workspace.generate(kind??'proposal');
-    }catch(cause){if(live()&&selection.current===id)setNotice(errorText(cause));}finally{proposalOpening.current=false;}
+    }catch(cause){if(live()&&selection.current===id)setNotice(errorText(cause));}finally{proposalOpening.current=false;setOpeningProposal(null);}
   };
   const openDocument=async(kind:'document'|'agreement',instruction='',format?:'pdf'|'docx'|'xlsx'|'pptx',target?:'relationship',useTwin=false,prepared?:TwinDocumentDraft)=>{
     if(!api||!live()||documentOpening.current)return;const privateWork=mode==='twin'&&target!=='relationship',context=privateWork?selectedTwinKey:selected?.id;if(!context)return;documentOpening.current=true;
@@ -1139,6 +1145,7 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onPreparePaymen
       </div>
     </>}
     {documentWorkspace&&active&&(documentOpen.current===(mode==='twin'?selectedTwinKey:mode==='thread'?selected?.id:null)||!!workspaceScope&&documentOpen.current===workspaceScope.conversationId)&&<Suspense fallback={<InlineOpening label="Opening document"/>}><DocumentComposer workspace={documentWorkspace} onClose={closeDocument} onSent={message=>{proposalUpdated(message.conversationId);closeDocument();}} canDraftWithTwin={!!agentEntitled} twinDraftingDisabled={!!workspaceScope&&!!agentEntitled&&twinRecoveryPending} onTwinRequired={requireTwin} onCreated={()=>{setOwnerDocumentsVersion(value=>value+1);closeDocument();}}/></Suspense>}
-    {proposalWorkspace&&active&&(mode==='thread'||!!workspaceScope)&&!!selected&&proposalOpen.current===selected.id&&<><Suspense fallback={<InlineOpening label="Opening proposal"/>}><ProposalComposer workspace={proposalWorkspace} canDraftWithTwin={!!agentEntitled} twinDraftingDisabled={!!workspaceScope&&!!agentEntitled&&twinRecoveryPending} onTwinRequired={requireTwin} onClose={closeProposal} onSent={()=>{if(selected)proposalUpdated(selected.id);closeProposal();}}/></Suspense></>}
+    {openingProposal&&active&&(mode==='thread'||!!workspaceScope)&&openingProposal===selected?.id&&<InlineOpening label="Opening proposal"/>}
+    {ProposalComposer&&proposalWorkspace&&active&&(mode==='thread'||!!workspaceScope)&&!!selected&&proposalOpen.current===selected.id&&<ProposalComposer workspace={proposalWorkspace} canDraftWithTwin={!!agentEntitled} twinDraftingDisabled={!!workspaceScope&&!!agentEntitled&&twinRecoveryPending} onTwinRequired={requireTwin} onClose={closeProposal} onSent={()=>{if(selected)proposalUpdated(selected.id);closeProposal();}}/>}
   </section></Sheet>{heldCall&&api&&<CallPortal inlineHost={callHost} expanded={active&&mode==='call'}><Suspense fallback={null}><CallPanel identity={api.callTransport} conversationId={heldCall.conversationId} conversationTitle={heldCall.title} userId={api.accountUid} initialVideo={heldCall.video} initialCallId={heldCall.callId} minimized={!active||mode!=='call'} onLiveChange={onCallLiveChange} onMinimize={()=>setMode(selected?'thread':'inbox')} onRestore={()=>{chooseView();setMode('call');if(!active)onOpen?.();}} onClose={()=>{setHeldCall(null);setCallLive(false);setMode(selected?'thread':'inbox');}}/></Suspense></CallPortal>}</div>;
 }

@@ -24,7 +24,9 @@ export function useNativeAccount(custody = nativeCustody) {
   // A native admitted observation supersedes an earlier read, including its
   // eventual error. Local Kai valuation alone does not acknowledge a remote read.
   const observationRevision=useRef(0);
-  const lastRead=useRef<{at:number;failed:boolean}|null>(null);
+  // Retry spacing measures elapsed work only. Editing the wall clock must
+  // neither restart a failed read nor postpone a scheduled retry.
+  const lastRead=useRef<{at:number;failed:boolean;observation:WalletObservation|null}|null>(null);
   const held = useRef<OpenIdentity | null>(null), generation = useRef(0), pending = useRef(false), openingOperation = useRef(false), hasObservation = useRef(false);
   const publishObservation = useCallback((known: WalletObservation) => {
     hasObservation.current = true; setWallet(known.wallet); setObservedAt(known.observedAt); setWalletHistory(known.history ?? []); setHistoryComplete(hasSettledAccountView(known));
@@ -53,7 +55,7 @@ export function useNativeAccount(custody = nativeCustody) {
     if (ticket !== generation.current || held.current !== current) return;
     // Automatic returns reuse a healthy head's deadline. Explicit Refresh and
     // recorded actions still enter the same request/revision choreography.
-    const age=lastRead.current?Date.now()-lastRead.current.at:60_000;
+    const age=lastRead.current?performance.now()-lastRead.current.at:60_000;
     if(background&&hasSettledAccountView(current.knownWallet?.()??null)&&lastRead.current&&age>=0&&age<60_000)return;
     if(pending.current){if(!background){refreshQueued.current=true;setBusy(true);}return;}
     pending.current = true; if (!background) setBusy(true);
@@ -61,9 +63,9 @@ export function useNativeAccount(custody = nativeCustody) {
     try {
       do{
         refreshQueued.current=false;
-        const attempt={at:Date.now(),failed:false},revision=observationRevision.current;lastRead.current=attempt;
+        const attempt={at:performance.now(),failed:false,observation:null as WalletObservation|null},revision=observationRevision.current;lastRead.current=attempt;
         try{const value=await current.readWallet();if(ticket===generation.current&&!refreshQueued.current&&revision===observationRevision.current){const observed=current.knownWallet?.();hasObservation.current=true;setWallet(value);setObservedAt(observed?.observedAt??new Date().toISOString());setWalletHistory(observed?.history??[]);setHistoryComplete(hasSettledAccountView(observed??null));setError(null);setSyncPending(false);}}
-        catch(cause){attempt.failed=true;if(ticket===generation.current&&!refreshQueued.current&&revision===observationRevision.current){setSyncPending(true);if((!automatic||!hasObservation.current)&&current.knownWallet?.()?.source!=='account-genesis')setError(walletReadMessage(cause,hasObservation.current));}}
+        catch(cause){attempt.failed=true;if(ticket===generation.current&&!refreshQueued.current&&revision===observationRevision.current){attempt.observation=current.knownWallet?.()??null;setSyncPending(true);if((!automatic||!hasObservation.current)&&attempt.observation?.source!=='account-genesis')setError(walletReadMessage(cause,hasObservation.current));}}
         // Only an explicit request is queued behind an in-flight read.
         automatic=false;
       }while(ticket===generation.current&&held.current===current&&refreshQueued.current);
@@ -128,10 +130,12 @@ export function useNativeAccount(custody = nativeCustody) {
       // Returning to an already-held view is not a source-change signal.
       // Reuse its admitted frame and existing local Kai valuation; the normal
       // source timer, connectivity wakes and recorded actions still reconcile.
-      if(known&&hasSettledAccountView(known)){publishObservation(known);void refreshLocal();}
+      const last=lastRead.current,age=last?performance.now()-last.at:0;
+      const failedHere=last?.failed&&last.observation===known&&age>=0&&age<60_000;
+      if(known&&(hasSettledAccountView(known)||failedHere)){publishObservation(known);void refreshLocal();}
       else wake();
     };
-    const delay=()=>{const age=lastRead.current?Date.now()-lastRead.current.at:60_000;return lastRead.current&&!lastRead.current.failed&&age>=0&&age<60_000?60_000-age:60_000;};
+    const delay=()=>{const age=lastRead.current?performance.now()-lastRead.current.at:60_000;return lastRead.current&&age>=0&&age<60_000?60_000-age:60_000;};
     let timer=setTimeout(function poll(){wake();timer=setTimeout(poll,delay());},delay());
     const localTimer = setInterval(() => { if (foreground()) void refreshLocal(); }, 1_000);
     const repaint = () => { const current=held.current,known = current?.knownWallet?.(); if (current) setReceivedNotes(current.knownReceivedNotes?.()??[]); if (known) { observationRevision.current++; hasObservation.current=true; setWallet(known.wallet); setObservedAt(known.observedAt); setWalletHistory(known.history ?? []); setHistoryComplete(hasSettledAccountView(known)); setError(null); setSyncPending(false); } };
