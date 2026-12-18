@@ -21,6 +21,19 @@ import {publicPage} from '../scripts/public-page-metadata.mjs';
 import {bankingContent} from '../scripts/banking-page.mjs';
 import {paymentQr,paymentQrPath} from '../src/receiz/payment-qr';
 afterEach(()=>{document.body.innerHTML='';window.dispatchEvent(new Event('receiz-learn:page'));vi.useRealTimers();vi.unstubAllGlobals();});
+it('keeps payment connections out of the static Add money walkthrough when Node exposes navigator',()=>{
+ const stored=preview.screens['add-money'];
+ let rendered:string;
+ try{
+  vi.stubGlobal('document',undefined);
+  vi.stubGlobal('navigator',{onLine:true});
+  rendered=renderToStaticMarkup(<ProductScreen screen="add-money"/>);
+ }finally{vi.unstubAllGlobals();}
+ for(const html of [rendered,stored]){
+  expect(html).toContain('Add to your balance.');
+  expect(html).not.toMatch(/<link\b[^>]*\brel="preconnect"|<iframe\b/i);
+ }
+});
 it('keeps example IDs local, dialogs visible and receiving coordinates nonfunctional',()=>{
  const doc=new DOMParser().parseFromString(productWalkthrough()+productMoment(),'text/html');
  const ids=[...doc.querySelectorAll('[id]')].map(el=>el.id);expect(new Set(ids).size).toBe(ids.length);
