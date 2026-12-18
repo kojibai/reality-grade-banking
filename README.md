@@ -31,8 +31,18 @@ ordinary account amount; they do not require the user to choose separate kinds
 of money. A dollar reference, an asset valuation and an executed payment each
 retain their actual meaning.
 
-**[Bankeiz 11.0.0 · From the first conversation to the receipt](docs/releases/11.0.0.md)**
-connects profile shops, booking, Twin conversations and reusable checkout. Wallet and Market share NEU holdings, and Ledger carries the selected receipt into its history. See the [qualification record](docs/releases/11.0.0-qualification.md) for the Receiz 130 upgrade.
+**[Bankeiz 11.0.0 · A market for intelligence](docs/releases/11.0.0.md)**
+
+Ask your Twin about a payment on your device for free. For paid work, inspect
+the cost of a completed reply and hold the units that power it in Wallet.
+Neurons (NEU) can fund your Twin, serve visitors to your profile or change
+hands through a funded market. That same profile can take bookings and sell
+products and protected Originals.
+
+The release also shows how far a payment can travel without a connection.
+In a [seven-account test](docs/releases/11.0.0-qualification.md), a single
+funded Note passed through six offline handoffs. The final holder received
+one credit. A retry returned the identical receipt.
 
 **Bankeiz 10.0.0 · Run your own economy.** An issuer can define a unit, set
 its supply and launch terms, open a market, and give eligible holders a voice

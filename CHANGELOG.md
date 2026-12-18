@@ -4,14 +4,39 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
-## 11.0.0 — From the first conversation to the receipt
+## 11.0.0 — A market for intelligence
 
-[Full release notes](docs/releases/11.0.0.md) · [Qualification](docs/releases/11.0.0-qualification.md) · [220 commits](docs/releases/11.0.0-commit-inventory.json)
+Bankeiz 11 brings the cost of running a Twin into Wallet. It also turns a
+profile into a place to ask a question, book a time and buy the work.
 
-- Added public shops, reusable checkout, merchant order controls and booking continuity.
-- Connected on-device Twin conversations, calls, contact retention and business workflows.
-- Unified NEU holdings and review, retained public history and reduced repeated work on mobile, Market and Ledger.
-- Aligned the SDK, MCP Server, AI Skills, native reconstruction and payment integration with Receiz 130. Eligible offline Note handoffs continue from verified custody.
+- **Neurons (NEU).** Inspect the measured cost of a reply and the backing
+  behind the market. Use eligible units for Twin compute, allocate monthly
+  units to visitors, send NEU or review a sale. A deposit that changes an
+  order returns you to review.
+- **On-device Twin.** Ask about a payment and follow up on the exact same
+  record for free. Resume saved work and campaign contacts in Messages.
+  Keep a call across navigation and a draft through an upgrade.
+- **Store and Business.** Sell variants from a profile, offer a reusable
+  product link and keep separate receipts for each buyer. Customers can
+  buy a protected Original in place and resume an interrupted delivery.
+- **Embedded checkout.** Add card checkout without React using the
+  [payments package](integrations/payments/README.md). Check the saved
+  session after a lost response and reconcile fulfillment by order.
+- **Offline Notes.** Continue an eligible handoff from verified history
+  without a live Kai reading. In a seven-account test with simulated funds,
+  one Note passed through six offline transfers and credited the last holder
+  once. Issuance and deposit keep their existing requirements.
+- **History and recovery.** Open the selected Ledger receipt while other
+  reads stall. Keep verified share history through incomplete updates.
+  Full private backups require a verified account statement. Individual
+  proofs remain recoverable separately.
+- **Open implementation.** Reproduce 258 SDK outputs from source with
+  Receiz SDK, MCP Server and AI Skills 130.0.0. Explore 42 captioned films
+  and the new interactive Agent walkthrough.
+
+[Full release notes](docs/releases/11.0.0.md) ·
+[Qualification](docs/releases/11.0.0-qualification.md) ·
+[220 commits since v10](docs/releases/11.0.0-commit-inventory.json)
 
 ## 10.0.0 — Run your own economy
 
