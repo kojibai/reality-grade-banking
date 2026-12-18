@@ -1,3 +1,4 @@
+import { continueAdmittedKaiHead } from '../../../../packages/receiz-sdk/src/v124Kai';
 import { momentFromUTC } from '../../../utils/kai_pulse';
 import { canonicalizeReceizConstitution as canonical } from '../../../../packages/receiz-sdk/src/constitution';
 import { digestReceizAuthority } from '../../../../packages/receiz-sdk/src/authorityEncoding';
@@ -416,12 +417,21 @@ async function readBankConnectedNoteSourceUncached(input: Uint8Array, options: B
     }
     return Object.freeze({ kind: handover ? 'handover' as const : 'funding' as const, noteId: funding.noteId, ...(funding.recipientUserId !== undefined ? { recipientUserId: funding.recipientUserId } : {}), rail: funding.rail, ...(funding.fundingParts ? { fundingParts: funding.fundingParts } : {}), amountPhiMicro: funding.amountPhiMicro, amountUsdCents: funding.amountUsdCents, ...terminal, terminalArtifactSha256: await sha256Hex(bytes), terminalSourceBytes: bytes, fundingArtifactSha256, fundingSourceBytes: fundingBytes, funding, handover, exclusiveConsumption: 'connection-required' as const });
 }
+
+// A disconnected handoff only orders a successor of this verified Note.
+// Continue its signed whole pulse in isolation. Never install it as current
+// time for the wallet, quote expiry, funding or final consumption.
+function handoffKai(current: string | null, predecessor: string) {
+    if (current !== null) return current;
+    const next = continueAdmittedKaiHead(BigInt(predecessor) * 1_000_000n);
+    return String(next('next') / 1_000_000n);
+}
 export async function createBankConnectedNoteHandover(input: Readonly<{
     fundingSourceBytes: Uint8Array;
     receivingRequestBytes: Uint8Array;
     noteIdentity: ReceizKeyFileV1;
     passphrase?: string;
-    kai: string;
+    kai: string | null;
     nonce?: string;
     roots?: ReadonlyMap<string, ReceizSignatureV4RootPublicKey>;
 }>): Promise<Uint8Array> {
@@ -430,7 +440,7 @@ export async function createBankConnectedNoteHandover(input: Readonly<{
         fail('NOTE_AUTHORITY_REQUIRED');
     const request = await verifyBankNoteAccountReceivingRequest(input.receivingRequestBytes);
     if (source.funding.recipientUserId !== undefined && request.receiverUserId !== source.funding.recipientUserId) fail('RECIPIENT_MISMATCH');
-    const intent: HandoverIntent = { schema: 'receiz.bank.connected-note.handover.v1', noteId: source.noteId, fundingArtifactSha256: source.fundingArtifactSha256, receivingRequestDigest: request.requestDigest, receiverUserId: request.receiverUserId, receiverKeyId: request.receiverKeyId, nonce: input.nonce ?? crypto.randomUUID(), kai: input.kai }, handoverDigest = await digestReceizAuthority('identity', intent.schema, intent);
+    const intent: HandoverIntent = { schema: 'receiz.bank.connected-note.handover.v1', noteId: source.noteId, fundingArtifactSha256: source.fundingArtifactSha256, receivingRequestDigest: request.requestDigest, receiverUserId: request.receiverUserId, receiverKeyId: request.receiverKeyId, nonce: input.nonce ?? crypto.randomUUID(), kai: handoffKai(input.kai, source.funding.fundedAtKai) }, handoverDigest = await digestReceizAuthority('identity', intent.schema, intent);
     const result = new TextEncoder().encode(canonical({ schema: 'receiz.bank.connected-note.handover-source.v1', fundingSource: enc(source.fundingSourceBytes), receivingRequest: enc(input.receivingRequestBytes), intent, handoverDigest, signatureB64Url: await sign(input.noteIdentity, input.passphrase, intent.schema, handoverDigest) }));
     await readBankConnectedNoteSource(result, input);
     return result;
@@ -444,7 +454,7 @@ export async function createBankConnectedNoteSuccessor(input: BankConnectedNoteO
     identity: ReceizKeyFileV1;
     accountUserId: string;
     passphrase?: string;
-    kai: string;
+    kai: string | null;
 }>): Promise<Uint8Array> {
     const source = await readBankConnectedNoteSource(input.sourceBytes, input);
     if (!source.funding.recipientKeyIds) fail('FORWARDING_NOT_AUTHORIZED');
@@ -452,15 +462,16 @@ export async function createBankConnectedNoteSuccessor(input: BankConnectedNoteO
         fail('IDENTITY_BINDING_REQUIRED');
     const prior = source.handover.successors ?? [];
     const request = await verifyBankNoteAccountReceivingRequest(input.receivingRequestBytes);
-    if (prior.length >= MAX_NOTE_SUCCESSORS || !uint(input.kai)
-        || BigInt(input.kai) < BigInt(prior.at(-1)?.intent.kai ?? source.handover.intent.kai)
+    const kai = handoffKai(input.kai, prior.at(-1)?.intent.kai ?? source.handover.intent.kai);
+    if (prior.length >= MAX_NOTE_SUCCESSORS || !uint(kai)
+        || BigInt(kai) < BigInt(prior.at(-1)?.intent.kai ?? source.handover.intent.kai)
         || request.receiverUserId === input.accountUserId)
         fail('SUCCESSOR_INVALID');
     const intent: SuccessorIntent = {
         schema: 'receiz.bank.connected-note.successor.v1',
         predecessorSha256: source.terminalArtifactSha256,
         receivingRequestDigest: request.requestDigest,
-        kai: input.kai,
+        kai,
     };
     const successorDigest = await digestReceizAuthority('identity', intent.schema, intent);
     const result = handoverBytes({...source.handover, successors: [...prior, {

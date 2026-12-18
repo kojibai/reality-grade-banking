@@ -6,7 +6,7 @@ import {canonicalizeReceizConstitution as canonical,createReceizIdentityKeyFile,
 import {insertPngTextChunks,readPngTextChunks} from '../native/receiz/app/utils/pngChunks';
 import {createConnectedNoteRuntime} from '../src/receiz/connected-note-runtime';
 import {createLocalNoteDepositQueue} from '../src/receiz/note-received-deposits';
-import {openConnectedAccountNote,type ConnectedNoteModule} from '../src/receiz/connected-note-application';
+import {noteHandoffKai,openConnectedAccountNote,type ConnectedNoteModule} from '../src/receiz/connected-note-application';
 import type {BankNoteAccountModule} from '../src/receiz/offline-notes';
 import type {ReceizSignatureV4RootPublicKey} from '../node_modules/@receiz/sdk/dist/verifier/signatureV4.js';
 // @ts-expect-error Native module is typed by the application port.
@@ -96,4 +96,22 @@ it('pauses each failed copy independently and reuses exact claims only on explic
  expect(attempts.map(value=>value.recover)).toEqual([false,false,true,true]);
  for(const attempt of attempts)expect(attempt.claim).toEqual(prepared.get(attempt.id));
  expect(prepared.size).toBe(2);expect(await queue().confirmed(metadata.noteId)).toBeNull();
+});
+
+it('carries verified Note continuity offline without a current reading or another handoff on retry',async()=>{
+ const d=api(),recipient=await receiver(),original=bytes('note.png');
+ const read=vi.fn(()=>{throw new TypeError('KAI_RECONNECT_REQUIRED');});
+ const network=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>{throw Error('NETWORK_FORBIDDEN');});
+ const sign=vi.spyOn(module,'createBankConnectedNoteHandover');
+ try{
+  const delivery=await d.openConnectedNoteDelivery({native:module,bytes:original});
+  const input={native:module,identity:recipient.keyFile,accountUserId:recipient.uid};
+  const terminal=await d.prepareConnectedNoteDelivery({...input,delivery,kai:noteHandoffKai({receizKaiNow:read})});
+  const reopened=await d.openConnectedNoteDelivery({native:module,bytes:terminal});
+  expect(JSON.parse(new TextDecoder().decode(terminal)).intent.kai).toBe(delivery.source.funding.fundedAtKai);
+  expect(reopened.source.receiverKeyId).toBe(recipient.keyId);
+  expect(await d.prepareConnectedNoteDelivery({...input,delivery:reopened,kai:null})).toEqual(terminal);
+  expect(read).toHaveBeenCalledOnce();expect(sign).toHaveBeenCalledOnce();expect(network).not.toHaveBeenCalled();
+  expect(()=>noteHandoffKai({receizKaiNow(){throw Error('BROKEN_CLOCK');}})).toThrow('BROKEN_CLOCK');
+ }finally{network.mockRestore();sign.mockRestore();}
 });

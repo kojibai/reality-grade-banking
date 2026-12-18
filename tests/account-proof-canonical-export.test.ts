@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {beforeAll,expect,it,vi} from 'vitest';
 import {conformanceOfflineFixture} from './helpers/conformance-offline-sealer';
 import {BANK_APPLICATION_ID} from '../src/receiz/config';

@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {beforeAll,afterEach,expect,it,vi} from 'vitest';
 import {IDBFactory} from 'fake-indexeddb';
 import {readFileSync} from 'node:fs';

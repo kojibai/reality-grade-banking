@@ -1,3 +1,4 @@
+import {receiptEpoch,restoreTestKai} from './helpers/signed-kai-fixture';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {build} from 'esbuild';
@@ -113,7 +114,7 @@ it('signs a real protected issuer observation into the private candidate and reo
  const {conformanceOfflineFixture}=await import('./helpers/conformance-offline-sealer');
  const {createReceizNodeOfflineKaiProofFactory}=await import('@receiz/sdk/offline/kai/node');
  const {RECEIZ_V125_TEMPORAL_AUTHORITY_VALID_VECTOR:genesis}=await import('../node_modules/@receiz/sdk/dist/v125TemporalAuthorityConformanceVector.js');
- const actual=Date.now();vi.useFakeTimers({toFake:['Date']});
+ const actual=receiptEpoch+4*86400000;vi.useFakeTimers({toFake:['Date']});
  const {__resetReceizKaiNowHeadForTests}=await import('../node_modules/@receiz/sdk/dist/v124Kai.js');__resetReceizKaiNowHeadForTests();
  try{
   const origin=actual-4*86400000;
@@ -121,6 +122,7 @@ it('signs a real protected issuer observation into the private candidate and reo
   const clock=Object.create(performance);
   Object.defineProperties(clock,{timeOrigin:{value:origin},now:{value:()=>Date.now()-origin}});
   vi.stubGlobal('performance',clock);
+  await restoreTestKai();
   const f=await conformanceOfflineFixture({account:true,certificateDays:7}),runtime=f.runtime;
   const sdk=await fixtureRuntime(f.roots,`
    export {createReceizClient,readReceizIdentityArtifact,appendReceizIdentityPortableState,serializeReceizIdentityArtifact,receizKaiNow,RECEIZ_CURRENT_REGISTRY_DIGEST} from '@receiz/sdk';

@@ -1,3 +1,4 @@
+import { inspectReceizDurableExecutionHandleV124 } from "./v124ExecutionHandle.js";
 import { canonicalizeReceizV122, digestReceizCanonicalV122 } from "./v122Canonical.js";
 import { receizBase64UrlEncode } from "./identity.js";
 import { applicationId, closedRecord, digest, domainId, freeze, text, validateReceizOperationPlanV124, type ReceizOperationPlanV124 } from "./v124Contracts.js";
@@ -453,11 +454,8 @@ export async function planAtomicOperationV124(input: ReceizAtomicOperationInputV
 
 async function validateHandle(value: unknown): Promise<ReceizDurableExecutionHandleV124> {
   if (value === null || typeof value !== "object" || !admittedExecutionWires.has(value)) fail("V124_EXECUTION_AUTHENTICATION_REQUIRED");
-  const record = closedRecord(value, ["schema", "executionId", "applicationId", "domainId", "operationKind", "exactPlanDigest", "semanticIdempotencyKey", "attemptId", "stagedAtKaiUPulse", "handleDigest", "authority", "receiptDigest"], "V124_EXECUTION_HANDLE_CLOSED_SHAPE_INVALID");
-  if (record.schema !== "receiz.durable-execution-handle.v124") fail("V124_EXECUTION_HANDLE_SCHEMA_INVALID");
-  const base = { schema: "receiz.durable-execution-handle.v124" as const, executionId: text(record.executionId, "V124_EXECUTION_HANDLE_INVALID"), ...coordinates(record, "V124_EXECUTION_HANDLE"), stagedAtKaiUPulse: upulse(record.stagedAtKaiUPulse, "V124_EXECUTION_HANDLE_UPULSE_INVALID"), handleDigest: digest(record.handleDigest, "V124_EXECUTION_HANDLE_INVALID"), authority: authority(record.authority, "handleIsProofAuthority", "V124_EXECUTION_HANDLE_AUTHORITY_INVALID") as HandleAuthority, receiptDigest: digest(record.receiptDigest, "V124_EXECUTION_HANDLE_INVALID") };
-  if (base.handleDigest !== await digestReceizCanonicalV122({ schema: "receiz.execution-handle.v124", executionId: base.executionId, exactPlanDigest: base.exactPlanDigest, attemptId: base.attemptId }) || base.receiptDigest !== await receiptDigest(base)) fail("V124_EXECUTION_HANDLE_RECEIPT_INVALID");
-  const result = freeze(base); custodiedHandles.add(result); return result;
+  const result = await inspectReceizDurableExecutionHandleV124(value);
+  custodiedHandles.add(result); return result;
 }
 
 export async function validateReceizExecutionOutcomeV124(value: unknown): Promise<ReceizExecutionOutcomeV124> {

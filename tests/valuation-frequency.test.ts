@@ -44,10 +44,10 @@ it('invalidates cached Ledger calculation inputs when only the carried frequency
  after.valueRows.find(row=>row.marketItem?.livePulseSeed)!.marketItem!.livePulseSeed!.frequencyHz=843.362;
  expect(sameLedgerValueInputs(before,after)).toBe(false);
 });
-it.each(['129.0.0','129.5.0','129.1.9'])('retains the carried v129 version %s and frequency as reproducible receipt operands',sdk=>{
+it.each(['129.0.0','129.5.0','129.1.9','130.0.0'])('retains the carried version %s and frequency as reproducible receipt operands',sdk=>{
  expect(readLedgerValuationTrace({sdk,seed})).toMatchObject({sdk,seed:{frequencyHz:seed.frequencyHz}});
 });
-it.each(['128.0.0','130.0.0','129.01.0','129.0','129.0.0-beta',' 129.0.0'])('refuses an unsupported or malformed calculation version %s',sdk=>{
+it.each(['128.0.0','131.0.0','130.01.0','130.0.0-beta','129.01.0','129.0','129.0.0-beta',' 129.0.0'])('refuses an unsupported or malformed calculation version %s',sdk=>{
  expect(readLedgerValuationTrace({sdk,seed})).toBeNull();
 });
 it('refuses invalid frequency in an aggregate capitalization source too',()=>{

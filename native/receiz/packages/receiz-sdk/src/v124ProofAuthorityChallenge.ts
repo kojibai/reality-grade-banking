@@ -72,6 +72,14 @@ function randomNonce(): string {
 export function createReceizProofAuthorityChallenge(
   input: CreateReceizProofAuthorityChallengeInput,
 ): CreatedReceizProofAuthorityChallenge {
+  return createProofAuthorityChallengeForClock(input, () => receizKaiNow().pulse);
+}
+
+/** @internal The offline replay sealer provides its own live capture. */
+export function createProofAuthorityChallengeForClock(
+  input: CreateReceizProofAuthorityChallengeInput,
+  readIssuedAtKai: () => number,
+): CreatedReceizProofAuthorityChallenge {
   const record = challengeInput(input);
   const applicationId = validateApplicationId(record.applicationId, "V124_PROOF_AUTHORITY_APPLICATION_INVALID");
   const artifactDigest = digest(record.artifactDigest, "V124_PROOF_AUTHORITY_ARTIFACT_DIGEST_INVALID");
@@ -85,7 +93,7 @@ export function createReceizProofAuthorityChallenge(
     ? nonceBytes(record.nonce)
     : null;
 
-  const issuedAtKai = receizKaiNow().pulse;
+  const issuedAtKai = readIssuedAtKai();
   const expiresAtKai = issuedAtKai + (ttlPulses as number);
   if (!Number.isSafeInteger(expiresAtKai)) {
     return fail("V124_PROOF_AUTHORITY_EXPIRY_INVALID");

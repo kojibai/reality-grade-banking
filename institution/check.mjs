@@ -26,7 +26,7 @@ export async function checkReceiverReference() {
     throw Error('UNVERIFIED_INPUT_ACCEPTED');
   };
   const profile = await json('institution/receiver-profile.json');
-  await check('coordinated-v129-packages-and-registry', async () => {
+  await check('coordinated-v130-packages-and-registry', async () => {
     assert(RECEIZ_SDK_VERSION === profile.receizVersion, 'SDK_RELEASE_MISMATCH');
     assert(RECEIZ_GENERATED_CURRENT_REGISTRY_DIGEST === profile.registryDigest, 'REGISTRY_MISMATCH');
     for (const name of ['sdk', 'mcp-server', 'ai-skills']) {
@@ -53,7 +53,7 @@ export async function checkReceiverReference() {
     }
   });
   const mcpEvidence = [];
-  await check('installed-v129-mcp-conformance-and-release-context', async () => {
+  await check('installed-v130-mcp-conformance-and-release-context', async () => {
     const runtime = createReceizMcpRuntime();
     for (const name of ['receiz_conformance_run', 'receiz_release_verify']) {
       const result = parseReceizMcpToolResult(await callReceizTool(runtime, name, {}));

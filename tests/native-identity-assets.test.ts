@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {beforeEach,afterEach,expect,it,vi} from 'vitest';
 import {openCanonicalIdentity} from '../src/receiz/native-identity';
 import {BANK_APPLICATION_ID,BANK_NATIVE_SCOPES,BANK_MARKET_TRADE_SCOPES} from '../src/receiz/config';

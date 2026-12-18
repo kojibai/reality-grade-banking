@@ -43,15 +43,8 @@ try {
   if (process.argv.includes('--sdk')) {
     const sdk = resolve(source, 'packages/receiz-sdk-release-check');
     await cp(resolve(source, 'packages/receiz-sdk'), sdk, { recursive: true });
-    // Bankeiz's Android composition carries its own reviewed source patches.
-    // Reproduce the published SDK using the pinned originals for those files.
-    await materialize('sdk-release-baselines/receiz-sdk', sdk);
-    const applicationOnly = new Set((manifest.applicationPatches ?? []).filter(entry => entry.releaseBaseline === null).map(entry => entry.path));
-    for (const path of applicationOnly) {
-      const prefix = 'receiz/packages/receiz-sdk/src/';
-      assert.ok(path.startsWith(prefix) && !path.split('/').includes('..'), 'Invalid application-only SDK path.');
-      await rm(resolve(sdk, 'src', path.slice(prefix.length)));
-    }
+    // The v130 package includes the Android sources in its published inventory.
+    await verifySdkOutputInventory(resolve(bank, 'node_modules/@receiz/sdk'), manifest.sdkOutputs);
     execFileSync(process.execPath, [resolve(bank, 'node_modules/typescript/bin/tsc'), '-p', resolve(sdk, 'tsconfig.json')], { cwd: sdk, stdio: 'pipe' });
     execFileSync(process.execPath, [resolve(sdk, 'scripts/compact-registry-projections.mjs')], { cwd: sdk, stdio: 'pipe' });
     await verifySdkOutputInventory(sdk,manifest.sdkOutputs);
@@ -114,7 +107,11 @@ try {
   if (refreshComposition) { receiverManifest.sourceMapSha256 = hash(JSON.stringify(map)); await writeFile(resolve(bank, 'public/native/receiver-verifier.v129.manifest.json'), JSON.stringify(receiverManifest, null, 2) + '\n'); }
   else assert.equal(hash(JSON.stringify(map)), receiverManifest.sourceMapSha256, 'Normalized receiver source map differs.');
 
-  const core = await build({ ...common, entryPoints: ['app/lib/documentSeal/offlineSdkSource.ts'], supported: { 'template-literal': false }, external: ['snarkjs', 'hash-wasm', 'fflate', '@noble/hashes/*'], legalComments: 'none' });
+  // Scope upstream generator inputs to the isolated SDK rebuild. Bankeiz's
+  // existing browser adaptations above stay in the application composition.
+  await materialize('sdk-release-baselines/v130', source);
+  const { sdkKaiImports } = await import('../native/receiz/scripts/sdk_kai_imports.mjs');
+  const core = await build({ ...common, plugins: [sdkKaiImports], alias: { '@/app/lib/kai/sealKai': './packages/receiz-sdk/src/offlineSealCapture.ts', '@': source }, entryPoints: ['app/lib/documentSeal/offlineSdkSource.ts'], supported: { 'template-literal': false }, external: ['snarkjs', 'hash-wasm', 'fflate', '@noble/hashes/*'], legalComments: 'none' });
   assert.equal('// Generated from the canonical app seal core by scripts/build_offline_sdk_runtime.mjs.\n' + core.outputFiles[0].text, await readFile(resolve(source, 'packages/receiz-sdk/src/offlineSealImplementation.js'), 'utf8'), 'Preferred SDK sealing source differs.');
   const worker = await build({ ...common, entryPoints: ['packages/receiz-sdk/src/offlineKaiProofNodeWorker.ts'], platform: 'node', external: ['snarkjs', 'hash-wasm', '@noble/hashes/*'], legalComments: 'none' });
   assert.equal('// Generated from the SDK live KaiSigil proof composition by scripts/build_offline_sdk_runtime.mjs.\n' + worker.outputFiles[0].text, await readFile(resolve(source, 'packages/receiz-sdk/offline-resources/kai-proof-worker.mjs'), 'utf8'), 'Preferred Kai worker source differs.');

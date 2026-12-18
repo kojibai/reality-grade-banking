@@ -103,3 +103,8 @@ export function createReceizRemoteValueExecutionV123(request: Request) {
     executionByIdempotencyKey: lookup,
   });
 }
+
+/** The existing native execution coordinate. This digest supplies no admission. */
+export async function deriveReceizNativeValueExecutionIdV123(input: Readonly<{ applicationId: string; userId: string; idempotencyKey: string }>): Promise<string> {
+  return `receiz:value-execution:${await digestReceizCanonicalV122({ schema: "receiz.value.execution-id.v123", applicationId: input.applicationId, userId: input.userId, idempotencyKey: input.idempotencyKey })}`;
+}

@@ -1,10 +1,10 @@
 {
   "schema": "receiz.bank.native-runtime-build.v1",
-  "version": "129.5.0",
-  "moduleSha256": "d327746672fd59751be4d193edce650d4ffabbec429d26136014eae9d2dbe545",
-  "sourceTreeSha256": "81823d6b70dd74516378d1ff102c2288411d596bbc6aa94702236a059770287d",
-  "inputs": 324,
-  "bytes": 2553696,
+  "version": "130.0.0",
+  "moduleSha256": "63523ba2022e8988fbeabd62d79f9c82f905863133e3cd3cb01dc0c20a1051b8",
+  "sourceTreeSha256": "bbcb0ce87071557e83dcee61be50c38723c4763a448da7af10d00c5814eea1c7",
+  "inputs": 338,
+  "bytes": 2666979,
   "applicationPatches": [
     {
       "id": "bankeiz-webauthn-realm",
@@ -2834,6 +2834,13 @@
       "baseSha256": "9c18ea9c996017fed310e52be5fd6a74a90ed36f51b55b8e72652da716182b1e",
       "sha256": "990a965fcef2d84befd1e65eb6dbd8ef9dcb187dbcd0eb3ee441f38a3b8ba521",
       "purpose": "Verify funded issuance, pulse pricing, retained spread and reserve backing from signed currency terms."
+    },
+    {
+      "id": "bankeiz-v130-offline-note-continuation",
+      "path": "receiz/app/lib/wallet/bankNotes/connectedNote.ts",
+      "baseSha256": "ef1fd1dfd4c6d08965d9cfea5b0fd4085f232c4bb03244ace7a83c865eeaa308",
+      "sha256": "a66e33fe6c9fb362248d4a112e4372b6960ab559e6dd4d9834f3e1a33f0e59cf",
+      "purpose": "Use the SDK isolated continuation of verified signed funding or the last signed handoff when current Kai is unavailable. No change to recipient authority, settlement or rollback rules."
     }
   ]
 }

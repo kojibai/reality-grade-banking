@@ -10,6 +10,8 @@ import {
 } from "./materialCompositeTransport.js";
 import {
   decodeReceizRawMaterialCapsuleBytes,
+  RECEIZ_MATERIAL_MANIFEST_SOURCE_FRAGMENT_KEY,
+  RECEIZ_MATERIAL_SEGMENT_SOURCE_FRAGMENT_KEY,
   resolveReceizMaterialCompositeFromSources,
 } from "./materialSourceFamily.js";
 
@@ -167,24 +169,27 @@ export function receizMaterialPresentedLinkForVerification(materialUrl: string |
   return host === "receiz.com" || host === "www.receiz.com" ? url.toString() : undefined;
 }
 
-function carriesHeldMaterialSourceFields(url: URL): boolean {
-  const fields = new URLSearchParams(url.hash.startsWith("#") ? url.hash.slice(1) : url.hash);
-  return fields.has("material-manifest") || fields.has("material-source");
-}
-
 /** Verifies the enclosing proof object before projecting its exact native payload bytes. */
 export async function openVerifiedReceizMaterialUrl(
   materialUrl: string | URL,
   options: OpenVerifiedReceizMaterialUrlOptions = {},
 ): Promise<VerifiedReceizMaterialUrlProjection> {
   const url = materialUrl instanceof URL ? new URL(materialUrl.toString()) : new URL(materialUrl, "https://receiz.com");
-  const token = new URLSearchParams(url.hash.startsWith("#") ? url.hash.slice(1) : url.hash).get(RECEIZ_MATERIAL_FRAGMENT_KEY);
+  const fields = new URLSearchParams(url.hash.slice(1));
+  const token = fields.get(RECEIZ_MATERIAL_FRAGMENT_KEY);
   if (!token) throw new TypeError("RECEIZ_MATERIAL_URL_CAPSULE_REQUIRED");
   const packageDigest = readReceizMaterialCompositePackageDigest(token);
+  const hasEmbeddedSources = fields.has(RECEIZ_MATERIAL_MANIFEST_SOURCE_FRAGMENT_KEY)
+    || fields.has(RECEIZ_MATERIAL_SEGMENT_SOURCE_FRAGMENT_KEY);
+  const transportFragment = (Boolean(packageDigest) || !hasEmbeddedSources)
+    && fields.getAll(RECEIZ_MATERIAL_FRAGMENT_KEY).length === 1
+    && [...fields.keys()].every((key) => key === RECEIZ_MATERIAL_FRAGMENT_KEY
+      || key === RECEIZ_MATERIAL_MANIFEST_SOURCE_FRAGMENT_KEY
+      || key === RECEIZ_MATERIAL_SEGMENT_SOURCE_FRAGMENT_KEY);
   let capsule: ReceizMaterialCapsule;
   if (packageDigest) {
     const heldSourceUrls = options.sourceUrls ?? [];
-    const heldSourcesPresented = heldSourceUrls.length > 0 || carriesHeldMaterialSourceFields(url);
+    const heldSourcesPresented = heldSourceUrls.length > 0 || hasEmbeddedSources;
     const resolved = heldSourcesPresented
       ? await resolveReceizMaterialCompositeFromSources({
           headUrl: url.toString(),
@@ -212,7 +217,12 @@ export async function openVerifiedReceizMaterialUrl(
   } else {
     capsule = decodeReceizMaterialCapsule(token);
   }
-  const presentedLink = receizMaterialPresentedLinkForVerification(url);
+  const materialLink = receizMaterialPresentedLinkForVerification(url);
+  // The material fields carry the artifact bytes. Compare the exact remaining
+  // address, including any compact or anchored query, with the proof's address.
+  const presentedLink = materialLink && transportFragment
+    ? materialLink.slice(0, materialLink.indexOf("#"))
+    : materialLink;
   const opened = await verifyAndExtractReceizDocumentBytesCanonical({
     fileBytes: capsule.exactArtifactBytes,
     filename: capsule.filename,

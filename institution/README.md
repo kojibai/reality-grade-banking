@@ -46,9 +46,9 @@ The [Conformance Console](https://bankeiz.com/conformance/) offers the browser r
 4. Retain exact sources and operation/recovery coordinates before execution. Independently reopen complete evidence at each trust boundary.
 5. Run the local checks, then provide the positive, refusal, concurrency, recovery and real-device evidence in the [qualification checklist](qualification.md). Have the implementation independently reviewed before live use.
 
-## v129 toolchain
+## v130 toolchain
 
-The reference pins `@receiz/sdk`, `@receiz/mcp-server` and `@receiz/ai-skills` to **129.5.0**. The active ruleset is **127.0.0**; both digests are pinned in [receiver-profile.json](receiver-profile.json). Retained method names such as `V124` and `V125` are part of the coordinated v129 package surface, not instructions to install older packages.
+The reference pins `@receiz/sdk`, `@receiz/mcp-server` and `@receiz/ai-skills` to **130.0.0**. The active ruleset is **127.0.0**; both digests are pinned in [receiver-profile.json](receiver-profile.json). Retained method names such as `V124` and `V125` are part of the coordinated v129 package surface, not instructions to install older packages.
 
 The SDK supplies runtime verification and execution primitives. MCP supplies agent tools whose opaque handles remain in trusted-host custody. AI Skills explain the required laws and exact SDK/MCP mapping. People using a finished receiver do not need to run MCP or AI Skills themselves. Neither tool descriptions nor model output are proof authority.
 

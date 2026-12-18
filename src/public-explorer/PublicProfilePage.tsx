@@ -5,7 +5,7 @@ import {CopyFeedbackIcon,useCopyFeedback} from '../components/CopyFeedback';
 import {PublicImageDialog} from '../features/media/ProofMedia';
 import {lazy,Suspense,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {PublicDocumentFormatContext} from '../core/public-document-format';
-import {receizKaiNow} from '@receiz/sdk';
+import {displayPulse} from '../receiz/display-kai';
 import {ArrowDownRight,ArrowUpRight,BarChart3,CalendarDays,ChevronLeft,ChevronRight,Pencil,Share2,Vote} from 'lucide-react';
 import {ProfileAvatar} from '../components/ProfileAvatar';
 import {ProfileVotingSheet} from '../features/voting/ProfileVotingSheet';
@@ -78,10 +78,10 @@ export function PublicProfilePage({username,source,active,initialProfile,opening
  // Once a newer pulse or market input arrives, use the normal projection.
  const useOpeningValues=!!initialProfile&&profile===initialProfile&&openingValuationPulse!==undefined
   &&openingValuationPulse===source.pulse&&!source.catalog&&!pricingSource;
- const items=useMemo(()=>useOpeningValues||!originals.length?originals:profileCollectionPrices(originals,source.catalog,pricingSource,source.pulse??receizKaiNow().pulse),[originals,source.catalog,source.pulse,pricingSource,useOpeningValues]);
+ const items=useMemo(()=>useOpeningValues||!originals.length?originals:profileCollectionPrices(originals,source.catalog,pricingSource,source.pulse??displayPulse(pricingSource?.serverPulse??0)),[originals,source.catalog,source.pulse,pricingSource,useOpeningValues]);
  const collectionSummary=useMemo(()=>profile&&!profile.nextCursor?profileCollectionSummary(items,pricingSource,growthPeriod):null,[profile,items,pricingSource,growthPeriod]),totalReturn=collectionSummary?.returnPct??null;
  const completeProfile=!!profile&&!profile.nextCursor,currentCapitalizationUsdCents=useMemo(()=>growthOpen&&completeProfile?profileCollectionCapitalization(items):null,[growthOpen,completeProfile,items]);
- const growth=useProfileGrowth(originals,pricingSource,source.pulse??receizKaiNow().pulse,active&&!!profile&&!profile.nextCursor,growthOpen,source.historyCatalog??source.catalog);
+ const growth=useProfileGrowth(originals,pricingSource,source.pulse??displayPulse(pricingSource?.serverPulse??0),active&&!!profile&&!profile.nextCursor,growthOpen,source.historyCatalog??source.catalog);
  async function loadMore(){if(!profile?.nextCursor||more)return;const previous=profile;setMore(true);setError('');try{const next=await fetchPublicProfile(username,previous.nextCursor!);if(next.userId!==previous.userId)throw Error('PROFILE_CHANGED');retainPublicProfile(next);}catch(cause){const message=cause instanceof Error?cause.message:'PROFILE_UNAVAILABLE';setError(message);}finally{setMore(false);}}
  const publicName=profileUsernameLabel(profile?.username??username,profile?.receivingUsername);
  const url=publicName?(typeof location==='undefined'?'https://bankeiz.com':location.origin)+profilePagePath(publicName):null;

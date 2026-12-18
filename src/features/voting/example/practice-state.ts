@@ -1,4 +1,4 @@
-import {receizKaiNow} from '@receiz/sdk';
+import {displayPulse} from '../../../receiz/display-kai';
 import type {GovernanceRow} from '../../../receiz/governance-directory';
 import {governanceSchema,readGovernanceTerms,type GovernanceTerms} from '../../../receiz/governance-documents';
 
@@ -9,7 +9,7 @@ const storageKey='bankeiz.vote.practice.harbor.v1';
 const idPattern=/^[a-f0-9]{64}$/;
 export function newPracticeRecord(author:string,terms:PracticeTerms):PracticeRecord{
   const id=(crypto.randomUUID()+crypto.randomUUID()).replaceAll('-','');
-  return {id,author,pulse:String(receizKaiNow().pulse),terms};
+  return {id,author,pulse:String(displayPulse(0)),terms};
 }
 export function restorePractice(defaultOwner:string,exampleRows:readonly GovernanceRow[]):PracticeSession{
   const result:PracticeSession={actor:defaultOwner,records:[]};

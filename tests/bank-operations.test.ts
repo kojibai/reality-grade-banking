@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import { expect, it, vi } from 'vitest';
 import * as sdk from '@receiz/sdk';
 import { createBankOperations, type BankOperationInput, type BankOperationRequest } from '../src/receiz/bank-operations';

@@ -13,7 +13,10 @@ import {parsePublicNetworkPage} from '../src/receiz/public-network';
 import * as receipts from '../src/receiz/ledger-receipts';
 const network=vi.hoisted(()=>({pulse:14647307,records:[] as ReturnType<typeof parsePublicNetworkPage>['records']}));
 vi.mock('../src/receiz/usePublicNetwork',()=>({usePublicNetwork:()=>({records:network.records,sources:{},bootstrap:false,refresh:()=>{},loadMore:()=>{}})}));
-vi.mock('../src/receiz/client',()=>({RECEIZ_VERSION:'129.0.0',loadReceiz:async()=>({receizKaiNow:()=>({pulse:network.pulse})})}));
+vi.mock('../node_modules/@receiz/sdk/dist/v124Kai.js',async original=>({
+ ...await original<typeof import('../node_modules/@receiz/sdk/dist/v124Kai.js')>(),
+ receizKaiNow:()=>({pulse:network.pulse}),
+}));
 const input = JSON.parse(readFileSync('public/receiz-public-capitalization.json', 'utf8'));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: ReturnType<typeof createRoot> | null = null;

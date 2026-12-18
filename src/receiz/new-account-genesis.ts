@@ -1,3 +1,4 @@
+import {prepareActionKai} from './prepare-kai';
 import {projectReceizAccountDisplayName} from './account-name.js';
 import type { ReceizKeyFile } from '@receiz/sdk';
 import { loadReceiz } from './client';
@@ -13,6 +14,8 @@ export async function initializeFreshBankAccount(keyFile: ReceizKeyFile, passphr
   const account = snapshot?.account as { userId?: unknown } | undefined;
   const identityKey = snapshot?.identityKey as { keyId?: unknown } | undefined;
   if (!projection.portableStateVerified || projection.authority !== 'verified-identity-portable-state' || !snapshot || snapshot.schema !== 'receiz.device.identity.v1' || snapshot.createdAt !== keyFile.issuedAt || !Number.isFinite(Date.parse(keyFile.issuedAt)) || account?.userId !== keyFile.owner.uid || identityKey?.keyId !== 'pending' || Object.keys(snapshot).some(key => !['schema', 'createdAt', 'account', 'identityKey'].includes(key))) throw new Error('BANK_FRESH_IDENTITY_GENESIS_REQUIRED');
+  // The new identity is verified. Reuse the SDK's own prepared issuer.
+  await prepareActionKai(sdk);
   const at = new Date().toISOString(), kai = sdk.receizKaiNow();
   const wallet = {
     userId: keyFile.owner.uid, balanceUsd: '0.00', balancePhiMicro: '0',

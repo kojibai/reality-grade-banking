@@ -14,7 +14,7 @@ import {
 } from "./v123ProofAuthority.js";
 import { normalizeReceizNamespaceNamesV123 } from "./v123Namespaces.js";
 import { canonicalizeReceizV122, digestReceizCanonicalV122 } from "./v122Canonical.js";
-import { receizKaiNow } from "./v124Kai.js";
+import { receizKaiNow, restoreOfflineKai } from "./v124Kai.js";
 import { applicationId, closedRecord, digest, domainId, freeze, text } from "./v124Contracts.js";
 import type { ReceizPortableSealedArtifactV124 } from "./v124PortableAuthority.js";
 import {
@@ -951,6 +951,7 @@ export function createReceizV124Runtime(request: RemoteRequest) {
     const actorSubjectId = domainId(record.actorSubjectId, "V124_AUTHORITY_SESSION_ACTOR_INVALID"), rails = normalizeRails(record.requestedRails, "V124_AUTHORITY_SESSION_RAIL_INVALID"), namespaces = normalizeNamespaces(record.requiredNamespaces, "V124_AUTHORITY_SESSION_NAMESPACE_INVALID");
     const bytes = await artifactBytes(record.proofArtifact as Blob | ArrayBuffer | Uint8Array | string);
     const subjectSource = await subjectSourceArtifact(record.subjectSourceArtifact);
+    await restoreOfflineKai();
     const decisionKai = receizKaiNow();
     pruneExpiredChallengeAttempts(decisionKai.pulse);
     const challenge = await validateSignedChallenge(record.signedChallenge, app, decisionKai.pulse, { bytes });
@@ -971,6 +972,7 @@ export function createReceizV124Runtime(request: RemoteRequest) {
     if (retainedAttempt.operation !== "open") {
       fail("V124_AUTHORITY_SESSION_CHALLENGE_REPLAYED");
     }
+    // The authenticated issue can be later than the preflight challenge check.
     const wire = await authenticatedWire("/api/sdk/v1/runtime/authority-sessions/open", retainedAttempt.body, app, audience);
     const session = await resultOrFailure(wire, { operation: "open-authority-session", applicationId: app, authoritySessionHandle: null }, () => validateSessionWire({
       wire,
@@ -983,7 +985,7 @@ export function createReceizV124Runtime(request: RemoteRequest) {
       scopes: challenge.scopes,
       rails,
       namespaces,
-      decisionKaiUPulse: decisionKai.uPulse,
+      decisionKaiUPulse: receizKaiNow().uPulse,
     }));
     const closedCoordinate = JSON.stringify([app, session.authoritySessionHandle]);
     const current = heldSessions.get(session.authoritySessionHandle);
@@ -1007,6 +1009,7 @@ export function createReceizV124Runtime(request: RemoteRequest) {
       : ["applicationId", "authoritySessionHandle", "signedChallenge", "requestedRails", "requiredNamespaces", "audience", "proofArtifact"], "V124_AUTHORITY_SESSION_REFRESH_INPUT_INVALID");
     const app = applicationId(record.applicationId, "V124_AUTHORITY_SESSION_APPLICATION_INVALID"), audience = applicationId(record.audience, "V124_AUTHORITY_SESSION_AUDIENCE_INVALID"), sessionHandle = handle(record.authoritySessionHandle, "V124_AUTHORITY_SESSION_HANDLE_INVALID");
     if (audience !== app) fail("V124_AUTHORITY_SESSION_AUDIENCE_INVALID");
+    await restoreOfflineKai();
     const decisionKai = receizKaiNow();
     pruneExpiredChallengeAttempts(decisionKai.pulse);
     const rails = normalizeRails(record.requestedRails, "V124_AUTHORITY_SESSION_RAIL_INVALID");
@@ -1152,7 +1155,7 @@ export function createReceizV124Runtime(request: RemoteRequest) {
       scopes: challenge.scopes,
       rails,
       namespaces,
-      decisionKaiUPulse: decisionKai.uPulse,
+      decisionKaiUPulse: receizKaiNow().uPulse,
     }));
     if (session.revocationHead !== held.session.revocationHead || !sameNamespaces(session.namespaces, held.session.namespaces)) fail("V124_AUTHORITY_SESSION_REFRESH_BINDING_MISMATCH");
     if (session.issuedAtKaiUPulse <= held.session.issuedAtKaiUPulse || session.expiresAtKaiUPulse <= held.session.expiresAtKaiUPulse

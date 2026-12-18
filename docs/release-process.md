@@ -1,5 +1,7 @@
 # Release process
 
+The [Bankeiz 11.0.0 release record](releases/11.0.0.md) and [qualification status](releases/11.0.0-qualification.md) track the Receiz 130 upgrade.
+
 See [Bankeiz 10.0.0](releases/10.0.0.md) and its [qualification and publication record](releases/10.0.0-qualification.md) for current source, CI, deployment, and live evidence.
 
 The [Bankeiz 9.0.0](releases/9.0.0.md) and [Bankeiz 8.0.0](releases/8.0.0.md) releases retain their own qualification records.

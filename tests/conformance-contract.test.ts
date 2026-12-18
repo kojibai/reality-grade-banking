@@ -31,9 +31,9 @@ it('returns a canonical refusal as adapter output instead of crashing the adapte
  await expect(referenceContractAdapter(test.request)).resolves.toEqual(test.expected);
 });
 
-it('reopens the unchanged sealed v1 public Original under installed 129.5 and refuses a rehashed release substitution',async()=>{
+it('reopens the unchanged sealed v1 public Original under installed 130 and refuses a rehashed release substitution',async()=>{
  const installed=JSON.parse(readFileSync(new URL('../node_modules/@receiz/sdk/package.json',import.meta.url),'utf8'));
- expect(installed.version).toBe('129.5.0');
+ expect(installed.version).toBe('130.0.0');
  const {openSealedConformanceEvidenceObject}=await import('../src/conformance/receiz-evidence-seal');
  const {contractCases,verifyContractTranscript}=await import('../src/conformance/contract');
  const {caseDigest}=await import('../src/conformance/assessment');
@@ -58,7 +58,7 @@ it('reopens the unchanged sealed v1 public Original under installed 129.5 and re
  changed.request.input.release=installed.version;
  changed.requestDigest=await caseDigest(changed.request);
  expect(changed.requestDigest).not.toBe(recorded.requestDigest);
- expect(changed.requestDigest).toBe('a3bae5d6ca3fdb3dbd7eeac426443fa05b60e311d6f6e685eaad9d978d8edb4c');
+ expect(changed.requestDigest).toBe('a249a75b870e6398458623eda6e26879c3c758b122c7003c889a0f4e81905667');
  expect((await verifyContractTranscript(substituted)).assessmentPassed).toBe(false);
  await expect(createConformanceEvidenceObject(substituted)).rejects.toThrow('EVIDENCE_PASSING_CONTRACT_REQUIRED');
 },30_000);

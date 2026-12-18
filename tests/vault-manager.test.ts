@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import { expect, it, vi } from 'vitest';
 import * as sdk from '@receiz/sdk';
 import { createVaultManager, openVaultPrivateOriginal, type VaultManagerOptions, type VaultInteraction, type VaultImage } from '../src/receiz/vault/manager';

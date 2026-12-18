@@ -1,4 +1,6 @@
-# Matching native source · v129
+# Matching native source · Receiz v130
+
+The SDK matches Receiz tag v130.0.0 at `7621ae640d67770e8616e23145d3217f79f13b65`. Bankeiz retains its application-specific composition and stable v129 artifact URLs. The generator inputs under `sdk-release-baselines/v130` reproduce the published SDK sealing core separately from the Bankeiz application patches. Each is checked against the source manifest. The coordinated SDK, MCP Server and AI Skills version is 130.0.0.
 
 This directory supplies the preferred source and build materials for the two native browser modules distributed by this reference application, plus the matching published SDK source. It is a deliberately scoped extraction, **not the Receiz host repository**. The exact files, SHA-256 hashes, upstream source archive provenance and original build inputs are recorded in [manifest.json](manifest.json).
 
@@ -13,7 +15,7 @@ npm run native:rebuild
 npm run native:rebuild -- --sdk
 ```
 
-`native:rebuild` assembles an isolated temporary source tree and compares the resulting bytes to the checked-in artifacts. It checks the exact Offline Note module, read-only receiver, normalized receiver source map, generated SDK sealing core, Kai worker and canonical parser/valuation seams. `--sdk` also compiles and compares the complete set of 227 JavaScript files from the included qualified preferred SDK source; omitted or extra outputs refuse. It performs no funding, signing, account access or network calls. `npm ci` obtains public build/runtime dependencies; no Receiz host checkout or private credentials are needed. Optional `--output /path/to/directory` writes verified modules there. `npm run receiver:build` writes the verified modules back to `public/native/` without changing their hashes or manifests.
+`native:rebuild` assembles an isolated temporary source tree and compares the resulting bytes to the checked-in artifacts. It checks the exact Offline Note module, read-only receiver, normalized receiver source map, generated SDK sealing core, Kai worker and canonical parser/valuation seams. `--sdk` also compiles and compares the complete set of 258 JavaScript files from the included qualified preferred SDK source; omitted or extra outputs refuse. It performs no funding, signing, account access or network calls. `npm ci` obtains public build/runtime dependencies; no Receiz host checkout or private credentials are needed. Optional `--output /path/to/directory` writes verified modules there. `npm run receiver:build` writes the verified modules back to `public/native/` without changing their hashes or manifests.
 
 | Material | Purpose |
 | --- | --- |
@@ -107,7 +109,7 @@ surface. Runtime capacity refuses as unavailable without declaring retained
 Originals invalid. Existing signed fixtures and content-addressed source
 archives remain unchanged.
 
-SDK, MCP and AI Skills are coordinated at 129.5.0. Preferred-source adaptations
+The v129.5 release coordinated SDK, MCP and AI Skills at 129.5.0. Preferred-source adaptations
 retain their own exact provenance and do not publish or overwrite an npm
 package. Coordinated installation, the normal release check and source-archive
 qualification remain separate distribution gates.
@@ -122,7 +124,7 @@ reuses canonical Source custody for its read-only valuation, sampling and replay
 operations, preserving its standalone artifact reader. Known Kai/frequency,
 Source-bound PBI and supported SVG declarations use the existing projectors and
 Wallet normalization, with privacy, exact coordinates and malformed-input
-refusals retained. SDK/MCP/AI Skills remain at 129.5.0; the new `129.5.1` replay
+refusals retained. At v6, SDK/MCP/AI Skills remained at 129.5.0; the new `129.5.1` replay
 interpretation does not publish or overwrite an npm package. See the
 [scoped evidence](../docs/verification/2026-11-17-v6-reader-sharing.md) and
 [final release ledger](../docs/releases/6.0.0-qualification.md).

@@ -1,6 +1,6 @@
 import {preparedBankCatalogEnabled,preparedBankCatalogState,subscribePreparedBankCatalog} from '../prepared-bank-catalog';
 import { useCallback,useEffect,useLayoutEffect,useSyncExternalStore, useRef, useState } from 'react';
-import{receizKaiNow}from'../../../node_modules/@receiz/sdk/dist/v124Kai.js';
+import {marketDisplayPulse} from './market-display-pulse';
 import {readPublicMarketDocumentSeed,publicMarketDocumentHistory} from '../public-market-document-seed';
 import type { ChartPeriod } from '../../core/chart-history';
 import type{PublicMarketCatalog}from'../public-market';
@@ -15,7 +15,6 @@ export type { CapitalizationPoint } from './history';
 const KEY = 'receiz-bank-pbi-market-share-graph-history-v1';
 let shipped:MarketHistorySnapshot|undefined;
 export const shippedMarketHistory=()=>shipped??=parseMarketHistory(seedHistory);
-const now=()=>{try{return receizKaiNow().pulse;}catch{return 0;}};
 function restore(): MarketHistorySnapshot {
   const prepared=readPublicMarketDocumentSeed(),carried=prepared&&publicMarketDocumentHistory(prepared);
   if(carried?.historyPolicy===SHARE_MARKET_HISTORY_POLICY)return carried;
@@ -27,7 +26,7 @@ type WorkerInput={source:{ok:true;marketCapProjection:MarketCapSource};history:M
 export function useMarketCapitalization(period: ChartPeriod, active: boolean,catalog:PublicMarketCatalog|null=null,sourceActive=active,initialHistory?:MarketHistorySnapshot) {
   const preparedState=useSyncExternalStore(subscribePreparedBankCatalog,preparedBankCatalogState,preparedBankCatalogState),candidate=preparedState.value??preparedState.carried,cachedConflict=!!candidate?.fromCache&&!!catalog?.complete&&candidate.seed.catalog!==catalog,bank=!cachedConflict&&preparedBankCatalogEnabled()&&(sourceActive||preparedState.phase!=='idle'),packet=bank?preparedState.value:null,carried=bank?preparedState.carried:null,display=packet??carried,family=display??(sourceActive&&!cachedConflict?candidate:null),awaitingPrepared=bank&&preparedState.phase!=='fallback'&&!display;
   const preparedHistory=initialHistory??display?.history??(()=>{const seed=readPublicMarketDocumentSeed(),carried=seed&&publicMarketDocumentHistory(seed);return carried?.historyPolicy===SHARE_MARKET_HISTORY_POLICY?carried:undefined;})();
-  const [history,setHistory]=useState<MarketHistorySnapshot|null>(()=>preparedHistory??restore()),[fallbackSource,setFullSource]=useState<MarketCapSource|null>(retainedMarketDisplaySource),[pulse,setPulse]=useState(now),[status,setStatus]=useState<'cached'|'live'|'unavailable'>('cached');
+  const [history,setHistory]=useState<MarketHistorySnapshot|null>(()=>preparedHistory??restore()),[fallbackSource,setFullSource]=useState<MarketCapSource|null>(retainedMarketDisplaySource),[pulse,setPulse]=useState(()=>marketDisplayPulse()),[status,setStatus]=useState<'cached'|'live'|'unavailable'>('cached');
   const pendingPrepared=awaitingPrepared&&(!history||!catalog);
   // Pending preparation cannot erase a valid historical chart or pricing source.
   // A selected complete family still replaces every display operand together.
@@ -65,7 +64,7 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
   },[family?.seed,pendingPrepared,history,preparedHistory]);
   useEffect(()=>{
     if(!active)return;
-    const update=()=>{if(document.visibilityState==='visible')setPulse(previous=>Math.max(previous,now()));};update();
+    const update=()=>{if(document.visibilityState==='visible')setPulse(marketDisplayPulse);};update();
     const interval=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('focus',update);window.addEventListener('pageshow',update);
     return()=>{clearInterval(interval);document.removeEventListener('visibilitychange',update);window.removeEventListener('focus',update);window.removeEventListener('pageshow',update);};
   },[active]);
@@ -115,7 +114,7 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
     };
     instance.onerror=instance.onmessageerror=()=>{if(worker.current!==instance)return;instance.terminate();worker.current=null;workerInputs.current=null;busy.current=false;};
     if(inspecting.current)instance.postMessage({marketInspect:true,readCalculation:false});
-    if(latestInput.current){queued.current={...latestInput.current,pulse:Math.max(latestInput.current.pulse,now())};dispatch();}
+    if(latestInput.current){queued.current={...latestInput.current,pulse:marketDisplayPulse(latestInput.current.pulse)};dispatch();}
     };
     let hidden=document.visibilityState!=='visible';
     // Installed PWAs may resume without a reply from their suspended worker.

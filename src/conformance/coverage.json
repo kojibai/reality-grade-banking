@@ -1,10 +1,10 @@
 {
   "schema": "receiz.bank.conformance-coverage.v1",
   "profileVersion": "1.0.0",
-  "receizVersion": "129.5.0",
+  "receizVersion": "130.0.0",
   "ruleset": "127.0.0",
   "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
-  "operationMatrixDigest": "c4e0cff348b62f31db2bb2ffdeec533a92ca3a6d476757bb9b559ac58a7875e1",
+  "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0",
   "reportIsAuthority": false,
   "requirements": [
     {
@@ -1486,11 +1486,11 @@
   ],
   "assessmentAutomation": "partial-machine-verification; production receiver assessment requires independent evidence",
   "publicToolkit": {
-    "sdk": "@receiz/sdk@129.5.0",
-    "mcp": "@receiz/mcp-server@129.5.0",
-    "aiSkills": "@receiz/ai-skills@129.5.0",
+    "sdk": "@receiz/sdk@130.0.0",
+    "mcp": "@receiz/mcp-server@130.0.0",
+    "aiSkills": "@receiz/ai-skills@130.0.0",
     "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
-    "operationMatrixDigest": "c4e0cff348b62f31db2bb2ffdeec533a92ca3a6d476757bb9b559ac58a7875e1",
+    "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0",
     "schemas": "/schemas/",
     "auditableSource": "/source/index.json"
   }

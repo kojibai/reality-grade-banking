@@ -4,10 +4,6 @@ import {
 } from "./constitution.js";
 import { digestReceizAuthority } from "./authorityEncoding.js";
 import { sourceJsonDigestBasis } from "./sourceJsonDigestBasis.js";
-import {
-  verifyReceizArtifactAdmission,
-  verifyReceizArtifactAdmissionRegistryEvidence,
-} from "./artifactAdmission.js";
 import type {
   ReceizEventDigest,
   ReceizNamespaceDigest,
@@ -958,6 +954,14 @@ export async function verifyReceizCarriedProofHistory(input: Readonly<{
 export async function deriveReceizVerifiedProofHistoryFromAdmission(
   admissionInput: unknown,
 ): Promise<ReceizVerifiedProofHistory> {
+  // Keep carried reads independent of the file verifier and display clock.
+  // Under a CommonJS loader, import() can create a second SDK instance
+  // whose private custody cannot recognize the admission we just issued.
+  const { verifyReceizArtifactAdmission, verifyReceizArtifactAdmissionRegistryEvidence }: typeof import("./artifactAdmission.js") =
+    typeof module !== "undefined" && typeof module.require === "function"
+      && module.exports?.deriveReceizVerifiedProofHistoryFromAdmission === deriveReceizVerifiedProofHistoryFromAdmission
+      ? module.require("./artifactAdmission.js")
+      : await import(/* webpackMode: "eager" */ "./artifactAdmission.js");
   const admission = await verifyReceizArtifactAdmission(admissionInput);
   if ("code" in admission) {
     throw new Error("HISTORY_NOT_VERIFIED");

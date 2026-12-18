@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import './helpers/held-kai';
 import {act,useLayoutEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import {webcrypto} from 'node:crypto';

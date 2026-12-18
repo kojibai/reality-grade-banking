@@ -1,11 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { fork, type ChildProcess } from "node:child_process";
 import { createReceizOfflineKaiProofFactory, RECEIZ_OFFLINE_KAI_PROOF_RESOURCES, type ReceizOfflineKaiProofFactory } from "./offlineKaiProof.js";
-import type { ReceizKksV1ProofCoordinate } from "./v125KaiAuthority.js";
+import { validateOfflineKaiProofInput } from "./offlineKaiProver.js";
+import { prepareLiveKaiProofCoordinate, type ReceizKksV1ProofCoordinate, type ReceizKaiSigilProofFactoryV1 } from "./v125KaiAuthority.js";
 
 /** Load the shipped canonical KaiSigil circuit locally. No enrollment,
  * network, caller clock, raw pulse, proof callback or alternate root exists. */
-export async function createReceizNodeOfflineKaiProofFactory(): Promise<ReceizOfflineKaiProofFactory> {
+export async function createReceizNodeOfflineKaiProofFactory(): Promise<(
+  input?: Parameters<ReceizOfflineKaiProofFactory>[0], sealer?: object | null,
+) => ReturnType<ReceizOfflineKaiProofFactory>> {
   let wasm: Uint8Array;
   let zkey: Uint8Array;
   try {
@@ -23,7 +26,7 @@ export async function createReceizNodeOfflineKaiProofFactory(): Promise<ReceizOf
   let supplyResources = false;
   let sequence = 0;
   const pending = new Map<number, {
-    resolve: (proof: ReceizKksV1ProofCoordinate) => void;
+    resolve: (result: unknown) => void;
     reject: (error: Error) => void;
     timer: ReturnType<typeof setTimeout>;
   }>();
@@ -34,7 +37,7 @@ export async function createReceizNodeOfflineKaiProofFactory(): Promise<ReceizOf
     pending.clear();
     if (failed) failed.kill();
   };
-  return Object.freeze(async (input: NonNullable<Parameters<ReceizOfflineKaiProofFactory>[0]> = {}) => {
+  function execute<T>(job: { witness: { secret: string; zkPoseidonHash: string } } | { candidate: ReceizKksV1ProofCoordinate }): Promise<T> {
     if (!worker) {
       const active = fork(new URL("../offline-resources/kai-proof-worker.mjs", import.meta.url), {
         serialization: "advanced", stdio: ["ignore", "ignore", "ignore", "ipc"],
@@ -44,13 +47,13 @@ export async function createReceizNodeOfflineKaiProofFactory(): Promise<ReceizOf
       });
       worker = active;
       supplyResources = true;
-      active.on("message", (message: { id: number; proof?: ReceizKksV1ProofCoordinate; error?: string }) => {
+      active.on("message", (message: { id: number; result?: unknown; error?: string }) => {
         const request = pending.get(message.id);
         if (!request) return;
         pending.delete(message.id);
         clearTimeout(request.timer);
-        if (message.error || !message.proof) request.reject(new Error(message.error ?? "OFFLINE_KAI_PROOF_EXECUTION_FAILED"));
-        else request.resolve(message.proof);
+        if (message.error || !message.result) request.reject(new Error(message.error ?? "OFFLINE_KAI_PROOF_EXECUTION_FAILED"));
+        else request.resolve(message.result);
         if (pending.size === 0) { active.unref(); active.channel?.unref(); }
       });
       active.on("error", error => { if (worker === active) fail(error); });
@@ -61,12 +64,12 @@ export async function createReceizNodeOfflineKaiProofFactory(): Promise<ReceizOf
     worker.ref();
     worker.channel?.ref();
     const active = worker;
-    return new Promise<ReceizKksV1ProofCoordinate>((resolve, reject) => {
+    return new Promise<T>((resolve, reject) => {
       const id = ++sequence;
       const timer = setTimeout(() => fail(new Error("OFFLINE_KAI_PROOF_EXECUTION_TIMEOUT")), 60_000);
-      pending.set(id, { resolve, reject, timer });
+      pending.set(id, { resolve: value => resolve(value as T), reject, timer });
       try {
-        active.send({ id, input, ...(supplyResources ? { resources: { wasm, zkey } } : {}) }, error => { if (error && worker === active) fail(error); });
+        active.send({ id, ...job, ...(supplyResources ? { resources: { wasm, zkey } } : {}) }, error => { if (error && worker === active) fail(error); });
         supplyResources = false;
       }
       catch (error) {
@@ -75,5 +78,21 @@ export async function createReceizNodeOfflineKaiProofFactory(): Promise<ReceizOf
         reject(error instanceof Error ? error : new Error("OFFLINE_KAI_PROOF_INPUT_INVALID"));
       }
     });
+  }
+  return Object.freeze(async (input: NonNullable<Parameters<ReceizOfflineKaiProofFactory>[0]> = {}, sealer?: object | null) => {
+    validateOfflineKaiProofInput(input);
+    // The host owns the capture. A worker restart cannot create a second
+    // epoch or reset the causal head. Only circuit inputs cross for proving.
+    const candidate = await prepareLiveKaiProofCoordinate({
+      ...input,
+      prove: ({ secret, zkPoseidonHash }) => execute<Awaited<ReturnType<ReceizKaiSigilProofFactoryV1>>>({
+        witness: { secret, zkPoseidonHash },
+      }),
+    }, sealer);
+    const admitted = await execute<ReceizKksV1ProofCoordinate>({ candidate });
+    if (admitted.kaiSigil.proofHead !== candidate.kaiSigil.proofHead || admitted.kaiUpulse !== candidate.kaiUpulse) {
+      throw new Error("OFFLINE_KAI_PROOF_CAPTURE_MISMATCH");
+    }
+    return admitted;
   });
 }

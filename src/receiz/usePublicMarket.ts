@@ -4,7 +4,8 @@ import {readPublicMarketDocumentSeed,type PublicMarketDocumentSeed} from './publ
 import {compatibleShareInventory,mergeShareInventory} from './market-share-inventory';
 import {retainPublicMomentManifest} from './public-asset-manifest';
 import { useCallback, useEffect, useMemo, useRef, useState,useSyncExternalStore,type SetStateAction } from 'react';
-import {receizKaiNow} from '../../node_modules/@receiz/sdk/dist/v124Kai.js';
+import {marketDisplayPulse} from './market-projection/market-display-pulse';
+import {restoreOfflineKai} from '../../node_modules/@receiz/sdk/dist/v124Kai.js';
 import { fetchPublicSports, mergePublicSports,retainPublicSportsInput,readStoredPublicSportsInput,restorePublicSportsInput,retainSelectedPublicSportsInput } from './public-sports';
 import { fetchPublicMarket,observePublicMarketMembership, refusesPublicMarketSelection, rememberPublicMarketResponse, retainPublicMarket, retainPublicProfileHeaders, reusePublicMarketResponse, fetchPublicQuotes, readRetainedPublicQuotes, mergePublicQuotes, parsePublicMarket, rememberPublicOriginalLocators, retainPublicArtwork, validatePublicQuotes, type PublicMarketCatalog } from './public-market';
 import {prepareMarketDisplaySource,useMarketDisplaySource,adoptMarketDisplaySource} from './market-projection/display-source';
@@ -151,7 +152,8 @@ function selectedMembershipObservation(catalog:PublicMarketCatalog|null,signal:A
 }
 export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null|ReadonlySet<string>, prepareProfileDisplay=false, hasCarriedProfileFrame=false, standaloneProof=false) {
   const preparedSnapshot=useSyncExternalStore(active||displayActive?subscribePreparedBankCatalog:inactiveCatalog,preparedBankCatalogState,preparedBankCatalogState);
-  const pricingSource=useMarketDisplaySource(),[pulse,setPulse]=useState(()=>receizKaiNow().pulse);
+  const pricingSource=useMarketDisplaySource(),[observedPulse,setPulse]=useState(()=>marketDisplayPulse(0));
+  const pulse=Math.max(observedPulse,pricingSource?.serverPulse??0,(preparedSnapshot.value??preparedSnapshot.carried)?.seed.asOfPulse??0);
   // Profile display subscribes to existing public state without activating
   // Market polling. A genuinely missing local collection uses its shipped
   // reader once; available RAM/cache state never waits for this restoration.
@@ -330,8 +332,8 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     return () => { alive=false;clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); running.current?.abort(); running.current = null;quoteRead.current?.controller.abort();quoteRead.current=null;sportsRunning.current?.abort();sportsRunning.current=null; };
   }, [active, refresh,refreshSports,prepareMissingHints]);
   const followPulse=displayActive&&(active||prepareProfileDisplay);
-  useEffect(()=>{if(!followPulse)return;const update=()=>{if(document.visibilityState==='visible')setPulse(previous=>Math.max(previous,receizKaiNow().pulse));};update();const timer=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('pageshow',update);window.addEventListener('focus',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);window.removeEventListener('focus',update);};},[followPulse]);
-  const pricedCatalog=useMemo(()=>active&&displayActive?publicCatalogAtPulse(catalog,pricingSource,pulse,selectedItemId):catalog,[catalog,pricingSource,pulse,active,displayActive,selectedItemId]);
+  useEffect(()=>{if(!followPulse)return;const update=()=>{if(document.visibilityState==='visible')setPulse(marketDisplayPulse);};void restoreOfflineKai().then(update,()=>{});const timer=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('pageshow',update);window.addEventListener('focus',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);window.removeEventListener('focus',update);};},[followPulse]);
+  const pricedCatalog=useMemo(()=>active&&displayActive&&pulse>0?publicCatalogAtPulse(catalog,pricingSource,pulse,selectedItemId):catalog,[catalog,pricingSource,pulse,active,displayActive,selectedItemId]);
   const prepared=preparedBankCatalogEnabled()||preparedSnapshot.value||preparedSnapshot.carried?preparedSnapshot:null,family=prepared?.value??prepared?.carried;
  // A separate membership successor does not inherit this packet's currentness.
  const selectedFamily=!!family&&catalog===family.seed.catalog,accepted=prepared?.phase==='ready'&&selectedFamily?prepared.value:null;

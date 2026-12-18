@@ -169,7 +169,7 @@ export const readVerifiedReceizFolderPackageBytesCanonical = implementation.read
   input: Omit<ReceizCanonicalVerifierInput, "purpose">,
 ) => Promise<ReceizVerifiedFolderPackageReadResult>;
 
-async function readAuthoredNativeFile(input:ReceizCanonicalVerifierInput):Promise<ReceizVerifiedDocumentReadResult|null>{
+export async function readAuthoredNativeFile(input:ReceizCanonicalVerifierInput):Promise<ReceizVerifiedDocumentReadResult|null>{
  let carried;
  try{carried=readCarriedFileAuthorship(input.fileBytes);}
  catch(error){return failedAuthoredNativeFile(error);}

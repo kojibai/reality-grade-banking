@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import './helpers/held-kai';
 import {act} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {beforeEach,afterEach,expect,it,vi} from 'vitest';

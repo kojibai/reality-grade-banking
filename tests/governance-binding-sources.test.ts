@@ -1,3 +1,4 @@
+import {receiptEpoch,restoreTestKai} from './helpers/signed-kai-fixture';
 import {expect, it, vi} from 'vitest';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -22,11 +23,12 @@ const ports=vi.hoisted(()=>({sdk:null as unknown}));
 vi.mock('../src/receiz/client',()=>({loadReceiz:async()=>ports.sdk}));
 
 it('seals a fixed electorate, a portable register and unanimous evidence for three decisions on an isolated test timeline',async()=>{
-  const start=Date.UTC(2026,9,5,12),day=86_400_000;
+  const start=receiptEpoch,day=86_400_000;
   let elapsed=0;
   const clock=vi.spyOn(Date,'now').mockImplementation(()=>start+elapsed);
   const monotonic=vi.spyOn(performance,'now').mockImplementation(()=>start+elapsed-performance.timeOrigin);
   try {
+    await restoreTestKai();
     const f=await conformanceOfflineFixture({account:true,certificateDays:7});
     const sdk={...await import('@receiz/sdk'),...f.runtime};
     ports.sdk=sdk;
@@ -34,6 +36,7 @@ it('seals a fixed electorate, a portable register and unanimous evidence for thr
       const admission=await sdk.createReceizArtifactAdmissionEngine()(await sdk.verifyReceizArtifact(identity.bytes),{profile:'identity',identityPassphrase:identity.phrase});
       const binding=await sdk.readReceizIdentityPublicBinding(admission);
       const sealer=sdk.offline.createReceizOfflineSealer({ownerIdentityAdmission:admission,store:f.store,resources:f.resources,fetch:async()=>{throw Error('TEST_NETWORK_FORBIDDEN');}});
+      await sealer.enroll(); // Both issuers observe enrollment before simulated time advances.
       return {binding,sealRecordExport:async input=>{
         const sealed=await sealer.seal(input);
         return new File([new Uint8Array(sealed.artifactBytes)],sealed.filename,{type:sealed.mimeType});

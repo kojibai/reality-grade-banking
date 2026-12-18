@@ -1,3 +1,4 @@
+import {prepareActionKai} from './prepare-kai';
 import {readNeuronGap} from './neuron-funding';
 import type {ReceizIdentityLoginProof} from '@receiz/sdk';
 import {loadReceiz} from './client';
@@ -79,14 +80,14 @@ export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCo
     if(request.kind!=='buy-currency')throw error;
     const gap=readNeuronGap(error,request,input.keyId);
     if(!gap)throw error;
-    const sdk=await loadReceiz();input.assertOpen();
+    const sdk=await loadReceiz();await prepareActionKai(sdk);input.assertOpen();
     if(sdk.receizKaiNow().uPulse>=gap.funding.expiresAtKaiUPulse)throw Error('BANK_OPERATION_EXPIRED');
     throw gap;
    }
    const p=raw as NativeAssetPrepared;input.assertOpen();
    if(!p||Object.keys(p).sort().join('|')!=='challengeB64Url|keyId|planDigest|request|schema|terms|ticket'||typeof p.ticket!=='string'||!p.ticket||p.ticket.length>65536)fail('REVIEW_INVALID');
    const r=preparedReview(p);if(!assetSame(r.request,request)||r.keyId!==input.keyId||p.challengeB64Url!==nativeAssetChallenge(r))fail('REVIEW_INVALID');
-   const sdk=await loadReceiz();if(sdk.receizKaiNow().uPulse>=r.terms.expiresAtKaiUPulse)throw Error('BANK_OPERATION_EXPIRED');
+   const sdk=await loadReceiz();await prepareActionKai(sdk);input.assertOpen();if(sdk.receizKaiNow().uPulse>=r.terms.expiresAtKaiUPulse)throw Error('BANK_OPERATION_EXPIRED');
    const review=immutableReview({request:structuredClone(request),terms:r.terms,confirmationDigest:await sdk.digestReceizCanonicalV122(r)});held.set(review,structuredClone(p));return review;
   });},
   async execute(review:BankOperationReview,confirmationDigest:string):Promise<NativeAssetResult>{return input.lock(async()=>{

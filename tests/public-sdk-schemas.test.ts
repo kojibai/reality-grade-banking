@@ -19,14 +19,14 @@ let manifest: { package: { name: string; version: string }; files: SchemaFile[];
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'bankeiz-public-sdk-schemas-'));
   await writePublicSdkSchemas(directory);
-  manifest = JSON.parse(await readFile(join(directory, 'schemas/sdk/v129/manifest.json'), 'utf8'));
+  manifest = JSON.parse(await readFile(join(directory, 'schemas/sdk/v130/manifest.json'), 'utf8'));
 });
 afterAll(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
 
 describe('public canonical SDK schema distribution', () => {
   it('publishes every installed schema as exact bytes with independently checked sizes and digests', async () => {
     const sourceFiles = (await readdir(new URL('schemas/', sdkRoot), { recursive: true })).filter(path => path.endsWith('.schema.json')).sort();
-    expect(manifest.package).toMatchObject({ name: '@receiz/sdk', version: '129.5.0' });
+    expect(manifest.package).toMatchObject({ name: '@receiz/sdk', version: '130.0.0' });
     expect(manifest.files.map(file => file.path)).toEqual(sourceFiles);
     expect(sourceFiles.length).toBeGreaterThan(40);
     for (const file of manifest.files) {
@@ -80,7 +80,7 @@ describe('public canonical SDK schema distribution', () => {
       expect(execFileSync('unzip', ['-p', archivePath, file.path]).equals(await readFile(new URL(file.sourcePath, sdkRoot)))).toBe(true);
     }
     const published = (await readdir(join(directory, 'schemas'), { recursive: true })).filter(path => /\.[^/]+$/.test(path)).sort();
-    expect(published).toEqual(['index.html', 'schemas.css', 'sdk/v129/manifest.json', 'sdk/v129/schemas.zip', ...manifest.files.map(file => `sdk/v129/${file.path}`)].sort());
+    expect(published).toEqual(['index.html', 'schemas.css', 'sdk/v130/manifest.json', 'sdk/v130/schemas.zip', ...manifest.files.map(file => `sdk/v130/${file.path}`)].sort());
     expect(Buffer.concat(await Promise.all(manifest.files.map(file => readFile(join(directory, file.url))))).toString()).not.toMatch(/-----BEGIN (?:ENCRYPTED |RSA |EC )?PRIVATE KEY-----|(?:sk-proj-|receivingSecret|privateKeyPkcs8B64u)\s*["']?\s*:/);
     await writePublicSdkSchemas(directory);
     expect((await readFile(archivePath)).equals(archive)).toBe(true);
@@ -95,11 +95,11 @@ describe('public canonical SDK schema distribution', () => {
       const download = links.find(link => link.getAttribute('href') === file.url && link.hasAttribute('download'));
       expect(download?.textContent?.trim(), file.path).toBeTruthy();
     }
-    for (const url of ['/ledger/', '/source/index.json', '/schemas/sdk/v129/manifest.json', '/schemas/sdk/v129/schemas.zip']) {
+    for (const url of ['/ledger/', '/source/index.json', '/schemas/sdk/v130/manifest.json', '/schemas/sdk/v130/schemas.zip']) {
       expect(links.some(link => link.getAttribute('href') === url && link.textContent?.trim()), url).toBe(true);
     }
     for (const name of ['sdk', 'mcp-server', 'ai-skills']) {
-      expect(links.some(link => link.getAttribute('href')?.startsWith(`https://unpkg.com/@receiz/${name}@129.5.0/`)), name).toBe(true);
+      expect(links.some(link => link.getAttribute('href')?.startsWith(`https://unpkg.com/@receiz/${name}@130.0.0/`)), name).toBe(true);
     }
     expect(window.document.querySelector('main h1')?.textContent).toBeTruthy();
     expect(window.document.querySelector('script:not([type="application/ld+json"])')).toBeNull();
@@ -113,14 +113,14 @@ describe('public canonical SDK schema distribution', () => {
 });
 
 it('updates every generated package instruction, schema path and release label for the coordinated next release', async () => {
-  const current = JSON.parse(await readFile(join(directory, 'schemas/sdk/v129/manifest.json'), 'utf8'));
-  // Upgrade metadata simulation only: no v130 package or schema bytes are invented.
-  const next = JSON.parse(JSON.stringify(current).replaceAll('129.5.0', '130.0.0').replaceAll('/sdk/v129', '/sdk/v130'));
+  const current = JSON.parse(await readFile(join(directory, 'schemas/sdk/v130/manifest.json'), 'utf8'));
+  // Upgrade metadata simulation only: no v131 package or schema bytes are invented.
+  const next = JSON.parse(JSON.stringify(current).replaceAll('130.0.0', '131.0.0').replaceAll('/sdk/v130', '/sdk/v131'));
   const page = publicSdkSchemasPage(next);
-  expect(page).not.toContain('129.5.0');
-  expect(page).not.toContain('v129');
-  for (const name of ['sdk','mcp-server','ai-skills']) expect(page).toContain(`@receiz/${name}@130.0.0`);
-  expect(page).toContain('/schemas/sdk/v130/manifest.json');
-  expect(page).toContain('/schemas/sdk/v130/schemas.zip');
+  expect(page).not.toContain('130.0.0');
+  expect(page).not.toContain('v130');
+  for (const name of ['sdk','mcp-server','ai-skills']) expect(page).toContain(`@receiz/${name}@131.0.0`);
+  expect(page).toContain('/schemas/sdk/v131/manifest.json');
+  expect(page).toContain('/schemas/sdk/v131/schemas.zip');
   expect(page).toContain('Original schema generation');
 });

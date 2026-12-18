@@ -129,10 +129,10 @@ The separate embedded-card example below remains available for card-only flows.
 Install the coordinated SDK version used by this repository:
 
 ```sh
-npm install @receiz/sdk@129.5.0
+npm install @receiz/sdk@130.0.0
 ```
 
-The [type-checked example](examples/merchant-checkout.ts) uses the actual v129
+The [type-checked example](examples/merchant-checkout.ts) uses the actual v130
 `payments.embeddedCheckout()` method and existing session-status route. It does
 not create a Bankeiz processor, balance or financial ledger.
 

@@ -4,8 +4,8 @@
 
 [![Verify reference](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml)
 [![GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2349d8.svg)](LICENSE)
-[![Bankeiz 10.0.0](https://img.shields.io/badge/Bankeiz-10.0.0-2349d8.svg)](docs/releases/10.0.0.md)
-[![Receiz v129](https://img.shields.io/badge/Receiz-129.5.0-2349d8.svg)](package.json)
+[![Bankeiz 11.0.0](https://img.shields.io/badge/Bankeiz-11.0.0-2349d8.svg)](docs/releases/11.0.0.md)
+[![Receiz v130](https://img.shields.io/badge/Receiz-130.0.0-2349d8.svg)](package.json)
 
 Reality-grade Banking is an open banking architecture and receiving standard for money
 and assets that preserve their proof, ownership and history as they move.
@@ -30,6 +30,9 @@ Reserve and Settlement describe the exact funding composition underneath one
 ordinary account amount; they do not require the user to choose separate kinds
 of money. A dollar reference, an asset valuation and an executed payment each
 retain their actual meaning.
+
+**[Bankeiz 11.0.0 · From the first conversation to the receipt](docs/releases/11.0.0.md)**
+connects profile shops, booking, Twin conversations and reusable checkout. Wallet and Market share NEU holdings, and Ledger carries the selected receipt into its history. See the [qualification record](docs/releases/11.0.0-qualification.md) for the Receiz 130 upgrade.
 
 **Bankeiz 10.0.0 · Run your own economy.** An issuer can define a unit, set
 its supply and launch terms, open a market, and give eligible holders a voice
@@ -215,13 +218,13 @@ qualification by label or weaken antirollback.
 ```mermaid
 flowchart LR
     ID["Device-held Receiz ID"] --> B["Bankeiz"]
-    B --> R["Receiz v129"]
+    B --> R["Receiz v130"]
     R --> O["Original sources and receipts"]
     O --> B
     O --> V["Independent receiving and verification"]
 ```
 
-The SDK, MCP server and AI Skills are pinned together at **129.5.0**. The active
+The SDK, MCP server and AI Skills are pinned together at **130.0.0**. The active
 registry bindings and digests are recorded in
 [receiver-profile.json](institution/receiver-profile.json).
 
@@ -319,6 +322,8 @@ See the [origin contract](docs/bankeiz-origin-activation.md),
 [qualification requirements](institution/qualification.md).
 
 ## Release evidence
+
+[Bankeiz 11.0.0](docs/releases/11.0.0.md) covers [220 commits since v10](docs/releases/11.0.0-commit-inventory.json) and the Receiz 130 integration. [Qualification and publication](docs/releases/11.0.0-qualification.md) are tracked separately.
 
 **[Bankeiz 10.0.0 — Run your own economy](docs/releases/10.0.0.md)**
 

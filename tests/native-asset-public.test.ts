@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {expect,it,vi} from 'vitest';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {canonicalizeReceizV122} from '@receiz/sdk';

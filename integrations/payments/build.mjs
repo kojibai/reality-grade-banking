@@ -25,7 +25,7 @@ export async function buildPayments(){
  const destination=resolve(root,'public/integrations');await mkdir(destination,{recursive:true});
  execFileSync('npm',['pack','--ignore-scripts','--json','--pack-destination',destination,'--cache',resolve(tmpdir(),'bankeiz-payments-pack-cache')],{cwd:directory,stdio:'pipe'});
  const filename=`bankeiz-payments-${pkg.version}.tgz`,bytes=await readFile(resolve(destination,filename));
- const manifest={schema:'bankeiz.payments.distribution.v1',version:pkg.version,sdkVersion:'129.5.0',url:`/integrations/${filename}`,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length};
+ const manifest={schema:'bankeiz.payments.distribution.v1',version:pkg.version,sdkVersion:pkg.peerDependencies['@receiz/sdk'],url:`/integrations/${filename}`,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length};
  await writeFile(resolve(destination,'index.json'),JSON.stringify(manifest,null,2)+'\n');
  console.log(`Built ${pkg.name}@${pkg.version}: ${bytes.length} bytes; SDK external; ${Object.keys(result.metafile.inputs).length} exact source inputs.`);
  return{...manifest,path:resolve(destination,filename),directory:relative(root,directory)};

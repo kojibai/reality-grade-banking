@@ -1,3 +1,4 @@
+import {prepareActionKai} from './prepare-kai';
 import {inspectPlacementAction,type PlacementAction} from './native-service-placement';
 import {parseImportedProofSourceReference,type ImportedProofSourceReference} from '../../native/receiz/app/lib/profile/showcase/importedSourceReference';
 import {inspectNativeCurrencyPolicy,inspectNativeCurrencyManagement,type NativeCurrencyManagement,type NativeCurrencyPolicy} from '../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
@@ -167,6 +168,7 @@ export function createBankOperations(input: {
         const terms = termsFor(command.terms, request);
         const runtime = createBankExecution(context.client, input.store);
         const inspected = await runtime.inspect(plan, packet.transitionSet as ReceizPortableExecutionTransitionSetV124, context.session.actorSubjectId); input.assertOpen();
+        await prepareActionKai(sdk);
         if (sdk.receizKaiNow().uPulse >= terms.expiresAtKaiUPulse) throw Error('BANK_OPERATION_EXPIRED');
         if (request.kind === 'fund-asset') Object.freeze(request.definition);
         const review = Object.freeze({ request: Object.freeze(request), terms, confirmationDigest: inspected.confirmationDigest });
@@ -180,7 +182,8 @@ export function createBankOperations(input: {
       input.assertOpen(); assertBankOperationQualified(); const current = custody.get(review);
       if (!current || confirmationDigest !== review.confirmationDigest) throw Error('BANK_EXECUTION_EXACT_CONFIRMATION_REQUIRED');
       const sdk = await loadReceiz();
-      if (sdk.receizKaiNow().uPulse >= review.terms.expiresAtKaiUPulse || sdk.receizKaiNow().uPulse >= current.session.expiresAtKaiUPulse) throw Error('BANK_OPERATION_EXPIRED');
+      const now = sdk.receizKaiNow().uPulse;
+      if (now >= review.terms.expiresAtKaiUPulse || now >= current.session.expiresAtKaiUPulse) throw Error('BANK_OPERATION_EXPIRED');
       // createBankExecution retains before submission and admits committed
       // recovery. Unknown results remain bound to their original intent.
       const result = await current.runtime.execute(current.review, confirmationDigest, current.session);

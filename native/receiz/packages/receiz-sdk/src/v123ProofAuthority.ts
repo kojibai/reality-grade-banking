@@ -52,6 +52,55 @@ type RemoteRequest = <T>(path: string, options: Readonly<{ method: string; body:
 
 function fail(code: string): never { throw new TypeError(code); }
 
+/** Computes the existing signed challenge's grant coordinates. The result
+ * carries no bearer, admission, or proof authority. */
+export async function deriveReceizV123ProofAuthorityGrant(input: Readonly<{
+  applicationId: string;
+  keyId: string;
+  artifactDigest: string;
+  scopes: readonly string[];
+  challenge: ReturnType<typeof proofAuthorityChallengeBasisV123>;
+}>) {
+  const scopes = normalizeReceizProofAuthorityScopesV123(input.scopes);
+  if (input.challenge.applicationId !== input.applicationId
+    || input.challenge.audience !== input.applicationId
+    || input.challenge.artifactDigest !== input.artifactDigest
+    || canonicalizeReceizV122(input.challenge.scopes) !== canonicalizeReceizV122(scopes)) {
+    throw new TypeError("V123_PROOF_AUTHORITY_GRANT_COORDINATE_INVALID");
+  }
+  const revocationHead = await digestReceizCanonicalV122({
+    schema: "receiz.proof-authority.revocation-head.v123",
+    applicationId: input.applicationId,
+    keyId: input.keyId,
+    artifactDigest: input.artifactDigest,
+    scopes,
+    nonce: input.challenge.nonce,
+  });
+  const responseBasis = Object.freeze({
+    schema: "receiz.identity.proof-authority.v123" as const,
+    applicationId: input.applicationId,
+    keyId: input.keyId,
+    artifactDigest: input.artifactDigest,
+    grantedScopes: scopes,
+    issuedAtKai: input.challenge.issuedAtKai,
+    expiresAtKai: input.challenge.expiresAtKai,
+    nonce: input.challenge.nonce,
+    revocationHead,
+    tokenType: "Bearer" as const,
+    expiresIn: 300,
+    refreshable: false as const,
+    authority: Object.freeze({
+      grantIsIdentityAuthority: false as const,
+      strongerTruth: "receiz-identity-artifact" as const,
+    }),
+  });
+  return Object.freeze({
+    responseBasis,
+    revocationHead,
+    authorityDigest: await digestReceizCanonicalV122(responseBasis),
+  });
+}
+
 async function exactBytes(input: Blob | ArrayBuffer | Uint8Array | string): Promise<Uint8Array> {
   if (typeof input === "string") return new TextEncoder().encode(input);
   if (input instanceof Uint8Array) return input;

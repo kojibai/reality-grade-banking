@@ -15,6 +15,24 @@ import {
   type ReceizKeyFile,
 } from "./identity.js";
 import { createReceizArtifactAdmissionEngine } from "./artifactAdmission.js";
+import * as connected from "./connectObservations.js";
+export type {
+  ConnectTransferSelector,
+  ConnectTransferQuoteQuery,
+  ConnectTransferCandidatesQuery,
+  ConnectPublicNoteRequest,
+  ConnectCancelTransferRequest,
+  ConnectPublicNoteResponse,
+  ConnectTransferQuote,
+  ConnectTransferCandidates,
+  ConnectCancelTransferResponse,
+  ConnectTransferObservation,
+  ConnectMarketTradeSelector,
+  ConnectMarketQuoteQuery,
+  ConnectMarketTradeRequest,
+  ConnectMarketQuote,
+  ConnectMarketTradeObservation,
+} from "./connectObservations.js";
 import { RECEIZ_HTTP_OPERATION_SUPPORT } from "./httpOperationSupport.js";
 export { RECEIZ_HTTP_OPERATION_SUPPORT, type ReceizHttpOperationSupport } from "./httpOperationSupport.js";
 import type { ReceizV127SubjectRuntimeAdapter, ReceizV127SubjectRuntimeSource } from "./v127SubjectRuntimeAdapter.js";
@@ -220,7 +238,22 @@ export * from "./conversationSourceFamily.js";
 export * from "./v1241Capabilities.js";
 export * from "./offlineNoteDestination.js";
 export * from "./offlineNoteReceivingSeal.js";
-export * from "./offlineNoteIrreversibleCustody.js";
+export {
+  RECEIZ_OFFLINE_NOTE_CUSTODY_QUALIFICATION_SCHEMA,
+  RECEIZ_OFFLINE_NOTE_RECEIVING_CUSTODY_SCHEMA,
+  RECEIZ_OFFLINE_NOTE_CONSUMPTION_SCHEMA,
+  createReceizOfflineNoteCustodyQualification,
+  verifyReceizOfflineNoteCustodyQualification,
+  createReceizOfflineNoteReceivingCustodyCommitment,
+  verifyReceizOfflineNoteReceivingCustodyCommitment,
+  deriveReceizOfflineNoteCustodyOwnerId,
+  createReceizOfflineNoteIrreversibleConsumptionReceipt,
+  verifyReceizOfflineNoteIrreversibleConsumptionReceipt,
+  type ReceizOfflineNoteCustodyAdapterKind,
+  type ReceizOfflineNoteCustodyQualificationV1,
+  type ReceizOfflineNoteReceivingCustodyCommitmentV1,
+  type ReceizOfflineNoteIrreversibleConsumptionReceiptV1,
+} from "./offlineNoteIrreversibleCustody.js";
 export {
   RECEIZ_OFFLINE_NOTE_PLATFORM_ATTESTATION_CERTIFICATE_SCHEMA,
   createReceizOfflineNotePlatformAttestationCertificate,
@@ -497,6 +530,7 @@ export type {
   ReceizV124SourcesRemoteV124,
 } from "./v124Sources.js";
 export { receizKaiMomentFromSealedPulse, receizKaiNow };
+export { prepareReceizKai } from "./v124Kai.js";
 export type { ReceizKaiNow, ReceizKaiSealedMoment } from "./v124Kai.js";
 export {
   RECEIZ_KAI_SIGIL_GROTH16_SCHEMA,
@@ -3725,6 +3759,24 @@ export class ReceizClient {
     record: ((body: JsonObject) => this.delegatedRecord(body)) as ReceizConnectRecordOperation,
     verifyArtifact: (file: Blob) => this.delegatedVerifyArtifact(file),
     transfer: (body: ConnectTransferRequest, options: { idempotencyKey?: string } = {}) => this.connectTransfer(body, options),
+    observeTransfer: async (query: connected.ConnectTransferSelector) =>
+      this.delegated<connected.ConnectTransferObservation>(appendQuery("/api/connect/transfers", connected.transferSelector(query))),
+    transferQuote: async (query: connected.ConnectTransferQuoteQuery) =>
+      this.delegated<connected.ConnectTransferQuote>(appendQuery("/api/connect/transfers", connected.transferQuote(query))),
+    transferCandidates: async (query: connected.ConnectTransferCandidatesQuery) =>
+      this.delegated<connected.ConnectTransferCandidates>(appendQuery("/api/connect/transfers", connected.transferCandidates(query))),
+    transferPublicNote: async (body: connected.ConnectPublicNoteRequest) =>
+      this.delegated<connected.ConnectPublicNoteResponse>("/api/connect/transfers/public-note", { method: "POST", body: connected.transferBody(body, "public-note") }),
+    cancelTransfer: async (body: connected.ConnectCancelTransferRequest) =>
+      this.delegated<connected.ConnectCancelTransferResponse>("/api/connect/transfers/cancel", { method: "POST", body: connected.transferBody(body, "cancel") }),
+    marketShareQuote: async (query: connected.ConnectMarketQuoteQuery) =>
+      this.delegated<connected.ConnectMarketQuote>(appendQuery("/api/connect/market/shares/quote", connected.marketOrder(query, "quote"))),
+    observeMarketTrade: async (query: connected.ConnectMarketTradeSelector) =>
+      this.delegated<connected.ConnectMarketTradeObservation>(appendQuery("/api/connect/market/shares/trade", connected.marketSelector(query))),
+    tradeMarketShares: async (body: connected.ConnectMarketTradeRequest) =>
+      this.delegated<connected.ConnectMarketTradeObservation>("/api/connect/market/shares/trade", { method: "POST", body: connected.marketOrder(body, "trade") }),
+    cancelMarketTrade: async (body: connected.ConnectMarketTradeSelector) =>
+      this.delegated<connected.ConnectMarketTradeObservation>("/api/connect/market/shares/trade/cancel", { method: "POST", body: connected.marketSelector(body) }),
     checkout: (body: CheckoutRequest) => this.delegated<CheckoutSessionResponse>("/api/connect/payments/checkout", { method: "POST", body }),
     checkoutSession: (query: { checkoutSessionId?: string; sessionId?: string }) =>
       this.delegated<CheckoutSessionResponse>(appendQuery("/api/connect/payments/session", query)),
@@ -5564,7 +5616,7 @@ export function createReceizClient(options: ReceizClientOptions = {}): ReceizCli
 export const RECEIZ_SDK_CLIENT_CAPABILITY_ROOTS = Object.freeze([
   "doctor", "execution", "capabilities", "auth", "verification", "admission", "coordination",
   "assets", "artifacts", "publicProof", "appState", "publicStore", "sports", "wallet", "profile",
-  "value", "subjects", "localSubjects", "world", "bearer", "connect", "twin", "identity", "customers", "merchants",
+  "value", "subjects", "subjectMandates", "localSubjects", "world", "bearer", "connect", "twin", "identity", "customers", "merchants",
   "commerce", "payments", "media", "domains", "sources", "events", "proof", "jobs", "permissions",
   "audit", "risk", "compliance", "portability", "search", "notifications", "releases",
   "webhookEndpoints", "webhooks", "manifests", "schemas", "projections", "sandbox", "proofMemory",
@@ -6671,3 +6723,6 @@ export async function verifyReceizWebhookSignature(input: ReceizWebhookVerifyInp
   const expected = await createReceizWebhookSignature(input);
   return timingSafeEqual(normalizeSignature(expected), normalizeSignature(input.signature));
 }
+
+export { inspectReceizNativeFinancialCommandV130, readReceizNativeFinancialCommandIntentV130 } from "./v130NativeFinancialCommand.js";
+export type { ReceizNativeFinancialCommandV130 } from "./v130NativeFinancialCommand.js";

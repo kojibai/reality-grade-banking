@@ -1,4 +1,5 @@
 import {createRequire} from 'node:module';
+import {sdkKaiImports} from './sdk_kai_imports.mjs';
 import {readFileSync,writeFileSync,copyFileSync,rmSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname,resolve} from 'node:path';
@@ -15,7 +16,7 @@ export {marketNotionalPhiMicroFromUsdCents} from './app/lib/market/shareMath';
 export {sigilFrequencyFromMoment} from './app/lib/market/sigilFrequency';`;
 const built=await build({absWorkingDir:root,stdin:{contents:entry,sourcefile:'account-financial-math-entry.ts',resolveDir:root,loader:'ts'},bundle:true,metafile:true,write:false,format:'esm',platform:'browser',target:'es2022',minify:true,legalComments:'none',external:['@noble/hashes/*'],plugins:[{name:'reuse-canonical-sdk-valuation',setup(build){build.onResolve({filter:/valuation(?:\.[jt]s)?$/},args=>{
  if(args.path==='@/app/utils/valuation'||resolve(args.resolveDir,args.path).replace(/\.[jt]s$/u,'')===resolve(root,'app/utils/valuation'))return {path:'./sigilValuationCore.js',external:true};
-});}}]});
+});}},sdkKaiImports]});
 if(Object.keys(built.metafile.inputs).includes('app/utils/valuation.ts'))throw Error('ACCOUNT_FINANCIAL_VALUATION_DUPLICATED');
 const output='// Generated from the canonical Wallet/Market calculators by scripts/sync_account_financial_math.mjs.\n'+built.outputFiles[0].text;
 const target=resolve(root,'packages/receiz-sdk/src/accountFinancialMath.generated.js');

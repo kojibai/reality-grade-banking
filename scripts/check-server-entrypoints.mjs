@@ -1,6 +1,7 @@
 // Exercise emitted, unbundled ESM in plain Node. Vite must not mask import
 // resolution errors in production function graphs. No upstream requests run.
 import ts from 'typescript';
+import {constants} from 'node:fs';
 import {mkdtemp,readFile,writeFile,mkdir,symlink,rm,stat,cp,copyFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {resolve,dirname,relative,join,extname} from 'node:path';import {pathToFileURL} from 'node:url';import {spawnSync} from 'node:child_process';
 const config=JSON.parse(await readFile('vercel.json','utf8'));
@@ -22,9 +23,12 @@ try{
  for(const name of ['index','profile','asset','receipt','invitation','book','cooperatives','read','explore','governance'])await emit(resolve(root,'api/'+name+'.ts'));
  await emit(resolve(root,'tests/fixtures/public-profile.ts'));
  await emit(resolve(root,'tests/browser/first-frame-receipt.mjs'));
- await cp(resolve(root,'server/profile-runtime'),resolve(stage,'server/profile-runtime'),{recursive:true});
- await cp(resolve(root,'server/asset-runtime/pages'),resolve(stage,'server/asset-runtime/pages'),{recursive:true});
- await cp(resolve(root,'server/receipt-runtime'),resolve(stage,'server/receipt-runtime'),{recursive:true});
+ // Copy the exact runtime files with copy-on-write where available. Node
+ // falls back to regular copies on filesystems without cloning.
+ const copyOptions={recursive:true,mode:constants.COPYFILE_FICLONE};
+ await cp(resolve(root,'server/profile-runtime'),resolve(stage,'server/profile-runtime'),copyOptions);
+ await cp(resolve(root,'server/asset-runtime/pages'),resolve(stage,'server/asset-runtime/pages'),copyOptions);
+ await cp(resolve(root,'server/receipt-runtime'),resolve(stage,'server/receipt-runtime'),copyOptions);
  const profileFiles=config.functions?.['api/profile.ts']?.includeFiles??'';
  for(const path of ['scripts/social/fonts','public/conformance/renderer.wasm','public/conformance/fonts/NotoSerif-Regular.ttf','public/conformance/fonts/Inter-Regular.ttf']){
   if(!profileFiles.includes(path))throw Error('PROFILE_IMAGE_DEPLOYED_RESOURCE_MISSING:'+path);

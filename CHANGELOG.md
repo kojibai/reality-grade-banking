@@ -4,6 +4,15 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
+## 11.0.0 — From the first conversation to the receipt
+
+[Full release notes](docs/releases/11.0.0.md) · [Qualification](docs/releases/11.0.0-qualification.md) · [220 commits](docs/releases/11.0.0-commit-inventory.json)
+
+- Added public shops, reusable checkout, merchant order controls and booking continuity.
+- Connected on-device Twin conversations, calls, contact retention and business workflows.
+- Unified NEU holdings and review, retained public history and reduced repeated work on mobile, Market and Ledger.
+- Aligned the SDK, MCP Server, AI Skills, native reconstruction and payment integration with Receiz 130. Eligible offline Note handoffs continue from verified custody.
+
 ## 10.0.0 — Run your own economy
 
 [Full release notes](docs/releases/10.0.0.md) ·

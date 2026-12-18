@@ -64,7 +64,7 @@ import type { ReceizRegistryDiscoveryResult } from "./registryDiscovery.js";
 import { sha256ReceizBytes, type ReceizSealedArtifact } from "./artifacts.js";
 import type { ReceizSignatureV4RootPublicKey } from "./verifier/signatureV4.js";
 import { canonicalizeReceizV122, digestReceizCanonicalV122 } from "./v122Canonical.js";
-import { receizKaiNow } from "./v124Kai.js";
+import { receizKaiNow, restoreOfflineKai } from "./v124Kai.js";
 import type { ReceizKksV1ProofCoordinate } from "./v125KaiAuthority.js";
 import {
   closedRecord,
@@ -1336,6 +1336,7 @@ export async function verifyReceizPortableExecutionTransitionSetV124(
   input: Readonly<{ audience: string }>,
 ): Promise<ReceizVerifiedPortableExecutionTransitionSetV124> {
   const holder = exactObjectKeys(input, ["audience"], "V124_PORTABLE_TRANSITION_VERIFIER_INPUT_INVALID");
+  await restoreOfflineKai();
   const verified = await verifyReceizPortableExecutionTransitionSetInternalV124(value, {
     audience: text(holder.audience, "V124_PORTABLE_TRANSITION_VERIFIER_INPUT_INVALID"),
     currentKai: String(receizKaiNow().pulse),

@@ -1,4 +1,12 @@
-import { microPulsesSinceGenesisEpochMsV124 } from "./v124KaiBridge.generated.js";
+import { bindKaiElapsedUs, installedKaiUpulse } from "./v124KaiElapsed.js";
+import {
+  prepareReceizKai as prepareLocalKai,
+  prepareServerLedgerKai,
+  recoveredKai,
+  recoveredServerHead,
+  restoreOfflineKai as restoreLocalKai,
+} from "./kaiRecovery.js";
+import { microPulsesFromElapsedUsV124 } from "./v124KaiBridge.generated.js";
 
 export type ReceizKaiNow = Readonly<{
   pulse: number;
@@ -58,43 +66,121 @@ function fail(code: string): never {
 // ESM SDK and CommonJS server bundles can load this module independently in
 // one worker. Their sampled time must extend the same already retained causal
 // head; a module boundary cannot rewind it within a clock quantum.
-type LiveKaiHead = { upulse: bigint | null };
-const liveKaiHeadKey = Symbol.for("receiz.v124.kai-now.retained-head.v1");
-const worker = globalThis as typeof globalThis & { [liveKaiHeadKey]?: LiveKaiHead };
-const liveKaiHead = worker[liveKaiHeadKey] ??= { upulse: null };
+let resetLocalHeadForTests: (() => void) | undefined;
+
+function createLiveKaiHead(held?: bigint) {
+  let lastIssued: bigint | null = held ?? null;
+  let elapsedUs: (() => bigint) | undefined;
+  if (held !== undefined) {
+    const read = globalThis.performance.now.bind(globalThis.performance);
+    const start = read();
+    elapsedUs = () => {
+      const deltaUs = Math.round((read() - start) * 1000);
+      if (!Number.isSafeInteger(deltaUs) || deltaUs < 0) return fail("V124_KAI_NOW_SAMPLE_INVALID");
+      return BigInt(deltaUs);
+    };
+  }
+
+  function issue(mode: "issue" | "next" | "head" | "seal" = "issue"): ReceizKaiNow {
+    // One rounding of the full observed interval, never a sum of rounded steps.
+    elapsedUs ??= bindKaiElapsedUs();
+    const anchor = held ?? installedKaiUpulse;
+    const sampledMicroPulses = anchor === undefined
+      ? recoveredKai() ?? fail("KAI_RECONNECT_REQUIRED")
+      : anchor + microPulsesFromElapsedUsV124(elapsedUs());
+    if (sampledMicroPulses < 0n || sampledMicroPulses > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return fail("V124_KAI_NOW_RANGE_INVALID");
+    }
+
+    // A reading can observe the installed head itself. A new seal or
+    // execution lower bound must be strictly after its predecessor.
+    const predecessor = lastIssued ?? (mode === "seal" || mode === "next" ? installedKaiUpulse : undefined);
+    let exactMicroPulses = sampledMicroPulses;
+    if (predecessor !== undefined && sampledMicroPulses <= predecessor) {
+      exactMicroPulses = mode === "head" ? predecessor : predecessor + 1n;
+    }
+    if (exactMicroPulses > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return fail("V124_KAI_NOW_RANGE_INVALID");
+    }
+    if (mode === "issue" || mode === "seal") lastIssued = exactMicroPulses;
+
+    const uPulse = Number(exactMicroPulses);
+    const pulse = Math.floor(uPulse / 1_000_000);
+    if (!Number.isSafeInteger(uPulse) || !Number.isSafeInteger(pulse)) {
+      return fail("V124_KAI_NOW_RANGE_INVALID");
+    }
+
+    return Object.freeze({ pulse, uPulse });
+  }
+
+  if (held === undefined) resetLocalHeadForTests = () => { lastIssued = null; elapsedUs = undefined; };
+  // The process issuer can be loaded first by either ESM or CommonJS.
+  // Prepare the verifier-owned recovery closure this very issuer reads.
+  return Object.freeze(Object.assign(issue, { prepareServerLedgerKai, recoveredKai, recoveredServerHead, prepareLocalKai, restoreLocalKai }));
+}
+
+/** @internal Isolated causal successor of an admitted KaiSigil. This does
+ * not install a new process clock or grant authority to a historical import. */
+export function continueAdmittedKaiHead(held: bigint) {
+  const issue = createLiveKaiHead(held);
+  return (mode: "issue" | "head" | "next" = "issue") => BigInt(issue(mode).uPulse);
+}
+
+// Keep the counter, seed, and retained micro-pulse private. The previous
+// mutable v1 slot may belong to an older bundle in the same process.
+const liveKaiHeadKey = Symbol.for(installedKaiUpulse === undefined
+  ? "receiz.v124.kai-now.verified-head.v3"
+  : "receiz.v124.kai-now.installed." + installedKaiUpulse);
+function sharedIssuer(): ReturnType<typeof createLiveKaiHead> {
+  const slot = Object.getOwnPropertyDescriptor(globalThis, liveKaiHeadKey);
+  if (slot && !slot.configurable && !slot.writable && !slot.enumerable &&
+      typeof slot.value === "function" && Object.isFrozen(slot.value)) {
+    return slot.value;
+  }
+  const issue = createLiveKaiHead();
+  if (!slot || slot.configurable) {
+    Object.defineProperty(globalThis, liveKaiHeadKey, {
+      value: issue, writable: false, enumerable: false, configurable: false,
+    });
+  }
+  return issue;
+}
+const issueLiveKai = sharedIssuer();
+
+// Preparation and issuance must use the same private recovery state even
+// when an application and a bundled SDK load separate copies of this module.
+export const prepareReceizKai = issueLiveKai.prepareLocalKai ?? prepareLocalKai;
+/** @internal Local verification and proof creation never initiate a request. */
+export const restoreOfflineKai = issueLiveKai.restoreLocalKai ?? restoreLocalKai;
+
+/** @internal Only the existing verified global Ledger can prepare the issuer. */
+export const prepareExecutionLedgerKai = issueLiveKai.prepareServerLedgerKai ?? prepareServerLedgerKai;
+
+/** @internal Observe the same recovery closure that received verified custody,
+ * even when the package and application loaded different module formats. */
+export const readRecoveredExecutionKai = issueLiveKai.recoveredKai ?? recoveredKai;
+
+/** @internal Keep verification, source identity and elapsed reads in one closure
+ * even when the SDK and Next bundle load different module formats. */
+export const readRecoveredServerHead = issueLiveKai.recoveredServerHead ?? recoveredServerHead;
 
 /** @internal Test isolation only; not exported by the package entry point. */
 export function __resetReceizKaiNowHeadForTests(): void {
-  liveKaiHead.upulse = null;
+  resetLocalHeadForTests?.();
+}
+
+/** @internal Observe an execution boundary without issuing a proof tick. */
+export function readKaiExecutionBound(edge: "next" | "head"): bigint {
+  return BigInt(issueLiveKai(edge).uPulse);
+}
+
+/** @internal Issue from the same retained head as the execution bounds. */
+export function issueFreshSealKai(): ReceizKaiNow {
+  return issueLiveKai("seal");
 }
 
 export function receizKaiNow(): ReceizKaiNow {
-  const epochMs = Date.now();
-  if (!Number.isFinite(epochMs) || !Number.isSafeInteger(epochMs)) {
-    return fail("V124_KAI_NOW_SAMPLE_INVALID");
-  }
-
-  const sampledMicroPulses = microPulsesSinceGenesisEpochMsV124(BigInt(epochMs));
-  if (sampledMicroPulses < 0n || sampledMicroPulses > BigInt(Number.MAX_SAFE_INTEGER)) {
-    return fail("V124_KAI_NOW_RANGE_INVALID");
-  }
-
-  let exactMicroPulses = sampledMicroPulses;
-  if (liveKaiHead.upulse !== null && sampledMicroPulses <= liveKaiHead.upulse) {
-    exactMicroPulses = liveKaiHead.upulse + BigInt(1);
-  }
-  if (exactMicroPulses > BigInt(Number.MAX_SAFE_INTEGER)) {
-    return fail("V124_KAI_NOW_RANGE_INVALID");
-  }
-  liveKaiHead.upulse = exactMicroPulses;
-
-  const uPulse = Number(exactMicroPulses);
-  const pulse = Math.floor(uPulse / 1_000_000);
-  if (!Number.isSafeInteger(uPulse) || !Number.isSafeInteger(pulse)) {
-    return fail("V124_KAI_NOW_RANGE_INVALID");
-  }
-
-  return Object.freeze({ pulse, uPulse });
+  return issueLiveKai();
 }
 
 /**

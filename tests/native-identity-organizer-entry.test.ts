@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {openCanonicalIdentity} from '../src/receiz/native-identity';
 const owner='00000000-0000-4000-8000-000000000001';

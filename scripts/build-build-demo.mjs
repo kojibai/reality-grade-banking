@@ -10,7 +10,20 @@ async function writeChanged(path,bytes){try{if((await readFile(path)).equals(Buf
 /** A standalone fixture policy; no production SDK alias or trust root changes. */
 export async function buildBuildDemo(directory='public/build-demo/v129'){
  const root=resolve('.'),out=resolve(directory),sdk=resolve('institution/build-demo/fixed-fixture-sdk.ts');await mkdir(out,{recursive:true});
- const result=await build({absWorkingDir:root,entryPoints:['institution/build-demo/verifier.entry.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,treeShaking:true,write:false,metafile:true,sourcemap:'external',sourcesContent:true,external:['node:*'],alias:{'@receiz/sdk':sdk},outfile:resolve(out,'verifier.mjs'),legalComments:'inline',banner:{js:'/*! Synthetic Receiz v129 fixture inspection only. No funds, signing, custody or credit authority. See adjacent licenses, source map and build.json. */'}});
+ const result=await build({absWorkingDir:root,entryPoints:['institution/build-demo/verifier.entry.ts'],bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,treeShaking:true,write:false,metafile:true,sourcemap:'external',sourcesContent:true,external:['node:*'],alias:{'@receiz/sdk':sdk},plugins:[{
+  // The inspection-only entry never issues a coordinate. Let esbuild
+  // discard the unused live issuer (including its storage and network
+  // dependencies). Fail closed if the pinned SDK initialization changes.
+  name:'fixture-read-only-kai',setup(builder){
+   builder.onLoad({filter:/\/v124Kai\.[jt]s$/},async({path})=>{
+    const source=await readFile(path,'utf8');
+    const contents=source.replace('const issueLiveKai = sharedIssuer();','const issueLiveKai = /* @__PURE__ */ sharedIssuer();')
+     .replace(/= (issueLiveKai\.\w+ \?\? \w+);/g,'= /* @__PURE__ */ (()=>$1)();');
+    if(contents===source)throw Error('Unknown Kai initializer');
+    return {contents,loader:path.endsWith('.ts')?'ts':'js'};
+   });
+  }
+ }],outfile:resolve(out,'verifier.mjs'),legalComments:'inline',banner:{js:'/*! Synthetic Receiz v129 fixture inspection only. No funds, signing, custody or credit authority. See adjacent licenses, source map and build.json. */'}});
  const files={};for(const file of result.outputFiles){
   const name=file.path.endsWith('.map')?'verifier.mjs.map':'verifier.mjs';let bytes=file.contents;
   if(name.endsWith('.map')){const map=JSON.parse(new TextDecoder().decode(bytes));map.sources=map.sources.map(path=>relative(root,resolve(out,path)));map.file='verifier.mjs';bytes=Buffer.from(JSON.stringify(map));}

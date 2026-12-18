@@ -40,6 +40,7 @@ import {publicReadingPlugin} from './server/public-reading-plugin';
 import {publicRuntimeExportsPlugin} from './scripts/public-runtime-exports.mjs';
 
 export default defineConfig({
+  define:{__BANK_HISTORY_PULSE__:JSON.stringify(JSON.parse(readFileSync('public/receiz-public-share-chart-history.json','utf8')).summary.serverPulse)},
   // Real SDK proof and seal suites use the same bounded worker budget in CI and locally.
   test: { maxWorkers:2, globalSetup:['./tests/setup/server-asset-runtime.mjs'], include: ['tests/**/*.test.{ts,tsx}'], environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } } },
   plugins: [appAppearancePlugin(),governancePreviewPlugin(),{name:'bankeiz-voting-mark',transformIndexHtml(html){return html.replace('<!-- voting-home-mark -->',bankMarkSvg);}},{name:'bankeiz-observatory-dev-entry',configureServer(server){

@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import { expect, it } from 'vitest';
 import { createReceizNodeOfflineKaiProofFactory } from '@receiz/sdk/offline/kai/node';
 import { nextBankKaiCoordinate } from '../src/receiz/bank-kai';

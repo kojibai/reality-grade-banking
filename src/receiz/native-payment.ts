@@ -1,3 +1,4 @@
+import {prepareActionKai} from './prepare-kai';
 import type {ReceizIdentityLoginProof} from '@receiz/sdk';
 import {loadReceiz} from './client';
 import {BANK_APPLICATION_ID,isBankNativeApplicationId} from './config';
@@ -48,7 +49,7 @@ export function createNativePayments(input:{ownerReceizId:string;keyId:string;as
    const raw=await input.request(path('prepare'),request),p=raw as NativePaymentPrepared;input.assertOpen();
    if(!p||Object.keys(p).sort().join('|')!=='challengeB64Url|keyId|planDigest|request|schema|terms|ticket'||typeof p.ticket!=='string'||!p.ticket||p.ticket.length>24000)fail('REVIEW_INVALID');
    const r=preparedReview(p);if(!paymentSame(r.request,request)||r.keyId!==input.keyId||p.challengeB64Url!==nativePaymentChallenge(r))fail('REVIEW_INVALID');
-   const sdk=await loadReceiz();if(sdk.receizKaiNow().uPulse>=r.terms.expiresAtKaiUPulse)throw Error('BANK_OPERATION_EXPIRED');
+   const sdk=await loadReceiz();await prepareActionKai(sdk);input.assertOpen();if(sdk.receizKaiNow().uPulse>=r.terms.expiresAtKaiUPulse)throw Error('BANK_OPERATION_EXPIRED');
    const review=Object.freeze({request:Object.freeze(structuredClone(request)),terms:Object.freeze(r.terms),confirmationDigest:await sdk.digestReceizCanonicalV122(r)});held.set(review,structuredClone(p));return review;
   });},
   async execute(review:BankOperationReview,confirmationDigest:string):Promise<NativePaymentResult>{return input.lock(async()=>{

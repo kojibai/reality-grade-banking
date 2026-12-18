@@ -3767,15 +3767,15 @@ function insertPngTextChunks(pngBytes, entries) {
   out.set(suffix, cursor);
   return out;
 }
-function countPngTextChunksByKeyword(pngBytes, keyword, stopAfter = Infinity) {
+function countPngTextChunksByKeyword(pngBytes, keyword, stopAfter = Infinity, limits) {
     assertPngSignature(pngBytes);
-    let count = 0, remaining = PNG_TEXT_TOTAL_RUNTIME_BYTES;
+    let count = 0, remaining = pngTextBudget(limits?.maxTotalTextBytes, PNG_TEXT_TOTAL_RUNTIME_BYTES);
     for (let offset = 8; offset + 8 <= pngBytes.length;) {
         const length = readUint32BE(pngBytes, offset), type = chunkType(pngBytes, offset + 4), end = offset + 8 + length;
         if (end + 4 > pngBytes.length)
             break;
         if ((type === 'iTXt' || type === 'tEXt' || type === 'zTXt') && pngTextKeyword(pngBytes.subarray(offset + 8, end)) === keyword) {
-            const data = pngBytes.subarray(offset + 8, end), options = { keyword, maxTextBytes: Math.min(PNG_TEXT_RUNTIME_BYTES, remaining) };
+            const data = pngBytes.subarray(offset + 8, end), options = { ...limits, keyword, maxTextBytes: Math.min(pngTextBudget(limits?.maxTextBytes, PNG_TEXT_RUNTIME_BYTES), remaining) };
             const parsed = type === 'iTXt' ? parseITXtData(data, options) : type === 'tEXt' ? parseTextData(data, options) : parseZTxtData(data, options);
             if (parsed) {
                 remaining -= parsed.textBytes;
@@ -6326,7 +6326,6 @@ var KaiTimeSource = class {
     return toSafeNumber(floorDivE(this.nowMicroPulses(), 1000000n));
   }
 };
-var kaiTimeSource = new KaiTimeSource();
 var MS_PER_DAY_BI = 86400000n;
 var MS_PER_HOUR_BI = 3600000n;
 var MS_PER_MIN_BI = 60000n;
@@ -9233,7 +9232,11 @@ async function verifyPngArtifact(args) {
     let proofEncoded = null;
     let anchorRaw = null;
     try {
-        proofChunkCount = countPngTextChunksByKeyword(args.pngBytes, RECEIZ_PROOF_BUNDLE_CHUNK_KEY, 2);
+        proofChunkCount = countPngTextChunksByKeyword(args.pngBytes, RECEIZ_PROOF_BUNDLE_CHUNK_KEY, 2, {
+            maxCompressedBytes: 128 * 1024,
+            maxTextBytes: 128 * 1024,
+            maxTotalTextBytes: 128 * 1024,
+        });
         if (proofChunkCount !== 1) {
             return buildInvalidResult("png", [proofChunkCount > 1
                     ? "Duplicate proof bundles detected (proof bundle chunk count > 1)."

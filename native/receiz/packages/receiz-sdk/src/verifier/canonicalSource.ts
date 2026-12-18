@@ -1642,7 +1642,11 @@ async function verifyPngArtifact(args: {
   let anchorRaw: string | null = null;
 
   try {
-    proofChunkCount = countPngTextChunksByKeyword(args.pngBytes, RECEIZ_PROOF_BUNDLE_CHUNK_KEY, 2);
+    proofChunkCount = countPngTextChunksByKeyword(args.pngBytes, RECEIZ_PROOF_BUNDLE_CHUNK_KEY, 2, {
+      maxCompressedBytes: 128 * 1024,
+      maxTextBytes: 128 * 1024,
+      maxTotalTextBytes: 128 * 1024,
+    });
     if (proofChunkCount !== 1) {
       return buildInvalidResult("png", [proofChunkCount > 1
         ? "Duplicate proof bundles detected (proof bundle chunk count > 1)."

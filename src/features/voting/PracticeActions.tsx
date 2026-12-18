@@ -1,3 +1,4 @@
+import {displayPulse} from '../../receiz/display-kai';
 import {useState} from 'react';
 import {receizKaiNow} from '@receiz/sdk';
 import {charterAdmitsMember,charterElectorate,type GovernanceTerms} from '../../receiz/governance-documents';
@@ -42,7 +43,7 @@ export function PracticeActions({panel,charter,proposal,actor,practice,examples,
       submit({kind:'mandate',charter:id,scope,delegate,untilKaiPulse:expiry,previous:head?.digest??null});}}>
       <label>Practice decision scope<select value={scope} onChange={e=>{setScope(e.target.value);setError('');}}>{['Policy','Poll','Treasury','Election','Amendment'].map(kind=><option key={kind}>{kind}</option>)}</select></label>
       <label>Practice representative<select required value={delegate} onChange={e=>setDelegate(e.target.value)}><option value="">Choose a member</option>{otherVoters.map(v=><option key={v} value={v}>{member(v)}</option>)}</select></label>
-      <label>Practice mandate expiry in Kai pulses<input required pattern="[1-9][0-9]{0,24}" value={expiry} onChange={e=>setExpiry(e.target.value)}/><small>Current Kai pulse {String(receizKaiNow().pulse)}.</small></label>
+      <label>Practice mandate expiry in Kai pulses<input required pattern="[1-9][0-9]{0,24}" value={expiry} onChange={e=>setExpiry(e.target.value)}/><small>Current Kai pulse {String(displayPulse(Number(charter.pulse)))}.</small></label>
       <button disabled={heads.length>1}>Grant practice mandate</button></form>
       {head&&<p role="status">{scope} · {head.document.terms.delegate?'Representative · '+member(head.document.terms.delegate):'Mandate revoked'}</p>}
       {head?.document.terms.delegate&&<button onClick={()=>submit({kind:'mandate',charter:id,scope,delegate:null,untilKaiPulse:head.document.terms.untilKaiPulse,previous:head.digest})}>Revoke practice mandate</button>}

@@ -1,7 +1,7 @@
 import { receizBase64UrlDecode, receizBase64UrlEncode } from "./identity.js";
 import { canonicalizeReceizV122, digestReceizCanonicalV122 } from "./v122Canonical.js";
 import { applicationId, closedRecord, digest, freeze, text } from "./v124Contracts.js";
-import { receizKaiNow } from "./v124Kai.js";
+import { receizKaiNow, restoreOfflineKai } from "./v124Kai.js";
 import { receizCurrentPinnedSignatureV4Roots } from "./verifier/roots.js";
 import type { ReceizSignatureV4RootPublicKey } from "./verifier/signatureV4.js";
 
@@ -350,10 +350,11 @@ async function verifyWithPinnedRoots(
   expected: ReceizTransportBindingExpectationV124,
 ): Promise<ReceizTransportBindingV124> {
   const roots = receizCurrentPinnedSignatureV4Roots();
-  const decisionKai = receizKaiNow();
   const { binding, kind: admittedKind } = validateBinding(candidate);
   const signature = validateSignature(signatureCandidate);
   exactExpected(binding, admittedKind, expected);
+  await restoreOfflineKai();
+  const decisionKai = receizKaiNow();
   const decision = validateTime({
     issuedAtKaiPulse: decisionKai.pulse,
     issuedAtKaiUPulse: decisionKai.uPulse,

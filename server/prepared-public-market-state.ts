@@ -1,4 +1,4 @@
-import {receizKaiNow} from '@receiz/sdk';
+import {displayPulse} from '../src/receiz/display-kai';
 import {readFile} from 'node:fs/promises';
 import {mergePublicQuotes,parsePublicMarket,type PublicMarketCatalog} from '../src/receiz/public-market.js';
 import {mergePublicSports} from '../src/receiz/public-sports.js';
@@ -22,7 +22,7 @@ export async function preparePublicMarketState(input:Record<string,unknown>,sele
  const base=selected&&selected.membership===input.membership?mergePublicQuotes(selected.catalog,input.snapshot):parsePublicMarket(input.membership,input.snapshot);
  const catalog=input.sports?mergePublicSports(base,input.sports):base;
  if(!base.complete||catalog.items.length>10000)throw Error('PUBLIC_MARKET_RENDER_COMPLETE_REQUIRED');
- const previous=input.history==null?await retainedInitialHistory():parseMarketHistory(input.history),capitalization=input.capitalization?parseMarketCapSource(input.capitalization):null,prior=priorCatalogSelection(input.priorCatalogSelection,catalog),pulse=receizKaiNow().pulse;
+ const previous=input.history==null?await retainedInitialHistory():parseMarketHistory(input.history),capitalization=input.capitalization?parseMarketCapSource(input.capitalization):null,prior=priorCatalogSelection(input.priorCatalogSelection,catalog),pulse=displayPulse(Math.max(capitalization?.serverPulse??0,previous.summary.serverPulse));
  const history=capitalization?await buildMarketHistory(capitalization,previous,()=>true,async()=>{},{catalog,pulse:Math.max(pulse,capitalization.serverPulse),capitalization:true,...(prior?{priorInput:{source:capitalization,catalog:prior}}:{})}):previous;
  if(!history)throw Error('PUBLIC_MARKET_RENDER_HISTORY_PENDING');
  return {history:packMarketHistory(history),asOfPulse:Math.max(pulse,history.summary.serverPulse)};

@@ -730,7 +730,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "6b7736a3d56fd13b5c439b5d2f959c0eb490c07dc96239a6daeadddeeb9dea68",
+      "sha256": "f4f160152d324b3e2f35c6ecb5a921577171f3d4d20dd7f3cf636ed34fd784df",
       "mode": 420
     },
     {
@@ -940,7 +940,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/verifier/canonicalImplementation.js",
-      "sha256": "15ebd46dc440171b2d58c1961b70b395a2a2fa04e590c744c6ac1684d3fed631",
+      "sha256": "620b528da03c6afcb2e1191b9b65fed8cf8950f828ff5a86f9bfa29eaea5ec84",
       "mode": 420
     },
     {
@@ -1194,8 +1194,8 @@
     "packages/receiz-sdk/src/verifier/roots.ts",
     "packages/receiz-sdk/src/verifier/signatureV4.ts"
   ],
-  "moduleSha256": "640df83b46ae35b339707c158c2d1f91d4d810014fd6d55547614109c56f337b",
-  "bytes": 1876581,
+  "moduleSha256": "3d012e28d6503c2c6a1f00568a09725a0c354b2c062e95b7ccf3a0e07bc3546d",
+  "bytes": 1876712,
   "applicationPatches": [
     {
       "id": "receiz-129-5-qualified-sdk-resource-compatibility",
@@ -1305,6 +1305,20 @@
       "baseSha256": null,
       "sha256": "0af6702f10d996f27f11516f8f0d568a7eadfb5e87262a38053b558046d3c1a0",
       "purpose": "Reuse qualified held Source projections, admitted identity/history and exact JSON digest operands through existing private issuer guards; preserve all new-input proof, privacy, ownership and history checks."
+    },
+    {
+      "id": "receiz-v130-vault",
+      "path": "packages/receiz-sdk/src/currentRelease.generated.ts",
+      "baseSha256": "6b7736a3d56fd13b5c439b5d2f959c0eb490c07dc96239a6daeadddeeb9dea68",
+      "sha256": "f4f160152d324b3e2f35c6ecb5a921577171f3d4d20dd7f3cf636ed34fd784df",
+      "purpose": "Coordinate the release version and canonical resource parser with the v130 SDK."
+    },
+    {
+      "id": "receiz-v130-vault",
+      "path": "packages/receiz-sdk/src/verifier/canonicalImplementation.js",
+      "baseSha256": "15ebd46dc440171b2d58c1961b70b395a2a2fa04e590c744c6ac1684d3fed631",
+      "sha256": "620b528da03c6afcb2e1191b9b65fed8cf8950f828ff5a86f9bfa29eaea5ec84",
+      "purpose": "Coordinate the release version and canonical resource parser with the v130 SDK."
     }
   ]
 }

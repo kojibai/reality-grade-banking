@@ -4,6 +4,16 @@ import {createConnectedNoteRuntime,type ConnectedNotePorts,type SelfDepositCredi
 import {selectNoteFunding} from './note-funding';
 import {atNoteStage} from './note-stage';
 
+// A missing live reading can only select continuation inside the native
+// verifier, after it admits this Note's signed predecessor and owner.
+export function noteHandoffKai(sdk:{receizKaiNow():{pulse:number}}):string|null {
+ try {return String(sdk.receizKaiNow().pulse);}
+ catch(error){
+  if(error instanceof Error&&error.message==='KAI_RECONNECT_REQUIRED')return null;
+  throw error;
+ }
+}
+
 type Json=Record<string,any>;
 type Projection=BankNoteInspection&{rail:BankNoteRail;kind:'funding'|'handover';funding:Json;handover?:{receivingRequest:string;successors?:readonly {receivingRequest:string}[]};receiverUserId?:string;receiverKeyId?:string;redemptionDigest?:string;predecessorSha256s?:readonly string[];fundingArtifactSha256:string;terminalArtifactSha256:string;terminalSourceBytes:Uint8Array};
 export interface ConnectedNoteModule{
@@ -93,7 +103,7 @@ export function createConnectedNoteApplication(input:Omit<ConnectedNotePorts,'re
    const held=await(await input.module()).readBankConnectedNoteSource(source);
    return {...held,...(held.funding?.recipientKeyIds?{forwardable:true as const}:{})};
   },
-  async handover(source,receivingRequestBytes,noteIdentityBytes){const module=await input.module();return module.createBankConnectedNoteHandover({fundingSourceBytes:source,receivingRequestBytes,noteIdentity:input.sdk.parseReceizIdentityArtifactText(new TextDecoder('utf-8',{fatal:true}).decode(noteIdentityBytes)),kai:String(input.sdk.receizKaiNow().pulse)});},
+  async handover(source,receivingRequestBytes,noteIdentityBytes){const module=await input.module();return module.createBankConnectedNoteHandover({fundingSourceBytes:source,receivingRequestBytes,noteIdentity:input.sdk.parseReceizIdentityArtifactText(new TextDecoder('utf-8',{fatal:true}).decode(noteIdentityBytes)),kai:noteHandoffKai(input.sdk)});},
   async verifySelfDeposit(source){const held=await(await input.module()).readBankConnectedNoteSource(source);input.assertOpen();if(held.kind!=='handover'||held.receiverUserId!==input.uid||held.receiverKeyId!==input.keyId||!held.redemptionDigest)throw Error('BANK_NOTE_IDENTITY_BINDING_REQUIRED');return{...held,receiverUserId:held.receiverUserId,receiverKeyId:held.receiverKeyId,redemptionDigest:held.redemptionDigest};},
   verifySelfDepositCredit:async(source,receipt,expected)=>verifyConnectedSelfDepositCredit(await input.module(),source,receipt,expected),
   async image(source,note,artwork){

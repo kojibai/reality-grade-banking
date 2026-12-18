@@ -1,5 +1,6 @@
 import type {ReceizKeyFile,ReceizIdentityPublicBinding} from '@receiz/sdk';
 import {loadReceiz} from './client';
+import {prepareActionKai} from './prepare-kai';
 import {artwork} from './identity-artwork-runtime.mjs';
 import {readReceizAccountStateHead as artworkHead} from '../../native/receiz/app/lib/auth/receizAccountStateHead';
 import {insertPngTextChunks} from '../../native/receiz/app/utils/pngChunks';
@@ -54,6 +55,7 @@ export async function exportIdentityRecord(input:Input):Promise<IdentityRecordBa
  if(!args)throw Error('IDENTITY_RECORD_PRESENTATION_REQUIRED');
  // Exactly the existing default profile header arguments: no device key seed,
  // custom-image replacement, new birthday or invented PBI attestation.
+ await prepareActionKai(sdk);input.assertCurrent();
  const art=artwork(args),kai=sdk.receizKaiNow(),savedAt=new Date().toISOString(),head=artworkHead(keyFile.portableState?.snapshot);
  const stamp={creationKaiPulse:String(BigInt(args.creationKaiMicroPulse)/1000000n),accountHeadKaiPulse:head.kaiPulse,savedKaiPulse:String(kai.pulse)};
  const image=await(input.rasterize??rasterizeArtwork)(art.bannerSvg,stamp);input.assertCurrent();

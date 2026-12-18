@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {loadReceiz} from '../../receiz/client';
+import {displayPulse} from '../../receiz/display-kai';
+import {restoreOfflineKai} from '../../../node_modules/@receiz/sdk/dist/v124Kai.js';
 import { indexLedgerValues,sameLedgerValueInputs,type LedgerValueIndex } from '../../receiz/ledger-value';
 import {readMarketDisplaySource,retainedMarketDisplaySource,useMarketDisplaySource} from '../../receiz/market-projection/display-source';
 import {preparedBankCatalogEnabled,preparedBankCatalogState} from '../../receiz/prepared-bank-catalog';
@@ -8,15 +9,18 @@ const refreshInterval=60_000;
 
 /** One existing public projection for the ledger, with no original-file requests per row. */
 export function useLedgerValueSource(active: boolean) {
-  const source=useMarketDisplaySource(active),[pulse,setPulse]=useState<number|null>(null);
+  const source=useMarketDisplaySource(active),[pulse,setPulse]=useState(0);
   const bank=preparedBankCatalogState(),bankOwnsRefresh=preparedBankCatalogEnabled()&&(bank.value??bank.carried)?.seed.catalog.complete===true;
   const heldIndex=useRef<LedgerValueIndex|null>(null),heldValue=useRef<LedgerValueIndex|null>(null);
   const lastLiveRead=useRef<{at:number;failed:boolean}|null>(null);
   useEffect(()=>{
-    if(!active)return;let alive=true,timer:ReturnType<typeof setInterval>|undefined;
-    // Re-evaluate immutable public operands locally; no wallet or ownership
-    // authority is inferred from this presentation clock.
-    void loadReceiz().then(sdk=>{if(!alive)return;const tick=()=>{if(alive&&document.visibilityState==='visible')setPulse(sdk.receizKaiNow().pulse);};tick();timer=setInterval(tick,1000);}).catch(()=>{});
+    if(!active)return;
+    // Reuse the verified reader without loading the full client or requesting
+    // a head. A cold reader leaves the selected projection's own pulse intact.
+    let alive=true;
+    const tick=()=>{if(alive&&document.visibilityState==='visible')setPulse(displayPulse);};
+    void restoreOfflineKai().then(tick,()=>{});
+    const timer=setInterval(tick,1000);
     return()=>{alive=false;clearInterval(timer);};
   },[active]);
   useEffect(() => {
@@ -47,7 +51,7 @@ export function useLedgerValueSource(active: boolean) {
   const index=useMemo(()=>{if(!source)return null;if(!heldIndex.current||!sameLedgerValueInputs(heldIndex.current.source,source))heldIndex.current=indexLedgerValues(source);return heldIndex.current;},[source]);
   return useMemo(()=>{
     if(!active)return heldValue.current;
-    const next=index&&source?{...index,source,evaluationPulse:pulse===null?source.serverPulse:Math.max(pulse,source.serverPulse)}:null;
+    const next=index&&source?{...index,source,evaluationPulse:Math.max(pulse,source.serverPulse)}:null;
     heldValue.current=next;return next;
   },[active,index,pulse,source]);
 }

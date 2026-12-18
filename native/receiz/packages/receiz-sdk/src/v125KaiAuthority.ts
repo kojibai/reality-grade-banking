@@ -2,8 +2,11 @@ import { blake3 } from "hash-wasm";
 
 import { canonicalizeReceizV122 } from "./v122Canonical.js";
 import {
+  restoreOfflineKai,
+  continueAdmittedKaiHead,
+  readKaiExecutionBound,
+  issueFreshSealKai,
   receizKaiMomentFromSealedUpulse,
-  receizKaiNow,
   type ReceizKaiSealedUpulseMoment,
 } from "./v124Kai.js";
 import kaiSigilVerificationKey from "./kaiSigilVerificationKey.js";
@@ -381,6 +384,8 @@ function enforceAdmissionContext(
   }
 }
 
+const admittedCoordinates = new WeakSet<ReceizKksV1ProofCoordinate>();
+
 export async function admitReceizKksV1ProofCoordinate(
   input: unknown,
   context: ReceizKksV1AdmissionContext = {},
@@ -412,16 +417,136 @@ export async function admitReceizKksV1ProofCoordinate(
     return fail("V125_KKS_PROOF_COORDINATE_MISMATCH");
   }
   enforceAdmissionContext(kaiSigil, context);
-  return coordinateFromKaiSigil(kaiSigil);
+  const admitted = coordinateFromKaiSigil(kaiSigil);
+  admittedCoordinates.add(admitted);
+  return admitted;
 }
 
-async function createProofCoordinate(args: Readonly<{
-  kaiUpulse: string;
-  source: ReceizKksV1CoordinateSource;
-  previousKaiSigilProofHead: string | null;
+// A historical projection never starts a clock. A verified runtime append
+// can continue its own admitted predecessor. Only the requested chain can
+// consume this capture, and only during the resolver call.
+// A null predecessor tracks live root captures without installing a clock
+// from a historical proof. Each returned proof head can be consumed once.
+type KaiIssuer = ReturnType<typeof continueAdmittedKaiHead>;
+const resolvingHeads = new Map<string | null, { issue: KaiIssuer | undefined; users: number; issued: Map<string, bigint> }>();
+
+// A runtime can close independently of the SDK host which holds the
+// admitted Identity Seal. Retain only the issuer of each committed head.
+// Neither a serialized counter nor a caller-supplied reading is accepted.
+const heldIssuers = new WeakMap<object, Map<string, KaiIssuer>>();
+
+/** @internal Only durable commits by this exact admission participate.
+ * Historical verification and uncommitted resolver results never enter here. */
+export function committedKaiIssuer(custody: object): KaiIssuer | undefined {
+  let latest: KaiIssuer | undefined;
+  for (const issue of heldIssuers.get(custody)?.values() ?? []) {
+    if (!latest || issue("head") > latest("head")) latest = issue;
+  }
+  return latest;
+}
+
+/** @internal A new adapter in the same custody can resume the exact
+ * interval. Once the host stops, unobserved downtime remains unknown. */
+export function createKaiSigilContinuation(custody: object) {
+  const committed = heldIssuers.get(custody) ?? new Map<string, KaiIssuer>();
+  heldIssuers.set(custody, committed);
+  // The last committed coordinate keeps its interval even when a staged
+  // descendant never commits. Only retain descendants while they are held.
+  const issuers = new WeakMap<ReceizKksV1ProofCoordinate, KaiIssuer>();
+  const retain = (prior: ReceizKksV1ProofCoordinate) => {
+    if (!admittedCoordinates.has(prior)) return fail("V125_KKS_PROOF_COORDINATE_INVALID");
+    let issue = issuers.get(prior) ?? committed.get(prior.kaiSigil.proofHead);
+    if (!issue) {
+      issue = continueAdmittedKaiHead(BigInt(prior.kaiUpulse));
+    }
+    issuers.set(prior, issue);
+    return issue;
+  };
+  const commit = (coordinate: ReceizKksV1ProofCoordinate, previous?: ReceizKksV1ProofCoordinate, readOnly = false) => {
+    if (!admittedCoordinates.has(coordinate)) return fail("V125_KKS_PROOF_COORDINATE_INVALID");
+    // Read-only restore registers the verified predecessor without sampling a
+    // clock. A sealer in this custody may be the first subsequent writer.
+    let started: KaiIssuer | undefined;
+    const lazy: KaiIssuer = mode => (started ??= continueAdmittedKaiHead(BigInt(coordinate.kaiUpulse)))(mode);
+    const issue = issuers.get(coordinate) ?? committed.get(coordinate.kaiSigil.proofHead) ?? lazy;
+    if (!readOnly) {
+      // A missing counter cannot make previously committed bytes unreadable.
+      try { issue("head"); } catch { /* the next issuance will retry */ }
+    }
+    if (previous) committed.delete(previous.kaiSigil.proofHead);
+    committed.set(coordinate.kaiSigil.proofHead, issue);
+  };
+  const append = async (prior: ReceizKksV1ProofCoordinate | undefined, carried: boolean, resolve: () => Promise<unknown>, account?: KaiIssuer) => {
+    const issue = prior ? (carried ? retain(prior) : undefined) : account;
+    const head = prior?.kaiSigil.proofHead ?? null;
+    const successor = prior ? BigInt(prior.kaiUpulse) + 1n : 0n;
+    if (!issue) await restoreOfflineKai();
+    const start = issue ? issue("next") : readKaiExecutionBound("next");
+    const first = start > successor ? start : successor;
+    let scope = resolvingHeads.get(head);
+    // Two independently admitted accounts can both be opening their first
+    // subject chain. Never let one resolver consume the other's root capture.
+    if (scope && scope.issue !== issue) return fail("V125_KAI_SIGIL_KAI_NONCAUSAL");
+    if (!scope) {
+      scope = { issue, users: 0, issued: new Map() };
+      resolvingHeads.set(head, scope);
+    }
+    scope.users++;
+    let candidate: unknown;
+    try {
+      candidate = await resolve();
+    } finally {
+      if (--scope.users === 0) resolvingHeads.delete(head);
+    }
+    const proofHead = (candidate as Partial<ReceizKksV1ProofCoordinate> | null)?.kaiSigil?.proofHead;
+    const captured = proofHead === undefined ? undefined : scope.issued.get(proofHead);
+    const last = issue ? issue("head") : readKaiExecutionBound("head");
+    const coordinate = await admitReceizKksV1ProofCoordinate(candidate, {
+      expectedPreviousKaiSigilProofHead: head,
+      ...(first > 0n ? { minimumExclusiveKaiUpulse: String(first - 1n) } : {}),
+      maximumInclusiveKaiUpulse: String(last),
+    });
+    if (captured === undefined || coordinate.kaiUpulse !== String(captured)
+        || coordinate.kaiSigil.proofHead !== proofHead || !scope.issued.delete(proofHead)) {
+      return fail("V125_KAI_SIGIL_KAI_NONCAUSAL");
+    }
+    if (scope.issue) issuers.set(coordinate, scope.issue);
+    return coordinate;
+  };
+  return { commit, append };
+}
+
+type LiveProofInput = Readonly<{
+  ownerIdentityAdmission?: unknown;
+  previousKaiSigilProofHead?: string | null;
   prove: ReceizKaiSigilProofFactoryV1;
-}>): Promise<ReceizKksV1ProofCoordinate> {
-  const payload = payloadFromUpulse(args.kaiUpulse, args.source, args.previousKaiSigilProofHead);
+}>;
+
+async function assembleLiveProof(args: LiveProofInput, capture: boolean, sealer?: object | null): Promise<ReceizKksV1ProofCoordinate> {
+  const previous = args.previousKaiSigilProofHead ?? null;
+  const custody = args.ownerIdentityAdmission;
+  // Explicit standalone custody cannot join a concurrently resolving
+  // Subject with the same predecessor (including two null roots).
+  const scope = capture && sealer === undefined && custody === undefined ? resolvingHeads.get(previous) : undefined;
+  let issue = scope?.issue;
+  if (custody !== undefined) {
+    if (!custody || typeof custody !== "object") return fail("IDENTITY_ADMISSION_CUSTODY_REQUIRED");
+    const { admittedSealIssuer } = await import("./offlineSealKai.js");
+    const selected = await admittedSealIssuer(custody);
+    // A hash supplied by a caller is never evidence of a predecessor.
+    issue = previous === null ? selected : heldIssuers.get(custody)?.get(previous);
+    if (previous !== null && (!issue || issue !== selected)) return fail("V125_KAI_SIGIL_PREVIOUS_HEAD_MISMATCH");
+  }
+  // A standalone proof has no account prerequisite. Its predecessor hash
+  // binds the payload only and cannot select the live coordinate.
+  // A scoped Subject capture always belongs to its resolver. Standalone
+  // Node calls may instead carry the exact enrolled signer's local custody.
+  const local = sealer && !scope && custody === undefined
+    ? await (await import("./offlineSealKai.js")).localSealKai.get(sealer)?.() : undefined;
+  if (!issue && !scope && !local) await restoreOfflineKai();
+  const upulse = issue ? issue() : BigInt((local ?? issueFreshSealKai()).uPulse);
+  const payload = payloadFromUpulse(String(upulse),
+    issue || local ? "sealed-carried-coordinate" : "live-monotonic-frequency-from-genesis", previous);
   const commitment = await proofCommitment(payload);
   const generated = await args.prove({ payload, ...commitment });
   const groth16 = Object.freeze({
@@ -441,24 +566,23 @@ async function createProofCoordinate(args: Readonly<{
     ...basis,
     proofHead: await sha256Hex(canonicalizeReceizV122(basis)),
   });
-  return admitReceizKksV1ProofCoordinate(coordinateFromKaiSigil(kaiSigil));
+  scope?.issued.set(kaiSigil.proofHead, upulse);
+  return coordinateFromKaiSigil(kaiSigil);
+}
+
+/** @internal Only the packaged browser and Node factories own the pinned
+ * prover. A callback can return a valid historical proof of the same payload
+ * and therefore cannot record a new runtime capture. */
+export function prepareLiveKaiProofCoordinate(args: LiveProofInput, sealer?: object | null): Promise<ReceizKksV1ProofCoordinate> {
+  return assembleLiveProof(args, true, sealer);
 }
 
 /**
- * Samples one exact local KKS coordinate and seals it through the existing
- * KaiSigil BLAKE3 -> Poseidon -> Groth16 proof primitive supplied by `prove`.
+ * Captures live Kai or continues admitted custody. The callback
+ * proves the commitment but cannot choose a pulse or provide a clock.
  */
-export async function createReceizKksV1LiveProofCoordinate(args: Readonly<{
-  prove: ReceizKaiSigilProofFactoryV1;
-  previousKaiSigilProofHead?: string | null;
-}>): Promise<ReceizKksV1ProofCoordinate> {
-  const now = receizKaiNow();
-  return createProofCoordinate({
-    kaiUpulse: String(now.uPulse),
-    source: "live-monotonic-frequency-from-genesis",
-    previousKaiSigilProofHead: args.previousKaiSigilProofHead ?? null,
-    prove: args.prove,
-  });
+export async function createReceizKksV1LiveProofCoordinate(args: LiveProofInput): Promise<ReceizKksV1ProofCoordinate> {
+  return admitReceizKksV1ProofCoordinate(await assembleLiveProof(args, false));
 }
 
 /** Project only an already verified, sealed KaiSigil coordinate. */

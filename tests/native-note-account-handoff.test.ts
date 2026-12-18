@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as sdk from '@receiz/sdk';
 import { openCanonicalIdentity } from '../src/receiz/native-identity';

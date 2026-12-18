@@ -1,3 +1,4 @@
+import {prepareActionKai} from './prepare-kai';
 import {bankAndroidWalletHardware,bankAndroidWalletHardwareForSetup} from './android-wallet-hardware';
 import {createWalletDebitWitness} from './wallet-debit-witness';
 import {createHeldLedgerOriginalReader} from './held-ledger-original';
@@ -52,6 +53,7 @@ import { parsePrivateHistoryPage, privateHistoryPath, type PrivateHistoryPage } 
 import { createBankExecutionRecovery, type BankExecutionRecovery } from './bank-execution-recovery';
 import { deviceBankExecutionStore } from './bank-execution-vault';
 import { createBankCommittedSourceRestoration } from './bank-committed-sources';
+import {restoreOfflineKai} from '../../node_modules/@receiz/sdk/dist/v124Kai.js';
 import { initializeFreshBankAccount } from './new-account-genesis';
 import {loadBankProofResources} from './proof-resource-continuity';
 import {readLocalAccountCheckpoint} from './local-account-checkpoint';
@@ -70,7 +72,7 @@ import {isUnsupportedProofBrowser,proofBrowserUpdateNotice} from './proof-browse
 import type {AssetComposerDraft} from './asset-composer';
 import type {AssetMomentDraft} from './asset-moment';
 import {loadConnectedNoteState,saveConnectedNoteState} from './identity-vault';
-import {createConnectedNoteApplication,openConnectedAccountNote,prepareConnectedAccountNoteClaim,submitConnectedAccountNoteClaim,isConnectedNote,readConnectedNote} from './connected-note-application';
+import {noteHandoffKai,createConnectedNoteApplication,openConnectedAccountNote,prepareConnectedAccountNoteClaim,submitConnectedAccountNoteClaim,isConnectedNote,readConnectedNote} from './connected-note-application';
 import {createNoteImageExporter} from './note-image-seal';
 import {recoverConnectedNoteDeposit,validateNativeNoteDeposit,holdsLegacyNoteReceivingCustody} from './native-note-deposit';
 import {BANK_CONNECTED_NOTE_ISSUANCE_ENABLED} from './config';
@@ -187,7 +189,11 @@ export function openCanonicalIdentity(bytes: Uint8Array, phrase: string, filenam
 }
 async function openIdentity(bytes: Uint8Array, phrase: string, filename: string, consentApproved = false, protectedTransport?: ProtectedIdentityTransport, messagingIncludedAtEntry = false, freshAccountCreation = false): Promise<OpenIdentity> {
   if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('Identity Record exceeds the supported device capacity.');
-  const sdk = await loadReceiz(); const verification = await sdk.verifyReceizArtifact(bytes);
+  const sdk = await loadReceiz();
+  // Restore the SDK's verified reader alongside admission. Held identity,
+  // media and wallet data remain usable without a head service response.
+  void restoreOfflineKai().catch(()=>{});
+  const verification = await sdk.verifyReceizArtifact(bytes);
   if (verification.status !== 'verified-artifact') throw new Error('Import your complete Receiz Identity Record. This file is not a verified identity proof.');
   const admission = await sdk.createReceizArtifactAdmissionEngine()(verification, { profile: 'identity', identityPassphrase: phrase });
   if (admission.verdict !== 'canonical-identity' || !sdk.isSdkIssuedReceizArtifactAdmission(admission)) throw new Error('This Identity Record could not be opened with that recovery phrase.');
@@ -445,6 +451,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         return { challenge, challengeB64Url: sdk.receizBase64UrlEncode(new TextEncoder().encode(sdk.canonicalizeReceizV122(basis))) };
       };
       const exchange = async () => {
+        if (!clock && 'prepareReceizKai' in sdk) { await prepareActionKai(sdk); noteOpen(); }
         const { challenge, challengeB64Url } = createChallenge();
         const proof = await targetUnsigned.identity.signLoginProof({ keyFile: transportKeyFile, passphrase: transportPhrase, challengeB64Url });
         return targetUnsigned.identity.exchangeProofAuthority({ artifact: transportBytes, challenge: { ...challenge, proof }, applicationId, scopes });
@@ -1267,7 +1274,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         const module=await loadBankNoteRuntime();assertQueueOpen();
         if(!module.createBankConnectedNoteSuccessor)throw Error('BANK_NOTE_FORWARD_UNAVAILABLE');
         return module.createBankConnectedNoteSuccessor({sourceBytes:source,receivingRequestBytes:request,
-          identity:keyFile,passphrase:phrase,accountUserId:uid,kai:String(sdk.receizKaiNow().pulse)});
+          identity:keyFile,passphrase:phrase,accountUserId:uid,kai:noteHandoffKai(sdk)});
       },
       verifyForward:async(source,successor)=>{
         const module=await loadBankNoteRuntime();
@@ -1435,7 +1442,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
           if(delivery.noteIdentity){if(noteHandoffWitness.read(delivery.source.terminalArtifactSha256))throw Error('BANK_NOTE_HANDOFF_PROOF_REQUIRED');if(delivery.source.funding.recipientUserId&&delivery.source.funding.recipientUserId!==uid)throw Error('BANK_NOTE_RECIPIENT_MISMATCH');if(receivingUid()!==uid)throw Error('BANK_NOTE_IDENTITY_CHANGED');return;}
           if(delivery.source.kind==='funding'){
             const retained=await localReceivedNotes().retainedSource(delivery.source.noteId);noteOpen();
-            if(retained){await prepareConnectedNoteDelivery({native:module,delivery,identity:keyFile,accountUserId:uid,kai:String(sdk.receizKaiNow().pulse),retainedSource:retained});noteOpen();if(receivingUid()!==uid)throw Error('BANK_NOTE_IDENTITY_CHANGED');return;}
+            if(retained){await prepareConnectedNoteDelivery({native:module,delivery,identity:keyFile,accountUserId:uid,kai:null,retainedSource:retained});noteOpen();if(receivingUid()!==uid)throw Error('BANK_NOTE_IDENTITY_CHANGED');return;}
           }
         }
         await validateNativeNoteDeposit({image,module,context:{receiverUserId:uid,receiverKeyId:binding.keyId},connected:localConnectedNotes(),savedNotes:()=>inventory.savedNotes(),inspectLegacy:inspect,
@@ -1510,11 +1517,11 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
             if(held.kind==='funding'){
               if(noteHandoffWitness.read(held.terminalArtifactSha256))throw Error('BANK_NOTE_HANDOFF_PROOF_REQUIRED');
               const retained=await queue.retainedSource(held.noteId),self=await localConnectedNotes().recoverSelfDeposit(held.noteId);noteOpen();
-              if(self||retained)original=await prepareConnectedNoteDelivery({native:module,delivery,identity:keyFile,passphrase:phrase,accountUserId:receivingUid(),kai:String(sdk.receizKaiNow().pulse),retainedSource:self?.sourceBytes??retained!});
+              if(self||retained)original=await prepareConnectedNoteDelivery({native:module,delivery,identity:keyFile,passphrase:phrase,accountUserId:receivingUid(),kai:null,retainedSource:self?.sourceBytes??retained!});
               else if(await localConnectedNotes().holdsFundingSource(held.noteId,held.terminalSourceBytes)){
                 const request=await module.createBankNoteAccountReceivingRequest({identity:keyFile,passphrase:phrase,accountUserId:receivingUid()});
                 original=(await localConnectedNotes().prepareSelfDeposit(held.noteId,request)).sourceBytes;
-              }else original=await prepareConnectedNoteDelivery({native:module,delivery,identity:keyFile,passphrase:phrase,accountUserId:receivingUid(),kai:String(sdk.receizKaiNow().pulse)});
+              }else original=await prepareConnectedNoteDelivery({native:module,delivery,identity:keyFile,passphrase:phrase,accountUserId:receivingUid(),kai:noteHandoffKai(sdk)});
               noteOpen();
             }
           }

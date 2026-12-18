@@ -312,6 +312,7 @@ export type ReceizAppOperationAuthorityDeclaration = Readonly<{
     | typeof RECEIZ_V124_APP_COMPATIBLE_SDK_RANGE
     | typeof RECEIZ_V125_APP_COMPATIBLE_SDK_RANGE
     | typeof RECEIZ_V126_APP_COMPATIBLE_SDK_RANGE
+    | typeof RECEIZ_V129_APP_COMPATIBLE_SDK_RANGE
     | typeof RECEIZ_CURRENT_RELEASE_MAJOR_COMPATIBILITY_RANGE;
 }>;
 
@@ -664,9 +665,13 @@ export const RECEIZ_CONVERSATION_CANDIDATE_APPLICATION_OPERATION_MATRIX_DIGEST =
 export const RECEIZ_V126_APP_COMPATIBLE_SDK_RANGE = ">=126.0.0 <127.0.0" as const;
 export const RECEIZ_V126_APPLICATION_OPERATION_MATRIX = Object.freeze(RECEIZ_V125_APPLICATION_OPERATION_MATRIX.map((row) => Object.freeze({ ...row, compatibleSdkRange: RECEIZ_V126_APP_COMPATIBLE_SDK_RANGE })));
 export const RECEIZ_V126_APPLICATION_OPERATION_MATRIX_DIGEST = "42c7f0924df91b4ba11c1b891fee2b92abb509430a86b030735c23d055e67949" as const;
+// Preserve the published v129 authority declarations when compiling a carried app contract.
+export const RECEIZ_V129_APP_COMPATIBLE_SDK_RANGE = ">=129.0.0 <130.0.0" as const;
+export const RECEIZ_V129_APPLICATION_OPERATION_MATRIX = Object.freeze(RECEIZ_V125_APPLICATION_OPERATION_MATRIX.map((row) => Object.freeze({ ...row, compatibleSdkRange: RECEIZ_V129_APP_COMPATIBLE_SDK_RANGE })));
+export const RECEIZ_V129_APPLICATION_OPERATION_MATRIX_DIGEST = "c4e0cff348b62f31db2bb2ffdeec533a92ca3a6d476757bb9b559ac58a7875e1" as const;
 export const RECEIZ_CURRENT_APP_COMPATIBLE_SDK_RANGE = RECEIZ_CURRENT_RELEASE_MAJOR_COMPATIBILITY_RANGE;
 export const RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX = Object.freeze(RECEIZ_V125_APPLICATION_OPERATION_MATRIX.map((row) => Object.freeze({ ...row, compatibleSdkRange: RECEIZ_CURRENT_APP_COMPATIBLE_SDK_RANGE })));
-export const RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX_DIGEST = "c4e0cff348b62f31db2bb2ffdeec533a92ca3a6d476757bb9b559ac58a7875e1" as const;
+export const RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX_DIGEST = "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0" as const;
 
 export const RECEIZ_V112_APP_CLIENT_SURFACES = Object.freeze([
   Object.freeze({ name: "client.identity.signCapability", boundary: "local-identity-key-custody", output: "signed-capability-claim-not-yet-verified" }),
@@ -781,6 +786,7 @@ function matchesOperationMatrix(value: unknown, matrix: readonly ReceizAppOperat
 function recognizedOperationMatrix(value: unknown): readonly ReceizAppOperationAuthorityDeclaration[] | null {
   if (matchesOperationMatrix(value, RECEIZ_CONVERSATION_CANDIDATE_APPLICATION_OPERATION_MATRIX)) return RECEIZ_CONVERSATION_CANDIDATE_APPLICATION_OPERATION_MATRIX;
   if (matchesOperationMatrix(value, RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX)) return RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX;
+  if (matchesOperationMatrix(value, RECEIZ_V129_APPLICATION_OPERATION_MATRIX)) return RECEIZ_V129_APPLICATION_OPERATION_MATRIX;
   if (matchesOperationMatrix(value, RECEIZ_V126_APPLICATION_OPERATION_MATRIX)) return RECEIZ_V126_APPLICATION_OPERATION_MATRIX;
   if (matchesOperationMatrix(value, RECEIZ_V125_APPLICATION_OPERATION_MATRIX)) return RECEIZ_V125_APPLICATION_OPERATION_MATRIX;
   if (matchesOperationMatrix(value, RECEIZ_V124_APPLICATION_OPERATION_MATRIX)) return RECEIZ_V124_APPLICATION_OPERATION_MATRIX;

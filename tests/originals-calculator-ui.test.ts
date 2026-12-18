@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import './helpers/held-kai';
 import {it,expect,beforeEach,afterEach,vi} from 'vitest';
 import {useEmittedNativeProofRuntime} from './helpers/native-proof-runtime';
 import {readFileSync} from 'node:fs';

@@ -1,6 +1,6 @@
 {
   "schema": "bankeiz.native-identity-artwork.v129",
-  "receizVersion": "129.5.0",
+  "receizVersion": "130.0.0",
   "sourceCommit": "528e397e1d4821e3591258227b9739e1f9856f52",
   "moduleSha256": "16289aa2bd3b4b335a8803618022147a036256068e3ab2f78dcba3f53474b922",
   "bytes": 63999,

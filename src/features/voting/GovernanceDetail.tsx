@@ -10,7 +10,8 @@ import {CharterCurrency} from './CharterCurrency';
 import {verifyGovernanceTally} from '../../receiz/governance-evidence';
 import {GovernanceProof} from './GovernanceProof';
 import type {GovernanceOriginal} from '../../receiz/governance-documents';
-import {receizKaiNow} from '@receiz/sdk';
+import {displayPulse} from '../../receiz/display-kai';
+import {prepareReceizKai} from '@receiz/sdk';
 import {charterAdmitsMember,charterElectorate} from '../../receiz/governance-documents';
 import {lazy,Suspense,useEffect,useState,type ReactNode} from 'react';
 import {ArrowLeft,FileCheck2,Vote} from 'lucide-react';
@@ -106,12 +107,12 @@ export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,row
   const offices=charter?.document.terms.rules.offices??[],candidateOffices=offices.filter(o=>o.selection==='Election'&&(o.eligibility==='Open'||authorized));
   const election=proposal&&offices.find(o=>o.name===proposal.document.terms.office);
   const seats=election&&register?observedSeats(register.counts,election.seats):null;
-  const [now,setNow]=useState(()=>BigInt(receizKaiNow().pulse));
+  const [now,setNow]=useState(()=>BigInt(displayPulse(Number(row.pulse))));
   const deadline=register?.closes;
   useEffect(()=>{
     if(deadline===undefined)return;
-    const refresh=()=>setNow(BigInt(receizKaiNow().pulse));
-    refresh();
+    const refresh=()=>setNow(BigInt(displayPulse(Number(row.pulse))));
+    void prepareReceizKai().then(refresh,()=>{});
     const interval=window.setInterval(refresh,15000);
     document.addEventListener('visibilitychange',refresh);
     return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',refresh);};

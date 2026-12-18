@@ -1,4 +1,5 @@
-import { admitReceizKksV1ProofCoordinate, type ReceizKksV1ProofCoordinate } from "./v125KaiAuthority.js";
+import { admittedAccountIssuer } from "./offlineSealKai.js";
+import { admitReceizKksV1ProofCoordinate, createKaiSigilContinuation, type ReceizKksV1ProofCoordinate } from "./v125KaiAuthority.js";
 import { createReceizArtifactAdmissionEngineWithSourceContext, readReceizIdentityPublicBinding, verifyReceizArtifactWithSourceContext } from "./artifactAdmission.js";
 import { readRuntimeCustodiedReceizArtifactSnapshot, type ReceizArtifactVerificationResult } from "./artifactVerification.js";
 import { digestReceizCompositeCanonical } from "./compositeProofKernel.js";
@@ -96,12 +97,16 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
     }
     return runtime;
   };
-  const admittedTemporalHistories = new Set<string>();
+  const continueKai = createKaiSigilContinuation(options.identityAdmission as object);
+  const admittedTemporalHistories = new Map<string, ReceizKksV1ProofCoordinate | undefined>();
   const temporalHistoryIdentity = (record: ReceizV127SubjectRuntimeRecord) => digestReceizCompositeCanonical({ transitions: record.temporalTransitions, snapshotDigest: record.snapshot.snapshotDigest, sources: record.sources.filter(source => source.role !== "portable-envelope").map(source => source.artifactDigest) });
+  let retained: { revision: string; coordinate: ReceizKksV1ProofCoordinate | undefined } | undefined;
   const verifyTemporalHistory = async (record: ReceizV127SubjectRuntimeRecord) => {
+    // validate() has already recomputed the complete durable revision.
+    if (retained?.revision === record.revision) return retained.coordinate;
     if (!record.temporalTransitions?.length) return;
     const identity = temporalHistoryIdentity(record);
-    if (admittedTemporalHistories.has(identity)) return;
+    if (admittedTemporalHistories.has(identity)) return admittedTemporalHistories.get(identity);
     let previous: ReceizKksV1ProofCoordinate | undefined;
     let previousSnapshotDigest: string | undefined;
     for (const transition of record.temporalTransitions) {
@@ -118,7 +123,8 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
     }
     if (previousSnapshotDigest !== record.snapshot.snapshotDigest) throw new TypeError("SUBJECT_RUNTIME_TEMPORAL_SNAPSHOT_BINDING_INVALID");
     if (previous && BigInt(record.snapshot.kai) < BigInt(previous.kaiPulse)) throw new TypeError("SUBJECT_RUNTIME_TEMPORAL_SNAPSHOT_REGRESSION");
-    admittedTemporalHistories.add(identity);
+    admittedTemporalHistories.set(identity, previous);
+    return previous;
   };
   const minimumLegacyKai = (snapshot: ReceizLivingSubjectRuntimeSnapshotV1) => {
     const values = [snapshot.kai, ...snapshot.subjects.map(saved => saved.artifact.subject.createdAtKai), ...snapshot.worldEvents.flatMap(([, events]) => events.map(event => event.kai))];
@@ -180,7 +186,16 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
     throw new TypeError("SUBJECT_RUNTIME_ALREADY_INITIALIZED");
   }
   validate(initial);
-  await verifyTemporalHistory(initial);
+  const retainCommitted = (record: ReceizV127SubjectRuntimeRecord, coordinate: ReceizKksV1ProofCoordinate | undefined) => {
+    const previous = retained?.coordinate;
+    retained = { revision: record.revision, coordinate };
+    if (coordinate) {
+      // Start counting at verified reopen. Missing elapsed evidence must
+      // never prevent access to already held source or history.
+      continueKai.commit(coordinate, previous, !options.resolveTemporalCoordinate);
+    }
+  };
+  retainCommitted(initial, await verifyTemporalHistory(initial));
 
   // Never hand the mutable runtime or its testing namespace to the consumer.
   // Every call uses current durable truth and stages changes in an isolated core.
@@ -188,29 +203,35 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
     const record = await options.store.load();
     if (!record) throw new Error("SUBJECT_RUNTIME_DURABLE_STATE_MISSING");
     let runtime = validate(record);
-    await verifyTemporalHistory(record);
+    const prior = await verifyTemporalHistory(record);
+    if (retained?.revision !== record.revision) retainCommitted(record, prior);
     for (const id of ids) if (runtime.subjects.state(id).currentOwnerReceizId !== owner) throw new TypeError("SUBJECT_RUNTIME_OWNER_MISMATCH");
     let temporalExecution: ReceizLivingSubjectTemporalExecution | undefined;
+    const coordinates: ReceizKksV1ProofCoordinate[] = [];
     if ((mutate && !source) || temporalOptions.requireProof) {
       if (!options.resolveTemporalCoordinate) throw new TypeError("SUBJECT_RUNTIME_KAISIGIL_PROVER_REQUIRED");
-      const prior = record.temporalTransitions?.flatMap(transition => transition.coordinates).at(-1);
+      // A new subject chain has no prior KaiSigil. Its admitted identity
+      // may already carry account history. Keep that chain's root parent
+      // null, while deriving its first coordinate from the signed ledger.
+      const account = prior ? undefined : await admittedAccountIssuer(options.identityAdmission as object);
+      const resolver = options.resolveTemporalCoordinate;
       const minimum = minimumLegacyKai(record.snapshot);
-      const coordinates: ReceizKksV1ProofCoordinate[] = [];
       const requestedCount = temporalOptions.count ?? 1;
       const proofCount = temporalOptions.operation === "subjects.runtime.catchUp"
         ? Math.max(1, Math.min(requestedCount, record.snapshot.subjects.filter(subject => ids.includes(subject.artifact.subject.subjectId)).flatMap(subject => subject.jobs).filter(([, job]) => job.status === "queued" || job.status === "leased").length))
         : requestedCount;
       let previous = prior;
       for (let index = 0; index < proofCount; index++) {
-        const candidate = await options.resolveTemporalCoordinate({
+        const resolve = () => resolver({
           previousKaiSigilProofHead: previous?.kaiSigil.proofHead ?? null,
           ...(previous ? { minimumExclusiveKaiUpulse: previous.kaiUpulse } : {}),
           minimumInclusiveLegacyKai: minimum, legacyKaiUnit: "kai-pulse", operation: temporalOptions.operation ?? "subject-runtime-transition",
         });
-        const coordinate = await admitReceizKksV1ProofCoordinate(candidate, {
-          expectedPreviousKaiSigilProofHead: previous?.kaiSigil.proofHead ?? null,
-          ...(previous ? { minimumExclusiveKaiUpulse: previous.kaiUpulse } : {}),
-        });
+        const coordinate = await continueKai.append(previous, true, resolve, account);
+        const expectedSource = previous || account ? "sealed-carried-coordinate" : "live-monotonic-frequency-from-genesis";
+        if (coordinate.source !== expectedSource) {
+          throw new TypeError("SUBJECT_RUNTIME_LIVE_KAISIGIL_REQUIRED");
+        }
         if (BigInt(coordinate.kaiPulse) < BigInt(minimum)) throw new TypeError("SUBJECT_RUNTIME_TEMPORAL_PROOF_BEHIND_HISTORY");
         coordinates.push(coordinate);
         previous = coordinate;
@@ -239,7 +260,11 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
       }] : record.temporalTransitions;
       const next = makeRecord(snapshot, sources, temporalTransitions);
       if (next.revision !== record.revision && !await options.store.compareAndSet(record.revision, next)) throw new Error("SUBJECT_RUNTIME_DURABLE_CONFLICT");
-      if (temporalTransitions) admittedTemporalHistories.add(temporalHistoryIdentity(next));
+      // Keep the original admitted object for the last consumed proof.
+      // The execution verifier returns independently frozen copies.
+      const last = temporalExecution ? coordinates[readReceizLivingSubjectTemporalExecution(temporalExecution).length - 1] : prior;
+      if (temporalTransitions) admittedTemporalHistories.set(temporalHistoryIdentity(next), last);
+      retainCommitted(next, last);
     }
     return result;
   };
@@ -268,8 +293,10 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
       validate(record);
       if (record.snapshot.subjects.length || record.sources.length) throw new TypeError("SUBJECT_RUNTIME_ALREADY_INITIALIZED");
       const next = makeRecord(snapshot, sources, temporalTransitions);
-      validate(next); await verifyTemporalHistory(next);
+      validate(next);
+      const nextHead = await verifyTemporalHistory(next);
       if (!await options.store.compareAndSet(record.revision, next)) throw new Error("SUBJECT_RUNTIME_DURABLE_CONFLICT");
+      retainCommitted(next, nextHead);
       return { subjectIds: snapshot.subjects.map(saved => saved.artifact.subject.subjectId), snapshotDigest: snapshot.snapshotDigest };
     },
     /** Restore only a verified extension of held causal history. A divergent crystal never replaces it. */
@@ -279,7 +306,8 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
       if (!record) throw new Error("SUBJECT_RUNTIME_DURABLE_STATE_MISSING");
       validate(record); await verifyTemporalHistory(record);
       const next = makeRecord(snapshot, [...sources, ...record.sources.filter(row => row.role === "portable-envelope" && !sources.some(next => next.artifactDigest === row.artifactDigest))], temporalTransitions);
-      validate(next); await verifyTemporalHistory(next);
+      validate(next);
+      const nextHead = await verifyTemporalHistory(next);
       const exact = (a: unknown, b: unknown) => digestReceizCompositeCanonical(a) === digestReceizCompositeCanonical(b);
       const prefix = (a: readonly unknown[], b: readonly unknown[]) => a.length <= b.length && a.every((entry, index) => exact(entry, b[index]));
       const extendsHeld = (prior: ReceizV127SubjectRuntimeRecord, candidate: ReceizV127SubjectRuntimeRecord) => {
@@ -310,6 +338,7 @@ export async function createReceizV127SubjectRuntimeAdapter(options: ReceizV127S
       }
       if (!empty && !extendsHeld(record, next)) throw new TypeError("SUBJECT_RUNTIME_RESTORE_BRANCH_CONFLICT");
       if (!await options.store.compareAndSet(record.revision, next)) throw new Error("SUBJECT_RUNTIME_DURABLE_CONFLICT");
+      retainCommitted(next, nextHead);
       return { status: empty ? "restored" as const : "extended" as const, subjectIds: snapshot.subjects.map(row => row.artifact.subject.subjectId), snapshotDigest: snapshot.snapshotDigest };
     },
     admitSubject: async (source: ReceizV127SubjectRuntimeSource) => {

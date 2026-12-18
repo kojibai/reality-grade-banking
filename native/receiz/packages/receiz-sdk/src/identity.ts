@@ -1174,16 +1174,18 @@ export async function verifyReceizIdentityPortableStateProof(keyFileInput: Recei
   });
   const digest = bytesToHex(new Uint8Array(await getSubtle().digest("SHA-256", toStrictArrayBuffer(utf8(canonical)))));
   if (digest !== digestSha256Hex) return "invalid";
-  const parentVerified = await verifyReceizIdentityLoginProof({
-    keyFile,
+  // The key file and carried snapshot have already been normalized above.
+  const identity = { keyId: keyFile.keyId, alg: keyFile.alg, publicKeyRawB64u: keyFile.crypto.publicKeyRawB64u };
+  const parentVerified = await verifyReceizIdentityPublicKeyProjectionSignature({
+    ...identity,
     challengeB64Url: receizBase64UrlEncode(utf8(canonical)),
     signatureB64Url: signatureB64u,
   });
   if (!parentVerified) return "invalid";
   if (envelope.segmented) {
     for (const segment of envelope.segmented.segments) {
-      const verified = await verifyReceizIdentityLoginProof({
-        keyFile,
+      const verified = await verifyReceizIdentityPublicKeyProjectionSignature({
+        ...identity,
         challengeB64Url: receizBase64UrlEncode(receizPortableSegmentSignatureBytes(segment)),
         signatureB64Url: segment.signatureB64u,
       });

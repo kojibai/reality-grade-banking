@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {beforeAll,afterEach,expect,it,vi} from 'vitest';
 import {Resvg} from '@resvg/resvg-js';
 import {pathToFileURL} from 'node:url';

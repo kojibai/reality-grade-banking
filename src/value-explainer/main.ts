@@ -1,5 +1,5 @@
 import { SIGIL_VALUATION_POLICY, type SigilCalculationTerm, type SigilMetadataLite, type ReceizProofValueProjectionV129 } from '@receiz/sdk/valuation';
-import {receizKaiNow} from '@receiz/sdk';
+import {prepareReceizKai,receizKaiNow} from '@receiz/sdk';
 import {walletPointTime} from '../receiz/wallet-series';
 import {mountPhiUsdCalculator} from './phi-usd-ui';
 import type {ProofDisplayFacts} from './proof';
@@ -203,7 +203,13 @@ export function mountValueExplainer(root: HTMLElement) {
   });
 }
 
-function boot() { document.querySelectorAll<HTMLElement>('[data-value-explainer]').forEach(mountValueExplainer); }
+function boot() {
+  const roots=document.querySelectorAll<HTMLElement>('[data-value-explainer]');
+  if(!roots.length)return;
+  void prepareReceizKai().then(()=>roots.forEach(root=>{if(root.isConnected)mountValueExplainer(root);}),()=>{
+    window.addEventListener('online',boot,{once:true});
+  });
+}
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot();
   window.addEventListener('receiz-learn:page', boot);

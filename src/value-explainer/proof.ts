@@ -7,7 +7,7 @@ import type {ReceizArtifactVerificationResult} from '../../native/receiz/package
 import { canonicalInteger, MAX_INPUT_BYTES, parseEvaluationCoordinates, VALUE_POLICY } from './model';
 import {computeIntrinsicUnsigned,type ReceizProofValueProjectionV129,type SigilMetadataLite}from'@receiz/sdk/valuation';
 import {DEFAULT_ISSUANCE_POLICY,quotePhiForUsd}from'../receiz/canonical-market-issuance';
-import {loadOfflineProofVerifier} from '../receiz/ledger-offline-proof';
+import {loadOfflineProofVerifier} from '../receiz/offline-proof-runtime';
 
 /** A local deterministic display quote bound to this exact admitted projection.
  * It is neither a completed sale nor authority to redeem or spend the object. */
