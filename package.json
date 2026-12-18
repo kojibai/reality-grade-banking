@@ -53,7 +53,8 @@
     "imagery:build": "node scripts/build-public-imagery.mjs",
     "imagery:check": "node scripts/build-public-imagery.mjs --check",
     "test:collectibles-browser": "node scripts/check-collectibles-browser.mjs",
-    "test:account-entry-freeze": "node scripts/check-account-entry.mjs && vitest run --maxWorkers=2 tests/account-entry-freeze.test.ts tests/native-identity-creation-image.test.ts tests/new-account-genesis.test.ts tests/native-identity-local-entry.test.ts tests/native-identity-wallet-entry.test.ts tests/device-identity-entry.test.ts tests/account-display-name.test.ts"
+    "test:account-entry-browser": "node scripts/check-account-entry-browser.mjs",
+    "test:account-entry-freeze": "node scripts/check-account-entry.mjs && vitest run --maxWorkers=2 tests/account-entry-freeze.test.ts tests/device-signer-time.test.ts tests/native-identity-creation-image.test.ts tests/new-account-genesis.test.ts tests/native-identity-local-entry.test.ts tests/native-identity-wallet-entry.test.ts tests/device-identity-entry.test.ts tests/account-display-name.test.ts"
   },
   "dependencies": {
     "@mlc-ai/web-llm": "0.2.89",

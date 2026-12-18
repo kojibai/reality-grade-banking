@@ -20,6 +20,9 @@ Object.assign(window,{bookingFixture:fixture});
 const encoder=new TextEncoder(),memory:Array<Record<string,unknown>>=[];
 window.fetch=async(input,init)=>{
  const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,location.origin),method=init?.method??'GET';
+ // The optional, pinned opening module may be unavailable. Keep this
+ // fixture local and reject any credentials, model traffic or other URL.
+ if(url.href==='https://receiz.com/twin-runtime/v1/opening-stable.mjs'&&method==='GET'&&init?.credentials==='omit'&&init.redirect==='error'&&!init.body)return new Response(null,{status:503});
  if(url.origin!==location.origin||!url.pathname.startsWith('/api/bank/booking/'+username)){fixture.unexpected.push(method+' '+url);throw Error('CONTROLLED_FIXTURE_REFUSED_UNEXPECTED_REQUEST');}
  if(url.pathname==='/api/bank/booking/'+username&&method==='GET'){fixture.reads++;return Response.json(calendar);}
  if(url.pathname==='/api/bank/booking/'+username&&method==='POST'){fixture.manualWrites++;throw Error('CONTROLLED_FIXTURE_NEVER_CREATES_MANUAL_BOOKINGS');}

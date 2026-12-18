@@ -1,0 +1,101 @@
+// Opt-in release check. Only the SDK's public device challenge and signed Kai
+// head may leave the browser. Never persist, print or publish an Identity Record.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {chromium,webkit} from 'playwright';
+import {preview} from 'vite';
+
+let disconnected=false;
+const server=await preview({configFile:false,plugins:[{
+ name:'account-entry-network-outage',
+ configurePreviewServer(vite){
+  vite.middlewares.use((req,_res,next)=>disconnected?req.socket.destroy():next());
+ }
+}],preview:{host:'127.0.0.1',port:0}});
+const origin='http://127.0.0.1:'+server.httpServer.address().port;
+const enroll='/api/signer/v4/receiz/enroll';
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+const errors=[];
+async function device(browser,install=false){
+ const context=await browser.newContext({viewport:{width:440,height:882},isMobile:true,hasTouch:true,
+  serviceWorkers:install?'allow':'block',acceptDownloads:true});
+ context.setDefaultTimeout(45000);
+ context.on('page',page=>page.on('pageerror',error=>errors.push(error.name)));
+ await context.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.origin===origin&&url.pathname==='/api/bank/native'+enroll&&request.method()==='POST'){
+   const data=request.postDataJSON();
+   assert.deepEqual(Object.keys(data).sort(),['challengeB64u','challengeSigB64u','publicKeyRawB64u']);
+   // A static preview has no Vercel relay. Use the same public issuer.
+   const response=await context.request.post('https://receiz.com'+enroll,{data,maxRedirects:0});
+   assert.equal(response.status(),200,'Enrollment service failed');
+   console.log('Enrollment response:',(await response.json()).enrollmentKai?'signed Kai':'certificate only');
+   return route.fulfill({response});
+  }
+  if(url.origin==='https://receiz.com'&&url.pathname==='/api/kai/head'&&request.method()==='GET')return route.continue();
+  if(url.origin===origin&&!url.pathname.startsWith('/api/')&&request.method()==='GET')return route.continue();
+  return route.fulfill({status:503,body:'{}'});
+ });
+ return context;
+}
+async function visit(context,skew=false){
+ const page=await context.newPage();
+ if(skew)await page.clock.install({time:new Date(Date.now()-30000)});
+ await page.goto(origin,{waitUntil:'domcontentloaded'});
+ return page;
+}
+async function account(page){
+ const settings=button(page,'Account settings');
+ const failure=page.getByText(/Your ID could not be created/);
+ await settings.or(failure).first().waitFor();
+ if(await failure.isVisible())throw Error(await failure.innerText());
+ await settings.click();
+ const owner=await page.locator('.profile-public-id').innerText();
+ assert.ok(owner.trim(),'Missing Receiz ID');
+ return owner;
+}
+async function check(engine){
+ const browser=await engine.launch(engine===chromium&&process.env.BANK_BROWSER_EXECUTABLE?
+  {executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{});
+ try{
+  const first=await device(browser,true);
+  const page=await visit(first,true);
+  await button(page,'Enter').click();
+  const owner=await account(page);
+  console.log(engine.name(),'opened with the device clock 30 seconds behind');
+  const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Back up my Identity Record').click()]);
+  const buffer=await readFile(await download.path());
+  assert.ok(buffer.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')),'Expected a PNG backup');
+  await download.delete();
+  const second=await device(browser);
+  const login=await visit(second);
+  const [chooser]=await Promise.all([login.waitForEvent('filechooser'),button(login,'Use existing account').click()]);
+  await chooser.setFiles({name:'identity.png',mimeType:'image/png',buffer});
+  assert.ok(await account(login)===owner,'Imported account changed owner');
+  await login.close();
+  assert.ok(await account(await visit(second))===owner,'Cold reopen changed owner');
+  // Restoring on a second device may still have a signer request in flight.
+  await second.unrouteAll({behavior:'wait'});
+  await second.close();
+  console.log(engine.name(),'restored the same account from the PNG and reopened with Bank APIs unavailable');
+  // A first installation controls the next navigation. It deliberately
+  // leaves the already-open document alone.
+  await page.waitForFunction(async()=> (await navigator.serviceWorker.getRegistration())?.active?.state==='activated',null,{timeout:120000,polling:500});
+  await first.unrouteAll({behavior:'wait'});
+  await first.route(url=>url.origin!==origin,route=>route.abort('internetdisconnected'));
+  await page.close();
+  // WebKit's emulated offline mode can reject navigation before dispatch
+  // to the worker. Cut off the origin and all network routes on both engines.
+  disconnected=true;
+  if(engine===chromium)await first.setOffline(true);
+  const offline=await visit(first);
+  assert.ok(await offline.evaluate(()=>!!navigator.serviceWorker.controller),'Expected a controlled document');
+  if(engine===chromium)assert.ok(await offline.evaluate(()=>!navigator.onLine));
+  assert.ok(await account(offline)===owner,'Offline reopen changed owner');
+  console.log(engine.name(),'reopened the installed account offline');
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();disconnected=false;}
+}
+try{
+ for(const engine of [webkit,chromium])await check(engine);
+}finally{await server.close();}
