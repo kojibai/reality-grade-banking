@@ -4,7 +4,7 @@ vi.mock('../src/receiz/public-profile-directory',()=>({subscribePublicProfileDir
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { usePublicNetwork } from '../src/receiz/usePublicNetwork';
+import { heldProofCatalog, usePublicNetwork } from '../src/receiz/usePublicNetwork';
 import { parsePublicNetworkPage, PUBLIC_NETWORK_INSPECTION_VERSION, type PublicSource } from '../src/receiz/public-network';
 import {parsePublicMarket,type PublicMarketCatalog} from '../src/receiz/public-market';
 const network = vi.hoisted(() => ({ read: vi.fn() }));
@@ -618,4 +618,48 @@ it('advances the chart observation together with the missing actions from the he
 it('projects the shared selected Showcase successor into Ledger without a display-clock freshness veto',async()=>{
  const selected=heldMarket(parsePublicMarket(proofInput('2026-11-15T12:00:00Z',['old'])));network.read.mockImplementation(()=>new Promise(()=>{}));
  await observe(async read=>{expect(read().records.filter(row=>row.source==='proofs').map(row=>row.sourceId)).toEqual(['old']);const next=parsePublicMarket(proofInput('2026-01-01T00:00:00Z',['old','new']));const {publishDiscoveredPublicCatalog}=await import('../src/receiz/asset-publication-adoption');await act(async()=>{publishDiscoveredPublicCatalog(next);selected.select(next);});expect(read().records.filter(row=>row.source==='proofs').map(row=>row.sourceId)).toEqual(expect.arrayContaining(['old','new']));});
+});
+
+it('reuses an identical validated cold document without a second row tree or a disk rewrite',async()=>{
+ const records=page('actions',['settled']).records;
+ const snapshot={records,capturedAt:null,inspectionVersion:PUBLIC_NETWORK_INSPECTION_VERSION,
+  coverage:(['actions','wallet','graph','proofs'] as const).map(source=>({source,complete:true,observedAt:100,anchorIds:records.filter(r=>r.source===source).map(r=>r.id)}))};
+ cache.load.mockResolvedValue(structuredClone(snapshot));
+ let state!:ReturnType<typeof usePublicNetwork>;
+ function Probe(){state=usePublicNetwork(false,snapshot,true,heldProofCatalog());return null;}
+ const root=createRoot(document.createElement('div'));
+ try{
+  await act(async()=>root.render(<Probe/>));
+  expect(state.records).toBe(records);
+  expect(cache.load).toHaveBeenCalledOnce();
+  expect(cache.save).not.toHaveBeenCalled();
+  expect(network.read).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());}
+});
+
+it('retains a live head before a pending cold read completes and restores the addition once offline',async()=>{
+ const now=Date.now(),records=page('actions',['original']).records;
+ const snapshot={records,capturedAt:null,inspectionVersion:PUBLIC_NETWORK_INSPECTION_VERSION,
+  coverage:(['actions','wallet','graph','proofs'] as const).map(source=>({source,complete:true,observedAt:source==='actions'?now-120000:now,anchorIds:records.filter(r=>r.source===source).map(r=>r.id)}))};
+ let finish!:(value:typeof snapshot)=>void;
+ cache.load.mockReturnValue(new Promise(resolve=>{finish=resolve;}));
+ network.read.mockResolvedValue({...page('actions',['live','original']),observedAt:new Date(now).toISOString()});
+ let state!:ReturnType<typeof usePublicNetwork>;
+ function Probe({active}:{active:boolean}){state=usePublicNetwork(active,snapshot,true,heldProofCatalog());return null;}
+ const root=createRoot(document.createElement('div'));
+ const ids=()=>state.records.map(row=>row.sourceId).sort();
+ try{
+  await act(async()=>root.render(<Probe active/>));
+  expect(ids()).toEqual(['live','original']);
+  expect(cache.save.mock.calls.at(-1)?.[0].records).toContainEqual(expect.objectContaining({sourceId:'live'}));
+  await act(async()=>finish(structuredClone(snapshot)));
+  expect(ids()).toEqual(['live','original']);
+ }finally{act(()=>root.unmount());}
+ cache.load.mockResolvedValue(structuredClone(cache.save.mock.calls.at(-1)![0]));network.read.mockClear();
+ const reopened=createRoot(document.createElement('div'));
+ try{
+  await act(async()=>reopened.render(<Probe active={false}/>));
+  expect(ids()).toEqual(['live','original']);
+  expect(network.read).not.toHaveBeenCalled();
+ }finally{act(()=>reopened.unmount());}
 });

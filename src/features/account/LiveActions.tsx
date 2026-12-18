@@ -42,7 +42,7 @@ export function LiveActions({ action, identity, wallet, onClose, onForget, onRef
     </>;
   }
   else if(action.kind==='earn-originals') body=<EarnFromOriginals key={`${identity.binding?.artifactSha256}:${wallet?.userId??identity.walletReceivingAddress?.()??''}`} identity={identity} accountUid={wallet?.userId??identity.walletReceivingAddress?.()??null} onOpen={onOpen}/>;
-  else if (action.kind === 'neurons') body = <Suspense fallback={<p>Opening Neurons…</p>}><TwinNeurons identity={identity} onBack={onClose} account active={active}/></Suspense>;
+  else if (action.kind === 'neurons') body = <Suspense fallback={<p>Opening Neurons…</p>}><TwinNeurons identity={identity} onBack={onClose} onReceive={onOpen?()=>onOpen({kind:'receive'}):undefined} account active={active}/></Suspense>;
   else if (action.kind === 'account-proof') body = <AccountProofPanel identity={identity}/>;
   else if (action.kind === 'business') body = <BusinessUpgradePanel identity={identity} onOpenAssistant={onOpenAssistant} active={active}/>;
   else if (action.kind === 'profile') body = <IdentityProfile active={active} accountUid={wallet?.userId} vaultsEntry={action.vaults} onUseSendNearby={onOpen?amount=>onOpen({kind:'send',nearbyGuide:{amount}}):undefined} onVaultsEntryConsumed={onVaultsEntryConsumed} identity={identity} onForget={onForget} onRefresh={onRefresh} />;

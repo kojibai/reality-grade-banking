@@ -661,9 +661,10 @@ it('opens Send and Sell from Neurons without a public quote, using the latest si
  const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
  const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
  try{
-  await act(async()=>root.render(<TwinCreditsPanel account identity={identity} onBack={()=>{}}/>));
+  const onReceive=vi.fn();
+  await act(async()=>root.render(<TwinCreditsPanel account identity={identity} onReceive={onReceive} onBack={()=>{}}/>));
   expect(host.textContent).toMatch(/3(NEU in Wallet|Personal Neurons)/);
-  await click('Receive');expect(host.textContent).toContain('sample.receiz.id');await click('Back to Neurons');
+  await click('Receive');expect(onReceive).toHaveBeenCalledTimes(1);expect(host.textContent).not.toContain('Receive NEU');
   await click('Sell');
   await vi.waitFor(()=>expect(host.textContent).toContain('Sell NEU'));
   expect(review.input?.()).toEqual({kind:'sell-share',assetId:asset.assetId,quantityMicro:'1000000',rail:'reserve',buyer:'currency-pool'});
@@ -706,9 +707,11 @@ it('binds exactly the shortfall to a single Send or Sell with no separate issuan
   pool:{assetId:asset.assetId,units:'10',poolCents:'10',paused:false}}])));
  const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
  try{
-  await act(async()=>root.render(<TwinCreditsPanel identity={identity} onBack={()=>{}}/>));
+  const onReceive=vi.fn();
+  await act(async()=>root.render(<TwinCreditsPanel identity={identity} onReceive={onReceive} onBack={()=>{}}/>));
   await vi.waitFor(()=>expect(host.textContent).toContain('125Personal Neurons'));
   expect(host.textContent).not.toContain('Move to Wallet');
+  await click('Receive');expect(onReceive).toHaveBeenCalledTimes(1);expect(host.textContent).not.toContain('Receive NEU');
   await click('Add Neurons');await vi.waitFor(()=>expect(host.textContent).toContain('Buy NEU'));
   expect(review.input?.()).toEqual({kind:'buy-currency',assetId:asset.assetId,quantityMicro:'1000000'});
   await click('Back to Neurons');await click('Send');

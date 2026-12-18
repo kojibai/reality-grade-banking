@@ -3,7 +3,7 @@ import {restorePublicMarketResponse} from './public-market';
 import {subscribePublicProfileDirectory} from './public-profile-directory';
 import {ledgerAssetTradeSide,ledgerAssetTrade} from './ledger-asset-trade';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PUBLIC_SOURCES, PUBLIC_NETWORK_INSPECTION_VERSION, mergePublicRecords, publicMarketRecord, readPublicNetworkPage, type PublicRecord, type PublicSource } from './public-network';
+import { PUBLIC_SOURCES, PUBLIC_NETWORK_INSPECTION_VERSION, mergePublicRecords, sameRecordedValue, publicMarketRecord, readPublicNetworkPage, type PublicRecord, type PublicSource } from './public-network';
 import {assetPublicationFreshnessHint,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,publishDiscoveredPublicCatalog} from './asset-publication-adoption';
 import { loadPublicNetworkCache, loadPublicNetworkSeed, savePublicNetworkCache } from './public-network-cache';
 import {restorePublicNetworkRows} from './public-network-bootstrap';
@@ -69,6 +69,9 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
   const activeTradeRepair=useRef<{targets:Set<string>;seen:Set<string>}|null>(null);
   const originalProjection=useRef<{digest:string;records:PublicRecord[]}|null>(null);
   const saved=useRef<{records:PublicRecord[];capturedAt:string|null;coverage:string;inspectionVersion:number}|null>(null);
+  // The static projection is already displayed. Only its redundant initial
+  // disk write can wait for the read already running on this mount.
+  const initialWrite=useRef<PublicNetworkCache|null>(null);
   const retainedCache=useRef<Promise<PublicNetworkCache|null>|null>(null);
   const [initialAnchors]=useState(()=>({...Object.fromEntries((initialSnapshot?.coverage??[]).filter(row=>row.complete).map(row=>[row.source,new Set(row.anchorIds??initialSnapshot!.records.filter(record=>record.source===row.source).map(record=>record.id))])),...(initialProofs?{proofs:new Set(initialProofs.records.map(row=>row.id))}:{})}) as Partial<Record<PublicSource,Set<string>>>);
   const completeAnchors = useRef(initialAnchors);
@@ -241,6 +244,15 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
     const restored=(async()=>{
       const cache=!initialSnapshot&&rows.current.length&&!initialProofs?null:await(retainedCache.current??=loadPublicNetworkCache());
       if(controller.signal.aborted)return false;
+      retainedCache.current=null;
+      const pending=initialWrite.current;
+      initialWrite.current=null;
+      if(pending){
+        // Compare every validated field, including coverage and anchors. A
+        // matching date, revision or row count alone cannot establish equality.
+        if(cache&&pending.records===rows.current&&sameRecordedValue(cache,pending))return false;
+        void savePublicNetworkCache(pending);
+      }
       const needsSeed=!initialSnapshot&&(Math.max(inspectionVersion.current,cache?.inspectionVersion??0)<PUBLIC_NETWORK_INSPECTION_VERSION||(!rows.current.length||Boolean(initialProofs))&&(!cache||PUBLIC_SOURCES.some(source=>!cache.coverage.some(item=>item.source===source&&item.complete))));
       if(cache)restore(cache,null);setBootstrap(false);return needsSeed;
     })();
@@ -339,9 +351,14 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
     if (bootstrap || !records.length) return;
     const coverageKey=PUBLIC_SOURCES.map(source=>`${source}:${sourceState.current[source].complete}:${sourceState.current[source].observedAt??''}`).join('|');
     if(saved.current?.records===records&&saved.current.capturedAt===capturedAt&&saved.current.coverage===coverageKey&&saved.current.inspectionVersion===inspectionVersion.current)return;
+    const opening=!saved.current&&retainedCache.current&&initialSnapshot?.records===records&&rows.current===records;
     saved.current={records,capturedAt,coverage:coverageKey,inspectionVersion:inspectionVersion.current};
-    // Start the transaction now. Unmounting must not cancel accepted additions.
-    void savePublicNetworkCache({ records: rows.current, capturedAt,inspectionVersion:inspectionVersion.current,coverage: PUBLIC_SOURCES.map(source => ({ source, complete: sourceState.current[source].complete, anchorIds: completeAnchors.current[source] ? [...completeAnchors.current[source]!] : undefined, observedAt: sourceState.current[source].observedAt })) });
-  }, [records, sources, bootstrap, capturedAt]);
+    const snapshot={ records: rows.current, capturedAt,inspectionVersion:inspectionVersion.current,coverage: PUBLIC_SOURCES.map(source => ({ source, complete: sourceState.current[source].complete, anchorIds: completeAnchors.current[source] ? [...completeAnchors.current[source]!] : undefined, observedAt: sourceState.current[source].observedAt })) };
+    if(opening){initialWrite.current=snapshot;return;}
+    // A successor supersedes the static write immediately, even while disk
+    // restoration is pending. Unmounting cannot cancel its transaction.
+    initialWrite.current=null;
+    void savePublicNetworkCache(snapshot);
+  }, [records, sources, bootstrap, capturedAt,initialSnapshot]);
   return { records, sources, bootstrap, capturedAt, refresh, loadMore };
 }

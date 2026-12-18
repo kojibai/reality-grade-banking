@@ -72,7 +72,7 @@ export function parsePublicNetworkPage(source: PublicSource, input: unknown): Pu
 }
 /** Compare only overlapping admitted records. A repeated head is not new
  * history, and must not invalidate every retained Ledger projection. */
-function sameRecordedValue(left:unknown,right:unknown):boolean {
+export function sameRecordedValue(left:unknown,right:unknown):boolean {
   if(Object.is(left,right))return true;
   if(!left||!right||typeof left!=='object'||typeof right!=='object'||Array.isArray(left)!==Array.isArray(right))return false;
   const keys=Object.keys(left),other=Object.keys(right);

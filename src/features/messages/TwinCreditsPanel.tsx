@@ -20,7 +20,7 @@ import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
 const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(m=>({default:m.TwinUpgradePanel})));
 
 const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',use:'Use for replies'} as const;
-export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onFunded?():void}){
+export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onReceive?():void;onFunded?():void}){
  const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);
  const offline=useDeviceOffline(active);
  useEffect(()=>{if(active)void session.open(account,offline);},[session,active,account,offline]);
@@ -78,17 +78,16 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
  // Never add the pre-move allowance to the post-move Wallet.
  const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
  const total=walletUnits+(showWalletOnly?0n:personal);
- const [selection,select]=useState<{owner:OpenIdentity;action:keyof typeof actions;id?:string;position?:typeof position;personal:bigint;held:bigint}>();
+ const [selection,select]=useState<{owner:OpenIdentity;action:Exclude<keyof typeof actions,'receive'>;id?:string;position?:typeof position;personal:bigint;held:bigint}>();
  const current=selection?.owner===identity?selection:undefined;
  const action=current?.action;
- const choose=(next:keyof typeof actions)=>select({owner:identity,action:next,id:position?.id??marketId,
+ const choose=(next:Exclude<keyof typeof actions,'receive'>)=>select({owner:identity,action:next,id:position?.id??marketId,
    position:available?position:undefined,held:walletUnits,
    personal:pool?.paused||showWalletOnly?0n:personal});
  const [plans,showPlans]=useState(false);
  const back=()=>{showPlans(false);select(undefined);};
  const backButton=<button className="bank-messaging-back" type="button" onClick={back}><ChevronLeft size={15}/>Back to Neurons</button>;
  if(plans)return <Suspense fallback={backButton}><TwinUpgradePanel identity={identity} initialReview backLabel="Back to Neurons" onBack={()=>showPlans(false)} onUpgraded={()=>{showPlans(false);void session.balance();}}/></Suspense>;
- if(action==='receive')return <>{backButton}<h2>Receive NEU</h2>{identity.binding?.artifactOwnerReceizId?<><p>Senders can use your Receiz ID.</p><strong style={{overflowWrap:'anywhere'}}>{identity.binding.artifactOwnerReceizId}</strong></>:<p>Open your Wallet to confirm your Receiz ID.</p>}</>;
  const assetId=current?.id;
  const intent=action==='send'||action==='sell'?action:undefined;
  const unavailable=intent&&!current?.position&&!current?.personal;
@@ -147,6 +146,7 @@ export function TwinCreditsPanel({identity,onBack,onFunded,account=false,active=
   {state.settled?<><button className="primary-button" type="button" onClick={()=>{session.newTopUp();onBack();}}>{account?'Done':'Continue your conversation'}<ArrowRight size={16}/></button><button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();}}>Add another top-up</button></>:state.fundingStarted&&state.pending&&!state.checkout?<div className="bank-neuron-confirmed" role="status"><NeuronGlyph/><strong>{q&&BigInt(q.credits).toLocaleString()} Neurons</strong><p>{q?.cardShortfallUsdCents==='0'?'Confirming your top-up…':'Preparing secure payment…'}</p></div>:state.checkout?<ReceizCardCheckout checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<>
    <section className="bank-neuron-market" aria-label="NEU market">
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
+       if(key==='receive')return onReceive?<button key={key} type="button" disabled={busy} onClick={onReceive}>{actions[key]}</button>:null;
        if(key==='buy'||key==='use'&&(!pool||!available))return null;
        return <button key={key} type="button" disabled={busy} onClick={()=>{
          choose(key);

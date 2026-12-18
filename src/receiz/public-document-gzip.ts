@@ -17,7 +17,15 @@ export async function decodePublicDocumentGzip(value:unknown,limits:{raw:number;
  if(typeof DecompressionStream==='undefined'){
   const {gunzipSync}=await import('fflate');bytes=gunzipSync(compressed,{out:new Uint8Array(Number(size)+1)});
  }else{
-  const reader=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  // Feed the existing bounded bytes directly. A Blob would copy the
+  // complete packet before delivering those same bytes to the decoder.
+  let cursor=0;
+  const stream=new ReadableStream<Uint8Array<ArrayBuffer>>({pull(controller){
+   const end=Math.min(cursor+65536,compressed.length);
+   controller.enqueue(compressed.subarray(cursor,end));cursor=end;
+   if(end===compressed.length)controller.close();
+  }});
+  const reader=stream.pipeThrough(new DecompressionStream('gzip')).getReader();
   bytes=new Uint8Array(Number(size));let offset=0;
   try{for(;;){const part=await reader.read();if(part.done)break;if(offset+part.value.length>bytes.length)throw Error('PUBLIC_DOCUMENT_CAPACITY');bytes.set(part.value,offset);offset+=part.value.length;}}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
   if(offset!==bytes.length)throw Error('PUBLIC_DOCUMENT_INVALID');

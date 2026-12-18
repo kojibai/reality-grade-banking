@@ -80,7 +80,14 @@ async function check(engine){
   console.log(engine.name(),'restored the same account from the PNG and reopened with Bank APIs unavailable');
   // A first installation controls the next navigation. It deliberately
   // leaves the already-open document alone.
-  await page.waitForFunction(async()=> (await navigator.serviceWorker.getRegistration())?.active?.state==='activated',null,{timeout:120000,polling:500});
+  // An async predicate can yield a truthy Promise before it resolves to
+  // false. Observe the actual worker state before simulating a cold outage.
+  const deadline=performance.now()+120000;
+  while(!await page.evaluate(async()=> (await navigator.serviceWorker.getRegistration())?.active?.state==='activated')){
+   assert.ok(performance.now()<deadline,'The offline worker did not activate');
+   await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  assert.ok(await page.evaluate(async()=>!!await caches.match('/index.html',{ignoreVary:true})),'Missing installed Bank entry');
   await first.unrouteAll({behavior:'wait'});
   await first.route(url=>url.origin!==origin,route=>route.abort('internetdisconnected'));
   await page.close();

@@ -21,3 +21,13 @@ it('reuses carried search documents and never reads binary proof contents or cha
  expect(filterLedgerGroups(groups,'searchable')).toHaveLength(1);const first=reads;
  expect(filterLedgerGroups(groups,'detail')).toHaveLength(1);expect(reads).toBe(first);expect(groups[0].record).toBe(record);
 });
+
+it('matches terms across payment, proof and execution without opening binary fields or reusing an obsolete group',()=>{
+ const [payment,execution]=records();
+ const proof={...payment,detail:'Résumé opaque'};
+ Object.defineProperty(proof,'exactBytesB64u',{enumerable:true,get(){throw Error('binary field read');}});
+ const complete={record:payment,proofGraphRecord:proof,executionRecords:[execution]};
+ expect(filterLedgerGroups([complete],'blue résumé imported')).toEqual([complete]);
+ expect(filterLedgerGroups([{...complete,executionRecords:[]}],'blue resume imported')).toEqual([]);
+ expect(filterLedgerGroups([{...complete,proofGraphRecord:undefined}],'opaque')).toEqual([]);
+});

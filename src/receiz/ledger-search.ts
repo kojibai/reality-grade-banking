@@ -3,9 +3,8 @@ import {ledgerRecordTitle,type LedgerPaymentGroup} from './ledger-payment-record
 import type {PublicRecord} from './public-network';
 
 const documents=new WeakMap<PublicRecord,string>();
-const groupDocuments=new WeakMap<LedgerPaymentGroup,string>();
 const dateLabel=new Intl.DateTimeFormat(undefined,{month:'long',day:'numeric',year:'numeric'});
-const normalize=(value:string)=>value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('en-US').replace(/[$,]/g,'');
+const normalize=(value:string)=>value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[$,]/g,'');
 function document(record:PublicRecord){
  const held=documents.get(record);if(held!==undefined)return held;
  const parts:string[]=[ledgerRecordTitle(record)];
@@ -13,7 +12,10 @@ function document(record:PublicRecord){
  const collect=(value:unknown,depth=0)=>{
   if(typeof value==='string'){if(value.length<=16384)parts.push(value);}
   else if(typeof value==='number'||typeof value==='boolean')parts.push(String(value));
-  else if(value&&typeof value==='object'&&depth<6)for(const [key,child]of Object.entries(value))if(!/^(?:exactBytesB64u|artifactBytes|sourceJson|bytes|base64)$/i.test(key))collect(child,depth+1);
+  else if(value&&typeof value==='object'&&depth<6)for(const key in value){
+   if(!Object.hasOwn(value,key)||/^(?:exactBytesB64u|artifactBytes|sourceJson|bytes|base64)$/i.test(key))continue;
+   collect((value as Record<string,unknown>)[key],depth+1);
+  }
  };
  collect(record);
  if(record.amountUsdCents!==null)parts.push(formatMoney(record.amountUsdCents));
@@ -24,5 +26,14 @@ function document(record:PublicRecord){
 export function filterLedgerGroups<T extends readonly LedgerPaymentGroup[]>(groups:T,query:string):T|LedgerPaymentGroup[]{
  const terms=normalize(query).trim().split(/\s+/).filter(Boolean);
  if(!terms.length)return groups;
- return groups.filter(group=>{let text=groupDocuments.get(group);if(text===undefined){text=[document(group.record),...(group.proofGraphRecord?[document(group.proofGraphRecord)]:[]),...group.executionRecords.map(document)].join('\n');groupDocuments.set(group,text);}return terms.every(term=>text!.includes(term));});
+ // A term contains no whitespace, so it cannot span the newline between
+ // records. Keep one searchable copy per row even when live groups change.
+ return groups.filter(group=>{
+  const primary=document(group.record);
+  for(const term of terms){
+   if(primary.includes(term)||group.proofGraphRecord&&document(group.proofGraphRecord).includes(term))continue;
+   if(!group.executionRecords.some(row=>document(row).includes(term)))return false;
+  }
+  return true;
+ });
 }

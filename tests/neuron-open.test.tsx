@@ -26,11 +26,17 @@ it('opens and selects locally, reads the visitor split once and locks only on Bu
       cardShortfallUsdCents:'0',minimumCardDepositUsdCents:'50',exactCardDepositAvailable:true,
     }}};
   }} as unknown as OpenIdentity;
-  const render=()=>act(async()=>root.render(<TwinCreditsPanel account identity={identity} onBack={()=>{}}/>));
+  const onReceive=vi.fn();
+  const render=()=>act(async()=>root.render(<TwinCreditsPanel account identity={identity} onReceive={onReceive} onBack={()=>{}}/>));
   const click=(name:string)=>act(async()=>{const button=[...host.querySelectorAll('button')].find(b=>b.textContent===name||b.textContent===name+b.querySelector('small')?.textContent)!;expect(button.disabled).toBe(false);button.click();});
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify([{pulse:100,price:10000,cost:'2000',units:'1',messages:1,attempts:1}]))));
   try{
     await render();
+    const beforeReceive=calls.slice();
+    await click('Receive');
+    expect(onReceive).toHaveBeenCalledTimes(1);
+    expect(host.textContent).not.toContain('Receive NEU');
+    expect(calls).toEqual(beforeReceive);
     await click('$100');await click('$50');
     const details=host.querySelector('.bank-visitor-share') as HTMLDetailsElement;
     await act(async()=>{details.open=true;});
