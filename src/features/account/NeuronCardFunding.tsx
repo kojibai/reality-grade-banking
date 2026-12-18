@@ -53,12 +53,13 @@ export function NeuronCardFunding({identity,gap,edit,refresh}:{
     {pending?<><p className="body-copy">An earlier {formatMoney(pending.amountUsdCents)} deposit is on file. Check its status before starting a new deposit.</p>
       <button className="primary-button" disabled={busy} onClick={()=>void check(pending)}>Check existing deposit</button>
       <button className="secondary-button" disabled={busy} onClick={()=>{setCheckout(pending);setPending(null);setNotice('');}}>Resume {formatMoney(pending.amountUsdCents)} deposit</button></>:
-     checkout?<><p className="body-copy">Card deposit to Reserve · {formatMoney(checkout.amountUsdCents)}</p><ReceizCardCheckout checkout={checkout} onCheck={()=>check(checkout)}/>
-       {identity.cancelCardDeposit&&<button className="secondary-button" disabled={busy} onClick={()=>void check(checkout,true)}>Cancel deposit</button>}</>:
+     checkout?<><p className="body-copy">Card deposit to Reserve · {formatMoney(checkout.amountUsdCents)}</p></>:
      short>10_000_000n?<p className="body-copy">This gap exceeds the card deposit limit. Reduce the order or fund your Wallet first.</p>:
      <>{short<50n&&<p className="body-copy">The card minimum is $0.50. At this price, {formatMoney(String(50n-short))} stays in Reserve.</p>}
        <p className="body-copy">Your card adds funds to Reserve. You’ll review the latest price and approve the purchase separately.</p>
        <button className="primary-button" disabled={busy} onClick={()=>void begin()}>{busy?'Checking…':'Add '+formatMoney(amount)+' by card'}</button></>}
+    {(checkout || (busy && !pending)) && <ReceizCardCheckout checkout={checkout} onCheck={()=>checkout ? check(checkout) : Promise.resolve()}/>}
+    {checkout && identity.cancelCardDeposit && <button className="secondary-button" disabled={busy} onClick={()=>void check(checkout,true)}>Cancel deposit</button>}
     {notice&&<p className="body-copy" role="status">{notice}</p>}
     {!checkout&&<button className="secondary-button" disabled={busy} onClick={edit}>Edit order</button>}
   </section>;

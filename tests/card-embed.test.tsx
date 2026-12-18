@@ -36,3 +36,56 @@ it('resizes only the matching Receiz fields frame and coalesces duplicate comple
     send('checkout-complete');send('checkout-complete');expect(onCheck).toHaveBeenCalledTimes(1);
   }finally{act(()=>root.unmount());host.remove();}
 });
+it('keeps one empty document until the matching Receiz frame is bound and tracks the whole form both ways', () => {
+  const host = document.createElement('div'), root = createRoot(host), onCheck = vi.fn(async () => {});
+  const checkout = {sessionId:'cs_test_fields',clientSecret:'private',amountUsdCents:'1000',cardFields:true as const};
+  const appearance = document.documentElement.dataset.bankAppearance;
+  try {
+    document.documentElement.dataset.bankAppearance = 'dark';
+    act(() => root.render(<ReceizCardCheckout checkout={null} onCheck={onCheck}/>));
+    const frame = host.querySelector('iframe')!;
+    expect(frame.hidden).toBe(true);
+    expect(frame.src).toBe('https://receiz.com/payments/embed/checkout#prepare');
+    expect(frame.name).toBe('');
+    Object.defineProperty(frame,'contentWindow',{value:window,configurable:true});
+    const send = (type:string, height?:number) => act(() => {
+      window.dispatchEvent(new MessageEvent('message', {origin:'https://receiz.com',source:window,
+        data:{source:'receiz-pay-embed',type,sessionId:checkout.sessionId,height}}));
+    });
+    send('checkout-complete');
+    send('checkout-prepared');
+    act(() => root.render(<ReceizCardCheckout checkout={checkout} onCheck={onCheck}/>));
+    expect(host.querySelector('iframe')).toBe(frame);
+    expect(frame.hidden).toBe(false);
+    expect(frame.src).toContain('theme=dark');
+    expect(frame.style.colorScheme).toBe('dark');
+    for (const height of [482, 692, 2242, 377]) {
+      send('checkout-resize', height);
+      expect(frame.style.height).toBe(height+'px');
+    }
+    send('checkout-resize', -1);
+    expect(frame.style.height).toBe('377px');
+    expect(onCheck).not.toHaveBeenCalled();
+    act(() => root.render(<ReceizCardCheckout checkout={{...checkout, sessionId:'cs_another'}} onCheck={onCheck}/>));
+    expect(host.querySelector('iframe')).not.toBe(frame);
+  } finally {
+    if (appearance === undefined) delete document.documentElement.dataset.bankAppearance;
+    else document.documentElement.dataset.bankAppearance = appearance;
+    act(() => root.unmount());
+  }
+});
+
+it('starts directly if preparation is unavailable or the acknowledgement is from another origin', () => {
+  const host = document.createElement('div'), root = createRoot(host), onCheck = vi.fn(async () => {});
+  try {
+    act(() => root.render(<ReceizCardCheckout checkout={null} onCheck={onCheck}/>));
+    const frame = host.querySelector('iframe')!;
+    Object.defineProperty(frame,'contentWindow',{value:window,configurable:true});
+    act(() => {window.dispatchEvent(new MessageEvent('message',{origin:'https://example.org',source:window,
+      data:{source:'receiz-pay-embed',type:'checkout-prepared'}}));});
+    act(() => root.render(<ReceizCardCheckout checkout={{sessionId:'cs_fast',clientSecret:'fixture',cardFields:true,amountUsdCents:'500'}} onCheck={onCheck}/>));
+    expect(host.querySelector('iframe')).not.toBe(frame);
+    expect(host.querySelector('iframe')?.src).toContain('session_id=cs_fast');
+    expect(onCheck).not.toHaveBeenCalled();
+  } finally { act(() => root.unmount()); }
+});
