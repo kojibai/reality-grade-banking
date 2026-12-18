@@ -32,7 +32,7 @@ import { loadReceiz } from './client';
 import { BANK_APPLICATION_ID, BANK_PREVIOUS_NATIVE_APPLICATION_ID, isBankNativeApplicationId, BANK_CARD_APPLICATION_IDS, BANK_READ_CONSENT, BANK_READ_SCOPES, BANK_CARD_CONSENT, BANK_CARD_SCOPES, BANK_NATIVE_CONSENT, BANK_NATIVE_SCOPES, BANK_RECOVERY_SCOPES, BANK_RECOVERY_CONSENT } from './config';
 import { cancelCardCheckout, parseCardCheckout, parseCardDepositStatus, parseDepositDollars, readCardOperation, type CardCheckout, type CardDepositStatus } from './card-deposit';
 import { nativeFetch, nativeRequestTimeout } from './native-transport';
-import { loadDeviceIdentity, saveDeviceIdentity, saveProtectedIdentityTransport, loadAccountLedgerState, saveAccountLedgerState, loadWalletObservation, saveWalletObservation, loadDepositSources, saveDepositSource, loadCardOperation, loadCardOperations, saveCardOperation, loadBankSessionIntent, saveBankSessionIntent, loadProofArchive, loadExportableRecoveries, retainProofBatch } from './identity-vault';
+import { loadDeviceIdentity, saveDeviceIdentity, saveProtectedIdentityTransport, loadAccountLedgerState, saveAccountLedgerState, loadWalletObservation, saveWalletObservation, loadDepositSources, saveDepositSource, loadCardOperation, loadCardOperations, loadCardOperationSet, saveCardOperation, loadBankSessionIntent, saveBankSessionIntent, loadProofArchive, loadExportableRecoveries, retainProofBatch } from './identity-vault';
 import { projectHeldDeposit, validateAssetIntake, type AssetIntake, type HeldDeposit } from './deposit-source';
 import { protectIdentityKeyFile, unprotectIdentityKeyFile } from './identity-protection';
 import type { ProtectedIdentityTransport } from './identity-vault';
@@ -1764,12 +1764,15 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   async function beginCardDeposit(amount: string, approved: boolean, paymentReference?:string, checkoutContext?:import('./wallet-send').CheckoutContext) {
     if (!approved) throw new Error('Approve this card deposit before continuing.');
     const exact = parseDepositDollars(amount);
+    let previous: ReturnType<typeof readCardOperation>;
     if(paymentReference){
       if(!/^[a-f0-9-]{36}$/i.test(paymentReference))throw Error('BANK_WALLET_FUNDING_REFERENCE_INVALID');
-      const retained=(await loadCardOperations(binding)).map(readCardOperation).find(value=>value?.operationId===paymentReference);
+      const {current,operations}=await loadCardOperationSet(binding);
+      const parsed=operations.map(readCardOperation);
+      previous=current ? parsed[0] : null;
+      const retained=parsed.find(value=>value?.operationId===paymentReference);
       if(retained){if(retained.amountUsdCents!==exact.amountUsdCents||retained.applicationId!==BANK_APPLICATION_ID)throw Error('BANK_WALLET_FUNDING_MISMATCH');if(retained.stage==='ready')return retained.checkout!;throw Error('Your saved checkout is still being confirmed. Keep this device and check again.');}
-    }
-    const previous = readCardOperation(await loadCardOperation(binding));
+    } else previous = readCardOperation(await loadCardOperation(binding));
     if (previous?.stage === 'creating') throw new Error(`Your previous checkout’s result is unknown. Keep its reference and resolve it before starting another: ${previous.operationId}`);
     const current = await connectClient(BANK_CARD_SCOPES, BANK_CARD_CONSENT);
     const returnUrl = checkoutContext?(checkoutContext.booking?(await import('./paid-booking')).buildPaidBookingReturn(checkoutContext,location.origin):buildCheckoutReturn(checkoutContext,location.origin)):`${location.origin}/?cardReturn=1${paymentReference?'&sendReturn=1':''}&session_id={CHECKOUT_SESSION_ID}`;

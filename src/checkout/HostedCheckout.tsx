@@ -1,3 +1,4 @@
+import { preparePaymentConnection } from '../receiz/payment-connection';
 import type {CounterProductOrder} from '../receiz/counter/product-checkout';
 import {profileUsernameLabel} from '../receiz/account-name';
 import './checkout.css';
@@ -130,6 +131,7 @@ export function HostedCheckout({request,identitySession,returnContext,onPaid,emb
  useEffect(()=>{if(paid&&notifiedPaid.current!==paid.clientNonce){notifiedPaid.current=paid.clientNonce;paidCallback.current?.(paid);}},[paid]);
  const originalCheckout=saved?.fixedSale?buildFixedSaleUrl(saved.fixedSale):'/pay/'+saved?.recipient.username+'/';
  const cardStatus=cardObservation?.sessionId===funding?.checkout?.sessionId?cardObservation?.status:null,cardForm=['credited','settling'].includes(cardStatus??'')?null:funding?.checkout;
+  if (reviewed && saved && saved.cardAmountUsdCents !== '0') preparePaymentConnection();
  // Start the empty frame during an approved card request, never on a
  // public visit, a balance-only payment or an unapproved review.
  const preparingCard=busy&&submitted&&saved&&saved.cardAmountUsdCents!=='0'&&

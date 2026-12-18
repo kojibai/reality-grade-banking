@@ -1,3 +1,4 @@
+import { preparePaymentConnection } from '../../receiz/payment-connection';
 import {EnterpriseContact} from './EnterpriseContact';
 import {InlineOpening} from '../../components/InlineOpening';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
@@ -23,6 +24,7 @@ export function TwinUpgradePanel({identity,onUpgraded,onBack,backLabel="Back to 
  const premium=plan==="premium",automation=plan==="pro";
  const title=premium?"Premium":automation?"Automation":"Business";
  const price=premium?(interval==="month"?"$12/month":"$99/year"):automation?(interval==="month"?"$999/month":"$9,999/year"):businessOffer.prices[interval].label;
+  if (review && !busy && !uncertain && !result) preparePaymentConnection();
  const target=plan==="business"?{}:{plan};
  const run=(check=false)=>session.run(check?{...target,action:'status',...(result?.checkout?{sessionId:result.checkout.sessionId}:{})}:{...target,action:'checkout',interval});
  const check=async()=>{await run(true);};

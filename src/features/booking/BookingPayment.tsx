@@ -1,3 +1,4 @@
+import { preparePaymentConnection } from '../../receiz/payment-connection';
 import {lazy,Suspense,useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {CalendarDays,ChevronLeft,LockKeyhole} from 'lucide-react';
 import {InlineOpening} from '../../components/InlineOpening';
@@ -49,6 +50,7 @@ function PaymentState({controller,source,input,busy,error,action,onConfirmed,onC
  const date=booking?.terms.startAt??retained?.input.slotStartAt??input?.slotStartAt,timezone=retained?.input.timezone??input?.timezone;
  const timeLabel=()=>{try{const formatter=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'short',hour12:true,...(timezone?{timeZone:timezone}:{})});return (booking?.terms.endAt?formatter.formatRange(new Date(date!),new Date(booking.terms.endAt)):formatter.format(new Date(date!)))+(timezone?' · '+timezone.replaceAll('_',' '):'');}catch{return date;}};
  const review=!!booking&&booking.phase==='ready'&&!!approval&&!checkout.approvalHistory.length;
+  if (review && approval.cardAmountUsdCents !== '0') preparePaymentConnection();
  const amount=booking?.terms.totalUsdCents;
  const remainder=approval?BigInt(approval.cardAmountUsdCents)+BigInt(approval.balanceContributionUsdCents)-BigInt(approval.amountUsdCents):0n;
  const preparingCard=busy&&approval&&approval.cardAmountUsdCents!=='0'&&checkout.approvalHistory.length>0&&

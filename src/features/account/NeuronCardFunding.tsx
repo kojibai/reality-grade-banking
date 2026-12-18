@@ -1,3 +1,4 @@
+import { preparePaymentConnection } from '../../receiz/payment-connection';
 import {useEffect,useRef,useState} from 'react';
 import {formatMoney,formatUnits} from '../../core/money';
 import {loadReceiz} from '../../receiz/client';
@@ -24,6 +25,7 @@ export function NeuronCardFunding({identity,gap,edit,refresh}:{
     catch {if(active.current)setNotice('Check your deposit in Wallet before trying again. No NEU purchase has been submitted.');}
     finally {running.current=false;if(active.current)setBusy(false);}
   }
+  if (!busy && !checkout && !pending && short > 0n && short <= 10_000_000n) preparePaymentConnection();
   const begin=()=>run(async()=>{
     const [previous,sdk]=await Promise.all([identity.pendingCardDeposit(),loadReceiz()]);
     if (!active.current) return;

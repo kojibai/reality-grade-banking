@@ -287,30 +287,37 @@ export async function loadDepositSources(binding: { artifactSha256: string }, op
   return sources;
 }
 
-export async function loadCardOperation(binding: { artifactSha256: string }): Promise<unknown> {
-  const saved = await held(); if (!saved?.cardOperation) return null;
-  const applicationId = cardOperationApplicationId(saved.cardOperation.applicationId);
-  const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(saved.cardOperation.iv), additionalData: new TextEncoder().encode(`receiz.bank.card|${applicationId}|${binding.artifactSha256}`) }, saved.wrappingKey, saved.cardOperation.bytes);
+async function openCardRow(saved: SavedIdentity, row: NonNullable<SavedIdentity['cardOperation']>, binding: { artifactSha256: string }) {
+  const applicationId = cardOperationApplicationId(row.applicationId);
+  const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(row.iv), additionalData: new TextEncoder().encode('receiz.bank.card|' + applicationId + '|' + binding.artifactSha256) }, saved.wrappingKey, row.bytes);
   const value = JSON.parse(new TextDecoder().decode(clear));
   if (value.applicationId && value.applicationId !== applicationId) throw new Error('The unfinished deposit registration changed.');
-  return { ...value, applicationId };
+  if (value.operationId !== row.operationId) throw new Error('The retained deposit binding changed.');
+  return { ...value, applicationId } as unknown;
+}
+export async function loadCardOperation(binding: { artifactSha256: string }): Promise<unknown> {
+  const saved = await held();
+  return saved?.cardOperation ? openCardRow(saved, saved.cardOperation, binding) : null;
+}
+// A retained checkout may be archived with no current operation. Keep that
+// distinction without reopening the identity or decrypting the current row twice.
+export async function loadCardOperationSet(binding: { artifactSha256: string }) {
+  const saved = await held();
+  if (!saved) return { current: null, operations: [] };
+  await sameSavedIdentity(saved, binding);
+  if ((saved.cardArchive?.length ?? 0) > 24) throw new Error('Check your retained card deposits before continuing.');
+  const operations: unknown[] = [];
+  const current = saved.cardOperation ? await openCardRow(saved, saved.cardOperation, binding) : null;
+  if (current) operations.push(current);
+  for (const row of (saved.cardArchive ?? []).slice().reverse()) operations.push(await openCardRow(saved, row, binding));
+  return { current, operations };
 }
 export async function loadCardOperations(binding: { artifactSha256: string }): Promise<unknown[]> {
-  const saved = await held(); if (!saved) return []; await sameSavedIdentity(saved, binding);
-  if ((saved.cardArchive?.length ?? 0) > 24) throw new Error('Check your retained card deposits before continuing.');
-  const rows = [...(saved.cardOperation ? [saved.cardOperation] : []), ...(saved.cardArchive ?? []).slice().reverse()], result: unknown[] = [];
-  for (const row of rows) {
-    const applicationId = cardOperationApplicationId(row.applicationId);
-    const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(row.iv), additionalData: new TextEncoder().encode(`receiz.bank.card|${applicationId}|${binding.artifactSha256}`) }, saved.wrappingKey, row.bytes);
-    const value = JSON.parse(new TextDecoder().decode(clear));
-    if (value.operationId !== row.operationId || value.applicationId && value.applicationId !== applicationId) throw new Error('The retained deposit binding changed.');
-    result.push({ ...value, applicationId });
-  }
-  return result;
+  return (await loadCardOperationSet(binding)).operations;
 }
 export async function saveCardOperation(binding: { artifactSha256: string }, value: unknown | null, onlyIfEmpty = false, expectedOperationId?: string, archivePrevious = false): Promise<void> {
   const saved = await held(); if (!saved) throw new Error('Open your identity before starting a deposit.');
-  if (archivePrevious) { const previous = await loadCardOperation(binding) as { stage?: string; operationId?: string } | null; if (!value || !expectedOperationId || previous?.stage !== 'ready' || previous.operationId !== expectedOperationId) throw new Error('Resolve the previous checkout before starting another.'); }
+  if (archivePrevious) { const previous = (saved.cardOperation ? await openCardRow(saved, saved.cardOperation, binding) : null) as { stage?: string; operationId?: string } | null; if (!value || !expectedOperationId || previous?.stage !== 'ready' || previous.operationId !== expectedOperationId) throw new Error('Resolve the previous checkout before starting another.'); }
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(await identityBytes(saved))))].map(byte => byte.toString(16).padStart(2, '0')).join('');
   if (digest !== binding.artifactSha256) throw new Error('Your identity changed before deposit.');
   const applicationId = cardOperationApplicationId((value as { applicationId?: unknown } | null)?.applicationId ?? BANK_APPLICATION_ID);
@@ -325,7 +332,9 @@ export async function saveCardOperation(binding: { artifactSha256: string }, val
         return;
       }
       const next = { ...current };
-      if (archivePrevious && current.cardOperation) { if ((current.cardArchive?.length ?? 0) >= 24) { tx.abort(); return; } next.cardArchive = [...(current.cardArchive ?? []), current.cardOperation]; }
+      if (archivePrevious && current.cardOperation) {
+        if (!saved.cardOperation || !new Uint8Array(current.cardOperation.iv).every((byte, i) => byte === saved.cardOperation!.iv[i]) || current.cardOperation.iv.length !== saved.cardOperation.iv.length) { tx.abort(); return; }
+        if ((current.cardArchive?.length ?? 0) >= 24) { tx.abort(); return; } next.cardArchive = [...(current.cardArchive ?? []), current.cardOperation]; }
       if (bytes) next.cardOperation = { operationId: (value as { operationId: string }).operationId, applicationId, iv, bytes }; else delete next.cardOperation; store.put(next, 'current');
     };
     tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(new Error('An unfinished card deposit already exists, or your identity changed. Reopen Deposit to check it.'));

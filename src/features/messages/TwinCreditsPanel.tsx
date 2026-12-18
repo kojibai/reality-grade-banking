@@ -1,3 +1,4 @@
+import { preparePaymentConnection } from '../../receiz/payment-connection';
 import {CurrencySend as Send} from '../assets/CurrencySend';
 import {LiveOwnership as Trade} from '../assets/LiveOwnership';
 import {assetPagePath,neuronAssetId,neuronListing} from '../../receiz/public-asset-page';
@@ -126,6 +127,7 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
  };
  const q=locking?undefined:quote;
  const expired=q&&Date.parse(q.expiresAt)<=Date.now();
+  if (active && q && !expired && !state.fundingStarted && q.cardShortfallUsdCents !== '0') preparePaymentConnection();
  const error=state.error&&<p className="bank-messaging-error" role="alert">{state.error}</p>;
  const extra=q&&state.reserveEligible&&BigInt(q.cardShortfallUsdCents)>0n&&BigInt(q.cardShortfallUsdCents)<50n?50n-BigInt(q.cardShortfallUsdCents):0n;
  return <div className="bank-twin-upgrade bank-twin-credits bank-neurons">{!account&&<button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();onBack();}}><ChevronLeft size={15}/>Back to conversation</button>}
@@ -143,7 +145,9 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
       <NeuronGlyph/>Add Neurons
     </button>}
   </div>}
-  {state.settled?<><button className="primary-button" type="button" onClick={()=>{session.newTopUp();onBack();}}>{account?'Done':'Continue your conversation'}<ArrowRight size={16}/></button><button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();}}>Add another top-up</button></>:state.fundingStarted&&state.pending&&!state.checkout?<div className="bank-neuron-confirmed" role="status"><NeuronGlyph/><strong>{q&&BigInt(q.credits).toLocaleString()} Neurons</strong><p>{q?.cardShortfallUsdCents==='0'?'Confirming your top-up…':'Preparing secure payment…'}</p></div>:state.checkout?<ReceizCardCheckout checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<>
+  {state.settled?<><button className="primary-button" type="button" onClick={()=>{session.newTopUp();onBack();}}>{account?'Done':'Continue your conversation'}<ArrowRight size={16}/></button><button className="bank-messaging-back" type="button" onClick={()=>{session.newTopUp();}}>Add another top-up</button></>:state.fundingStarted&&state.pending&&!state.checkout?<><div className="bank-neuron-confirmed" role="status"><NeuronGlyph/><strong>{q&&BigInt(q.credits).toLocaleString()} Neurons</strong><p>{q?.cardShortfallUsdCents==='0'?'Confirming your top-up…':'Preparing secure payment…'}</p></div>
+    {active && q && state.reserveEligible && q.bankContributionUsdCents !== '0' && q.cardShortfallUsdCents !== '0' &&
+      <ReceizCardCheckout key="topup" checkout={null} purpose="credits" onCheck={()=>session.check()}/>}</>:state.checkout?<><ReceizCardCheckout key="topup" checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/></>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<>
    <section className="bank-neuron-market" aria-label="NEU market">
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
        if(key==='receive')return onReceive?<button key={key} type="button" disabled={busy} onClick={onReceive}>{actions[key]}</button>:null;

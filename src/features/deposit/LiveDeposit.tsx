@@ -1,3 +1,4 @@
+import { preparePaymentConnection } from '../../receiz/payment-connection';
 import {InlineOpening} from '../../components/InlineOpening';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Banknote, Building2, Check, ChevronRight, CircleDollarSign, LockKeyhole, Package, ShieldCheck, Upload } from 'lucide-react';
@@ -44,6 +45,7 @@ export function LiveDeposit({ identity, onClose, onRefresh, resumeSessionId, onR
     const ticket = generation.current; await run(async () => { const value = await identity.holdProof(file); if (ticket === generation.current) { setDeposit(value); onRefresh(); } }); };
   const applyCardStatus=(value:CardCheckout,result:CardDepositStatus)=>{setObservedStatuses(values=>({...values,[value.sessionId]:result.status}));const firstCredit=result.status==='credited'&&!terminalCheckouts.current.has(value.sessionId);if(['credited','expired','unpaid'].includes(result.status)){terminalCheckouts.current.add(value.sessionId);setRetainedCheckouts(values=>values.filter(item=>item.sessionId!==value.sessionId));}setCardStatus(result.status);if(result.status==='credited')onRefresh();if(firstCredit)funding?.onCredited({sessionId:value.sessionId,amountUsdCents:value.amountUsdCents});};
   const checkCheckout=(value:CardCheckout)=>run(async()=>{const ticket=generation.current;try{const result=await identity.checkCardDeposit(value);if(ticket===generation.current)applyCardStatus(value,result);}catch(cause){if(ticket===generation.current)setCardStatus('needs-check');throw cause;}});
+  if (kind === 'dollars' && !checkout && !amount && !resumeSessionId) preparePaymentConnection();
   const checkCard=()=>checkout?checkCheckout(checkout):Promise.resolve();
   const cancelCheckout=(value:CardCheckout)=>run(async()=>{
     if(!identity.cancelCardDeposit)return;const ticket=generation.current,result=await identity.cancelCardDeposit(value);if(ticket!==generation.current)return;

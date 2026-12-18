@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Isolated bank storage checks</title><h1>Test-only private storage</h1><p>Run on a separate test origin, never your actual bank origin. Uses dummy bytes and observations. Creates no Receiz ID, account, deposit, payment or ownership.</p><button id="run">Run storage checks</button><pre id="output">Ready</pre><script type="module">
-import { saveDeviceIdentity, loadDeviceIdentity, saveProtectedIdentityTransport, saveWalletObservation, loadWalletObservation, restoreKnownWalletObservation, saveDepositSource, loadDepositSources, saveCardOperation, loadCardOperation, loadCardOperations, savePrivateHistoryCache, loadPrivateHistoryCache, forgetDeviceIdentity } from '/src/receiz/identity-vault.ts';
+import { saveDeviceIdentity, loadDeviceIdentity, saveProtectedIdentityTransport, saveWalletObservation, loadWalletObservation, restoreKnownWalletObservation, saveDepositSource, loadDepositSources, saveCardOperation, loadCardOperation, loadCardOperations, loadCardOperationSet, savePrivateHistoryCache, loadPrivateHistoryCache, forgetDeviceIdentity } from '/src/receiz/identity-vault.ts';
 import { parsePrivateHistoryPage } from '/src/receiz/private-history.ts';
 import { BANK_STORAGE_APPLICATION_ID } from '/src/receiz/config.ts';
 document.querySelector('#run').onclick = async () => {
@@ -104,9 +104,23 @@ document.querySelector('#run').onclick = async () => {
   await saveCardOperation(binding,{...next,stage:'ready',checkout:{sessionId:'cs_testfixture123',clientSecret:'test-only',amountUsdCents:'500'}},false,next.operationId);
   const replacements=await Promise.allSettled([saveCardOperation(binding,{...operation,operationId:'replacement-a'},true,next.operationId,true),saveCardOperation(binding,{...operation,operationId:'replacement-b'},true,next.operationId,true)]);
   assert(replacements.filter(value=>value.status==='fulfilled').length===1,'One distinct replacement wins across concurrent tabs');
+  const originalGet=IDBObjectStore.prototype.get;
+  let identityReads=0;
+  IDBObjectStore.prototype.get=function(key){if(this.name==='identity'&&key==='current')identityReads++;return originalGet.call(this,key);};
+  try{
+    for(let i=1;i<=2;i++){
+      const set=await loadCardOperationSet(binding);
+      assert(identityReads===i&&set.current===set.operations[0]&&set.operations.length===2,'One custody read per reopen with current and archived checkout '+i);
+    }
+  }finally{IDBObjectStore.prototype.get=originalGet;}
   const retained=await loadCardOperations(binding); assert(retained.length===2&&retained.some(value=>value.operationId==='next-attempt'&&value.stage==='ready'),'Known checkout retained encrypted when entering a new amount');
   let unknownRefused=false;try{await saveCardOperation(binding,{...operation,operationId:'unsafe-retry'},true,retained[0].operationId,true);}catch{unknownRefused=true;}assert(unknownRefused,'Unresolved creating attempt cannot be replaced');
   await saveCardOperation(binding,null,false,'next-attempt');assert((await loadCardOperations(binding)).length===1,'Resolving an older checkout preserves the newer attempt');
+  await saveCardOperation(binding,{...retained[0],stage:'ready'},false,retained[0].operationId);
+  await saveCardOperation(binding,{...operation,operationId:'newest'},true,retained[0].operationId,true);
+  await saveCardOperation(binding,null,false,'newest');
+  const archived=await loadCardOperationSet(binding);
+  assert(archived.current===null&&archived.operations[0].operationId===retained[0].operationId,'An archived card never becomes the current attempt');
   await forgetDeviceIdentity();let transportRefused=false;try{await saveProtectedIdentityTransport(binding,{bytes:new Uint8Array([5]),phrase:'fixture'});}catch{transportRefused=true;}assert(transportRefused&&await loadDeviceIdentity()===null,'Late protected transport cannot recreate a removed identity');
   await saveWalletObservation(binding,wallet,'2026-10-13T00:00:00Z'); assert(await loadDeviceIdentity()===null,'Late observation cannot resurrect removed custody');
   await saveDeviceIdentity(new Uint8Array([9,8,7]),'other-fixture.bin','fixture-phrase',true); let refused=false; try{await saveDepositSource(binding,source,'test-only.bin',binding.artifactSha256);}catch{refused=true;} assert(refused,'Former source refused under replaced identity'); await forgetDeviceIdentity();
