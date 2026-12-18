@@ -1,4 +1,4 @@
-import {beforeAll,expect,it,vi} from 'vitest';
+import {afterAll,beforeAll,expect,it,vi} from 'vitest';
 import {conformanceOfflineFixture} from './helpers/conformance-offline-sealer';
 import {verifyGovernanceTally,verifyGovernanceEvidence} from '../src/receiz/governance-evidence';
 import {governanceSchema,openGovernanceOriginal,sealGovernanceOriginal,type CharterRules} from '../src/receiz/governance-documents';
@@ -9,12 +9,19 @@ import type {OpenIdentity} from '../src/receiz/native-identity';
 const ports=vi.hoisted(()=>({sdk:null as unknown}));
 vi.mock('../src/receiz/client',()=>({loadReceiz:async()=>ports.sdk}));
 let first:OpenIdentity,second:OpenIdentity,rules:CharterRules;
+// Both readers open the same signed enrollment at the same simulated instant.
+// Otherwise their first requests can straddle a pulse and invert a valid vote.
+let elapsed=0;
+afterAll(()=>{vi.restoreAllMocks();});
 beforeAll(async()=>{
+ const start=performance.now();
+ vi.spyOn(performance,'now').mockImplementation(()=>start+elapsed);
  const f=await conformanceOfflineFixture({account:true}),sdk=f.runtime;ports.sdk={...await import('@receiz/sdk'),...sdk};
  async function actor(id:typeof f.identity,uid:string){
    const admission=await sdk.createReceizArtifactAdmissionEngine()(await sdk.verifyReceizArtifact(id.bytes),{profile:'identity',identityPassphrase:id.phrase});
    const binding=await sdk.readReceizIdentityPublicBinding(admission),sealer=sdk.offline.createReceizOfflineSealer({ownerIdentityAdmission:admission,store:f.store,resources:f.resources,fetch:async()=>{throw Error('NETWORK_UNAVAILABLE');}});
-   return {binding,walletReceivingAddress:()=>uid,sealRecordExport:async input=>{const result=await sealer.seal(input);return new File([new Uint8Array(result.artifactBytes)],result.filename,{type:result.mimeType});}} as OpenIdentity;
+   expect(await sealer.ready()).toBe(true);
+   return {binding,walletReceivingAddress:()=>uid,sealRecordExport:async input=>{elapsed+=6000;const result=await sealer.seal(input);return new File([new Uint8Array(result.artifactBytes)],result.filename,{type:result.mimeType});}} as OpenIdentity;
  }
  first=await actor(f.identity,'11111111-1111-4111-8111-111111111111');second=await actor(await f.otherIdentity(),'22222222-2222-4222-8222-222222222222');
  rules={name:'Open workshop',purpose:'Maintain the common workshop.',founders:[first.binding.artifactOwnerReceizId,second.binding.artifactOwnerReceizId],membership:'Named founders',decisions:'One vote each',representation:'Direct votes',amendments:'Ratify a successor',appeals:'Record an objection',treasury:'No spending authority',approvalPercent:67,minimumSupportPercent:25,voteDays:7,appealDays:2,allowMandates:true};
