@@ -183,3 +183,38 @@ it.each([599,250])('buys the Original with %i cents in the Wallet and downloads 
   expect(f.state?.current.receipt?.transferId).toBe(paid.transferId);
  }finally{await act(async()=>root.unmount());save.mockRestore();downloaded.mockRestore();}
 });
+
+it('overlaps an approved shortfall with a credential-free frame and issues only one checkout', async () => {
+ const f=hostedFixture(0), controller=f.newController();
+ await controller.ready;
+ const identity={hostedCheckout:async()=>controller} as unknown as OpenIdentity;
+ const session={open:async()=>identity,import:vi.fn(),close:vi.fn()};
+ const host=document.createElement('div'),root=createRoot(host);
+ let release!:()=>void;
+ const waiting=new Promise<void>(resolve=>{release=resolve;});
+ f.begin.mockImplementationOnce(async()=>{
+  await waiting;
+  return {sessionId:'cs_test_payment123',clientSecret:'fixture',amountUsdCents:'1000',cardFields:true as const};
+ });
+ try {
+  await act(async()=>root.render(<HostedCheckout request={{username:'merchant',amount:'10.00'}} identitySession={session}/>));
+  await act(async()=>click(host,'Continue'));
+  await settle(host,'Review payment');
+  expect(host.querySelector('iframe')).toBeNull();
+  expect(f.begin).not.toHaveBeenCalled();
+  await act(async()=>click(host,'Pay $10.00'));
+  for(let i=0;i<40&&!host.querySelector('iframe');i++)await act(async()=>{await new Promise(resolve=>setTimeout(resolve,5));});
+  const frame=host.querySelector('iframe')!;
+  expect(frame?.src).toBe('https://receiz.com/payments/embed/checkout#prepare');
+  expect(frame.name).toBe('');
+  expect(frame.hidden).toBe(true);
+  Object.defineProperty(frame,'contentWindow',{value:window,configurable:true});
+  act(()=>{window.dispatchEvent(new MessageEvent('message',{origin:'https://receiz.com',source:window,
+   data:{source:'receiz-pay-embed',type:'checkout-prepared'}}));});
+  await act(async()=>release());
+  await settle(host,'Complete your payment.');
+  expect(host.querySelector('iframe')).toBe(frame);
+  expect(frame.src).toContain('cs_test_payment123');
+  expect(f.begin).toHaveBeenCalledOnce();
+ } finally { release();await act(async()=>root.unmount()); }
+});
