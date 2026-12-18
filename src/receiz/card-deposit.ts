@@ -1,5 +1,5 @@
 import { BANK_CARD_APPLICATION_IDS, BANK_PREVIOUS_CARD_APPLICATION_ID } from './config';
-export interface CardCheckout { sessionId: string; clientSecret: string; amountUsdCents: string; }
+export interface CardCheckout { cardFields?: true; sessionId: string; clientSecret: string; amountUsdCents: string; }
 export interface CardDepositStatus { status: 'open' | 'settling' | 'credited' | 'expired' | 'unpaid'; amountPhiMicro?: string; }
 export async function cancelCardCheckout(client:{request(path:string,options:{method:'DELETE'}):Promise<unknown>},checkout:CardCheckout,accountUid:string):Promise<CardDepositStatus>{
   if(!/^cs_[a-zA-Z0-9_]{8,200}$/.test(checkout.sessionId))throw Error('Open your original card checkout.');
@@ -33,7 +33,8 @@ export function parseCardCheckout(input: unknown, expectedCents: string): CardCh
   if (envelope.ok !== true || checkout.mode !== 'embedded') throw new Error('Receiz did not return an embedded card checkout.');
   if (checkout.currency !== 'usd' || checkout.amountUsdCents !== expectedCents) throw new Error('Receiz returned a different deposit amount.');
   if (typeof checkout.sessionId !== 'string' || !/^cs_[a-zA-Z0-9_]{8,200}$/.test(checkout.sessionId) || typeof checkout.clientSecret !== 'string' || !checkout.clientSecret || checkout.clientSecret.length > 1000) throw new Error('Receiz card session could not be opened.');
-  return { sessionId: checkout.sessionId, clientSecret: checkout.clientSecret, amountUsdCents: expectedCents };
+  if (checkout.cardFields !== undefined && checkout.cardFields !== true) throw new Error('Receiz returned an unsupported payment form.');
+  return { sessionId: checkout.sessionId, clientSecret: checkout.clientSecret, amountUsdCents: expectedCents, ...(checkout.cardFields === true ? {cardFields:true as const} : {}) };
 }
 export function parseCardDepositStatus(input: unknown, expectedSession: string, expectedCents: string, expectedAccount: string): CardDepositStatus {
   const envelope = record(input), session = record(envelope.session);

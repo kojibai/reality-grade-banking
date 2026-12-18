@@ -32,3 +32,9 @@ it('preserves completed but unpaid sessions for processing recovery rather than 
  const session={sessionId:'cs_test_processing123',amountUsdCents:'1000',currency:'usd',isPaid:false,state:'complete_unpaid'};
  expect(parseCardDepositStatus({ok:true,session},session.sessionId,'1000','owner')).toEqual({status:'settling'});
 });
+it('retains the issued payment form for the exact deposit across reopening',()=>{
+  const checkout={sessionId:'cs_test_resume_1234',clientSecret:'test-secret',cardFields:true,amountUsdCents:'5000'};
+  const saved={schema:'receiz.bank.card-operation.v1',stage:'ready',operationId:'resume',amountUsdCents:'5000',checkout};
+  expect(readCardOperation(saved)?.checkout).toEqual(checkout);
+  expect(()=>readCardOperation({...saved,checkout:{...checkout,cardFields:'true'}})).toThrow('unsupported');
+});

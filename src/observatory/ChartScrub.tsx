@@ -1,6 +1,12 @@
 import {useEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react';
 
-const stamp=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'UTC'});
+// WebKit can join the same UTC date and time with “at” where the static
+// renderer uses a comma. Keep the initial chart text identical on both.
+const day=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+function stamp(at:number){
+ const date=new Date(at),hour=date.getUTCHours();
+ return day.format(date)+', '+(hour%12||12)+':'+String(date.getUTCMinutes()).padStart(2,'0')+(hour<12?' AM UTC':' PM UTC');
+}
 
 // The selected reading also drives history and trade filters. Dismiss only
 // the floating label, keeping those selections and the mounted plot intact.
@@ -78,7 +84,7 @@ export function chartPointIndex(points:readonly {at:number}[],at:number,nearest=
 }
 
 export function ChartTooltip({x,value,at,dayOnly=false,label}:{x:number;value:string;at:number;dayOnly?:boolean;label?:string}){
- return <span className="obs-chart-tooltip" style={{'--obs-chart-x':x+'%'} as CSSProperties} aria-hidden="true"><b>{value}</b><time dateTime={new Date(at).toISOString()}>{label??(dayOnly?new Date(at).toISOString().slice(0,10):stamp.format(at)+' UTC')}</time></span>;
+ return <span className="obs-chart-tooltip" style={{'--obs-chart-x':x+'%'} as CSSProperties} aria-hidden="true"><b>{value}</b><time dateTime={new Date(at).toISOString()}>{label??(dayOnly?new Date(at).toISOString().slice(0,10):stamp(at))}</time></span>;
 }
 
 /** Only the reading moves during scrubbing. The parent's plotted path stays settled. */
@@ -90,7 +96,7 @@ export function ChartInspector({points,children,nearest=false,dayOnly=false,star
  const selected=points[picked??points.length-1]??points.at(-1)!;
  const span=Math.max(1,(end??selected.at)-start),x=100*(selected.at-start)/span;
  return <div className="obs-scrub-frame" role="slider" tabIndex={0} aria-label={'Inspect '+label.toLowerCase()} aria-valuemin={1} aria-valuemax={points.length} aria-valuenow={(picked??points.length-1)+1}
-   aria-valuetext={selected.value+' · '+stamp.format(selected.at)+' UTC'}
+   aria-valuetext={selected.value+' · '+stamp(selected.at)}
    {...chartScrub(fraction=>setPicked(chartPointIndex(points,start+span*fraction,nearest)))}
    onKeyDown={event=>{const index=picked??points.length-1;
     const next={Home:0,End:points.length-1,ArrowLeft:Math.max(0,index-1),ArrowRight:Math.min(points.length-1,index+1)}[event.key];
