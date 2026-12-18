@@ -6,7 +6,7 @@ export type DocsBlock =
  | {type:'note';title:string;text:string}
  | {type:'code';language:string;text:string;caption?:string}
  | {type:'links';items:string[][]};
-export interface DocsArticle {slug:string;title:string;summary:string;group:string;sections:{title:string;blocks:DocsBlock[]}[];sources:string[][];related:string[];}
+export interface DocsArticle {slug:string;reviewed?:string;sourceRevision?:string;title:string;summary:string;group:string;sections:{title:string;blocks:DocsBlock[]}[];sources:string[][];related:string[];}
 export const docsOrigin:string;
 export const docsEdition:{reviewed:string;packages:string;ruleset:string;sourceRevision:string};
 export const docsGroups:string[];

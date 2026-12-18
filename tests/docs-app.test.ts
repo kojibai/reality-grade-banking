@@ -14,6 +14,22 @@ it('renders independent readable first paint with a shared canonical, source lin
  for(const base of ['/','/docs/']){const html=docsDocument(page,{base}),doc=parse(html);expect(doc.querySelector('h1')?.textContent).toBe(page.title);expect(doc.querySelector('link[rel=canonical]')?.getAttribute('href')).toBe(docsOrigin+'/funding/');expect(doc.querySelector('a[href="https://bankeiz.com/"]')).not.toBeNull();expect(doc.querySelector('[data-doc-search]')).not.toBeNull();expect(doc.querySelector('script[src]')?.getAttribute('src')).toBe(base+'assets/docs.js');expect(html).not.toMatch(/receiz-navigation|data-coop|serviceWorker|api\/cooperatives|type="module"/);expect(doc.querySelector('nav a[href="'+base+'payments/"]')).not.toBeNull();}
 });
 
+it('keeps article references on the displayed revision and offers the distributed checkout package first',()=>{
+ const distribution=JSON.parse(readFileSync('public/integrations/index.json','utf8'));
+ expect(docsEdition.packages).toBe(distribution.sdkVersion);
+ for(const article of docsArticles){
+  const revision=article.sourceRevision??docsEdition.sourceRevision;
+  for(const [,url] of article.sources){
+   if(url.startsWith('https://github.com/kojibai/reality-grade-banking/blob/'))expect(url,article.slug).toContain('/blob/'+revision+'/');
+  }
+ }
+ const guide=docsArticles.find(article=>article.slug==='order-payments')!;
+ for(const base of ['/','/docs/']){
+  const doc=parse(docsDocument(guide,{base}));
+  expect(doc.querySelector('main a[href$=".tgz"]')?.getAttribute('href')).toBe('https://bankeiz.com'+distribution.url);
+ }
+});
+
 it('keeps every repository source link resolvable and filters documentation locally',()=>{
  for(const p of docsArticles)for(const [,href] of p.sources){const marker='/blob/'+docsEdition.sourceRevision+'/';if(href.includes(marker))expect(existsSync(href.split(marker)[1]),href).toBe(true);}
  document.body.innerHTML=parse(docsDocument(null,{base:'/docs/'})).body.innerHTML;new Function(readFileSync('docs-app/search.js','utf8'))();const input=document.querySelector<HTMLInputElement>('[data-doc-search]')!;input.value='market nonce';input.dispatchEvent(new Event('input'));const shown=[...document.querySelectorAll<HTMLElement>('.docs-index-card')].filter(e=>!e.hidden);expect(shown.length).toBeGreaterThan(0);expect(shown.map(e=>e.getAttribute('href'))).toEqual(expect.arrayContaining(['/docs/market-trading/','/docs/market-records/']));const index=JSON.parse(document.querySelector('#docs-search-index')!.textContent!);expect(shown.every(e=>index[e.dataset.docId!].includes('market')&&index[e.dataset.docId!].includes('nonce'))).toBe(true);input.value='nothingmatches987';input.dispatchEvent(new Event('input'));expect(document.querySelector('[data-doc-search-status]')?.textContent).toContain('0 matching');input.value='';input.dispatchEvent(new Event('input'));expect([...document.querySelectorAll<HTMLElement>('.docs-index-card')].filter(e=>!e.hidden)).toHaveLength(docsArticles.length);document.body.innerHTML='';
