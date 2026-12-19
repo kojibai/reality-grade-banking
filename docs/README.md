@@ -1,5 +1,7 @@
 # Reality-grade Banking documentation
 
+[Bankeiz as a whole](bankeiz.md) · [Public briefing](releases/12.0.0-briefing.pdf) · [Operating manual](https://docs.bankeiz.com/)
+
 Reality-grade Banking is the open architecture and receiving standard published
 by this repository. Bankeiz is its live branded reference implementation, built
 on Receiz. These materials connect the implementation to its original sources,
@@ -12,7 +14,7 @@ ordinary account amount; they do not require the user to choose separate kinds
 of money. A dollar reference, an asset valuation and an executed payment each
 retain their actual meaning.
 
-## Bankeiz 12.0.0 · The proof travels
+## Bankeiz 12.0.0 · The proof-native economy is here.
 
 [Release](releases/12.0.0.md) · [Press and public briefing](releases/12.0.0-briefing.md) ·
 [Evidence and limitations](releases/12.0.0-qualification.md) · [Machine-readable facts](../public/releases/12.0.0.json)

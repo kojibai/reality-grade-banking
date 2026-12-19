@@ -4,27 +4,31 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
-## 12.0.0 — The proof travels
+## 12.0.0 — The proof-native economy is here.
 
-A held receipt opens while other history loads. A funded Note can continue
+[The complete system](docs/bankeiz.md) connects identity, money, ownership,
+commerce, communication, intelligence and governance. Version 12 carries
+that work across interruptions.
+
+A held receipt opens while other history loads. A funded Note continues
 along its permitted signed path when the global time reader is unavailable.
-A returning customer can recover a checkout with the original session.
+A returning customer recovers a checkout with the original session.
 
 - Account and Wallet retain the verified Kai point and same-account history
   across interruptions. Public entry resources prepare after first paint.
-- Profile, Market, Feed and Ledger can reuse selected public data. Changed
+- Profile, Market, Feed and Ledger reuse selected public data. Changed
   rows travel with an exact base, including withdrawals and reordering.
 - Ledger merges new activity into ordered history, shares unchanged funding
   evidence and keeps exact chain links in a smaller index.
-- Card fields follow the payment form in both directions. Preparation can
-  start before review completes. Credit still requires its own confirmation.
+- Card fields follow the payment form in both directions. Preparation
+  starts before review completes. Credit still requires its own confirmation.
 - Neuron holdings refresh in place. Receive opens the common panel. The
   witness option stays with editable Send.
 - Compact layouts, navigation feedback and 43 remastered films carry the
   work through to the interface. All nine synthesized cues now use exact
   Fibonacci pitches.
-- The public verifier can recover interrupted loads. Bankeiz retains
-  Receiz SDK, MCP Server and AI Skills 130.0.0 and earlier supported files.
+- The public verifier recovers interrupted loads. Bankeiz retains
+  Receiz SDK, MCP Server and agent skills 130.0.0 and earlier supported files.
 
 [Release story](docs/releases/12.0.0.md) · [Evidence](docs/releases/12.0.0-qualification.md) ·
 [Inventory](docs/releases/12.0.0-commit-inventory.json) · [Briefing](docs/releases/12.0.0-briefing.md)

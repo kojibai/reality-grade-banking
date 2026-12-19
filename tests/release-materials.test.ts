@@ -25,3 +25,45 @@ it('keeps public release facts, source inventory, manuals and machine entry poin
  expect(facts.assessments.adapter.financialActions).toBe(0);
  expect(read(facts.repositoryPaths.qualification)).toContain(facts.assessments.liveBaseline);
 });
+
+it('connects every operating chapter and its evidence to the current release',async()=>{
+ const {docsArticles,docsOrigin}=await import('../src/content/banking-docs.mjs');
+ const facts=json('public/releases/'+json('package.json').version+'.json');
+ const chapters=new Set<string>();
+ for(const domain of facts.domains){
+  expect(domain.review.trim().length,domain.name).toBeGreaterThan(0);
+  expect(domain.tests.length,domain.name).toBeGreaterThan(0);
+  for(const path of domain.tests)expect(statSync(path).isFile(),path).toBe(true);
+  for(const url of domain.manual)chapters.add(url);
+ }
+ expect(chapters).toEqual(new Set(docsArticles.map(article=>docsOrigin+'/'+article.slug+'/')));
+});
+
+it('leads with the complete system and uses direct language in public release copy',async()=>{
+ const {learningPages}=await import('../src/content/learning-pages.mjs');
+ const version=json('package.json').version;
+ const {repositoryPaths:paths,title}=json('public/releases/'+version+'.json');
+ const page=learningPages.find(p=>p.slug==='releases')!;
+ const publicPage=[page.title,page.intro,page.description,...page.sections.flat()].join(' ');
+ const copy:Record<string,string>={
+  'README.md':read('README.md'),[paths.notes]:read(paths.notes),
+  [paths.system]:read(paths.system),[paths.briefing]:read(paths.briefing),
+  '/releases/':publicPage,'public/llms.txt':read('public/llms.txt'),
+  'CHANGELOG.md':read('CHANGELOG.md').split(/^## /m)[1],
+  'release image':json('public/social/manifest.json').images['/releases/'].alt,
+ };
+ for(const [path,body] of Object.entries(copy)){
+  // Keep literal commands, package names, paths and source URLs intact.
+  const prose=body.replace(/```[^]*?```|`[^`]*`|\]\([^)]+\)|https?:\/\/\S+/g,' ');
+  expect(prose.match(/\b(?:may|can|should|could|might|would|AI)\b/gi),path).toBeNull();
+ }
+ for(const path of ['README.md',paths.notes,paths.system,paths.briefing,'/releases/']){
+  const opening=copy[path].replace(/\]\([^)]+\)/g,'').slice(0,1400).toLowerCase();
+  for(const term of ['identity','money','ownership','commerce','communication','intelligence','govern','independent']){
+   expect(opening,path).toContain(term);
+  }
+ }
+ for(const path of ['README.md',paths.notes,paths.briefing,'/releases/','release image']){
+  expect(copy[path],path).toContain(title);
+ }
+});
