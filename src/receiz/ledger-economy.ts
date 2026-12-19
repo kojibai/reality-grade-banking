@@ -12,7 +12,39 @@ import type {LedgerFields} from './ledger-inspection';
 import {publicSportsQuoteAtPulse} from './market-projection/project';
 import {readWalletFundingAttribution,readWalletFundingLinks} from './ledger-wallet-fifo';
 
-type RelationIndex=Map<string,PublicRecord[]>;
+// Most chain references are unique. Store row positions, not a prefixed
+// string and a one-element array for both hashes of every action. Buckets
+// only narrow the search. Full equality still decides each relationship.
+type ChainField='entryHash'|'prevHash';
+class ChainLinks {
+ private readonly heads:Uint32Array;
+ private readonly next:Uint32Array;
+ constructor(private readonly rows:readonly PublicRecord[],private readonly field:ChainField){
+  this.heads=new Uint32Array(Math.min(65536,rows.length));
+  this.next=new Uint32Array(rows.length);
+ }
+ private bucket(hash:string){
+  // Avoid allocating a substring for each position. The complete hash is
+  // compared in find(), including on older non-hex references.
+  let bucket=0;
+  for(let i=0;i<4;i++)bucket=(bucket*31+hash.charCodeAt(i))|0;
+  return (bucket>>>0)%this.heads.length;
+ }
+ add(i:number,hash:string){
+  const bucket=this.bucket(hash);
+  this.next[i]=this.heads[bucket];
+  this.heads[bucket]=i+1;
+ }
+ find(hash:string){
+  const matches:PublicRecord[]=[];
+  for(let pos=this.heads[this.bucket(hash)];pos;pos=this.next[pos-1]){
+   const row=this.rows[pos-1];
+   if(row.evidence[this.field]===hash)matches.push(row);
+  }
+  return matches;
+ }
+}
+type RelationIndex=Map<string,PublicRecord[]> & {entriesByHash?:ChainLinks;followingByHash?:ChainLinks};
 const noReferences:readonly string[]=[];
 function references(record:PublicRecord){
  const v=record.valueOperands;
@@ -30,16 +62,24 @@ export function indexLedgerRelations(records:readonly PublicRecord[]):RelationIn
   else if(currency)put(currencyLedgerKey(currency.assetId,currency.symbol),record);
   if(record.evidence.transferId)put(`transfer:${record.evidence.transferId}`,record);
   const payment=ledgerPaymentReference(record);if(payment&&payment!==record.evidence.transferId)put(`transfer:${payment}`,record);
-  if(record.evidence.entryHash)put(`entry:${record.evidence.entryHash}`,record);
-  if(record.evidence.prevHash)put(`previous:${record.evidence.prevHash}`,record);
+ }
+ // Insert backwards to preserve display order even for forks.
+ for(let i=records.length-1;i>=0;i--){
+  const {entryHash,prevHash}=records[i].evidence;
+  if(entryHash)(index.entriesByHash??=new ChainLinks(records,'entryHash')).add(i,entryHash);
+  if(prevHash)(index.followingByHash??=new ChainLinks(records,'prevHash')).add(i,prevHash);
  }
  return index;
 }
 export function ledgerRelatedRecords(record:PublicRecord,index:RelationIndex){
  const related=new Map<string,{record:PublicRecord;relation:string}>();
- const add=(key:string|undefined,relation:string)=>{if(!key)return;for(const candidate of index.get(key)??[])if(candidate.id!==record.id&&!related.has(candidate.id))related.set(candidate.id,{record:candidate,relation});};
- if(record.evidence.prevHash)add(`entry:${record.evidence.prevHash}`,'Previous entry');
- if(record.evidence.entryHash)add(`previous:${record.evidence.entryHash}`,'Following entry');
+ const include=(candidate:PublicRecord,relation:string)=>{
+  if(candidate.id!==record.id&&!related.has(candidate.id))related.set(candidate.id,{record:candidate,relation});
+ };
+ const add=(key:string,relation:string)=>{for(const candidate of index.get(key)??[])include(candidate,relation);};
+ const {prevHash,entryHash}=record.evidence;
+ if(prevHash)for(const row of index.entriesByHash?.find(prevHash)??[])include(row,'Previous entry');
+ if(entryHash)for(const row of index.followingByHash?.find(entryHash)??[])include(row,'Following entry');
  if(record.evidence.transferId)add(`transfer:${record.evidence.transferId}`,'Same transfer reference');
  const payment=ledgerPaymentReference(record);if(payment&&payment!==record.evidence.transferId)add(`transfer:${payment}`,'Same transfer reference');
  for(const key of references(record))add(`object:${key}`,'Same object reference');

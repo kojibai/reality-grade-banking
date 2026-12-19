@@ -59,7 +59,7 @@ export function LedgerInspector({liveNeuron=false,sourceReader,record,value,curr
  const receiptRecord=useMemo(()=>originalInspection&&(originalInspection.report.proofHistory||originalInspection.report.causalLineage)?{...record,details:{...record.details,...(originalInspection.report.proofHistory?{proofHistory:originalInspection.report.proofHistory as unknown as LedgerFields,proofHistoryArtifactDigest:originalInspection.report.artifactSha256}:{}),...(originalInspection.report.causalLineage?{causalLineage:originalInspection.report.causalLineage as unknown as LedgerFields}:{})}}:record,[record,originalInspection]);
  const document=useMemo(()=>({...ledgerInspectionDocument(receiptRecord,value),valuation:valuation??null,fundingTrace:ledgerInspectedProvenance(record,originalInspection?.report)??ledgerFundingTrace(record)}),[record,receiptRecord,value,valuation,originalInspection]);
  const exactJson=()=>JSON.stringify(document,null,2),link=useMemo(()=>receiptMode?null:receiptRecord===record&&preparedReceipt!==undefined?preparedReceipt:receiptLink(receiptRecord,value,valuation),[receiptMode,receiptRecord,record,preparedReceipt,value,valuation]);
- const related=relations?ledgerRelatedRecords(record,relations):[];
+ const related=useMemo(()=>relations?ledgerRelatedRecords(record,relations):[],[record,relations]);
  const details=document.details,original=typeof details.originalUrl==='string'?details.originalUrl:null,reading=typeof details.readingUrl==='string'?details.readingUrl:null;
  const carriedAsset=record.source==='proofs'?readPublicProofPresentation(details.publicAsset):null;
  const imageProof=carriedAsset&&carriedAsset.id===record.sourceId&&carriedAsset.originalUrl===original

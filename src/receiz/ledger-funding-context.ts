@@ -15,11 +15,14 @@ const reserveSources=new Set(['stripe_checkout_wallet_deposit','stripe_checkout_
 type Page={nodes:Record<string,FundingNode>;roots:Map<string,FundingRef>;coverage:Record<string,unknown>};
 const pages=new WeakMap<object,Page>();
 const closures=new WeakMap<object,Map<string,LedgerFundingContext>>();
-function page(raw:unknown):Page|undefined{
+function page(raw:unknown,heldPage?:Page):Page|undefined{
  const v=object(raw);if(v.schema!=='receiz.wallet.funding-context.v1')return;const held=pages.get(v);if(held)return held;
  if(Object.keys(object(v.nodes)).length>10001)return;
  const nodes:Record<string,FundingNode>=Object.create(null);
  for(const [id,rawNode]of Object.entries(object(v.nodes))){
+  // A display marker can extend an already-read graph. Only reuse the
+  // identical normalized node at this key. Parse all new or replaced input.
+  if(rawNode&&heldPage?.nodes[id]===rawNode){nodes[id]=heldPage.nodes[id];continue;}
   const n=object(rawNode),own=ref(n.ref);if(!own||key(own)!==id||!Array.isArray(n.parents)||n.parents.length>10001)return;
   const parents=n.parents.map(ref);if(parents.some(v=>!v))return;
   const node:FundingNode={ref:own,parents:parents as FundingRef[]};
@@ -47,12 +50,17 @@ export function readLedgerFundingContext(raw:unknown,eventId?:string):LedgerFund
  const root=eventId?parsed.roots.get(eventId)??parsed.roots.get('transfer:'+eventId)??parsed.roots.get('debit:'+eventId)??parsed.roots.get('credit:'+eventId)??parsed.roots.get('note:'+eventId):parsed.roots.size===1?[...parsed.roots.values()][0]:undefined;if(!root)return;
  const held=closures.get(raw as object)?.get(key(root));if(held)return held;
  const missing=new Map<string,FundingRef>(),continuations=new Map<string,FundingRef>(),active=new Set<string>(),done=new Set<string>();
- const stack:{ref:FundingRef;exit:boolean}[]=[{ref:root,exit:false}];
- while(stack.length){const current=stack.pop()!,id=key(current.ref);if(current.exit){active.delete(id);done.add(id);continue;}if(active.has(id)){missing.set(id,current.ref);continue;}if(done.has(id))continue;
-  const node=parsed.nodes[id];if(!node){missing.set(id,current.ref);continue;}
+ // Reuse the actual reference on entry and its computed key on exit.
+ const stack:(FundingRef|string)[]=[root];
+ while(stack.length){
+  const current=stack.pop()!;
+  if(typeof current==='string'){active.delete(current);done.add(current);continue;}
+  const id=key(current);
+  if(active.has(id)){missing.set(id,current);continue;}if(done.has(id))continue;
+  const node=parsed.nodes[id];if(!node){missing.set(id,current);continue;}
   if(node.proofBasis?.unresolvedContributions)missing.set('unresolved:'+id,{kind:'proof-basis',id:'unresolved:'+id});
-  if(!node.parents.length&&!node.objectIds?.length&&!node.originalDigest&&!node.proofBasis&&!reserveSources.has(node.source??''))missing.set(id,current.ref);
-  active.add(id);stack.push({ref:current.ref,exit:true});for(const parent of node.parents)stack.push({ref:parent,exit:false});
+  if(!node.parents.length&&!node.objectIds?.length&&!node.originalDigest&&!node.proofBasis&&!reserveSources.has(node.source??''))missing.set(id,current);
+  active.add(id);stack.push(id);for(const parent of node.parents)stack.push(parent);
  }
  const carried=object(parsed.coverage[key(root)]??parsed.coverage);for(const value of Array.isArray(carried.continuations)?carried.continuations:[]){const r=ref(value);if(r&&!parsed.nodes[key(r)]){continuations.set(key(r),r);missing.delete(key(r));}}
  const nodes:Record<string,FundingNode>=Object.create(null);for(const id of done)nodes[id]=parsed.nodes[id];
@@ -82,7 +90,8 @@ function matchingFundingRoot(record:PublicRecord,context:LedgerFundingContext){
  }
  return root;
 }
-export function applyLedgerFundingContext(record:PublicRecord,raw:unknown):PublicRecord{
+export function applyLedgerFundingContext(record:PublicRecord,raw:unknown,base?:LedgerFundingContext):PublicRecord{
+ if(base&&!page(raw,pages.get(base)))return record;
  const context=fundingContextForRecord(record,raw);if(!context)return record;
  const root=matchingFundingRoot(record,context);if(!root)return record;
  const attribution=root.attribution;

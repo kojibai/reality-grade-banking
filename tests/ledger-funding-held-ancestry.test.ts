@@ -1,6 +1,7 @@
 import {expect,it,vi} from 'vitest';
 import {mergePublicRecords,parsePublicNetworkPage,type PublicRecord} from '../src/receiz/public-network';
-import {enrichWalletFundingContext} from '../src/receiz/ledger-wallet-enrichment';
+import {applyLedgerFundingContext,readLedgerFundingContext} from '../src/receiz/ledger-funding-context';
+import {enrichWalletFundingContext,type PublicFundingView} from '../src/receiz/ledger-wallet-enrichment';
 import {ledgerFundingTrace} from '../src/receiz/ledger-funding-trace';
 import {completeLedgerReceipt,readLedgerReceipt,receiptDisplayRecord} from '../src/receiz/ledger-receipts';
 const asset='20000000-0000-4000-8000-000000000001';
@@ -94,4 +95,34 @@ it.each(['public-source-projection','account-source-projection'] as const)('open
 it('opens an empty personal history without inspecting any public rows',()=>{
  const sources=new Proxy(records(),{get(){throw Error('Unexpected public history read');}});
  expect(enrichWalletFundingContext([],sources)).toEqual([]);
+});
+
+it('reuses the public funding join across unrelated arrivals and drops stale or private operands',()=>{
+ const view:PublicFundingView={},[selected,parent]=records();
+ const [other]=parsePublicNetworkPage('actions',{ok:true,actions:[{id:'new',actionKind:'record',summary:'New'}]}).records;
+ const read=(rows:PublicRecord[])=>enrichWalletFundingContext(rows,rows,view);
+ const first=read([selected,parent])[0],joined=view.current;
+ expect(ledgerFundingTrace(first).context?.coverage.status).toBe('complete');
+ for(let i=0;i<8;i++){
+  expect(read([{...other,id:'actions:'+i},selected,parent])[1]).toBe(first);
+  expect(view.current).toBe(joined);
+ }
+ const thin={...parent,details:{}};
+ expect(ledgerFundingTrace(read([selected,thin])[0]).context?.coverage.status).toBe('incomplete');
+ expect(view.current).not.toBe(joined);
+ expect(ledgerFundingTrace(read([selected,parent])[0]).context?.coverage.status).toBe('complete');
+ read(records('account-source-projection'));expect(view.current).toBeUndefined();
+ read([selected]);read([]);expect(view.current).toBeUndefined();
+});
+
+it('shares unchanged parsed nodes and reads changed nodes before binding a funding root',()=>{
+ const [selected]=records();
+ const base=readLedgerFundingContext(selected.details?.fundingContext)!;
+ const key='transfer:tx:selected',root=base.nodes[key];
+ const extended={...base,nodes:{...base.nodes,'credit:parent':{ref:{kind:'credit',id:'parent'},parents:[],source:'wallet_deposit'}}};
+ const next=applyLedgerFundingContext(selected,extended,base);
+ const held=readLedgerFundingContext(next.details?.fundingContext)!;
+ expect(held.nodes[key]).toBe(root);expect(held.coverage.status).toBe('complete');
+ const changed={...extended,nodes:{...extended.nodes,[key]:{...root,amountUsdCents:'28'}}};
+ expect(applyLedgerFundingContext(selected,changed,base)).toBe(selected);
 });

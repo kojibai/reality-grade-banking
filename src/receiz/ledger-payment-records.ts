@@ -87,6 +87,8 @@ export function ledgerPaymentReference(record:PublicRecord):string|null{
  }
  references.set(record,key);return key;
 }
+const noExecutions:PublicRecord[]=[];
+Object.freeze(noExecutions);
 export type LedgerPaymentGroup={record:PublicRecord;executionRecords:PublicRecord[];proofGraphRecord?:PublicRecord};
 /** Presentation grouping only: retain every original row and evidence field.
  * Contradictory amounts and ambiguous movement references stay separate. */
@@ -111,8 +113,13 @@ export function groupLedgerPaymentRecords(records:readonly PublicRecord[],option
   if(!movement||movement.authority!==record.authority||movement.amountUsdCents===null||movement.amountUsdCents!==record.amountUsdCents||movement.valueOperands?.amountPhiMicro&&record.valueOperands?.amountPhiMicro&&movement.valueOperands.amountPhiMicro!==record.valueOperands.amountPhiMicro)continue;
   const group=executions.get(movement);if(group)group.push(record);else executions.set(movement,[record]);included.add(record);
  }
- return records.filter(record=>!included.has(record)).map(record=>{
+ const groups:LedgerPaymentGroup[]=[];
+ for(const record of records){
+  if(included.has(record))continue;
   const proofGraphRecord=graphRecords.get(record);
-  return {record,executionRecords:executions.get(record)??[],...(proofGraphRecord?{proofGraphRecord}:{})};
- });
+  const group:LedgerPaymentGroup={record,executionRecords:executions.get(record)??noExecutions};
+  if(proofGraphRecord)group.proofGraphRecord=proofGraphRecord;
+  groups.push(group);
+ }
+ return groups;
 }

@@ -21,6 +21,7 @@ let choices: Partial<Record<Channel, boolean>> = {};
 let settings: Preferences | undefined;
 let motion: MediaQueryList | undefined;
 let audio: AudioContext | undefined;
+let routing: Promise<void> | undefined;
 let generation = 0;
 let quietUntil = 0;
 let playing = 0;
@@ -54,6 +55,7 @@ function release() {
   cancelSetup?.();
   cancelSetup = undefined;
   coldCue = undefined;
+  routing = undefined;
   const old = audio;
   audio = undefined;
   playing = 0;
@@ -142,24 +144,90 @@ function tone(ctx: AudioContext, at: number, hz: number, duration: number, level
   return disconnect;
 }
 
+function audioConstructor() {
+  return window.AudioContext ?? (window as Window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+}
+
+function openAudio(prepare = false) {
+  const Audio = audioConstructor();
+  if (!Audio) return;
+  // Browsers with output routing can connect the default speaker
+  // asynchronously. Leave the sample rate and device choice to the browser.
+  if (prepare && typeof (Audio.prototype as RoutedAudio).setSinkId === 'function') {
+    const options = {latencyHint:'interactive',sinkId:{type:'none'}} as const;
+    return new Audio(options);
+  }
+  return new Audio({latencyHint:'interactive'});
+}
+
+type RoutedAudio = AudioContext & {setSinkId?: (id: string) => Promise<void>};
+
+// Prepare the same context after navigation has painted. No oscillator
+// or resume until an actual gesture. A press wins over queued work.
+export function prepareNavigationAudio() {
+  if (typeof requestAnimationFrame !== 'function' || !audioConstructor()) return;
+  let cancel: (() => void) | undefined;
+  const prepare = () => {
+    if (document.hidden || audio || cancelSetup || !feedbackPreferences().sound) return;
+    const open = () => {
+      if (cancelSetup !== cancel) return;
+      cancelSetup = undefined;
+      if (document.hidden || audio || !settings?.sound) return;
+      try {
+        const ctx: RoutedAudio | undefined = openAudio(true);
+        audio = ctx;
+        if (!ctx) return;
+        void ctx.suspend().catch(() => { if (audio === ctx && !resuming && !playing) release(); });
+        // A routing failure must never leave later gestures on a silent sink.
+        if (ctx.setSinkId) {
+          routing = ctx.setSinkId('');
+          void routing.then(
+            () => { if (audio === ctx) routing = undefined; },
+            () => { if (audio === ctx) release(); },
+          );
+        }
+      } catch { release(); }
+    };
+    const paint = requestAnimationFrame(() => {
+      if (cancelSetup !== cancel) return;
+      if (typeof requestIdleCallback === 'function' && typeof cancelIdleCallback === 'function') {
+        const work = requestIdleCallback(open);
+        cancel = () => cancelIdleCallback(work);
+      } else {
+        const task = window.setTimeout(open, 0);
+        cancel = () => window.clearTimeout(task);
+      }
+      cancelSetup = cancel;
+    });
+    cancel = () => cancelAnimationFrame(paint);
+    cancelSetup = cancel;
+  };
+  prepare();
+  document.addEventListener('visibilitychange', prepare);
+  return () => {
+    document.removeEventListener('visibilitychange', prepare);
+    if (cancel && cancelSetup === cancel) { cancel(); cancelSetup = undefined; }
+  };
+}
+
 // Opening a hardware audio device can synchronously block for many frames.
 // Let the initiating UI paint first. Coalesce a fast result into that same
 // first cue and discard late audio rather than replaying it on a later touch.
 function sound(kind: Touch | Outcome, result: boolean, at: number) {
-  if (audio) { resumeCue(audio,kind,result,at); return; }
+  if (audio) { resumeCue(audio,kind,result,at,true); return; }
   if (result && !coldCue) return;
-  const Audio = window.AudioContext ?? (window as Window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
-  if (!Audio) return;
+  if (!audioConstructor()) return;
+  if (coldCue) { coldCue = {kind,result,at}; return; }
+  cancelSetup?.();
   coldCue = {kind,result,at};
-  if (cancelSetup) return;
   const setup = () => {
     cancelSetup = undefined;
     const cue = coldCue;
     coldCue = undefined;
     if (!cue || document.hidden || !settings?.sound) return;
     try {
-      audio = new Audio({latencyHint:'interactive'});
-      resumeCue(audio,cue.kind,cue.result,cue.at);
+      audio = openAudio();
+      if (audio) resumeCue(audio,cue.kind,cue.result,cue.at);
     } catch { release(); }
   };
   const paint = requestAnimationFrame(() => {
@@ -170,22 +238,43 @@ function sound(kind: Touch | Outcome, result: boolean, at: number) {
   cancelSetup = () => cancelAnimationFrame(paint);
 }
 
-function resumeCue(ctx: AudioContext, kind: Touch | Outcome, result: boolean, at: number) {
+function resumeCue(ctx: AudioContext, kind: Touch | Outcome, result: boolean, at: number, prepared=false) {
   const warm = playing > 0 || idle !== undefined;
   cancelIdleSuspend();
-  if (ctx.state === 'running' && warm && !resuming) {
+  if (ctx.state === 'running' && warm && !resuming && !routing) {
     renderCue(ctx, kind, result);
     return;
   }
   // A mobile audio route may stay suspended indefinitely. Keep one resume
   // promise and replace the pending cue instead of retaining every tap.
   if (resuming) { resuming = {kind,result,at}; return; }
-  resuming = {kind,result,at};
-  void ctx.resume().then(() => {
+  const requested = {kind,result,at};
+  resuming = requested;
+  // Resume within the user gesture. If the default device is still
+  // connecting, only the newest cue may play once both operations finish.
+  const resume = routing ? Promise.all([ctx.resume(), routing]) : ctx.resume();
+  // Schedule a fresh tap on the prepared audio clock in the gesture.
+  // Waiting for the promise callback can put it behind an entire render.
+  // Keep results and late cold starts on the original expiry path.
+  const scheduled = prepared && !routing && kind === 'tap' && ctx.state !== 'closed';
+  if (scheduled) {
+    renderCue(ctx, kind, result);
+    const deadline = window.setTimeout(() => {
+      cancelSetup = undefined;
+      if (audio === ctx && ctx.state !== 'running') retireTap?.();
+    }, unit * phi ** 2);
+    cancelSetup = () => window.clearTimeout(deadline);
+  }
+  void resume.then(() => {
     if (audio !== ctx) return;
+    if (scheduled) { cancelSetup?.(); cancelSetup = undefined; }
     const cue = resuming;
     resuming = undefined;
     if (!cue || document.hidden || ctx.state !== 'running') return;
+    if (scheduled && cue === requested) {
+      if (!playing) suspendWhenIdle(ctx);
+      return;
+    }
     if (performance.now() - cue.at > unit * phi ** 2) {
       suspendWhenIdle(ctx);
       return;

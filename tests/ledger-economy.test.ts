@@ -26,3 +26,16 @@ it('keeps a carried event snapshot trace at its event coordinate rather than att
  expect(ledgerValuationContext(row,index)).toMatchObject({calculationKind:'carried-card-snapshot',evaluationPulse:'12000000',cardValueUsdCents:'9900'});
  expect(ledgerValuationContext(row,index)).not.toHaveProperty('intrinsicFunction');
 });
+
+it('keeps every exact chain link in source order across colliding hash prefixes',()=>{
+ const a='1234'+'a'.repeat(60),b='1234'+'b'.repeat(60),c='1234'+'c'.repeat(60);
+ const rows=parsePublicNetworkPage('actions',{ok:true,actions:[
+  {id:'current',entryHash:b,prevHash:a},{id:'left',prevHash:b},{id:'right',prevHash:b},
+  {id:'other',entryHash:c,prevHash:c},{id:'original',entryHash:a}
+ ]}).records;
+ const index=indexLedgerRelations(rows),selected=rows.find(row=>row.sourceId==='current')!;
+ const related=ledgerRelatedRecords(selected,index);
+ expect(related.map(item=>item.record.sourceId)).toEqual(['original',...rows.filter(row=>row.evidence.prevHash===b).map(row=>row.sourceId)]);
+ expect(related.map(item=>item.relation)).toEqual(['Previous entry','Following entry','Following entry']);
+ expect(index.size).toBe(0);
+});

@@ -2,7 +2,7 @@
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach, expect, it, vi} from 'vitest';
-import {beginFeedback, feedback, feedbackPreferences, setFeedback} from '../src/core/interaction-feedback';
+import {beginFeedback, feedback, feedbackPreferences, prepareNavigationAudio, setFeedback} from '../src/core/interaction-feedback';
 import {AppearanceSettings} from '../src/features/account/AppearanceSettings';
 
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
@@ -200,4 +200,106 @@ it('does not lose navigation ticks when the browser delays ended callbacks',asyn
  waves[12].onended();
  vi.advanceTimersByTime(2500);
  expect(suspend).toHaveBeenCalledOnce();
+});
+
+it('prepares one silent context after paint and schedules the first tap before a busy render',async()=>{
+ setup();
+ const resume=vi.spyOn(TestAudio.prototype,'resume');
+ vi.stubGlobal('requestIdleCallback',undefined);
+ const dispose=prepareNavigationAudio();
+ try{
+  expect(create).not.toHaveBeenCalled();
+  await flushAudio();
+  expect(create).toHaveBeenCalledOnce();expect(suspend).toHaveBeenCalledOnce();
+  expect(resume).not.toHaveBeenCalled();expect(started).not.toHaveBeenCalled();
+  document.dispatchEvent(new Event('visibilitychange'));
+  feedback('tap');
+  expect(started).toHaveBeenCalledOnce();expect(resume).toHaveBeenCalledOnce();
+  await flushAudio();
+  expect(started).toHaveBeenCalledOnce();expect(create).toHaveBeenCalledOnce();
+  window.dispatchEvent(new Event('pagehide'));
+  expect(close).toHaveBeenCalledOnce();
+ }finally{dispose?.();}
+});
+
+it('lets the gesture take over pending preparation and never opens after mute or unmount',async()=>{
+ setup();
+ let idle!:()=>void;
+ vi.stubGlobal('requestIdleCallback',(callback:()=>void)=>{idle=callback;return 42;});
+ const cancel=vi.fn();vi.stubGlobal('cancelIdleCallback',cancel);
+ const dispose=prepareNavigationAudio();
+ await Promise.resolve();dispose?.();idle();
+ expect(create).not.toHaveBeenCalled();
+ const stop=prepareNavigationAudio();
+ try{
+  await Promise.resolve();setFeedback('sound',false);idle();
+  expect(create).not.toHaveBeenCalled();
+ }finally{stop?.();}
+ localStorage.removeItem('bankeiz.interaction-feedback.v1');
+ window.dispatchEvent(new StorageEvent('storage',{key:null}));
+ const finish=prepareNavigationAudio();
+ try{
+  await Promise.resolve();feedback('tap');idle();
+  expect(cancel).toHaveBeenCalledTimes(3);
+  await flushAudio();
+  expect(create).toHaveBeenCalledOnce();expect(started).toHaveBeenCalledOnce();
+ }finally{finish?.();}
+});
+
+it('retires a prepared tick when a suspended route fails to wake in time',async()=>{
+ setup();
+ vi.stubGlobal('requestIdleCallback',undefined);
+ let wake!:()=>void;
+ vi.spyOn(TestAudio.prototype,'resume').mockImplementationOnce(()=>new Promise<void>(resolve=>{wake=resolve;}));
+ const dispose=prepareNavigationAudio();
+ try{
+  await flushAudio();vi.useFakeTimers();
+  vi.spyOn(TestAudio.prototype,'createOscillator').mockImplementationOnce(function(this:TestAudio){
+   this.state='suspended';
+   const wave={frequency:param(),start:started,stop:ended,connect:vi.fn(),disconnect:vi.fn(),onended:()=>{}};
+   waves.push(wave);return wave;
+  });
+  feedback('tap');expect(started).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(150);expect(waves[0].onended).toBeNull();
+  wake();await Promise.resolve();
+  expect(started).toHaveBeenCalledOnce();
+ }finally{dispose?.();}
+});
+
+it('connects only the default output asynchronously and recovers from rejected routing',async()=>{
+ setup();
+ vi.stubGlobal('requestIdleCallback',undefined);
+ const options:unknown[]=[],route=vi.fn().mockRejectedValue(new Error('unsupported route'));
+ class Routed extends TestAudio {
+  constructor(input:unknown){super();options.push(input);}
+  setSinkId(id:string){return route(id);}
+ }
+ vi.stubGlobal('AudioContext',Routed);
+ const dispose=prepareNavigationAudio();
+ try{
+  await flushAudio();
+  expect(options).toEqual([{latencyHint:'interactive',sinkId:{type:'none'}}]);
+  expect(route).toHaveBeenCalledExactlyOnceWith('');
+  expect(close).toHaveBeenCalledOnce();
+  feedback('tap');await flushAudio();
+  expect(options[1]).toEqual({latencyHint:'interactive'});
+  expect(started).toHaveBeenCalledOnce();expect(route).toHaveBeenCalledOnce();
+ }finally{dispose?.();}
+});
+
+it('never spends the first tick on a silent output while the default device connects',async()=>{
+ setup();
+ vi.stubGlobal('requestIdleCallback',undefined);
+ let connect!:()=>void;
+ const route=new Promise<void>(resolve=>{connect=resolve;});
+ class Routed extends TestAudio { setSinkId(){return route;} }
+ vi.stubGlobal('AudioContext',Routed);
+ const dispose=prepareNavigationAudio();
+ try{
+  await flushAudio();
+  feedback('tap');await Promise.resolve();
+  expect(vibrate).toHaveBeenCalledOnce();expect(started).not.toHaveBeenCalled();
+  connect();await flushAudio();
+  expect(started).toHaveBeenCalledOnce();expect(create).toHaveBeenCalledOnce();
+ }finally{dispose?.();}
 });

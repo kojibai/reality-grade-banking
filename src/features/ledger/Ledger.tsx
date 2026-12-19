@@ -32,7 +32,7 @@ import { useLedgerValueSource } from './useLedgerValueSource';
 import { PUBLIC_SOURCES, mergePublicRecords, type PublicRecord } from '../../receiz/public-network';
 import type { PersonalHistory } from '../../receiz/personal-history';
 import { usePublicNetwork } from '../../receiz/usePublicNetwork';
-import {enrichWalletFundingContext} from '../../receiz/ledger-wallet-enrichment';
+import {enrichWalletFundingContext,type PublicFundingView} from '../../receiz/ledger-wallet-enrichment';
 import type { usePrivateHistory } from '../../receiz/usePrivateHistory';
 
 const sourceLabels = { actions: 'Recorded actions', wallet: 'Wallet movements', graph: 'Proof Graph', proofs: 'Showcase proofs' };
@@ -91,7 +91,8 @@ export function Ledger({ sourceReader,active = true, personalHistory = null, pri
   }
   const toggleExpanded=useCallback((id:string)=>setExpanded(current=>current===id?null:id),[]);
   const { records:sourceRecords, sources, bootstrap, capturedAt, refresh, loadMore } = usePublicNetwork(active && tab === 'public');
-  const records=useMemo(()=>enrichWalletFundingContext(sourceRecords,sourceRecords),[sourceRecords]);
+  const funding=useMemo<PublicFundingView>(()=>({}),[]);
+  const records=useMemo(()=>enrichWalletFundingContext(sourceRecords,sourceRecords,funding),[sourceRecords,funding]);
   const sentinel = useRef<HTMLDivElement | null>(null), privateSentinel = useRef<HTMLDivElement | null>(null);
   // Prepare private history on its first opening, then retain it across tabs.
   // A tab switch changes the view, not the already held source relationships.

@@ -35,7 +35,7 @@ import { LedgerInspector } from '../features/ledger/LedgerInspector';
 import { LedgerValue } from '../features/ledger/LedgerValue';
 import { useLedgerValueSource } from '../features/ledger/useLedgerValueSource';
 import {indexLedgerRelations,ledgerCurrentAssetValue,ledgerValuationContext} from '../receiz/ledger-economy';
-import {enrichWalletFundingContext} from '../receiz/ledger-wallet-enrichment';
+import {enrichWalletFundingContext,type PublicFundingView} from '../receiz/ledger-wallet-enrichment';
 import {useScrollReveal} from '../core/useScrollReveal';
 
 const sourceNames:Record<PublicSource,string>={actions:'Actions',wallet:'Transactions',graph:'Proof Graph',proofs:'Proof objects'};
@@ -84,7 +84,8 @@ function LedgerContents({active=true,initialHref,initialFilter='all',initialForm
   const href=()=>typeof location==='undefined'?(initialHref??'https://bankeiz.com/ledger/'):initialHref??location.href;
   const archive=captured?.archive;
   const liveValueSource=useLedgerValueSource(active&&!archive),valueSource=archive?null:liveValueSource;
-  const enrichedRecords=useMemo(()=>archive?archive.records:enrichWalletFundingContext(liveLedger.records,liveLedger.records),[archive,liveLedger.records]);
+  const funding=useMemo<PublicFundingView>(()=>({}),[archive]);
+  const enrichedRecords=useMemo(()=>archive?archive.records:enrichWalletFundingContext(liveLedger.records,liveLedger.records,funding),[archive,liveLedger.records,funding]);
   const ledger=useMemo(()=>archive?{...liveLedger,records:enrichedRecords,capturedAt:archive.capturedAt,bootstrap:false,sources:Object.fromEntries(PUBLIC_SOURCES.map(source=>[source,{status:'stale' as const,complete:archive.coverage.find(item=>item.source===source)?.complete===true,busy:false,cursor:null,error:null}]))}:{...liveLedger,records:enrichedRecords},[archive,liveLedger,enrichedRecords]);
   const [selection,setSelection]=useState(()=>readPublicLedgerSelection(href())),[selectedReceipt,setSelectedReceipt]=useState(()=>initialLedgerReceipt(href())),[receiptError,setReceiptError]=useState(false);
   useEffect(()=>{const changed=()=>{const next=readPublicLedgerSelection(location.href);setSelection(next);setSelectedReceipt(initialLedgerReceipt(location.href));setReceiptError(false);if(next){setSearch(next.search);setFilter('all');setShown(60);}};if(initialHref&&location.href!==initialHref)changed();addEventListener('popstate',changed);addEventListener('hashchange',changed);addEventListener('receiz-bank:surface',changed);return()=>{removeEventListener('popstate',changed);removeEventListener('hashchange',changed);removeEventListener('receiz-bank:surface',changed);};},[initialHref]);
