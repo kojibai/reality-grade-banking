@@ -15,7 +15,7 @@ export interface IdentityArtworkRuntime {
 }
 
 let runtime: Promise<IdentityArtworkRuntime> | undefined;
-function loadArtwork(): Promise<IdentityArtworkRuntime> {
+export function loadArtwork(): Promise<IdentityArtworkRuntime> {
   const url = new URL(`/native/identity-artwork.v129.mjs?build=${artworkBuild.moduleSha256}`, location.origin).href;
   return runtime ??= import(/* @vite-ignore */ url).catch(error => { runtime = undefined; throw error; });
 }

@@ -134,3 +134,24 @@ it('keeps the entrance artwork visible during cold restore and removes it immedi
   expect(host.querySelector('.account-opening-screen')).toBeNull();
   expect(host.querySelector('.identity-entrance')?.hasAttribute('hidden')).toBe(false);
 });
+
+it('prepares public files after the home frame without creating an identity or invoking recovery',async()=>{
+ const frames:FrameRequestCallback[]=[],idle:IdleRequestCallback[]=[];
+ vi.stubGlobal('requestAnimationFrame',(fn:FrameRequestCallback)=>frames.push(fn));
+ vi.stubGlobal('requestIdleCallback',(fn:IdleRequestCallback)=>idle.push(fn));
+ vi.stubGlobal('cancelIdleCallback',vi.fn());
+ vi.stubGlobal('caches',undefined);
+ const network=vi.fn(async(_path:string)=>new Response(new Uint8Array([1,2])));
+ vi.stubGlobal('fetch',network);
+ const props=render({active:true});
+ expect(network).not.toHaveBeenCalled();
+ for(const frame of frames.slice())frame(0);
+ expect(network).not.toHaveBeenCalled();
+ for(const task of idle.slice())task({timeRemaining:()=>50,didTimeout:false});
+ await Promise.resolve();
+ expect(network.mock.calls.map(([path])=>path)).toEqual(['/zk/document-seal.wasm','/zk/document-seal.zkey']);
+ expect(props.onCreate).not.toHaveBeenCalled();
+ expect(props.onImport).not.toHaveBeenCalled();
+ expect(inspect).not.toHaveBeenCalled();
+ expect(button('Enter').disabled).toBe(false);
+});

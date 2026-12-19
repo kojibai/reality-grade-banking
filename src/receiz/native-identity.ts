@@ -36,7 +36,7 @@ import { loadDeviceIdentity, saveDeviceIdentity, saveProtectedIdentityTransport,
 import { projectHeldDeposit, validateAssetIntake, type AssetIntake, type HeldDeposit } from './deposit-source';
 import { protectIdentityKeyFile, unprotectIdentityKeyFile } from './identity-protection';
 import type { ProtectedIdentityTransport } from './identity-vault';
-import { identityNeedsPhrase } from './identity-lock';
+import { identityNeedsPhrase,readIdentityFileOnce } from './identity-lock';
 import { parseSharedWallet, projectUnchangedWalletPhiSplit, retainWalletPhiSplit } from './shared-wallet';
 import { physicalDeliveryInstructions } from './custody-delivery';
 import { BANK_NATIVE_OPERATIONS, summarizeNativeBankReadiness, type BankNativeReadiness } from './bank-native-readiness';
@@ -198,8 +198,9 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   const admission = await sdk.createReceizArtifactAdmissionEngine()(verification, { profile: 'identity', identityPassphrase: phrase });
   if (admission.verdict !== 'canonical-identity' || !sdk.isSdkIssuedReceizArtifactAdmission(admission)) throw new Error('This Identity Record could not be opened with that recovery phrase.');
   const ownerAdmission = admission;
-  const binding = await sdk.readReceizIdentityPublicBinding(admission);
-  const keyFile: ReceizKeyFile = await sdk.readReceizIdentityArtifact(bytes);
+  const [binding,keyFile] = await Promise.all([
+    sdk.readReceizIdentityPublicBinding(admission),sdk.readReceizIdentityArtifact(bytes),
+  ]);
   // v129 already verified this segmented account projection during canonical
   // identity admission. Reuse that SDK-held result rather than verifying every
   // carried segment a second time on the entry path.
@@ -3580,7 +3581,7 @@ async function createFreshNativeIdentity(consentApproved: boolean): Promise<Open
 async function importNativeIdentityUnlocked(file: File, phrase: string, consentApproved: boolean): Promise<OpenIdentity> {
   if (!consentApproved) throw new Error('Approve account read access before importing your ID.');
   if (file.size > 32 * 1024 * 1024) throw new Error('Identity Record exceeds the supported device capacity.');
-  const bytes = new Uint8Array(await file.arrayBuffer()), identity = await openCanonicalIdentity(bytes, phrase, file.name, true, undefined, true);
+  const bytes = await readIdentityFileOnce(file), identity = await openCanonicalIdentity(bytes, phrase, file.name, true, undefined, true);
   await identity.persistDeviceCustody(); return identity;
 }
 export async function restoreNativeIdentity(): Promise<OpenIdentity | null> { const saved = await loadDeviceIdentity(); return saved && saved.readConsent ? openCanonicalIdentity(saved.bytes, saved.phrase, saved.filename, true, saved.protectedTransport) : null; }
