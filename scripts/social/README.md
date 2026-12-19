@@ -11,6 +11,12 @@ account runtime, added to a preload or included in the PWA precache.
 size, dimensions and descriptive alternative text. Generated filenames include
 their content digest so a changed card has a new crawler cache key. The build
 checks all outputs from the retained drawing source and fonts without network.
+Digital Matter uses an opaque, lossless RGB PNG. Adaptive filtering keeps it
+under the 700,000-byte card budget. The previous palette encoder produced
+different bytes for identical pixels on macOS arm64 and Linux x64. The
+Digital Matter test compares the shipped pixels with the complete SVG render.
+Run `npm run social:check` on both architectures after changing the encoder.
+
 The homepage retains its original glass composition with the current bank icon;
 `public/receiz-bank-share.png` remains available for older shared links. The
 page-specific cards and generated receipt previews use the same bank geometry.
