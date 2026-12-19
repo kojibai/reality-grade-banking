@@ -1,0 +1,861 @@
+{
+ "duration": 2625.999,
+ "chapters": [
+  {
+   "id": "getting-started",
+   "group": "Your first day",
+   "title": "Where did the day go?",
+   "start": 0,
+   "action": "Find your way around",
+   "href": "/docs/getting-started/"
+  },
+  {
+   "id": "watch-learn",
+   "group": "Your first day",
+   "title": "Put your money to work",
+   "start": 21.8,
+   "action": "Find a task",
+   "href": "/guide/"
+  },
+  {
+   "id": "identity",
+   "group": "Your first day",
+   "title": "One account, even on a new phone",
+   "start": 55.528,
+   "action": "Open your account",
+   "href": "/docs/identity/"
+  },
+  {
+   "id": "watch-identity-in-hand",
+   "group": "Your first day",
+   "title": "New device. Same way to get paid",
+   "start": 76.928,
+   "action": "Keep your ID safe",
+   "href": "/learn/receiz-id/"
+  },
+  {
+   "id": "backup",
+   "group": "Your first day",
+   "title": "What if my phone breaks?",
+   "start": 96.278,
+   "action": "Save your backups",
+   "href": "/docs/backup/"
+  },
+  {
+   "id": "watch-recovery-story",
+   "group": "Your first day",
+   "title": "Bring yourself with you",
+   "start": 119.378,
+   "action": "Save your backups",
+   "href": "/docs/backup/"
+  },
+  {
+   "id": "watch-recovery-walkthrough",
+   "group": "Your first day",
+   "title": "Begin recovery with your saved Identity Record",
+   "start": 143.378,
+   "action": "Save your backups",
+   "href": "/docs/backup/"
+  },
+  {
+   "id": "security",
+   "group": "Your first day",
+   "title": "Keep the keys out of the conversation",
+   "start": 161.063,
+   "action": "Protect your files",
+   "href": "/docs/security/"
+  },
+  {
+   "id": "permissions",
+   "group": "Your first day",
+   "title": "What am I agreeing to?",
+   "start": 180.863,
+   "action": "Review access",
+   "href": "/docs/permissions/"
+  },
+  {
+   "id": "economy",
+   "group": "Your work, your audience",
+   "title": "An hour before the first sale",
+   "start": 203.013,
+   "action": "Explore how value starts",
+   "href": "/docs/economy/"
+  },
+  {
+   "id": "watch-earn-from-originals",
+   "group": "Your work, your audience",
+   "title": "Make what comes next",
+   "start": 226.713,
+   "action": "Explore what earns",
+   "href": "/learn/earn-from-originals/"
+  },
+  {
+   "id": "watch-create-an-original",
+   "group": "Your work, your audience",
+   "title": "Create an Original",
+   "start": 255.022,
+   "action": "Create your first Original",
+   "href": "/learn/creating-an-asset/"
+  },
+  {
+   "id": "publication",
+   "group": "Your work, your audience",
+   "title": "What does sharing actually do?",
+   "start": 280.122,
+   "action": "Publish and sign",
+   "href": "/docs/publication/"
+  },
+  {
+   "id": "watch-sign-and-inspect-an-original",
+   "group": "Your work, your audience",
+   "title": "Sign and inspect an Original",
+   "start": 308.122,
+   "action": "Try the signing guide",
+   "href": "/learn/earn-from-originals/"
+  },
+  {
+   "id": "watch-how-value-works",
+   "group": "Your work, your audience",
+   "title": "A value you can check",
+   "start": 358.522,
+   "action": "See the calculation",
+   "href": "/learn/how-value-works/"
+  },
+  {
+   "id": "watch-replay-a-calculation",
+   "group": "Your work, your audience",
+   "title": "Verify and replay a calculation",
+   "start": 392.422,
+   "action": "Try the calculator",
+   "href": "/learn/how-value-works/#phi-to-usd"
+  },
+  {
+   "id": "concepts",
+   "group": "Your work, your audience",
+   "title": "The file someone copied",
+   "start": 417.723,
+   "action": "Check the source",
+   "href": "/docs/concepts/"
+  },
+  {
+   "id": "watch-open-the-proof",
+   "group": "Your work, your audience",
+   "title": "Why open the Original?",
+   "start": 441.573,
+   "action": "Inspect a real file",
+   "href": "/learn/earn-from-originals/#inspect-an-original"
+  },
+  {
+   "id": "watch-inspect-a-public-original",
+   "group": "Your work, your audience",
+   "title": "How to inspect a public Original",
+   "start": 473.082,
+   "action": "Follow ownership",
+   "href": "/learn/ownership/"
+  },
+  {
+   "id": "watch-spot-a-changed-copy",
+   "group": "Your work, your audience",
+   "title": "Spot a changed copy",
+   "start": 503.982,
+   "action": "Test a changed copy",
+   "href": "/learn/earn-from-originals/#inspect-an-original"
+  },
+  {
+   "id": "profiles",
+   "group": "Your work, your audience",
+   "title": "One link for the next client",
+   "start": 523.992,
+   "action": "Build your profile",
+   "href": "/learn/your-account/"
+  },
+  {
+   "id": "watch-public-profile",
+   "group": "Your work, your audience",
+   "title": "Explore a public profile",
+   "start": 547.442,
+   "action": "Explore public profiles",
+   "href": "/explore/"
+  },
+  {
+   "id": "discovery",
+   "group": "Your work, your audience",
+   "title": "Find the person behind a post",
+   "start": 566.242,
+   "action": "Explore public work",
+   "href": "/explore/"
+  },
+  {
+   "id": "creator-circle",
+   "group": "Your work, your audience",
+   "title": "Make an introduction that earns",
+   "start": 590.042,
+   "action": "Join Creator Circle",
+   "href": "/creator-circle/"
+  },
+  {
+   "id": "watch-intro",
+   "group": "Your work, your audience",
+   "title": "Creator Circle in 32 seconds",
+   "start": 621.542,
+   "action": "Get a free creator link",
+   "href": "/creator-circle/"
+  },
+  {
+   "id": "banking",
+   "group": "Money in and money out",
+   "title": "What can I spend today?",
+   "start": 653.562,
+   "action": "Read your balance",
+   "href": "/docs/banking/"
+  },
+  {
+   "id": "funding",
+   "group": "Money in and money out",
+   "title": "Add money once",
+   "start": 677.812,
+   "action": "Follow a deposit",
+   "href": "/docs/funding/"
+  },
+  {
+   "id": "receiving",
+   "group": "Money in and money out",
+   "title": "Get paid in the room or online",
+   "start": 698.912,
+   "action": "Create a payment request",
+   "href": "/docs/receiving/"
+  },
+  {
+   "id": "watch-receive-directly",
+   "group": "Money in and money out",
+   "title": "Make it easy to pay you.",
+   "start": 722.262,
+   "action": "Create a payment request",
+   "href": "/docs/receiving/"
+  },
+  {
+   "id": "watch-get-paid",
+   "group": "Money in and money out",
+   "title": "Get paid. Keep moving.",
+   "start": 753.515,
+   "action": "Request payment",
+   "href": "/learn/get-paid/"
+  },
+  {
+   "id": "watch-check-received-payment",
+   "group": "Money in and money out",
+   "title": "Check a received payment",
+   "start": 780.949,
+   "action": "Create a payment request",
+   "href": "/docs/receiving/"
+  },
+  {
+   "id": "payments",
+   "group": "Money in and money out",
+   "title": "Pay the right person",
+   "start": 792.383,
+   "action": "Review a payment",
+   "href": "/docs/payments/"
+  },
+  {
+   "id": "watch-review-before-sending",
+   "group": "Money in and money out",
+   "title": "Know exactly what you’re sending",
+   "start": 813.583,
+   "action": "Review a payment",
+   "href": "/docs/payments/"
+  },
+  {
+   "id": "watch-payment-review",
+   "group": "Money in and money out",
+   "title": "Send with confidence. Get paid for real.",
+   "start": 837.284,
+   "action": "Review a payment",
+   "href": "/docs/payments/"
+  },
+  {
+   "id": "fees",
+   "group": "Money in and money out",
+   "title": "What will this cost me?",
+   "start": 858.184,
+   "action": "Check fees and limits",
+   "href": "/docs/fees/"
+  },
+  {
+   "id": "watch-payment-confidence",
+   "group": "Money in and money out",
+   "title": "Know before you approve",
+   "start": 880.484,
+   "action": "Check fees and limits",
+   "href": "/docs/fees/"
+  },
+  {
+   "id": "recovery",
+   "group": "Money in and money out",
+   "title": "Did it go through?",
+   "start": 902.884,
+   "action": "Find the original attempt",
+   "href": "/docs/recovery/"
+  },
+  {
+   "id": "records",
+   "group": "Money in and money out",
+   "title": "Find Friday's payment in seconds",
+   "start": 924.634,
+   "action": "Trace a receipt",
+   "href": "/docs/records/"
+  },
+  {
+   "id": "watch-payment-record",
+   "group": "Money in and money out",
+   "title": "See where your money came from",
+   "start": 948.034,
+   "action": "Read a receipt",
+   "href": "/learn/receipts/"
+  },
+  {
+   "id": "watch-receipt-record",
+   "group": "Money in and money out",
+   "title": "Follow a receipt to its record",
+   "start": 961.9,
+   "action": "Trace a receipt",
+   "href": "/docs/records/"
+  },
+  {
+   "id": "watch-follow-the-next-payment",
+   "group": "Money in and money out",
+   "title": "Follow the next payment",
+   "start": 980.076,
+   "action": "Trace a receipt",
+   "href": "/docs/records/"
+  },
+  {
+   "id": "reserve-settlement",
+   "group": "Money in and money out",
+   "title": "Where the money comes from",
+   "start": 1005.126,
+   "action": "Read the funding detail",
+   "href": "/docs/reserve-settlement/"
+  },
+  {
+   "id": "notes",
+   "group": "When the signal goes",
+   "title": "Give someone a funded Note",
+   "start": 1029.676,
+   "action": "Create and deposit Notes",
+   "href": "/docs/notes/"
+  },
+  {
+   "id": "watch-check-held-note",
+   "group": "When the signal goes",
+   "title": "Check a held Note offline",
+   "start": 1055.526,
+   "action": "Check a Note",
+   "href": "/docs/notes/"
+  },
+  {
+   "id": "offline",
+   "group": "When the signal goes",
+   "title": "Pass the same value on without signal",
+   "start": 1069.456,
+   "action": "Prepare offline use",
+   "href": "/docs/offline/"
+  },
+  {
+   "id": "watch-offline-banking",
+   "group": "When the signal goes",
+   "title": "The market can keep moving",
+   "start": 1098.406,
+   "action": "See how Notes travel",
+   "href": "/learn/notes/"
+  },
+  {
+   "id": "restart",
+   "group": "When the signal goes",
+   "title": "Close the app without losing the thread",
+   "start": 1123.366,
+   "action": "See what survives offline",
+   "href": "/learn/banking-outage/"
+  },
+  {
+   "id": "vaults",
+   "group": "When the signal goes",
+   "title": "Put something aside privately",
+   "start": 1149.316,
+   "action": "Set up your Vault",
+   "href": "/docs/vaults/"
+  },
+  {
+   "id": "watch-vault-story",
+   "group": "When the signal goes",
+   "title": "Take what’s yours with you",
+   "start": 1175.666,
+   "action": "Set up your Vault",
+   "href": "/docs/vaults/"
+  },
+  {
+   "id": "watch-vault-walkthrough",
+   "group": "When the signal goes",
+   "title": "Save and reopen a private Vault",
+   "start": 1200.716,
+   "action": "Set up your Vault",
+   "href": "/docs/vaults/"
+  },
+  {
+   "id": "watch-protect-a-vault",
+   "group": "When the signal goes",
+   "title": "Protect a Vault and keep a recovery file",
+   "start": 1221.772,
+   "action": "Set up your Vault",
+   "href": "/docs/vaults/"
+  },
+  {
+   "id": "disclosure",
+   "group": "When the signal goes",
+   "title": "Prove one thing without sharing everything",
+   "start": 1242.322,
+   "action": "Choose what to reveal",
+   "href": "/docs/disclosure/"
+  },
+  {
+   "id": "verification",
+   "group": "When the signal goes",
+   "title": "Check a file someone sent you",
+   "start": 1264.422,
+   "action": "Verify an Original",
+   "href": "/docs/verification/"
+  },
+  {
+   "id": "contacts",
+   "group": "A client from start to finish",
+   "title": "Remember the person behind the number",
+   "start": 1289.672,
+   "action": "Organize contacts",
+   "href": "/docs/contacts/"
+  },
+  {
+   "id": "messages",
+   "group": "A client from start to finish",
+   "title": "Keep the brief where you talk",
+   "start": 1313.522,
+   "action": "Start a conversation",
+   "href": "/docs/messages/"
+  },
+  {
+   "id": "email",
+   "group": "A client from start to finish",
+   "title": "Bring someone in by email",
+   "start": 1338.922,
+   "action": "Explore email invitations",
+   "href": "/email/"
+  },
+  {
+   "id": "calendar-booking",
+   "group": "A client from start to finish",
+   "title": "Stop chasing a time that works",
+   "start": 1365.422,
+   "action": "Offer appointments",
+   "href": "/docs/calendar-booking/"
+  },
+  {
+   "id": "watch-book",
+   "group": "A client from start to finish",
+   "title": "Make time for the conversation",
+   "start": 1388.772,
+   "action": "Offer appointments",
+   "href": "/docs/calendar-booking/"
+  },
+  {
+   "id": "watch-choose-a-time",
+   "group": "A client from start to finish",
+   "title": "Choose an available time",
+   "start": 1415.246,
+   "action": "Offer appointments",
+   "href": "/docs/calendar-booking/"
+  },
+  {
+   "id": "watch-set-booking-hours",
+   "group": "A client from start to finish",
+   "title": "Set your hours and share a booking link",
+   "start": 1429.39,
+   "action": "Set booking hours",
+   "href": "/docs/calendar-booking/"
+  },
+  {
+   "id": "meetings",
+   "group": "A client from start to finish",
+   "title": "Finish a decision in the room",
+   "start": 1449.29,
+   "action": "Run a meeting",
+   "href": "/docs/meetings/"
+  },
+  {
+   "id": "watch-keep-meeting-record",
+   "group": "A client from start to finish",
+   "title": "Keep the meeting record",
+   "start": 1474.84,
+   "action": "Review meeting tools",
+   "href": "/docs/meetings/"
+  },
+  {
+   "id": "proposal",
+   "group": "A client from start to finish",
+   "title": "Turn the conversation into a quote",
+   "start": 1497.09,
+   "action": "Draft a proposal",
+   "href": "/proposals/"
+  },
+  {
+   "id": "watch-client-workspace",
+   "group": "A client from start to finish",
+   "title": "Draft a proposal from a conversation",
+   "start": 1521.04,
+   "action": "Draft a proposal",
+   "href": "/proposals/"
+  },
+  {
+   "id": "agreement",
+   "group": "A client from start to finish",
+   "title": "Which version did we sign?",
+   "start": 1540.74,
+   "action": "Review an agreement",
+   "href": "/sign-agreements/"
+  },
+  {
+   "id": "invoice",
+   "group": "A client from start to finish",
+   "title": "Ask for a deposit, then the balance",
+   "start": 1566.94,
+   "action": "Send an invoice",
+   "href": "/business/invoices/"
+  },
+  {
+   "id": "handover",
+   "group": "A client from start to finish",
+   "title": "Finish the job without losing the files",
+   "start": 1592.99,
+   "action": "Prepare a handover",
+   "href": "/learn/resources/project-handover/"
+  },
+  {
+   "id": "store",
+   "group": "Selling and taking orders",
+   "title": "Put a price on the work",
+   "start": 1618.14,
+   "action": "Open the selling guide",
+   "href": "/accept-payments/"
+  },
+  {
+   "id": "watch-add-a-store-product",
+   "group": "Selling and taking orders",
+   "title": "Add a new product to your Store",
+   "start": 1642.14,
+   "action": "Open the selling guide",
+   "href": "/accept-payments/"
+  },
+  {
+   "id": "watch-publish-a-store-product",
+   "group": "Selling and taking orders",
+   "title": "Put a product in your Store",
+   "start": 1660.614,
+   "action": "Open the selling guide",
+   "href": "/accept-payments/"
+  },
+  {
+   "id": "watch-share-a-checkout-link",
+   "group": "Selling and taking orders",
+   "title": "Give customers one link to pay",
+   "start": 1684.014,
+   "action": "Share checkout",
+   "href": "/learn/payment-requests/"
+  },
+  {
+   "id": "watch-let-the-work-open-doors",
+   "group": "Selling and taking orders",
+   "title": "Your business, in one link.",
+   "start": 1704.024,
+   "action": "Explore Business",
+   "href": "/business/"
+  },
+  {
+   "id": "merchant-checkout",
+   "group": "Selling and taking orders",
+   "title": "Sell from your own site",
+   "start": 1724.333,
+   "action": "Set up your checkout",
+   "href": "/docs/merchant-checkout/"
+  },
+  {
+   "id": "order-payments",
+   "group": "Selling and taking orders",
+   "title": "One payment, one delivery",
+   "start": 1749.083,
+   "action": "Connect orders to payments",
+   "href": "/docs/order-payments/"
+  },
+  {
+   "id": "agents",
+   "group": "The extra pair of hands",
+   "title": "Start with a question about your money",
+   "start": 1773.583,
+   "action": "Ask your Twin",
+   "href": "/docs/agents/"
+  },
+  {
+   "id": "watch-agent-story",
+   "group": "The extra pair of hands",
+   "title": "Pick up where the work left off",
+   "start": 1795.433,
+   "action": "Ask your Twin",
+   "href": "/docs/agents/"
+  },
+  {
+   "id": "watch-ask-your-twin",
+   "group": "The extra pair of hands",
+   "title": "Ask your Twin a question",
+   "start": 1818.11,
+   "action": "Ask your Twin",
+   "href": "/docs/agents/"
+  },
+  {
+   "id": "watch-agent-walkthrough",
+   "group": "The extra pair of hands",
+   "title": "Review an example before you approve",
+   "start": 1837.76,
+   "action": "Ask your Twin",
+   "href": "/docs/agents/"
+  },
+  {
+   "id": "twin-workspace",
+   "group": "The extra pair of hands",
+   "title": "Give visitors a helpful first answer",
+   "start": 1858.069,
+   "action": "Set up your Twin",
+   "href": "/docs/twin-workspace/"
+  },
+  {
+   "id": "watch-set-up-your-twin",
+   "group": "The extra pair of hands",
+   "title": "Set up your Twin",
+   "start": 1883.869,
+   "action": "Customize your Twin",
+   "href": "/docs/twin-workspace/"
+  },
+  {
+   "id": "agent-continuity",
+   "group": "The extra pair of hands",
+   "title": "Pick up a conversation next week",
+   "start": 1904.269,
+   "action": "Manage memory",
+   "href": "/docs/agent-continuity/"
+  },
+  {
+   "id": "business-setup",
+   "group": "The extra pair of hands",
+   "title": "Open the doors to your business",
+   "start": 1928.569,
+   "action": "Connect your business",
+   "href": "/docs/business-setup/"
+  },
+  {
+   "id": "watch-business-studio",
+   "group": "The extra pair of hands",
+   "title": "Room for the next project",
+   "start": 1952.469,
+   "action": "Set up your business",
+   "href": "/docs/business-setup/"
+  },
+  {
+   "id": "credits",
+   "group": "The extra pair of hands",
+   "title": "What does my plan include?",
+   "start": 1974.485,
+   "action": "Manage plans and Neurons",
+   "href": "/docs/credits/"
+  },
+  {
+   "id": "assets",
+   "group": "What you own",
+   "title": "Find what belongs to you",
+   "start": 2001.635,
+   "action": "Organize your assets",
+   "href": "/docs/assets/"
+  },
+  {
+   "id": "watch-public-original",
+   "group": "What you own",
+   "title": "Read an Original’s proof and shares",
+   "start": 2024.335,
+   "action": "Organize your assets",
+   "href": "/docs/assets/"
+  },
+  {
+   "id": "backing",
+   "group": "What you own",
+   "title": "Put funds behind a specific asset",
+   "start": 2041.235,
+   "action": "Review backing",
+   "href": "/docs/backing/"
+  },
+  {
+   "id": "ownership",
+   "group": "What you own",
+   "title": "Send exactly the part you promised",
+   "start": 2064.035,
+   "action": "Send ownership",
+   "href": "/docs/ownership/"
+  },
+  {
+   "id": "physical",
+   "group": "What you own",
+   "title": "Connect a record to a real object",
+   "start": 2089.785,
+   "action": "Explore physical ownership",
+   "href": "/learn/physical-assets/"
+  },
+  {
+   "id": "market-trading",
+   "group": "What you own",
+   "title": "Buy a share or take cash",
+   "start": 2113.435,
+   "action": "Review a trade",
+   "href": "/docs/market-trading/"
+  },
+  {
+   "id": "market-records",
+   "group": "What you own",
+   "title": "How did this investment change?",
+   "start": 2138.335,
+   "action": "Follow your holdings",
+   "href": "/docs/market-records/"
+  },
+  {
+   "id": "market-value",
+   "group": "What you own",
+   "title": "What is someone actually offering?",
+   "start": 2162.935,
+   "action": "Understand market value",
+   "href": "/docs/market-value/"
+  },
+  {
+   "id": "certificates",
+   "group": "What you own",
+   "title": "Give someone a way to check a share",
+   "start": 2186.435,
+   "action": "Use certificates",
+   "href": "/docs/certificates/"
+  },
+  {
+   "id": "currency",
+   "group": "A community of your own",
+   "title": "Create a currency people use",
+   "start": 2212.585,
+   "action": "Issue a currency",
+   "href": "/docs/assets/"
+  },
+  {
+   "id": "vote",
+   "group": "A community of your own",
+   "title": "Make a decision the group can check",
+   "start": 2237.585,
+   "action": "Follow a vote",
+   "href": "/learn/governance/"
+  },
+  {
+   "id": "community",
+   "group": "A community of your own",
+   "title": "Connect a decision to a service",
+   "start": 2262.585,
+   "action": "Explore cooperatives",
+   "href": "/coops/"
+  },
+  {
+   "id": "analytics",
+   "group": "A community of your own",
+   "title": "Read the activity behind a number",
+   "start": 2287.085,
+   "action": "Explore public activity",
+   "href": "/analytics/"
+  },
+  {
+   "id": "trust",
+   "group": "For teams and builders",
+   "title": "Verify before delivering the order",
+   "start": 2313.035,
+   "action": "Check who has authority",
+   "href": "/docs/trust/"
+  },
+  {
+   "id": "watch-participant",
+   "group": "For teams and builders",
+   "title": "One Object. Unlimited Experiences.",
+   "start": 2337.635,
+   "action": "Build on Bankeiz",
+   "href": "/build/"
+  },
+  {
+   "id": "infrastructure",
+   "group": "For teams and builders",
+   "title": "What if the original website disappears?",
+   "start": 2430.499,
+   "action": "Explore independent receiving",
+   "href": "/docs/infrastructure/"
+  },
+  {
+   "id": "integrations",
+   "group": "For teams and builders",
+   "title": "Connect your own product",
+   "start": 2456.299,
+   "action": "Choose an integration",
+   "href": "/docs/integrations/"
+  },
+  {
+   "id": "sdk",
+   "group": "For teams and builders",
+   "title": "Test with sample money first",
+   "start": 2481.349,
+   "action": "Run a local example",
+   "href": "/docs/sdk/"
+  },
+  {
+   "id": "mcp",
+   "group": "For teams and builders",
+   "title": "Give an assistant the right tools",
+   "start": 2506.999,
+   "action": "Connect a tool",
+   "href": "/docs/mcp/"
+  },
+  {
+   "id": "ai-skills",
+   "group": "For teams and builders",
+   "title": "Teach the assistant your way of working",
+   "start": 2531.499,
+   "action": "Explore agent skills",
+   "href": "/docs/ai-skills/"
+  },
+  {
+   "id": "conformance",
+   "group": "For teams and builders",
+   "title": "What does a passing check tell me?",
+   "start": 2553.999,
+   "action": "Run the public checks",
+   "href": "/docs/conformance/"
+  },
+  {
+   "id": "compatibility",
+   "group": "For teams and builders",
+   "title": "Keep older files readable",
+   "start": 2580.849,
+   "action": "Check versions",
+   "href": "/docs/compatibility/"
+  },
+  {
+   "id": "glossary",
+   "group": "For teams and builders",
+   "title": "The three questions worth keeping",
+   "start": 2603.499,
+   "action": "Look up any term",
+   "href": "/docs/glossary/"
+  }
+ ]
+}

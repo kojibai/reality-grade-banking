@@ -5,7 +5,7 @@ import {AccountProofPanel} from './AccountProofPanel';
 import {EarnFromOriginals} from '../qualification/EarnFromOriginals';
 import {BusinessUpgradePanel} from '../messages/BusinessUpgradePanel';
 import {MarketTradeFlow} from '../market/MarketTradeFlow';
-import {Suspense,useEffect} from 'react';
+import {lazy,Suspense,useEffect} from 'react';
 import {TwinNeurons} from '../messages/TwinNeurons';
 import type { UIAction } from '../../core/useBank';
 import type { OpenIdentity } from '../../receiz/native-identity';
@@ -24,6 +24,7 @@ import type { PublicMarketItem } from '../../receiz/public-market';
 import { CreateAsset } from '../assets/CreateAsset';
 import {AssetCreationSheet} from '../assets/AssetCreationSheet';
 import { IdentityProfile } from './IdentityProfile';
+const CreatorCircle=lazy(()=>import('./CreatorCircle').then(m=>({default:m.CreatorCircle})));
 export function LiveActions({ action, identity, wallet, onClose, onForget, onRefresh, paymentRequest, cardResumeSessionId, onCardResumeConsumed, onOpenAssistant = onClose, onVaultsEntryConsumed, onLinkedPaymentSaved, active = true, marketItems = [], showcase, onOpen }: { onOpen?:(action:UIAction)=>void; onOpenAssistant?:()=>void;onVaultsEntryConsumed?:()=>void; onLinkedPaymentSaved?:(token:string)=>void; cardResumeSessionId?:string|null;onCardResumeConsumed?:()=>void;marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; active?: boolean; action: UIAction; identity: OpenIdentity; wallet: SharedWallet | null; onClose: () => void; onForget: () => Promise<void>; onRefresh: () => void; paymentRequest?: PaymentRequest | null }) {
   useEffect(()=>{if(action.kind==='send'&&cardResumeSessionId)onCardResumeConsumed?.();},[action.kind,cardResumeSessionId,onCardResumeConsumed]);
   const titles: Record<string, string> = { neurons:'Neurons', business: 'Business', 'market-trade':'Market trade','account-proof':'Your account proof','earn-originals':'Earn from Originals',deposit: 'Add', send: 'Send', receive: 'Receive', store: 'Store', balance: 'Your balance', growth: 'Settlement', profile: 'Your Receiz ID', currency: 'New original', exchange: 'Exchange', rules: 'Money rules' };
@@ -45,6 +46,10 @@ export function LiveActions({ action, identity, wallet, onClose, onForget, onRef
   else if (action.kind === 'neurons') body = <Suspense fallback={<p>Opening Neurons…</p>}><TwinNeurons identity={identity} onRefresh={onRefresh} onBack={onClose} onReceive={onOpen?()=>onOpen({kind:'receive'}):undefined} account active={active}/></Suspense>;
   else if (action.kind === 'account-proof') body = <AccountProofPanel identity={identity}/>;
   else if (action.kind === 'business') body = <BusinessUpgradePanel identity={identity} onOpenAssistant={onOpenAssistant} active={active}/>;
+  else if(action.kind==='profile'&&action.creators){
+    titles.profile=action.invite?'Creator invite':'Creator Circle';
+    body=<Suspense fallback={<p>Opening Creator Circle…</p>}><CreatorCircle identity={identity} key={identity.binding.artifactSha256+':'+(action.invite??'')} invite={action.invite} onClose={onClose}/></Suspense>;
+  }
   else if (action.kind === 'profile') body = <IdentityProfile active={active} accountUid={wallet?.userId} vaultsEntry={action.vaults} onUseSendNearby={onOpen?amount=>onOpen({kind:'send',nearbyGuide:{amount}}):undefined} onVaultsEntryConsumed={onVaultsEntryConsumed} identity={identity} onForget={onForget} onRefresh={onRefresh} />;
   else if (action.kind === 'currency') body = <CreateAsset marketItems={marketItems} active={active} identity={identity} onRefresh={onRefresh} onClose={onClose} />;
   else if(action.kind==='market-trade') body=<MarketTradeFlow key={`${identity.binding?.artifactSha256}:${action.marketItemId}:${action.side}`} identity={identity} wallet={wallet} intent={{itemId:action.marketItemId,side:action.side,title:marketItems.find(item=>item.id===action.marketItemId)?.title??'Proof object'}} onRefresh={onRefresh}/>;

@@ -1,3 +1,4 @@
+import {creatorCode} from '../receiz/creator-report';
 import {profileGovernanceIdentity} from '../receiz/profile-governance-access';
 import {profileUsernameLabel,publicProfileUsername} from '../receiz/account-name';
 import {InlineOpening} from '../components/InlineOpening';
@@ -83,6 +84,16 @@ export function PublicProfilePage({username,source,active,initialProfile,opening
  const completeProfile=!!profile&&!profile.nextCursor,currentCapitalizationUsdCents=useMemo(()=>growthOpen&&completeProfile?profileCollectionCapitalization(items):null,[growthOpen,completeProfile,items]);
  const growth=useProfileGrowth(originals,pricingSource,source.pulse??displayPulse(pricingSource?.serverPulse??0),active&&!!profile&&!profile.nextCursor,growthOpen,source.historyCatalog??source.catalog);
  async function loadMore(){if(!profile?.nextCursor||more)return;const previous=profile;setMore(true);setError('');try{const next=await fetchPublicProfile(username,previous.nextCursor!);if(next.userId!==previous.userId)throw Error('PROFILE_CHANGED');retainPublicProfile(next);}catch(cause){const message=cause instanceof Error?cause.message:'PROFILE_UNAVAILABLE';setError(message);}finally{setMore(false);}}
+ const [invite,setInvite]=useState<{name:string;code:string}>();
+ useEffect(()=>{
+  if(!active)return;
+  const read=()=>{
+   const codes=new URLSearchParams(location.search).getAll('via');
+   setInvite(codes.length===1&&creatorCode(codes[0])?{name:username,code:codes[0]}:undefined);
+  };
+  read();window.addEventListener('popstate',read);
+  return()=>window.removeEventListener('popstate',read);
+ },[active,username]);
  const publicName=profileUsernameLabel(profile?.username??username,profile?.receivingUsername);
  const url=publicName?(typeof location==='undefined'?'https://bankeiz.com':location.origin)+profilePagePath(publicName):null;
  const copy=()=>{if(!url)return;void navigator.clipboard.writeText(url).then(()=>confirm()).catch(()=>{clear();setError('The link could not be copied.');});};
@@ -94,6 +105,7 @@ export function PublicProfilePage({username,source,active,initialProfile,opening
   <button type="button" aria-label={isOwner?'Open your voting dashboard':'View public voting record'} aria-haspopup="dialog" title={isOwner?'Your voting dashboard':'Public voting record'} onClick={()=>setVoting(true)}><Vote size={17} strokeWidth={1.5}/></button>
   <button aria-label="View profile insights" aria-haspopup="dialog" title="Profile insights" onClick={()=>setInsights('open')}><BarChart3 size={17} strokeWidth={1.5}/></button>
  </>}/>{isOwner&&<div className="profile-owner-tools"><button onClick={()=>beginProfileEdit(profile)}><Pencil size={13}/>Edit profile</button></div>}<div className="profile-actions"><a className="primary-button" href={buildCheckoutRequest(profile.username)}>Pay</a><button className="secondary-button" onClick={()=>beginProfileAccountAction('messages',profile)}>Message</button><button className="profile-share" disabled={!url} aria-label="Share profile" onClick={()=>void share()}><Share2 size={18}/></button><button className="profile-share" disabled={!url} aria-label={copied?'Profile link copied':'Copy profile link'} onClick={copy}><CopyFeedbackIcon copied={copied} size={17}/></button></div></header>
+ {active&&!isOwner&&invite?.name===username&&<a className="creator-invite-link" style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 0',color:'inherit',fontSize:14}} href={'/#account/profile/invite/'+invite.code}><span><strong>Explore plans with this invite</strong><br/><small>The referrer earns on qualifying upgrades.</small></span><ArrowUpRight size={18}/></a>}
  <nav className="profile-tabs" aria-label="Profile sections"><button aria-selected={tab==='assets'} onClick={()=>selectTab('assets')}>Assets</button><button aria-selected={tab==='activity'} onClick={()=>selectTab('activity')}>Public Activity</button>{totalReturn!==null&&<div className="profile-growth-control"><button className={'profile-showcase-return '+(totalReturn<0?'negative':'positive')} title="View showcase growth history" aria-haspopup="dialog" aria-label={'View showcase growth history, '+totalReturn.toFixed(2)+' percent, '+growthPeriodLabels[growthPeriod]} onClick={()=>setGrowthOpen(true)}>{totalReturn<0?<ArrowDownRight size={13}/>:<ArrowUpRight size={13}/>}<strong>{totalReturn>0?'+':''}{totalReturn.toLocaleString(format?.locale,{maximumFractionDigits:2})}%</strong></button><div className="profile-growth-duration"><button onClick={()=>cycleGrowth(-1)} aria-label="Previous growth period"><ChevronLeft size={11}/></button><select value={growthPeriod} aria-label="Showcase growth period" onChange={event=>setGrowthPeriod(event.target.value as ChartPeriod)}>{CHART_PERIODS.map(period=><option key={period} value={period}>{growthPeriodLabels[period]}</option>)}</select><button onClick={()=>cycleGrowth(1)} aria-label="Next growth period"><ChevronRight size={11}/></button></div></div>}</nav>
  {voting&&active&&<ProfileVotingSheet
   isOwner={isOwner}

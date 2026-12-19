@@ -96,6 +96,7 @@
     const has=selector=>document.querySelector(selector);
     loadPublic(has('[data-public-script]')?.dataset.publicScript||(has('.meet-public')?'meet':has('[data-coop]')?'cooperatives':has('.moments-page')?'moments':''));
     if(has('[data-economy-interfaces],[data-economy-circle],[data-economy-numbers],'+economyControls))loadPublic('economy');
+    if(has('[data-bank-tour]'))loadPublic('bank-tour');
     if(has('[data-client-work-root]'))loadPublic('client-work-demo');
     if(has(artwork))loadPublic('charged-artwork');
   };

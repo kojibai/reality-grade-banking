@@ -35,19 +35,20 @@ export async function sourceInventory() {
   return paths.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
 }
 
-export async function sourceFiles() {
+// Preserve sorted order, but release each batch once its tar entries have
+// drained. In particular, the film bytes never accumulate with all profiles.
+export async function* sourceFileEntries() {
   const inventory=await sourceInventory();
-  const entries=new Array(inventory.length);
-  // Bound simultaneous file handles and promises. Preserve the same sorted
-  // inventory and exact bytes irrespective of the order reads complete.
-  let next=0;
-  async function readEntries() {
-    while(next<inventory.length) {
-      const index=next++, {path,mode}=inventory[index];
+  const batchSize=8;
+  for(let i=0;i<inventory.length;i+=batchSize) {
+    const batch=await Promise.all(inventory.slice(i,i+batchSize).map(async({path,mode})=>{
       const bytes=await readFile(path);
-      entries[index]={path,bytes,sha256:hash(bytes),mode};
-    }
+      return {path,bytes,sha256:hash(bytes),mode};
+    }));
+    yield* batch;
   }
-  await Promise.all(Array.from({length:Math.min(16,inventory.length)},readEntries));
-  return entries;
+}
+
+export async function sourceFiles() {
+  return Array.fromAsync(sourceFileEntries());
 }

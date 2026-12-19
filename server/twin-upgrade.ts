@@ -1,3 +1,4 @@
+import {creatorCode,creatorReport} from '../src/receiz/creator-report.js';
 import {createHash} from 'node:crypto';
 import {BANK_PAYMENT_ORIGINS} from '../src/receiz/config.js';
 import {readTwinCreditFunding,validNeuronQuantity} from '../src/receiz/twin-credit-funding.js';
@@ -43,6 +44,8 @@ export async function relayTwinUpgrade(request:Request):Promise<Response>{
  if(request.method!=='POST'||url.search||request.headers.get('origin')!==url.origin||request.headers.has('cookie')||request.headers.has('authorization')||request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(403);
  try{
   const input=object(JSON.parse(await boundedText(request,64*1024))),action=input.action;
+  const creator=action==='creator-report'||action==='creator-invite';
+  if((action==='creator-invite'||input.ref!==undefined)&&!creatorCode(input.ref))return fail(400);
   const share=action==='visitor-share'||action==='visitor-move';
   const reserve=['credits-quote','credits-purchase','credits-purchase-status'].includes(String(action));const credits=share||reserve||['credits-checkout','credits-status','credits-balance'].includes(String(action));
   if(action==='visitor-move'&&(
@@ -50,7 +53,7 @@ export async function relayTwinUpgrade(request:Request):Promise<Response>{
     typeof input.period!=='string'||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(input.period)||
     typeof input.delta!=='string'||! /^-?[1-9]\d{0,4}$/.test(input.delta)||Math.abs(Number(input.delta))>55000
   ))return fail(400);
-  const allowed=share?['accountUid','action','continuation',...(action==='visitor-move'?['operation','period','delta']:[])]:reserve?(action==='credits-quote'?['accountUid','action','continuation','amountUsd','operationId','fundingMode']:['accountUid','action','continuation','operationId','fundingMode']):action==='credits-checkout'?['accountUid','action','continuation','amountUsd','operationId']:action==='credits-status'?['accountUid','action','continuation','sessionId']:action==='credits-balance'?['accountUid','action','continuation']:action==='checkout'?['accountUid','action','continuation','interval','plan']:action==='status'?['accountUid','action','continuation','sessionId','plan']:action==='billing'?['accountUid','action','continuation']:[];
+  const allowed=creator?['accountUid','action','continuation',...(action==='creator-invite'?['ref']:[])]:share?['accountUid','action','continuation',...(action==='visitor-move'?['operation','period','delta']:[])]:reserve?(action==='credits-quote'?['accountUid','action','continuation','amountUsd','operationId','fundingMode']:['accountUid','action','continuation','operationId','fundingMode']):action==='credits-checkout'?['accountUid','action','continuation','amountUsd','operationId']:action==='credits-status'?['accountUid','action','continuation','sessionId']:action==='credits-balance'?['accountUid','action','continuation']:action==='checkout'?['accountUid','action','continuation','interval','plan','ref']:action==='status'?['accountUid','action','continuation','sessionId','plan']:action==='billing'?['accountUid','action','continuation']:[];
   if(!allowed.length||Object.keys(input).some(key=>!allowed.includes(key))||typeof input.accountUid!=='string'||!/^[a-f\d]{8}-[a-f\d]{4}-[1-8][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(input.accountUid)||typeof input.continuation!=='string'||input.continuation.length>32*1024||action==='checkout'&&!['month','year'].includes(String(input.interval))||action==='status'&&input.sessionId!==undefined&&!twinCheckoutSession(input.sessionId))return fail(400);
   if(action==='credits-checkout'&&(!creditCents(input.amountUsd)||typeof input.operationId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/.test(input.operationId))||action==='credits-status'&&!twinCheckoutSession(input.sessionId))return fail(400);
   if(reserve&&(typeof input.operationId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/.test(input.operationId)||action==='credits-quote'&&!creditCents(input.amountUsd)))return fail(400);
@@ -65,6 +68,35 @@ export async function relayTwinUpgrade(request:Request):Promise<Response>{
   const continued=await fetch(root+'/api/auth/receiz-id/continue',{...base,method:'POST',headers:{'content-type':'application/json'},body:input.continuation});
   const data=object(JSON.parse(await boundedText(continued,4*1024*1024))),session=object(data.session);
   if(!continued.ok||data.ok!==true||session.uid!==input.accountUid)return fail(403);
+  if(creator){
+   const cookie=freshSession(continued.headers);
+   if(!cookie)return fail(403);
+   const result={ok:true,accountUid:session.uid,twinAccess:access(session)===true};
+   if(action==='creator-invite'){
+    // Only a deliberate invite acceptance records a click. Receiz owns
+    // resolution, deduplication, self-referral checks and payment events.
+    const visitor=createHash('sha256').update('bankeiz:creator-visit:'+session.uid).digest('hex');
+    const visitorId=visitor.slice(0,8)+'-'+visitor.slice(8,12)+'-4'+visitor.slice(13,16)+'-a'+visitor.slice(17,20)+'-'+visitor.slice(20,32);
+    const response=await fetch(root+'/api/affiliate/track',{...base,method:'POST',
+     headers:{'content-type':'application/json',cookie:'receiz_aff_vid='+visitorId},
+     body:JSON.stringify({ref:input.ref,stage:'click',source:'bankeiz_profile',ignoreCookie:true})});
+    const track=object(JSON.parse(await boundedText(response,4096)));
+    if(!response.ok||track.ok!==true||track.tracked!==true||track.stage!=='click'||track.referralCode!==input.ref)return fail(409);
+    return json({...result,invite:input.ref});
+   }
+   const response=await fetch(root+'/api/affiliate/summary',{...base,headers:{cookie},cache:'no-store'});
+   const payload=object(JSON.parse(await boundedText(response,256*1024)));
+   if(!response.ok||payload.ok!==true)return fail();
+   const summary=object(payload.summary);
+   let confirmed;
+   if(summary.mode==='simulated'){
+    const check=await fetch(root+'/api/affiliate/code',{...base,headers:{cookie},cache:'no-store'});
+    const issued=object(JSON.parse(await boundedText(check,4096)));
+    if(!check.ok||issued.ok!==true)return fail();
+    confirmed=issued.referralCode;
+   }
+   return json({...result,creator:creatorReport(summary,confirmed)});
+  }
   const currentPlan=session.entitlementPlan??session.plan;
   if(!credits&&input.plan!==undefined&&currentPlan===plan)
     return json({ok:true,accountUid:input.accountUid,twinAccess:access(session)===true,confirmedPlan:plan});
@@ -113,7 +145,7 @@ export async function relayTwinUpgrade(request:Request):Promise<Response>{
    if(action==='billing')return json({ok:true,accountUid:input.accountUid,twinAccess:false});
   }
   if(checkout)checkoutStarted=true;
-  const result=await fetch(root+(checkout?'/api/stripe/checkout':'/api/premium/sync?session_id='+encodeURIComponent(input.sessionId as string)),{...base,method:checkout?'POST':'GET',headers:{'content-type':'application/json',cookie},...(checkout?{body:JSON.stringify({plan,interval:input.interval,uiMode:'embedded',...(bankeizReturnOrigin?{bankeizReturnOrigin}:{})})}:{})});
+  const result=await fetch(root+(checkout?'/api/stripe/checkout':'/api/premium/sync?session_id='+encodeURIComponent(input.sessionId as string)),{...base,method:checkout?'POST':'GET',headers:{'content-type':'application/json',cookie},...(checkout?{body:JSON.stringify({plan,interval:input.interval,uiMode:'embedded',...(input.ref?{ref:input.ref,source:'bankeiz_profile'}:{}),...(bankeizReturnOrigin?{bankeizReturnOrigin}:{})})}:{})});
   const outcome=object(JSON.parse(await boundedText(result,8192)));if(!result.ok||outcome.ok!==true)return fail(result.status===403?403:503);
   if(!checkout)return json({ok:true,accountUid:input.accountUid,twinAccess:ownerTwinAccountAccess({plan:outcome.plan})===true,...(input.plan!==undefined&&outcome.status==='active'&&outcome.plan===plan?{confirmedPlan:plan}:{})});
   if(!twinCheckoutSession(outcome.sessionId)||!twinCheckoutSecret(outcome.sessionId,outcome.clientSecret)||outcome.mode!=='embedded')return fail();

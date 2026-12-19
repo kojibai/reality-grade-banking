@@ -854,6 +854,8 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       if(lifetime.signal.aborted||accountUid!==uid)throw Error('MESSAGING_IDENTITY_CHANGED');
       const result=await requestTwinUpgrade(uid,proof,input);
       if(lifetime.signal.aborted||accountUid!==uid)throw Error('MESSAGING_IDENTITY_CHANGED');
+      // A referral read carries no subscription transition. Preserve the held entitlement.
+      if(input.action==='creator-report'||input.action==='creator-invite')return result;
       confirmedTwinAccess=result.twinAccess;
       (await messagingRetention).retainTwinAccess(uid,result.twinAccess);
       return creditsReserveEligible===undefined?result:{...result,creditsReserveEligible};

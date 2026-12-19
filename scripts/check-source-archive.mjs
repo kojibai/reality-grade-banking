@@ -4,7 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
-import { sourceFiles, hash } from './source-files.mjs';
+import { sourceFileEntries, hash } from './source-files.mjs';
 
 const index = JSON.parse(await readFile('dist/source/index.json', 'utf8'));
 assert.match(index.url, /^\/source\/reality-grade-banking-[a-f0-9]{20}\.tgz$/);
@@ -29,7 +29,10 @@ assert.equal(hash(JSON.stringify(inventory.files)), index.sourceTreeSha256);
 assert.equal(inventory.sourceTreeSha256, index.sourceTreeSha256);
 assert.equal(entries.size, inventory.files.length + 1); assert.equal(inventory.files.length, index.files);
 for (const entry of inventory.files) { assert.equal(hash(entries.get(entry.path)), entry.sha256, entry.path); assert.equal(entries.get(entry.path).length, entry.bytes); assert.equal(modes.get(entry.path), entry.mode, `Executable mode differs: ${entry.path}`); }
-const current = (await sourceFiles()).map(({ path, bytes, sha256, mode }) => ({ path, sha256, bytes: bytes.length, mode }));
+const current = [];
+for await (const {path,bytes,sha256,mode} of sourceFileEntries()) {
+  current.push({path,sha256,bytes:bytes.length,mode});
+}
 assert.deepEqual(inventory.files, current, 'Archive differs from preferred release sources. Rebuild it.');
 console.log(`Verified source archive and exact inventory: ${inventory.files.length} files.`);
 if (process.argv.includes('--rebuild')) {

@@ -14,6 +14,8 @@ ordinary account amount; they do not require the user to choose separate kinds
 of money. A dollar reference, an asset valuation and an executed payment each
 retain their actual meaning.
 
+[Creator Circle](creator-circle.md) · [A day with Bankeiz](bankeiz-tour.md)
+
 ## Bankeiz 13.0.0 · The proof-native economy is here.
 
 [Release](releases/13.0.0.md) · [Press and public briefing](releases/13.0.0-briefing.md) ·

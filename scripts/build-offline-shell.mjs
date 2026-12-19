@@ -169,6 +169,11 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
   for (const path of ['/index.html', ...Object.keys(navigation.pages)]) {
     if (path === androidDownloadPath) continue;
     const html = await readFile(resolve(root, path.slice(1) + (path.endsWith('/') ? 'index.html' : '')), 'utf8');
+    if(html.includes('data-bank-tour')) {
+      urls.add('/learn/bank-tour.js');
+      urls.add('/bankeiz-tour/chapters.json');
+      urls.add('/films/bankeiz-learn.webp');
+    }
     if(html.includes('data-af-charge'))urls.add('/learn/charged-artwork.js');
     if(html.includes('data-footer-navigation'))urls.add('/learn/footer-navigation.js');
     for (const match of html.matchAll(/(?:href|src)="(\/(?:learn\/)[^"<>]+)"/g)) {

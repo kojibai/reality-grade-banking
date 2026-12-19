@@ -121,6 +121,7 @@ export function IdentityProfile({ identity, onForget, onRefresh, active=true, ac
     <p className="identity-pbi-hint"><Fingerprint size={12} aria-hidden="true"/>Passkey sign-in &amp; recovery</p>
     {passkeyError&&<p className="error-message" role="alert">{passkeyError}</p>}
     {identity.vaults&&<button type="button" className="identity-vault-entry" onClick={()=>setVaultsOpen({owner:identity,mode:'home'})}><LockKeyhole size={23} strokeWidth={1.3}/><span><strong>Your vaults</strong><small>Your money. Your originals. Their proof.</small></span><ChevronRight size={16}/></button>}
+    {identity.upgradeTwin&&<a className="identity-vault-entry" style={{textDecoration:"none"}} href="/#account/profile/creators"><ArrowUpRight size={23} strokeWidth={1.4} aria-hidden="true"/><span><strong>Creator Circle</strong><small>Get your link &amp; see commissions</small></span><ChevronRight size={16} aria-hidden="true"/></a>}
     {governanceUid&&<button type="button" className="identity-vault-entry identity-governance-entry" aria-haspopup="dialog" onClick={()=>setGovernanceOpen(identity)}>
       <Vote size={23} strokeWidth={1.4} aria-hidden="true"/>
       <span><strong>Governance</strong><small>Charters, proposals &amp; votes</small></span>

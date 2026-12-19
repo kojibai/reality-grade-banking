@@ -435,7 +435,7 @@ console.log(`Built ${libraryResult.pages} complete static client-work resources 
 await mkdir('dist/ledger/proofs',{recursive:true});
 await writeFile('dist/ledger/proofs/index.html',runtimeDocumentHtml(runtimeDocuments.get('/ledger/proofs/'),'ledger'));
 const filmPaths=await writeFilmWatchPages({outdir:'dist',origin,films:guideFilmEntries});
-const urls = [...metadataPages.filter(page=>!page.noindex).map(page=>page.path),'/analytics/','/vote/',...assetPaths,...filmPaths];
+const urls = [...metadataPages.filter(page=>!page.noindex).map(page=>page.path),'/analytics/','/vote/',...assetPaths,...filmPaths,'/creator-circle/'];
 if(urls.length>50000)throw Error('SITEMAP_PARTITION_REQUIRED');
 // Omit lastmod rather than claiming that a build or a live pulse rewrote every
 // guide. Canonical publication dates can be added when they are source-backed.

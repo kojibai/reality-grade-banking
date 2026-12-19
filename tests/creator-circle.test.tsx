@@ -1,0 +1,92 @@
+// @vitest-environment happy-dom
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {afterEach,expect,it,vi} from 'vitest';
+import {CreatorCircle} from '../src/features/account/CreatorCircle';
+import type {OpenIdentity} from '../src/receiz/native-identity';
+import {creatorReport} from '../src/receiz/creator-report';
+import {selectInvite,selectedInvite,forgetInvite} from '../src/receiz/creator-invite';
+import {requestTwinUpgrade} from '../src/receiz/twin-upgrade';
+import {parseRoute,routeHash} from '../src/core/routes';
+
+Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+const uid='11111111-1111-4111-8111-111111111111',code='CREATOR1';
+const profile={referralCode:code,status:'active',payoutEmail:'private@example.com'};
+const row={plan:'business',commissionCents:3725,status:'pending'};
+const summary={profile,mode:'live',snapshot:{clicks30d:8,paid30d:1},recentConversions:[{...row,userId:'hidden'}]};
+afterEach(()=>{sessionStorage.clear();vi.unstubAllGlobals();});
+
+it('projects only live activity and never interprets a demonstration as a payment',()=>{
+ expect(creatorReport(summary)).toEqual({code,status:'active',clicks:8,paidSignups:1,activity:[row]});
+ const demo={...summary,mode:'simulated'};
+ expect(()=>creatorReport(demo)).toThrow();
+ expect(()=>creatorReport(demo,'OTHER')).toThrow();
+ expect(creatorReport(demo,code)).toEqual({code,status:'active',clicks:null,paidSignups:null,activity:null});
+ expect(()=>creatorReport({...summary,recentConversions:[{...row,status:'unknown'}]})).toThrow();
+});
+it('round trips only exact Creator Circle destinations',()=>{
+ for(const hash of ['#account/profile/creators','#account/profile/invite/'+code]){
+  const {panel,sheet}=parseRoute(hash);
+  expect(routeHash(panel,sheet)).toBe(hash);
+ }
+ for(const value of ['bad','AA/BB','%43REATOR1',code+'/more',code+'?x']){
+  expect(parseRoute('#account/profile/invite/'+value).sheet).not.toHaveProperty('invite');
+ }
+});
+it('isolates a selected invite by account and limits attribution to plan checkout',async()=>{
+ const bodies:Record<string,unknown>[]=[];
+ vi.stubGlobal('fetch',async(_:string,init:RequestInit)=>{
+  const body=JSON.parse(String(init.body));bodies.push(body);
+  return Response.json({ok:true,twinAccess:false,accountUid:body.accountUid});
+ });
+ selectInvite(uid,code);
+ forgetInvite('other');
+ await requestTwinUpgrade(uid,{}, {action:'checkout',interval:'month'});
+ await requestTwinUpgrade('other',{}, {action:'checkout',interval:'month'});
+ await requestTwinUpgrade(uid,{}, {action:'credits-balance'});
+ await requestTwinUpgrade(uid,{}, {action:'status'});
+ forgetInvite(uid);
+ await requestTwinUpgrade(uid,{}, {action:'checkout',interval:'year'});
+ expect(bodies.map(x=>x.ref)).toEqual([code,undefined,undefined,undefined,undefined]);
+});
+async function mount(invite?:string){
+ const host=document.createElement('div'),root=createRoot(host);
+ const upgradeTwin=vi.fn(async()=>({accountUid:uid,twinAccess:false,creator:creatorReport(summary),invite}));
+ const identity={upgradeTwin,knownProfile:()=>({username:'studio'}),walletReceivingAddress:()=>uid} as unknown as OpenIdentity;
+ await act(async()=>root.render(<CreatorCircle identity={identity} invite={invite} onClose={()=>{}}/>));
+ function button(label:string){
+  const found=[...host.querySelectorAll('button')].find(el=>el.textContent===label);
+  if(!found)throw Error('Missing button '+label+' in '+host.textContent);
+  return found;
+ }
+ return {host,button,upgradeTwin,close:()=>act(()=>root.unmount())};
+}
+it('joins on request only, coalesces repeated taps and provides a profile, disclosure and QR',async()=>{
+ const ui=await mount();
+ try{
+  expect(ui.upgradeTwin).not.toHaveBeenCalled();
+  const join=ui.button('Get my free link');
+  await act(async()=>{join.click();join.click();});
+  expect(ui.upgradeTwin).toHaveBeenCalledTimes(1);
+  expect(ui.upgradeTwin).toHaveBeenCalledWith({action:'creator-report'});
+  expect(ui.host.querySelector('.creator-code a')?.getAttribute('href')).toEqual('https://bankeiz.com/studio/?via='+code);
+  expect(ui.host.querySelector('svg[role="img"] path')).toBeTruthy();
+  expect(ui.host.textContent).toContain('Ad · I earn a commission');
+  expect(ui.host.textContent).toContain('$37.25');
+  expect(ui.host.textContent).toContain('Pending');
+  expect(selectedInvite(uid)).toBeUndefined();
+ }finally{await ui.close();}
+});
+it('requires explicit acceptance and keeps removal effective on returning from plan review',async()=>{
+ const ui=await mount(code);
+ try{
+  expect(ui.upgradeTwin).not.toHaveBeenCalled();
+  await act(async()=>ui.button('Use invite & see plans').click());
+  expect(ui.upgradeTwin).toHaveBeenCalledExactlyOnceWith({action:'creator-invite',ref:code});
+  expect(selectedInvite(uid)).toBe(code);
+  await act(async()=>ui.button('Remove').click());
+  await act(async()=>ui.button('Back to invite').click());
+  expect(selectedInvite(uid)).toBeUndefined();
+  expect(ui.button('Use invite & see plans')).toBeTruthy();
+ }finally{await ui.close();}
+});

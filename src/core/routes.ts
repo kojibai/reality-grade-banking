@@ -1,3 +1,4 @@
+import {creatorCode} from '../receiz/creator-report';
 import {pushRouteEntry} from './route-history';
 import type { Panel } from '../components/BottomNav';
 import { businessCheckoutHash } from '../content/business-offer.mjs';
@@ -8,6 +9,7 @@ export interface ConsoleRoute { panel: Panel; sheet: UIAction | null; }
 export function sheetCloseBehavior(state: { overlayEntry?: boolean; sheet?: UIAction } | null): 'back' | 'replace' { return state?.overlayEntry ? 'back' : 'replace'; }
 export function routeHash(panel: Panel, action: UIAction | null = null): string {
   if(action?.kind==='messages'&&action.business)return businessCheckoutHash;
+  if(action?.kind==='profile'&&action.creators)return creatorCode(action.invite)?'#account/profile/invite/'+action.invite:'#account/profile/creators';
   if(action?.kind==='profile'&&action.vaults==='create')return '#account/profile/vaults/create';
   if(action?.kind==='balance'&&action.focus==='settlement')return `#${panel}/balance/settlement`;
   if (!action) return `#${panel}`;
@@ -35,6 +37,8 @@ export function parseRoute(hash: string): ConsoleRoute {
     if(kind==='send'&&id==='to')return {panel,sheet:{kind:'send',...(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(mode??'')&&/^[a-z0-9_]{3,24}$/.test(recipientUsername??'')?{recipient:{userId:mode,username:recipientUsername}}:{})}};
     if(kind==='messages')return {panel,sheet:{kind:'messages',...(id==='business'?{business:true as const}:{})}};
     if(kind==='store'&&storeOwnerId.test(id??'')&&mode===undefined)return {panel,sheet:{kind:'store',ownerUid:id}};
+    if(kind==='profile'&&panelPart==='account'&&id==='creators'&&hash==='#account/profile/creators')return {panel,sheet:{kind:'profile',creators:true}};
+    if(kind==='profile'&&panelPart==='account'&&id==='invite'&&creatorCode(mode)&&hash==='#account/profile/invite/'+mode)return {panel,sheet:{kind:'profile',creators:true,invite:mode}};
     if(kind==='profile')return {panel,sheet:{kind:'profile',...(id==='vaults'&&mode==='create'?{vaults:'create' as const}:{})}};
     if(kind==='receive'){
       const nearbyPayment=nearbyPaymentLinkToken(hash);

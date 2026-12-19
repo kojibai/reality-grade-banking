@@ -123,3 +123,41 @@ it('relays only a bounded visitor allocation for the continued owner and returns
  expect((await result.json()).share).toEqual(share);
  expect(calls).toHaveBeenCalledTimes(2);
 });
+it('confirms a new code without returning Receiz demonstration earnings or contact details',async()=>{
+ const referralCode='STUDIO11';
+ const fetcher=vi.fn<typeof fetch>(async(url,init)=>{
+  if(String(url).endsWith('/continue'))return Response.json({ok:true,session:{uid,plan:'free'}},{headers:{'set-cookie':sessionCookie+'; HttpOnly; Secure'}});
+  expect(new Headers(init?.headers).get('cookie')).toBe(sessionCookie);
+  if(String(url).endsWith('/affiliate/summary'))return Response.json({ok:true,summary:{mode:'simulated',profile:{referralCode,status:'active',payoutEmail:'private'},recentConversions:[{status:'paid'}]}});
+  expect(String(url)).toBe('https://receiz.com/api/affiliate/code');
+  return Response.json({ok:true,referralCode});
+ });
+ vi.stubGlobal('fetch',fetcher);
+ const response=await relayNativeAccount(request({action:'creator-report'}));
+ expect(await response.json()).toEqual({ok:true,accountUid:uid,twinAccess:false,creator:{code:referralCode,status:'active',activity:null,clicks:null,paidSignups:null}});
+ expect(fetcher).toHaveBeenCalledTimes(3);
+});
+it('accepts only resolved invitations and forwards the chosen code to the existing plan checkout',async()=>{
+ const ref='STUDIO11';
+ const fetcher=vi.fn<typeof fetch>(async(url,init)=>{
+  if(String(url).endsWith('/continue'))return Response.json({ok:true,session:{uid,plan:'free'}},{headers:{'set-cookie':sessionCookie+'; HttpOnly; Secure'}});
+  if(String(url).endsWith('/affiliate/track')){
+   expect(new Headers(init?.headers).get('cookie')).toMatch(/^receiz_aff_vid=[a-f0-9-]{36}$/);
+   const body=JSON.parse(String(init?.body));
+   expect(body.stage).toBe('click');
+   return Response.json({ok:true,tracked:true,stage:'click',referralCode:ref});
+  }
+  if(String(url).endsWith('/summary'))return Response.json({ok:true,summary:null});
+  expect(String(url)).toBe('https://receiz.com/api/stripe/checkout');
+  expect(JSON.parse(String(init?.body))).toMatchObject({ref,source:'bankeiz_profile',plan:'premium'});
+  return Response.json({ok:true,mode:'embedded',clientSecret:sessionId+'_secret_fixture',sessionId});
+ });
+ vi.stubGlobal('fetch',fetcher);
+ expect((await relayNativeAccount(request({action:'creator-invite',ref:'abc?'}))).status).toBe(400);
+ expect((await relayNativeAccount(request({action:'billing',ref}))).status).toBe(400);
+ expect(fetcher).not.toHaveBeenCalled();
+ expect((await relayNativeAccount(request({action:'creator-invite',ref:'OTHER'}))).status).toBe(409);
+ expect(await (await relayNativeAccount(request({action:'creator-invite',ref}))).json()).toMatchObject({invite:ref});
+ expect((await relayNativeAccount(request({action:'checkout',ref,plan:'premium',interval:'month'}))).status).toBe(200);
+ expect(fetcher).toHaveBeenCalledTimes(7);
+});

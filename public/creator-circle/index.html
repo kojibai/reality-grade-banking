@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Creator Circle · Earn from your work and introductions | Bankeiz</title>
+<meta name="description" content="Share your work, sell from your profile and earn commissions on qualifying plan upgrades. Join Bankeiz Creator Circle for free.">
+<meta name="theme-color" content="#faf9f5">
+<link rel="canonical" href="https://bankeiz.com/creator-circle/">
+<meta property="og:title" content="Bankeiz Creator Circle">
+<meta property="og:description" content="Your work earns. Your introductions do too.">
+<meta property="og:image" content="https://bankeiz.com/films/bankeiz-earn-from-originals.webp">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="./circle.css">
+<script type="module" src="./circle.js"></script>
+</head>
+<body>
+<header><nav class="shell"><a class="logo" href="/"><img src="/icon.svg" width="34" height="34" alt="">Bankeiz</a><a class="navlink" href="#proof">How it works</a><a class="navlink" href="#calculator">Earnings</a><a class="navlink" href="#kit">Creator kit</a><a class="button dark" href="/#account/profile/creators">Join free <span>↗</span></a></nav></header>
+<main>
+<section class="hero shell">
+<div class="lead">
+<div class="label"><i></i> Bankeiz Creator Circle</div>
+<h1>Earn from<br>your work.<br><em>And your word.</em></h1>
+<p>Put your work, store and bookings on one profile. When someone uses your invite and buys a qualifying plan, you earn a commission.</p>
+<div class="ctas"><a class="button" href="/#account/profile/creators">Get my free link <span>↗</span></a><a class="under" href="#calculator">See what it pays ↓</a></div>
+<small>Free to join. No paid plan or follower minimum.</small>
+</div>
+<div class="stage">
+<button class="film" id="watch" aria-label="Play Creator Circle, 32 seconds">
+<img src="/films/bankeiz-earn-from-originals.webp" alt="An artist at work on a canvas" fetchpriority="high" width="1280" height="720">
+<span class="eyeline">THE CREATOR FILM <b>00:32</b></span>
+<span class="play"><svg viewBox="0 0 24 24" width="26" aria-hidden="true"><path fill="currentColor" d="M6 3v18l15-9z"/></svg></span>
+<span class="foot">Start with something<br>you made.</span>
+</button>
+<svg class="seal" viewBox="0 0 152 152" aria-hidden="true"><defs><path id="round" d="M76 76m-55 0a55 55 0 1 1 110 0a55 55 0 1 1-110 0"/></defs><circle cx="76" cy="76" r="75" fill="#d5ff76"/><text><textPath href="#round" textLength="343">BANKEIZ　✳　CREATOR CIRCLE　✳　</textPath></text><path d="M51 101 101 51M52 51h49v49" stroke="currentColor" stroke-width="10" fill="none"/></svg>
+</div>
+</section>
+<section id="proof" class="night">
+<div class="shell"><div class="label"><i></i> One piece of work</div>
+<h2>What happens after<br>you hit <em>publish?</em></h2>
+<div class="steps">
+<article><b>01 / Your Original</b><h3>Keep the first version.</h3><p>Seal a public photo, track or design. A qualifying Original earns value from that moment. Its own signature, public proof and your current ownership unlock eligible use.</p><a href="/learn/earn-from-originals/#inspect-an-original">Test a real signed file ↗</a></article>
+<article><b>02 / Your sale</b><h3>See who paid.</h3><p>A customer buys a print or books time. Open the payment in Ledger. Check who paid, how much and what funded it. Your available balance tells you what’s ready to spend.</p><a href="/learn/#tour=records">Follow a payment ↗</a></article>
+<article><b>03 / Your introduction</b><h3>Get credit for the intro.</h3><p>A follower asks how you did it. Send your invite. They select it on your profile and upgrade. Receiz records the qualifying plan commission separately from your sales.</p><a href="#calculator">Run the numbers ↓</a></article>
+</div>
+<div class="proof-bar"><span>What’s the difference between the value of a work and spendable money?</span><a href="/learn/#tour=banking">Watch the explanation ↗</a></div>
+</div></section>
+<section class="shell calculator" id="calculator">
+<div><div class="label"><i></i> Plan commissions</div><h2>What does an<br><em>intro pay?</em></h2><p>Start at 20% on Premium, 25% on Business or 30% on Automation. Each fifth paid signup in a calendar month adds five percentage points, up to 50%.</p><p class="minor">The higher rate starts with the signup that reaches the next level. Earlier sales keep their rate. The count starts fresh each month.</p></div>
+<div class="calc"><label for="plan">Plan your audience chooses</label><select id="plan"><option value="premium">Premium</option><option value="business" selected>Business</option><option value="pro">Automation</option></select>
+<div class="pair"><button data-period="month" aria-pressed="true">Monthly</button><button data-period="year" aria-pressed="false">Annual</button></div>
+<label class="qty" for="count">Paid signups this month <strong id="num">1</strong></label>
+<input type="range" min="1" max="40" value="1" id="count">
+<hr><div aria-live="polite"><div id="math">$149.00 × 25%</div><output for="plan count" id="total">$37.25</output><div id="next">4 more paid signups to reach 30%</div></div>
+<small>Illustrative commission before reversals. Assumes full-price USD checkouts on this plan. Receiz applies a 45-day hold. No guaranteed income or renewal commissions.</small>
+</div></section>
+<section id="kit" class="shell">
+<div class="label"><i></i> The creator kit</div><h2>Your next post,<br><em>halfway done.</em></h2>
+<div class="kit">
+<div><div class="topics" role="group" aria-label="Choose an idea"><button data-idea="0" aria-pressed="true">A short video</button><button data-idea="1" aria-pressed="false">A story</button><button data-idea="2" aria-pressed="false">A newsletter</button></div>
+<h3 id="hook">“What happens to a photo after I post it?”</h3>
+<p id="brief">Show the finished work. Open its proof, then show your public profile. Invite viewers to try the same check.</p>
+<p class="minor">Say and show your commission disclosure before the invitation. Keep private balances, addresses and recovery files off camera.</p>
+</div><div class="post"><div class="label">Caption starter</div>
+<p id="caption">Ad · I earn a commission on qualifying plan upgrades through this link.
+
+Here's how I keep the first version of my work and share its history. Open my profile to see the Original.</p>
+<button class="under" id="copy">Copy caption</button><span role="status" id="copied"></span>
+<p class="minor">Add your personal link. Use only claims that match your experience.</p></div>
+</div>
+<div class="tools"><a href="./intro.mp4" download="Bankeiz-Creator-Circle.mp4">Download vertical film ↓</a><a href="/#account/profile/creators">Get my profile QR ↗</a><a href="/learn/#tour=economy">See the full walkthrough ↗</a></div>
+</section>
+<section class="shell faq"><h2>Good to know.</h2>
+<details><summary>What counts as a referral?</summary><p>Someone opens your Creator Circle link, chooses your invite and uses it on an eligible new Premium, Business or Automation checkout. In Bankeiz the selection stays with that account in the same browser tab. Check the code before payment. Self-referrals, views, free accounts, tips, deposits, purchases of your work and Neuron top-ups earn no plan commission.</p></details>
+<details><summary>When do I receive the money?</summary><p>Receiz handles payouts. New commissions start pending with a 45-day hold for refunds and chargebacks. An elapsed hold or approval alone leaves payout unconfirmed. Look for Paid in your recent activity. Check your payout arrangements with <a href="https://receiz.com/affiliate">Receiz</a>.</p></details>
+<details><summary>Does every upload put dollars in my account?</summary><p>Sealing establishes the work and its starting point. Sign that specific Original with PBI and keep its proof public. Current ownership and eligibility govern use. The value display gives you a calculation. For money to spend, check your available funds. <a href="/learn/how-value-works/">Inspect the math.</a></p></details>
+<details><summary>How do I share without a following?</summary><p>Start with one person who has asked about your work. Show the exact part that helped you. Disclose your commission alongside the link. Share directly with permission and leave the decision to them.</p></details>
+</section>
+<section class="closing"><h2>Make the next <em>intro.</em></h2><a class="button dark" href="/#account/profile/creators">Join Creator Circle free ↗</a></section>
+</main>
+<footer class="shell"><a href="/">Bankeiz</a><a href="/learn/">Learn</a><a href="/guide/">User guide</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></footer>
+<dialog id="player" aria-label="Creator Circle film"><button aria-label="Close film" id="close">×</button><video playsinline preload="none" controls poster="./poster.webp"><track kind="captions" label="English" srclang="en" src="./intro.en.vtt"></video></dialog>
+<noscript><a href="./intro.mp4">Watch the Creator Circle film</a></noscript>
+</body>
+</html>
