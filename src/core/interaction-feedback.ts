@@ -4,14 +4,23 @@ import { KAI_PULSE_MOTION_MS } from '../components/kai-klok-motion';
 // to decide whether an action happened. Only the caller knows the actual result.
 const phi = (1 + Math.sqrt(5)) / 2;
 const unit = KAI_PULSE_MOTION_MS / phi ** 10; // ~43 ms
-const root = 233;
-const voices = {
-  tap: [3, 1], amount: [2.5, 1], open: [2, 1.6], close: [2, 1.6],
-  receive: [2, 2.6], approve: [1.5, 2],
-  settled: [2, 5], credited: [1.5, 5], sealed: [2, 6],
-} as const;
+// Consecutive Fibonacci numbers in Hz. Keep the breath proportions for
+// timing only. A pitch ramp would pass through pitches outside this set.
+type Pitch = 233 | 377 | 610;
 type Outcome = 'settled' | 'credited' | 'sealed';
-type Touch = Exclude<keyof typeof voices, Outcome>;
+type Touch = 'tap' | 'amount' | 'open' | 'close' | 'receive' | 'approve';
+type Voice = {hz: Pitch; units: number; next?: Pitch; last?: Pitch; harmony?: Pitch};
+const voices: Record<Touch | Outcome, Voice> = {
+  tap:      {hz: 610, units: 1},
+  amount:   {hz: 377, units: 1},
+  open:     {hz: 377, units: 1.6, next: 610},
+  close:    {hz: 610, units: 1.6, next: 377},
+  receive:  {hz: 233, units: 2.6, next: 377, last: 610},
+  approve:  {hz: 233, units: 2},
+  settled:  {hz: 377, units: 5, harmony: 610},
+  credited: {hz: 233, units: 5, harmony: 377},
+  sealed:   {hz: 233, units: 6, harmony: 610},
+};
 type Channel = 'sound' | 'haptics';
 type Preferences = Readonly<Record<Channel, boolean>>;
 const key = 'bankeiz.interaction-feedback.v1';
@@ -114,11 +123,20 @@ export function setFeedback(channel: Channel, enabled: boolean) {
   if (enabled) play('tap', false, channel);
 }
 
-function tone(ctx: AudioContext, at: number, hz: number, duration: number, level: number, endHz = hz) {
+function tone(ctx: AudioContext, at: number, hz: Pitch, duration: number, level: number, next?: Pitch, last?: Pitch) {
   const wave = ctx.createOscillator(), gain = ctx.createGain();
   const end = at + duration;
   wave.frequency.setValueAtTime(hz, at);
-  if (hz !== endHz) wave.frequency.exponentialRampToValueAtTime(endHz, end);
+  // One phase-continuous oscillator. Change pitch near a sine peak,
+  // where the slope is zero, to keep the step light.
+  if (next) {
+    const change = (Math.round(duration / phi ** 2 * hz - 0.25) + 0.25) / hz;
+    wave.frequency.setValueAtTime(next, at + change);
+    if (last) {
+      const span = Math.round((duration / phi - change) * next) / next;
+      wave.frequency.setValueAtTime(last, at + change + span);
+    }
+  }
   gain.gain.setValueAtTime(0, at);
   gain.gain.linearRampToValueAtTime(level, at + duration / phi ** 5);
   gain.gain.exponentialRampToValueAtTime(0.00001, end);
@@ -289,15 +307,11 @@ function renderCue(ctx: AudioContext, kind: Touch | Outcome, result: boolean) {
   // so stale callbacks cannot exhaust the voice limit or stack old sounds.
   if (kind === 'tap') retireTap?.();
   if (playing + (result ? 2 : 1) > 4) return;
-  const at = ctx.currentTime, [pitch, length] = voices[kind];
-  const hz = pitch * root, duration = length * unit / 1000;
-  const glide = kind === 'close' ? 0.8 : kind === 'receive' ? 1.5 : kind === 'open' ? 1.2 : 1;
-  const disconnect = tone(ctx, at, hz, duration, result ? 0.036 : 0.022, hz * glide);
+  const at = ctx.currentTime, {hz, units, next, last, harmony} = voices[kind];
+  const duration = units * unit / 1000;
+  const disconnect = tone(ctx, at, hz, duration, result ? 0.036 : 0.022, next, last);
   if (kind === 'tap') retireTap = disconnect;
-  if (result) {
-    const resolution = kind === 'sealed' ? phi : kind === 'credited' ? 4/3 : 3/2;
-    tone(ctx, at + duration / phi ** 2, hz * resolution, duration, 0.028);
-  }
+  if (harmony) tone(ctx, at + duration / phi ** 2, harmony, duration, 0.028);
 }
 
 function play(kind: Touch | Outcome, result: boolean, only?: Channel) {
@@ -310,7 +324,7 @@ function play(kind: Touch | Outcome, result: boolean, only?: Channel) {
     if (!result && !only && now < quietUntil) return;
     // Deduplicate the same press without muting the next distinct navigation.
     // Preserve the longer quiet interval for a confirmation chord.
-    quietUntil = now + (result ? voices[kind][1] * phi : 1) * unit;
+    quietUntil = now + (result ? voices[kind].units * phi : 1) * unit;
     if (prefs.haptics && only !== 'sound') {
       try { navigator.vibrate?.(Math.round(unit / phi ** (result ? 2 : kind === 'approve' ? 3 : 4))); } catch { /* Unsupported. */ }
     }

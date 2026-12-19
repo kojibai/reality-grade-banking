@@ -8,7 +8,7 @@ import {AppearanceSettings} from '../src/features/account/AppearanceSettings';
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 const vibrate=vi.fn();
 const started=vi.fn(), ended=vi.fn(), close=vi.fn(), suspend=vi.fn();
-const waves:Array<{onended:()=>void}>=[];
+const waves:Array<{onended:()=>void;frequency:ReturnType<typeof param>}>=[];
 const create=vi.fn();
 const param=()=>({setValueAtTime:vi.fn(),linearRampToValueAtTime:vi.fn(),exponentialRampToValueAtTime:vi.fn()});
 class TestAudio {
@@ -302,4 +302,39 @@ it('never spends the first tick on a silent output while the default device conn
   connect();await flushAudio();
   expect(started).toHaveBeenCalledOnce();expect(create).toHaveBeenCalledOnce();
  }finally{dispose?.();}
+});
+
+it.each([
+ ['tap',[610]],['amount',[377]],['open',[377,610]],['close',[610,377]],
+ ['receive',[233,377,610]],['approve',[233]],
+] as const)('schedules only exact Fibonacci pitches for %s on one oscillator',async(kind,expected)=>{
+ setup();
+ feedback(kind);
+ await flushAudio();
+ expect(waves).toHaveLength(1);
+ const frequency=waves[0].frequency;
+ expect(frequency.setValueAtTime.mock.calls.map(([hz])=>hz)).toEqual(expected);
+ expect(frequency.exponentialRampToValueAtTime).not.toHaveBeenCalled();
+ expect(frequency.linearRampToValueAtTime).not.toHaveBeenCalled();
+ const times=frequency.setValueAtTime.mock.calls.map(([,at])=>at);
+ expect(times[0]).toBe(0);
+ expect(times.every((at,i)=>at<ended.mock.calls[0][0]&&(!i||at>times[i-1]))).toBe(true);
+});
+
+it.each([
+ ['settled',[377,610]],['credited',[233,377]],['sealed',[233,610]],
+] as const)('keeps both notes of %s on exact Fibonacci frequencies',async(kind,expected)=>{
+ setup();
+ const finish=beginFeedback('approve',kind);
+ await flushAudio();
+ finish();finish();
+ expect(waves).toHaveLength(3);
+ const chord=waves.slice(1);
+ expect(chord.map(wave=>wave.frequency.setValueAtTime.mock.calls[0][0])).toEqual(expected);
+ expect(started.mock.calls[2][0]).toBeGreaterThan(started.mock.calls[1][0]);
+ for(const {frequency} of chord){
+  expect(frequency.setValueAtTime).toHaveBeenCalledOnce();
+  expect(frequency.linearRampToValueAtTime).not.toHaveBeenCalled();
+  expect(frequency.exponentialRampToValueAtTime).not.toHaveBeenCalled();
+ }
 });
