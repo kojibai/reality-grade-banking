@@ -1,0 +1,318 @@
+{
+  "schema": "bankeiz.release-source-inventory.v1",
+  "scope": "v12.0.0 through the Bankeiz 13.0.0 application checkpoint. Release materials and evidence follow this checkpoint.",
+  "baseline": {
+    "tag": "v12.0.0",
+    "commit": "348bfb84e1567382beb511c4658e7f0ff7c6e1a1",
+    "tree": "bbcfe2869b2d5fd6014002c440a7833b3fa50dd5"
+  },
+  "head": {
+    "commit": "99f49535d6c400b01d9437026a24e606b2110e1f",
+    "tree": "e80011d12f431ddc477010dd8c977938485ca65a"
+  },
+  "counts": {
+    "reachableCommits": 1,
+    "netChangedFileRecords": 72
+  },
+  "commitsOldestFirst": [
+    {
+      "sha": "99f49535d6c400b01d9437026a24e606b2110e1f",
+      "tree": "e80011d12f431ddc477010dd8c977938485ca65a",
+      "parents": [
+        "348bfb84e1567382beb511c4658e7f0ff7c6e1a1"
+      ],
+      "authoredAt": "2026-12-19T15:15:23-05:00",
+      "subject": "Resume local valuations from signed history with Receiz 130.1.0 and preserve execution boundaries"
+    }
+  ],
+  "netChangedFiles": [
+    {
+      "status": "M",
+      "path": "institution/README.md"
+    },
+    {
+      "status": "M",
+      "path": "institution/accept-payments.md"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-independent-assessment.schema.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-independent-assessment.template.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-protocol.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-report.template.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/digital-payments.md"
+    },
+    {
+      "status": "M",
+      "path": "institution/note-qualification-report.template.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/receiver-profile.json"
+    },
+    {
+      "status": "M",
+      "path": "integrations/payments/README.md"
+    },
+    {
+      "status": "M",
+      "path": "integrations/payments/package.json"
+    },
+    {
+      "status": "M",
+      "path": "native/README.md"
+    },
+    {
+      "status": "M",
+      "path": "native/manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/offline-resources/kai-proof-worker.mjs"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/package.json"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/currentRelease.generated.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/kaiRecovery.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/offlineSealImplementation.js"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/publicFunctionInventory.generated.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/sealCrystalKai.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/v124Kai.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/vault/packages/receiz-sdk/src/currentRelease.generated.ts"
+    },
+    {
+      "status": "M",
+      "path": "package-lock.json"
+    },
+    {
+      "status": "M",
+      "path": "package.json"
+    },
+    {
+      "status": "A",
+      "path": "public/integrations/bankeiz-payments-0.3.1.tgz"
+    },
+    {
+      "status": "M",
+      "path": "public/integrations/index.json"
+    },
+    {
+      "status": "M",
+      "path": "public/learn/independent-bank.js"
+    },
+    {
+      "status": "M",
+      "path": "public/native/asset-publication.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/asset-publication.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/business-seal.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/business-seal.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/identity-artwork.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/offline-notes.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/offline-notes.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/receiver-verifier.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/receiver-verifier.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/receiver-verifier.v129.mjs.map"
+    },
+    {
+      "status": "M",
+      "path": "public/native/vault.v1.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "scripts/accept-money-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-license-notices.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-browser-regressions.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-invoice-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/cooperative-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/identity-continuity-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/independent-bank-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/reality-grade-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/value-explainer-template.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/conformance/coverage.json"
+    },
+    {
+      "status": "M",
+      "path": "src/content/conformance-reference-status.json"
+    },
+    {
+      "status": "M",
+      "path": "src/content/product-ui.generated.json"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/useLedgerValueSource.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/GovernanceDetail.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/qualification/learn.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/display-kai.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/generated/chart-valuation.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/offline-proof-build.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/usePublicMarket.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/value-explainer/main.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/value-explainer/phi-usd-ui.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/browser/restart-valuation.mjs"
+    },
+    {
+      "status": "M",
+      "path": "tests/build-demo-verifier.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/conformance-contract.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/display-kai.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/docs-manual-build.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/docs-operating-guide.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/kai-sampled-receipt.json"
+    },
+    {
+      "status": "M",
+      "path": "tests/ledger-economy.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-sdk-schemas.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/receiz-release.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/valuation-frequency.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/value-explainer-ui.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/value-proof-upload-ui.test.ts"
+    }
+  ]
+}

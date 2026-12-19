@@ -4,6 +4,17 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
+## 13.0.0 — Verified history survives a timer reset
+
+Bankeiz connects identity, money, ownership, commerce, communication,
+intelligence and governance with independent verification. Receiz 130.1.0
+gives the Kai Klok, Market, Ledger, profiles and valuation tools a shared
+local reading after a restart. A verified receipt anchors the new session.
+The device calendar and the unobserved interval contribute no elapsed time.
+Execution, custody and settlement retain their existing checks.
+
+[Release notes](docs/releases/13.0.0.md) · [Verification](docs/releases/13.0.0-qualification.md) · [Application changes](docs/releases/13.0.0-commit-inventory.json)
+
 ## 12.0.0 — The proof-native economy is here.
 
 [The complete system](docs/bankeiz.md) connects identity, money, ownership,

@@ -4,12 +4,13 @@
 
 - [Public standards, conformance and dated engineering milestones](https://github.com/kojibai/reality-grade-banking/blob/main/docs/engineering-record.md)
 - [The system, from individual activity to independent institutions](https://github.com/kojibai/reality-grade-banking/blob/main/docs/bankeiz.md)
-- [Public briefing and reporting guide](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/12.0.0-briefing.md)
+- [Public briefing and reporting guide](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/13.0.0-briefing.md)
 
-## Bankeiz 12.0.0 on Receiz 130.0.0
-- [Machine-readable release facts, scope and evidence](https://bankeiz.com/releases/12.0.0.json)
+## Bankeiz 13.0.0 on Receiz 130.1.0
+- [Machine-readable release facts, scope and evidence](https://bankeiz.com/releases/13.0.0.json)
+- [Local reading after a timer reset](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/13.0.0.md) — A verified receipt anchors the reopened session. A local valuation grants no payment authority.
 - [Release overview](https://bankeiz.com/releases/)
-- [Release evidence and limitations](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/12.0.0-qualification.md)
+- [Release evidence and limitations](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/13.0.0-qualification.md)
 - [Receiver profile](https://github.com/kojibai/reality-grade-banking/blob/main/institution/receiver-profile.json)
 - Treat offline receipt, connected credit and protected offline issuance as distinct states. A public record or quoted value cannot authorize a payment. A successful software test establishes only the tested behavior.
 

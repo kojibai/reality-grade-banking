@@ -55,10 +55,11 @@ owner approves. [Pricing, context and market evidence](releases/11.0.0.md)
 | **3 funded Note forms** | Reserve, Settlement and the exact Reserve and Settlement components of a combined Note. |
 | **12 browser verification groups** | The public console checks the supported local integration and reports individual results. |
 | **33 synthetic contract cases** | The local reference adapter passes 33. A separate replay passes 33. These checks initiate zero financial actions. |
-| **8,337 implementation tests** | The [recorded local run](releases/12.0.0-qualification.md#complete-engineering-run) passes all 1,236 files with zero failures and zero skips. |
+| **8,337 implementation tests in Bankeiz 12** | The [recorded local run](releases/12.0.0-qualification.md#complete-engineering-run) passes all 1,236 files with zero failures and zero skips. |
 | **258 rebuilt JavaScript outputs** | The local SDK rebuild reproduces the distributed outputs from the supplied sources. |
+| **One verified receipt across repeated views** | Three simultaneous opens share two signature checks. Twenty more opens add zero checks and zero network requests in the [restart test](../tests/display-kai.test.ts). |
 
-The [verification record](releases/12.0.0-qualification.md) identifies the
+The [verification record](releases/13.0.0-qualification.md) identifies the
 precise software and test scope. Production qualification requires separate
 live evidence for the named operator, capability, payment path, hardware
 and build. The current reference assessment reports missing live proof.

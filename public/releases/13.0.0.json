@@ -1,0 +1,249 @@
+{
+  "schema": "bankeiz.release-facts.v1",
+  "product": "Bankeiz",
+  "version": "13.0.0",
+  "architecture": "Reality-Grade Banking",
+  "title": "The proof-native economy is here.",
+  "application": "https://bankeiz.com/",
+  "documentation": "https://docs.bankeiz.com/",
+  "repository": "https://github.com/kojibai/reality-grade-banking",
+  "scope": "Versioned software and reference implementation. Publication, deployment and live operation require separate evidence.",
+  "license": "GPL-3.0-only",
+  "receiz": {
+    "receizVersion": "130.1.0",
+    "profileVersion": "1.0.0",
+    "ruleset": "127.0.0",
+    "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
+    "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0"
+  },
+  "lockSha256": "db333eab1a0a3ea69488ddc705477ee4874f42c7b76e69c0d927d7f8f345d342",
+  "inventory": {
+    "publishedBaseline": {
+      "tag": "v12.0.0",
+      "commit": "348bfb84e1567382beb511c4658e7f0ff7c6e1a1",
+      "tree": "bbcfe2869b2d5fd6014002c440a7833b3fa50dd5"
+    },
+    "applicationCheckpoint": {
+      "commit": "99f49535d6c400b01d9437026a24e606b2110e1f",
+      "tree": "e80011d12f431ddc477010dd8c977938485ca65a"
+    },
+    "reachableCommits": 1,
+    "netChangedFileRecords": 72
+  },
+  "assessments": {
+    "adapter": {
+      "scope": "Local synthetic public integration contracts",
+      "passed": 33,
+      "total": 33,
+      "replayed": 33,
+      "financialActions": 0
+    },
+    "liveBaseline": "does-not-pass-required-live-proof-missing",
+    "institutionConformance": "not-assessed"
+  },
+  "capabilityLimits": [
+    "Eligible funded Notes pass offline with signed onward authority. Ordinary deposit requires connected confirmation.",
+    "Fresh offline issuance requires prepared funding and qualified protected custody.",
+    "An observation, a valuation and a payment authorization have distinct meanings.",
+    "Local benchmarks do not measure adoption or production throughput.",
+    "A local Kai projection measures the reopened session. It grants no execution authority and adds no elapsed time for the closed interval."
+  ],
+  "repositoryPaths": {
+    "notes": "docs/releases/13.0.0.md",
+    "briefing": "docs/releases/13.0.0-briefing.md",
+    "qualification": "docs/releases/13.0.0-qualification.md",
+    "inventory": "docs/releases/13.0.0-commit-inventory.json",
+    "standard": "institution/receiving-standard.md",
+    "receiver": "institution/receiver-profile.json",
+    "assessment": "institution/qualification.md",
+    "native": "native/manifest.json",
+    "source": "SOURCE.md",
+    "license": "LICENSE",
+    "notices": "NOTICE",
+    "system": "docs/bankeiz.md",
+    "engineering": "docs/engineering-record.md",
+    "coverage": "src/conformance/coverage.json"
+  },
+  "domains": [
+    {
+      "name": "Identity and custody",
+      "review": "Keep recovery material private and disclose only the selected evidence.",
+      "manual": [
+        "https://docs.bankeiz.com/identity/",
+        "https://docs.bankeiz.com/backup/",
+        "https://docs.bankeiz.com/security/",
+        "https://docs.bankeiz.com/permissions/",
+        "https://docs.bankeiz.com/vaults/",
+        "https://docs.bankeiz.com/disclosure/"
+      ],
+      "tests": [
+        "tests/identity-record-export.test.ts",
+        "tests/vault-disclose.test.ts"
+      ]
+    },
+    {
+      "name": "Wallet and payment recovery",
+      "review": "Distinguish approval, processor status, confirmed credit and an uncertain response.",
+      "manual": [
+        "https://docs.bankeiz.com/reserve-settlement/",
+        "https://docs.bankeiz.com/funding/",
+        "https://docs.bankeiz.com/payments/",
+        "https://docs.bankeiz.com/receiving/",
+        "https://docs.bankeiz.com/fees/",
+        "https://docs.bankeiz.com/recovery/"
+      ],
+      "tests": [
+        "tests/bank-execution-recovery.test.ts",
+        "tests/wallet-send-card-funding.test.ts"
+      ]
+    },
+    {
+      "name": "Offline continuity",
+      "review": "Check onward authority, protected custody and the separate deposit result.",
+      "manual": [
+        "https://docs.bankeiz.com/notes/",
+        "https://docs.bankeiz.com/offline/"
+      ],
+      "tests": [
+        "tests/note-receipt-complete-history.test.ts",
+        "tests/offline-notes-flow.test.tsx",
+        "tests/display-kai.test.ts",
+        "tests/browser/restart-valuation.mjs"
+      ]
+    },
+    {
+      "name": "Communication and booking",
+      "review": "Match the participant, invitation, appointment and payment individually.",
+      "manual": [
+        "https://docs.bankeiz.com/messages/",
+        "https://docs.bankeiz.com/contacts/",
+        "https://docs.bankeiz.com/calendar-booking/",
+        "https://docs.bankeiz.com/meetings/"
+      ],
+      "tests": [
+        "tests/booking-payment.test.tsx",
+        "tests/meeting-payments.test.ts"
+      ]
+    },
+    {
+      "name": "Client work and commerce",
+      "review": "Match consent to document version and confirmed credit to the exact order.",
+      "manual": [
+        "https://docs.bankeiz.com/business-setup/",
+        "https://docs.bankeiz.com/merchant-checkout/",
+        "https://docs.bankeiz.com/order-payments/"
+      ],
+      "tests": [
+        "tests/document-consent.test.ts",
+        "tests/invoice-delivery.test.ts",
+        "tests/order-payments.test.ts"
+      ]
+    },
+    {
+      "name": "Originals and publication",
+      "review": "Preserve the exact signed work and the permitted public version.",
+      "manual": [
+        "https://docs.bankeiz.com/assets/",
+        "https://docs.bankeiz.com/backing/",
+        "https://docs.bankeiz.com/publication/"
+      ],
+      "tests": [
+        "tests/asset-publication-source-custody-media.test.ts",
+        "tests/public-membership-wire.test.ts"
+      ]
+    },
+    {
+      "name": "Ownership and markets",
+      "review": "Distinguish byte ranges, shares, liquidity and recorded execution.",
+      "manual": [
+        "https://docs.bankeiz.com/ownership/",
+        "https://docs.bankeiz.com/certificates/",
+        "https://docs.bankeiz.com/market-trading/",
+        "https://docs.bankeiz.com/market-records/",
+        "https://docs.bankeiz.com/market-value/"
+      ],
+      "tests": [
+        "tests/original-pieces-ui.test.tsx",
+        "tests/ownership-share-transfer.test.ts",
+        "tests/certificate-owner-actions.test.tsx"
+      ]
+    },
+    {
+      "name": "Currencies and governance",
+      "review": "Check charter authority, electorate, closure and resulting state.",
+      "manual": [
+        "https://docs.bankeiz.com/assets/",
+        "https://docs.bankeiz.com/economy/"
+      ],
+      "tests": [
+        "tests/currency-holder-voting.test.tsx",
+        "tests/governance-execution.test.ts"
+      ]
+    },
+    {
+      "name": "Intelligence and Neurons",
+      "review": "Separate owner context, visitor allocation, measured usage and approval.",
+      "manual": [
+        "https://docs.bankeiz.com/agents/",
+        "https://docs.bankeiz.com/agent-continuity/",
+        "https://docs.bankeiz.com/twin-workspace/",
+        "https://docs.bankeiz.com/credits/"
+      ],
+      "tests": [
+        "tests/local-twin-reply.test.ts",
+        "tests/neuron-market.test.tsx"
+      ]
+    },
+    {
+      "name": "Ledger and Analytics",
+      "review": "Identify the observation time and which supporting Originals are present.",
+      "manual": [
+        "https://docs.bankeiz.com/records/",
+        "https://docs.bankeiz.com/verification/"
+      ],
+      "tests": [
+        "tests/ledger-receipt-view.test.tsx",
+        "tests/observatory-activity.test.ts"
+      ]
+    },
+    {
+      "name": "Independent receiving",
+      "review": "Qualify the actual operator and operation independently of software checks.",
+      "manual": [
+        "https://docs.bankeiz.com/integrations/",
+        "https://docs.bankeiz.com/sdk/",
+        "https://docs.bankeiz.com/mcp/",
+        "https://docs.bankeiz.com/ai-skills/",
+        "https://docs.bankeiz.com/conformance/",
+        "https://docs.bankeiz.com/compatibility/"
+      ],
+      "tests": [
+        "tests/conformance-contract.test.ts",
+        "tests/conformance-assessment.test.ts"
+      ]
+    },
+    {
+      "name": "Architecture and vocabulary",
+      "review": "Distinguish Bankeiz, the receiving standard and the underlying Receiz contracts.",
+      "manual": [
+        "https://docs.bankeiz.com/getting-started/",
+        "https://docs.bankeiz.com/infrastructure/",
+        "https://docs.bankeiz.com/concepts/",
+        "https://docs.bankeiz.com/trust/",
+        "https://docs.bankeiz.com/glossary/",
+        "https://docs.bankeiz.com/economy/",
+        "https://docs.bankeiz.com/banking/"
+      ],
+      "tests": [
+        "tests/docs-app.test.ts",
+        "tests/docs-operating-guide.test.ts"
+      ]
+    }
+  ],
+  "coverage": {
+    "requirements": 16,
+    "noteLaws": 14,
+    "capabilities": 7,
+    "rails": 3
+  }
+}

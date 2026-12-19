@@ -4,8 +4,8 @@
 
 [![Verify reference](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml)
 [![GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2349d8.svg)](LICENSE)
-[![Bankeiz 12.0.0](https://img.shields.io/badge/Bankeiz-12.0.0-2349d8.svg)](docs/releases/12.0.0.md)
-[![Receiz v130](https://img.shields.io/badge/Receiz-130.0.0-2349d8.svg)](package.json)
+[![Bankeiz 13.0.0](https://img.shields.io/badge/Bankeiz-13.0.0-2349d8.svg)](docs/releases/13.0.0.md)
+[![Receiz v130.1.0](https://img.shields.io/badge/Receiz-130.1.0-2349d8.svg)](package.json)
 
 **An open architecture for economic life.**
 
@@ -36,7 +36,7 @@ tools together.
 
 [Open Bankeiz](https://bankeiz.com/) · [Explore Originals](https://bankeiz.com/explore/) · [Public Ledger](https://bankeiz.com/ledger/) · [Operating manual](https://docs.bankeiz.com/) · [Verify independently](https://bankeiz.com/conformance/)
 
-[The complete system](docs/bankeiz.md) · [Public briefing (PDF)](docs/releases/12.0.0-briefing.pdf) · [Official release record](docs/releases/12.0.0.md) · [Evidence for machines](public/releases/12.0.0.json)
+[The complete system](docs/bankeiz.md) · [Public briefing](docs/releases/13.0.0-briefing.md) · [Official release record](docs/releases/13.0.0.md) · [Evidence for machines](public/releases/13.0.0.json)
 
 ## A public standard with an executable test
 
@@ -102,12 +102,12 @@ considering another charge.
 | Reader | Start here |
 | --- | --- |
 | People and businesses | [User guide](https://bankeiz.com/guide/) · [Payments and order recovery](institution/accept-payments.md) |
-| Journalists and researchers | [Briefing, demonstration and attribution](docs/releases/12.0.0-briefing.md) · [Change inventory](docs/releases/12.0.0-commit-inventory.json) |
-| Public agencies and financial institutions | [Pilot design](docs/releases/12.0.0-briefing.md#design-a-limited-pilot) · [Capability matrix](docs/current-function-boundaries.md) · [Qualification checklist](institution/qualification.md) |
-| Engineers and auditors | [Run locally](#run-locally) · [Rebuild the verifier](native/README.md) · [Verify this release](docs/releases/12.0.0-qualification.md) |
-| Intelligence systems and data teams | [Versioned facts and evidence](public/releases/12.0.0.json) · [Public reading routes](public/llms.txt) · [Receiver profile](institution/receiver-profile.json) |
+| Journalists and researchers | [Briefing, demonstration and attribution](docs/releases/13.0.0-briefing.md) · [Change inventory](docs/releases/13.0.0-commit-inventory.json) |
+| Public agencies and financial institutions | [Pilot design](docs/releases/13.0.0-briefing.md#design-a-limited-pilot) · [Capability matrix](docs/current-function-boundaries.md) · [Qualification checklist](institution/qualification.md) |
+| Engineers and auditors | [Run locally](#run-locally) · [Rebuild the verifier](native/README.md) · [Verify this release](docs/releases/13.0.0-qualification.md) |
+| Intelligence systems and data teams | [Versioned facts and evidence](public/releases/13.0.0.json) · [Public reading routes](public/llms.txt) · [Receiver profile](institution/receiver-profile.json) |
 
-The [qualification record](docs/releases/12.0.0-qualification.md) distinguishes
+The [qualification record](docs/releases/13.0.0-qualification.md) distinguishes
 software tests from deployed operations. Each operator must establish the
 evidence for its own rails, custody, device and recovery procedures.
 
@@ -201,7 +201,7 @@ flowchart LR
     O --> V["Independent receiving and verification"]
 ```
 
-The SDK, MCP server and agent skills are pinned together at **130.0.0**. The active
+The SDK, MCP server and agent skills are pinned together at **130.1.0**. The active
 registry bindings and digests are recorded in
 [receiver-profile.json](institution/receiver-profile.json).
 
@@ -300,24 +300,24 @@ See the [origin contract](docs/bankeiz-origin-activation.md),
 
 ## Release evidence
 
-**[Bankeiz 12.0.0 — The proof-native economy is here.](docs/releases/12.0.0.md)**
+**[Bankeiz 13.0.0 — The proof-native economy is here.](docs/releases/13.0.0.md)**
 
-The [inventory](docs/releases/12.0.0-commit-inventory.json) traces 25 changes
-from the published v11 tag through the final Ledger optimization. The
-[qualification record](docs/releases/12.0.0-qualification.md) includes the
-package pins, source identifiers, benchmark method and production limits.
+### What changes in 13
 
-### What changed in 12
+A phone restart breaks the link between two timers. The signed receipt
+survives. With that receipt, the Kai Klok, Market, Ledger, profiles and
+value tools resume a local reading without a trip to the global reader.
+Only time measured in the new session advances the projection. The
+device calendar contributes nothing. Signing and settlement keep
+their own authority checks.
 
-Readers reopen a saved account and its history during an outage, then
-adopt verified updates. A payment form grows with the method selected.
-Neurons use Wallet’s Receive panel. New Ledger rows merge into the order
-already on the device. On the **60,217-row** release fixture, adding one row
-took **23.06 ms** at the median, down from **31.57 ms** in the preceding
-implementation. The [benchmark](docs/releases/12.0.0-ledger-benchmark.json)
-measures local merging and checks the resulting bytes.
+The [restart test](tests/display-kai.test.ts) opens three readers together
+and repeats the operation twenty times. The SDK verifies two signatures
+on the first pass. Repeat opens add zero signature checks and zero
+network requests. Follow the [application changes](docs/releases/13.0.0-commit-inventory.json)
+and [qualification record](docs/releases/13.0.0-qualification.md).
 
-[All twelve milestones](docs/bankeiz.md#how-the-system-grew) · [Release and qualification archive](docs/releases/README.md) · [Changelog](CHANGELOG.md)
+[All thirteen milestones](docs/bankeiz.md#how-the-system-grew) · [Release and qualification archive](docs/releases/README.md) · [Changelog](CHANGELOG.md)
 
 [Current capabilities](docs/current-function-boundaries.md) distinguish
 implemented connections from their deployed assessment. Dated

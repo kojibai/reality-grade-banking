@@ -263,9 +263,9 @@ request. Keep each refusal as well as each success.
 | --- | --- | --- |
 | Product and operations | [Operating manual](https://docs.bankeiz.com/) and [capabilities](current-function-boundaries.md) | Which services work with these devices and connections? |
 | Engineering | [SDK](https://docs.bankeiz.com/sdk/), [MCP](https://docs.bankeiz.com/mcp/), [agent skills](https://docs.bankeiz.com/ai-skills/) and [native sources](../native/README.md) | Do we reproduce the reader and preserve its decisions in our own interface? |
-| Public sector and institutional reviewers | [Pilot protocol](releases/12.0.0-briefing.md#design-a-limited-pilot) and [qualification](../institution/qualification.md) | Which operator, device, permission and recovery evidence remains outstanding? |
+| Public sector and institutional reviewers | [Pilot protocol](releases/13.0.0-briefing.md#design-a-limited-pilot) and [qualification](../institution/qualification.md) | Which operator, device, permission and recovery evidence remains outstanding? |
 | Independent evaluators | [Profile](../institution/receiver-profile.json), [coverage](../src/conformance/coverage.json) and [assessment procedure](conformance/independent-assessment-procedure.md) | Does another team reproduce the decisions and replay the same inputs? |
-| Publishers and research teams | [Reading routes](../public/llms.txt) and [versioned evidence](../public/releases/12.0.0.json) | Which exact record supports the claim, when was it observed and what does it leave open? |
+| Publishers and research teams | [Reading routes](../public/llms.txt) and [versioned evidence](../public/releases/13.0.0.json) | Which exact record supports the claim, when was it observed and what does it leave open? |
 
 The [source distribution](../SOURCE.md) gives recipients the corresponding
 implementation. The [license](../LICENSE), [brand policy](../TRADEMARKS.md)
@@ -288,6 +288,7 @@ A new operator must qualify its actual deployment, custody and execution.
 | [10](releases/10.0.0.md) | Link a currency to governance and a working service through Spotlight Credit. |
 | [11](releases/11.0.0.md) | Measure Twin compute in Neurons, allocate it to visitors and sell products, Originals and appointments through a profile. |
 | [12](releases/12.0.0.md) | Carry verified history across interruptions, deliver changed public records and merge new Ledger activity into the existing order. |
+| [13](releases/13.0.0.md) | Resume local valuations from a signed receipt after a timer reset while keeping execution authority separate. |
 
 Each row links to its historical scope. See the [release index](releases/README.md)
 for version-specific publication and qualification records.
