@@ -13,11 +13,11 @@ def seconds(p):
 def save(p,val):
  p.write_text(json.dumps(val,ensure_ascii=False,indent=1)+'\n')
 def encode(inp,video,opts=()):
- run(*inp,*opts,'-map','0:v:0','-map','1:a:0' if '-framerate' in inp else '0:a:0','-vf','fps=20,scale=1024:576:force_original_aspect_ratio=decrease,pad=1024:576:(ow-iw)/2:(oh-ih)/2:color=0x081426,setsar=1,format=yuv420p','-c:v','libx264','-preset','fast','-threads','4','-g','60','-crf','26','-maxrate','640k','-bufsize','1280k','-video_track_timescale','20000','-c:a','aac','-ar','48000','-ac','1','-b:a','56k',video)
+ run(*inp,*opts,'-map','0:v:0','-map','1:a:0' if '-framerate' in inp else '0:a:0','-vf','fps=20,scale=1024:576:force_original_aspect_ratio=decrease,pad=1024:576:(ow-iw)/2:(oh-ih)/2:color=0x081426,setsar=1,format=yuv420p','-c:v','libx264','-preset','medium','-threads','4','-g','80','-crf','29','-maxrate','390k','-bufsize','780k','-video_track_timescale','20000','-c:a','aac','-ar','48000','-ac','1','-b:a','56k',video)
 if sys.argv[1]=='clips':
  for name in [*Path('public/films').glob('*.mp4'),Path('public/participant-media/participant.mp4'),Path('public/creator-circle/intro.mp4')]:
   file=tmp/(name.stem+'.mp4')
-  if file.exists() and file.stat().st_mtime>name.stat().st_mtime:continue
+  if file.exists() and file.stat().st_mtime>max(name.stat().st_mtime,Path(__file__).stat().st_mtime):continue
   print(name,flush=True)
   encode(['-i',name],file)
  sys.exit()
@@ -234,9 +234,9 @@ track.close()
 assert not library,library
 (tmp/'order').write_text('\n'.join(concat)+'\n')
 (tmp/'chapters').write_text('\n'.join(meta)+'\n')
-run('-f','concat','-safe','0','-i',tmp/'order','-i',tmp/'chapters','-f','s16le','-ar','48000','-ac','1','-i',master,'-map_metadata','1','-map_chapters','1','-map','0:v:0','-map','2:a:0','-c:v','copy','-c:a','aac','-b:a','96k','-movflags','+faststart',out/'day.mp4')
+run('-f','concat','-safe','0','-i',tmp/'order','-i',tmp/'chapters','-f','s16le','-ar','48000','-ac','1','-i',master,'-map_metadata','1','-map_chapters','1','-map','0:v:0','-map','2:a:0','-c:v','copy','-c:a','aac','-b:a','80k','-movflags','+faststart',out/'day.mp4')
 assert abs(seconds(out/'day.mp4')-t)<.25
-assert (out/'day.mp4').stat().st_size<99000000
+assert (out/'day.mp4').stat().st_size<64*1024*1024-65536
 (out/'day.en.vtt').write_text('WEBVTT\n\n'+'\n\n'.join(subs)+'\n')
 save(out/'chapters.json',dict(duration=round(t,3),chapters=index))
 print(len(index),'chapters',len(subs),'cues',t,'seconds')

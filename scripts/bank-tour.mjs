@@ -127,7 +127,7 @@ export function bankTour(){
  const tour=JSON.parse(readFileSync('public/bankeiz-tour/chapters.json','utf8'));
  for(const row of questions)if(!tour.chapters.some(c=>c.id===row[2]))throw Error('MISSING_ANSWER_CHAPTER:'+row[2]);
  const seconds=Math.round(tour.duration);
- return `<style>${styles}</style><section class="learn-shell bank-tour" id="tour" data-bank-tour aria-labelledby="day-title">
+ return `<section class="learn-shell bank-tour" id="tour" data-bank-tour aria-labelledby="day-title"><style>${styles}</style>
  <p class="day-index">Full walkthrough · ${tour.chapters.length} chapters</p>
  <h2 id="day-title">A day with Bankeiz.</h2>
  <p class="day-intro">A lost phone. A client who says they paid. A decision you made together. See what to keep, where to look and what to do next.</p>
@@ -138,13 +138,13 @@ export function bankTour(){
  <video playsinline preload="none" data-guide-film-player aria-label="A day with Bankeiz" poster="/films/bankeiz-learn.webp"><track kind="captions" label="English" srclang="en"></video>
  <button type="button" data-day-start><span aria-hidden="true">▶</span> Watch the film · ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}</button>
  </div>
- <div class="day-controls"><div><small data-day-count>01 / ${tour.chapters.length}</small><h3 data-day-title>Where did the day go?</h3></div><a data-day-action href="/docs/getting-started/" target="_blank" rel="noopener">Find your way around ↗</a></div>
+ <div class="day-controls"><div><small data-day-count>01 / ${tour.chapters.length}</small><h3 data-day-title>Where did the day go?</h3></div><a data-day-action href="/docs/getting-started/">Find your way around →</a></div>
  <div class="day-extra"><button type="button" data-day-share>Copy chapter link</button><a href="/bankeiz-tour/day.mp4" download="A-day-with-Bankeiz.mp4">Save film ↓</a><button type="button" data-day-reset hidden>Start over</button></div>
  <p class="day-status" role="status"></p></div>
  <aside><label for="day-search">Jump to a chapter</label><input type="search" id="day-search" autocomplete="off" placeholder="Try “bookings” or “lost phone”">
  <div class="day-results" role="group" aria-label="Film chapters"></div></aside></div>
  <noscript><a href="/bankeiz-tour/day.mp4">Open the film</a></noscript>
  <div class="day-questions" id="questions"><h2>What’s on your mind?</h2><p class="day-intro">Choose a question. Check the answer for yourself.</p>
- ${questions.map(([question,answer,id,action,href])=>`<details><summary>${question}</summary><p>${answer}</p><div><button type="button" data-day-question="${id}">Watch this part ▶</button><a href="${href}">${action} ↗</a></div></details>`).join('')}
+ ${questions.map(([question,answer,id,action,href])=>`<details><summary>${question}</summary><p>${answer}</p><div><button type="button" data-day-question="${id}">Watch this part ▶</button><a href="${href}">${action} →</a></div></details>`).join('')}
  </div></section>`;
 }

@@ -24,7 +24,7 @@ function mount(root,signal){
   selected=row;
   title.textContent=row.title;
   count.textContent=String(index+1).padStart(2,'0')+' / '+chapters.length+' · '+stamp(row.start);
-  action.textContent=row.action+' ↗';action.href=row.href;
+  action.textContent=row.action+' →';action.href=row.href;
   share.textContent='Copy chapter link';
   const button=buttons.get(row.id);
   button?.setAttribute('aria-current','time');
@@ -58,11 +58,11 @@ function mount(root,signal){
   if(rect.top<65||rect.bottom>innerHeight)video.scrollIntoView({block:'center'});
  }
  function pick(row){
-  history.replaceState(history.state,'','#tour='+row.id);
+  history.replaceState({...history.state,tourReturn:null},'','#tour='+row.id);
   choose(row);jump(row.start);intoView();
  }
  function fromLink(){
-  if(!chapters.length)return;
+  if(!chapters.length||history.state?.tourReturn?.hash===location.hash)return;
   const target=chapters.find(x=>location.hash==='#tour='+x.id);
   if(!target)return;
   choose(target);
@@ -86,7 +86,7 @@ function mount(root,signal){
  }
  const listen=(target,name,fn)=>target.addEventListener(name,fn,{signal});
  listen(play,'click',()=>jump(start));
- listen(reset,'click',()=>{history.replaceState(history.state,'','#tour');savePosition(0);previous=-1;jump(0);});
+ listen(reset,'click',()=>{history.replaceState({...history.state,tourReturn:null},'','#tour');savePosition(0);previous=-1;jump(0);});
  listen(video,'loadedmetadata',()=>{if(seek!==null){video.currentTime=seek;seek=null;}});
  listen(video,'timeupdate',()=>{
   if(seek!==null||!playing)return;
@@ -98,7 +98,19 @@ function mount(root,signal){
  listen(video,'pause',pause);listen(window,'pagehide',pause);
  listen(video,'ended',()=>savePosition(0));
  listen(video,'error',()=>{status.textContent='The film stopped loading. Try again or save the film.';play.textContent='Retry';start=video.currentTime||start;play.hidden=false;});
- listen(action,'click',()=>video.pause());
+ // The retained router copies this state into the entry being left.
+ // Preserve an exact paused position even after playback crossed chapters.
+ listen(root,'click',event=>{
+  const link=event.target.closest('a[href]');
+  if(!link||link.hasAttribute('download')||link.pathname===location.pathname||event.defaultPrevented||
+    event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const time=seek??(playing?video.currentTime:start);
+  video.pause();
+  history.replaceState({...history.state,tourReturn:{time,hash:location.hash,search:search.value,question:link.closest('details')?.querySelector('[data-day-question]')?.dataset.dayQuestion}},'');
+ });
+ listen(window,'receiz-bank:surface',()=>{
+  if(root.closest('[hidden]'))video.pause();
+ });
  listen(search,'input',filter);
  listen(window,'hashchange',fromLink);
  listen(share,'click',async()=>{
@@ -125,9 +137,19 @@ function mount(root,signal){
   }
   filter();
   if(playing){at(seek??video.currentTime);return;}
-  const saved=readPosition();start=saved>2&&saved<data.duration-1?saved:0;
+  const back=history.state?.tourReturn;
+  const returning=back&&back.hash===location.hash;
+  const saved=returning?back.time:readPosition();
+  start=saved>0&&saved<data.duration-1?saved:0;
+  if(returning){
+   search.value=back.search??'';
+   if(search.value)filter();
+   for(const item of root.querySelectorAll('[data-day-question]')){
+    if(item.dataset.dayQuestion===back.question)item.closest('details').open=true;
+   }
+  }
   if(start){play.textContent='▶ Resume · '+stamp(start);reset.hidden=false;}
-  at(start);fromLink();
+  at(start);if(!returning)fromLink();
  }).catch(()=>{results.textContent='Index unavailable. Watch the film or use the links below.';});
  return ()=>{pause();video.pause();};
 }

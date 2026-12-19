@@ -49,3 +49,13 @@ it('defines unique audience sharing artwork through the existing metadata and ve
  }
  expect(cards.size).toBe(8);expect(titles.size).toBe(8);
 });
+
+it('keeps the complete walkthrough together below Browse all guides with same-tab chapter links',()=>{
+ const home=new DOMParser().parseFromString(learnHome(),'text/html');
+ const guides=home.querySelector('main #guides')!;
+ expect(guides.lastElementChild?.textContent).toContain('Browse all guides');
+ const tour=guides.nextElementSibling!;
+ expect(tour.id).toBe('tour');
+ for(const selector of ['video','#day-search','.day-questions','[data-day-action]'])expect(tour.querySelector(selector)).toBeTruthy();
+ expect(tour.querySelectorAll('a[target="_blank"]')).toHaveLength(0);
+});

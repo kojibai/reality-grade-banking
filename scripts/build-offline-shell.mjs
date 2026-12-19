@@ -171,6 +171,10 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     const html = await readFile(resolve(root, path.slice(1) + (path.endsWith('/') ? 'index.html' : '')), 'utf8');
     if(html.includes('data-bank-tour')) {
       urls.add('/learn/bank-tour.js');
+      urls.add('/learn/film-routes.js');
+      urls.add('/creator-circle/circle.js');
+      urls.add('/creator-circle/examples.js');
+      urls.add('/creator-circle/poster.webp');
       urls.add('/bankeiz-tour/chapters.json');
       urls.add('/films/bankeiz-learn.webp');
     }
