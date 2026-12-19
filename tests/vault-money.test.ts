@@ -95,3 +95,23 @@ it('changed preflight terms never block exact accepted-claim source recovery aft
  const f=fixture();await f.runtime().add({id:'source-before-lost-claim',amountUsdCents:'500'});const prepare=f.ports.native.prepare;f.ports.native.prepare=async(kind,intent,originals)=>{if(kind==='transfer')throw Error('NATIVE_CURRENT_RATE_CHANGED');return prepare(kind,intent,originals);};f.lose();await expect(f.runtime().send({id:'lost-claim-exact-send',amountUsdCents:'200',rail:'reserve',recipient:'receiver.receiz.id'})).rejects.toThrow('reply lost');const intent=f.state().operations.at(-1)!.intent;expect(f.state().operations.at(-1)!.stages[0].phase).toBe('submitted');f.ports.native.preflightTransfer=async()=>{throw Error('CURRENT_QUOTE_INSUFFICIENT');};
  await expect(f.runtime().resume()).rejects.toThrow('NATIVE_CURRENT_RATE_CHANGED');const op=f.state().operations.at(-1)!;expect(op.intent).toEqual(intent);expect(op.complete).toBe(false);expect(op.result).toBeNull();expect(op.stages[0].phase).toBe('accepted');expect(f.blobs.has(op.stages[0].outcomeRef!)).toBe(true);expect(f.counts()).toMatchObject({claims:1,sends:0});
 });
+
+it('passes an unavailable global reading to the native handoff only after Vault custody checks',async()=>{
+ const child=await sdk.createReceizIdentityKeyFile({owner:{uid:'child'}}),note=await sdk.createReceizIdentityKeyFile({owner:{uid:'note'}});
+ const funding={noteAuthority:{keyId:note.keyId},accountUserId:'owner'};
+ const original=encode({schema:'bank.vault.money-note.v1',fundingSource:Buffer.from(encode(funding)).toString('base64url'),privateOpening:Buffer.from(encode({retained:true})).toString('base64url'),noteIdentity:sdk.serializeReceizIdentityArtifact(note.keyFile)});
+ let reads=0,handoffs=0,claims=0,requests=0,wrongOwner=false;
+ const native=createVaultMoneyNative({applicationId:'rc_preflight',vaultId:'vault',ownerUserId:'owner',owner:async()=>{throw Error('unexpected owner')},
+  child:async()=>({userId:'child',receizId:'owner.receiz.id',identity:child.keyFile,passphrase:'',request:async()=>{requests++;throw Error('unexpected network');}}),
+  module:async()=>({
+   verifyBankConnectedNoteFunding:async()=>({funding:wrongOwner?{...funding,accountUserId:'other'}:funding}),
+   createBankNoteAccountReceivingRequest:async()=>encode({receiver:child.keyId}),
+   createBankConnectedNoteHandover:async(v:{kai:string|null;fundingSourceBytes:Uint8Array})=>{handoffs++;expect(v.kai).toBeNull();expect(decode(v.fundingSourceBytes)).toEqual(funding);return encode({bound:true});},
+   createBankConnectedNoteClaim:async()=>{claims++;return {prepared:true};},
+  } as never),
+  sdk:{...sdk,receizKaiNow:()=>{reads++;throw Error('KAI_RECONNECT_REQUIRED');}},assertOpen(){},origin:'https://bank.test',transferSource:async()=>{throw Error('unexpected transfer');}});
+ const prepare=()=>native.prepare('claim-child',{id:'held',kind:'send',amountUsdCents:'100'},[original]);
+ const result=await prepare();expect(decode(result!).receiverKeyId).toBe(child.keyId);
+ wrongOwner=true;await expect(prepare()).rejects.toThrow('NOTE_CUSTODY_INVALID');
+ expect({reads,handoffs,claims,requests}).toEqual({reads:1,handoffs:1,claims:1,requests:0});
+});

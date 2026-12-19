@@ -55,6 +55,14 @@ export function mergeWalletPoints(histories: readonly (readonly WalletPoint[])[]
   }
   return retainWalletPoints([...points.values()].filter(point => !point.valuation || !observedCoordinates.has([Date.parse(point.at), point.kaiUPulse].join(':'))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
 }
+/** A delayed successor must follow the last visible sample even if its
+ * export predates it. Only the chart label moves, never the carried Kai. */
+export function successorChartTime(history: readonly WalletPoint[], userId:string, at:string):string {
+  const last=history.at(-1);
+  if (!last || last.userId!==userId) return at;
+  const prior=Date.parse(last.at);
+  return prior>=Date.parse(at) && prior<8_640_000_000_000_000 ? new Date(prior+1).toISOString() : at;
+}
 export function appendWalletPoint(history: readonly WalletPoint[], wallet: SharedWallet, at: string, kaiUPulse: string | null): WalletPoint[] {
   const point = { userId: wallet.userId, at, kaiUPulse, totalUsdCents: wallet.totalUsdCents, reserveUsdCents: wallet.reserveUsdCents, settlementUsdCents: wallet.settlementUsdCents };
   const previous = history.filter(item => item.userId === wallet.userId && Date.parse(item.at) < Date.parse(at));

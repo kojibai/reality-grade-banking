@@ -5,8 +5,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { KaiKlok } from '../src/components/KaiKlok';
 import { useKaiOrb } from '../src/components/useKaiOrb';
 import { animateKaiPulseOrb, kaiPulseMotionFromMicro, KAI_PULSE_MOTION_MS } from '../src/components/kai-klok-motion';
-import { epochMsFromPulse } from '../native/receiz/app/utils/kai_pulse';
-import { GENESIS_TS } from '../native/receiz/app/utils/kai_pulse';
+
+import * as display from '../src/receiz/display-kai';
+import {microPulsesFromElapsedUsV124} from '../node_modules/@receiz/sdk/dist/v124KaiBridge.generated.js';
+
+// Supply display samples directly. No device date or signing authority is involved.
+function showHead(pulse:bigint,offsetMs:number) {
+  vi.spyOn(display,'observedKaiMicro').mockReturnValue(pulse*1_000_000n+microPulsesFromElapsedUsV124(BigInt(offsetMs)*1000n));
+}
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: ReturnType<typeof createRoot> | undefined;
@@ -82,7 +88,7 @@ it('samples the native source once per required controller anchor', () => {
 
 it('keeps a running sweep through duplicate focus and resynchronizes once after hidden or reduced-motion state', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 2);
+  showHead(14_717_707n,2);
   vi.stubGlobal('navigator', {});
   let visibility = 'visible', mediaListener = () => {};
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility as DocumentVisibilityState);
@@ -110,7 +116,7 @@ it('keeps a running sweep through duplicate focus and resynchronizes once after 
 
 it('reanchors once after pagehide and BFCache return when the performance timer did not advance', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 2);
+  showHead(14_717_707n,2);
   const animations: { currentTime: number; cancel: ReturnType<typeof vi.fn> }[] = [];
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: vi.fn(() => { const animation = { currentTime: 0, cancel: vi.fn() }; animations.push(animation); return animation; }) });
@@ -119,7 +125,7 @@ it('reanchors once after pagehide and BFCache return when the performance timer 
   const orb = host.querySelector('.orb-spin');
   act(() => window.dispatchEvent(new Event('pagehide')));
   expect(vi.getTimerCount()).toBe(0); expect(animations.every(animation => animation.cancel.mock.calls.length === 1)).toBe(true);
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_711n)) + 1000);
+  showHead(14_717_711n,1000);
   const shown = new Event('pageshow'); Object.defineProperty(shown, 'persisted', { value: true });
   act(() => window.dispatchEvent(shown));
   act(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -134,14 +140,14 @@ it('reanchors once after pagehide and BFCache return when the performance timer 
 
 it('reanchors the same animation on focus-only sleep recovery when performance did not advance', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 2);
+  showHead(14_717_707n,2);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   const animations: { currentTime: number; startTime: number; cancel: ReturnType<typeof vi.fn> }[] = [];
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: vi.fn(() => { const animation = { currentTime: 0, startTime: 0, cancel: vi.fn() }; animations.push(animation); return animation; }) });
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   act(() => root!.render(<KaiKlok />)); act(() => host.querySelector('button')!.click());
   const orb = host.querySelector('.orb-spin'), performanceBefore = performance.now();
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 1000);
+  showHead(14_717_707n,1000);
   act(() => window.dispatchEvent(new Event('focus')));
   expect(performance.now()).toBe(performanceBefore);
   expect(animations).toHaveLength(2); expect(animations[0].cancel).not.toHaveBeenCalled();
@@ -149,7 +155,7 @@ it('reanchors the same animation on focus-only sleep recovery when performance d
   expect(animations[1].currentTime).toBe(animations[0].currentTime);
   expect(animations[0].startTime).toBe(performanceBefore - animations[0].currentTime);
   expect(animations[1].startTime).toBe(animations[0].startTime);
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_711n)) + 1000);
+  showHead(14_717_711n,1000);
   act(() => window.dispatchEvent(new Event('focus')));
   expect(performance.now()).toBe(performanceBefore); expect(vi.getTimerCount()).toBe(1);
   expect(animations).toHaveLength(2); expect(animations[0].cancel).not.toHaveBeenCalled();
@@ -161,7 +167,7 @@ it('reanchors the same animation on focus-only sleep recovery when performance d
 
 it('keeps one native boundary timer and reanchors the existing orb at the next pulse', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 2);
+  showHead(14_717_707n,2);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   const animations: { currentTime: number; cancel: ReturnType<typeof vi.fn> }[] = [];
   Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: vi.fn(() => { const animation = { currentTime: 0, cancel: vi.fn() }; animations.push(animation); return animation; }) });
@@ -182,7 +188,7 @@ it('keeps one native boundary timer and reanchors the existing orb at the next p
 
 it('balances motion subscriptions and animation disposal across five explicit open and close visits', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 1000);
+  showHead(14_717_707n,1000);
   const add = vi.spyOn(window, 'addEventListener'), remove = vi.spyOn(window, 'removeEventListener');
   const media = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
   vi.stubGlobal('matchMedia', () => media);
@@ -208,11 +214,11 @@ it('balances motion subscriptions and animation disposal across five explicit op
 
 it('reseeds on activation after an inactive device sleep whose performance timer did not advance', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(GENESIS_TS + 2); vi.stubGlobal('navigator', {});
+  showHead(0n,2); vi.stubGlobal('navigator', {});
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   act(() => root!.render(<KaiKlok active={false} />));
   expect(vi.getTimerCount()).toBe(0);
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 2);
+  showHead(14_717_707n,2);
   act(() => root!.render(<KaiKlok active />));
   expect(host.querySelector('.kai-header-button')?.textContent).toContain('14,717,707');
   expect(vi.getTimerCount()).toBe(1);

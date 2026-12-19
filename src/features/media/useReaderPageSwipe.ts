@@ -8,7 +8,7 @@ export function useReaderPageSwipe(page:number,turn:(direction:number)=>void,ena
   onTouchStart(event:TouchEvent<HTMLElement>){
    gesture.current=null;
    if(!enabled||event.touches.length!==1||window.getSelection()?.isCollapsed===false)return;
-   const point=event.touches[0];gesture.current={id:point.identifier,x:point.clientX,y:point.clientY,at:Date.now(),page};
+   const point=event.touches[0];gesture.current={id:point.identifier,x:point.clientX,y:point.clientY,at:event.timeStamp,page};
   },
   onTouchMove(event:TouchEvent<HTMLElement>){
    const start=gesture.current;if(!start)return;
@@ -17,7 +17,7 @@ export function useReaderPageSwipe(page:number,turn:(direction:number)=>void,ena
   },
   onTouchEnd(event:TouchEvent<HTMLElement>){
    const start=gesture.current;gesture.current=null;
-   if(!enabled||!start||event.touches.length||start.page!==page||Date.now()-start.at>1000||window.getSelection()?.isCollapsed===false)return;
+   if(!enabled||!start||event.touches.length||start.page!==page||event.timeStamp<start.at||event.timeStamp-start.at>1000||window.getSelection()?.isCollapsed===false)return;
    const point=Array.from(event.changedTouches).find(point=>point.identifier===start.id);if(!point)return;
    const dx=point.clientX-start.x,dy=point.clientY-start.y;
    if(Math.abs(dx)<56||Math.abs(dx)<Math.abs(dy)*1.6)return;

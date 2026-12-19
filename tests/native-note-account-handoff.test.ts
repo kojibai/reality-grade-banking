@@ -98,6 +98,30 @@ it('hands off the completed successor to the balance/chart without a second wall
     expect(fixture.save).toHaveBeenCalledOnce();
   } finally { identity.dispose(); vi.unstubAllGlobals(); }
 });
+it('keeps the signed successor and prior chart together if the live reader disappears after issuance',async()=>{
+  completeNativeSource();
+  const proof=await sdk.appendReceizIdentityPortableState({
+    keyFile:fixture.keyFile as sdk.ReceizKeyFile,passphrase:'local-test-passphrase',
+    snapshot:{account:{userId:'connected-account'},wallet:{routeSummary:{...wallet('500'),rollup:{lastEntryKaiPulse:'2',lastEntryKaiUpulse:'2000001'}}}},
+    exportedAt:'2026-10-17T11:00:00.000Z',
+  });
+  const identity=await openCanonicalIdentity(new Uint8Array([1]),'local-test-passphrase','fixture.receiz',true);
+  try {
+    const before=identity.knownWallet()!.history!,missing=vi.fn(()=>{throw Error('KAI_RECONNECT_REQUIRED');});
+    fixture.create.mockImplementationOnce(async()=>{
+      fixture.clock=missing;
+      return {noteId:'fixture-note',rail:'reserve',amountUsdCents:'100',image:new Uint8Array([1]),successorAccountProof:proof};
+    });
+    const result=await (await identity.offlineNotes!()).create('100');
+    expect(result.accountUpdateWarning).toBeUndefined();
+    const current=identity.knownWallet()!;
+    expect(current.history!.slice(0,-1)).toEqual(before);
+    expect(current.history!.at(-1)).toMatchObject({kaiUPulse:'2000001',reserveUsdCents:'500'});
+    expect(current.wallet.totalUsdCents).toBe('500');
+    expect(missing).toHaveBeenCalledOnce();
+    expect(fixture.create).toHaveBeenCalledOnce();expect(fixture.wallet).toHaveBeenCalledOnce();expect(fixture.save).toHaveBeenCalledOnce();
+  } finally {identity.dispose();vi.unstubAllGlobals();}
+});
 it('does not let an earlier delayed wallet read replace the completed note result', async () => {
   let finish!: (value: unknown) => void;
   fixture.wallet.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));

@@ -15,7 +15,7 @@ const network=vi.hoisted(()=>({pulse:14647307,records:[] as ReturnType<typeof pa
 vi.mock('../src/receiz/usePublicNetwork',()=>({usePublicNetwork:()=>({records:network.records,sources:{},bootstrap:false,refresh:()=>{},loadMore:()=>{}})}));
 vi.mock('../node_modules/@receiz/sdk/dist/v124Kai.js',async original=>({
  ...await original<typeof import('../node_modules/@receiz/sdk/dist/v124Kai.js')>(),
- receizKaiNow:()=>({pulse:network.pulse}),
+ readKaiExecutionBound:()=>BigInt(network.pulse)*1_000_000n,receizKaiNow:()=>({pulse:network.pulse}),
 }));
 const input = JSON.parse(readFileSync('public/receiz-public-capitalization.json', 'utf8'));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

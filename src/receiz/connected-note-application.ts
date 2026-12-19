@@ -1,18 +1,11 @@
 import type {ReceizKeyFile} from '@receiz/sdk';
 import type {BankNoteDeposit,BankNoteInspection,BankNoteRail} from './offline-notes';
 import {createConnectedNoteRuntime,type ConnectedNotePorts,type SelfDepositCreditBinding} from './connected-note-runtime';
-import {selectNoteFunding} from './note-funding';
+import {noteQuoteElapsed,selectNoteFunding} from './note-funding';
 import {atNoteStage} from './note-stage';
 
-// A missing live reading can only select continuation inside the native
-// verifier, after it admits this Note's signed predecessor and owner.
-export function noteHandoffKai(sdk:{receizKaiNow():{pulse:number}}):string|null {
- try {return String(sdk.receizKaiNow().pulse);}
- catch(error){
-  if(error instanceof Error&&error.message==='KAI_RECONNECT_REQUIRED')return null;
-  throw error;
- }
-}
+import {noteHandoffKai} from './note-handoff-kai';
+export {noteHandoffKai} from './note-handoff-kai';
 
 type Json=Record<string,any>;
 type Projection=BankNoteInspection&{rail:BankNoteRail;kind:'funding'|'handover';funding:Json;handover?:{receivingRequest:string;successors?:readonly {receivingRequest:string}[]};receiverUserId?:string;receiverKeyId?:string;redemptionDigest?:string;predecessorSha256s?:readonly string[];fundingArtifactSha256:string;terminalArtifactSha256:string;terminalSourceBytes:Uint8Array};
@@ -48,15 +41,16 @@ export function createConnectedNoteApplication(input:Omit<ConnectedNotePorts,'re
  onFundingVerified?(source:Uint8Array,opening:Uint8Array,proof:{funding:Json}):void;
 }){
  const decode=input.sdk.receizBase64UrlDecode;
- let heldReview:{amount:string;requested?:BankNoteRail;recipientUserId?:string;quote:Json;funding:ReturnType<typeof selectNoteFunding>}|undefined;
+ let heldReview:{amount:string;requested?:BankNoteRail;recipientUserId?:string;quote:Json;started:number;funding:ReturnType<typeof selectNoteFunding>}|undefined;
  async function review(amount:string,requested?:BankNoteRail,recipientUserId?:string){
   if(navigator.onLine===false)throw Error('BANK_NOTE_OFFLINE_CREATION_REQUIRES_CONNECTION');
   const context=await input.context();input.assertOpen();if(context.uid!==input.uid)throw Error('BANK_NOTE_IDENTITY_CHANGED');
   const addressed=recipientUserId&&!!(await input.module()).createBankConnectedNoteSuccessor;
   const recipientQuery=addressed?'&recipientUserId='+encodeURIComponent(recipientUserId!):'';
+  const started=performance.now();
   const response=obj(await atNoteStage('note-quote',()=>context.request(`${path()}${recipientQuery}&intent=quote`,{method:'GET'}))),quote=obj(response.quote),rate=quote.usdPerPhiMicrocents;
   if(response.ok!==true||typeof rate!=='string'||!(/^[1-9]\d{0,18}$/).test(rate)||typeof quote.quotePulse!=='string'||!/^\d{1,18}$/.test(quote.quotePulse)||!Number.isSafeInteger(quote.issuedAtMs)||!Number.isSafeInteger(quote.expiresAtMs)||quote.expiresAtMs-quote.issuedAtMs!==300000)throw Error('BANK_NOTE_QUOTE_INVALID');
-  const funding=selectNoteFunding(amount,quote,requested);input.assertOpen();heldReview={amount,requested,recipientUserId:addressed?recipientUserId:undefined,quote,funding};return structuredClone(funding);
+  const funding=selectNoteFunding(amount,quote,requested);input.assertOpen();heldReview={amount,requested,recipientUserId:addressed?recipientUserId:undefined,quote,started,funding};return structuredClone(funding);
  }
  return createConnectedNoteRuntime({...input,
   review,
@@ -64,11 +58,13 @@ export function createConnectedNoteApplication(input:Omit<ConnectedNotePorts,'re
    if(navigator.onLine===false)throw Error('BANK_NOTE_OFFLINE_CREATION_REQUIRES_CONNECTION');
    const addressed=!!(await input.module()).createBankConnectedNoteSuccessor;
    if(!heldReview||heldReview.amount!==amountUsdCents||addressed&&heldReview.recipientUserId!==recipientUserId||requested!==undefined&&heldReview.funding.rail!==requested)await review(amountUsdCents,requested,recipientUserId);
-   const {quote,funding}=heldReview!,rail=funding.rail,rate=quote.usdPerPhiMicrocents;
-   if(Date.now()>quote.expiresAtMs)throw Error('BANK_NOTE_ALLOCATION_QUOTE_MISMATCH');
+   const {quote,started,funding}=heldReview!,rail=funding.rail,rate=quote.usdPerPhiMicrocents;
+   if(noteQuoteElapsed(quote,started))throw Error('BANK_NOTE_ALLOCATION_QUOTE_MISMATCH');
    const module=await input.module(),context=await input.context();input.assertOpen();if(context.uid!==input.uid)throw Error('BANK_NOTE_IDENTITY_CHANGED');
-   if(Date.now()>quote.expiresAtMs)throw Error('BANK_NOTE_ALLOCATION_QUOTE_MISMATCH');
+   if(noteQuoteElapsed(quote,started))throw Error('BANK_NOTE_ALLOCATION_QUOTE_MISMATCH');
    const noteIdentity=(await input.sdk.createReceizIdentityKeyFile({owner:{uid:crypto.randomUUID()}})).keyFile;
+   input.assertOpen();
+   if(noteQuoteElapsed(quote,started))throw Error('BANK_NOTE_ALLOCATION_QUOTE_MISMATCH');
    const authorization=await module.createBankConnectedNoteIssue({identity:context.identity,passphrase:context.passphrase,accountUserId:input.uid,noteIdentity,rail,amountUsdCents,...(recipientUserId?{recipientUserId}:{}),...(quote.recipientKeyIds?{recipientKeyIds:quote.recipientKeyIds}:{}),...(rail!=='reserve'?{amountPhiMicro:funding.amountPhiMicro}:{}),...(funding.fundingParts?{fundingParts:funding.fundingParts}:{}),quotePulse:quote.quotePulse,nowMs:quote.issuedAtMs,usdPerPhiMicrocents:rate,expectedReserveBeforeUsdCents:quote.reserveUsdCents,expectedWalletBeforePhiMicro:quote.balancePhiMicro});
    input.assertOpen();if(authorization.recipientUserId!==recipientUserId||JSON.stringify(authorization.recipientKeyIds)!==JSON.stringify(quote.recipientKeyIds))throw Error('BANK_NOTE_EXACT_RESUME_REQUIRED');return{noteId:authorization.noteId,operationId:authorization.operationId,amountUsdCents,rail,authorization,noteIdentityBytes:new TextEncoder().encode(input.sdk.serializeReceizIdentityArtifact(noteIdentity))};
   },

@@ -2136,7 +2136,7 @@
     },
     {
       "path": "src/receiz/connected-note-application.ts",
-      "sha256": "ebe59380e5dfd19095ea0d1b099203812df74b093af22a139389ba59e2b4fa96"
+      "sha256": "b59a13b2d78b6e3ac2d045a7c7107f38eeab6faf5695df756b420af74f14b80e"
     },
     {
       "path": "src/receiz/connected-note-runtime.ts",
@@ -2244,7 +2244,11 @@
     },
     {
       "path": "src/receiz/note-funding.ts",
-      "sha256": "7f418387b96806298768a43fc23144a390b10bc5c6520a8b666e93db17a5e9e1"
+      "sha256": "c8093c303c43cd928ffb1ccc43916ffa79626d1f8d47f459ef5efd32b15e6304"
+    },
+    {
+      "path": "src/receiz/note-handoff-kai.ts",
+      "sha256": "b4f7ecc2b05bec0d0553059fc2ab05c5a6263174460b4e0ab35eb41836d93bc9"
     },
     {
       "path": "src/receiz/note-handoff-witness.ts",
@@ -2388,7 +2392,7 @@
     },
     {
       "path": "src/receiz/vault/money.ts",
-      "sha256": "240b176efe588184567499b3243d0870917cd62c97ee8ac6343186846abc44b8"
+      "sha256": "03eb40492217e735a7ec9bcccbd922055922292f97542ec9c1064b9d9b62af7f"
     },
     {
       "path": "src/receiz/vault/note-source.ts",
@@ -2413,20 +2417,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "701d913e7c9659b2833177d3e72108e60de485bacfdb8c5b7b0a098e2019019c",
-      "bytes": 11790458
+      "sha256": "ee35b349552f5083f531d67d1c1fed4215e2df62fda96503440632e9836e9199",
+      "bytes": 11790737
     },
     "inspector.js.map": {
-      "sha256": "b9dddb8bc560f3c45f6e9ac77e13d1c9560695a039cb2c04f1d28334bcb3b73d",
-      "bytes": 31032810
+      "sha256": "7bd5b6b5a14cb12218f54a444e40f2f137d16a9249c291a31371b0d7b9bf45a6",
+      "bytes": 31034380
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "2e84a81098798c4d41fab6bdc21296cfca135abf98c43a69dd7cdc0fe0d83764",
-      "bytes": 11795308
+      "sha256": "a6416beb0425837a1866a97b723a155e8a015ed138c5729f3fcc4ad61d1e297e",
+      "bytes": 11795587
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",

@@ -5,9 +5,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { KaiKlok } from '../src/components/KaiKlok';
 import { projectKaiKlok } from '../src/components/kai-klok';
 import * as kaiProjection from '../src/components/kai-klok';
-import { GENESIS_TS, N_DAY_MICRO, epochMsFromPulse } from '../native/receiz/app/utils/kai_pulse';
+import { N_DAY_MICRO, epochMsFromPulse } from '../native/receiz/app/utils/kai_pulse';
 import { projectCanonicalKaiFace, kaiBoundary } from '../src/components/kai-klok-face';
 import { BANK_KAI_PALETTE } from '../src/components/kai-klok-palette';
+
+import * as display from '../src/receiz/display-kai';
+import {microPulsesFromElapsedUsV124} from '../node_modules/@receiz/sdk/dist/v124KaiBridge.generated.js';
+
+// Supply display samples directly. No device date or signing authority is involved.
+function showHead(pulse:bigint,offsetMs:number) {
+  vi.spyOn(display,'observedKaiMicro').mockReturnValue(pulse*1_000_000n+microPulsesFromElapsedUsV124(BigInt(offsetMs)*1000n));
+}
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const roots: ReturnType<typeof createRoot>[] = [];
@@ -41,7 +49,7 @@ it('retains the exact closure boundary and the zero-based Kai year', () => {
 
 it('opens a live, named Kai Klok explanation without requesting any network or account state', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 2);
+  showHead(14_717_707n,2);
   const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
   const host = mount(), trigger = host.querySelector('button')!;
   expect(trigger.textContent).toContain('14,717,707');
@@ -83,7 +91,7 @@ it('opens a live, named Kai Klok explanation without requesting any network or a
 it('shows the existing three-term Phase and Week meanings beside Day and Month',()=>{
  vi.useFakeTimers({toFake:['Date','performance','setTimeout','clearTimeout']});
  const pulse=(12n*N_DAY_MICRO+20n*N_DAY_MICRO/36n+999_999n)/1_000_000n;
- vi.setSystemTime(Number(epochMsFromPulse(pulse))+2);
+ showHead(pulse,2);
  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
  const host=mount();act(()=>host.querySelector('button')!.click());
  const entries=host.querySelectorAll('.kai-moment-identity > div');
@@ -129,7 +137,7 @@ it('explains exact frequency before its reciprocal period and lists seven six-da
 
 it('stops hidden work and recomputes from the canonical bridge after a suspended page resumes', () => {
   vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
-  vi.setSystemTime(GENESIS_TS + 2);
+  showHead(0n,2);
   let visibility = 'visible';
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility as DocumentVisibilityState);
   const host = mount();
@@ -137,7 +145,7 @@ it('stops hidden work and recomputes from the canonical bridge after a suspended
   act(() => { visibility = 'hidden'; document.dispatchEvent(new Event('visibilitychange')); });
   expect(vi.getTimerCount()).toBe(0);
   expect(host.querySelector('.kai-klok')?.getAttribute('data-kai-visible')).toBe('false');
-  vi.setSystemTime(Number(epochMsFromPulse(14_717_707n)) + 2);
+  showHead(14_717_707n,2);
   act(() => { visibility = 'visible'; document.dispatchEvent(new Event('visibilitychange')); });
   expect(host.querySelector('button')!.textContent).toContain('14,717,707');
   expect(host.querySelector('.kai-klok')?.getAttribute('data-kai-boundary')).toBe('none');
@@ -180,24 +188,53 @@ it('maps every native header ark, day and month to its approved Bankeiz presenta
   for (let i = 0; i < 6; i++) {
     const micro = BigInt(i) * N_DAY_MICRO + BigInt(i * 6 + 2) * N_DAY_MICRO / 36n;
     const pulse = (micro + 999_999n) / 1_000_000n;
-    vi.setSystemTime(Number(epochMsFromPulse(pulse)) + 2);
+    showHead(pulse,2);
     const host = mount(), style = host.querySelector<HTMLElement>('.kai-klok')!.style;
     expect(style.getPropertyValue('--kai-phase')).toBe(BANK_KAI_PALETTE.light.phases[i]);
     expect(style.getPropertyValue('--kai-day')).toBe(BANK_KAI_PALETTE.light.days[i]);
   }
   for (let i = 0; i < 8; i++) {
     const pulse = (BigInt(i * 42) * N_DAY_MICRO + 999_999n) / 1_000_000n;
-    vi.setSystemTime(Number(epochMsFromPulse(pulse)) + 2);
+    showHead(pulse,2);
     const host = mount();
     expect(host.querySelector<HTMLElement>('.kai-klok')!.style.getPropertyValue('--kai-month')).toBe(BANK_KAI_PALETTE.light.months[i]);
   }
 });
 
 it('reuses the header coordinate when opening and reopening its face within the same pulse',()=>{
- vi.useFakeTimers();vi.setSystemTime(Number(epochMsFromPulse(14_717_707n))+10);
+ vi.useFakeTimers();showHead(14_717_707n,10);
  const project=vi.spyOn(kaiProjection,'projectKaiKlok'),host=mount();
  act(()=>host.querySelector<HTMLButtonElement>('.kai-header-button')!.click());
  act(()=>host.querySelector<HTMLButtonElement>('.kai-close')!.click());
  act(()=>host.querySelector<HTMLButtonElement>('.kai-header-button')!.click());
  expect(project).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the carried pulse through a wall-clock jump and only advances for measured time or a later SDK head',()=>{
+  vi.useFakeTimers({toFake:['Date','performance','setTimeout','clearTimeout']});
+  const head=vi.spyOn(display,'observedKaiMicro').mockReturnValue(undefined);
+  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+  const host=document.createElement('div'),root=createRoot(host);roots.push(root);
+  act(()=>root.render(<KaiKlok initialPulse={14_717_707}/>));
+  const pulse=()=>host.querySelector('button')!.textContent;
+  const before=pulse();
+  for(const year of [2050,2001,2035]){
+    act(()=>window.dispatchEvent(new Event('pagehide')));
+    vi.setSystemTime(new Date(year,0,1));
+    act(()=>window.dispatchEvent(new Event('pageshow')));
+    expect(pulse()).toBe(before);expect(vi.getTimerCount()).toBe(1);
+  }
+  act(()=>vi.advanceTimersByTime(5300));
+  expect(pulse()).toContain('14,717,708');
+  head.mockReturnValue(14717706000000n);
+  act(()=>window.dispatchEvent(new Event('focus')));
+  expect(pulse()).toContain('14,717,708');
+  act(()=>root.render(<KaiKlok initialPulse={14_717_710}/>));
+  expect(pulse()).toContain('14,717,710');
+  act(()=>root.render(<KaiKlok initialPulse={14_717_707}/>));
+  expect(pulse()).toContain('14,717,710');
+  head.mockReturnValue(14717712000000n);
+  act(()=>window.dispatchEvent(new Event('focus')));
+  expect(pulse()).toContain('14,717,712');
+  expect(fetch).not.toHaveBeenCalled();expect(vi.getTimerCount()).toBe(1);
 });

@@ -1,7 +1,8 @@
 import type {ReceizKeyFile,ReceizIdentityLoginProof} from '@receiz/sdk';
 import type {BankNoteRail,BankNoteInspection} from '../offline-notes';
 import type {ConnectedNoteModule} from '../connected-note-application';
-import {selectNoteFunding} from '../note-funding';
+import {noteHandoffKai} from '../note-handoff-kai';
+import {noteQuoteElapsed,selectNoteFunding} from '../note-funding';
 import {inspectNativePaymentReview,nativePaymentChallenge,paymentSame,type NativePaymentPrepared,type NativePaymentReview} from '../native-payment-protocol';
 import {vaultBase64,vaultBytes,vaultCanonical,vaultDigest,vaultObject} from './encoding';
 import type {NativePaymentPacket} from '../native-payment';
@@ -202,7 +203,7 @@ export function createVaultMoneyNative(input:MoneyNativeInput):VaultMoneyNative{
   if(original.accountId!==c.userId||original.keyId!==c.identity.keyId||original.sourceSha256!==checked.receipt.nativeTransferSourceSha256||!paymentSame(original.sourceAfter,checked.receipt.senderAfter))fail('TRANSFER_BINDING_INVALID');
   input.assertOpen();return{status:'committed' as const,receipt:checked.receipt,after:original.sourceAfter,sourceSha256:original.sourceSha256};
  }
- async function quote(c:VaultMoneyAccount){const v=object(await c.request(notePath+'&intent=quote',{method:'GET'})),q=object(v.quote);input.assertOpen();if(v.ok!==true||typeof q.quotePulse!=='string'||!/^\d{1,18}$/.test(q.quotePulse)||!Number.isSafeInteger(q.issuedAtMs)||!Number.isSafeInteger(q.expiresAtMs)||q.expiresAtMs-q.issuedAtMs!==300000||Date.now()>q.expiresAtMs)fail('QUOTE_INVALID');return q;}
+ async function quote(c:VaultMoneyAccount){const started=performance.now(),v=object(await c.request(notePath+'&intent=quote',{method:'GET'})),q=object(v.quote);input.assertOpen();if(v.ok!==true||typeof q.quotePulse!=='string'||!/^\d{1,18}$/.test(q.quotePulse)||!Number.isSafeInteger(q.issuedAtMs)||!Number.isSafeInteger(q.expiresAtMs)||q.expiresAtMs-q.issuedAtMs!==300000||noteQuoteElapsed(q,started))fail('QUOTE_INVALID');return {q,started};}
  async function remaining(bytes:Uint8Array){
   const r=vaultObject(parse(bytes),['schema','transfer','changes']);if(r.schema!=='bank.vault.money-remainder.v1'||!Array.isArray(r.changes)||r.changes.length>2)fail('REMAINDER_SOURCE_INVALID');
   const result=b64(r.transfer),t=object(parse(result)),accepted=await transfer(b64(t.request),result),c=await context('child');let after={...accepted.after},sourceSha256=accepted.sourceSha256;
@@ -212,11 +213,12 @@ export function createVaultMoneyNative(input:MoneyNativeInput):VaultMoneyNative{
   }
   return{after,sourceSha256,accountId:c.userId,keyId:c.identity.keyId};
  }
- async function issueRequest(c:VaultMoneyAccount,amountUsdCents:string,rail?:BankNoteRail,exact?:{phi:string;before:{balancePhiMicro:string;reserveUsdCents:string}},heldQuote?:Record<string,any>,preparedNoteIdentity?:ReceizKeyFile){
-  const q=heldQuote??await quote(c);if(exact&&(q.balancePhiMicro!==exact.before.balancePhiMicro||q.reserveUsdCents!==exact.before.reserveUsdCents))fail('CHANGE_SOURCE_CONFLICT');
+ async function issueRequest(c:VaultMoneyAccount,amountUsdCents:string,rail?:BankNoteRail,exact?:{phi:string;before:{balancePhiMicro:string;reserveUsdCents:string}},heldQuote?:Awaited<ReturnType<typeof quote>>,preparedNoteIdentity?:ReceizKeyFile){
+  const {q,started}=heldQuote??await quote(c);if(exact&&(q.balancePhiMicro!==exact.before.balancePhiMicro||q.reserveUsdCents!==exact.before.reserveUsdCents))fail('CHANGE_SOURCE_CONFLICT');
   const selected=selectNoteFunding(amountUsdCents,q,rail),noteIdentity=preparedNoteIdentity??(await input.sdk.createReceizIdentityKeyFile({owner:{uid:crypto.randomUUID()}})).keyFile;
-  if(Date.now()>q.expiresAtMs)fail('QUOTE_EXPIRED');
-  const authorization=await(await input.module()).createBankConnectedNoteIssue({identity:c.identity,passphrase:c.passphrase,accountUserId:c.userId,noteIdentity,rail:selected.rail,amountUsdCents,...(selected.rail!=='reserve'?{amountPhiMicro:exact?.phi??selected.amountPhiMicro}:{}),...(selected.fundingParts?{fundingParts:selected.fundingParts}:{}),quotePulse:q.quotePulse,nowMs:q.issuedAtMs,usdPerPhiMicrocents:q.usdPerPhiMicrocents,expectedReserveBeforeUsdCents:q.reserveUsdCents,expectedWalletBeforePhiMicro:q.balancePhiMicro});
+  const module=await input.module();input.assertOpen();
+  if(noteQuoteElapsed(q,started))fail('QUOTE_EXPIRED');
+  const authorization=await module.createBankConnectedNoteIssue({identity:c.identity,passphrase:c.passphrase,accountUserId:c.userId,noteIdentity,rail:selected.rail,amountUsdCents,...(selected.rail!=='reserve'?{amountPhiMicro:exact?.phi??selected.amountPhiMicro}:{}),...(selected.fundingParts?{fundingParts:selected.fundingParts}:{}),quotePulse:q.quotePulse,nowMs:q.issuedAtMs,usdPerPhiMicrocents:q.usdPerPhiMicrocents,expectedReserveBeforeUsdCents:q.reserveUsdCents,expectedWalletBeforePhiMicro:q.balancePhiMicro});
   input.assertOpen();return json({schema:'bank.vault.money-issue-request.v1',accountUserId:c.userId,issuerKeyId:c.identity.keyId,authorization,noteIdentity:input.sdk.serializeReceizIdentityArtifact(noteIdentity)});
  }
  return{
@@ -236,7 +238,7 @@ export function createVaultMoneyNative(input:MoneyNativeInput):VaultMoneyNative{
    if([balancePhiMicro,reserveUsdCents,reserveBackingPhiMicro,settlementPhiMicro].some(v=>v<0n||v>max)||(reserveUsdCents===0n)!==(reserveBackingPhiMicro===0n))fail('SOURCE_AMOUNT_INVALID');
    let phi:bigint;
    if(intent.rail==='reserve'){if(cents>reserveUsdCents)fail('INSUFFICIENT_RESERVE');phi=(reserveBackingPhiMicro*cents+reserveUsdCents-1n)/reserveUsdCents;if(phi===0n||phi>balancePhiMicro||cents<reserveUsdCents&&phi===reserveBackingPhiMicro)fail('DENOMINATION_PRECISION');}
-   else{if(settlementPhiMicro===0n)fail('INSUFFICIENT_SETTLEMENT');const q=await quote(await context('child')),selected=selectNoteFunding(intent.amountUsdCents,{balancePhiMicro:balancePhiMicro.toString(),reserveUsdCents:reserveUsdCents.toString(),settlementPhiMicro:settlementPhiMicro.toString(),usdPerPhiMicrocents:q.usdPerPhiMicrocents},'settlement');phi=BigInt(selected.amountPhiMicro!);}
+   else{if(settlementPhiMicro===0n)fail('INSUFFICIENT_SETTLEMENT');const {q}=await quote(await context('child')),selected=selectNoteFunding(intent.amountUsdCents,{balancePhiMicro:balancePhiMicro.toString(),reserveUsdCents:reserveUsdCents.toString(),settlementPhiMicro:settlementPhiMicro.toString(),usdPerPhiMicrocents:q.usdPerPhiMicrocents},'settlement');phi=BigInt(selected.amountPhiMicro!);}
    const rate=(cents*D+phi/2n)/phi;if(rate<1n||rate>max||(phi*rate+D/2n)/D!==cents)fail('DENOMINATION_PRECISION');input.assertOpen();
   },
   async reserve(kind,request,originals){const r=object(parse(request)),c=await context(kind==='issue-owner'?'owner':'child'),nativeKind=kind==='transfer'?'payment':kind==='claim-child'?'claim':'issue',nativeRequest=nativeKind==='payment'?{prepared:r.prepared,consentProof:r.consentProof}:nativeKind==='claim'?{claim:r.claim,source:r.source}:{authorization:r.authorization};const policy=object(await c.request(`/api/connect/vault/custody?applicationId=${encodeURIComponent(input.applicationId)}`,{method:'POST',body:{operation:'money-capacity',submission:{kind:nativeKind,request:nativeRequest}}}));input.assertOpen();if(policy.schema!=='receiz.bank.vault-money-capacity-policy.v1'||policy.requestSha256!==await vaultDigest(json(nativeRequest))||policy.proofMetadataMaxBytes!==65536||!hash(policy.currentNativeHead))fail('CAPACITY_BINDING_INVALID');const reserve=input.reservation??(await loadVaultNative()).vaultMoneySourceReservation;return reserve({kind,request,originals,currentNativeHead:policy.currentNativeHead});},
@@ -257,7 +259,7 @@ export function createVaultMoneyNative(input:MoneyNativeInput):VaultMoneyNative{
     if(originals.length!==1)fail('NOTE_SOURCE_REQUIRED');const n=await note(originals[0]),c=await context('child'),module=await input.module();
     const receivingIdentity=await input.sdk.appendReceizIdentityPortableState({keyFile:c.identity,passphrase:c.passphrase,schema:'receiz.account.state.v3',snapshot:{schema:'receiz.account.state.v3',account:{userId:c.userId}},exportedAt:c.identity.issuedAt});
     const receiving=await module.createBankNoteAccountReceivingRequest({identity:receivingIdentity,passphrase:c.passphrase,accountUserId:c.userId});
-    const source=await module.createBankConnectedNoteHandover({fundingSourceBytes:n.source,receivingRequestBytes:receiving,noteIdentity:n.identity,kai:String(input.sdk.receizKaiNow().pulse)}),claim=await module.createBankConnectedNoteClaim({sourceBytes:source,identity:c.identity,passphrase:c.passphrase,accountUserId:c.userId});
+    const source=await module.createBankConnectedNoteHandover({fundingSourceBytes:n.source,receivingRequestBytes:receiving,noteIdentity:n.identity,kai:noteHandoffKai(input.sdk)}),claim=await module.createBankConnectedNoteClaim({sourceBytes:source,identity:c.identity,passphrase:c.passphrase,accountUserId:c.userId});
     return json({schema:'bank.vault.money-claim-request.v1',accountUserId:c.userId,receiverKeyId:c.identity.keyId,source:vaultBase64(source),claim});
    }
    if(kind==='transfer'){
@@ -281,9 +283,9 @@ export function createVaultMoneyNative(input:MoneyNativeInput):VaultMoneyNative{
    if(originals.length>1){const reserve=await note(originals[1]);before=reserve.proof.accountAfter as {balancePhiMicro:string;reserveUsdCents:string};}
    if(before.reserveUsdCents!=='0')fail('RESERVE_CHANGE_REQUIRED');
    if(before.balancePhiMicro==='0')return null;
-   const q=await quote(c),phi=BigInt(before.balancePhiMicro),cents=((phi*BigInt(q.usdPerPhiMicrocents)+500000000000n)/1000000000000n).toString();
+   const review=await quote(c),{q}=review,phi=BigInt(before.balancePhiMicro),cents=((phi*BigInt(q.usdPerPhiMicrocents)+500000000000n)/1000000000000n).toString();
    if(cents==='0')return null; // Complete native opening retains exact phi dust.
-   return issueRequest(c,cents,'settlement',{phi:before.balancePhiMicro,before},q,changeIdentity);
+   return issueRequest(c,cents,'settlement',{phi:before.balancePhiMicro,before},review,changeIdentity);
   },
   async execute(kind,requestBytes,_recoverFirst,capacity){
    if(!capacity||capacity.requestSha256!==await vaultDigest(requestBytes)||!hash(capacity.currentNativeHead))fail('CAPACITY_BINDING_INVALID');const expectedNativeHead=capacity.currentNativeHead;

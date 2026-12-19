@@ -37,14 +37,14 @@ export function AssetObject({front,renderBack,label='Proof object',className='',
   function start(event:TouchEvent<HTMLDivElement>){
     gesture.current=null;
     if(event.touches.length!==1||protectsControl(event.target,event.currentTarget))return;
-    const touch=event.touches[0];gesture.current={id:touch.identifier,x:touch.clientX,y:touch.clientY,at:Date.now()};
+    const touch=event.touches[0];gesture.current={id:touch.identifier,x:touch.clientX,y:touch.clientY,at:event.timeStamp};
   }
   function end(event:TouchEvent<HTMLDivElement>){
     const initial=gesture.current;gesture.current=null;if(!initial||event.touches.length||protectsControl(event.target,event.currentTarget))return;
     const touch=Array.from(event.changedTouches).find(value=>value.identifier===initial.id);if(!touch)return;
     const dx=touch.clientX-initial.x,dy=touch.clientY-initial.y;
-    if(Date.now()-initial.at>1000||Math.abs(dx)<56||Math.abs(dx)<Math.abs(dy)*1.6)return;
-    suppressClickUntil.current=Date.now()+400;show(!back);
+    if(event.timeStamp<initial.at||event.timeStamp-initial.at>1000||Math.abs(dx)<56||Math.abs(dx)<Math.abs(dy)*1.6)return;
+    suppressClickUntil.current=event.timeStamp+400;show(!back);
   }
   function reset(stage:HTMLElement){
     stage.style.removeProperty('--asset-tilt-x');
@@ -80,7 +80,7 @@ export function AssetObject({front,renderBack,label='Proof object',className='',
     stage.style.setProperty('--asset-tilt-y',`${(.5-(event.clientY-box.top)/box.height)*(image?5:3)}deg`);
   }
   return <section ref={root} className={`asset-object ${className}`} aria-label={label} data-motion={inView&&pageVisible?'running':'paused'} data-showing={back?'back':'front'}>
-    <div ref={stageRef} className="asset-object-stage" onTouchStart={start} onTouchEnd={end} onTouchCancel={()=>{gesture.current=null;}} onPointerMove={tilt} onPointerLeave={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId)){mouse.current=null;reset(event.currentTarget);}}} {...(image?{onPointerDown:startMouse,onPointerUp:stopMouse,onPointerCancel:stopMouse}:{})} onClickCapture={event=>{if(event.detail>0&&Date.now()<suppressClickUntil.current){event.preventDefault();event.stopPropagation();suppressClickUntil.current=0;}}}>
+    <div ref={stageRef} className="asset-object-stage" onTouchStart={start} onTouchEnd={end} onTouchCancel={()=>{gesture.current=null;}} onPointerMove={tilt} onPointerLeave={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId)){mouse.current=null;reset(event.currentTarget);}}} {...(image?{onPointerDown:startMouse,onPointerUp:stopMouse,onPointerCancel:stopMouse}:{})} onClickCapture={event=>{if(event.detail>0&&event.timeStamp<suppressClickUntil.current){event.preventDefault();event.stopPropagation();suppressClickUntil.current=0;}}}>
       <div ref={objectRef} className="asset-object-float"><div className="asset-object-pose"><div className="asset-object-turn">
         {image&&<div className="asset-object-metal-edge" aria-hidden="true"/>}
         <div className={`asset-object-side asset-object-front ${back?'is-inactive':''}`} data-side="front" aria-hidden={back} inert={back}>{front}</div>

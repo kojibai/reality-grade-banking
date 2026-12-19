@@ -23,3 +23,11 @@ export function selectNoteFunding(amount:string,value:unknown,requested?:BankNot
 export function sameNoteFundingParts(a?:BankNoteFundingParts,b?:BankNoteFundingParts):boolean {
  return a===undefined||b===undefined?a===b:['reserve','settlement'].every(rail=>{const key=rail as keyof BankNoteFundingParts;return a[key].amountUsdCents===b[key].amountUsdCents&&a[key].amountPhiMicro===b[key].amountPhiMicro;});
 }
+
+// A fresh online review has one issuer-specified lifetime. Count from before
+// the request (including transit and key creation), scoped to this runtime.
+// The issuer still enforces the original absolute expiry on submission.
+export function noteQuoteElapsed(quote:Record<string,any>,started:number) {
+ const elapsed=performance.now()-started;
+ return !Number.isFinite(elapsed)||elapsed<0||elapsed>=quote.expiresAtMs-quote.issuedAtMs;
+}

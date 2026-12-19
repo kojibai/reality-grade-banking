@@ -18,7 +18,11 @@ vi.mock('../src/receiz/client', () => ({ loadReceiz: async () => ({
   readReceizIdentityArtifact: async () => ({ owner: { uid: p.localUid, username: 'owner' }, issuedAt: '2026-10-13T00:00:00Z', keyId: 'fixture-key', alg:'Ed25519', crypto: {publicKeyRawB64u:'synthetic-public'} }),
   projectReceizIdentityAccount: async () => p.recovered ?? ({ authority: 'identity-only' }),
   receizBase64UrlEncode: (bytes:Uint8Array) => Buffer.from(bytes).toString('base64url'),
-  receizKaiNow: () => ({ pulse: p.pulse, uPulse: p.pulse * 1_000_000 }),
+  receizKaiNow: () => {
+    if(p.pulse===-1)throw Error('KAI_RECONNECT_REQUIRED');
+    if(p.pulse===-2)throw Error('BAD_READER');
+    return {pulse:p.pulse,uPulse:p.pulse*1_000_000};
+  },
   sha256ReceizBytes: async () => 'a'.repeat(64),
   createReceizProofAuthorityChallenge: p.challenge,
   createReceizClient: ({ accessToken, applicationId = BANK_APPLICATION_ID }: { accessToken?: string; applicationId?: string } = {}) => accessToken
@@ -401,4 +405,23 @@ it('returns the exact current native display frame stored for the header and tra
  const identity=await open();try{const returned=await identity.readWallet(),held=identity.knownWallet()!;expect(held.historyBasis?.kind).toBe('current-valuation-v129');expect(held.historyBasis?.endKaiUPulse).toBe(String(BigInt(p.pulse)*1_000_000n));expect(returned).toBe(held.wallet);expect(readBalanceCalculation(returned,held)?.kaiUPulse).toBe(held.historyBasis?.endKaiUPulse);expect(p.wallet).toHaveBeenCalledTimes(1);
   const before=identity.knownWallet();p.pulse++;p.wallet.mockResolvedValue({...packet,wallet:{...packet.wallet,currentBalanceSource:{...packet.wallet.currentBalanceSource,artifactBaseUsdCents:'1'}}});expect(await identity.readWallet()).toBe(before!.wallet);expect(identity.knownWallet()).toBe(before);
  }finally{identity.dispose();}
+});
+
+it('keeps the exact wallet and history offline until a later observed Kai can extend the chart',async()=>{
+ const packet=(await import('./fixtures/current-balance/mixed.json')).default;
+ const start=packet.wallet.currentBalanceSource.computedPulse+1;
+ p.pulse=start;p.wallet.mockResolvedValue(packet);p.continuation.mockResolvedValue({ok:true,session:{uid:packet.wallet.userId}});
+ const identity=await open();
+ try{
+  await identity.readWallet();
+  const before=identity.knownWallet()!,reads=p.wallet.mock.calls.length;
+  expect(before.historyBasis?.kind).toBe('current-valuation-v129');
+  p.pulse=-1;
+  for(let i=0;i<3;i++)expect(await identity.refreshLocalValuation!()).toBeNull();
+  expect(identity.knownWallet()).toBe(before);expect(p.wallet).toHaveBeenCalledTimes(reads);
+  p.pulse=-2;await expect(identity.refreshLocalValuation!()).rejects.toThrow('BAD_READER');
+  p.pulse=start+1;await identity.refreshLocalValuation!();
+  expect(identity.knownWallet()?.historyBasis?.endKaiUPulse).toBe(String((start+1)*1000000));
+  expect(p.wallet).toHaveBeenCalledTimes(reads);
+ }finally{p.pulse=start;identity.dispose();}
 });

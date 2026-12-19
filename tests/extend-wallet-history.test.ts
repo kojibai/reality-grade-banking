@@ -50,3 +50,14 @@ it('does not carry a previous alias quote hold into an independently bound accou
  const next=extendWalletHistory(prior,{...prior.wallet,userId:'placed-owner'},walletPointTime(now),now);
  expect(next.wallet.userId).toBe('placed-owner');expect(next.quoteHold).toBeUndefined();
 });
+
+it('keeps every newer sample ahead of a delayed successor without advancing its carried Kai',()=>{
+ const prior=source(),wallet={...prior.wallet,totalUsdCents:'900'};
+ const next=extendWalletHistory(prior,wallet,walletPointTime(start),start);
+ expect(next.history!.slice(0,-1)).toEqual(prior.history);
+ expect(Date.parse(next.observedAt)).toBe(Date.parse(prior.history!.at(-1)!.at)+1);
+ expect(next.history!.at(-1)).toMatchObject({at:next.observedAt,kaiUPulse:start,totalUsdCents:'900'});
+ expect(next.historyBasis).toBeUndefined();
+ const other=extendWalletHistory(prior,{...wallet,userId:'other'},walletPointTime(start),null);
+ expect(other.observedAt).toBe(walletPointTime(start));expect(other.history).toHaveLength(1);
+});

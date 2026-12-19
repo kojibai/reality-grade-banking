@@ -66,7 +66,7 @@ it('opens the exact raw connected handover retained by the receiving queue, as w
 });
 
 it.each(['before','during'] as const)('refuses an expired review %s prerequisites without creating a key or pending issuance',async when=>{
- let now=Date.now();vi.spyOn(Date,'now').mockImplementation(()=>now);
+ let now=100;vi.spyOn(performance,'now').mockImplementation(()=>now);
  const f=fixture({},when==='during'?async()=>{now+=300001;}:undefined);
  await f.runtime.review('200');if(when==='before')now+=300001;
  await expect(f.runtime.create('200',undefined,recipient)).rejects.toThrow('BANK_NOTE_ALLOCATION_QUOTE_MISMATCH');
@@ -111,4 +111,17 @@ it('refuses an older or changed signer that drops a reviewed recipient before re
  create.mockImplementation(async(...args)=>{const result=await original(...args);delete result.recipientUserId;return result;});
  await expect(f.runtime.create('200',undefined,'33333333-3333-4333-8333-333333333333')).rejects.toThrow('BANK_NOTE_EXACT_RESUME_REQUIRED');
  expect(f.request.mock.calls.map(c=>c[1].method)).toEqual(['GET']);expect(await f.runtime.pending()).toBeNull();
+});
+
+it('uses the single fresh quote across phone clock jumps and rejects elapsed time during key creation',async()=>{
+ let elapsed=200;vi.spyOn(performance,'now').mockImplementation(()=>elapsed);
+ const f=fixture();await f.runtime.review('200');
+ vi.spyOn(Date,'now').mockReturnValue(Date.UTC(2090,1));
+ await f.runtime.create('200','reserve');
+ expect(f.request.mock.calls.map(c=>c[1].method)).toEqual(['GET','POST']);
+ const g=fixture();await g.runtime.review('200');
+ vi.spyOn(Date,'now').mockReturnValue(0);
+ g.createKey.mockImplementationOnce(async()=>{elapsed+=300000;return {keyFile:{keyId:'c'.repeat(64)} as ReceizKeyFile};});
+ await expect(g.runtime.create('200','reserve')).rejects.toThrow('BANK_NOTE_ALLOCATION_QUOTE_MISMATCH');
+ expect(g.request).toHaveBeenCalledOnce();expect(g.module.createBankConnectedNoteIssue).not.toHaveBeenCalled();
 });

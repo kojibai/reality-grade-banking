@@ -48,7 +48,7 @@ import { GENESIS_TS, microPulsesSinceGenesisEpochMsV124 } from '../../native/rec
 import { epochMsFromPulse } from '../../native/receiz/app/utils/kai_pulse';
 import { validateAssetDefinition, type AssetDefinition } from './asset-definition';
 import { readCarriedWalletObservation, createWalletQuoteHold, isWalletQuoteHeld, sameWalletFinancialState } from './wallet-observation';
-import { appendWalletPoint } from './wallet-series';
+import { appendWalletPoint, successorChartTime, walletPointTime } from './wallet-series';
 import { parsePrivateHistoryPage, privateHistoryPath, type PrivateHistoryPage } from './private-history';
 import { createBankExecutionRecovery, type BankExecutionRecovery } from './bank-execution-recovery';
 import { deviceBankExecutionStore } from './bank-execution-vault';
@@ -993,6 +993,15 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         void import('./public-profile').then(module=>{if(lifetime.signal.aborted||accountUid!==uid)return;try{if(view.profile?.isPrivate){module.forgetPublicProfilesForAccount(uid);module.forgetPublicProfile(username!);dispatchEvent(new Event('bankeiz:profile-updated'));return;}const next=module.parsePublicProfile({ok:true,profile:result.profile},username!);module.retainPublicProfile(next);dispatchEvent(new Event('bankeiz:profile-updated'));}catch{/* Private profile fields are never retained in public presentation. */}});
       }});
   }
+  // Only an optional display extension. The admitted wallet and Note already
+  // carry their own endpoints. Never require or invent a newer one to show them.
+  function walletDisplayKai():string|undefined {
+    try { return String(sdk.receizKaiNow().uPulse); }
+    catch(error){
+      if(error instanceof Error&&error.message==='KAI_RECONNECT_REQUIRED')return undefined;
+      throw error;
+    }
+  }
   async function adoptChartResponse(response:unknown, expectedUserId:string) {
     if(protectedChartFrame())return null;
     const raw=(response as {wallet?:{chartSource?:import('./composite-wallet-history').CompositeWalletSource}}|null)?.wallet?.chartSource;
@@ -1009,11 +1018,12 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     const {projectCompositeWalletAt}=await import('./composite-wallet-history');
     const originalPoint=projectCompositeWalletAt(source,source.throughKaiUPulse);
     if(!compositeWalletEndpointMatches(source,wallet,originalPoint))return null;
-    const now=String(sdk.receizKaiNow().uPulse);
-    if(canAdvanceCompositeWalletSource(source)&&/^\d{1,30}$/.test(now)&&BigInt(now)>BigInt(source.throughKaiUPulse)){source={...source,throughKaiUPulse:now};const point=projectCompositeWalletAt(source,now);const projected={...wallet,totalUsdCents:point.totalUsdCents,settlementUsdCents:point.settlementUsdCents,reserveUsdCents:point.reserveUsdCents,balancePhiMicro:point.balancePhiMicro??wallet.balancePhiMicro};Object.assign(wallet,projected,projectUnchangedWalletPhiSplit(wallet,projected));}
+    const now=walletDisplayKai();
+    if(now&&canAdvanceCompositeWalletSource(source)&&/^\d{1,30}$/.test(now)&&BigInt(now)>BigInt(source.throughKaiUPulse)){source={...source,throughKaiUPulse:now};const point=projectCompositeWalletAt(source,now);const projected={...wallet,totalUsdCents:point.totalUsdCents,settlementUsdCents:point.settlementUsdCents,reserveUsdCents:point.reserveUsdCents,balancePhiMicro:point.balancePhiMicro??wallet.balancePhiMicro};Object.assign(wallet,projected,projectUnchangedWalletPhiSplit(wallet,projected));}
     const observation=await prepareCompositeWallet({wallet,observedAt:new Date().toISOString()},source,lifetime.signal,retained);noteOpen();
     if(protectedChartFrame())return null;
-    return observation ? advanceCompositeWalletObservation(observation,String(sdk.receizKaiNow().uPulse)) ?? observation : null;
+    const latest=observation?walletDisplayKai():undefined;
+    return observation&&latest ? advanceCompositeWalletObservation(observation,latest) ?? observation : observation;
   }
   async function prepareCompositeChart() {
     if(protectedChartFrame())return null;
@@ -1084,8 +1094,8 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       // an older capture includes this completed result's new movements.
       wallet={...wallet,currentBalanceSource:knownWallet.wallet.currentBalanceSource?{...knownWallet.wallet.currentBalanceSource,historicalContextOnly:true}:undefined};
     }
-    const candidateKai=wallet.currentBalanceSource?String(sdk.receizKaiNow().uPulse):undefined;
-    const currentCandidate=candidateKai?currentWalletObservation(wallet,knownWallet,candidateKai):null;
+    const candidateKai=wallet.currentBalanceSource?walletDisplayKai():undefined;
+    const currentCandidate=wallet.currentBalanceSource?currentWalletObservation(wallet,knownWallet,candidateKai):null;
     if(wallet.currentBalanceSource&&knownWallet?.historyBasis?.kind==='current-valuation-v129'&&!currentCandidate&&!publishBeforeChart&&!laterSharedCoordinate())return knownWallet.wallet;
     if (publishBeforeChart && !lifetime.signal.aborted) {
       // The authenticated absolute balance is already admitted. A chart worker
@@ -1095,7 +1105,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       const retained=previous&&reconcileCompositeWalletObservation(previous,wallet,
         typeof projectedPulse==='number'&&Number.isSafeInteger(projectedPulse)&&projectedPulse>=0?String(BigInt(projectedPulse)*1000000n)
         :previous.chartSource?.composition==='account-only'&&sameWalletFinancialState(previous.wallet,wallet)?previous.historyBasis?.endKaiUPulse??'': '');
-      const published=retained??currentCandidate??{...extendWalletHistory(previous,wallet,new Date().toISOString(),candidateKai??String(sdk.receizKaiNow().uPulse)),...(previous?.chartSource?{chartSource:previous.chartSource}:{})};
+      const published=retained??currentCandidate??{...extendWalletHistory(previous,wallet,new Date().toISOString(),candidateKai??(wallet.currentBalanceSource?undefined:walletDisplayKai())??wallet.kaiUpulse),...(previous?.chartSource?{chartSource:previous.chartSource}:{})};
       knownWallet=published;void persistWalletObservation(published).catch(()=>{});
       if(typeof dispatchEvent==='function')dispatchEvent(new Event('bankeiz:account-observation'));
       setTimeout(()=>{void (async()=>{
@@ -1118,7 +1128,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       const retained=previous&&reconcileCompositeWalletObservation(previous,wallet,
         typeof projectedPulse==='number'&&Number.isSafeInteger(projectedPulse)&&projectedPulse>=0?String(BigInt(projectedPulse)*1000000n)
         :previous.chartSource?.composition==='account-only'&&sameWalletFinancialState(previous.wallet,wallet)?previous.historyBasis?.endKaiUPulse??'': '');
-      knownWallet = chart ?? retained ?? currentCandidate ?? {...extendWalletHistory(previous, wallet, new Date().toISOString(), candidateKai??String(sdk.receizKaiNow().uPulse)),...(previous?.chartSource?{chartSource:previous.chartSource}:{})};
+      knownWallet = chart ?? retained ?? currentCandidate ?? {...extendWalletHistory(previous, wallet, new Date().toISOString(), candidateKai??(wallet.currentBalanceSource?undefined:walletDisplayKai())??wallet.kaiUpulse),...(previous?.chartSource?{chartSource:previous.chartSource}:{})};
       if(previous?.chartSource&&!chart&&!retained)void prepareCompositeChart().catch(()=>{});
       void persistWalletObservation(knownWallet).catch(()=>{});
     }
@@ -1147,14 +1157,15 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   async function refreshLocalValuation() {
     const before = knownWallet, basis = before?.historyBasis, startedNoteEpoch = noteOperationEpoch;
     if(before?.chartSource&&basis?.kind==='portfolio-model-v129'&&!activeNoteOperations&&!lifetime.signal.aborted){
-      const kai=String(sdk.receizKaiNow().uPulse);
-      if(BigInt(kai)/1000000n<=BigInt(basis.endKaiUPulse)/1000000n)return null;
+      const kai=walletDisplayKai();
+      if(!kai||BigInt(kai)/1000000n<=BigInt(basis.endKaiUPulse)/1000000n)return null;
       const next=advanceCompositeWalletObservation(before,kai);
       if(next&&knownWallet===before&&startedNoteEpoch===noteOperationEpoch)return advanceDisplay(next);
       return null;
     }
     if(before?.wallet.currentBalanceSource&&basis?.kind==='current-valuation-v129'&&!activeNoteOperations&&!lifetime.signal.aborted){
-      const next=advanceCurrentWalletObservation(before,String(sdk.receizKaiNow().uPulse));
+      const kai=walletDisplayKai();if(!kai)return null;
+      const next=advanceCurrentWalletObservation(before,kai);
       if(next&&knownWallet===before&&startedNoteEpoch===noteOperationEpoch)return advanceDisplay(next);
       return null;
     }
@@ -1162,12 +1173,12 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       || basis.balancePhiMicro !== before.wallet.balancePhiMicro || basis.reserveUsdCents !== before.wallet.reserveUsdCents
       || typeof basis.settlementPhiMicro !== 'string' || !/^\d{1,30}$/.test(basis.endKaiUPulse)) return null;
     // Whole-pulse prices do not change on the intervening one-second checks.
-    const kai = String(sdk.receizKaiNow().uPulse);
-    if (!/^\d{1,30}$/.test(kai) || BigInt(kai) / 1_000_000n <= BigInt(basis.endKaiUPulse) / 1_000_000n) return null;
+    const kai = walletDisplayKai();
+    if (!kai || !/^\d{1,30}$/.test(kai) || BigInt(kai) / 1_000_000n <= BigInt(basis.endKaiUPulse) / 1_000_000n) return null;
     try {
       const { revalueKnownWallet } = await import('./local-wallet-valuation');
       if (lifetime.signal.aborted || activeNoteOperations || startedNoteEpoch !== noteOperationEpoch || knownWallet !== before) return null;
-      const next = revalueKnownWallet(before, kai, new Date().toISOString());
+      const next = revalueKnownWallet(before, kai, walletPointTime(kai));
       if (!next || lifetime.signal.aborted || activeNoteOperations || startedNoteEpoch !== noteOperationEpoch || knownWallet !== before) return null;
       knownWallet = next;
       // A quote changes no financial revision. A genuine same-head account read
@@ -1693,10 +1704,14 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
           if (pending || !sourceMatchesDisplay || knownWallet !== displayBaseline) throw Error('BANK_NOTE_ACCOUNT_BASELINE_CHANGED');
           const observation = await readNoteAccountObservation(result.successorAccountProof as ReceizKeyFile, transportKeyFile, accountUid!); noteOpen();
           if (knownWallet !== displayBaseline) throw Error('BANK_NOTE_ACCOUNT_BASELINE_CHANGED');
-          // Display when this completed result was observed. The proof's
-          // export time may precede a long-running funding/recovery attempt.
-          observation.observedAt = new Date().toISOString();
-          observation.history = appendWalletPoint(knownWallet?.history ?? [], observation.wallet, observation.observedAt, String(sdk.receizKaiNow().uPulse));
+          // The verified successor survives a cold restart without a live
+          // reading. Only an observed later coordinate can extend its display.
+          const current=walletDisplayKai(),carried=observation.wallet.kaiUpulse;
+          const kai=current&&(!carried||BigInt(current)>BigInt(carried))?current:carried;
+          if(kai&&BigInt(kai)<=BigInt(Number.MAX_SAFE_INTEGER))observation.observedAt=walletPointTime(kai);
+          const history=knownWallet?.history??[];
+          observation.observedAt=successorChartTime(history,observation.wallet.userId,observation.observedAt);
+          observation.history=appendWalletPoint(history,observation.wallet,observation.observedAt,kai);
           // The successor is a real observation, but a new financial movement
           // needs its own complete replay before extending chart coverage.
           knownWallet = observation; walletRevision++;

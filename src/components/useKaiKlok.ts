@@ -1,38 +1,60 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KaiTimeSource, msUntilNextPulseBoundary } from '../../native/receiz/app/utils/kai_pulse';
+import { observedKaiMicro } from '../receiz/display-kai';
+import { publicHistoryDisplayMicro } from '../receiz/market-projection/market-display-pulse';
+import { microPulsesFromElapsedUsV124 } from '../../node_modules/@receiz/sdk/dist/v124KaiBridge.generated.js';
 import { kaiBoundary, type KaiBoundary } from './kai-klok-face';
-import { kaiPulseMotionFromMicro } from './kai-klok-motion';
+import { kaiPulseMotionFromMicro, KAI_PULSE_MOTION_MS } from './kai-klok-motion';
 
-function liveSource() {
-  const started = performance.now();
-  // Reseed the canonical monotonic engine from the current device instant on
-  // resume. This covers platforms whose performance timer pauses during sleep.
-  return new KaiTimeSource({ ignoreOverride: true, clock: { timeOrigin: Date.now(), now: () => performance.now() - started } });
+// The Klok is a projection only. Never install a display value into the SDK.
+// Across a suspended or missing counter, only a newer observation can fill the gap.
+function liveSource(initialPulse?:number) {
+  let start=performance.now();
+  const held=initialPulse!==undefined&&Number.isSafeInteger(initialPulse)&&initialPulse>=0
+    ? BigInt(initialPulse)*1_000_000n : undefined;
+  if(typeof window==='undefined') {
+    const snapshot=held??publicHistoryDisplayMicro();
+    return () => snapshot;
+  }
+  let anchor=held??observedKaiMicro()??publicHistoryDisplayMicro();
+  return (carried?:number) => {
+    const now=performance.now();
+    const elapsed=microPulsesFromElapsedUsV124(BigInt(Math.round(Math.max(0,now-start)*1000)));
+    const local=anchor+elapsed, observed=observedKaiMicro();
+    const next=carried!==undefined&&Number.isSafeInteger(carried)&&carried>=0
+      ? BigInt(carried)*1_000_000n : undefined;
+    const latest=next!==undefined&&(observed===undefined||next>observed)?next:observed;
+    if(latest!==undefined&&latest>local){
+      anchor=latest;
+      start=now;
+      return latest;
+    }
+    return local;
+  };
 }
 
 /** Only this small header subtree ticks; one boundary timer, no network. */
 export function useKaiKlok(active = true, initialPulse?: number) {
-  const sourceRef = useRef<KaiTimeSource | null>(null);
-  if (!sourceRef.current) sourceRef.current = liveSource();
+  const sourceRef = useRef<ReturnType<typeof liveSource> | null>(null);
+  if (!sourceRef.current) sourceRef.current = liveSource(initialPulse);
   const readPulseMotion = useCallback(() => {
-    const before = performance.now(), micro = sourceRef.current!.nowMicroPulses(), after = performance.now();
+    const before = performance.now(), micro = sourceRef.current!(), after = performance.now();
     return { ...kaiPulseMotionFromMicro(micro), sampledAt: (before + after) / 2 };
   }, []);
-  const [sample, setSample] = useState(() => ({ pulse: initialPulse!==undefined&&Number.isSafeInteger(initialPulse)&&initialPulse>=0?initialPulse:sourceRef.current!.nowPulse(), boundary: 'none' as KaiBoundary, visible: typeof document === 'undefined' || document.visibilityState !== 'hidden', revision: 0 }));
+  const [sample, setSample] = useState(() => ({ pulse: initialPulse!==undefined&&Number.isSafeInteger(initialPulse)&&initialPulse>=0?initialPulse:Number(sourceRef.current!()/1_000_000n), boundary: 'none' as KaiBoundary, visible: typeof document === 'undefined' || document.visibilityState !== 'hidden', revision: 0 }));
   useEffect(() => {
     if (!active) return;
-    let source = liveSource(), timer: ReturnType<typeof setTimeout> | undefined;
-    sourceRef.current = source;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => { clearTimeout(timer); timer = undefined; };
     const tick = (resuming = false) => {
       stop();
       if (document.visibilityState === 'hidden') return;
-      const pulse = source.nowPulse();
+      const micro=sourceRef.current!(resuming?initialPulse:undefined);
+      const pulse=Number(micro/1_000_000n);
       setSample(previous => pulse === previous.pulse && previous.visible && !resuming ? previous : { pulse, boundary: resuming ? 'none' : kaiBoundary(previous.pulse, pulse), visible: true, revision: previous.revision + (resuming ? 1 : 0) });
-      timer = setTimeout(() => tick(), Math.max(20, msUntilNextPulseBoundary(undefined, source) + 2));
+      timer = setTimeout(() => tick(), Math.max(20, Number(1_000_000n-micro%1_000_000n)*KAI_PULSE_MOTION_MS/1_000_000 + 2));
     };
     const pause = () => { stop(); setSample(previous => ({ ...previous, boundary: 'none', visible: false })); };
-    const resume = () => { source = liveSource(); sourceRef.current = source; tick(true); };
+    const resume = () => tick(true);
     const visibility = () => { if (document.visibilityState === 'hidden') pause(); else resume(); };
     tick(true);
     document.addEventListener('visibilitychange', visibility);
@@ -46,6 +68,6 @@ export function useKaiKlok(active = true, initialPulse?: number) {
       window.removeEventListener('focus', resume);
       window.removeEventListener('pagehide', pause);
     };
-  }, [active]);
+  }, [active,initialPulse]);
   return { ...sample, readPulseMotion };
 }
