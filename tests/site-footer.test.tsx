@@ -22,6 +22,17 @@ it('adds the theme button and the matching GitHub version link only when the pag
  expect(release.getAttribute('href')).toBe(source.getAttribute('href')+'/releases/tag/v'+packageMetadata.version);
 });
 
+it('lists Creator Circle once alongside Get paid in the Banking footer',()=>{
+ const footer=parse(siteFooterHtml('/learn/'));
+ const invites=footer.querySelectorAll('a[href="/creator-circle/"]');
+ expect(invites).toHaveLength(1);
+ expect(invites[0].textContent).toBe('Creator Circle');
+ const banking=[...footer.querySelectorAll('nav[aria-label="Banking footer links"] a')];
+ const paid=banking.findIndex(link=>link.getAttribute('href')==='/get-paid/');
+ expect(paid).toBeGreaterThanOrEqual(0);
+ expect(banking[paid+1]).toBe(invites[0]);
+});
+
 it('keeps existing asset destinations plus personal origination and Digital Matter',()=>{
  const doc=parse(siteFooterHtml('/protect/')),footer=doc.querySelector('.site-footer')!;
  expect(footer.querySelector('a[href="/business/"]')).toBeNull();
