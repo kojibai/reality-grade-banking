@@ -2,7 +2,6 @@
  color-scheme: dark;
  --bank-page: #081527;
  --bank-desktop: #060f1e;
- --bank-dock: #0e1c31;
  --bank-illustration-blend: normal;
  --bank-surface: #102039;
  --bank-surface-raised: #1e2d41;
@@ -103,7 +102,6 @@
   color-scheme: light;
   --bank-page: initial;
   --bank-desktop: initial;
-  --bank-dock: initial;
   --bank-surface: initial;
   --bank-surface-raised: initial;
   --bank-surface-subtle: initial;

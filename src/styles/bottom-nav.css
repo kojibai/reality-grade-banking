@@ -1,27 +1,84 @@
-.bottom-nav { position: fixed; z-index: 20; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 1160px; height: calc(75px + env(safe-area-inset-bottom)); padding: 0 7px env(safe-area-inset-bottom); background: var(--bank-dock,#fff); border-top: 1px solid var(--line, var(--bank-line-subtle,#e9eaf0)); display: grid; grid-template-columns: repeat(5, 1fr); box-shadow: inset 0 1px #ffffff24, 0 -5px 22px #081e4208; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-variant-numeric: normal; }
+/* The dock and retained pages share one height, including the home indicator. */
+:root { --retained-bank-dock-space: calc(clamp(59px, 17.05vw, 75px) + env(safe-area-inset-bottom)); }
+@media (min-width:720px) { :root { --retained-bank-dock-space: 82px; } }
+.bottom-nav { position: fixed; z-index: 20; bottom: 0; left: 0; right: 0; margin-inline: auto; width: 100%; max-width: 1160px; height: var(--retained-bank-dock-space); padding: 0 7px env(safe-area-inset-bottom); --dock-page: var(--bank-page,#fcfbf8); background: var(--dock-page); border-top: 1px solid var(--line, var(--bank-line-subtle,#e9eaf0)); display: grid; grid-template-columns: repeat(5, 1fr); box-shadow: 0 -5px 22px #081e4208; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-variant-numeric: normal; }
 .bottom-nav .nav-item { border: 0; background: none; font-family: inherit; cursor: pointer; color: var(--bank-text-muted,#7c8798); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; gap: 5px; min-width: 0; padding: 8px 2px; }
 .nav-icon { height: 27px; display: grid; place-items: center; }
 .bottom-nav .nav-item.selected { color: var(--blue, var(--bank-link,#244dcb)); }
 .bottom-nav .nav-deposit { color: var(--bank-text-secondary,#627084); }
 .nav-deposit .nav-icon { height: 39px; width: 39px; border-radius: 50%; background: var(--bank-action,var(--blue, #244dcb)); color: white; box-shadow: inset 0 1px 1px #ffffff57, inset 0 -1px 1px #07193730, 0 3px 10px #244dcb25; margin-top: -9px; }
 .nav-deposit svg { width: 26px; height: 26px; }
-@media (min-width:720px) { .bottom-nav { height: 82px; padding: 0 max(40px, 10%); } .bottom-nav .nav-item { font-size: 12px; } .nav-deposit .nav-icon { width: 45px; height: 45px; } }
+@media (min-width:720px) { .bottom-nav { padding: 0 max(40px, 10%); } .bottom-nav .nav-item { font-size: 12px; } .nav-deposit .nav-icon { width: 45px; height: 45px; } }
 
-/* Only the dock samples moving content. Opaque fallback for unsupported
-   browsers, higher contrast and reduced transparency. */
-@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+/* Keep the optical edge at the top. The last few pixels and the whole
+   bottom safe area are the same opaque color as the browser theme. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and (color:color-mix(in srgb, black, white)) {
   .bottom-nav {
-    --dock-tint: var(--bank-dock,#fff);
-    background: linear-gradient(to bottom,
-      color-mix(in srgb, var(--dock-tint) 87%, white) 0,
-      color-mix(in srgb, var(--dock-tint) 97%, transparent) 2px,
-      var(--dock-tint) 72%);
-    -webkit-backdrop-filter: blur(16px) saturate(125%);
-    backdrop-filter: blur(16px) saturate(125%);
+    --dock-inset: env(safe-area-inset-bottom, 0px);
+    border-top-color: transparent;
+    border-radius: 20px 20px 0 0;
+    background:
+      radial-gradient(ellipse 74% 44px at 28% -15px, #ffffff1a, transparent),
+      linear-gradient(180deg,
+        color-mix(in srgb, var(--dock-page) 90%, transparent),
+        color-mix(in srgb, var(--dock-page) 97%, transparent) 22px,
+        color-mix(in srgb, var(--dock-page) 99%, transparent) 40px,
+        var(--dock-page) calc(100% - var(--dock-inset) - 5px));
+    box-shadow: inset 0 1px #ffffff38, 0 -5px 22px #081e4210;
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    backdrop-filter: blur(18px) saturate(135%);
   }
+  /* A solid finish avoids color rounding in WebKit's blurred gradient. */
+  .bottom-nav::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(var(--dock-inset) + 4px);
+    pointer-events: none;
+    background: var(--dock-page);
+  }
+  .bottom-nav .nav-item.selected {
+    position: relative;
+    isolation: isolate;
+  }
+  .bottom-nav .nav-item.selected::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    inset: 7px 3px;
+    max-width: 104px;
+    margin-inline: auto;
+    border-radius: 22px;
+    background: linear-gradient(150deg, color-mix(in srgb, currentColor 17%, transparent), color-mix(in srgb, currentColor 7%, transparent));
+    box-shadow: inset 0 1px 1px #ffffff42, inset 0 -1px 1px #10224914;
+  }
+  .bottom-nav .nav-deposit .nav-icon {
+    background-image: linear-gradient(155deg, #ffffff38, transparent 60%, #0619361f);
+    box-shadow: inset 0 1px 1px #ffffff91, inset 0 -1px 1px #07193747, 0 3px 9px #244dcb30;
+  }
+  @media (min-width:720px) { .bottom-nav { --dock-inset: 0px; } }
 }
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
-  .bottom-nav { background:var(--bank-dock,#fff); backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .bottom-nav {
+    background: var(--dock-page);
+    border-top-color: var(--bank-line,#e9eaf0);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .bottom-nav .nav-item.selected::before { content: none; }
+  .bottom-nav .nav-deposit .nav-icon { background-image: none; }
+}
+
+@media (max-width: 439px) {
+  .bottom-nav { padding-inline: 1.6vw; }
+  .bottom-nav .nav-item { padding-block: 4px; gap: max(3px, 1.6vw - 2px); }
+  .bottom-nav .nav-icon { height: max(21px, 6.14vw); }
+  .bottom-nav .nav-icon svg { width: max(18px, 5.23vw); height: auto; }
+  .bottom-nav .nav-deposit .nav-icon { width: max(31px, 8.87vw); height: max(31px, 8.87vw); margin-top: -2vw; }
+  .bottom-nav .nav-deposit .nav-icon svg { width: max(20px, 5.91vw); }
+  .bottom-nav .nav-item.selected::before { inset-block: 1.6vw; border-radius: 5vw; }
 }
 
 /* Pressure only on the glyph. Keep figures, labels and hit areas stationary. */

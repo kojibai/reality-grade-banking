@@ -14,12 +14,16 @@ const bundle = await build({
       import {ConsoleShell} from './src/components/ConsoleShell';
       import {registerBankWorker} from './src/pwa/updates';
       import './src/styles/tokens.css';
+      import './src/styles/appearance.css';
       import './src/styles/app.css';
       import './src/pwa/update-button.css';
       const no = () => {};
       createRoot(document.querySelector('#root')).render(
         <ConsoleShell panel="account" onNavigate={no} onDeposit={no} onProfile={no} onMessages={no} appChrome={{updateAllowed:true}}>
-          <button className="balance-display"><span className="balance-label">Balance</span><strong className="balance-amount">$12,680.50</strong></button>
+          <div className="account-layout"><section className="account-primary">
+            <button className="balance-display"><span className="balance-label">Balance</span><strong className="balance-amount">$12,680.50</strong></button>
+            <div className="money-actions"><button>Send</button><button>Receive</button></div>
+          </section></div>
         </ConsoleShell>);
       registerBankWorker(navigator.serviceWorker);`,
     resolveDir: process.cwd(),
@@ -100,13 +104,26 @@ try {
         const {x,y,width,height} = document.querySelector(selector).getBoundingClientRect();
         return {x,y,width,height};
       };
-      const elements = ['.bank-home-mark','.kai-header-button','[aria-label="Discover"]','[aria-label="Open your agent and messages"]','.avatar','.balance-display','.bottom-nav'];
+      const elements = ['.bank-home-mark','.kai-header-button','[aria-label="Discover"]','[aria-label="Open your agent and messages"]','.avatar','.balance-display','.bottom-nav','.money-actions button','.bottom-nav .nav-item'];
       return elements.map(bounds);
     });
   };
-  const widths = [320,390,768];
+  const widths = [280,320,375,390,440,768];
   const initial = [];
-  for (const width of widths) initial.push(await measure(page,width));
+  for (const width of widths) {
+    await page.evaluate(() => document.documentElement.dataset.bankAppearance = 'light');
+    const light = await measure(page,width);
+    await page.evaluate(() => document.documentElement.dataset.bankAppearance = 'dark');
+    assert.deepEqual(await measure(page,width),light,'Account geometry must match in both themes at '+width);
+    const [,,,,,,dock,send,tab] = light;
+    assert.ok(send.height >= 44 && tab.height >= 44 && tab.width >= 44,'Keep mobile actions tappable at '+width);
+    if (width <= 440) {
+      assert.ok(send.height <= Math.max(52,width * .16) + 1,'Scale actions with the phone at '+width);
+      assert.ok(dock.height <= Math.max(59,width * .171) + 1,'Scale the dock with the phone at '+width);
+    }
+    if (width === 440) assert.deepEqual([send.height,dock.height],[70,75],'Keep the original full-size phone layout');
+    initial.push(light);
+  }
   assert.equal(await page.getByRole('link',{name:'Discover',exact:true}).getAttribute('href'),'/discover/');
   deployed = next;
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));

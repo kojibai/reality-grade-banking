@@ -69,3 +69,43 @@
 .bank-signature a{color:inherit;text-decoration:none}.bank-signature a:hover{text-decoration:underline;text-underline-offset:4px}
 
 .message-entry{width:30px;height:35px;display:grid;place-items:center;color:var(--bank-text-secondary,#53647a);padding:0;flex-shrink:0}.header-tools:has(.message-entry){gap:9px}.app-header:has(.message-entry){gap:10px}.app-header:has(.message-entry) .kai-header-trigger{flex-shrink:1}@media(max-width:360px){.header-tools:has(.message-entry){gap:5px}.message-entry{width:27px}}
+
+/* Follow the 440px Account proportions down to small phones. Keep the
+   chart controls, header hit areas and secondary text legible at the floor. */
+@media (max-width: 439px) {
+  .bank-live-header {
+    height: max(50px, 14.55vw);
+    padding-block: 3px;
+    padding-inline: max(12px, 5vw);
+  }
+  .bank-live-header .bank-home-mark svg { width: max(24px, 7vw); height: auto; }
+  .bank-live-header .message-entry svg { width: max(17px, 4.8vw); height: auto; }
+  .bank-live-header .avatar { padding: clamp(0px, 17.5px - 4vw, 4px); background-clip: content-box; }
+  .bank-live-header .kai-header-coordinate > strong { font-size: max(12px, 3.42vw); }
+  .main-panel:has(> .account-layout) { padding-inline: max(12px, 4.78vw); }
+  .account-primary .balance-label { font-size: max(13px, 3.42vw); margin-block: max(3px, 2.5vw - 5px); }
+  .account-primary .balance-amount { font-size: max(30px, 10vw); letter-spacing: -.041em; }
+  .account-primary .balance-chart-panel { margin-block: max(6px, 5vw - 10px) max(4px, 4vw - 9px); }
+  .account-primary .balance-chart-panel .value-chart { margin-block: max(8px, 8vw - 17px) max(6px, 4vw - 7px); }
+  .account-primary .chart-date-range { padding: 2px 1.8vw max(6px, 5vw - 10px); }
+  .account-primary .money-actions { gap: 2vw; }
+  .account-primary .money-actions button {
+    height: max(52px, 16vw);
+    gap: max(3px, 2.5vw - 5px);
+    font-size: max(13px, 3.42vw);
+    border-radius: max(9px, 2.73vw);
+  }
+  .account-primary .money-actions svg { width: max(21px, 6.6vw); height: auto; }
+  .account-primary .growth-panel { margin-top: 3.2vw; padding: max(8px, 4vw - 5px) 3.2vw; }
+  .account-primary .account-investment-total .account-investment-total-copy { gap: max(2px, 2vw - 4px); }
+  .account-primary .account-investment-total-copy > strong { font-size: max(1rem, 4.6vw); }
+  .account-secondary .section-heading { margin-block: 4.5vw 2.3vw; }
+  .account-secondary .section-heading h2 { font-size: max(16px, 4.1vw); }
+}
+@media (max-width: 319px) {
+  .bank-live-header.app-header { padding-inline: 6px; gap: 2px; }
+  .bank-live-header .header-tools:has(.message-entry) { gap: 2px; }
+  .bank-live-header .kai-header-button { column-gap: 4px; padding-inline: 0; }
+  .bank-live-header .kai-header-button .kai-date { gap: 2px; }
+  .account-primary .balance-freshness { gap: 0 4px; }
+}
