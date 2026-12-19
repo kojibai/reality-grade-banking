@@ -17,6 +17,7 @@ const enroll='/api/signer/v4/receiz/enroll';
 const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const errors=[];
 async function device(browser,install=false){
+ const enrollments=new Set();
  const context=await browser.newContext({viewport:{width:440,height:882},isMobile:true,hasTouch:true,
   serviceWorkers:install?'allow':'block',acceptDownloads:true});
  context.setDefaultTimeout(45000);
@@ -26,17 +27,23 @@ async function device(browser,install=false){
   if(url.origin===origin&&url.pathname==='/api/bank/native'+enroll&&request.method()==='POST'){
    const data=request.postDataJSON();
    assert.deepEqual(Object.keys(data).sort(),['challengeB64u','challengeSigB64u','publicKeyRawB64u']);
-   // A static preview has no Vercel relay. Use the same public issuer.
-   const response=await context.request.post('https://receiz.com'+enroll,{data,maxRedirects:0});
-   assert.equal(response.status(),200,'Enrollment service failed');
-   console.log('Enrollment response:',(await response.json()).enrollmentKai?'signed Kai':'certificate only');
-   return route.fulfill({response});
+   // Keep the request filter active until the outstanding relay completes.
+   // Closing a restored tab earlier cancels its Playwright route mid-response.
+   const relay=(async()=>{
+    const response=await context.request.post('https://receiz.com'+enroll,{data,maxRedirects:0});
+    assert.equal(response.status(),200,'Enrollment service failed');
+    console.log('Enrollment response:',(await response.json()).enrollmentKai?'signed Kai':'certificate only');
+    await route.fulfill({response});
+   })();
+   enrollments.add(relay);
+   try{await relay;}finally{enrollments.delete(relay);}
+   return;
   }
   if(url.origin==='https://receiz.com'&&url.pathname==='/api/kai/head'&&request.method()==='GET')return route.continue();
   if(url.origin===origin&&!url.pathname.startsWith('/api/')&&request.method()==='GET')return route.continue();
   return route.fulfill({status:503,body:'{}'});
  });
- return context;
+ return {context,async finishEnrollment(){while(enrollments.size)await Promise.all(enrollments);}};
 }
 async function visit(context,skew=false){
  const page=await context.newPage();
@@ -58,7 +65,7 @@ async function check(engine){
  const browser=await engine.launch(engine===chromium&&process.env.BANK_BROWSER_EXECUTABLE?
   {executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{});
  try{
-  const first=await device(browser,true);
+  const {context:first}=await device(browser,true);
   const page=await visit(first,true);
   await button(page,'Enter').click();
   const owner=await account(page);
@@ -67,11 +74,12 @@ async function check(engine){
   const buffer=await readFile(await download.path());
   assert.ok(buffer.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')),'Expected a PNG backup');
   await download.delete();
-  const second=await device(browser);
+  const {context:second,finishEnrollment}=await device(browser);
   const login=await visit(second);
   const [chooser]=await Promise.all([login.waitForEvent('filechooser'),button(login,'Use existing account').click()]);
   await chooser.setFiles({name:'identity.png',mimeType:'image/png',buffer});
   assert.ok(await account(login)===owner,'Imported account changed owner');
+  await finishEnrollment();
   await login.close();
   assert.ok(await account(await visit(second))===owner,'Cold reopen changed owner');
   // Restoring on a second device may still have a signer request in flight.

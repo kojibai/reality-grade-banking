@@ -6,6 +6,8 @@ Full release records and qualification evidence live in [docs/releases](docs/rel
 
 ## 13.0.0 — Verified history survives a timer reset
 
+[Published December 19, 2026](https://github.com/kojibai/reality-grade-banking/releases/tag/v13.0.0) · `ffc24291`
+
 Bankeiz connects identity, money, ownership, commerce, communication,
 intelligence and governance with independent verification. Receiz 130.1.0
 gives the Kai Klok, Market, Ledger, profiles and valuation tools a shared
