@@ -10,8 +10,8 @@ export const economyPeople=[
 ];
 export const economyPages=[
  page('economy',{
-  title:'You Already Have What Someone Else Needs.',eyebrow:'Reality-grade Banking',headline:['You Already Have','What Someone Else Needs.'],
-  description:'Your goods, work and trading relationships already exist. Reality-grade Banking moves money with its proof between people, businesses and applications that follow the standard.',
+  title:'You Already Have What Someone Else Needs.',eyebrow:'Reality-Grade Banking',headline:['You Already Have','What Someone Else Needs.'],
+  description:'Your goods, work and trading relationships already exist. Reality-Grade Banking moves money with its proof between people, businesses and applications that follow the standard.',
   lead:'Your customer needs your harvest. You need fuel. Your fuel supplier needs repairs. The goods, work and relationships are already here. Why is the next exchange waiting for dollars?',
   has:'Something someone already needs.',needs:'The next thing that keeps life moving.',onward:'Something useful for the next person.',art:'agriculture',cta:'See Where Your Value Can Move',
   problem:'The economy is already working. The next exchange is stuck.',
@@ -25,10 +25,10 @@ export const economyPages=[
   related:'/together/',relatedLabel:'Explore the wider economy',lines:['The value is here.','Let it move.']
  }),
  page('farmers',{
-  title:'You Grew It. Now Use It.',eyebrow:'Reality-grade Banking for Farmers',headline:['You Grew It.','Now Use It.'],
+  title:'You Grew It. Now Use It.',eyebrow:'Reality-Grade Banking for Farmers',headline:['You Grew It.','Now Use It.'],
   description:'Your harvest has value before the buyer pays. Explore fuel, inputs and repairs through trading relationships with the source, rights and payment evidence connected.',
   lead:'The crop is ready. The tractor needs fuel. The repair bill is due. Start with what you already produce and the suppliers who keep your farm working.',
-  has:'A harvest someone needs.',needs:'Fuel, inputs and repairs.',onward:'Your supplier’s next repair or stock purchase.',art:'agriculture',cta:'Explore Reality-grade Banking for Your Farm',
+  has:'A harvest someone needs.',needs:'Fuel, inputs and repairs.',onward:'Your supplier’s next repair or stock purchase.',art:'agriculture',cta:'Explore Reality-Grade Banking for Your Farm',
   problem:'The harvest is here. The next season cannot wait.',situation:'You can have a buyer, good produce and a real order—and still be waiting for money before buying what you need to keep producing.',
   outcomes:[['Put a real lot in the conversation.','Keep quantity, quality, custody and agreed release terms with the source. A supplier can inspect what you are actually offering.'],['Start with a supplier you know.','Work through a fuel, input or repair relationship. Establish what that business accepts and how it can put the received value to use.'],['Keep the handover clear.','Supported rights transfers and monetary payments retain their own authority and receiving evidence. Delivery records establish when the crop actually moves.']],
   requirements:['Identify the lot, current owner, custodian and any existing commitments.','Agree quantity, quality, release, delivery and acceptance.','Choose your trading partner, agree the purchase and keep the payment connected to its source.'],
@@ -38,7 +38,7 @@ export const economyPages=[
   related:'/cooperatives/producers/',relatedLabel:'Producer and agricultural cooperatives',lines:['The harvest is here.','Keep the farm moving.']
  }),
  page('fuel',{
-  title:'Your Customers Have Value. Give Them Another Way to Pay.',eyebrow:'Reality-grade Banking for Fuel Suppliers',headline:['Your Customers Have Value.','Give Them Another Way to Pay.'],
+  title:'Your Customers Have Value. Give Them Another Way to Pay.',eyebrow:'Reality-Grade Banking for Fuel Suppliers',headline:['Your Customers Have Value.','Give Them Another Way to Pay.'],
   description:'Explore accepting proof-native payments for fuel with exact receiving evidence and a useful onward route for the value your business receives.',
   lead:'Your customers need fuel to keep earning. Their value may be in a harvest, an order or supported holdings. See what you can accept—and where you could use it next.',
   has:'Fuel that keeps work moving.',needs:'Repairs and reliable supply.',onward:'Maintenance, supplier stock or another accepted payment.',art:'fuel',cta:'Accept Proof-Native Payments',
@@ -51,7 +51,7 @@ export const economyPages=[
   related:'/accept-payments/',relatedLabel:'Understand the receiving standard',lines:['Keep customers moving.','Keep value useful.']
  }),
  page('repairs',{
-  title:'You Fixed It. You Earned It. Now Use It.',eyebrow:'Reality-grade Banking for Repairs',headline:['You Fixed It. You Earned It.','Now Use It.'],
+  title:'You Fixed It. You Earned It. Now Use It.',eyebrow:'Reality-Grade Banking for Repairs',headline:['You Fixed It. You Earned It.','Now Use It.'],
   description:'Connect completed repair work, clear payment terms and receiving with compensation you can put to work with your suppliers and providers.',
   lead:'The vehicle is running. The equipment is back at work. Make the payment part easier to follow—and useful for what your workshop needs next.',
   has:'The skill to put it right.',needs:'Stock, food and everyday expenses.',onward:'Parts, groceries or a supplier payment.',art:'repairs',cta:'Get Paid for Real Work',
@@ -64,8 +64,8 @@ export const economyPages=[
   related:'/get-paid/',relatedLabel:'See the payment-request path',lines:['The work is done.','Make the payment useful.']
  }),
  page('grocers',{
-  title:'People Need Food. Farmers Already Grow It. Let’s Connect Them.',eyebrow:'Reality-grade Banking for Grocers',headline:['People Need Food.','Farmers Already Grow It.','Let’s Connect Them.'],
-  description:'Explore supported customer receiving, farm relationships and onward stock purchases through Reality-grade Banking while keeping your store and operating terms.',
+  title:'People Need Food. Farmers Already Grow It. Let’s Connect Them.',eyebrow:'Reality-Grade Banking for Grocers',headline:['People Need Food.','Farmers Already Grow It.','Let’s Connect Them.'],
+  description:'Explore supported customer receiving, farm relationships and onward stock purchases through Reality-Grade Banking while keeping your store and operating terms.',
   lead:'Your customers need groceries. Your farmers have produce. Your shelves need replenishing. Look at the next sale and the next stock purchase as one working relationship.',
   has:'Food people need today.',needs:'Fresh stock and refrigeration.',onward:'The next farm delivery or maintenance payment.',art:'groceries',cta:'Bring Your Store Into the Economy',
   problem:'A sale should help you put food back on the shelf.',situation:'Accepting value is useful when it supports replenishment, operating costs and the people supplying your store. Start with a customer, a farmer and a specific next order.',
@@ -77,7 +77,7 @@ export const economyPages=[
   related:'/cooperatives/distribution/',relatedLabel:'Stock and distribution relationships',lines:['Food on the shelf.','Value moving onward.']
  }),
  page('housing',{
-  title:'Your Home Is Part of the Economy.',eyebrow:'Reality-grade Banking for Housing',headline:['Your Home Is Part','of the Economy.'],
+  title:'Your Home Is Part of the Economy.',eyebrow:'Reality-Grade Banking for Housing',headline:['Your Home Is Part','of the Economy.'],
   description:'Connect housing obligations, member decisions, maintenance and willing suppliers with clear source, authority and supported payment records.',
   lead:'Residents need a place to live. Buildings need care. The people maintaining them need useful compensation. Connect those obligations without giving up your cooperative’s governance.',
   has:'Homes and member relationships.',needs:'Maintenance, materials and energy.',onward:'Contractor supplies or another accepted payment.',art:'housing',cta:'Connect Housing to the Economy',
@@ -90,7 +90,7 @@ export const economyPages=[
   related:'/cooperatives/housing/',relatedLabel:'The housing-cooperative guide',lines:['Keep the homes cared for.','Keep value connected.']
  }),
  page('workers',{
-  title:'Your Work Should Support Your Life.',eyebrow:'Reality-grade Banking for Workers',headline:['Your Work Should','Support Your Life.'],
+  title:'Your Work Should Support Your Life.',eyebrow:'Reality-Grade Banking for Workers',headline:['Your Work Should','Support Your Life.'],
   description:'Explore how your work, agreed compensation and providers can connect to food, housing and transport with the financial source and result kept intact.',
   lead:'You do work someone needs. You need food, housing and transport. Begin with the real work, the agreed compensation and the people who provide what you need next.',
   has:'Work someone needs done.',needs:'Food, housing and transport.',onward:'The next provider’s stock, service or payment.',art:'workers',cta:'See Where Your Value Can Move',
@@ -99,7 +99,7 @@ export const economyPages=[
   requirements:['Your real contribution and the actual compensation agreement.','Available authorized value and its financial execution path.','A provider with clear terms for what you need.'],
   example:['You complete an agreed piece of work.','The payer authorizes the agreed compensation.','A participating provider accepts an onward payment.','The exact result remains connected to its source.'],
   prompt:'I want my work to support food, housing or transport. Help me understand my actual sources, an agreed payment and a willing onward provider.',prompts:['What could I use it for today?','How does getting paid work?','Where does the source stay connected?'],
-  questions:[['Does doing work automatically fund a payment?','The work, its agreed compensation and a completed financial operation are distinct. A claim or valuation cannot substitute for admitted monetary value and current authority.'],['Can every employer or landlord receive it?','You and the recipient agree the payment. Reality-grade Banking preserves the money, ownership and history wherever a receiving implementation follows the standard.'],['Is this only for people running a business?','No. Reality-grade Banking is an open architecture for supported value and receiving. The optional Business upgrade adds its stated automation tools; it does not define participation in the economy.']],
+  questions:[['Does doing work automatically fund a payment?','The work, its agreed compensation and a completed financial operation are distinct. A claim or valuation cannot substitute for admitted monetary value and current authority.'],['Can every employer or landlord receive it?','You and the recipient agree the payment. Reality-Grade Banking preserves the money, ownership and history wherever a receiving implementation follows the standard.'],['Is this only for people running a business?','No. Reality-Grade Banking is an open architecture for supported value and receiving. The optional Business upgrade adds its stated automation tools; it does not define participation in the economy.']],
   related:'/for/independent-work/',relatedLabel:'Work, payment and the retained record',lines:['Your work is real.','Make the next step useful.']
  })
 ];

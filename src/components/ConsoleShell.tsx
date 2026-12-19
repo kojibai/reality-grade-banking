@@ -20,7 +20,7 @@ export function ConsoleShell({ children, panel, onNavigate, onDeposit, onProfile
         {appChrome&&<BankUpdateButton allowed={active && !locked && appChrome.updateAllowed}/>}
       </div>
     </header>
-    <main className="main-panel" id="main-content">{children}<p className="bank-signature"><a href="/learn/reality-grade-banking/">Reality-grade banking</a></p></main>
+    <main className="main-panel" id="main-content">{children}<p className="bank-signature"><a href="/learn/reality-grade-banking/">Reality-Grade Banking</a></p></main>
     {navigation??<BottomNav locked={locked} panel={panel} onNavigate={onNavigate} onDeposit={onDeposit} />}
   </div>;
 }

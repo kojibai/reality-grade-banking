@@ -18,7 +18,7 @@ it('publishes the complete exact requirements from the formal sources and preser
  for(const [head,copy] of page.sections){expect(doc.body.textContent).toContain(head);expect(doc.body.textContent).toContain(copy);}
  expect(standardGroups.flatMap(group=>group[3]).every(name=>receivingRequirements.some(([key])=>key===name))).toBe(true);
  expect(doc.querySelectorAll('h1')).toHaveLength(1);
- for(const value of ['Bankeiz','Receiz','Reality-grade Banking','Authenticity','Current authority','Accepted transition'])expect(doc.body.textContent).toContain(value);
+ for(const value of ['Bankeiz','Receiz','Reality-Grade Banking','Authenticity','Current authority','Accepted transition'])expect(doc.body.textContent).toContain(value);
 });
 
 it('keeps every depth and interaction available in static HTML without a script, account read or financial action',()=>{

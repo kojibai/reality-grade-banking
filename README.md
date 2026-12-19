@@ -1,4 +1,4 @@
-# Reality-grade Banking
+# Reality-Grade Banking
 
 **Bankeiz · The proof-native economy is here.**
 
@@ -27,7 +27,7 @@ That changes who gets to answer the most important questions in an economy.
 valid when the network disappears?** The person holding the record has
 a way to establish the answer directly.
 
-**Reality-grade Banking** defines the architecture and the open receiving
+**Reality-Grade Banking** defines the architecture and the open receiving
 standard. **Bankeiz** puts it into daily use through a live application.
 **Receiz** supplies the underlying identity, proof, ownership, verification
 and settlement infrastructure. This repository delivers the application,

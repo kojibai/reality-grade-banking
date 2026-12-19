@@ -38,7 +38,7 @@ it('explains the market from rights through advisory quote, execution and origin
 });
 
 it('publishes the same explicit economy banking infrastructure definitions for search readers',()=>{
- const graph=structuredMetadata(publicPage('/market/')!,social.images['/market/'])['@graph'] as any[];const terms=graph.find((x:any)=>x['@type']==='DefinedTermSet') as any;expect(terms.hasDefinedTerm.map((x:any)=>x.name)).toEqual(['Proof-native economy','Reality-grade banking','Reality-grade infrastructure']);expect(terms.hasDefinedTerm[2].description).toContain('Receiz');expect(terms.hasDefinedTerm[2].description).toContain('MCP');
+ const graph=structuredMetadata(publicPage('/market/')!,social.images['/market/'])['@graph'] as any[];const terms=graph.find((x:any)=>x['@type']==='DefinedTermSet') as any;expect(terms.hasDefinedTerm.map((x:any)=>x.name)).toEqual(['Proof-native economy','Reality-Grade Banking','Reality-grade infrastructure']);expect(terms.hasDefinedTerm[2].description).toContain('Receiz');expect(terms.hasDefinedTerm[2].description).toContain('MCP');
 });
 it('keeps the established six footer columns and exposes the complete standard suite without orphan groups',()=>{
  const doc=parse(standardContent(standardPages[0])),footer=doc.querySelector('.site-footer')!;

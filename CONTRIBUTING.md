@@ -1,6 +1,6 @@
 # Contributing
 
-Reality-grade Banking is the Bankeiz reference implementation; Bankeiz.com is the designated official reference. Read the [current capabilities](README.md) and [receiving requirements](institution/receiving-standard.md) before proposing a change. Original work is licensed under [GPL-3.0-only](LICENSE). Contributions intended for this project are offered under that license unless already identified under compatible separate terms. Contributors retain their copyright; no ownership assignment is required.
+Reality-Grade Banking is the Bankeiz reference implementation; Bankeiz.com is the designated official reference. Read the [current capabilities](README.md) and [receiving requirements](institution/receiving-standard.md) before proposing a change. Original work is licensed under [GPL-3.0-only](LICENSE). Contributions intended for this project are offered under that license unless already identified under compatible separate terms. Contributors retain their copyright; no ownership assignment is required.
 
 For a bug, include the expected behavior, minimal reproduction, exact build/package versions, and redacted refusal/verification coordinates. Keep Identity Seals, phrases, private sources, account details, signing keys and bearers out of issues and fixtures. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 

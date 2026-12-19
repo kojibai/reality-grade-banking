@@ -85,7 +85,7 @@ import {governanceGuide} from '../src/content/governance-guide.mjs';
 import {learningPages,learningPath,assetCategories} from '../src/content/learning-pages.mjs';
 const androidRelease=await readPublicAndroidRelease();
 const origin = 'https://bankeiz.com';
-const pages=[{slug:'',title:'Reality-grade banking',description:'Money, assets, markets and proof continuity explained.',intro:'Your value. More possibilities.',sections:[]},{slug:'guides',title:'All guides',description:'The complete guide to your account, assets, markets, history and standards.',sections:[]},agenticFinancePage,...learningPages];
+const pages=[{slug:'',title:'Reality-Grade Banking',description:'Money, assets, markets and proof continuity explained.',intro:'Your value. More possibilities.',sections:[]},{slug:'guides',title:'All guides',description:'The complete guide to your account, assets, markets, history and standards.',sections:[]},agenticFinancePage,...learningPages];
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 await build({entryPoints:['src/adoption/receiving-public.ts'],bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,outfile:'dist/learn/receiving.js'});
 await buildClientWorkRuntime();

@@ -15,6 +15,6 @@ export function MeetingCloseout({title,left,busy,saved,identitySaved,needsPhrase
    {error&&<p className="meeting-error" role="alert">{error}</p>}
    <div className="meeting-closeout-next"><button type="button" onClick={onNext}><CalendarDays size={15}/>Find the next step</button><button type="button" onClick={onConversation}><MessageCircle size={15}/>Review conversation</button>{onRejoin&&<button type="button" onClick={onRejoin}><Video size={15}/>Rejoin meeting</button>}</div>
    <a className="meeting-closeout-account" href="/">Return to your account<ArrowUpRight size={13}/></a>
-  </section><footer>Reality-grade banking<span>Bankeiz</span></footer>
+  </section><footer>Reality-Grade Banking<span>Bankeiz</span></footer>
  </div>;
 }

@@ -1,6 +1,6 @@
-# Reality-grade banking
+# Reality-Grade Banking
 
-> Bankeiz connects identity, money, ownership, commerce, communication, intelligence and governance in one open system. Reality-grade Banking defines the receiving standard. Receiz supplies the underlying infrastructure.
+> Bankeiz connects identity, money, ownership, commerce, communication, intelligence and governance in one open system. Reality-Grade Banking defines the receiving standard. Receiz supplies the underlying infrastructure.
 
 - [Public standards, conformance and dated engineering milestones](https://github.com/kojibai/reality-grade-banking/blob/main/docs/engineering-record.md)
 - [The system, from individual activity to independent institutions](https://github.com/kojibai/reality-grade-banking/blob/main/docs/bankeiz.md)
@@ -15,7 +15,7 @@
 
 ## The relationship
 - Proof-native economy: participating value carries the required source, rights and evidence.
-- Reality-grade banking: hold, inspect, receive and move that value while preserving its authority and history.
+- Reality-Grade Banking: hold, inspect, receive and move that value while preserving its authority and history.
 - Reality-grade infrastructure: Receiz implements identity, proof, ownership, Settlement, verification and continuity. SDK, MCP and agent skills compose those existing primitives.
 
 ## Use the account

@@ -1,8 +1,8 @@
-# Reality-grade Banking documentation
+# Reality-Grade Banking documentation
 
 [Engineering record](engineering-record.md) · [Bankeiz as a whole](bankeiz.md) · [Public briefing](releases/12.0.0-briefing.pdf) · [Operating manual](https://docs.bankeiz.com/)
 
-Reality-grade Banking is the open architecture and receiving standard published
+Reality-Grade Banking is the open architecture and receiving standard published
 by this repository. Bankeiz is its live branded reference implementation, built
 on Receiz. These materials connect the implementation to its original sources,
 operating contracts, independent receiving tools and release evidence.
@@ -82,7 +82,7 @@ retain their actual meaning.
 - [5.0.0 qualification and publication record](releases/5.0.0-qualification.md)
 - [Reality-Grade Banking 4.0.0 full notes](releases/4.0.0.md)
 - [4.0.0 qualification and publication record](releases/4.0.0-qualification.md)
-- [Reality-grade banking 3.0.0 full recap](releases/3.0.0.md)
+- [Reality-Grade Banking 3.0.0 full recap](releases/3.0.0.md)
 - [3.0.0 qualification and publication record](releases/3.0.0-qualification.md)
 - [Reality-Grade Banking 2.0.0 full notes](releases/2.0.0.md)
 - [2.0.0 qualification and publication record](releases/2.0.0-qualification.md)

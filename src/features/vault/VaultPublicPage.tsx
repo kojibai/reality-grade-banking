@@ -39,5 +39,5 @@ export function VaultPublicPage({route,onOpenPrivate}:{route:VaultLocation;onOpe
   </>:<div className="vault-public-empty"><span className="vault-empty-mark"><ShieldCheck size={34} strokeWidth={1.2}/></span><h1>{reading?'Opening the record.':'The original holds the proof.'}</h1><p>{reading?'The exact published evidence is being opened.':'Open an original to inspect its owner, holdings and complete carried evidence.'}</p>{upload(false)}</div>}
   {error&&<p className="vault-error" role="alert">{error}</p>}
   <footer className="vault-proof-footer"><p>Shared evidence grants no access to money, assets or an account.</p><a href="/vault-verifier/v1/verify.html" target="_blank" rel="noreferrer">Offline reader <ArrowUpRight size={13}/></a>{upload(true)}</footer>
- </article><p className="vault-page-caption">Reality-grade banking</p></main>;
+ </article><p className="vault-page-caption">Reality-Grade Banking</p></main>;
 }

@@ -1,10 +1,10 @@
 # Note continuity standard
 
-**Application integration specification · Reality-grade Banking · Receiz 129.0.0 · Ruleset 127.0.0**
+**Application integration specification · Reality-Grade Banking · Receiz 129.0.0 · Ruleset 127.0.0**
 **Application continuity rules. See the [current capability map](current-function-boundaries.md) and [qualification record](releases/9.0.0-qualification.md) for implementation and deployed evidence.**
 
 This specification documents the Bankeiz application contract for Note
-continuity within the shared Reality-grade Banking framework, beneath the
+continuity within the shared Reality-Grade Banking framework, beneath the
 pinned Receiz registry. It does not amend that registry, certify a manufacturer
 or establish a public 1.0.0 release. Conformance is demonstrated by inspectable
 source, exact implementation scope and reproducible evidence.

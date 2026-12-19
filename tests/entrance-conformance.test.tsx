@@ -121,7 +121,7 @@ it('paints the recorded pinned pass without scheduling checks or opening the pan
   expect(popup.id).toBe(trigger().getAttribute('aria-controls'));
   expect(trigger().getAttribute('aria-expanded')).toBe('true');
   expect(popup.textContent).toContain('12 of 12 passed');
-  expect(popup.textContent).toContain('Reality-grade banking');
+  expect(popup.textContent).toContain('Reality-Grade Banking');
   expect(popup.textContent).toContain('Conforming');
   expect(popup.querySelector('a[href="/conformance/#reference"]')?.textContent).toContain('View conformance record');
   expect(popup.textContent).not.toContain('Institution assessment');

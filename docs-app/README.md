@@ -1,4 +1,4 @@
-# Reality-grade banking documentation
+# Reality-Grade Banking documentation
 
 ## Deploy this folder on Vercel
 

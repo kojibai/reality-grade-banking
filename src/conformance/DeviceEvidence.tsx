@@ -27,7 +27,7 @@ export function DeviceEvidence({onEvidence}:{onEvidence:(value:DeviceCustodyEvid
  return <section id="device-evidence" className="device-evidence">
   <h3>This device’s custody evidence.</h3>
   <p>Inspect what this browser actually returns, then run the Receiz v{RECEIZ_VERSION} rollback check. This check does not qualify custody or issue a Note.</p>
-  <p>{attachment==='platform'?<>This check creates a passkey named <strong>Reality-grade banking device test</strong> in your password manager. Your password manager may sync it.</>:<>This check creates a separate test credential on your security key. Tap or connect the key when prompted. Your browser may ask for its PIN.</>} Test responses stay on this device.</p>
+  <p>{attachment==='platform'?<>This check creates a passkey named <strong>Reality-Grade Banking device test</strong> in your password manager. Your password manager may sync it.</>:<>This check creates a separate test credential on your security key. Tap or connect the key when prompted. Your browser may ask for its PIN.</>} Test responses stay on this device.</p>
   <p>Run this check on an authenticator with no active Offline Cash or issued Offline Notes. Some authenticators share a counter across credentials. Existing local qualified Note custody blocks this check.</p>
   <label className="device-evidence-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event=>setConsent(event.target.checked)}/><span>I hold no Offline Cash or issued Offline Notes on this authenticator and approve creating a test credential and up to two test assertions.</span></label>
   <fieldset className="device-evidence-authenticator" disabled={busy||readiness!=='ready'}>

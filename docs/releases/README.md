@@ -1,4 +1,4 @@
-# Reality-grade banking releases
+# Reality-Grade Banking releases
 
 Versioned repository releases describe the open implementation, receiving
 materials, Bankeiz financial application and evidence for the published scope.

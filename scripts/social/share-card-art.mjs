@@ -35,7 +35,7 @@ export function shareCardSvg(page){
  if(page.id?.startsWith('business-fit-'))return businessFitShareCard(page.id.slice('business-fit-'.length));
  if(page.id==='protect-your-value')return protectionShareCard();
  if(page.id?.startsWith('cooperatives'))return cooperativeShareCard(page);
- const topic=page.siteName==='Reality-grade Banking'?'Reality-grade Banking':page.siteName==='Receiz'?'RECEIZ SDK':null;
+ const topic=page.siteName==='Reality-Grade Banking'?'Reality-Grade Banking':page.siteName==='Receiz'?'RECEIZ SDK':null;
  const size=page.size??(Math.max(...page.lines.map(line=>line.length))>17?92:108);
  const icon=page.motif==='rails'?'<text x="124" y="229" font-family="Inter" font-size="115" font-weight="500" fill="white">Φ</text><path d="M238 210h59m-15-15 15 15-15 15" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/><text x="305" y="226" font-family="Inter" font-size="87" fill="white">$</text>':renderToStaticMarkup(createElement(icons[page.motif]??Layers3,{x:112,y:125,width:196,height:196,color:'#ffffff',strokeWidth:1.05}));
  const accent=page.motif==='globe'?'<circle cx="210" cy="223" r="142" fill="none" stroke="#e2ecff" stroke-opacity=".4" stroke-width="1.5" stroke-dasharray="3 12"/>':page.motif==='valuation'?'<path d="M60 355h300M60 315h300M60 275h300" stroke="#b8d0ff" stroke-opacity=".3"/>':'';

@@ -41,5 +41,5 @@ export function readReceivingInvitation(hash:string):ReceivingInvitation|null{
 
 export function institutionRequest(name:string,id?:string):string{
  const selected=institution({name,...(id!==undefined?{id}:{})});
- return `Please bring Reality-grade Banking to ${selected.name}. I want to receive money with its original proof and ownership intact, and use it for my next payment.\n\nThe receiving standard: ${origin}/standards/\nInstitution receiving kit: https://github.com/kojibai/reality-grade-banking/blob/main/institution/README.md\nPrepare and inspect conformance evidence: ${origin}/conformance/#assess\nPublished institution evidence: ${origin}/registry/${selected.id?'#'+encodeURIComponent(selected.id):''}`;
+ return `Please bring Reality-Grade Banking to ${selected.name}. I want to receive money with its original proof and ownership intact, and use it for my next payment.\n\nThe receiving standard: ${origin}/standards/\nInstitution receiving kit: https://github.com/kojibai/reality-grade-banking/blob/main/institution/README.md\nPrepare and inspect conformance evidence: ${origin}/conformance/#assess\nPublished institution evidence: ${origin}/registry/${selected.id?'#'+encodeURIComponent(selected.id):''}`;
 }

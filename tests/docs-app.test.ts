@@ -38,7 +38,7 @@ it('keeps every repository source link resolvable and filters documentation loca
 it('makes all three architecture terms direct links to distinct in-depth chapters in either docs deployment',()=>{
  for(const base of ['/','/docs/']){
   const doc=parse(docsDocument(null,{base})),architecture=doc.querySelector('.docs-architecture')!;
-  for(const [title,slug] of [['Proof-native economy','economy'],['Reality-grade banking','banking'],['Reality-grade infrastructure','infrastructure']]){
+  for(const [title,slug] of [['Proof-native economy','economy'],['Reality-Grade Banking','banking'],['Reality-grade infrastructure','infrastructure']]){
    const link=architecture.querySelector<HTMLAnchorElement>('a[href="'+base+slug+'/"]');
    expect(link?.textContent).toContain(title);const page=docsArticles.find(p=>p.slug===slug)!;expect(page?.sections.length).toBeGreaterThanOrEqual(5);
    const chapter=parse(docsDocument(page,{base}));expect(chapter.querySelector('h1')?.textContent).toBe(title);expect(chapter.querySelector('link[rel=canonical]')?.getAttribute('href')).toBe(docsOrigin+'/'+slug+'/');

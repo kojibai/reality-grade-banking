@@ -14,7 +14,7 @@ it('cold certificate paints the existing full chart from its carried seed and ad
  expect(host.querySelectorAll('.periods button')).toHaveLength(6);expect(host.querySelector('path[fill="none"]')?.getAttribute('d')).toContain('C');
  const old=host.querySelector('.certificate-public-value')?.textContent;
  await act(async()=>{clock.pulse+=2;await vi.advanceTimersByTimeAsync(1100);});expect(host.querySelector('.certificate-public-value')?.textContent).not.toBe(old);expect(fetcher).toHaveBeenCalledTimes(1);
- expect(host.querySelector('.site-footer')).toBeNull();expect(host.querySelector('.certificate-public-footer')?.textContent).toContain('Reality-grade banking');
+ expect(host.querySelector('.site-footer')).toBeNull();expect(host.querySelector('.certificate-public-footer')?.textContent).toContain('Reality-Grade Banking');
  for(const button of host.querySelectorAll<HTMLButtonElement>('.periods button')){await act(async()=>button.click());expect(host.querySelector('svg[role="img"]')).not.toBeNull();}expect(fetcher).toHaveBeenCalledTimes(1);
  }finally{act(()=>root.unmount());}
 });

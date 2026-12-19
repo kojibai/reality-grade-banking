@@ -1,6 +1,6 @@
 # Implement and assess the open receiving standard
 
-The Reality-grade Banking receiving profile is a published technical contract.
+The Reality-Grade Banking receiving profile is a published technical contract.
 A compatible implementation may use any language and supply its own user
 interface, transport, verifier integration, authority and durable execution
 adapter. No Bankeiz account, operator assistance, permission, purchase or badge

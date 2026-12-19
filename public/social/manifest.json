@@ -426,28 +426,28 @@
       "alt": "Bankeiz. The next payment. On your terms. Choose your receiving implementation. Keep the proof connected. An engraved receipt motif on layered cobalt, clear glass and navy forms."
     },
     "/registry/": {
-      "url": "/social/institution-scorecard-f85f5e977c98acc8.png",
+      "url": "/social/institution-scorecard-c5f4702496085210.png",
       "width": 1730,
       "height": 909,
-      "sha256": "f85f5e977c98acc86715075db91ec3527e3e3ffe2a7393ea287ee20d3d1de95c",
-      "bytes": 472539,
-      "alt": "Reality-grade Banking Conformance Register. Money. Original proof. Continuous history. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "c5f47024960852103464b88f56c26e876a3fbcc0cb2a14534d9f4ae8047e63fd",
+      "bytes": 472448,
+      "alt": "Reality-Grade Banking Conformance Register. Money. Original proof. Continuous history. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/build/": {
-      "url": "/social/build-independent-bank-41b6276964734d5b.png",
+      "url": "/social/build-independent-bank-ffb5d5480aade068.png",
       "width": 1730,
       "height": 909,
-      "sha256": "41b6276964734d5b364442cc8dbce68291d645da9f246b863b2479cbaf085770",
-      "bytes": 469884,
-      "alt": "Reality-grade Banking. Build your own bank. Receive the same money. Different applications. The same necessary evidence. An engraved code motif on layered cobalt, clear glass and navy forms."
+      "sha256": "ffb5d5480aade0684bd094a1eccd7b577c3b97aa4ce20ab6da21835c0f5cb621",
+      "bytes": 469687,
+      "alt": "Reality-Grade Banking. Build your own bank. Receive the same money. Different applications. The same necessary evidence. An engraved code motif on layered cobalt, clear glass and navy forms."
     },
     "/accept/": {
-      "url": "/social/accept-the-money-93eec9ba680c69bb.png",
+      "url": "/social/accept-the-money-4c4c861c0f4f5760.png",
       "width": 1730,
       "height": 909,
-      "sha256": "93eec9ba680c69bba615681a49047e73beee782a9050c9a46a962cdcc8d595f2",
-      "bytes": 471183,
-      "alt": "Reality-grade Banking. Accept the money. Keep it moving. The money carries its proof. An engraved receipt motif on layered cobalt, clear glass and navy forms."
+      "sha256": "4c4c861c0f4f5760d6dc7b890ed6e3f0d9681dbdc068b3566e7a5466bef44ffc",
+      "bytes": 470987,
+      "alt": "Reality-Grade Banking. Accept the money. Keep it moving. The money carries its proof. An engraved receipt motif on layered cobalt, clear glass and navy forms."
     },
     "/merchant/": {
       "url": "/social/merchant-dcea2feb421f89ae.png",
@@ -458,19 +458,19 @@
       "alt": "Bankeiz. Your Counter. Ready for business. Your offerings. Your stock. Your next sale. An engraved bank motif on layered cobalt, clear glass and navy forms."
     },
     "/moments/": {
-      "url": "/social/moments-19c97d876b4ed9bb.png",
+      "url": "/social/moments-409e8ac6b1086ab8.png",
       "width": 1730,
       "height": 909,
-      "sha256": "19c97d876b4ed9bbbbf731b24d9cef1dcb09fca96b9aa158bc74aad772652622",
-      "bytes": 246517,
+      "sha256": "409e8ac6b1086ab89a70ca9396fc7388b59b5376b723bef3e0e96691c64d10d1",
+      "bytes": 246445,
       "alt": "Yours to originate. Ours to exchange. Four distinct glass Originals show a farmer, mechanic, musician and builder, connected through an illustrative exchange. Your moments. Your proof. Your choice."
     },
     "/banking/": {
-      "url": "/social/banking-738d65d8451ced7b.png",
+      "url": "/social/banking-47ec5dd4d7fc209c.png",
       "width": 1730,
       "height": 909,
-      "sha256": "738d65d8451ced7b22451454d8dfa25e7358eac2b3bc38e1c72c59cffd7f51ad",
-      "bytes": 360152,
+      "sha256": "47ec5dd4d7fc209c869497f7e903ee3b222f015344022421375d4a5362dbd9b4",
+      "bytes": 360158,
       "alt": "Your money. See it working. The actual interface. From account to payment record. Actual account and agent interface with clearly labeled example data."
     },
     "/guide/": {
@@ -482,11 +482,11 @@
       "alt": "Your next step. From here to done. The Bankeiz user guide connects Send money, Get paid and the Ledger receipt to practical controls and the evidence to keep."
     },
     "/meet/": {
-      "url": "/social/meet-979c4a819502e979.png",
+      "url": "/social/meet-3f5f4be9a63c2f7b.png",
       "width": 1730,
       "height": 909,
-      "sha256": "979c4a819502e97987eaf92c705a96ab34a15757161771862546633161e7c988",
-      "bytes": 636786,
+      "sha256": "3f5f4be9a63c2f7bfd734a8522c0d70314109724986e028a8ebfc9d9d2d98ad5",
+      "bytes": 636836,
       "alt": "Be here. Keep everything connected. The actual meeting interface shows sending money beside the conversation, with the recorded payment and meeting context together. Illustrative participant and scripted example."
     },
     "/book/": {
@@ -514,27 +514,27 @@
       "alt": "Bankeiz. A link. A payment. Done. Pay simply. Keep the whole story. An engraved receipt motif on layered cobalt, clear glass and navy forms."
     },
     "/matter/": {
-      "url": "/social/digital-matter-fc0f8e47f1ac9707.png",
+      "url": "/social/digital-matter-8cdfff5dea7ecec0.png",
       "width": 1730,
       "height": 909,
-      "sha256": "fc0f8e47f1ac970711fd0f40f8b40430c18b41b09b0c8988ad5f9c62807f9f7c",
-      "bytes": 213809,
+      "sha256": "8cdfff5dea7ecec0bd067254e911447255bfbce3935af6a61f5286b6e7c3a2fa",
+      "bytes": 216194,
       "alt": "Digital Matter. Reality, with a body. An illustrative baseball and its measured seam geometry stay together inside glass proof layers. The object, its evidence and its continuing history."
     },
     "/crypto/": {
-      "url": "/social/portability-crypto-0572fd0bdb86d37b.png",
+      "url": "/social/portability-crypto-a1b1f756bf2afcba.png",
       "width": 1730,
       "height": 909,
-      "sha256": "0572fd0bdb86d37b71d3807aafb41cd83bb1c71d164f32610b9c42702fad0a80",
-      "bytes": 245854,
+      "sha256": "a1b1f756bf2afcbaa00ab94948e8ef6c62791777ac512d7e8c4955284358d215",
+      "bytes": 245900,
       "alt": "Your value. More useful. Keep the source. Open the next possibility. A wallet or collection, a portable proof object and compatible experiences remain connected. Illustrative source and next-use story."
     },
     "/nfts/": {
-      "url": "/social/portability-nfts-c7ae6a8c27783b9f.png",
+      "url": "/social/portability-nfts-b611ea4c935a660e.png",
       "width": 1730,
       "height": 909,
-      "sha256": "c7ae6a8c27783b9fa605f8653ffd1a3e6d867f4b5a9f00214b414643d8b0b2b0",
-      "bytes": 245852,
+      "sha256": "b611ea4c935a660e03242db2c2ffeed7dbe3e586a829d36a5176ddca6f4a9d64",
+      "bytes": 245935,
       "alt": "Your collection. A life beyond the marketplace. The object. Its ownership. A connected next life. A wallet or collection, a portable proof object and compatible experiences remain connected. Illustrative source and next-use story."
     },
     "/economy/": {
@@ -543,7 +543,7 @@
       "height": 909,
       "sha256": "a3024cbd3d00ebed6d970cba39d2430d131e6a9e0c40894748c63440ff7cae79",
       "bytes": 226140,
-      "alt": "The value is here. Let it move. Reality-grade Banking Custom objects show what this participant already has and needs next. Illustrative exchange."
+      "alt": "The value is here. Let it move. Reality-Grade Banking Custom objects show what this participant already has and needs next. Illustrative exchange."
     },
     "/farmers/": {
       "url": "/social/economy-farmers-bd19b980974d7129.png",
@@ -551,7 +551,7 @@
       "height": 909,
       "sha256": "bd19b980974d71299dd3a8d7923dbf64a6cadf71a869bfccb59aa4b92dd92d61",
       "bytes": 235715,
-      "alt": "The harvest is here. Keep the farm moving. Reality-grade Banking for Farmers Custom objects show what this participant already has and needs next. Illustrative exchange."
+      "alt": "The harvest is here. Keep the farm moving. Reality-Grade Banking for Farmers Custom objects show what this participant already has and needs next. Illustrative exchange."
     },
     "/fuel/": {
       "url": "/social/economy-fuel-9072870c311842db.png",
@@ -559,7 +559,7 @@
       "height": 909,
       "sha256": "9072870c311842dbe11f341dd11a17d256ec5852acdfcf44e64dace9a7876532",
       "bytes": 265024,
-      "alt": "Keep customers moving. Keep value useful. Reality-grade Banking for Fuel Suppliers Custom objects show what this participant already has and needs next. Illustrative exchange."
+      "alt": "Keep customers moving. Keep value useful. Reality-Grade Banking for Fuel Suppliers Custom objects show what this participant already has and needs next. Illustrative exchange."
     },
     "/repairs/": {
       "url": "/social/economy-repairs-3c8faea9f49e21b2.png",
@@ -567,7 +567,7 @@
       "height": 909,
       "sha256": "3c8faea9f49e21b257a66f24495b95366a30d7dc4d4bf80bf08a4081b2f359f8",
       "bytes": 210020,
-      "alt": "The work is done. Make the payment useful. Reality-grade Banking for Repairs Custom objects show what this participant already has and needs next. Illustrative exchange."
+      "alt": "The work is done. Make the payment useful. Reality-Grade Banking for Repairs Custom objects show what this participant already has and needs next. Illustrative exchange."
     },
     "/grocers/": {
       "url": "/social/economy-grocers-bbf474b0701a7a01.png",
@@ -575,7 +575,7 @@
       "height": 909,
       "sha256": "bbf474b0701a7a01cbce171380905da252c9b7d951ba7aa593fad4b0ed64f96d",
       "bytes": 208741,
-      "alt": "Food on the shelf. Value moving onward. Reality-grade Banking for Grocers Custom objects show what this participant already has and needs next. Illustrative exchange."
+      "alt": "Food on the shelf. Value moving onward. Reality-Grade Banking for Grocers Custom objects show what this participant already has and needs next. Illustrative exchange."
     },
     "/housing/": {
       "url": "/social/economy-housing-48bdda671143a85b.png",
@@ -583,7 +583,7 @@
       "height": 909,
       "sha256": "48bdda671143a85b9149f64f701c2ba5de99154f8bf3764d1b28d9ffa7e5e551",
       "bytes": 225690,
-      "alt": "Keep the homes cared for. Keep value connected. Reality-grade Banking for Housing Custom objects show what this participant already has and needs next. Illustrative exchange."
+      "alt": "Keep the homes cared for. Keep value connected. Reality-Grade Banking for Housing Custom objects show what this participant already has and needs next. Illustrative exchange."
     },
     "/workers/": {
       "url": "/social/economy-workers-8ff0f2e0fa9c0dab.png",
@@ -591,151 +591,151 @@
       "height": 909,
       "sha256": "8ff0f2e0fa9c0dab1a54d4ab8eff35839999fcec8f3688bbc791dd7e76244d5e",
       "bytes": 249711,
-      "alt": "Your work is real. Make the next step useful. Reality-grade Banking for Workers Custom objects show what this participant already has and needs next. Illustrative exchange."
+      "alt": "Your work is real. Make the next step useful. Reality-Grade Banking for Workers Custom objects show what this participant already has and needs next. Illustrative exchange."
     },
     "/trust/": {
-      "url": "/social/standard-trust-3d1f196251a3520f.png",
+      "url": "/social/standard-trust-13d17b7066fade02.png",
       "width": 1730,
       "height": 909,
-      "sha256": "3d1f196251a3520ffc8e81a10464154a9739181266e26a9770450b568726a020",
-      "bytes": 302584,
-      "alt": "Reality-grade Banking. Hold the source. Keep the authority. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "13d17b7066fade02f88f1237cc1aaff361322ae81c4f9d8c8f0a9a146f4cbe27",
+      "bytes": 302591,
+      "alt": "Reality-Grade Banking. Hold the source. Keep the authority. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/money/": {
-      "url": "/social/standard-money-0413c917a14b4717.png",
+      "url": "/social/standard-money-0f30f5134148b639.png",
       "width": 1730,
       "height": 909,
-      "sha256": "0413c917a14b4717fd30a1da8d6408316f9663021e9b7874cf767e68c92e41d8",
-      "bytes": 298703,
-      "alt": "Reality-grade Banking. Your value. Its source, intact. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "0f30f5134148b639a6b7d2391f9d9c76575872aa4e3a1162d9e87b9b47101e52",
+      "bytes": 298698,
+      "alt": "Reality-Grade Banking. Your value. Its source, intact. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/deposit/": {
-      "url": "/social/standard-deposit-4fb7d4f1064d41a5.png",
+      "url": "/social/standard-deposit-b431a9148aa34937.png",
       "width": 1730,
       "height": 909,
-      "sha256": "4fb7d4f1064d41a5fe6deb8a011d2e8a2a8c27124599aacac88df80d231b1c10",
-      "bytes": 304435,
-      "alt": "Reality-grade Banking. Bring value in. Keep its origin. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "b431a9148aa349378cf6ea61b19f3272e253857469ca94ed48b8df88423b7fc2",
+      "bytes": 304442,
+      "alt": "Reality-Grade Banking. Bring value in. Keep its origin. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/fees/": {
-      "url": "/social/standard-fees-f485f36294ea89a8.png",
+      "url": "/social/standard-fees-92f12d6201f5455a.png",
       "width": 1730,
       "height": 909,
-      "sha256": "f485f36294ea89a815d180827236e601cb95f77868fed71bbc2deacff36b0d90",
-      "bytes": 302012,
-      "alt": "Reality-grade Banking. Know the amount. Approve the action. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "92f12d6201f5455a5d31855e5d94f9b8c38075dfeb298ad5caf29cdbbb364d79",
+      "bytes": 302014,
+      "alt": "Reality-Grade Banking. Know the amount. Approve the action. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/help/": {
-      "url": "/social/standard-help-b1a91c13d5201348.png",
+      "url": "/social/standard-help-f9eae996668a6eb9.png",
       "width": 1730,
       "height": 909,
-      "sha256": "b1a91c13d5201348cd7583364d18052c9bf0313c71e86c888f58c17989f94e75",
-      "bytes": 301792,
-      "alt": "Reality-grade Banking. Keep the reference. Find the real result. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "f9eae996668a6eb96e383e6eeeaf42fd8d46814469f63c66a1f2f4169b5768ef",
+      "bytes": 301800,
+      "alt": "Reality-Grade Banking. Keep the reference. Find the real result. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/about/": {
-      "url": "/social/standard-about-fd72fe1fcf7d1ed1.png",
+      "url": "/social/standard-about-fa1bd511ab8b0efa.png",
       "width": 1730,
       "height": 909,
-      "sha256": "fd72fe1fcf7d1ed100e189539fb25a1d467327d82082663103ea5f8e839d61e3",
-      "bytes": 306581,
-      "alt": "Reality-grade Banking. A standard. Open to everyone. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "fa1bd511ab8b0efac19b65d333b5ac025f458b4348ca8e808e6ffa4c852724d3",
+      "bytes": 306303,
+      "alt": "Reality-Grade Banking. A standard. Open to everyone. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/in-practice/": {
-      "url": "/social/standard-in-practice-204eacbd94f120c8.png",
+      "url": "/social/standard-in-practice-9460581c5380d755.png",
       "width": 1730,
       "height": 909,
-      "sha256": "204eacbd94f120c822ae0a52d9892e25be66f99abb84ecaf26cfab92d48062e2",
-      "bytes": 303049,
-      "alt": "Reality-grade Banking. Own the source. Live with continuity. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "9460581c5380d7552b717bc514b8551f96d829eaf813be6277df316ecc0cc832",
+      "bytes": 303059,
+      "alt": "Reality-Grade Banking. Own the source. Live with continuity. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/accept-payments/": {
-      "url": "/social/standard-accept-payments-453ac605aaec9a38.png",
+      "url": "/social/standard-accept-payments-6e159ca3545dc0aa.png",
       "width": 1730,
       "height": 909,
-      "sha256": "453ac605aaec9a3803b52770047f8eff9ec6ae331f9a553ee44260c23b72d551",
-      "bytes": 311046,
-      "alt": "Reality-grade Banking. One payment page. The whole record. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "6e159ca3545dc0aabd03b52815a67144b79ff101889a88768e1465b930dab88d",
+      "bytes": 311053,
+      "alt": "Reality-Grade Banking. One payment page. The whole record. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/start/": {
-      "url": "/social/standard-start-9da772f69eac00da.png",
+      "url": "/social/standard-start-cb836bb7049fe46f.png",
       "width": 1730,
       "height": 909,
-      "sha256": "9da772f69eac00daf76fff79d167d9fa24d5256825a0947183cb26bd8bfeb69f",
-      "bytes": 306136,
-      "alt": "Reality-grade Banking. Start as yourself. Keep what is yours. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "cb836bb7049fe46f1ab8a70e885b6455666a34ddbc9b1cd6dfd48450aa2571a5",
+      "bytes": 306149,
+      "alt": "Reality-Grade Banking. Start as yourself. Keep what is yours. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/privacy/": {
-      "url": "/social/standard-privacy-ba40cb2f28805803.png",
+      "url": "/social/standard-privacy-c435f5d4090cf420.png",
       "width": 1730,
       "height": 909,
-      "sha256": "ba40cb2f288058032429d68ed8277b9025cc2d42dad223f7992856536e3fff64",
-      "bytes": 307006,
-      "alt": "Reality-grade Banking. Your context. Chosen by you. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "c435f5d4090cf42038c1616d41024e7313bda3539274befd56693c36021e8fb7",
+      "bytes": 307011,
+      "alt": "Reality-Grade Banking. Your context. Chosen by you. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/terms/": {
-      "url": "/social/standard-terms-cda846d4b3b18e8b.png",
+      "url": "/social/standard-terms-9a8246485c7b1806.png",
       "width": 1730,
       "height": 909,
-      "sha256": "cda846d4b3b18e8be203d92373275ea634c6040cc15b86791cb21e9789be5dd9",
-      "bytes": 301378,
-      "alt": "Reality-grade Banking. Use the standard. Keep the responsibilities. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "9a8246485c7b1806e1b994df9cb9043cd91f24b4c2b8ccfce422478aa9e2ec67",
+      "bytes": 301379,
+      "alt": "Reality-Grade Banking. Use the standard. Keep the responsibilities. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/market/": {
-      "url": "/social/standard-market-91e802894f1bbcb4.png",
+      "url": "/social/standard-market-c7c1fdb76bcc1b4d.png",
       "width": 1730,
       "height": 909,
-      "sha256": "91e802894f1bbcb4b9259e54d00265a60353e6dc50dd9c7f4b09902289a6aca3",
-      "bytes": 301961,
-      "alt": "Reality-grade Banking. The asset. The rights. The whole record. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "c7c1fdb76bcc1b4df29acdf390aacd23d21b323d6ceaff7c313e0c7d0c921d4c",
+      "bytes": 301960,
+      "alt": "Reality-Grade Banking. The asset. The rights. The whole record. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/market/buy/": {
-      "url": "/social/standard-market-buy-b948c93462923998.png",
+      "url": "/social/standard-market-buy-8a09f46be4bd935a.png",
       "width": 1730,
       "height": 909,
-      "sha256": "b948c93462923998485b44eddcf6d258f3ce99c7c4181a8f0a6f6f99c9cbe4d4",
-      "bytes": 308277,
-      "alt": "Reality-grade Banking. Know what you buy. Keep what happened. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "8a09f46be4bd935a9cce2143d4324698df15acd392d6afc88cda039f5d70b671",
+      "bytes": 308283,
+      "alt": "Reality-Grade Banking. Know what you buy. Keep what happened. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/market/sell/": {
-      "url": "/social/standard-market-sell-8e786bcef816c76a.png",
+      "url": "/social/standard-market-sell-1ae6cd854a3613c3.png",
       "width": 1730,
       "height": 909,
-      "sha256": "8e786bcef816c76a9813208fad59f3a5c40d814bfbbd8e878f2076ee5177a5e8",
-      "bytes": 305104,
-      "alt": "Reality-grade Banking. Choose what to sell. Follow the proceeds. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "1ae6cd854a3613c36dbd0b6266a3b45e699818fc34672c5a10284fa41ab37521",
+      "bytes": 305106,
+      "alt": "Reality-Grade Banking. Choose what to sell. Follow the proceeds. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/market/value/": {
-      "url": "/social/standard-market-value-4ed199f734147e84.png",
+      "url": "/social/standard-market-value-3e403fb0308e27b5.png",
       "width": 1730,
       "height": 909,
-      "sha256": "4ed199f734147e8462a8129aac13de0df451d42df7d923f7714b450c0f2cc0fc",
-      "bytes": 306674,
-      "alt": "Reality-grade Banking. Read the value. Know the basis. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "3e403fb0308e27b5bcc4fdfe5d1b18594639d345d9ce80d6bd7fdf77c17c6c7c",
+      "bytes": 306678,
+      "alt": "Reality-Grade Banking. Read the value. Know the basis. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/market/ownership/": {
-      "url": "/social/standard-market-ownership-a8cf0aafcfc19cf6.png",
+      "url": "/social/standard-market-ownership-d13e91807578142e.png",
       "width": 1730,
       "height": 909,
-      "sha256": "a8cf0aafcfc19cf684bbdbf1c02decdab027e016e7c8048fce7f31949dfafdb2",
-      "bytes": 303917,
-      "alt": "Reality-grade Banking. Buy defined rights. Inspect their source. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "d13e91807578142eec7e94f7f9eb4268c7177b0dec3bc3365ba94e644130a324",
+      "bytes": 303925,
+      "alt": "Reality-Grade Banking. Buy defined rights. Inspect their source. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/market/history/": {
-      "url": "/social/standard-market-history-764c7b5852c0c967.png",
+      "url": "/social/standard-market-history-c1dcb03b81dfa9a7.png",
       "width": 1730,
       "height": 909,
-      "sha256": "764c7b5852c0c9673dfc65836faee2995d009b34f82d30a229f3f308257e4410",
-      "bytes": 299670,
-      "alt": "Reality-grade Banking. Every trade. A result you can follow. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "c1dcb03b81dfa9a78eb46fb470b742e7f85ba75e7175abcee57f9129e14e603e",
+      "bytes": 299676,
+      "alt": "Reality-Grade Banking. Every trade. A result you can follow. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/market/costs/": {
-      "url": "/social/standard-market-costs-3e5bec0c7d43b3a4.png",
+      "url": "/social/standard-market-costs-a277b4c83fba7642.png",
       "width": 1730,
       "height": 909,
-      "sha256": "3e5bec0c7d43b3a40e682ac114ab84c0d10a164f09600630c27cfb2229db1e09",
-      "bytes": 302412,
-      "alt": "Reality-grade Banking. Know the route. Understand the result. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
+      "sha256": "a277b4c83fba76422343d85648bc873d36f08b80e76a847a2624f002a9f9afef",
+      "bytes": 302414,
+      "alt": "Reality-Grade Banking. Know the route. Understand the result. The standard of the proof-native economy. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/agent/": {
       "url": "/social/solution-agent-ec4f5974af0adab8.png",
@@ -746,27 +746,27 @@
       "alt": "Bankeiz. Your agent. Still with you. Neural currents illuminate a cobalt crystal brain engraved with the Bankeiz mark."
     },
     "/fraud/": {
-      "url": "/social/solution-fraud-ed8633188be3f324.png",
+      "url": "/social/solution-fraud-ac0bf58a504b99d4.png",
       "width": 1730,
       "height": 909,
-      "sha256": "ed8633188be3f324162a24ae336244bece3c9ca582746bfd488fac8a983697b6",
-      "bytes": 283496,
+      "sha256": "ac0bf58a504b99d4e49934e58678c99dae6ceced286862cafd2890f1a817e9ce",
+      "bytes": 283538,
       "alt": "A familiar name. Isn’t proof. Know who you’re paying. Know what you approved. Keep the result. Custom glass and blue objects illustrate the source, authority and connected outcome. Illustrative process."
     },
     "/recover/": {
-      "url": "/social/solution-recover-53c3f6cf03f253ed.png",
+      "url": "/social/solution-recover-3ceed21fdc674e0e.png",
       "width": 1730,
       "height": 909,
-      "sha256": "53c3f6cf03f253ed14d4e804ebcf16678cbe3dbcf8e2aff79aab516caf3103e4",
-      "bytes": 307742,
+      "sha256": "3ceed21fdc674e0efd4e632e04fd56d59a976b8b3345127bbd724482adf75b55",
+      "bytes": 307735,
       "alt": "New device. Still you. The session can end. Your identity has a source. Custom glass and blue objects illustrate the source, authority and connected outcome. Illustrative process."
     },
     "/get-paid/": {
-      "url": "/social/solution-get-paid-f8e5205e8a354eb7.png",
+      "url": "/social/solution-get-paid-9035298daa9c38fc.png",
       "width": 1730,
       "height": 909,
-      "sha256": "f8e5205e8a354eb7cdec7503ae1426b211f735d37fb0d93aa58871f625de00b5",
-      "bytes": 328787,
+      "sha256": "9035298daa9c38fcc10c84e376f71fab742f74e96f644c2acf324cdfcf666aec",
+      "bytes": 328823,
       "alt": "Get paid. Keep the story. From “where do I send it?” to a result you can inspect. Custom glass and blue objects illustrate the source, authority and connected outcome. Illustrative process."
     },
     "/proof/": {
@@ -778,11 +778,11 @@
       "alt": "Proof objects. Open the proof. See the source. Evidence you can carry and inspect. A glass record and a clear inspection lens."
     },
     "/id/": {
-      "url": "/social/identity-continuity-eabc7e0d856af804.png",
+      "url": "/social/identity-continuity-d33075b370ac1dd8.png",
       "width": 1730,
       "height": 909,
-      "sha256": "eabc7e0d856af80434695488cfae8b47448b7c04be2ca5c2cb328ec905d114bf",
-      "bytes": 335116,
+      "sha256": "d33075b370ac1dd83a40064f7ecb0292841f6309503c7b3c2bfecf1a9425bb34",
+      "bytes": 335170,
       "alt": "A different app. The same you. Two independent applications, Receiz and Bankeiz, display the same representative Receiz ID in a silver and blue illustrative continuity diagram."
     },
     "/participant/": {
@@ -794,164 +794,164 @@
       "alt": "Bankeiz. Your next business can start with continuity. Your identity, money, and history can travel with you. An engraved layers motif on layered cobalt, clear glass and navy forms."
     },
     "/your-twin/": {
-      "url": "/social/your-twin-52d5b7ca4bd28eec.png",
+      "url": "/social/your-twin-8764e25ee9af4c47.png",
       "width": 1730,
       "height": 909,
-      "sha256": "52d5b7ca4bd28eec4906274e8b94417adb6658f36088f11a47deb240319d7de7",
-      "bytes": 354738,
+      "sha256": "8764e25ee9af4c47bb5e9e14b4efc02af6e5397b4673baeaadbacedc0607528a",
+      "bytes": 354740,
       "alt": "Your Twin connects a visitor’s question and answer to the owner’s shared contact details, conversation context and confirmed calendar appointment. Illustrative workflow."
     },
     "/action/": {
-      "url": "/social/in-action-3f0a934f4aca6b60.png",
+      "url": "/social/in-action-78b3a6fb4215ba19.png",
       "width": 1730,
       "height": 909,
-      "sha256": "3f0a934f4aca6b608a0c190c0ff61d63095c5f0d0c2436875fcfa6bfa216556c",
-      "bytes": 270729,
+      "sha256": "78b3a6fb4215ba19003a591893fd2ce8d53aa87579de28123acdcae6c093c2be",
+      "bytes": 270730,
       "alt": "Their next step. Your context, connected. Client payment questions. Connected context. Less financial admin. Actual account and agent interface with clearly labeled example data."
     },
     "/together/": {
-      "url": "/social/together-eb1f59d7558f315e.png",
+      "url": "/social/together-570d025c91c02980.png",
       "width": 1730,
       "height": 909,
-      "sha256": "eb1f59d7558f315e34aa813790e7872842139f992ed5e753d48212222bba7040",
-      "bytes": 303939,
+      "sha256": "570d025c91c029800ca2b24f9018d17739e48065c7ef6563f83a67f2cb5d28af",
+      "bytes": 303817,
       "alt": "You create the value. Let it go further. An original, its source and willing participants remain connected through a proof-native exchange. Illustrative process."
     },
     "/together/creators/": {
-      "url": "/social/together-creators-4e239fd35e521802.png",
+      "url": "/social/together-creators-863899532f7d7816.png",
       "width": 1730,
       "height": 909,
-      "sha256": "4e239fd35e521802de7571c66860c11762bdf64c4daef018c4037e1b52818c9e",
-      "bytes": 300051,
+      "sha256": "863899532f7d78160093114c97d864f6dbbe3995d8dd25c1a4fac0d5aabc08c9",
+      "bytes": 299933,
       "alt": "Your work. Your connection. An original, its source and willing participants remain connected through a proof-native exchange. Illustrative process."
     },
     "/together/independent-work/": {
-      "url": "/social/together-independent-work-1519add4424cd835.png",
+      "url": "/social/together-independent-work-34ca014b97fa5ae7.png",
       "width": 1730,
       "height": 909,
-      "sha256": "1519add4424cd83581c5193f54f418904a3b2e7301388d9ee0865a45d4d2b3fb",
-      "bytes": 304199,
+      "sha256": "34ca014b97fa5ae7ca6b5fa1563be0e9cd7aaed2e1bfac467751de72a51cf905",
+      "bytes": 304070,
       "alt": "Your expertise. Value, connected. An original, its source and willing participants remain connected through a proof-native exchange. Illustrative process."
     },
     "/together/businesses/": {
-      "url": "/social/together-businesses-c1bcd8a9a49afe04.png",
+      "url": "/social/together-businesses-6e6d65f823703651.png",
       "width": 1730,
       "height": 909,
-      "sha256": "c1bcd8a9a49afe0405aaf1be85deea81c991069df88be865b73f3e2ba5194f02",
-      "bytes": 293077,
+      "sha256": "6e6d65f823703651d873c92672fff01bb9ab2536952dcc82484d8f2e5a847f06",
+      "bytes": 292936,
       "alt": "Value is already here. Put it to work. An original, its source and willing participants remain connected through a proof-native exchange. Illustrative process."
     },
     "/together/communities/": {
-      "url": "/social/together-communities-85332d213cb0c05e.png",
+      "url": "/social/together-communities-5ae87163266442dd.png",
       "width": 1730,
       "height": 909,
-      "sha256": "85332d213cb0c05e02d4bc92f16fe6079958a8d85650b26a0f1b64d3fa579a2d",
-      "bytes": 301053,
+      "sha256": "5ae87163266442dda9c1f17b4561ad20d372d71ff8673dc637f4d86038ffed81",
+      "bytes": 300955,
       "alt": "What you bring. What we build. An original, its source and willing participants remain connected through a proof-native exchange. Illustrative process."
     },
     "/together/how-it-works/": {
-      "url": "/social/together-how-it-works-0dc916b9176f4607.png",
+      "url": "/social/together-how-it-works-30233803d7ff8a77.png",
       "width": 1730,
       "height": 909,
-      "sha256": "0dc916b9176f460769c93a69799e83acb4dcb90a52cbf307123315529c1544ba",
-      "bytes": 304909,
+      "sha256": "30233803d7ff8a772dfadaf90a1cce437a5f3bd7ee3c221eea9819bfc406a8d6",
+      "bytes": 304771,
       "alt": "One original. Connected possibilities. An original, its source and willing participants remain connected through a proof-native exchange. Illustrative process."
     },
     "/together/connect/": {
-      "url": "/social/together-connect-ee676a07b7471f21.png",
+      "url": "/social/together-connect-01068b110de9e269.png",
       "width": 1730,
       "height": 909,
-      "sha256": "ee676a07b7471f21b89f2880b694c4d8a71a1d6b8c1503a38a91c594fcf600ae",
-      "bytes": 300909,
+      "sha256": "01068b110de9e269c160a0b3358d765308d5b6f60c8e40a4a4bd4da03a7c3056",
+      "bytes": 300811,
       "alt": "Your question. Our next step. An original, its source and willing participants remain connected through a proof-native exchange. Illustrative process."
     },
     "/protect/": {
-      "url": "/social/protect-your-value-2569cb3aad3bacb9.png",
+      "url": "/social/protect-your-value-a21275b2f51d87a0.png",
       "width": 1730,
       "height": 909,
-      "sha256": "2569cb3aad3bacb961b5caf52dec48697cfdcdee37904ad73dc612113cea349e",
-      "bytes": 225406,
+      "sha256": "a21275b2f51d87a0fb3f9b7a6dfba1555750f0998a29037a7da53de7a71a28de",
+      "bytes": 225507,
       "alt": "Prove it’s yours. Keep it yours. A separate passkey, private Vault and public proof illustrate keeping evidence separate from access."
     },
     "/coops/": {
-      "url": "/social/cooperatives-738f04558b6996ea.png",
+      "url": "/social/cooperatives-8f0f8daca1c947b2.png",
       "width": 1730,
       "height": 909,
-      "sha256": "738f04558b6996eaa11725faf3af01dcc1d95b551150da4bcb5fcd3f4e863983",
-      "bytes": 281944,
-      "alt": "Your Members Already Produce the Value. Why Are They Borrowing Just to Move It? | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "8f0f8daca1c947b252b8283defebfa627f274fc299ec836e0abce844213e07db",
+      "bytes": 281814,
+      "alt": "Your Members Already Produce the Value. Why Are They Borrowing Just to Move It? | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/producers/": {
-      "url": "/social/cooperatives-producers-27b2c2f997c038a0.png",
+      "url": "/social/cooperatives-producers-c9f9da22aae9a8c4.png",
       "width": 1730,
       "height": 909,
-      "sha256": "27b2c2f997c038a0de45f52c10e96bd28a2108409c69da7d0693a9b15c4d0dc2",
-      "bytes": 278320,
-      "alt": "The harvest is ready. Your next move should be, too. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "c9f9da22aae9a8c482b45618f64917172a00a67b2fc6f3abb7370413060c864e",
+      "bytes": 278216,
+      "alt": "The harvest is ready. Your next move should be, too. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/manufacturing/": {
-      "url": "/social/cooperatives-manufacturing-fe93775eb9bbf53c.png",
+      "url": "/social/cooperatives-manufacturing-b13c463eecb33da3.png",
       "width": 1730,
       "height": 909,
-      "sha256": "fe93775eb9bbf53c14f5353987bd6d7ead881c4d4ec7701f5e0db4a3c87ff3e4",
-      "bytes": 266655,
-      "alt": "Finished goods. Waiting for dollars. Another production run on hold. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "b13c463eecb33da39d1b293b5cdcf6f12c8fafa73e44237b7bcb6e6878698c9b",
+      "bytes": 266526,
+      "alt": "Finished goods. Waiting for dollars. Another production run on hold. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/distribution/": {
-      "url": "/social/cooperatives-distribution-6adb722f431f3503.png",
+      "url": "/social/cooperatives-distribution-966b33245d29a061.png",
       "width": 1730,
       "height": 909,
-      "sha256": "6adb722f431f35033d0de3b49e83997db7bb01035a9d743e3b5adac6d29a1b9e",
-      "bytes": 241107,
-      "alt": "Your stock moves. Your dollars get stuck in the middle. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "966b33245d29a061c6c0caccb30a7562aab76617499a3c42acec3fa20b11d08b",
+      "bytes": 240991,
+      "alt": "Your stock moves. Your dollars get stuck in the middle. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/workers/": {
-      "url": "/social/cooperatives-workers-001c8a11393b8abd.png",
+      "url": "/social/cooperatives-workers-7f338ded3eab5429.png",
       "width": 1730,
       "height": 909,
-      "sha256": "001c8a11393b8abd918deb690745fe33d8a8f6166bc836667e5defc451251f30",
-      "bytes": 266789,
-      "alt": "The work is done. The cooperative still needs paying. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "7f338ded3eab54291ef7a75215241faebba70ecb49daacd5cae7acd381d96ee6",
+      "bytes": 266668,
+      "alt": "The work is done. The cooperative still needs paying. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/energy/": {
-      "url": "/social/cooperatives-energy-8b9c7b12c105b6ad.png",
+      "url": "/social/cooperatives-energy-3fe103b7e674ea65.png",
       "width": 1730,
       "height": 909,
-      "sha256": "8b9c7b12c105b6ad05f3d5fc82aa0dc70f79263c097b0b10b742cf8611e1a343",
-      "bytes": 262262,
-      "alt": "You produce the power. Keep its records connected. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "3fe103b7e674ea65036c238537886234b2d54969004cb66cb0bbd649b5010ef3",
+      "bytes": 262146,
+      "alt": "You produce the power. Keep its records connected. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/housing/": {
-      "url": "/social/cooperatives-housing-d0c508d2c3815d18.png",
+      "url": "/social/cooperatives-housing-1621cb83440ce3a6.png",
       "width": 1730,
       "height": 909,
-      "sha256": "d0c508d2c3815d184e81ebd8f3d07e5fdf1940a0f7ff8e1e1f3afd80dfeedd30",
-      "bytes": 255655,
-      "alt": "Keep the homes cared for. Keep the decisions clear. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "1621cb83440ce3a6a3546e71e010af28cfa2a692e78919713941315e501a3151",
+      "bytes": 255550,
+      "alt": "Keep the homes cared for. Keep the decisions clear. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/federations/": {
-      "url": "/social/cooperatives-federations-977bc1f3f47099e5.png",
+      "url": "/social/cooperatives-federations-0cdcf724bfa3e4d8.png",
       "width": 1730,
       "height": 909,
-      "sha256": "977bc1f3f47099e503b7d4bfecfaf2b086fcbb2ba86107147f8ca79ecaf837bb",
-      "bytes": 267627,
-      "alt": "Your members already trade. Give the network continuity. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "0cdcf724bfa3e4d8812562b6f2787d036bf3409b91912814dd11ae80cdb29be7",
+      "bytes": 267512,
+      "alt": "Your members already trade. Give the network continuity. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/infrastructure/": {
-      "url": "/social/cooperatives-infrastructure-678c2c3970b457ee.png",
+      "url": "/social/cooperatives-infrastructure-0b99d28cdee2405d.png",
       "width": 1730,
       "height": 909,
-      "sha256": "678c2c3970b457ee620e7eb0a29dad92d4c445e0be099869a64be214b85ad791",
-      "bytes": 275302,
-      "alt": "See the exchange. Inspect the infrastructure. | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "0b99d28cdee2405dc06231e7131c1957d8027cef36ce669e3bda960c96f5a73c",
+      "bytes": 275183,
+      "alt": "See the exchange. Inspect the infrastructure. | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/cooperatives/connect/": {
-      "url": "/social/cooperatives-connect-23bfecade9087e9d.png",
+      "url": "/social/cooperatives-connect-1fda4413f589b1ee.png",
       "width": 1730,
       "height": 909,
-      "sha256": "23bfecade9087e9d425d74c970ced49201f83b53398179f71af051a10635871c",
-      "bytes": 283843,
-      "alt": "What do your members have that others need? | Reality-grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
+      "sha256": "1fda4413f589b1eee356ffdb94c26c5ff90b6c44e0485df458dd7f1a083c8635",
+      "bytes": 283742,
+      "alt": "What do your members have that others need? | Reality-Grade Banking Real goods and work connect to defined rights, original proof and the next willing participant. Illustrative exchange."
     },
     "/vaults/": {
       "url": "/social/vaults-2ef4c232e90a5555.png",
@@ -1282,20 +1282,20 @@
       "alt": "Bankeiz. Receiz ID and Identity Records. The complete picture. One identity. Your account and its continuity. An engraved bank motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/proof-objects/": {
-      "url": "/social/proof-objects-f7876e7f527f21e7.png",
+      "url": "/social/proof-objects-cf2baf15670dd3d3.png",
       "width": 1730,
       "height": 909,
-      "sha256": "f7876e7f527f21e76f98fde413a71e3612500b1de6bd865f014e83fe161dd3cc",
-      "bytes": 465503,
-      "alt": "Reality-grade Banking. Proof objects and ownership. The complete picture. An asset with its evidence attached. An engraved cube motif on layered cobalt, clear glass and navy forms."
+      "sha256": "cf2baf15670dd3d3b2bc7d71257cbc7730f1a39a557d622b66f90d84ebd7aeef",
+      "bytes": 465300,
+      "alt": "Reality-Grade Banking. Proof objects and ownership. The complete picture. An asset with its evidence attached. An engraved cube motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/reserve-and-settlement/": {
-      "url": "/social/reserve-and-settlement-cb689550a22cba1c.png",
+      "url": "/social/reserve-and-settlement-db26ff06115f0ddc.png",
       "width": 1730,
       "height": 909,
-      "sha256": "cb689550a22cba1c92e03a896ae01590fdf406bb9fd4228f22c34221a07ed9ce",
-      "bytes": 470696,
-      "alt": "Reality-grade Banking. One balance. Complete continuity. Your funds. Their complete history. An engraved globe motif on layered cobalt, clear glass and navy forms."
+      "sha256": "db26ff06115f0ddc0bbe751b992ea33c3637a1458a778c67217f54c0ab9a77a7",
+      "bytes": 470512,
+      "alt": "Reality-Grade Banking. One balance. Complete continuity. Your funds. Their complete history. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/account-access/": {
       "url": "/social/account-access-ce7972d3c8ca0c79.png",
@@ -1314,28 +1314,28 @@
       "alt": "Bankeiz. Your authority. Held by you. Device-held signing. Protected originals. An engraved key motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/reality-grade-banking/": {
-      "url": "/social/reality-grade-banking-8f19c9b16fe1d9d1.png",
+      "url": "/social/reality-grade-banking-7ac5f935dcdd71c9.png",
       "width": 1730,
       "height": 909,
-      "sha256": "8f19c9b16fe1d9d125f5d215aba92ab471efd061192bd03aa9f522d391558aa8",
-      "bytes": 462007,
-      "alt": "Reality-grade Banking. Reality-grade Banking. Value. Ownership. Continuity. An engraved bank motif on layered cobalt, clear glass and navy forms."
+      "sha256": "7ac5f935dcdd71c9edd09392d8104f59b16cae0dc920901918d789511b0f4e54",
+      "bytes": 461714,
+      "alt": "Reality-Grade Banking. Reality-Grade Banking. Value. Ownership. Continuity. An engraved bank motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/how-value-works/": {
-      "url": "/social/how-value-works-f4f0f148684bf629.png",
+      "url": "/social/how-value-works-7e454dc63d881252.png",
       "width": 1730,
       "height": 909,
-      "sha256": "f4f0f148684bf629f5d0b67ee3cf7efce917a42dcf15e6e95a7f56775771b591",
-      "bytes": 465158,
-      "alt": "Reality-grade Banking. Value. By exact rules. Deterministic valuation. Inspectable math. An engraved valuation motif on layered cobalt, clear glass and navy forms."
+      "sha256": "7e454dc63d8812524fdf1106e9fc238fd655610b8df6a84c9f38994d4a2eb188",
+      "bytes": 464950,
+      "alt": "Reality-Grade Banking. Value. By exact rules. Deterministic valuation. Inspectable math. An engraved valuation motif on layered cobalt, clear glass and navy forms."
     },
     "/conformance/": {
-      "url": "/social/conformance-d8383bd283dae53e.png",
+      "url": "/social/conformance-f1ac68c05a11469c.png",
       "width": 1730,
       "height": 909,
-      "sha256": "d8383bd283dae53e6f3146d0e49c42eea478832465bd228b9a43f179ef664afc",
-      "bytes": 464733,
-      "alt": "Reality-grade Banking. Verification. Without compromise. The proof-continuity standard. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "f1ac68c05a11469c0c6b382d3948611b7e363978ca2d37df3005241acdd052fc",
+      "bytes": 464522,
+      "alt": "Reality-Grade Banking. Verification. Without compromise. The proof-continuity standard. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/verify/": {
       "url": "/social/verify-77ec4cb4944c0b19.png",
@@ -1450,68 +1450,68 @@
       "alt": "Bankeiz. Earn from Originals. The complete picture. The value is already there. Your signature unlocks its use. An engraved bank motif on layered cobalt, clear glass and navy forms."
     },
     "/for/people/": {
-      "url": "/social/for-people-81da6f4ff1958940.png",
+      "url": "/social/for-people-4c42fe5c0be9136a.png",
       "width": 1730,
       "height": 909,
-      "sha256": "81da6f4ff195894026d51fb7ea5ef3211d4c8edfd6cf03078c98d1ba4dea2417",
-      "bytes": 474402,
-      "alt": "Reality-grade Banking. Send your share. Keep the receipt. Send your share. See it arrive. Keep the receipt. An engraved fingerprint motif on layered cobalt, clear glass and navy forms."
+      "sha256": "4c42fe5c0be9136a41c2055c44e7fbd4b0311d5ab031ca2d3ac9a6df3e4d4815",
+      "bytes": 474204,
+      "alt": "Reality-Grade Banking. Send your share. Keep the receipt. Send your share. See it arrive. Keep the receipt. An engraved fingerprint motif on layered cobalt, clear glass and navy forms."
     },
     "/for/businesses/": {
-      "url": "/social/for-businesses-735e550d19bd1060.png",
+      "url": "/social/for-businesses-b45543e75a1c42a1.png",
       "width": 1730,
       "height": 909,
-      "sha256": "735e550d19bd106086951933e454ebf80bd753dffac1d51362d0f619b208e004",
-      "bytes": 471800,
-      "alt": "Reality-grade Banking. Take a payment. Keep the record. Take a payment. Pay someone. Keep the record. An engraved bank motif on layered cobalt, clear glass and navy forms."
+      "sha256": "b45543e75a1c42a11f8192bb4fcb6eaa8c860820ab32bc685b3961e894398ac2",
+      "bytes": 471583,
+      "alt": "Reality-Grade Banking. Take a payment. Keep the record. Take a payment. Pay someone. Keep the record. An engraved bank motif on layered cobalt, clear glass and navy forms."
     },
     "/for/independent-work/": {
-      "url": "/social/for-independent-work-a0a4fb629052e481.png",
+      "url": "/social/for-independent-work-279a022b31ac2701.png",
       "width": 1730,
       "height": 909,
-      "sha256": "a0a4fb629052e4816ab22cfe9b3c0b662ea4140cb460f3fe516cae712417a578",
-      "bytes": 466625,
-      "alt": "Reality-grade Banking. Finish the work. Get paid. Finish the work. Get paid. Keep the context. An engraved receipt motif on layered cobalt, clear glass and navy forms."
+      "sha256": "279a022b31ac2701db60fbcd3ed4777c24ad8bd67d1f0ac85bcf8f1f23192113",
+      "bytes": 466435,
+      "alt": "Reality-Grade Banking. Finish the work. Get paid. Finish the work. Get paid. Keep the context. An engraved receipt motif on layered cobalt, clear glass and navy forms."
     },
     "/for/creators/": {
-      "url": "/social/for-creators-978b84a83527adc2.png",
+      "url": "/social/for-creators-75e73402f9e2d73c.png",
       "width": 1730,
       "height": 909,
-      "sha256": "978b84a83527adc245c405195c4553662692e5fa5189647140c4a9a546ffe1ec",
-      "bytes": 462943,
-      "alt": "Reality-grade Banking. Your work. Its original. Your work. Its original. A clear path to the next owner. An engraved cube motif on layered cobalt, clear glass and navy forms."
+      "sha256": "75e73402f9e2d73c2a9ceb64a8008d8d8dd3eb315fb42ffaf3c46be34700af6a",
+      "bytes": 462737,
+      "alt": "Reality-Grade Banking. Your work. Its original. Your work. Its original. A clear path to the next owner. An engraved cube motif on layered cobalt, clear glass and navy forms."
     },
     "/for/communities/": {
-      "url": "/social/for-communities-7c2ce030414ee210.png",
+      "url": "/social/for-communities-077086e99d5d1c04.png",
       "width": 1730,
       "height": 909,
-      "sha256": "7c2ce030414ee2102ed9a27ec13e0492e06391359a70bbdb84fc2922534315fd",
-      "bytes": 477457,
-      "alt": "Reality-grade Banking. A shared plan. Clear payments. A shared plan. Clear payments. Records you can show. An engraved globe motif on layered cobalt, clear glass and navy forms."
+      "sha256": "077086e99d5d1c048969a1c8e27eb34fe3941b5e5e28b54265aff5c291676ad5",
+      "bytes": 477270,
+      "alt": "Reality-Grade Banking. A shared plan. Clear payments. A shared plan. Clear payments. Records you can show. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/for/institutions/": {
-      "url": "/social/for-institutions-0faa916e1f0c8936.png",
+      "url": "/social/for-institutions-cc7f93605a499167.png",
       "width": 1730,
       "height": 909,
-      "sha256": "0faa916e1f0c893675d9143c97e14f17f8e9a281b6b36a5d5a30bda63cca4f84",
-      "bytes": 474329,
-      "alt": "Reality-grade Banking. Open the receipt. Follow the source. Open the receipt. Follow the source. Resolve the difference. An engraved ledger motif on layered cobalt, clear glass and navy forms."
+      "sha256": "cc7f93605a499167e80a522460b1c9f70aa444e59f32c756924e1566674c93a5",
+      "bytes": 474125,
+      "alt": "Reality-Grade Banking. Open the receipt. Follow the source. Open the receipt. Follow the source. Resolve the difference. An engraved ledger motif on layered cobalt, clear glass and navy forms."
     },
     "/for/public-finance/": {
-      "url": "/social/for-public-finance-1bd4ce7005b086a7.png",
+      "url": "/social/for-public-finance-d556b74faec8a570.png",
       "width": 1730,
       "height": 909,
-      "sha256": "1bd4ce7005b086a7e385ca5711c193341bc539f25eaec3f4fca9d305e9e772a0",
-      "bytes": 475029,
-      "alt": "Reality-grade Banking. Show what was paid. Keep the evidence. Show what was paid. Keep the evidence behind it. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "d556b74faec8a57068e4356acc582bdf02e30bad20b6fc53013dacde2ce0b377",
+      "bytes": 474834,
+      "alt": "Reality-Grade Banking. Show what was paid. Keep the evidence. Show what was paid. Keep the evidence behind it. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/for/platforms/": {
-      "url": "/social/for-platforms-b4051e8a98ea185a.png",
+      "url": "/social/for-platforms-55fb9544f25ef000.png",
       "width": 1730,
       "height": 909,
-      "sha256": "b4051e8a98ea185a70eb51021a4c3ed7005b7a578b09f303e4577168ffc5f461",
-      "bytes": 469197,
-      "alt": "Reality-grade Banking. Build the experience. Keep the result. Build the experience. Keep each action and its result connected. An engraved code motif on layered cobalt, clear glass and navy forms."
+      "sha256": "55fb9544f25ef000df98fb71a6548ea92741d4126c6fd368b95d17849b8ad054",
+      "bytes": 468992,
+      "alt": "Reality-Grade Banking. Build the experience. Keep the result. Build the experience. Keep each action and its result connected. An engraved code motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/your-account/": {
       "url": "/social/your-account-3f8a262ddb3fda97.png",
@@ -1578,44 +1578,44 @@
       "alt": "Bankeiz. Create an asset. The complete picture. Seal a moment. Make its claim explicit. An engraved cube motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/ownership/": {
-      "url": "/social/ownership-1783a05f824f4619.png",
+      "url": "/social/ownership-960729533c3b097e.png",
       "width": 1730,
       "height": 909,
-      "sha256": "1783a05f824f4619091a411657d8b94311000fc9f3f22543c6da9a123682b247",
-      "bytes": 466906,
-      "alt": "Reality-grade Banking. Ownership. The complete picture. Ownership moves. Its history stays connected. An engraved cube motif on layered cobalt, clear glass and navy forms."
+      "sha256": "960729533c3b097e91706f66ecc922de873923d6b42371057c68ff22bdbb36aa",
+      "bytes": 466706,
+      "alt": "Reality-Grade Banking. Ownership. The complete picture. Ownership moves. Its history stays connected. An engraved cube motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/fractional-ownership/": {
-      "url": "/social/fractional-ownership-4eaab2e41e138724.png",
+      "url": "/social/fractional-ownership-0a3fef859aa30fc6.png",
       "width": 1730,
       "height": 909,
-      "sha256": "4eaab2e41e138724145f4f6c16745d61e76a6f0dbb33f6bed7adc5d540db1f41",
-      "bytes": 468592,
-      "alt": "Reality-grade Banking. A defined share. An inspectable whole. A defined share. An inspectable whole. An engraved cube motif on layered cobalt, clear glass and navy forms."
+      "sha256": "0a3fef859aa30fc6349976e79e28e0325ef06feb609558060499ddc453077b9a",
+      "bytes": 468394,
+      "alt": "Reality-Grade Banking. A defined share. An inspectable whole. A defined share. An inspectable whole. An engraved cube motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/physical-assets/": {
-      "url": "/social/physical-assets-d6d6a1f7cf685804.png",
+      "url": "/social/physical-assets-6db99056c6a8059d.png",
       "width": 1730,
       "height": 909,
-      "sha256": "d6d6a1f7cf685804b99cc0df7d70b8392901825c75c2fcfde7861d02edac4457",
-      "bytes": 467479,
-      "alt": "Reality-grade Banking. Physical assets. The complete picture. The item. Its custody. Your evidence. An engraved cube motif on layered cobalt, clear glass and navy forms."
+      "sha256": "6db99056c6a8059d9f5fa1d32878c0ca7bc12981e9546cc0c93b8ac48e6ce8fc",
+      "bytes": 467262,
+      "alt": "Reality-Grade Banking. Physical assets. The complete picture. The item. Its custody. Your evidence. An engraved cube motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/asset-rights-and-backing/": {
-      "url": "/social/asset-rights-and-backing-a9062bd419e5e6ee.png",
+      "url": "/social/asset-rights-and-backing-6bec3ee4f9c9e7b1.png",
       "width": 1730,
       "height": 909,
-      "sha256": "a9062bd419e5e6ee2d1d709fcbdb7d4aaed7e9a1e3f1a7e7e568a038b6b0db05",
-      "bytes": 473206,
-      "alt": "Reality-grade Banking. Defined rights. Visible backing. Know exactly what the proof establishes. An engraved cube motif on layered cobalt, clear glass and navy forms."
+      "sha256": "6bec3ee4f9c9e7b1bdeb0ea267f2f2625df45d4298b4c38d8ab84c64c158fc03",
+      "bytes": 473007,
+      "alt": "Reality-Grade Banking. Defined rights. Visible backing. Know exactly what the proof establishes. An engraved cube motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/proof-native-economy/": {
-      "url": "/social/proof-native-economy-f1f65ea77a4febea.png",
+      "url": "/social/proof-native-economy-97fe93aa52f66083.png",
       "width": 1730,
       "height": 909,
-      "sha256": "f1f65ea77a4febeaef83a4d4c7eb50a256600c53537fab4bc6fe67ee7fb170ca",
-      "bytes": 480163,
-      "alt": "Reality-grade Banking. Value. Connected to source. The economic system. Reality-grade banking is how you interact with it. Receiz is the reality-grade infrastructure. An engraved globe motif on layered cobalt, clear glass and navy forms."
+      "sha256": "97fe93aa52f660832290457c423c1ce784d7ba5230fbf0090b059fde04515d44",
+      "bytes": 479966,
+      "alt": "Reality-Grade Banking. Value. Connected to source. The economic system. Reality-grade banking is how you interact with it. Receiz is the reality-grade infrastructure. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/markets/": {
       "url": "/social/markets-6f3715faf12b9779.png",
@@ -1626,28 +1626,28 @@
       "alt": "Bankeiz. Markets. The complete picture. Discover an asset. Examine its source. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/market-cap/": {
-      "url": "/social/global-market-cap-4a15cff5aa3f4519.png",
+      "url": "/social/global-market-cap-377424aa672cbf7f.png",
       "width": 1730,
       "height": 909,
-      "sha256": "4a15cff5aa3f451928924281f6ca72a8ac85abcc24215c0ddc33737fa934475a",
-      "bytes": 468949,
-      "alt": "Reality-grade Banking. Global Market Cap. One market view. Every included source accounted for. An engraved globe motif on layered cobalt, clear glass and navy forms."
+      "sha256": "377424aa672cbf7f594b2d81ac344206a49b577cd40800f157690d55d1eb0649",
+      "bytes": 468744,
+      "alt": "Reality-Grade Banking. Global Market Cap. One market view. Every included source accounted for. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/circulation/": {
-      "url": "/social/circulation-af780d11a0c601b4.png",
+      "url": "/social/circulation-7ade041f853a4d78.png",
       "width": 1730,
       "height": 909,
-      "sha256": "af780d11a0c601b43c6803dec6fa7fe037b823e9554d5ef826c6d25db7243164",
-      "bytes": 471731,
-      "alt": "Reality-grade Banking. Circulation and listings. The complete picture. A clear count starts with a defined universe. An engraved globe motif on layered cobalt, clear glass and navy forms."
+      "sha256": "7ade041f853a4d78f6f193ce54552da68f548fc594f4ef0f3553b2910041a0c7",
+      "bytes": 471545,
+      "alt": "Reality-Grade Banking. Circulation and listings. The complete picture. A clear count starts with a defined universe. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/price-history/": {
-      "url": "/social/price-history-16bba9c5f89f3758.png",
+      "url": "/social/price-history-5e93cf08b10a49a9.png",
       "width": 1730,
       "height": 909,
-      "sha256": "16bba9c5f89f3758c3cbf6c8ee76f52c3e7218baf089b2077a10721ca1eb9cb0",
-      "bytes": 470412,
-      "alt": "Reality-grade Banking. Value over time. The complete picture. The right value. At the right moment. An engraved globe motif on layered cobalt, clear glass and navy forms."
+      "sha256": "5e93cf08b10a49a9dbf9d214539b7c065713d6137a0f44e68838eea1e1326905",
+      "bytes": 470195,
+      "alt": "Reality-Grade Banking. Value over time. The complete picture. The right value. At the right moment. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/receipts/": {
       "url": "/social/receipts-99504a8108826ac2.png",
@@ -1674,36 +1674,36 @@
       "alt": "Bankeiz. Memory Crystals. The complete picture. Three crystal layers carry their connected records along a sapphire conduit."
     },
     "/learn/time-and-ordering/": {
-      "url": "/social/time-and-ordering-cbecd0d523225f02.png",
+      "url": "/social/time-and-ordering-3d0f9dd6cc0f4517.png",
       "width": 1730,
       "height": 909,
-      "sha256": "cbecd0d523225f02ca637b4e524287ba329f9bc5c0ad4dcb14e33594d4d05881",
-      "bytes": 471938,
-      "alt": "Reality-grade Banking. A familiar time. An exact moment. A familiar time. An exact coordinate underneath. An engraved ledger motif on layered cobalt, clear glass and navy forms."
+      "sha256": "3d0f9dd6cc0f4517a47d17018477c78b0c3423087511d0c5cffacfefd4618e00",
+      "bytes": 471731,
+      "alt": "Reality-Grade Banking. A familiar time. An exact moment. A familiar time. An exact coordinate underneath. An engraved ledger motif on layered cobalt, clear glass and navy forms."
     },
     "/standards/": {
-      "url": "/social/standards-e34134df63d7df03.png",
+      "url": "/social/standards-a182cf5a0621a3bf.png",
       "width": 1730,
       "height": 909,
-      "sha256": "e34134df63d7df03de8c367f769927a0eb707a652857d93d3a25fc9db5927504",
-      "bytes": 473690,
-      "alt": "Reality-grade Banking. Reality-grade Banking standard. The complete picture. One standard. Independent implementations. Value that carries its own proof. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "a182cf5a0621a3bf52c27b968bd2039926372467a4542d4c4d934a1222083797",
+      "bytes": 473450,
+      "alt": "Reality-Grade Banking. Reality-Grade Banking standard. The complete picture. One standard. Independent implementations. Value that carries its own proof. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/institutions/": {
-      "url": "/social/institutions-8cdaaefbf207cc11.png",
+      "url": "/social/institutions-7d159bb57e27c080.png",
       "width": 1730,
       "height": 909,
-      "sha256": "8cdaaefbf207cc1136f61ce557ef9fad70d46ea00811a84afc32e5796b51e693",
-      "bytes": 467823,
-      "alt": "Reality-grade Banking. For institutions. The complete picture. Integrate the capability. Demonstrate the result. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "7d159bb57e27c0807ff3e93c4e3db77f9dfd45ea02af7a72f3ee992c3ca20fd8",
+      "bytes": 467636,
+      "alt": "Reality-Grade Banking. For institutions. The complete picture. Integrate the capability. Demonstrate the result. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/developers/": {
-      "url": "/social/developers-9fe6e96a5e93084b.png",
+      "url": "/social/developers-bca342caa5ec58bd.png",
       "width": 1730,
       "height": 909,
-      "sha256": "9fe6e96a5e93084b24f2758fa21bd2a41327fa79339da1fc6043f1d5bac6404c",
-      "bytes": 466454,
-      "alt": "Reality-grade Banking. For developers. The complete picture. Build the experience. Preserve the protocol. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "bca342caa5ec58bd8ef5a9383c0083d8387e0caf15a7240193a9ce25c4f30191",
+      "bytes": 466256,
+      "alt": "Reality-Grade Banking. For developers. The complete picture. Build the experience. Preserve the protocol. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/security/": {
       "url": "/social/security-a530b8f2b0bc9a6c.png",
@@ -1714,28 +1714,28 @@
       "alt": "Bankeiz. Your account. In your hands. Authority stays explicit. Evidence stays connected. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/releases/": {
-      "url": "/social/releases-81ea34cbca7fdbc3.png",
+      "url": "/social/releases-7bd3e9282cc5d250.png",
       "width": 1730,
       "height": 909,
-      "sha256": "81ea34cbca7fdbc396beff424d77c17a1716c6e704ae7ae47bc20e92bdcf6907",
-      "bytes": 473705,
-      "alt": "Reality-grade Banking. Bankeiz 12.0.0 Reality-grade Banking. The proof-native economy is here. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "7bd3e9282cc5d25088960e1603fa5720d9d17ddfc3e18f382945f13d98f19958",
+      "bytes": 473505,
+      "alt": "Reality-Grade Banking. Bankeiz 12.0.0 Reality-Grade Banking. The proof-native economy is here. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/glossary/": {
-      "url": "/social/glossary-dc6410f69eb08770.png",
+      "url": "/social/glossary-db53772a90a53734.png",
       "width": 1730,
       "height": 909,
-      "sha256": "dc6410f69eb08770fd04a3de60869fb5ebf1a10e1c11ad02fa2ab9a509e2a505",
-      "bytes": 462215,
-      "alt": "Reality-grade Banking. Glossary. The complete picture. Familiar words. Precise meanings. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "db53772a90a53734e2a4e7c425aba6ae836697e5c35f7a0d952c2f5eae87346b",
+      "bytes": 462007,
+      "alt": "Reality-Grade Banking. Glossary. The complete picture. Familiar words. Precise meanings. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/learn/questions/": {
-      "url": "/social/questions-1f352023bb66cc3a.png",
+      "url": "/social/questions-967b91743de7a08e.png",
       "width": 1730,
       "height": 909,
-      "sha256": "1f352023bb66cc3ab4db0b94c2f55dd52ce39cb49e4d76079d46f1e98245a969",
-      "bytes": 470757,
-      "alt": "Reality-grade Banking. Questions and answers. The complete picture. The details you need. When you need them. An engraved badge motif on layered cobalt, clear glass and navy forms."
+      "sha256": "967b91743de7a08eba2edf8266367eeae348c56f183d6a95793a800edbedb052",
+      "bytes": 470571,
+      "alt": "Reality-Grade Banking. Questions and answers. The complete picture. The details you need. When you need them. An engraved badge motif on layered cobalt, clear glass and navy forms."
     },
     "/explore/music/": {
       "url": "/social/explore-music-e2bfb4b277125c2e.png",
@@ -1810,12 +1810,12 @@
       "alt": "Bankeiz. Currencies. Open to explore. Original sources. Verifiable ownership. An engraved globe motif on layered cobalt, clear glass and navy forms."
     },
     "/analytics/": {
-      "url": "/social/analytics-f047f8bd3e2b0cab.png",
+      "url": "/social/analytics-7f7e0e4a44b6d8a7.png",
       "width": 1730,
       "height": 909,
-      "sha256": "f047f8bd3e2b0cab315c36e7257aed69228748906939f4e637e130de286605a0",
-      "bytes": 308751,
-      "alt": "Reality-grade Banking. Analytics. In the open. Market, ledger and activity. The bank mark and a chart engraved on layered cobalt and glass."
+      "sha256": "7f7e0e4a44b6d8a753cf8694f594b014e3d4aedb646563b7cc570dbca0910f15",
+      "bytes": 313645,
+      "alt": "Reality-Grade Banking. Analytics. In the open. Market, ledger and activity. The bank mark and a chart engraved on layered cobalt and glass."
     }
   }
 }

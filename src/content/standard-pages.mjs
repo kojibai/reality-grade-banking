@@ -1,7 +1,7 @@
 // Public explanation of the standard; existing originals and operations remain authority.
 export const standardHierarchy=Object.freeze([
  ['Proof-native economy','Value with its required source, rights and evidence.','/learn/proof-native-economy/'],
- ['Reality-grade banking','Banking that preserves the economy’s identity, ownership and continuity laws.','/learn/reality-grade-banking/'],
+ ['Reality-Grade Banking','Banking that preserves the economy’s identity, ownership and continuity laws.','/learn/reality-grade-banking/'],
  ['Reality-grade infrastructure','Receiz SDK, MCP and Intelligence Skills implement the primitives.','/docs/infrastructure/'],
 ]);
 export const standardPages=[
@@ -10,7 +10,7 @@ export const standardPages=[
     "slug": "standard-trust",
     "path": "/trust/",
     "standard": true,
-    "title": "Reality-grade banking: trust you can inspect",
+    "title": "Reality-Grade Banking: trust you can inspect",
     "description": "Your identity, value and ownership have an original you can inspect. Reality-grade banking preserves that proof through the next action and the next person.",
     "lines": [
       "Hold the source.",
@@ -92,7 +92,7 @@ export const standardPages=[
     "slug": "standard-money",
     "path": "/money/",
     "standard": true,
-    "title": "Reality-grade banking: your value and its source",
+    "title": "Reality-Grade Banking: your value and its source",
     "description": "See what you hold, where it came from and what the next action actually does. The proof-native economy keeps value connected to its source.",
     "lines": [
       "Your value.",
@@ -162,7 +162,7 @@ export const standardPages=[
     "slug": "standard-deposit",
     "path": "/deposit/",
     "standard": true,
-    "title": "Reality-grade banking: bring value into proof",
+    "title": "Reality-Grade Banking: bring value into proof",
     "description": "Fund the next payment, deposit an original Note or bring an asset into the supported intake path. Start with the source and keep the confirmed result.",
     "lines": [
       "Bring value in.",
@@ -241,7 +241,7 @@ export const standardPages=[
     "slug": "standard-fees",
     "path": "/fees/",
     "standard": true,
-    "title": "Reality-grade banking: costs and clear review",
+    "title": "Reality-Grade Banking: costs and clear review",
     "description": "The open software, a connected financial operation and an optional subscription have different costs. Review the actual charge in the flow that creates it.",
     "lines": [
       "Know the amount.",
@@ -311,7 +311,7 @@ export const standardPages=[
     "slug": "standard-help",
     "path": "/help/",
     "standard": true,
-    "title": "Reality-grade banking: help and exact recovery",
+    "title": "Reality-Grade Banking: help and exact recovery",
     "description": "A payment question, an account recovery or an unfinished operation starts with the source you already have. Keep the original and continue from its actual state.",
     "lines": [
       "Keep the reference.",
@@ -385,7 +385,7 @@ export const standardPages=[
     "slug": "standard-about",
     "path": "/about/",
     "standard": true,
-    "title": "Reality-grade banking: an open standard for the proof-native economy",
+    "title": "Reality-Grade Banking: an open standard for the proof-native economy",
     "description": "The proof-native economy is the economic system. Reality-grade banking is how you interact with it. Receiz is the reality-grade infrastructure that makes those operations executable.",
     "lines": [
       "A standard.",
@@ -398,7 +398,7 @@ export const standardPages=[
     "lead": "The proof-native economy is the economic system. Reality-grade banking is how you interact with it. Receiz is the reality-grade infrastructure that makes those operations executable.",
     "labels": [
       "Proof-native economy",
-      "Reality-grade banking",
+      "Reality-Grade Banking",
       "Receiz infrastructure"
     ],
     "sections": [
@@ -426,7 +426,7 @@ export const standardPages=[
       ],
       [
         "/learn/reality-grade-banking/",
-        "Reality-grade banking"
+        "Reality-Grade Banking"
       ],
       [
         "/docs/infrastructure/",
@@ -459,7 +459,7 @@ export const standardPages=[
     "slug": "standard-in-practice",
     "path": "/in-practice/",
     "standard": true,
-    "title": "Reality-grade banking: the standard in everyday use",
+    "title": "Reality-Grade Banking: the standard in everyday use",
     "description": "A payment, an original, a working relationship. See how the same standard keeps the source, the person and the next step connected.",
     "lines": [
       "Own the source.",
@@ -529,7 +529,7 @@ export const standardPages=[
     "slug": "standard-accept-payments",
     "path": "/accept-payments/",
     "standard": true,
-    "title": "Reality-grade banking: accept a payment with its proof",
+    "title": "Reality-Grade Banking: accept a payment with its proof",
     "description": "Give the person paying a clear next step. Keep the confirmed payment connected to the recipient, amount and original evidence.",
     "lines": [
       "One payment page.",
@@ -599,7 +599,7 @@ export const standardPages=[
     "slug": "standard-start",
     "path": "/start/",
     "standard": true,
-    "title": "Reality-grade banking: begin with your own source",
+    "title": "Reality-Grade Banking: begin with your own source",
     "description": "Open your account, preserve your identity original and use one supported operation. Understand the source and retain the result from the beginning.",
     "lines": [
       "Start as yourself.",
@@ -673,7 +673,7 @@ export const standardPages=[
     "slug": "standard-privacy",
     "path": "/privacy/",
     "standard": true,
-    "title": "Reality-grade banking: information and deliberate disclosure",
+    "title": "Reality-Grade Banking: information and deliberate disclosure",
     "description": "Private authority, account access and public evidence have different scopes. Understand what stays on the device and what a connected operation shares.",
     "lines": [
       "Your context.",
@@ -751,7 +751,7 @@ export const standardPages=[
     "slug": "standard-terms",
     "path": "/terms/",
     "standard": true,
-    "title": "Reality-grade banking: use, authority and responsibilities",
+    "title": "Reality-Grade Banking: use, authority and responsibilities",
     "description": "The open-source software, a proof-native operation and an online service have distinct terms. Understand the scope you are using and the action you authorize.",
     "lines": [
       "Use the standard.",
@@ -821,7 +821,7 @@ export const standardPages=[
     "slug": "standard-market",
     "path": "/market/",
     "standard": true,
-    "title": "Reality-grade banking: the asset market, from source to trade",
+    "title": "Reality-Grade Banking: the asset market, from source to trade",
     "description": "A market begins with something you can inspect. Follow an original, understand the ownership offered, review the trade and keep the actual result.",
     "lines": [
       "The asset. The rights.",
@@ -903,7 +903,7 @@ export const standardPages=[
     "slug": "standard-market-buy",
     "path": "/market/buy/",
     "standard": true,
-    "title": "Reality-grade banking: buy ownership with a complete record",
+    "title": "Reality-Grade Banking: buy ownership with a complete record",
     "description": "Inspect the asset and its rights, choose the amount and review the supported purchase. Keep the original result connected to the position it creates.",
     "lines": [
       "Know what you buy.",
@@ -973,7 +973,7 @@ export const standardPages=[
     "slug": "standard-market-sell",
     "path": "/market/sell/",
     "standard": true,
-    "title": "Reality-grade banking: sell a position and inspect the proceeds",
+    "title": "Reality-Grade Banking: sell a position and inspect the proceeds",
     "description": "Take cash begins with a position you hold and a supported sale review. The exact trade record establishes what sold and what the operation returned.",
     "lines": [
       "Choose what to sell.",
@@ -1043,7 +1043,7 @@ export const standardPages=[
     "slug": "standard-market-value",
     "path": "/market/value/",
     "standard": true,
-    "title": "Reality-grade banking: understand value, price and performance",
+    "title": "Reality-Grade Banking: understand value, price and performance",
     "description": "A calculation, a quoted preview and a recorded execution answer different questions. Understand which one you are looking at before making a decision.",
     "lines": [
       "Read the value.",
@@ -1113,7 +1113,7 @@ export const standardPages=[
     "slug": "standard-market-ownership",
     "path": "/market/ownership/",
     "standard": true,
-    "title": "Reality-grade banking: understand the ownership and rights offered",
+    "title": "Reality-Grade Banking: understand the ownership and rights offered",
     "description": "Know which asset and share units you are acquiring, who has authority and what the original evidence actually establishes.",
     "lines": [
       "Buy defined rights.",
@@ -1183,7 +1183,7 @@ export const standardPages=[
     "slug": "standard-market-history",
     "path": "/market/history/",
     "standard": true,
-    "title": "Reality-grade banking: trade records and position continuity",
+    "title": "Reality-Grade Banking: trade records and position continuity",
     "description": "Keep the asset, share quantity, financial result and original attempt connected. Understand the position without losing the evidence behind it.",
     "lines": [
       "Every trade.",
@@ -1253,7 +1253,7 @@ export const standardPages=[
     "slug": "standard-market-costs",
     "path": "/market/costs/",
     "standard": true,
-    "title": "Reality-grade banking: fees, liquidity and available trade routes",
+    "title": "Reality-Grade Banking: fees, liquidity and available trade routes",
     "description": "A market is useful when its rights, costs and available execution are clear. Read the current operation and the source behind it.",
     "lines": [
       "Know the route.",

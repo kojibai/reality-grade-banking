@@ -45,22 +45,22 @@ it.each(['/feed/','/discover/','/booking/'])('ships complete social metadata in 
 it('presents the Registry under the standard in sharing metadata while preserving its hosted address',()=>{
  const html=applyPublicMetadata('<html><head></head><body></body></html>',publicPage('/registry/')!,image('/registry/'));
  const doc=new DOMParser().parseFromString(html,'text/html');
- expect(doc.title).toBe('Reality-grade Banking Conformance Register');
- expect(doc.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Reality-grade Banking');
+ expect(doc.title).toBe('Reality-Grade Banking Conformance Register');
+ expect(doc.querySelector('meta[property="og:site_name"]')?.getAttribute('content')).toBe('Reality-Grade Banking');
  expect(doc.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://bankeiz.com/registry/');
 });
 
 it.each([
- ['/learn/','Reality-grade Banking'],
- ['/learn/guides/','Reality-grade Banking'],
- ['/learn/reality-grade-banking/','Reality-grade Banking'],
- ['/learn/proof-native-economy/','Reality-grade Banking'],
- ['/standards/','Reality-grade Banking'],
- ['/institutions/','Reality-grade Banking'],
- ['/developers/','Reality-grade Banking'],
- ['/build/','Reality-grade Banking'],
- ['/accept/','Reality-grade Banking'],
- ['/conformance/','Reality-grade Banking'],
+ ['/learn/','Reality-Grade Banking'],
+ ['/learn/guides/','Reality-Grade Banking'],
+ ['/learn/reality-grade-banking/','Reality-Grade Banking'],
+ ['/learn/proof-native-economy/','Reality-Grade Banking'],
+ ['/standards/','Reality-Grade Banking'],
+ ['/institutions/','Reality-Grade Banking'],
+ ['/developers/','Reality-Grade Banking'],
+ ['/build/','Reality-Grade Banking'],
+ ['/accept/','Reality-Grade Banking'],
+ ['/conformance/','Reality-Grade Banking'],
  ['/schemas/','Receiz'],
  ['/guide/','Bankeiz'],
  ['/merchant/','Bankeiz'],
@@ -78,12 +78,12 @@ it.each([
 });
 
 it.each([
- ['/build/','Reality-grade Banking'],
- ['/accept/','Reality-grade Banking'],
- ['/conformance/','Reality-grade Banking'],
+ ['/build/','Reality-Grade Banking'],
+ ['/accept/','Reality-Grade Banking'],
+ ['/conformance/','Reality-Grade Banking'],
  ['/schemas/','RECEIZ SDK'],
  ['/merchant/',null],
- ['/registry/','Reality-grade Banking'],
+ ['/registry/','Reality-Grade Banking'],
 ])('uses the %s subject and preserves the bank logo in its generated sharing artwork', (path,subject)=>{
  const doc=new DOMParser().parseFromString(shareCardSvg(publicPage(path)!),'image/svg+xml');
  const labels=[...doc.querySelectorAll('text')].map(node=>node.textContent);

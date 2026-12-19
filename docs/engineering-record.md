@@ -2,7 +2,7 @@
 
 **The proof-native economy has an open receiving standard, a working
 application and a public method for checking other implementations.**
-Reality-grade Banking brings all three together. The independent receiver
+Reality-Grade Banking brings all three together. The independent receiver
 gets the original evidence, the rule for interpreting it, the code that
 applies the rule and a test that exposes a wrong answer.
 
@@ -13,7 +13,7 @@ applies the rule and a test that exposes a wrong answer.
 **A standard for the receiver.** Sending a payment starts an exchange. The
 receiving system still needs to establish who owns the value, what backs it,
 who authorized the move and whether the same funding already produced a
-credit. The Reality-grade Banking profile specifies the evidence and the
+credit. The Reality-Grade Banking profile specifies the evidence and the
 refusals that protect each answer. The [first major release](releases/1.0.0.md)
 puts that specification beside a working application and its verifier.
 

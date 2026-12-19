@@ -56,9 +56,13 @@ it('leads with the complete system and uses direct language in public release co
   'CHANGELOG.md':read('CHANGELOG.md').split(/^## /m)[1],
   'release image':json('public/social/manifest.json').images['/releases/'].alt,
  };
+ for(const {alt} of Object.values(json('public/social/manifest.json').images) as {alt:string}[]){
+  expect(alt).not.toMatch(/[Rr]eality-(?:grade Banking|Grade banking)\b/);
+ }
  for(const [path,body] of Object.entries(copy)){
   // Keep literal commands, package names, paths and source URLs intact.
   const prose=body.replace(/```[^]*?```|`[^`]*`|\]\([^)]+\)|https?:\/\/\S+/g,' ');
+  expect(prose,path).not.toMatch(/[Rr]eality-(?:grade Banking|Grade banking)\b/);
   expect(prose.match(/\b(?:may|can|should|could|might|would|AI)\b/gi),path).toBeNull();
  }
  for(const path of ['README.md',paths.notes,paths.system,paths.briefing,'/releases/']){

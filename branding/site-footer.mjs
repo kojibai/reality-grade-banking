@@ -28,7 +28,7 @@ export function siteFooter(currentPath,{learningControls=false,themeControl=lear
   h('div',{className:'site-footer-main'},
    h('div',{className:'site-footer-identity'},h(same('/')?'span':'a',{className:'site-footer-brand',...(same('/')?{}:{href:'/'}), 'aria-label':branding.applicationName+' home'},h('img',{src:'/icon.svg',width:30,height:30,alt:'',loading:'lazy'}),branding.wordmark),h('p',null,'Money and ownership.',h('br'),'Reality-grade banking.',h('br'),'Reality-grade infrastructure.')),
    ...footerGroups.map(group=>h('nav',{key:group.title,className:group.title==='For you'?'site-footer-audiences':undefined,'aria-label':group.title+' footer links'},h('h2',null,group.title),h('ul',null,...group.links.filter(([,url])=>!same(url)).map(([label,url])=>h('li',{key:url},h('a',{href:url},label))))))),
-  h('div',{className:'site-footer-base'},h('span',null,'Bankeiz · ',same('/learn/reality-grade-banking/')?'Reality-grade Banking':h('a',{href:'/learn/reality-grade-banking/'},'Reality-grade Banking')),themeControl?footerThemeControl():null,
+  h('div',{className:'site-footer-base'},h('span',null,'Bankeiz · ',same('/learn/reality-grade-banking/')?'Reality-Grade Banking':h('a',{href:'/learn/reality-grade-banking/'},'Reality-Grade Banking')),themeControl?footerThemeControl():null,
    h('nav',{'aria-label':'Policies and source'},
     ...footerNotices.filter(([,url])=>url!==source&&!same(url)).map(link),
     learningControls?h('span',{className:'site-footer-project'},link(sourceLink),
