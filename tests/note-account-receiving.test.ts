@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {expect,it} from 'vitest';
 import {createReceizIdentityKeyFile} from '@receiz/sdk';
 // Exercise the shipped composition, rather than a substitute crypto adapter.

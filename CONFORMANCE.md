@@ -14,7 +14,7 @@ No automatic certification or endorsement program exists here. An accurate indep
 
 ## Public results and shared terminology
 
-The Conformance Console shows the reference build's actual on-device checks and shows [recorded MCP evidence](docs/verification/2026-12-19-receiver-reference.json) separately. Its original-proof inspector verifies supported carried sources; it does not establish current spendability, acquire custody or authorize credit. Neither its matrix nor a passing reference run automatically assesses the visitor's institution or certifies Bankeiz.
+The Conformance Console shows the reference build's actual on-device checks and shows [recorded MCP evidence](docs/verification/2026-12-19-receiver-reference-130.1.0.json) separately. Its original-proof inspector verifies supported carried sources; it does not establish current spendability, acquire custody or authorize credit. Neither its matrix nor a passing reference run automatically assesses the visitor's institution or certifies Bankeiz.
 
 The public [coverage registry](src/conformance/coverage.json) maps every receiving
 requirement and Note continuity law to its normative contract, implementation,

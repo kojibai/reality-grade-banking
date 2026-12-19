@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import { expect, it } from 'vitest';
 import { appendReceizIdentityPortableState, createReceizIdIdentity, projectReceizIdentityAccount } from '@receiz/sdk';
 import { initializeFreshBankAccount } from '../src/receiz/new-account-genesis';
