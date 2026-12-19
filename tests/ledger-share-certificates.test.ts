@@ -4,3 +4,15 @@ function record(kind='export'){return parsePublicNetworkPage('actions',{ok:true,
 it.each(['export','import'])('shows the exact quantity-scaled event and current value for certificate %s using the existing index',kind=>{const r=record(kind),index=indexLedgerValues(source),event=ledgerValueForRecord(r,index),live=ledgerCurrentAssetValue(r,index);expect(activityCategory(r)).toBe('transactions');expect(ledgerRecordTitle(r)).toBe(kind==='export'?'Shares withdrawn':'Shares deposited');expect(event.amountUsdCents).toBe(String(BigInt(Math.round(publicSigilUsdAtPulse(seed,pulse-10)*100))*2500000n/1000000n));expect(event.basis).not.toBe('payment');expect(live?.amountUsdCents).toBe(String(BigInt(Math.round(publicSigilUsdAtPulse(seed,pulse)*100))*2500000n/1000000n));const periods=ledgerAssetPeriods(r,index);expect(periods?.ALL.length).toBeGreaterThan(2);expect(periods?.ALL.at(-1)?.usdCents).toBe(live?.amountUsdCents);const receipt=readReceiptLink(receiptLink(r,event)!);expect(receipt.details?.certificate).toMatchObject({shareQuantityMicro:'2500000'});});
 it('does not invent the missing quantity on an older receipt or use a conflicting asset reference',()=>{const r=record(),index=indexLedgerValues(source);expect(ledgerValueForRecord({...r,details:{}},index).amountUsdCents).toBeNull();expect(ledgerValueForRecord({...r,valueOperands:{...r.valueOperands,marketItemId:'foreign-asset'}},index).amountUsdCents).toBeNull();});
 it('reuses a carried Original from the same Ledger feed when that asset is absent from the global valuation index',async()=>{const {mergePublicRecords,publicMarketRecord}=await import('../src/receiz/public-network');const {parsePublicMarket}=await import('../src/receiz/public-market');const item=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:'extra',receizId:'extra',title:'Extra',pulse:String(seed.claimPulse),livePulseSeed:seed}]}}).items[0];const actions=parsePublicNetworkPage('actions',{ok:true,actions:[{id:'export-extra',actionKind:'market.share.export',pulse:String(pulse-10),certificate:{noteToken:'share_source_carried_extra',marketItemId:item.id,assetId:item.assetId,shareQuantityMicro:'2500000'}}]}).records;const r=mergePublicRecords(actions,[publicMarketRecord(item)]).find(r=>r.sourceId==='export-extra')!;expect(r.valueOperands?.proofValuation?.seed).toEqual(seed);expect(ledgerValueForRecord(r,indexLedgerValues(source)).amountUsdCents).not.toBeNull();expect(ledgerAssetPeriods(r,indexLedgerValues(source))?.ALL.length).toBeGreaterThan(2);});
+
+it('reads each certificate once and leaves unaffected rows untouched',async()=>{
+ const {enrichLedgerCertificateReferences}=await import('../src/receiz/ledger-share-certificate');
+ const known=record();let reads=0;
+ const counted={...known,details:{...known.details,get certificate(){reads++;return known.details!.certificate;}}};
+ const input=[counted];
+ expect(enrichLedgerCertificateReferences(input)).toBe(input);
+ expect(reads).toBe(1);
+ const ordinary=[{...known,kind:'record'}];
+ expect(enrichLedgerCertificateReferences(ordinary)).toBe(ordinary);
+ expect(reads).toBe(1);
+});

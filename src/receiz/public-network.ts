@@ -79,11 +79,19 @@ export function sameRecordedValue(left:unknown,right:unknown):boolean {
   return keys.length===other.length&&keys.every(key=>Object.prototype.hasOwnProperty.call(right,key)&&sameRecordedValue((left as Record<string,unknown>)[key],(right as Record<string,unknown>)[key]));
 }
 function recordedCoordinate(record:PublicRecord):bigint|null {
-  return record.kaiUpulse?BigInt(record.kaiUpulse):record.pulse?BigInt(record.pulse)*1_000_000n:null;
+  const {kaiUpulse,pulse}=record;
+  return kaiUpulse?BigInt(kaiUpulse):pulse?BigInt(pulse)*1_000_000n:null;
 }
 export function mergePublicRecords(known: readonly PublicRecord[], incoming: readonly PublicRecord[]): PublicRecord[] {
   let changed=false;
-  const records = new Map(known.map(item => [item.id, item])); for (const item of incoming) {
+  // Keep the canonical input order when a small head arrives. A map built
+  // directly from the rows avoids one temporary entry array per held event.
+  const records = new Map<string,PublicRecord>();
+  for (const row of known) records.set(row.id,row);
+  const unique=records.size===known.length;
+  let replaced=false;
+  const added:PublicRecord[]=[];
+  for (const item of incoming) {
     const previous=records.get(item.id);let merged=retainLedgerAssetTrade(previous,mergeTransferEvidence(previous,item));
     if(previous?.authority==='account-source-projection'&&item.authority===previous.authority&&item.kind===previous.kind&&item.sourceId===previous.sourceId){
       const conflict=previous.accountFlowConflict||item.accountFlowConflict||previous.accountFlow&&item.accountFlow&&previous.accountFlow!==item.accountFlow;
@@ -100,23 +108,44 @@ export function mergePublicRecords(known: readonly PublicRecord[], incoming: rea
     }
     const retained=retainLedgerFundingContext(previous,retainLedgerCurrencyActivity(previous,merged));
     if(previous&&sameRecordedValue(previous,retained))continue;
+    if(previous)replaced=true;
+    else if(unique&&known.length)added.push(retained);
     changed=true;records.set(item.id,retained);
   }
   // Raw callers may supply unordered or duplicate rows. Reuse only when the
   // complete existing list already has the same canonical ordering/content.
-  if(!changed&&records.size===known.length){
-    let ordered=true,previous:bigint|null=null;
+  if(unique&&!replaced&&known.length){
+    // Sort only additions. Check the held order while merging, so late
+    // arrivals and equal coordinates never require another history sort.
+    // Stable ties keep the held row first, including undated records.
+    added.sort(compareRecords);
+    const result=changed?new Array<PublicRecord>(records.size):undefined;
+    let previous:bigint|null=null,offset=0;
+    let next=added.length?recordedCoordinate(added[0]):null;
     for(let i=0;i<known.length;i++){
       const current=recordedCoordinate(known[i]);
-      if(i>0&&(previous===null&&current!==null||previous!==null&&current!==null&&current>previous)){ordered=false;break;}
+      if(i&&current!==null&&(previous===null||current>previous)){
+        return enrichLedgerCertificateReferences([...records.values()].sort(compareRecords));
+      }
+      if(result){
+        while(next!==null&&(current===null||next>current)){
+          result[i+offset]=added[offset];
+          offset++;
+          next=offset<added.length?recordedCoordinate(added[offset]):null;
+        }
+        result[i+offset]=known[i];
+      }
       previous=current;
     }
-    if(ordered)return known as PublicRecord[];
+    if(!result)return known as PublicRecord[];
+    for(;offset<added.length;offset++)result[known.length+offset]=added[offset];
+    return enrichLedgerCertificateReferences(result);
   }
-  return enrichLedgerCertificateReferences([...records.values()].sort((left, right) => {
-    const a = recordedCoordinate(left), b = recordedCoordinate(right);
-    return a !== null && b !== null && a !== b ? a > b ? -1 : 1 : a !== null && b === null ? -1 : a === null && b !== null ? 1 : 0;
-  }));
+  return enrichLedgerCertificateReferences([...records.values()].sort(compareRecords));
+}
+function compareRecords(left:PublicRecord,right:PublicRecord){
+  const a=recordedCoordinate(left),b=recordedCoordinate(right);
+  return a!==null&&b!==null&&a!==b?a>b?-1:1:a!==null&&b===null?-1:a===null&&b!==null?1:0;
 }
 /** Append supported fields only beneath the same immutable transaction source.
  * A repeated thin projection cannot erase its already carried event snapshot. */

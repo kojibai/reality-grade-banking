@@ -92,3 +92,29 @@ it('retains richer repeated metadata and exact later additions instead of compar
  const newest=parsePublicNetworkPage('actions',{ok:true,actions:[{id:'new',actionKind:'record',pulse:3}]}).records;
  expect(mergePublicRecords(changed,newest).map(row=>row.sourceId)).toEqual(['new','held']);
 });
+
+it('reads each held coordinate once for a repeated or strictly newer head and preserves exact stable ties',()=>{
+ const make=(id:string,pulse:number)=>parsePublicNetworkPage('actions',{ok:true,actions:[{id,actionKind:'record',pulse}]}).records[0];
+ let reads=0;
+ const held=Array.from({length:512},(_,i)=>{
+  const row=make('held-'+i,512-i);
+  return {...row,get kaiUpulse(){reads++;return row.kaiUpulse;}};
+ });
+ expect(mergePublicRecords(held,[])).toBe(held);
+ expect(reads).toBe(512);
+ reads=0;
+ const next=mergePublicRecords(held,[make('middle',513),make('newest',514)]);
+ expect(reads).toBe(512);
+ expect(next.slice(0,2).map(row=>row.sourceId)).toEqual(['newest','middle']);
+ expect(next.slice(2).every((row,i)=>row===held[i])).toBe(true);
+ reads=0;
+ const tied={...make('tie',1),kaiUpulse:'512000000'};
+ const mixed=mergePublicRecords(held,[tied,make('older',10),make('older',10)]);
+ expect(reads).toBe(512);
+ expect(mixed.slice(0,3).map(row=>row.sourceId)).toEqual(['held-0','tie','held-1']);
+ expect(mixed.filter(row=>row.sourceId==='older')).toHaveLength(1);
+ const undated={...make('undated',1),pulse:null,kaiUpulse:null};
+ const last={...undated,id:'actions:last',sourceId:'last'};
+ expect(mergePublicRecords([held[0],undated],[last,make('zero',0)]).map(row=>row.sourceId)).toEqual(['held-0','zero','undated','last']);
+ expect(mergePublicRecords([],[])).toEqual([]);
+});

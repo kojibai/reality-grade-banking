@@ -17,15 +17,26 @@ export function certificateShareValue(cents:string,quantity:string){return Strin
  * projections in the same ledger window. Missing or conflicting references
  * never receive invented asset identity or quantity. */
 export function enrichLedgerCertificateReferences(records:PublicRecord[]):PublicRecord[]{
+ // Resolve each movement once. A window without certificates needs no
+ // valuation lookup and no second list of every unrelated event.
+ const movements=new Map<number,LedgerShareCertificate>();
+ for(let i=0;i<records.length;i++){
+  const facts=ledgerShareCertificate(records[i]);
+  if(facts)movements.set(i,facts);
+ }
+ if(!movements.size)return records;
  const models=new Map<string,NonNullable<NonNullable<PublicRecord['valueOperands']>['proofValuation']>|null>();
  for(const record of records){const proof=record.source==='proofs'?record.valueOperands?.proofValuation:null;if(!proof||record.sourceId!==proof.marketItemId)continue;const prior=models.get(proof.marketItemId);models.set(proof.marketItemId,prior===null||prior&&JSON.stringify(prior)!==JSON.stringify(proof)?null:proof);}
  const bindings=new Map<string,LedgerShareCertificate|null>();
- for(const record of records){const facts=ledgerShareCertificate(record);if(!facts?.marketItemId)continue;const held=bindings.get(facts.noteToken);bindings.set(facts.noteToken,held===null||held&&(held.marketItemId!==facts.marketItemId||held.assetId&&facts.assetId&&held.assetId!==facts.assetId)?null:facts);}
- return records.map(record=>{
-  const facts=ledgerShareCertificate(record),binding=facts&&bindings.get(facts.noteToken);if(!facts)return record;
+ for(const facts of movements.values()){if(!facts.marketItemId)continue;const held=bindings.get(facts.noteToken);bindings.set(facts.noteToken,held===null||held&&(held.marketItemId!==facts.marketItemId||held.assetId&&facts.assetId&&held.assetId!==facts.assetId)?null:facts);}
+ let result:PublicRecord[]|undefined;
+ for(const [i,facts] of movements){
+  const record=records[i],binding=bindings.get(facts.noteToken);
   const certificate=!facts.marketItemId&&binding?.marketItemId&&(!facts.assetId||!binding.assetId||facts.assetId===binding.assetId)?{...facts,marketItemId:binding.marketItemId,...(binding.assetId?{assetId:binding.assetId}:{})}:facts;
   const proof=certificate.marketItemId?models.get(certificate.marketItemId):null,carried=!record.valueOperands?.proofValuation&&proof&&(!certificate.assetId||proof.assetId===certificate.assetId)?proof:null;
-  if(certificate===facts&&!carried)return record;
-  return{...record,details:{...record.details,certificate:{...certificate}},valueOperands:{...record.valueOperands,...(certificate.marketItemId?{marketItemId:certificate.marketItemId}:{}),...(certificate.assetId?{assetId:certificate.assetId}:{}),...(carried?{proofValuation:carried}:{})}};
- });
+  if(certificate===facts&&!carried)continue;
+  result??=records.slice();
+  result[i]={...record,details:{...record.details,certificate:{...certificate}},valueOperands:{...record.valueOperands,...(certificate.marketItemId?{marketItemId:certificate.marketItemId}:{}),...(certificate.assetId?{assetId:certificate.assetId}:{}),...(carried?{proofValuation:carried}:{})}};
+ }
+ return result??records;
 }
