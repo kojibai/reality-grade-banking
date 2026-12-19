@@ -6,7 +6,7 @@ import {useEmittedNativeProofRuntime} from './helpers/native-proof-runtime';
 import{valueExplainerContent}from'../scripts/value-explainer-template.mjs';
 import{mountValueExplainer}from'../src/value-explainer/main';
 const held=vi.hoisted(()=>({pulse:14710100,uPulse:14710100000123n}));
-vi.mock('@receiz/sdk',async original=>({...await original<typeof import('@receiz/sdk')>(),receizKaiNow:()=>({pulse:held.pulse,uPulse:held.uPulse})}));
+vi.mock('../src/receiz/display-kai',()=>({displayCoordinate:()=>({...held}),prepareDisplayKai:async()=>{}}));
 const bytes=readFileSync('tests/fixtures/public-essay-record.png');
 beforeEach(useEmittedNativeProofRuntime);
 afterEach(()=>{document.body.replaceChildren();vi.restoreAllMocks();vi.unstubAllGlobals();held.pulse=14710100;held.uPulse=14710100000123n;});

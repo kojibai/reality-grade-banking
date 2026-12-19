@@ -1,3 +1,4 @@
+import {checkRestartValuation} from '../tests/browser/restart-valuation.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile,rm} from 'node:fs/promises';
@@ -80,6 +81,7 @@ async function assertPanelContrast(surface, text){
 let browser,passed=false;
 try{
  browser=await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE?{executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{})});
+ await checkRestartValuation(browser,origin);
  {
   const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark',javaScriptEnabled:false,serviceWorkers:'block'});
   const page=await context.newPage();

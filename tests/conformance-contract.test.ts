@@ -34,7 +34,7 @@ it('returns a canonical refusal as adapter output instead of crashing the adapte
 
 it('reopens the unchanged sealed v1 public Original under installed 130 and refuses a rehashed release substitution',async()=>{
  const installed=JSON.parse(readFileSync(new URL('../node_modules/@receiz/sdk/package.json',import.meta.url),'utf8'));
- expect(installed.version).toBe('130.0.0');
+ expect(installed.version).toBe('130.1.0');
  const {openSealedConformanceEvidenceObject}=await import('../src/conformance/receiz-evidence-seal');
  const {contractCases,verifyContractTranscript}=await import('../src/conformance/contract');
  const {caseDigest}=await import('../src/conformance/assessment');
@@ -55,13 +55,18 @@ it('reopens the unchanged sealed v1 public Original under installed 130 and refu
  expect(recorded.requestDigest).toBe('ea49dc89d271b9a171717c0921081539965f789d13878281ef11b0be5d0df6f1');
  expect(await caseDigest(recorded.request)).toBe(recorded.requestDigest);
  expect((await contractCases(original.object.report.nonce)).find(test=>test.id===id)?.request).toEqual(recorded.request);
- const substituted=structuredClone(original.object.report),changed=substituted.cases.find(test=>test.id===id)!;
- changed.request.input.release=installed.version;
- changed.requestDigest=await caseDigest(changed.request);
- expect(changed.requestDigest).not.toBe(recorded.requestDigest);
- expect(changed.requestDigest).toBe('a249a75b870e6398458623eda6e26879c3c758b122c7003c889a0f4e81905667');
- expect((await verifyContractTranscript(substituted)).assessmentPassed).toBe(false);
- await expect(createConformanceEvidenceObject(substituted)).rejects.toThrow('EVIDENCE_PASSING_CONTRACT_REQUIRED');
+ for(const [version,digest] of [
+  ['130.0.0','a249a75b870e6398458623eda6e26879c3c758b122c7003c889a0f4e81905667'],
+  [installed.version,'d78bd0bedd215a7c850fd32c5ce03f91bb540f1ab1cc233169d50b0f78f1687c'],
+ ]){
+  const substituted=structuredClone(original.object.report),changed=substituted.cases.find(test=>test.id===id)!;
+  changed.request.input.release=version;
+  changed.requestDigest=await caseDigest(changed.request);
+  expect(changed.requestDigest).not.toBe(recorded.requestDigest);
+  expect(changed.requestDigest).toBe(digest);
+  expect((await verifyContractTranscript(substituted)).assessmentPassed).toBe(false);
+  await expect(createConformanceEvidenceObject(substituted)).rejects.toThrow('EVIDENCE_PASSING_CONTRACT_REQUIRED');
+ }
 },30_000);
 
 it('executes asset component checks in the documented standalone Node adapter',async()=>{

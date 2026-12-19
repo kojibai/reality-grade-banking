@@ -1,4 +1,4 @@
-import {receizKaiNow} from '@receiz/sdk';
+import {displayCoordinate} from '../receiz/display-kai';
 import type {SigilMetadataLite} from '@receiz/sdk/valuation';
 import {calculatePhiUsd} from './phi-usd';
 import {formatUsdCents} from './model';
@@ -10,13 +10,13 @@ export function mountPhiUsdCalculator(root:HTMLElement,download:(value:unknown,f
  const output=find('[data-phi-usd-result]'),rate=find('[data-phi-usd-rate]'),trace=find('[data-phi-usd-trace]'),error=find('[data-phi-usd-error]'),button=find<HTMLButtonElement>('[data-phi-usd-download]');
  let record:ReturnType<typeof calculatePhiUsd>|null=null,metadata:SigilMetadataLite|null=null,calculatedPhi='1',manualPhi='1';
  const paint=()=>{
-  coordinate.readOnly=true;coordinate.value=String(receizKaiNow().uPulse);amount.readOnly=source.value==='calculated';if(amount.readOnly)amount.value=calculatedPhi;
+  coordinate.readOnly=true;coordinate.value=String(displayCoordinate().uPulse);amount.readOnly=source.value==='calculated';if(amount.readOnly)amount.value=calculatedPhi;
   if(!metadata)return;
   try{
    const next=calculatePhiUsd(amount.value,coordinate.value,metadata);record=next;
    const update=(element:Element,value:unknown)=>{const text=String(value);if(element.textContent!==text)element.textContent=text;};
    update(output,formatUsdCents(next.usdCents));update(rate,`$${next.quote.usdPerPhi} per Φ`);error.textContent='';button.disabled=false;
-   const entries:[string,unknown][]=[['Live Kai µPulse',next.valuationKaiUPulse],['Whole Kai pulse',next.valuationKaiPulse],['Φ micro-units',next.amountPhiMicro],['Intrinsic premium',next.quote.premium],['Adoption coordinate',next.quote.adoption],['Moment rarity score',next.quote.rarityScore],...Object.entries(next.quote.multipliers),['Combined issuance multiplier',next.quote.issuanceMultiplier],['Φ per $ · q9',next.quote.phiPerUsd],['$ per Φ · q9',next.quote.usdPerPhi]];
+   const entries:[string,unknown][]=[['Valuation Kai µPulse',next.valuationKaiUPulse],['Whole Kai pulse',next.valuationKaiPulse],['Φ micro-units',next.amountPhiMicro],['Intrinsic premium',next.quote.premium],['Adoption coordinate',next.quote.adoption],['Moment rarity score',next.quote.rarityScore],...Object.entries(next.quote.multipliers),['Combined issuance multiplier',next.quote.issuanceMultiplier],['Φ per $ · q9',next.quote.phiPerUsd],['$ per Φ · q9',next.quote.usdPerPhi]];
    if(!trace.firstElementChild)trace.innerHTML=`<dl class="value-binding-list">${entries.map(([label])=>`<div><dt>${escape(label)}</dt><dd></dd></div>`).join('')}</dl><pre data-phi-usd-arithmetic></pre><details class="value-detail"><summary>Exact object inputs and pinned policies</summary><pre data-phi-usd-policies></pre></details>`;
    trace.querySelectorAll('dd').forEach((element,index)=>update(element,entries[index][1]));
    update(trace.querySelector('[data-phi-usd-arithmetic]')!,`Φ = ${next.trace.phi}\n$ per Φ = ${next.quote.usdPerPhi}\n$ = Φ × rate = ${next.trace.rawUsd}\n$ cents before rounding = ${next.trace.rawCents}\n$ cents = Math.round(Φ × rate × 100) = ${next.usdCents}`);

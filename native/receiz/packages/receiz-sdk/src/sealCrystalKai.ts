@@ -162,3 +162,7 @@ export function createSealCrystalKai(store: SealCrystalStore, verify: Verify) {
     },
   };
 }
+
+// Internal browser composition. A draft must check the exact same signed
+// history as the issuer, including the V4 payload and V114 head binding.
+export { open as verifySealAppend, idFor as sealHistoryId };

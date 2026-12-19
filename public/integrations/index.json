@@ -1,8 +1,8 @@
 {
   "schema": "bankeiz.payments.distribution.v1",
-  "version": "0.3.0",
-  "sdkVersion": "130.0.0",
-  "url": "/integrations/bankeiz-payments-0.3.0.tgz",
-  "sha256": "45e3ac8d04c21e0740b03536b6941eebe0b3dcaf0f908cf5de8dd23db9558a87",
-  "bytes": 79928
+  "version": "0.3.1",
+  "sdkVersion": "130.1.0",
+  "url": "/integrations/bankeiz-payments-0.3.1.tgz",
+  "sha256": "a33ea060f8113ec60248efa110348569dbff39b1c5c55cbf980cbac64eb6ad1e",
+  "bytes": 79931
 }

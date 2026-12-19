@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {displayPulse} from '../../receiz/display-kai';
-import {restoreOfflineKai} from '../../../node_modules/@receiz/sdk/dist/v124Kai.js';
+import {displayPulse,restoreDisplayKai} from '../../receiz/display-kai';
 import { indexLedgerValues,sameLedgerValueInputs,type LedgerValueIndex } from '../../receiz/ledger-value';
 import {readMarketDisplaySource,retainedMarketDisplaySource,useMarketDisplaySource} from '../../receiz/market-projection/display-source';
 import {preparedBankCatalogEnabled,preparedBankCatalogState} from '../../receiz/prepared-bank-catalog';
@@ -19,7 +18,7 @@ export function useLedgerValueSource(active: boolean) {
     // a head. A cold reader leaves the selected projection's own pulse intact.
     let alive=true;
     const tick=()=>{if(alive&&document.visibilityState==='visible')setPulse(displayPulse);};
-    void restoreOfflineKai().then(tick,()=>{});
+    void restoreDisplayKai().then(tick,()=>{});
     const timer=setInterval(tick,1000);
     return()=>{alive=false;clearInterval(timer);};
   },[active]);

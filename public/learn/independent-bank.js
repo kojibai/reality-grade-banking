@@ -35,7 +35,7 @@ export function init(){
  const play=()=>{const button=root.querySelector('[data-ib-play]');if(timer!==null){stop();return;}const tick=()=>{render((step+1)%3);timer=setTimeout(tick,2400);};button.setAttribute('aria-pressed','true');button.textContent='Pause sequence';timer=setTimeout(tick,reduced.matches?3200:1400);};
  const verify=async()=>{
   if(verification)return verification;
-  const button=root.querySelector('[data-ib-verify]');button.disabled=true;text('[data-ib-verifier-status]','Opening the exact synthetic fixtures and running the genuine v129 source and delivery-authority reader…');
+  const button=root.querySelector('[data-ib-verify]');button.disabled=true;text('[data-ib-verifier-status]','Opening the exact synthetic fixtures and running the installed source and delivery-authority reader…');
   verification=(async()=>{
    try{
     const url=new URL('/build-demo/v129/verify.mjs',location.origin).href;

@@ -3,6 +3,7 @@ import {
   prepareReceizKai as prepareLocalKai,
   prepareServerLedgerKai,
   recoveredKai,
+  localKaiProjection,
   recoveredServerHead,
   restoreOfflineKai as restoreLocalKai,
 } from "./kaiRecovery.js";
@@ -116,7 +117,7 @@ function createLiveKaiHead(held?: bigint) {
   if (held === undefined) resetLocalHeadForTests = () => { lastIssued = null; elapsedUs = undefined; };
   // The process issuer can be loaded first by either ESM or CommonJS.
   // Prepare the verifier-owned recovery closure this very issuer reads.
-  return Object.freeze(Object.assign(issue, { prepareServerLedgerKai, recoveredKai, recoveredServerHead, prepareLocalKai, restoreLocalKai }));
+  return Object.freeze(Object.assign(issue, { prepareServerLedgerKai, localKaiProjection, recoveredKai, recoveredServerHead, prepareLocalKai, restoreLocalKai }));
 }
 
 /** @internal Isolated causal successor of an admitted KaiSigil. This does
@@ -179,7 +180,15 @@ export function issueFreshSealKai(): ReceizKaiNow {
   return issueLiveKai("seal");
 }
 
-export function receizKaiNow(): ReceizKaiNow {
+/** Local projections may continue from a verified receipt with no credit
+ * for an unobserved interval. The default execution reader stays strict. */
+export function receizKaiNow(options?: Readonly<{ scope: "local" }>): ReceizKaiNow & { readonly unobserved?: true } {
+  if (options?.scope === "local" && installedKaiUpulse === undefined) {
+    const micro = issueLiveKai.localKaiProjection?.();
+    if (micro === undefined) return issueLiveKai();
+    if (micro <= 0n || micro > BigInt(Number.MAX_SAFE_INTEGER)) return fail("V124_KAI_NOW_RANGE_INVALID");
+    return Object.freeze({ pulse: Number(micro / 1_000_000n), uPulse: Number(micro), unobserved: true as const });
+  }
   return issueLiveKai();
 }
 

@@ -10,14 +10,9 @@ export function mountOriginalExample(root:HTMLElement){
   if(busy)return;busy=true;verify.disabled=true;tamper.disabled=true;
   const target=altered?challenge:status;target.textContent=altered?'Changing one essay character, repairing the PNG checksum, then verifying…':'Opening the complete sealed proof and reproducing its value on this device…';
   try{
-   const [{receizKaiNow,prepareReceizKai},{inspectOriginalExample,challengeOriginalExample},model]=await Promise.all([import('@receiz/sdk'),import('./example'),import('../value-explainer/model')]);
-   const file=await sample();
-   let coordinate:string;
-   try{coordinate=String(receizKaiNow().uPulse);}
-   catch(error){
-    if(!(error instanceof Error)||error.message!=='KAI_RECONNECT_REQUIRED')throw error;
-    await prepareReceizKai();coordinate=String(receizKaiNow().uPulse);
-   }
+   const [{displayCoordinate,prepareDisplayKai},{inspectOriginalExample,challengeOriginalExample},model]=await Promise.all([import('../receiz/display-kai'),import('./example'),import('../value-explainer/model')]);
+   const [file]=await Promise.all([sample(),prepareDisplayKai()]);
+   const coordinate=String(displayCoordinate().uPulse);
    if(altered){const rejected=await challengeOriginalExample(file,coordinate);target.textContent="Altered proof rejected. The edited content no longer matches the sealed proof. The original file is unchanged.";const detail=document.createElement("details");detail.className="originals-details";const summary=document.createElement("summary");summary.textContent="Verifier result";const code=document.createElement("code");code.textContent=rejected;detail.append(summary,code);target.replaceChildren(document.createTextNode(target.textContent),detail);return;}
    const result=await inspectOriginalExample(file,coordinate),p=result.projection;
    if(p.status!=='available')throw Error(`This source cannot be valued: ${p.code}`);

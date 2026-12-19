@@ -211,7 +211,7 @@
           "const": "1.0.0"
         },
         "receizVersion": {
-          "const": "130.0.0"
+          "const": "130.1.0"
         },
         "ruleset": {
           "const": "127.0.0"

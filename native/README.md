@@ -1,6 +1,6 @@
 # Matching native source · Receiz v130
 
-The SDK matches Receiz tag v130.0.0 at `7621ae640d67770e8616e23145d3217f79f13b65`. Bankeiz retains its application-specific composition and stable v129 artifact URLs. The generator inputs under `sdk-release-baselines/v130` reproduce the published SDK sealing core separately from the Bankeiz application patches. Each is checked against the source manifest. The coordinated SDK, MCP Server and AI Skills version is 130.0.0.
+The SDK matches Receiz v130.1.0 package source at `c671f9f07c2d66f1d7a19be7834ce75270acf9e6`. Bankeiz retains its application-specific composition and stable v129 artifact URLs. The generator inputs under `sdk-release-baselines/v130` reproduce the published SDK sealing core separately from the Bankeiz application patches. Each is checked against the source manifest. The coordinated SDK, MCP Server and AI Skills version is 130.1.0.
 
 This directory supplies the preferred source and build materials for the two native browser modules distributed by this reference application, plus the matching published SDK source. It is a deliberately scoped extraction, **not the Receiz host repository**. The exact files, SHA-256 hashes, upstream source archive provenance and original build inputs are recorded in [manifest.json](manifest.json).
 

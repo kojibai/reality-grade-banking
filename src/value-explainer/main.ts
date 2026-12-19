@@ -1,5 +1,5 @@
 import { SIGIL_VALUATION_POLICY, type SigilCalculationTerm, type SigilMetadataLite, type ReceizProofValueProjectionV129 } from '@receiz/sdk/valuation';
-import {prepareReceizKai,receizKaiNow} from '@receiz/sdk';
+import {prepareDisplayKai,displayCoordinate} from '../receiz/display-kai';
 import {walletPointTime} from '../receiz/wallet-series';
 import {mountPhiUsdCalculator} from './phi-usd-ui';
 import type {ProofDisplayFacts} from './proof';
@@ -67,7 +67,7 @@ export function mountValueExplainer(root: HTMLElement) {
   const addCashflow = find<HTMLButtonElement>('[data-value-add-cashflow]');
   const editStatus = find('[data-value-edit-status]');
   const evaluationInput=find<HTMLInputElement>('#value-evaluation');
-  const openingCoordinate=receizKaiNow();
+  const openingCoordinate=displayCoordinate();
   evaluationInput.readOnly=true;evaluationInput.value=String(openingCoordinate.pulse);
   let scenario: ValueScenario = { ...DEMO_SCENARIO,evaluationPulse:evaluationInput.value };
   let interval = sampleIllustration(scenario);
@@ -128,7 +128,7 @@ export function mountValueExplainer(root: HTMLElement) {
     event.preventDefault();
     demoError.hidden = true; demoError.textContent = '';
     try {
-      const coordinate=receizKaiNow();evaluationInput.value=String(coordinate.pulse);
+      const coordinate=displayCoordinate();evaluationInput.value=String(coordinate.pulse);
       const candidate = readScenario(evaluationInput.value);
       const next = sampleIllustration(candidate);
       scenario = candidate; interval = next; selected = interval.samples.length - 1;
@@ -157,7 +157,7 @@ export function mountValueExplainer(root: HTMLElement) {
     const button = proofForm.querySelector<HTMLButtonElement>('button[type=submit]');
     if (button) button.disabled = false;
   });
-  const runProof=async(coordinate=receizKaiNow())=>{
+  const runProof=async(coordinate=displayCoordinate())=>{
     proofEvaluation.value=String(coordinate.uPulse);
     const generation = ++proofGeneration;
     const data = new FormData(proofForm), file = proofForm.querySelector<HTMLInputElement>('#value-proof-file')!.files?.[0];
@@ -183,7 +183,7 @@ export function mountValueExplainer(root: HTMLElement) {
     finally { if (generation === proofGeneration) submit.disabled = false; }
   };
   proofForm.addEventListener('submit',event=>{event.preventDefault();void runProof();});
-  proofForm.querySelector('#value-proof-file')!.addEventListener('change',()=>{const captured=receizKaiNow();void runProof(captured);});
+  proofForm.querySelector('#value-proof-file')!.addEventListener('change',()=>{const captured=displayCoordinate();void runProof(captured);});
   const replayFile = find<HTMLInputElement>('[data-value-replay-file]');
   let replayGeneration = 0;
   replayFile.addEventListener('change', async () => {
@@ -206,7 +206,7 @@ export function mountValueExplainer(root: HTMLElement) {
 function boot() {
   const roots=document.querySelectorAll<HTMLElement>('[data-value-explainer]');
   if(!roots.length)return;
-  void prepareReceizKai().then(()=>roots.forEach(root=>{if(root.isConnected)mountValueExplainer(root);}),()=>{
+  void prepareDisplayKai().then(()=>roots.forEach(root=>{if(root.isConnected)mountValueExplainer(root);}),()=>{
     window.addEventListener('online',boot,{once:true});
   });
 }

@@ -29,6 +29,14 @@ type VerifiedSource = Readonly<{ ledgerId: string; sourceHead: string }>;
 type Observation = { signed: bigint; read: () => bigint; source?: VerifiedSource };
 let active: Observation | undefined;
 let pending: Promise<void> | undefined;
+// A lost reader can still carry the authenticated predecessor for a local
+// projection. Never use this observation for issuance or execution bounds.
+let local: Observation | undefined;
+export function localKaiProjection() {
+  // Counterless receipts also reopen at their signed predecessor. Report
+  // that scope only until a live observation supersedes it.
+  return active ? (active === unobserved ? active.read() : undefined) : local?.read();
+}
 // A counterless receipt proves a lower bound only. Keep that signed
 // predecessor usable immediately while a live request runs independently.
 let unobserved: Observation | undefined;
@@ -64,14 +72,19 @@ export function recoveredServerHead() {
   return { ...active.source, kaiUpulse: String(active.read()) };
 }
 
-function resume(signed: bigint, current: bigint, source?: VerifiedSource) {
+function observation(signed: bigint, current: bigint, source?: VerifiedSource): Observation {
   const now = performance.now.bind(performance);
   const start = now();
-  active = { signed, ...(source ? { source } : {}), read() {
+  return { signed, ...(source ? { source } : {}), read() {
     const us = Math.round((now() - start) * 1000);
     if (!Number.isSafeInteger(us) || us < 0) throw Error("KAI_RECONNECT_REQUIRED");
     return current + microPulsesFromElapsedUsV124(BigInt(us));
   } };
+}
+
+function resume(signed: bigint, current: bigint, source?: VerifiedSource) {
+  active = observation(signed, current, source);
+  local = undefined;
 }
 
 async function restore(interval: ReturnType<typeof crystalInterval>, floor: bigint, heldIssuer?: (micro: bigint) => void) {
@@ -99,7 +112,8 @@ async function restore(interval: ReturnType<typeof crystalInterval>, floor: bigi
     // even if its counter cannot be correlated on this launch. This alone
     // never establishes a live observation for the global reader.
     if (micro > floor) heldIssuer?.(micro);
-    if (micro > floor && saved.invalidated !== true) {
+    const sampled = version === 3 && !noCounter && !heldIssuer && !active;
+    if (micro > floor && (saved.invalidated !== true || sampled)) {
       if (noCounter) {
         // Continue only from the signed predecessor. A replacement reader
         // cannot measure any time between receipt and this launch.
@@ -117,6 +131,14 @@ async function restore(interval: ReturnType<typeof crystalInterval>, floor: bigi
       if (heldIssuer && observed === undefined && interval.tick() === undefined) return higher(floor, micro);
       const advanced = interval.resume({ tickNs: saved.tick, kaiUpulse: String(micro) }, micro,
         observed, digest, saved.tick);
+      // A new reader can measure only this session. Recheck the regression
+      // marker even on later launches with an already invalidated interval.
+      // Neither its ticks nor a historical projection can restart global Kai.
+      if (sampled && !active && interval.resetDetected()) {
+        if (interval.counterRegressed()) local = undefined;
+        else if (!local || micro > local.read()) local = observation(micro, micro);
+      }
+      if (saved.invalidated === true) return higher(floor, micro);
       if (advanced !== undefined) {
         if (!active || active.signed < micro && advanced >= active.read()) resume(micro, advanced);
       } else if (interval.resetDetected()) {

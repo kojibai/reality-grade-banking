@@ -5,7 +5,7 @@ import {compatibleShareInventory,mergeShareInventory} from './market-share-inven
 import {retainPublicMomentManifest} from './public-asset-manifest';
 import { useCallback, useEffect, useMemo, useRef, useState,useSyncExternalStore,type SetStateAction } from 'react';
 import {marketDisplayPulse} from './market-projection/market-display-pulse';
-import {restoreOfflineKai} from '../../node_modules/@receiz/sdk/dist/v124Kai.js';
+import {restoreDisplayKai} from './display-kai';
 import { fetchPublicSports, mergePublicSports,retainPublicSportsInput,readStoredPublicSportsInput,restorePublicSportsInput,retainSelectedPublicSportsInput } from './public-sports';
 import { fetchPublicMarket,observePublicMarketMembership, refusesPublicMarketSelection, rememberPublicMarketResponse, retainPublicMarket, retainPublicProfileHeaders, reusePublicMarketResponse, fetchPublicQuotes, readRetainedPublicQuotes, mergePublicQuotes, parsePublicMarket, rememberPublicOriginalLocators, retainPublicArtwork, validatePublicQuotes, type PublicMarketCatalog } from './public-market';
 import {prepareMarketDisplaySource,useMarketDisplaySource,adoptMarketDisplaySource} from './market-projection/display-source';
@@ -333,7 +333,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     return () => { alive=false;clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); running.current?.abort(); running.current = null;quoteRead.current?.controller.abort();quoteRead.current=null;sportsRunning.current?.abort();sportsRunning.current=null; };
   }, [active, refresh,refreshSports,prepareMissingHints]);
   const followPulse=displayActive&&(active||prepareProfileDisplay);
-  useEffect(()=>{if(!followPulse)return;const update=()=>{if(document.visibilityState==='visible')setPulse(marketDisplayPulse);};void restoreOfflineKai().then(update,()=>{});const timer=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('pageshow',update);window.addEventListener('focus',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);window.removeEventListener('focus',update);};},[followPulse]);
+  useEffect(()=>{if(!followPulse)return;const update=()=>{if(document.visibilityState==='visible')setPulse(marketDisplayPulse);};void restoreDisplayKai().then(update,()=>{});const timer=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('pageshow',update);window.addEventListener('focus',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);window.removeEventListener('focus',update);};},[followPulse]);
   // The dock changes which prices we show, not the operands. Keep only this
   // pulse's full projection, and never build it for an account-only read.
   const pricing=active&&displayActive&&pulse>0;
