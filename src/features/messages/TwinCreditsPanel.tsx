@@ -22,7 +22,7 @@ import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
 const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(m=>({default:m.TwinUpgradePanel})));
 
 const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',use:'Use for replies'} as const;
-export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onReceive?():void;onFunded?():void}){
+export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=()=>{},account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onReceive?():void;onFunded?():void;onRefresh?():void}){
  const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);
  const offline=useDeviceOffline(active);
  useEffect(()=>{if(active)void session.open(account,offline);},[session,active,account,offline]);
@@ -56,6 +56,11 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
  const pool=identity.operations&&observedPool?.assetId!==neuronAssetId?undefined:observedPool;
  const view=useHeldAssetSources(identity,active,0,identity.readHeldDeposits??null);
  const {receipts,ready}=useHeldCurrencyReceipts(identity,active);
+ // Share the wallet's coalesced portfolio discovery. Received units arrive
+ // through the same verified holding event as other connected currencies.
+ useEffect(()=>{
+   if(active&&!offline)void identity.refreshHeldCurrencyPositions?.().catch(()=>{ /* Keep the held position. */ });
+ },[active,offline,identity]);
  const official=identity.operations?neuronAssetId:undefined;
  const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,official??pool?.assetId),[view.sources,receipts,official,pool?.assetId]);
  const quantity=position?.quantity;
@@ -93,33 +98,42 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
  useEffect(()=>{
    if(active&&settledView)session.rememberTotal(total);
  },[active,settledView,total,session]);
- const [selection,select]=useState<{owner:OpenIdentity;action:Exclude<keyof typeof actions,'receive'>;id?:string;position?:typeof position;personal:bigint;held:bigint}>();
+ type Action=Exclude<keyof typeof actions,'receive'>;
+ const [selection,select]=useState<{owner:OpenIdentity;action:Action;id?:string;position?:typeof position;opened:boolean}>();
  const current=selection?.owner===identity?selection:undefined;
  const action=current?.action;
- const choose=(next:Exclude<keyof typeof actions,'receive'>)=>select({owner:identity,action:next,id:position?.id??marketId,
-   position:available?position:undefined,held:walletUnits,
-   personal:pool?.paused||showWalletOnly?0n:personal});
+ const eligible=pool?.paused||showWalletOnly?0n:personal;
+ const canMove=!!marketId&&(available||eligible>0n);
+ const choose=(next:Action)=>select({owner:identity,action:next,id:marketId,
+   position:available?position:undefined,opened:next==='buy'||next==='use'||canMove});
+ // A tap can precede the first owner observation. Open the selected editor
+ // once, then keep its review or receipt mounted even after sending all units.
+ useEffect(()=>{
+   if(active&&current&&!current.opened&&canMove&&(!current.id||current.id===marketId)){
+     select({...current,opened:true,id:marketId,position:available?position:undefined});
+   }
+ },[active,current,canMove,marketId,available,position]);
  const [plans,showPlans]=useState(false);
  const back=()=>{showPlans(false);select(undefined);};
  const backButton=<button className="bank-messaging-back" type="button" onClick={back}><ChevronLeft size={15}/>Back to Neurons</button>;
  if(plans)return <Suspense fallback={backButton}><TwinUpgradePanel identity={identity} initialReview backLabel="Back to Neurons" onBack={()=>showPlans(false)} onUpgraded={()=>{showPlans(false);void session.balance();}}/></Suspense>;
  const assetId=current?.id;
  const intent=action==='send'||action==='sell'?action:undefined;
- const unavailable=intent&&!current?.position&&!current?.personal;
+ const unavailable=intent&&!current?.opened;
  if(current&&action&&assetId&&!unavailable)return <>
    {backButton}
    <Suspense fallback={<p>Opening {actions[action]}…</p>}>
      {action==='send'?<Send key={assetId} identity={identity}
        selected={current.position?.source??{neuronId:assetId,title:'Neuron'}}
        holding={available&&position?.id===assetId?position.source:null}
-       prepaidUnits={current.personal} sheetNavigation onRefresh={()=>{}} onBack={back}
+       prepaidUnits={eligible} sheetNavigation onRefresh={onRefresh} onBack={back}
        onPrepaid={()=>session.refreshAfterSettlement()}/>:
       <Trade key={assetId+action} identity={identity} initialDigest={assetId} heldView={view}
-       neuronBalance={action==='sell'?{held:current.held,personal:current.personal}:undefined}
+       neuronBalance={action==='sell'?{held:position?.id===assetId?walletUnits:0n,personal:eligible}:undefined}
        nativeAssetId={assetId} assetName="Neuron" mode={action==='use'?'sell':action}
        twin={action==='use'} publicCurrency={{symbol:'NEU',supplyMicro:current.position?.supplyMicro??String(BigInt(pool?.units??'0')*1000000n),
          priceUsdCentsPerUnit:'1',issueOnPurchase:true,issuerControls:true,preset:'currency'}}
-       onRefresh={()=>{if(action==='use')session.refreshAfterSettlement();}}
+       onRefresh={()=>{if(action==='use')session.refreshAfterSettlement();onRefresh();}}
        onPrepaid={()=>session.refreshAfterSettlement()}/>}
    </Suspense>
  </>;
@@ -170,7 +184,7 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
          choose(key);
        }}>{actions[key]}</button>;
      })}</div>
-     {unavailable&&<p role="status" className="small-copy">{available?'Your Wallet is ready. Select '+intent+' to continue.':!ready||view.busy?'Checking your Wallet…':
+     {unavailable&&<p role="status" className="small-copy">{!ready||view.busy?'Checking your Wallet…':
        !pool?'No NEU confirmed in Wallet. Reconnect to verify your prepaid Neurons.':
        pool.paused?'New purchases and prepaid issuance are paused.':
        'You need NEU in your Wallet to '+intent+'. Buy or receive NEU first.'}</p>}

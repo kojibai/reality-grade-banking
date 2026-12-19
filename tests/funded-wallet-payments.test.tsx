@@ -22,12 +22,14 @@ test('regular Send reviews and confirms the local funded Wallet while offline', 
   const wallet = { warm: vi.fn(), outgoing: async () => null, review: vi.fn(async () => heldReview),
     confirm: vi.fn(async () => ({ qr: null, operationId: 'retained' })) };
   const connected = vi.fn();
-  const identity = { binding: { artifactSha256: 'a'.repeat(64) }, fundedWallet: async () => wallet, walletSend: connected } as unknown as OpenIdentity;
+  const identity = { binding: { artifactSha256: 'a'.repeat(64) }, witnessedWallet:vi.fn(), fundedWallet: async () => wallet, walletSend: connected } as unknown as OpenIdentity;
   document.body.append(host);
   try {
     await act(async () => root.render(<LiveSend identity={identity} wallet={null}
       initialRequest={{ recipient: 'recipient', amount: '1.00' }} onClose={() => {}} />));
+    expect(host.textContent).toContain('Pay offline with a witness');
     await click(host, 'Review payment');
+    expect(host.textContent).not.toContain('Pay offline with a witness');
     expect(wallet.review).toHaveBeenCalledWith({ recipient: 'recipient', amountUsdCents: '100', note: '', nearby: false });
     expect(host.textContent).toContain('Composite balance');
     expect(host.textContent).toContain('funded Wallet balance');
@@ -35,6 +37,7 @@ test('regular Send reviews and confirms the local funded Wallet while offline', 
     await click(host, 'Send payment');
     expect(wallet.confirm).toHaveBeenCalledWith(heldReview);
     expect(connected).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain('Pay offline with a witness');
     expect(host.textContent).toContain('Wallet will deliver the signed payment when this device reconnects.');
   } finally {
     await act(async () => root.unmount());
@@ -471,4 +474,29 @@ test('reopening Receive leaves hidden history alone and keeps one confirmation l
     expect(inbox.list).toHaveBeenCalledOnce();
   }finally{act(()=>root.unmount());}
   expect(listeners.size).toBe(0);
+});
+
+test('witness payment belongs to the editable Send form and never accompanies a payment receipt', async () => {
+  const host=document.createElement('div'), root=createRoot(host);
+  document.body.append(host);
+  const review={digest:'review',recipientLabel:'@receiver',amountUsdCents:'100',quote:{amountPhiMicro:'1000000',settledUsdCents:'100',ecosystemUsdCents:'0'}};
+  const wallet={status:async()=>null,prepare:vi.fn(async()=>review),discard:vi.fn(),
+    execute:vi.fn(async()=>({status:'recorded',clientNonce:'payment',transferId:'transfer'}))};
+  const identity={binding:{artifactSha256:'a'.repeat(64)},walletSend:async()=>wallet,witnessedWallet:vi.fn()} as unknown as OpenIdentity;
+  const label='Pay offline with a witness';
+  try {
+    await act(async()=>root.render(<LiveSend identity={identity} wallet={null} initialRequest={{recipient:'receiver',amount:'1.00'}} onClose={()=>{}}/>));
+    expect(host.textContent).toContain(label);
+    await click(host,'Review payment');
+    expect(host.textContent).not.toContain(label);
+    await act(async()=>host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+    await click(host,'Send payment');
+    expect(host.textContent).toContain('Payment sent.');
+    expect(host.textContent).not.toContain(label);
+    await click(host,'Send another payment');
+    expect(host.textContent).toContain(label);
+    expect(wallet.prepare).toHaveBeenCalledOnce();
+    expect(wallet.execute).toHaveBeenCalledOnce();
+    expect(identity.witnessedWallet).not.toHaveBeenCalled();
+  } finally { await act(async()=>root.unmount());host.remove(); }
 });

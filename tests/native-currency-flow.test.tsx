@@ -21,7 +21,7 @@ import type { AssetComposerDraft } from '../src/receiz/asset-composer';
 import type { PublicMarketItem } from '../src/receiz/public-market';
 import type { HeldDeposit } from '../src/receiz/deposit-source';
 import { publicNativeAssetBinding } from '../src/receiz/native-asset-public-binding';
-import { retainPublicAsset } from '../src/receiz/public-asset-page';
+import { neuronAssetId, retainPublicAsset } from '../src/receiz/public-asset-page';
 import * as governanceDirectory from '../src/receiz/governance-directory';
 import * as currencyGovernance from '../src/receiz/currency-governance';
 import { governanceSchema } from '../src/receiz/governance-documents';
@@ -762,4 +762,37 @@ it('reopens signed NEU settings without offering a fixed price or another issuan
    expect(review.input?.()).toEqual({kind:'manage-currency',assetDigest:head,changes:{salesPaused:true}});
    expect(readPublicAsset).toHaveBeenCalledOnce();
  }finally{await act(async()=>root.unmount());}
+});
+
+
+it.each(['Send','Sell'])('continues a pending NEU %s when a received holding arrives and reuses the same position',async action=>{
+ const host=document.createElement('div'),root=createRoot(host),held=heldCurrency();
+ Object.assign(held.nativeAsset!,{assetId:neuronAssetId,symbol:'NEU',custody:'connected-wallet'});
+ held.nativeAsset!.currency={...held.nativeAsset!.currency!,policy:{kind:'fixed-reserve-pool',preset:'currency',
+   issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+ let rows:HeldDeposit[]=[];
+ const readHeldDeposits=vi.fn(async()=>rows),refreshHeldCurrencyPositions=vi.fn(async()=>{}),operations=vi.fn();
+ const identity={binding:{artifactOwnerReceizId:'receiver.receiz.id'},knownDeposits:()=>rows,readHeldDeposits,
+   refreshHeldCurrencyPositions,operations} as unknown as OpenIdentity;
+ const render=()=>act(async()=>root.render(<TwinCreditsPanel account identity={identity} onBack={()=>{}}/>));
+ const click=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
+ vi.stubGlobal('fetch',vi.fn(async()=>{throw Error('Price offline');}));
+ try{
+  await render();await click(action);await render();
+  expect(operations).not.toHaveBeenCalled();
+  rows=[held];
+  await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+  await vi.waitFor(()=>expect(host.textContent).toContain(action==='Send'?'Whole units to send':'Sell NEU'));
+  await click('All');
+  if(action==='Send')await act(async()=>enter(host,'Recipient','@receiver'));
+  expect(review.input?.()).toMatchObject({assetId:neuronAssetId,kind:action==='Send'?'send-ownership':'sell-share',quantityMicro:'2000000'});
+  rows=[{...held,nativeAsset:{...held.nativeAsset!,quantityMicro:'1000000',sourceKaiUPulse:'100000001'}}];
+  await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+  expect(()=>review.input?.()).toThrow(/available/);
+  await click('All');
+  expect(review.input?.()).toMatchObject({quantityMicro:'1000000'});
+  expect(refreshHeldCurrencyPositions).toHaveBeenCalledOnce();
+  expect(readHeldDeposits).toHaveBeenCalledTimes(3);
+  expect(operations).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });
