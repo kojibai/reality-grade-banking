@@ -13,8 +13,10 @@ import {publicSportsQuoteAtPulse} from './market-projection/project';
 import {readWalletFundingAttribution,readWalletFundingLinks} from './ledger-wallet-fifo';
 
 type RelationIndex=Map<string,PublicRecord[]>;
+const noReferences:readonly string[]=[];
 function references(record:PublicRecord){
  const v=record.valueOperands;
+ if(!v?.assetId&&!v?.marketItemId&&!v?.objectId&&!v?.collectibleId&&!record.evidence.objectId&&!record.details?.fundingLinks&&!record.details?.fundingAttribution)return noReferences;
  const funding=[...(readWalletFundingLinks(record.details?.fundingLinks)??[]),...(readWalletFundingAttribution(record.details?.fundingAttribution)?.parts.flatMap(part=>part.sources)??[])];
  return [...new Set([v?.assetId,v?.marketItemId,v?.objectId,v?.collectibleId,record.evidence.objectId,...funding.flatMap(source=>[source.assetId,source.marketItemId])].filter((key):key is string=>!!key))];
 }

@@ -27,3 +27,36 @@ it('requests updated public details after a profile edit rather than treating a 
  const stream=createPublicProfileDirectoryStream({fetch:async()=>new Response(new ReadableStream<Uint8Array>({start(value){controller=value;}}),{headers:{'content-type':'text/event-stream'}}),receive,refresh});
  try{controller.enqueue(new TextEncoder().encode('data: '+JSON.stringify({type:'profile',card})+'\n\n'));await vi.waitFor(()=>expect(receive).toHaveBeenCalledOnce());await vi.waitFor(()=>expect(refresh).toHaveBeenCalledWith(true));}finally{stream.close();}
 });
+
+it('dispatches split CRLF inventory events immediately, coalescing only notices already received together',async()=>{
+ let controller!:ReadableStreamDefaultController<Uint8Array>;
+ const refresh=vi.fn(),encode=(s:string)=>new TextEncoder().encode(s);
+ const stream=createPublicProfileDirectoryStream({
+  fetch:async()=>new Response(new ReadableStream<Uint8Array>({start(c){controller=c;}}),{headers:{'content-type':'text/event-stream'}}),
+  receive:async()=>{},refresh
+ });
+ const notice='data: {"type":"refresh","scope":"inventory"}';
+ try{
+  controller.enqueue(encode(notice+'\r'));
+  controller.enqueue(encode('\n\r'));
+  controller.enqueue(encode('\n'+notice+'\n\n'+notice+'\n\n'));
+  await vi.waitFor(()=>expect(refresh).toHaveBeenCalledExactlyOnceWith(true,'inventory'));
+  controller.enqueue(encode(notice+'\r\n\r'));
+  controller.enqueue(encode('\n'));
+  await vi.waitFor(()=>expect(refresh).toHaveBeenCalledTimes(2));
+  expect(refresh).toHaveBeenLastCalledWith(true,'inventory');
+ }finally{stream.close();}
+});
+
+it('registers one error handler per stalled inventory read while still notifying the observer of later packets',async()=>{
+ const read=Promise.resolve(),caught=vi.spyOn(read,'catch');
+ const refresh=vi.fn(()=>read),packet=new TextEncoder().encode('data: {"type":"refresh","scope":"inventory"}\n\n');
+ const stream=createPublicProfileDirectoryStream({
+  fetch:async()=>new Response(new ReadableStream<Uint8Array>({start(c){for(let i=0;i<100;i++)c.enqueue(packet);}}),{headers:{'content-type':'text/event-stream'}}),
+  receive:async()=>{},refresh
+ });
+ try{
+  await vi.waitFor(()=>expect(refresh).toHaveBeenCalledTimes(100));
+  expect(caught).toHaveBeenCalledOnce();
+ }finally{stream.close();caught.mockRestore();}
+});

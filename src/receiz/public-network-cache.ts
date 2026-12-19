@@ -1,10 +1,12 @@
+import {sha256} from '../../native/npm/noble--hashes@2.3.0/sha2.js';
+import {bytesToHex} from '../../native/npm/noble--hashes@2.3.0/utils.js';
 import { PUBLIC_SOURCES, PUBLIC_NETWORK_INSPECTION_VERSION, mergePublicRecords, type PublicRecord, type PublicSource } from './public-network';
 import {safeLedgerSourceUrl} from './ledger-receipts';
 import {readLedgerDetails} from './ledger-inspection';
 import {readLedgerValueOperands} from './ledger-value';
 import type {PublicLedgerFileReview} from './public-ledger-proof';
 
-export interface PublicNetworkCache { records: PublicRecord[]; capturedAt: string | null;inspectionVersion?:number;coverage: { source: PublicSource; complete: boolean; anchorIds?: string[]; observedAt?: number }[]; }
+export interface PublicNetworkCache { appliedSeed?:string; records: PublicRecord[]; capturedAt: string | null;inspectionVersion?:number;coverage: { source: PublicSource; complete: boolean; anchorIds?: string[]; observedAt?: number }[]; }
 export function parsePublicNetworkCache(input: unknown): PublicNetworkCache {
   const value = input as { schema?: string; authority?: string; inspectionVersion?:unknown;records?: (PublicRecord&{detailsRef?:unknown})[]; detailContexts?:unknown[];capturedAt?: string; coverage?: PublicNetworkCache['coverage'] };
   if (!value || value.schema !== 'receiz.bank.public-ledger-cache.v1' || value.authority !== 'public-source-projection' || !Array.isArray(value.records) || value.records.length > 100_000 || !Array.isArray(value.coverage)) throw new Error('A public-only discovery cache is required.');
@@ -33,23 +35,32 @@ async function database(): Promise<IDBDatabase> { return new Promise((resolve, r
 }); }
 export async function loadPublicNetworkCache(): Promise<PublicNetworkCache | null> {
   try { const db = await database(); try { const input = await new Promise<unknown>((resolve, reject) => { const request = db.transaction('public').objectStore('public').get('network'); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); if (!input) return null; const cache = parsePublicNetworkCache(input);
+    const applied=(input as {appliedSeed?:unknown}).appliedSeed;
+    if(typeof applied==='string'&&/^[0-9a-f]{64}$/.test(applied))cache.appliedSeed=applied;
     // Older caches did not distinguish complete anchors from interrupted additions.
     cache.coverage = cache.coverage.map(item => ({ ...item, complete: item.complete && Array.isArray(item.anchorIds) })); return cache; } finally { db.close(); } } catch { return null; }
 }
-export async function loadPublicNetworkSeed(signal?: AbortSignal): Promise<PublicNetworkCache | null> {
+export async function loadPublicNetworkSeed(signal?: AbortSignal, trackDelivery=false): Promise<PublicNetworkCache | null> {
   try {
     const response = await fetch('/receiz-public-ledger.json.gz.bin', { signal, credentials: 'omit' });
     if (!response.ok || !response.body || Number(response.headers.get('content-length')) > 8 * 1024 * 1024) return null;
     const decodedByTransport = response.headers.get('content-encoding')?.includes('gzip');
     if (!decodedByTransport && typeof DecompressionStream === 'undefined') return null;
-    const stream = decodedByTransport ? response.body : response.body.pipeThrough(new DecompressionStream('gzip'));
+    // Keep a delivery hint for the exact compressed bytes actually received.
+    // Never trust a field in the downloaded document or infer from a date.
+    const digest=trackDelivery&&!decodedByTransport&&typeof TransformStream!=='undefined'?sha256.create():null;
+    const stream = digest ? response.body.pipeThrough(new TransformStream<Uint8Array<ArrayBuffer>,Uint8Array<ArrayBuffer>>({
+      transform(bytes,controller){digest.update(bytes);controller.enqueue(bytes);}
+    })).pipeThrough(new DecompressionStream('gzip')) : decodedByTransport?response.body:response.body.pipeThrough(new DecompressionStream('gzip'));
     const reader = stream.getReader(); const chunks: Uint8Array[] = []; let size = 0;
     // The seed uses the same compact public wire and decoded bound as its
     // prepared document and Saved Ledger carrier. The transport stays bounded.
     try { for (;;) { const chunk = await reader.read(); if (chunk.done) break; size += chunk.value.length; if (size > 64 * 1024 * 1024) throw new Error('Public cache exceeds capacity.'); chunks.push(chunk.value); } }
     catch (cause) { await reader.cancel().catch(() => {}); throw cause; }
     const bytes = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
-    return parsePublicNetworkCache(JSON.parse(new TextDecoder().decode(bytes)));
+    const parsed=parsePublicNetworkCache(JSON.parse(new TextDecoder().decode(bytes)));
+    if(digest)parsed.appliedSeed=bytesToHex(digest.digest());
+    return parsed;
   } catch { return null; }
 }
 function mergeCaches(previous:PublicNetworkCache|null,cache:PublicNetworkCache):PublicNetworkCache{
@@ -118,12 +129,19 @@ export async function savePublicLedgerDisplayCache(review:PublicLedgerFileReview
 let queued:PublicNetworkCache|null=null,writing:Promise<boolean>|null=null;
 /** Coalesce the same task's updates immediately, then retain only the newest
  * pending snapshot during a write. No component cleanup cancels this queue. */
-export function savePublicNetworkCache(cache:PublicNetworkCache):Promise<boolean>{
+export function savePublicNetworkCache(cache:PublicNetworkCache,persist?:(value:PublicNetworkCache,local:()=>Promise<boolean>)=>Promise<boolean>):Promise<boolean>{
   try { queued=queued?mergeCaches(queued,cache):cache; } catch { return Promise.resolve(false); }
   if(!writing)writing=Promise.resolve().then(async()=>{
     let saved=true;
-    try{while(queued){const next=queued;queued=null;saved=await writePublicNetworkCache(next)&&saved;}return saved;}
-    finally{writing=null;}
+    try{
+      while(queued){
+        const next=queued;
+        queued=null;
+        const local=()=>writePublicNetworkCache(next);
+        saved=await (persist?persist(next,local):local())&&saved;
+      }
+      return saved;
+    }finally{writing=null;}
   });
   return writing;
 }

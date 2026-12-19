@@ -9,3 +9,10 @@
 .account-appearance-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:9px;padding:4px;border-radius:10px;background:var(--bank-surface-subtle,#edf1f6)}
 .account-appearance-choices button{min-height:38px;border-radius:7px;color:var(--bank-text-secondary,#344d6b);font-size:12px;font-weight:550}
 .account-appearance-choices button[aria-pressed=true]{background:var(--bank-info-surface,#fff);color:var(--bank-link,#244dcb);box-shadow:0 1px 5px #132e4b1a;font-weight:650}
+.account-feedback{margin-top:0;border-top:0}
+.account-feedback button[role=switch]{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:0 3px;color:var(--navy);font-size:13px;font-weight:550}
+.account-feedback button[role=switch] span{display:flex;align-items:center;width:38px;height:23px;padding:3px;border-radius:16px;background:var(--bank-text-muted,#52667e)}
+.account-feedback button[aria-checked=true] span{background:var(--bank-action,#3159bd);justify-content:flex-end}
+.account-feedback button[role=switch] span::after{content:'';width:17px;height:17px;border-radius:50%;background:white;box-shadow:0 1px 3px #091b3c52,inset 0 -1px 1px #091b3c1a}
+.account-feedback p{margin:0 3px 5px;font-size:12px;color:var(--bank-text-muted,#52667e)}
+@media (forced-colors:active){.account-feedback button[role=switch] span{border:1px solid ButtonText}.account-feedback button[role=switch] span::after{background:ButtonText}}

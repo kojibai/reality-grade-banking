@@ -10,6 +10,8 @@ export function restorePublicNetworkRows(cache:PublicNetworkCache|null,seed:Publ
  // carries its canonical rows directly, including certificate references.
  if(!seed)return cache?.records??[];
  if(!cache)return seed.records;
+ // Empty observations can still carry authoritative membership removals.
+ if(!cache.records.length)return seed.records.filter(row=>!['graph','proofs'].includes(row.source)||!cache.coverage.some(item=>item.source===row.source&&item.complete));
  const held=new Map(cache?.records.map(row=>[row.id,row])??[]),seedRows=seed?.records??[],seedById=new Map(seedRows.map(row=>[row.id,row]));
  const allowedSeed=seedRows.filter(row=>!held.has(row.id)&&(!['graph','proofs'].includes(row.source)||!cache?.coverage.some(source=>source.source===row.source&&source.complete)));
  const enriched=(cache?.records??[]).map(row=>{

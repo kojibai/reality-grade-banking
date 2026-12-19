@@ -182,3 +182,62 @@ it('refuses an incomplete native response rather than borrowing prepared complet
  vi.resetModules();const {publicMarketMiddleware:read}=await import('../server/public-market'),input=nativeMembership(1);input.transport.publicMembership.itemCount=2;
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json(input)));let status=0;await read({method:'GET',url:'/api/bank/public-market/membership',headers:{}}as IncomingMessage,{setHeader:vi.fn(),writeHead:(code:number)=>{status=code;},end:vi.fn()}as unknown as ServerResponse,vi.fn());expect(status).toBe(503);
 });
+
+it.each(['membership','quotes'])('shares overlapping %s publication reads only before dispatch',async kind=>{
+ const reads:Array<(response:Response)=>void>=[];
+ const fetcher=vi.fn<typeof fetch>(()=>new Promise<Response>(resolve=>reads.push(resolve)));
+ vi.stubGlobal('fetch',fetcher);
+ function result(id:string){
+  return kind==='membership'
+   ?Response.json({ok:true,transport:{publicMembership:membership(1),publicOriginals:[{id,receizId:id,title:id}]}},{headers:selectedHeaders})
+   :Response.json({ok:true,data:{schema:'receiz.market.public-snapshot.v1',liveMarkets:[{itemId:id,priceUsd:2}]}});
+ }
+ async function request(index:number){
+  let status=0,body='';
+  await publicMarketMiddleware({method:'GET',headers:{},url:'/api/bank/public-market/'+kind+'?afterPublication='+index.toString(16).padStart(64,'0')} as IncomingMessage,
+   {setHeader(){},writeHead(code:number){status=code;},end(bytes:Uint8Array){body=new TextDecoder().decode(bytes);}} as unknown as ServerResponse,vi.fn());
+  expect(status).toBe(200);
+  const value=JSON.parse(body);
+  return kind==='membership'?value.transport.publicOriginals[0].id:value.data.liveMarkets[0].itemId;
+ }
+ const first=request(1),same=request(1);
+ expect(reads).toHaveLength(1);
+ const burst=Array.from({length:128},(_,i)=>request(i+2));
+ await new Promise<void>(resolve=>setTimeout(resolve,0));
+ expect(reads).toHaveLength(2);
+ const newer=request(200);
+ await new Promise<void>(resolve=>setTimeout(resolve,0));
+ expect(reads).toHaveLength(3);
+ reads[2](result('newest'));expect(await newer).toBe('newest');
+ reads[1](result('second'));expect(await Promise.all(burst)).toEqual(Array(128).fill('second'));
+ reads[0](result('first'));expect(await Promise.all([first,same])).toEqual(['first','first']);
+ const next=request(201);expect(reads).toHaveLength(4);
+ reads[3](result('next'));expect(await next).toBe('next');
+ for(const [,options] of fetcher.mock.calls)expect(options).toMatchObject({cache:'no-store',credentials:'omit',headers:{}});
+});
+
+it('only reuses an identical body during overlapping reads and preserves each response ETag',async()=>{
+ const releases:Array<(response:Response)=>void>=[];
+ vi.stubGlobal('fetch',vi.fn(()=>new Promise<Response>(resolve=>releases.push(resolve))));
+ async function request(i:number){
+  let status=0,body:Uint8Array|undefined,etag='';
+  await publicMarketMiddleware({method:'GET',headers:{},url:'/api/bank/public-market/membership?afterPublication='+String(i).repeat(64)} as IncomingMessage,
+   {setHeader(name:string,value:string){if(name==='ETag')etag=value;},writeHead(code:number){status=code;},end(bytes:Uint8Array){body=bytes;}} as unknown as ServerResponse,vi.fn());
+  return {body,status,etag};
+ }
+ const reply=(i:number,title:string,etag:string)=>releases[i](Response.json({ok:true,transport:{publicMembership:membership(1),publicOriginals:[{id:'same',receizId:'same',title}]}},{headers:{etag}}));
+ const a=request(1),b=request(2);
+ await new Promise<void>(resolve=>setTimeout(resolve,0));
+ const c=request(3);
+ await new Promise<void>(resolve=>setTimeout(resolve,0));
+ const d=request(4);
+ await new Promise<void>(resolve=>setTimeout(resolve,0));
+ reply(0,'first','"one"');const first=await a;
+ reply(1,'first','"two"');const second=await b;
+ expect(first.status).toBe(200);expect(second.status).toBe(200);
+ expect(second.body).toBe(first.body);expect(second.etag).toBe('"two"');
+ reply(2,'changed','"two"');const different=await c;
+ expect(different.status).toBe(200);
+ expect(JSON.parse(new TextDecoder().decode(different.body)).transport.publicOriginals[0].title).toBe('changed');
+ releases[3](new Response(null,{status:503}));expect((await d).status).toBe(503);
+});

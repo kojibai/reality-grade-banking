@@ -154,3 +154,33 @@ it('a committed inventory notice refreshes only membership and coalesces in-flig
   expect(directory.mock.calls.length).toBe(before);
  }finally{stream.close();stop();}
 });
+
+it('starts membership first, reuses sorted hints and rebases a new owner selection between pages',async()=>{
+ const rows=Array.from({length:131},(_,i)=>head(131-i));
+ let selected:PublicMarketCatalog={...empty(),publicProfileHeads:rows};
+ const events:string[]=[],pages:string[][]=[];
+ const iterate=vi.spyOn(rows,Symbol.iterator);
+ const observer=createPublicProfileDirectoryObserver({
+  selected:()=>selected,publish:next=>{selected=next;},
+  membership:async()=>{events.push('membership');return null;},
+  fetch:async(_path,options)=>{
+   events.push('directory');
+   const known=JSON.parse(new Headers(options?.headers).get('x-receiz-held-profile-heads')??'[]') as ReturnType<typeof descriptor>[];
+   pages.push(known.map(value=>value.userId));
+   if(pages.length===1)return Response.json(page([],uid(64)));
+   if(pages.length===2){
+    selected={...selected,publicProfileHeads:[head(134),head(130)]};
+    return Response.json(page([],uid(128)));
+   }
+   return Response.json(page([]));
+  }
+ });
+ const stop=observer.subscribe();
+ try{
+  await observer.refresh();
+  expect(events).toEqual(['membership','directory','directory','directory']);
+  expect(pages).toEqual([Array.from({length:64},(_,i)=>uid(i+1)),Array.from({length:64},(_,i)=>uid(i+65)),[uid(130),uid(134)]]);
+  // Once to bind the original selection, once to sort its first page.
+  expect(iterate).toHaveBeenCalledTimes(2);
+ }finally{stop();iterate.mockRestore();}
+});

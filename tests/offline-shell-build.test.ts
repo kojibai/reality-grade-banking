@@ -14,6 +14,7 @@ it('versions complete final pages and fixed-path native resources and includes l
     for (const file of ['ledger.js', 'ledger.css', 'ledger-reader.js']) await writeFile(join(dir, 'assets', file), file);
     await mkdir(join(dir, 'verify')); await writeFile(join(dir, 'verify/index.html'), 'public verifier'); await writeFile(join(dir, 'assets/verify.js'), 'verify');
     await writeFile(join(dir, 'assets/bank.js'), 'bank'); await writeFile(join(dir, 'assets/qr-decoder.js'), 'qr'); await writeFile(join(dir, 'assets/conformance.js'), 'console');
+    await writeFile(join(dir,'assets/public-network-worker-Abcdef78.js'),'public Ledger worker');
     await writeFile(join(dir,'assets/worker-Abcdef12.js'),'public projection worker');
     await writeFile(join(dir,'assets/composite-wallet-worker-Abcdef34.js'),'wallet worker');
     await writeFile(join(dir,'assets/pdf.worker.min-Abcdef56.mjs'),'lazy PDF worker');
@@ -71,7 +72,7 @@ it('versions complete final pages and fixed-path native resources and includes l
     expect(first.resources.some((v: { url: string }) => v.url === '/launch/iphone-402-874-3-portrait.png')).toBe(true);
     expect(first.resources.some((v: { url: string }) => v.url.includes('conformance'))).toBe(false);
     expect(first.runtimeAssets.some((v: { url: string }) => v.url==='/assets/conformance.js')).toBe(true);
-    for(const url of ['/assets/worker-Abcdef12.js','/assets/composite-wallet-worker-Abcdef34.js','/assets/pdf.worker.min-Abcdef56.mjs'])expect(first.resources.some(resource=>resource.url===url),url).toBe(true);
+    for(const url of ['/assets/public-network-worker-Abcdef78.js','/assets/worker-Abcdef12.js','/assets/composite-wallet-worker-Abcdef34.js','/assets/pdf.worker.min-Abcdef56.mjs'])expect(first.resources.some(resource=>resource.url===url),url).toBe(true);
     for(const url of ['/pay/checkout.html','/assets/checkout.js','/assets/checkout.css'])expect(first.resources.some((v:{url:string})=>v.url===url),url).toBe(true);
     expect(first.pages['/pay/checkout.html']).toBe('/pay/checkout.html');
     expect(first.pages).toMatchObject({ '/learn/': '/learn/', '/legal/': '/legal/', '/your-twin/':'/learn/','/your-twin':'/learn/','/in-action/':'/learn/','/in-action':'/learn/' });

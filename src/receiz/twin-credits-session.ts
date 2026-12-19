@@ -10,6 +10,16 @@ function createSession(identity:OpenIdentity){
  const display=identity.knownMessagingDisplay?.();
  const uid=identity.walletReceivingAddress?.()??identity.knownWallet?.()?.wallet.userId;
  const saved=display?.twinHistory?.neurons;
+ const shown=display?.twinHistory?.neuronTotal;
+ let lastTotal=uid&&display?.accountUid===uid&&shown?.ownerUid===uid?shown.units:undefined;
+ function rememberTotal(units:bigint){
+   const owner=identity.walletReceivingAddress?.()??uid;
+   if(!uid||owner!==uid||state.awaitingBalance||state.readError)return;
+   const value=units.toString();
+   if(lastTotal===value)return;
+   lastTotal=value;
+   identity.retainTwinHistory?.(uid,{neuronTotal:{ownerUid:uid,units:value}});
+ }
  if(uid&&display?.accountUid===uid&&saved?.ownerUid===uid&&(saved.grantRemaining==="0"||!!saved.expiresAt&&Date.parse(saved.expiresAt)>Date.now()))state.balance=saved;
  function keepBalance(balance:NonNullable<State['balance']>,expiresAt?:string){
    const owner=identity.walletReceivingAddress?.()??uid;
@@ -102,7 +112,11 @@ function createSession(identity:OpenIdentity){
  return{known:()=>state,subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},start,prepare,approve,check,
   newTopUp(){if(!state.settled)return;operation=null;quoteIntent=null;recoveredIntent=false;deposit=false;depositCredited=false;publish({checkout:null,funding:null,reserveEligible:true,fundingStarted:false,settled:false,uncertain:false,previewRate:undefined,amountUsd:null,error:'',notice:''});},
   retry(){if(deposit&&!state.checkout&&quoteIntent){const q=state.funding!.quote;return perform(async()=>{const cents=BigInt(q.cardShortfallUsdCents)<50n?'50':q.cardShortfallUsdCents,checkout=await identity.beginCardDeposit(creditFundingDollars(cents),true);if(checkout.amountUsdCents!==cents)throw Error('CREDIT_FUNDING_MISMATCH');publish({checkout,uncertain:false});},true);}return operation&&!state.checkout?run(operation):check();},
-  reflectBalance,open,select,refreshAfterSettlement,
+  reflectBalance,open,select,refreshAfterSettlement,rememberTotal,lastTotal:()=>lastTotal,
+  prepareAccountBalance(offline:boolean){
+    if(!offline&&identity.upgradeTwin&&!state.balance&&!state.awaitingBalance&&!state.readError&&!reading)
+      void readBalance(true);
+  },
   ensurePersonal(){
     if(identity.upgradeTwin&&!state.balance&&!state.awaitingBalance&&navigator.onLine!==false)void readBalance(false);
   },
@@ -114,3 +128,15 @@ function createSession(identity:OpenIdentity){
 /** Reopening this display retains the same native quote and purchase operation.
  * Choosing an amount never charges; exact approval precedes Reserve/card use. */
 export function twinCreditsSession(identity:OpenIdentity){let session=sessions.get(identity);if(!session){session=createSession(identity);sessions.set(identity,session);}return session;}
+
+/** Only for a visible Account preview. Reuse the panel's owner-scoped readers,
+ * never the purchase recovery, quote, live holdings refresh or a second cache. */
+export function prepareNeuronBalance(identity:OpenIdentity,offline:boolean){
+ if(!identity.walletReceivingAddress?.()&&!identity.knownWallet?.()?.wallet.userId)return;
+ const session=twinCreditsSession(identity);
+ if(session.lastTotal()!==undefined)return;
+ session.prepareAccountBalance(offline);
+ const receipts=identity.connectedCurrencyReceipts;
+ if(receipts&&!receipts.known())void receipts.read().catch(()=>{});
+ if(!identity.knownDeposits?.())void identity.readHeldDeposits?.().catch(()=>{});
+}

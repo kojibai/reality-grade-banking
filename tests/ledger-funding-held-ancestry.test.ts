@@ -78,3 +78,8 @@ it.each(['public-source-projection','account-source-projection'] as const)('open
   expect(fetch).not.toHaveBeenCalled();
  }finally{vi.unstubAllGlobals();}
 });
+
+it('opens an empty personal history without inspecting any public rows',()=>{
+ const sources=new Proxy(records(),{get(){throw Error('Unexpected public history read');}});
+ expect(enrichWalletFundingContext([],sources)).toEqual([]);
+});

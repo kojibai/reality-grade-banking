@@ -663,3 +663,24 @@ it('retains a live head before a pending cold read completes and restores the ad
   expect(network.read).not.toHaveBeenCalled();
  }finally{act(()=>reopened.unmount());}
 });
+
+it('does not reapply identical bundled history on complete cold reopen, and still checks live heads',async()=>{
+ const {createHash}=await import('node:crypto');
+ const {readFile}=await import('node:fs/promises');
+ const appliedSeed=createHash('sha256').update(await readFile('public/receiz-public-ledger.json.gz.bin')).digest('hex');
+ const records=page('actions',['retained']).records;
+ const coverage=['actions','wallet','graph','proofs'].map(source=>({source,complete:true,anchorIds:source==='actions'?[records[0].id]:[]}));
+ const held={records,coverage,inspectionVersion:4,capturedAt:null,appliedSeed};
+ network.read.mockRejectedValue(Error('offline'));
+ cache.load.mockResolvedValue(held);
+ await observe(async read=>{
+  expect(read().records.filter(row=>row.source==='actions')).toEqual(records);
+  expect(cache.seed).not.toHaveBeenCalled();
+  expect(network.read).toHaveBeenCalled();
+ });
+ for(const stale of [{...held,appliedSeed:'0'.repeat(64)},{...held,coverage:coverage.slice(1)}]){
+  cache.load.mockResolvedValue(stale);
+  cache.seed.mockClear();
+  await observe(async()=>{expect(cache.seed).toHaveBeenCalledOnce();});
+ }
+});

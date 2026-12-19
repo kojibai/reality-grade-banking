@@ -1,3 +1,4 @@
+import { beginFeedback } from '../../core/interaction-feedback';
 import {neuronAssetId} from '../../receiz/public-asset-page';
 import {NeuronFundingGap} from '../../receiz/neuron-funding';
 import { currencyPresets } from '../../receiz/currency-presets';
@@ -67,11 +68,13 @@ export function NativeOperation({ identity, input, inputKey, title, confirmLabel
     if (!review || !approved || running.current || !api.current) return;
     const ticket = generation.current; running.current = true; setBusy(true); setError('');setFailure(null);
     try {
+      const confirm = beginFeedback('approve','settled');
       const next = await api.current.execute(review, review.confirmationDigest);if(ticket===generation.current)await onResult?.(next);
       if (ticket === generation.current) {
         submittedSummary.current = currencySummary;
         setResult(next); setReview(null); held.current = null;
         if (next.status === 'committed') {
+          confirm();
           if (currencySummary) currencyTransfer?.onCommitted({...currencySummary,retentionWarning:next.retentionWarning});
           onRefresh();
         }

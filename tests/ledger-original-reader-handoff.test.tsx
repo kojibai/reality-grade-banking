@@ -24,11 +24,22 @@ it.each(['mine','public'] as const)('downloads the exact retained Original throu
  const record:PublicRecord={id:`proofs:handoff-${tab}`,sourceId:`handoff-${tab}`,source:'proofs',kind:'proof recorded',title:'Existing sealed Original',detail:'',time:'2026-11-07T13:20:35.856Z',actor:null,amountUsdCents:null,kaiUpulse:null,pulse:'15036873',sourceUrl:null,evidence:{artifactDigest:digest},details:{},authority:tab==='mine'?'account-source-projection':'public-source-projection'};
  network.records=tab==='public'?[record]:[];
  const host=document.createElement('div'),root=createRoot(host),files:File[]=[],fetcher=vi.fn(()=>{throw Error('No network for a held Original');});vi.stubGlobal('fetch',fetcher);
- vi.spyOn(URL,'createObjectURL').mockImplementation(value=>{files.push(value as File);return'blob:downloaded-original';});vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ vi.spyOn(URL,'createObjectURL').mockImplementation(value=>{files.push(value as File);return'blob:downloaded-original';});vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});
+ // Wait for the download itself. The first real SDK verification can outlast
+ // the polling helper's one-second default on a loaded runner.
+ let complete!:(link:HTMLAnchorElement)=>void;
+ const download=new Promise<HTMLAnchorElement>(resolve=>{complete=resolve;});
+ const clicks=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(function(this:HTMLAnchorElement){complete(this);});
  try{
   await act(async()=>root.render(<Ledger initialTab={tab} active={false} sourceReader={reader} personalHistory={tab==='mine'?{records:[record],available:true,completeAtSealedHead:true}:null}/>));
   expect(reader).not.toHaveBeenCalled();await act(async()=>host.querySelector<HTMLButtonElement>('.ledger-row-main .asset-row')!.click());expect(reader).not.toHaveBeenCalled();
-  await act(async()=>{host.querySelector<HTMLButtonElement>('.ledger-inspector-links [aria-label="Download original proof"]')!.click();await vi.waitFor(()=>expect(files).toHaveLength(1));});
+  const link=await act(async()=>{
+   host.querySelector<HTMLButtonElement>('.ledger-inspector-links [aria-label="Download original proof"]')!.click();
+   return download;
+  });
+  expect(clicks).toHaveBeenCalledOnce();
+  expect(link.getAttribute('href')).toBe('blob:downloaded-original');
+  expect(link.download).toBe('asset-content.receized.receizbundle');
   expect(files).toHaveLength(1);expect(files[0].name).toBe('asset-content.receized.receizbundle');expect(new Uint8Array(await files[0].arrayBuffer())).toEqual(bytes);expect(host.textContent).toContain('Retained Original downloaded');
   expect((await verifyReceizArtifact(new Uint8Array(await files[0].arrayBuffer()))).status).toBe('verified-artifact');expect(fetcher).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());}

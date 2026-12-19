@@ -132,7 +132,7 @@ export function projectMessagingDisplay(source:MessagingDisplaySource):Messaging
   }
   if(source.twinHistory){
     const twin=projectTwinHistoryDisplay(source.twinHistory,source.accountUid,retainedTwinSettings(source.twinHistory.settings,source.accountUid));
-    if(twin.selectedThreadKey||twin.threads.length||twin.directory.length||twin.settings||twin.work||twin.neurons)display.twinHistory=twin;
+    if(twin.selectedThreadKey||twin.threads.length||twin.directory.length||twin.settings||twin.work||twin.neurons||twin.neuronTotal)display.twinHistory=twin;
   }
   return display;
 }

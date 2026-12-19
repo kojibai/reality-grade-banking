@@ -94,10 +94,12 @@ export function useNativeAccount(custody = nativeCustody) {
       held.current?.dispose(); held.current = next; pending.current = false;refreshQueued.current=false;
       lastRead.current=null;
       setReceivedNotes(next.knownReceivedNotes?.()??[]);
+      // Check the exact observation once. Held history can contain many rows.
+      const complete = hasSettledAccountView(known);
       // One React commit: no admitted account shell with an absent chart.
-      hasObservation.current = true; setWallet(known.wallet); setObservedAt(known.observedAt); setWalletHistory(known.history ?? []); setHistoryComplete(hasSettledAccountView(known));
+      hasObservation.current = true; setWallet(known.wallet); setObservedAt(known.observedAt); setWalletHistory(known.history ?? []); setHistoryComplete(complete);
       setError(null); setSyncPending(false); setOpeningStage('ready'); setIdentity(next); setOpening(false); setBusy(false);
-      if(resume&&!hasSettledAccountView(known)&&known.history?.length){
+      if(resume&&!complete&&known.history?.length){
         // Same source preparation as before, after the retained account has
         // opened. A slow source cannot hold the saved account at halfway.
         setTimeout(()=>{

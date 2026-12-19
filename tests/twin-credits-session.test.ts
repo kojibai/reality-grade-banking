@@ -1,5 +1,6 @@
 import {expect,it,vi} from 'vitest';
-import {twinCreditsSession} from '../src/receiz/twin-credits-session';
+import {createHeldSourceView} from '../src/receiz/held-source-view';
+import {prepareNeuronBalance,twinCreditsSession} from '../src/receiz/twin-credits-session';
 import type {OpenIdentity} from '../src/receiz/native-identity';
 import type {TwinUpgradeInput} from '../src/receiz/twin-upgrade';
 it('retains one chosen top-up across chat navigation and retries the exact operation after an uncertain response',async()=>{
@@ -83,4 +84,41 @@ it('discards the pre-move allocation if its read completes after the signed Wall
  expect(session.known().balance?.totalRemaining).toBe('50');
  expect(session.known().awaitingBalance).toBe(false);
  expect(upgradeTwin).toHaveBeenCalledTimes(2);
+});
+
+it('shares a visible preview read with immediate Neurons opens without preparing a purchase',async()=>{
+ const local=vi.fn(async()=>[]),currency=vi.fn(async()=>[]),recover=vi.fn(async()=>null);
+ const held=createHeldSourceView({assertOpen(){},read:local});
+ const receipts=createHeldSourceView({assertOpen(){},read:currency});
+ const read=vi.fn(async()=>({accountUid:'owner',share:{personal:'19',visitors:'0',totalRemaining:'19',grantRemaining:'0',purchased:'19'}}));
+ const identity={walletReceivingAddress:()=> 'owner',knownDeposits:held.known,readHeldDeposits:held.read,connectedCurrencyReceipts:receipts,
+   upgradeTwin:read,recoverTwinCreditPurchase:recover} as unknown as OpenIdentity;
+ prepareNeuronBalance(identity,true);
+ expect(read).not.toHaveBeenCalled();
+ for(let i=0;i<50;i++)prepareNeuronBalance(identity,false);
+ expect(read).toHaveBeenCalledOnce();
+ expect(read).toHaveBeenCalledWith({action:'visitor-share'});
+ expect(recover).not.toHaveBeenCalled();
+ const session=twinCreditsSession(identity);
+ await Promise.all([session.open(true),held.read(),receipts.read()]);
+ expect(session.personalUnits()).toBe('19');
+ expect(local).toHaveBeenCalledOnce();
+ expect(currency).toHaveBeenCalledOnce();
+ expect(read).toHaveBeenCalledOnce();
+ expect(recover).toHaveBeenCalledOnce();
+});
+
+it('never replaces a held Neuron balance or retries a refused owner on preview rerenders',async()=>{
+ const balance={ownerUid:'me',totalRemaining:'19',grantRemaining:'0',purchasedRemaining:'19'};
+ const read=vi.fn(async()=>({accountUid:'other',creditsBalance:{...balance,totalRemaining:'9000'}}));
+ const identity={walletReceivingAddress:()=> 'me',knownMessagingDisplay:()=>({accountUid:'me',twinHistory:{neurons:balance}}),upgradeTwin:read} as unknown as OpenIdentity;
+ prepareNeuronBalance(identity,false);
+ expect(twinCreditsSession(identity).personalUnits()).toBe('19');
+ expect(read).not.toHaveBeenCalled();
+ const next={...identity,knownMessagingDisplay:()=>null};
+ prepareNeuronBalance(next,false);
+ await Promise.resolve();await Promise.resolve();
+ prepareNeuronBalance(next,false);
+ expect(read).toHaveBeenCalledOnce();
+ expect(twinCreditsSession(next).personalUnits()).toBeUndefined();
 });

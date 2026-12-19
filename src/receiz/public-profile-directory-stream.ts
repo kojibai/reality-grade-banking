@@ -14,14 +14,34 @@ export function createPublicProfileDirectoryStream(deps:{fetch:typeof fetch;rece
   try{
    const response=await deps.fetch('/api/bank/public-profile-directory/stream',{credentials:'omit',cache:'no-store',signal:abort.signal,headers:{accept:'text/event-stream'}});
    if(!response.ok||!response.headers.get('content-type')?.includes('text/event-stream')||!response.body){void response.body?.cancel();return;}
+   let observedRead:unknown;
    reader=response.body.getReader();const decoder=new TextDecoder();let buffer='',total=0;
    while(!closed&&visible()){
-    const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>16*1024*1024)throw Error('PUBLIC_PROFILE_STREAM_CAPACITY');buffer+=decoder.decode(part.value,{stream:true}).replace(/\r\n/g,'\n');if(buffer.length>2*1024*1024)throw Error('PUBLIC_PROFILE_EVENT_CAPACITY');let at;
+    const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>16*1024*1024)throw Error('PUBLIC_PROFILE_STREAM_CAPACITY');const chunk=decoder.decode(part.value,{stream:true});
+    // A CRLF split between network packets must still dispatch this event,
+    // without needing another heartbeat to complete the delimiter.
+    if(buffer.endsWith('\r')&&chunk.startsWith('\n'))buffer=buffer.slice(0,-1);
+    buffer+=chunk.replace(/\r\n/g,'\n');if(buffer.length>2*1024*1024)throw Error('PUBLIC_PROFILE_EVENT_CAPACITY');let at;
+    let inventoryNotice:string|undefined;
     while((at=buffer.indexOf('\n\n'))>=0){
-     const raw=buffer.slice(0,at);buffer=buffer.slice(at+2);const data=raw.split('\n').filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');if(!data)continue;
+     const raw=buffer.slice(0,at);buffer=buffer.slice(at+2);
+     if(raw===inventoryNotice)continue;
+     const data=raw.split('\n').filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');if(!data)continue;
      const value=JSON.parse(data) as Record<string,unknown>;if(closed||abort.signal.aborted)return;
+     // Adjacent notices already in this packet predate the same read.
+     // A later packet still triggers the existing trailing refresh.
+     if(value.type==='refresh'&&value.scope==='inventory'){
+      if(inventoryNotice===undefined){
+       // The observer tracks trailing notices. A stalled read needs just one
+       // rejection handler even when every packet carries another notice.
+       const read=deps.refresh(true,'inventory');
+       if(read!==observedRead){observedRead=read;void Promise.resolve(read).catch(()=>{});}
+      }
+      inventoryNotice=raw;continue;
+     }
+     inventoryNotice=undefined;
      if(value.type==='ready'){live=true;attempt=0;void Promise.resolve(deps.refresh()).catch(()=>{});}
-     else if(value.type==='refresh')void Promise.resolve(value.scope==='inventory'?deps.refresh(true,'inventory'):deps.refresh(true)).catch(()=>{});
+     else if(value.type==='refresh')void Promise.resolve(deps.refresh(true)).catch(()=>{});
      else if(value.type==='reconnect'){rotate=true;return;}
      else if(value.type==='profile'){
       const card=value.card as Record<string,unknown>|undefined;if(!card||!publicProfileDirectoryUid(card.userId))continue;

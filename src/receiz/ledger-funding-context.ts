@@ -165,10 +165,14 @@ export function retainLedgerFundingContext(before:PublicRecord|undefined,after:P
  * creates a relationship. Anonymous rows can never inherit account-only data. */
 export function retainLedgerFundingAncestors(records:readonly PublicRecord[],sources:readonly PublicRecord[]):PublicRecord[]{
  const contexts=new Map<PublicRecord,LedgerFundingContext>();
- for(const record of new Set([...records,...sources])){
+ // Keep first-seen order without allocating an array and a Set over the
+ // entire public history for a small personal selection.
+ for(const rows of records===sources?[records]:[records,sources])for(const record of rows){
+  if(!record.details?.fundingContext||contexts.has(record))continue;
   const context=readLedgerFundingContext(record.details?.fundingContext);
   if(context)contexts.set(record,context);
  }
+ if(!contexts.size)return records.slice();
  const families=new Map<PublicRecord['authority'],object>();
  function family(authority:PublicRecord['authority']){
   const held=families.get(authority);if(held)return held;

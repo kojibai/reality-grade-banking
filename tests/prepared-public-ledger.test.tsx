@@ -158,8 +158,22 @@ describe('prepared public Ledger',()=>{
   const html=await renderPreparedDependentDocument({material,generation:createHash('sha256').update(material).digest('hex'),path:'ledger/proofs',template:readFileSync('dist/ledger/index.html','utf8')});
   document.body.innerHTML=html.replace(/<script\b[^>]*\bsrc=[^>]*>[\s\S]*?<\/script>/g,'').replace(/<link\b[^>]*>/g,'');const actualSeed=(await readPublicLedgerDocumentSeed())!;const script=html.match(/<script id="public-ledger-document-seed" type="application\/json">([\s\S]*?)<\/script>/)![1],wires=JSON.parse(script).snapshotGzip.map((packet:{gzipB64u:string})=>JSON.parse(gunzipSync(Buffer.from(packet.gzipB64u,'base64url')).toString())),decoded=actualSeed.snapshot,evidence={ledgerHtmlBytes:Buffer.byteLength(html),seedBytes:Buffer.byteLength(script),contexts:wires.reduce((total:number,wire:{detailContexts:unknown[]})=>total+wire.detailContexts.length,0),records:decoded.records.length,proofs:decoded.records.filter(row=>row.source==='proofs').length,target:decoded.records.filter(row=>row.sourceId.includes(process.env.BANK_LEDGER_TARGET_ID??target)).map(row=>({id:row.id,title:row.title,sourceUrl:row.sourceUrl})),inspectionVersion:decoded.inspectionVersion};
   const retained=parsePublicNetworkCache(JSON.parse(gunzipSync(preparedLedger?Buffer.from(preparedLedger.ledgerCacheGzipB64u,'base64url'):readFileSync('public/receiz-public-ledger.json.gz.bin')).toString())),fields=(row:typeof decoded.records[number])=>({id:row.id,kind:row.kind,title:row.title,detail:row.detail,time:row.time,actor:row.actor,amountUsdCents:row.amountUsdCents,kaiUpulse:row.kaiUpulse,pulse:row.pulse,sourceUrl:row.sourceUrl,evidence:row.evidence,valueOperands:row.valueOperands,details:row.details});
-  const canonical=(value:unknown)=>JSON.stringify(value,(_key,part)=>part&&typeof part==='object'&&!Array.isArray(part)?Object.fromEntries(Object.entries(part).sort(([a],[b])=>a.localeCompare(b))):part),expected=new Map(retained.records.filter(row=>row.source!=='proofs').map(row=>[row.id,canonical(fields(row))]));
-  const differences=decoded.records.filter(row=>row.source!=='proofs').flatMap(row=>{const wanted=JSON.parse(expected.get(row.id)??'{}'),actual=fields(row),before=actual.valueOperands;const additions=Object.keys(before??{}).filter(key=>!(key in(wanted.valueOperands??{})));if(additions.every(key=>key==='proofValuation'))actual.valueOperands=Object.fromEntries(Object.entries(before??{}).filter(([key])=>key in(wanted.valueOperands??{})));if(canonical(actual)===expected.get(row.id))return [];return [{idSha256:createHash('sha256').update(row.id).digest('hex'),keys:Object.entries(actual).filter(([key,value])=>canonical(value)!==canonical(wanted[key])).map(([key])=>key)}];});
+  const canonical=(value:unknown)=>JSON.stringify(value,(_key,part)=>part&&typeof part==='object'&&!Array.isArray(part)?Object.fromEntries(Object.entries(part).sort(([a],[b])=>a.localeCompare(b))):part);
+  // Avoid sorting, encoding and immediately reparsing both sides of every
+  // identical entry. Keep the canonical comparison for reordered objects.
+  const expected=new Map(retained.records.filter(row=>row.source!=='proofs').map(row=>[row.id,row]));
+  const differences=decoded.records.filter(row=>row.source!=='proofs').flatMap(row=>{
+   const prior=expected.get(row.id);
+   if(!prior)return [{idSha256:createHash('sha256').update(row.id).digest('hex'),keys:['id']}];
+   const wanted=fields(prior),actual=fields(row),before=actual.valueOperands;
+   if(before&&'proofValuation'in before&&!('proofValuation'in(wanted.valueOperands??{}))){
+    const additions=Object.keys(before).filter(key=>!(key in(wanted.valueOperands??{})));
+    if(additions.every(key=>key==='proofValuation'))actual.valueOperands=Object.fromEntries(Object.entries(before).filter(([key])=>key in(wanted.valueOperands??{})));
+   }
+   if(JSON.stringify(actual)===JSON.stringify(wanted)||canonical(actual)===canonical(wanted))return [];
+   return [{idSha256:createHash('sha256').update(row.id).digest('hex'),keys:Object.entries(actual).filter(([key,value])=>canonical(value)!==canonical(wanted[key as keyof typeof wanted])).map(([key])=>key)}];
+  });
+  expect(decoded.records.filter(row=>row.source!=='proofs')).toHaveLength(expected.size);
   if(differences.length&&process.env.BANK_LEDGER_CAPACITY_REPORT)writeFileSync(process.env.BANK_LEDGER_CAPACITY_REPORT+'.differences.json',JSON.stringify(differences.slice(0,10)));expect(differences.length).toBe(0);
   expect(evidence.proofs).toBe(JSON.parse(material).membership.transport.publicOriginals.length);if(process.env.BANK_LEDGER_TARGET_ID)expect(evidence.target).toHaveLength(1);if(process.env.BANK_LEDGER_CAPACITY_REPORT)writeFileSync(process.env.BANK_LEDGER_CAPACITY_REPORT,JSON.stringify(evidence,null,2));
   if(preparedLedger)expect(evidence.records).toBe(preparedLedger.diagnostics.recordCount+evidence.proofs);

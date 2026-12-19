@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import * as cues from '../src/core/interaction-feedback';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect,it,vi} from 'vitest';
@@ -23,6 +24,7 @@ it.each(['accepted','transport-error'] as const)('shows the held Original during
  const createComposedAsset=vi.fn(async()=>({...held,publication:(await api.createLocal(intent)).publication}));
  const identity={binding:{artifactOwnerReceizId:owner},accountUsername:()=> 'artist',pendingAssetPublication:pending,retryAssetPublication:retry,createComposedAsset} as unknown as OpenIdentity;
  const host=document.createElement('div'),root=createRoot(host),button=(label:string)=>[...host.querySelectorAll('button')].find(value=>value.textContent===label);
+ const confirm=vi.fn(),approval=vi.spyOn(cues,'beginFeedback').mockReturnValue(confirm);
  vi.stubGlobal('fetch',fetch);
  try{
   await act(async()=>root.render(<CreateAsset identity={identity} onRefresh={()=>{}} onClose={()=>{}}/>));
@@ -34,6 +36,7 @@ it.each(['accepted','transport-error'] as const)('shows the held Original during
    await createComposedAsset.mock.results[0].value;
   });
   expect(host.querySelector('h1')?.textContent).toBe('Your Original is sealed.');
+  expect(approval).toHaveBeenCalledWith('approve','sealed');expect(confirm).toHaveBeenCalledOnce();
   expect(button('Retry public delivery')).toBeUndefined();
   expect(host.querySelector('[role="status"][aria-label="Delivering your Original"]')).not.toBeNull();
   expect(button('Save original proof')).toBeDefined();expect(button('Sign')?.disabled).toBe(false);
@@ -46,9 +49,11 @@ it.each(['accepted','transport-error'] as const)('shows the held Original during
   expect(host.querySelector('[role="status"][aria-label="Delivering your Original"]')).toBeNull();
   if(outcome==='accepted'){expect(button('Sign')?.disabled).toBe(false);expect(button('Retry public delivery')).toBeUndefined();}
   else{expect(button('Retry public delivery')?.disabled).toBe(false);expect(button('Retry public delivery')?.className).toBe('secondary-button');expect(button('Sign')?.disabled).toBe(false);expect(host.querySelector('details')?.textContent).toContain('PROFILE_SHOWCASE_COMPLETE_TRANSPORT_INVALID');expect(host.textContent).not.toContain('Global delivery has started.');}
+  expect(confirm).toHaveBeenCalledOnce();
   expect(host.querySelector('.proof-coordinate')?.textContent).toBe(digest);
   expect(seal).toHaveBeenCalledOnce();expect(publish).toHaveBeenCalledOnce();expect(restore).not.toHaveBeenCalled();expect(pending).toHaveBeenCalledOnce();expect(fetch).not.toHaveBeenCalled();
  }finally{
+  approval.mockRestore();
   await act(async()=>{finish({status:'published',artifactDigest:'8'.repeat(64),operationCount:2,visibleChildCount:1});await response.catch(()=>{});});
   act(()=>root.unmount());vi.unstubAllGlobals();
  }

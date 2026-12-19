@@ -8,3 +8,15 @@ it.each([false,true])('carries only a strictly matching accepted Moment-card des
  vi.resetModules();history.replaceState(null,'','/');const saved=new Map<string,Response>();vi.stubGlobal('caches',{open:vi.fn(async()=>({match:vi.fn(async(key:string)=>saved.get(key)?.clone()),put:vi.fn(async(key:string,response:Response)=>{saved.set(key,response.clone());}),delete:vi.fn(async(key:string)=>saved.delete(key))}))});vi.stubGlobal('localStorage',{getItem:()=>null,setItem(){throw Error('QUOTA');}});const raw=input();vi.stubGlobal('fetch',vi.fn(async()=>Response.json(raw)));const mod=await import('../src/receiz/public-market'),{retainPublicMomentManifest}=await import('../src/receiz/public-asset-manifest');const thin=await mod.fetchPublicMarket(),rich=mod.parsePublicMarket(input('c'.repeat(64),changed?'d'.repeat(64):profile.pbiReceiptHash));const selected=changed?rich:{...rich,items:[retainPublicMomentManifest(thin.items[0],rich.items[0])]};mod.reusePublicMarketResponse(thin,selected);mod.retainPublicMarket(selected);await vi.waitFor(()=>expect(saved.size).toBe(1));const wire=await saved.values().next().value!.clone().json(),cold=mod.parsePublicMarket(wire,wire.snapshot);
  expect(cold.items[0].proofManifestSource?.recordCardMediaSha256Hex).toBe(changed?null:'C'.repeat(64));expect(wire.transport.publicOriginals[0].profileOriginal.proof).toEqual(profile.proof);expect(wire.transport.publicOriginals[0].profileOriginal.pbiReceiptHash).toBe(profile.pbiReceiptHash);expect(cold.items[0].authority).toBe('projection-only');expect(cold.items[0].canTrade).toBe(false);
 });
+
+it('retains an unchanged item selection without indexing the entire collection again',async()=>{
+ vi.resetModules();
+ const {parsePublicMarket,rememberPublicMarketResponse,retainPublicMarket}=await import('../src/receiz/public-market');
+ const wire=input('C'.repeat(64)),catalog=parsePublicMarket(wire);
+ expect(catalog.complete).toBe(true);
+ rememberPublicMarketResponse(catalog,wire);
+ const index=vi.spyOn(catalog.items,'map');
+ retainPublicMarket(catalog,undefined,{...catalog});
+ expect(index).not.toHaveBeenCalled();
+ expect(JSON.parse(localStorage.getItem('receiz-bank-public-discovery-v2')!).transport.publicOriginals).toEqual(JSON.parse(JSON.stringify(wire.transport.publicOriginals)));
+});

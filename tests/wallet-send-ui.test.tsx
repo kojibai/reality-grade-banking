@@ -2,6 +2,7 @@
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect,it,vi} from 'vitest';
+import * as cues from '../src/core/interaction-feedback';
 import {WalletSendRecovery} from '../src/features/account/WalletSendOperation';
 import type {OpenIdentity} from '../src/receiz/native-identity';
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
@@ -38,13 +39,16 @@ it.each([{reserve:'1000',settlement:'0',source:'Reserve'},{reserve:'0',settlemen
  }finally{act(()=>root.unmount());}
 });
 it('replaces an insufficient-funds result with the existing secure checkout and completes the already approved Send',async()=>{
- const {WalletSendOperation}=await import('../src/features/account/WalletSendOperation'),review={digest:'review',recipientLabel:'@receiver',amountUsdCents:'1000',quote:{amountPhiMicro:'10000000',settledUsdCents:'0',ecosystemUsdCents:'1000'}},checkout={sessionId:'cs_test_send_ui12345',clientSecret:'synthetic-only',amountUsdCents:'1000'};
+ const confirm=vi.fn(),approval=vi.spyOn(cues,'beginFeedback').mockReturnValue(confirm);
+ const {WalletSendOperation}=await import('../src/features/account/WalletSendOperation'),review={digest:'review',clientNonce:'nonce',recipientLabel:'@receiver',amountUsdCents:'1000',quote:{amountPhiMicro:'10000000',settledUsdCents:'0',ecosystemUsdCents:'1000'}},checkout={sessionId:'cs_test_send_ui12345',clientSecret:'synthetic-only',amountUsdCents:'1000'};
  const api={status:async()=>null,prepare:vi.fn(async()=>review),execute:vi.fn(async()=>({status:'funding',clientNonce:'nonce',stage:'ready',recipientLabel:'@receiver',amountUsdCents:'1000',checkout})),resumeFunding:vi.fn(async()=>({status:'recorded',clientNonce:'nonce',transferId:'transfer'})),discard:vi.fn()},refresh=vi.fn(),host=document.createElement('div'),root=createRoot(host);
  try{await act(async()=>root.render(<WalletSendOperation identity={{walletSend:async()=>api}as unknown as OpenIdentity} input={()=>({recipient:'receiver',amountUsdCents:'1000'})} inputKey="card-payment" onRefresh={refresh}>Fields</WalletSendOperation>));
  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent?.includes('Review payment'))!.click());await act(async()=>host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent?.includes('Send payment'))!.click());
+ expect(approval).toHaveBeenCalledWith('approve','settled');expect(confirm).not.toHaveBeenCalled();
  expect(host.textContent).toContain('Pay $10.00');expect(host.textContent).toContain('@receiver');expect(host.textContent).not.toContain('Payment not sent');expect(host.querySelector('iframe[title="Secure payment"]')).not.toBeNull();
  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent?.includes('Check payment status'))!.click());expect(host.textContent).toContain('Payment sent.');expect(api.execute).toHaveBeenCalledTimes(1);expect(api.prepare).toHaveBeenCalledTimes(1);expect(refresh).toHaveBeenCalledTimes(1);
- }finally{act(()=>root.unmount());}
+ expect(confirm).toHaveBeenCalledOnce();
+ }finally{approval.mockRestore();act(()=>root.unmount());}
 });
 it('returns from card checkout to the prepared Send with one visible back action and no repeated send',async()=>{
  const {WalletSendOperation}=await import('../src/features/account/WalletSendOperation');

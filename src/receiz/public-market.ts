@@ -1,3 +1,4 @@
+import {membershipCoding,expandMembership} from './public-membership-wire.js';
 import {projectPublicOriginalOffer,type PublicOriginalOffer} from './public-original-purchase.js';
 import {readPublicProfileHeads,readPublicProfileHeadRefusals,type PublicProfileHead,type PublicProfileHeadRefusal} from './public-profile-header.js';
 import {preparedPublicCatalogCache} from './prepared-bank-cache.js';
@@ -238,12 +239,16 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
     const ownerUserId=text(source.ownerUserId,64),ownerCreatedAt=text(source.ownerCreatedAt,64),rawOwnerName=text(source.ownerDisplayName,128);
     const originalCreator=publicProfileOriginalCreator(profile,source);
     const ownerDisplayName=rawOwnerName&&rawOwnerName!=='Receiz ID'?rawOwnerName:ownerCreatedAt?publicAccountDisplayName({displayName:rawOwnerName,username:ownerUsername,createdAt:ownerCreatedAt},ownerUsername??''):rawOwnerName;
-    items.push({ id, assetId, title,...(originalCreator?{originalCreator}:{}),...(publicOriginalProvenance(profile.sourceProvenance??profile.importedSource)?.sourceArtifactSha256===digest?.toLowerCase()?{sourceProvenance:publicOriginalProvenance(profile.sourceProvenance??profile.importedSource)}:{}),...(typeof profile.pbiReceiptHash==='string'&&/^[a-f0-9]{64}$/i.test(profile.pbiReceiptHash)?{pbiReceiptHash:profile.pbiReceiptHash.toLowerCase()}:{}), hasPbiSignature:profile.hasPbiSignature===true||typeof profile.pbiReceiptHash==='string'&&/^[a-f0-9]{64}$/i.test(profile.pbiReceiptHash)||typeof profile.signedArtifactDownloadUrl==='string'&&Boolean(safeReceizPublicUrl(profile.signedArtifactDownloadUrl,'original')), summary: text(source.summary, 8192) ?? '', category: 'proof',
+    const sourceProvenance=publicOriginalProvenance(profile.sourceProvenance??profile.importedSource);
+    const pbiReceiptHash=typeof profile.pbiReceiptHash==='string'&&/^[a-f0-9]{64}$/i.test(profile.pbiReceiptHash)?profile.pbiReceiptHash.toLowerCase():null;
+    const carriedText=publicCarriedText(profile.longForm);
+    items.push({ id, assetId, title,...(originalCreator?{originalCreator}:{}),...(sourceProvenance?.sourceArtifactSha256===digest?.toLowerCase()?{sourceProvenance}:{}),
+      ...(pbiReceiptHash?{pbiReceiptHash}:{}), hasPbiSignature:profile.hasPbiSignature===true||!!pbiReceiptHash||typeof profile.signedArtifactDownloadUrl==='string'&&Boolean(safeReceizPublicUrl(profile.signedArtifactDownloadUrl,'original')), summary: text(source.summary, 8192) ?? '', category: 'proof',
       sourceUrl: safeReceizPublicUrl(source.canonicalHref, 'source'), verifyUrl,readingUrl,
       ...(originalOffer?{originalOffer}:{}),
       originalUrl: importedOriginal ?? (carriesSource ? null : materialOriginal ?? safeReceizPublicUrl(media.originalDownloadSrc, 'original')), originalDigest: digest && /^[a-f0-9]{64}$/i.test(digest) ? digest.toLowerCase() : null,
       ...(nativeAsset?{nativeAsset}:{}),
-      ...(publicCarriedText(profile.longForm)?{carriedText:publicCarriedText(profile.longForm)}:{}),
+      ...(carriedText?{carriedText}:{}),
       hasLongForm:typeof profile.hasLongForm==='boolean'?profile.hasLongForm:Object.hasOwn(profile,'longForm')?Boolean(profile.longForm):undefined,
       mediaKind:publicMediaKind(profile.mediaKind??media.kind??(profile.media===null?null:undefined)),
       artworkUrl:publicOriginalArtworkUrl(media,profile,assetId),
@@ -384,6 +389,8 @@ export function restorePublicMarketResponse():PublicMarketCatalog|null{
  }catch{return null;}
 }
 function carriedMomentInput(input:unknown,basis:PublicMarketCatalog,selected:PublicMarketCatalog){
+ // Header-only selections have no new artwork or Moment descriptors to carry.
+ if(basis.items===selected.items)return input;
  const source=record(input),transport=record(source.transport);if(!Array.isArray(transport.publicOriginals))return input;
  const known=new Map(basis.items.map(item=>[item.id,item])),current=new Map(selected.items.map(item=>[item.id,item]));let changed=false;
  const originals=transport.publicOriginals.map(raw=>{const row=record(raw),id=text(row.id,256),original=id?known.get(id):null,hint=id?current.get(id):null;if(!original||!hint)return raw;
@@ -417,7 +424,9 @@ export function retainPublicMarket(catalog:PublicMarketCatalog,snapshot?:unknown
  if(quotes)held.quotes=quotes;
  if(exact)void preparedPublicCatalogCache!.write(exact,()=>{if(!saved&&previous!==undefined)try{if(localStorage.getItem('receiz-bank-public-discovery-v2')===previous)localStorage.removeItem('receiz-bank-public-discovery-v2');}catch{/* A newer or unavailable copy stays untouched. */}}).catch(()=>{/* Optional display retention never gates the selected response. */});
 }
-type PublicMembershipResponse={catalog:PublicMarketCatalog;etag:string|null};
+// Keep the last network transport by reference. Saved presentation may add
+// compatible artwork or profile edits and cannot serve as the HTTP base.
+type PublicMembershipResponse={catalog:PublicMarketCatalog;etag:string|null;transport:RecordValue};
 let selectedPublicMembership:PublicMembershipResponse|null=null;
 let publicMembershipEpoch=0;
 const publicMembershipReads=new Map<string,Promise<PublicMarketCatalog|null>>();
@@ -428,14 +437,29 @@ async function readPublicMembership(signal?:AbortSignal,afterPublication=assetPu
   // actual last Source ETag for this membership instead of downloading its
   // unchanged complete body merely because the held header selection grew.
   const etag=held?(prior?.catalog.revision===held.revision?prior.etag:!heldHeadsRevision&&/^[a-f0-9]{64}$/.test(heldRevision!)?'"'+heldRevision+'"':undefined):prior?.etag;
-  const response=await fetch('/api/bank/public-market/membership'+(afterPublication?'?afterPublication='+afterPublication:''),{signal,credentials:'omit',headers:etag&&!afterPublication?{'If-None-Match':etag}:undefined});
+  const url='/api/bank/public-market/membership'+(afterPublication?'?afterPublication='+afterPublication:'');
+  const conditional=etag&&!afterPublication?{'If-None-Match':etag}:undefined;
+  const base=prior&&prior.etag===etag&&etag?.startsWith('"')&&globalThis.crypto?.subtle?prior.transport:undefined;
+  const negotiate=Array.isArray(record(base).publicOriginals);
+  const read=(changes:boolean)=>fetch(url,{signal,credentials:'omit',headers:changes&&etag?{...conditional,'A-IM':membershipCoding,...(afterPublication?{'Delta-Base':etag}:{})}:conditional});
+  let response=await read(negotiate);
+  let expanded:Awaited<ReturnType<typeof expandMembership>>|undefined;
+  if(response.status===226&&negotiate&&etag){
+   try{expanded=await expandMembership(response,record(base),etag);}
+   catch{
+    if(signal?.aborted)throw signal.reason;
+    void response.body?.cancel().catch(()=>{});
+    response=await read(false);
+   }
+  }
   if(response.status===304)return heldRevision?null:prior?.catalog??null;
-  if(!response.ok)throw new Error('The public Market could not be refreshed.');
-  const exact=preparedPublicCatalogCache&&/^application\/json(?:;|$)/i.test(response.headers.get('content-type')??'')?response.clone():null;
-  const input=await response.json(),catalog=parsePublicMarket(input,input?.snapshot);
+  if(!response.ok||response.status===226&&!expanded)throw new Error('The public Market could not be refreshed.');
+  const exact=preparedPublicCatalogCache&&/^application\/json(?:;|$)/i.test(response.headers.get('content-type')??'')
+   ?expanded?new Response(expanded.full,{headers:{'content-type':'application/json'}}):response.clone():null;
+  const input=expanded?.input??await response.json(),catalog=parsePublicMarket(input,input?.snapshot);
   if(!refusesPublicMarketSelection(catalog,selectedPublicMembership?.catalog)){
    rememberPublicOriginalLocators(catalog);acceptDiscoveredPublicAssets(catalog);
-   if(catalog.complete&&(epoch===publicMembershipEpoch||!!catalog.selection))selectedPublicMembership={catalog,etag:response.headers.get('etag')};
+   if(catalog.complete&&(epoch===publicMembershipEpoch||!!catalog.selection))selectedPublicMembership={catalog,etag:response.headers.get('etag'),transport:record(input.transport)};
   }
   rememberPublicMarketResponse(catalog,input,exact);
   return samePublicMarketMembership(catalog,held)?null:catalog;

@@ -5,7 +5,7 @@ import {ledgerAssetTradeSide,ledgerAssetTrade} from './ledger-asset-trade';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PUBLIC_SOURCES, PUBLIC_NETWORK_INSPECTION_VERSION, mergePublicRecords, sameRecordedValue, publicMarketRecord, readPublicNetworkPage, type PublicRecord, type PublicSource } from './public-network';
 import {assetPublicationFreshnessHint,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,publishDiscoveredPublicCatalog} from './asset-publication-adoption';
-import { loadPublicNetworkCache, loadPublicNetworkSeed, savePublicNetworkCache } from './public-network-cache';
+import { loadPublicNetworkCache, loadPublicNetworkSeed, savePublicNetworkCache } from './public-network-tasks';
 import {restorePublicNetworkRows} from './public-network-bootstrap';
 import {subscribePublicLedgerSync} from './public-ledger-sync';
 import {publicLedgerDisplayRows,readHeldPublicLedger,synchronizePublicLedger} from './public-ledger-continuity';
@@ -13,6 +13,7 @@ import type {PublicLedgerFileReview} from './public-ledger-proof';
 import type {PublicNetworkCache} from './public-network-cache';
 import type {PublicMarketCatalog} from './public-market';
 
+declare const __BANK_LEDGER_SEED_ID__:string;
 export interface PublicSourceState { status: 'loading' | 'live' | 'stale' | 'error'; cursor: string | null; complete: boolean; busy: boolean; error: string | null; observedAt?: number; historyObservedAt?: number; }
 type Sources = Record<PublicSource, PublicSourceState>;
 const refreshInterval=60_000;
@@ -59,6 +60,7 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
   const enabled=useRef(active);enabled.current=active;
   const activate=useRef<(()=>Promise<void>)|null>(null),lastRefresh=useRef<number|null>(null);
   const deferredRepairs=useRef(new Set<PublicSource>());
+  const appliedSeed=useRef<string|undefined>(undefined);
   const inspectionVersion=useRef(initialSnapshot?.inspectionVersion??0);
   const sourceReads=useRef(new Map<PublicSource,{controller:AbortController;promise:Promise<void>}>());
   const proofRevision=useRef(initialProofs?1:0),publicationRefresh=useRef<Promise<void>|null>(null);
@@ -72,6 +74,7 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
   // The static projection is already displayed. Only its redundant initial
   // disk write can wait for the read already running on this mount.
   const initialWrite=useRef<PublicNetworkCache|null>(null);
+  const restoredSnapshot=useRef<PublicNetworkCache|null>(null);
   const retainedCache=useRef<Promise<PublicNetworkCache|null>|null>(null);
   const [initialAnchors]=useState(()=>({...Object.fromEntries((initialSnapshot?.coverage??[]).filter(row=>row.complete).map(row=>[row.source,new Set(row.anchorIds??initialSnapshot!.records.filter(record=>record.source===row.source).map(record=>record.id))])),...(initialProofs?{proofs:new Set(initialProofs.records.map(row=>row.id))}:{})}) as Partial<Record<PublicSource,Set<string>>>);
   const completeAnchors = useRef(initialAnchors);
@@ -218,9 +221,12 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
         if(restoreGraph){retainedMembership.delete('graph');delete completeAnchors.current.graph;}
         const restoredRows=restorePublicNetworkRows(held,seed);
         const currentRows=restoreGraph?rows.current.filter(row=>row.source!=='graph'):rows.current;
-        rows.current=mergePublicRecords(restoredRows.filter(row=>!retainedMembership.has(row.source)),currentRows);
+        // A single validated operand is already canonical. Filtering removed
+        // memberships preserves order and cannot introduce duplicate IDs.
+        const eligible=retainedMembership.size?restoredRows.filter(row=>!retainedMembership.has(row.source)):restoredRows;
+        rows.current=currentRows.length?mergePublicRecords(eligible,currentRows):eligible;
         const oldTradeIds=new Set([held,seed].flatMap(value=>value&&(value.inspectionVersion??0)<5?value.records.filter(row=>row.source==='actions'&&ledgerAssetTradeSide(row)).map(row=>row.id):[]));
-        for(const row of rows.current)if(oldTradeIds.has(row.id)&&!ledgerAssetTrade(row)?.tradeId){
+        if(oldTradeIds.size)for(const row of rows.current)if(oldTradeIds.has(row.id)&&!ledgerAssetTrade(row)?.tradeId){
           inspectionVersion.current=Math.min(inspectionVersion.current,4);
           if(activeTradeRepair.current&&!activeTradeRepair.current.seen.has(row.id))activeTradeRepair.current.targets.add(row.id);
         }
@@ -253,8 +259,17 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
         if(cache&&pending.records===rows.current&&sameRecordedValue(cache,pending))return false;
         void savePublicNetworkCache(pending);
       }
-      const needsSeed=!initialSnapshot&&(Math.max(inspectionVersion.current,cache?.inspectionVersion??0)<PUBLIC_NETWORK_INSPECTION_VERSION||(!rows.current.length||Boolean(initialProofs))&&(!cache||PUBLIC_SOURCES.some(source=>!cache.coverage.some(item=>item.source===source&&item.complete))));
-      if(cache)restore(cache,null);setBootstrap(false);return needsSeed;
+      const complete=cache&&PUBLIC_SOURCES.every(source=>cache.coverage.some(item=>item.source===source&&item.complete));
+      // Replaying the identical shipped bytes cannot upgrade older trade
+      // details. Keep the inspection version and live repair path unchanged.
+      const replay=complete&&typeof __BANK_LEDGER_SEED_ID__==='string'&&cache.appliedSeed===__BANK_LEDGER_SEED_ID__;
+      const needsSeed=!initialSnapshot&&!replay&&(Math.max(inspectionVersion.current,cache?.inspectionVersion??0)<PUBLIC_NETWORK_INSPECTION_VERSION||(!rows.current.length||Boolean(initialProofs))&&!complete);
+      if(cache){
+        restore(cache,null);
+        appliedSeed.current=cache.appliedSeed;
+        if(cache.records===rows.current&&cache.records.length)restoredSnapshot.current=cache;
+      }
+      setBootstrap(false);return needsSeed;
     })();
     activate.current=async()=>{
       // A complete prepared document already supplies its history anchors.
@@ -288,6 +303,7 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
       const held:PublicNetworkCache={records:rows.current,capturedAt:null,inspectionVersion:inspectionVersion.current,coverage:PUBLIC_SOURCES.map(source=>({source,complete:sourceState.current[source].complete,anchorIds:completeAnchors.current[source]?[...completeAnchors.current[source]!]:undefined,observedAt:sourceState.current[source].observedAt}))};
       const gaps=new Set(PUBLIC_SOURCES.filter(source=>!!sourceState.current[source].cursor&&!sourceState.current[source].complete));
       restore(held,seed);
+      appliedSeed.current=seed.appliedSeed;
       // A delayed seed does not invalidate heads already read during this
       // opening. Only a newly revealed history gap or legacy trade correction
       // needs another source pass; do not repeat all four reads and proof sync.
@@ -353,8 +369,13 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
     if(saved.current?.records===records&&saved.current.capturedAt===capturedAt&&saved.current.coverage===coverageKey&&saved.current.inspectionVersion===inspectionVersion.current)return;
     const opening=!saved.current&&retainedCache.current&&initialSnapshot?.records===records&&rows.current===records;
     saved.current={records,capturedAt,coverage:coverageKey,inspectionVersion:inspectionVersion.current};
-    const snapshot={ records: rows.current, capturedAt,inspectionVersion:inspectionVersion.current,coverage: PUBLIC_SOURCES.map(source => ({ source, complete: sourceState.current[source].complete, anchorIds: completeAnchors.current[source] ? [...completeAnchors.current[source]!] : undefined, observedAt: sourceState.current[source].observedAt })) };
+    const snapshot={ ...(appliedSeed.current?{appliedSeed:appliedSeed.current}:{}),records: rows.current, capturedAt,inspectionVersion:inspectionVersion.current,coverage: PUBLIC_SOURCES.map(source => ({ source, complete: sourceState.current[source].complete, anchorIds: completeAnchors.current[source] ? [...completeAnchors.current[source]!] : undefined, observedAt: sourceState.current[source].observedAt })) };
     if(opening){initialWrite.current=snapshot;return;}
+    // An unchanged reopen needs no further durable write. Require the very
+    // same canonical rows and every field, including the complete anchors.
+    const restored=restoredSnapshot.current;
+    restoredSnapshot.current=null;
+    if(restored&&snapshot.records===restored.records&&sameRecordedValue(restored,snapshot))return;
     // A successor supersedes the static write immediately, even while disk
     // restoration is pending. Unmounting cannot cancel its transaction.
     initialWrite.current=null;

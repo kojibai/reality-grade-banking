@@ -76,8 +76,11 @@ const references=new WeakMap<PublicRecord,string|null>();
 /** Exact native FK only. A retained public Wallet witness may carry its
  * original native transfer ID alongside the public endpoint's alias. */
 export function ledgerPaymentReference(record:PublicRecord):string|null{
+ // Only a movement with a transfer ID can resolve an attributed reference.
+ // Avoid a WeakMap entry for every unrelated row in the Ledger.
+ if(record.evidence.transferId==null)return null;
  if(references.has(record))return references.get(record)!;
- let key=record.evidence.transferId??null;
+ let key=record.evidence.transferId;
  if(key&&ledgerPaymentRole(record)==='movement'){
   const attribution=readWalletFundingAttribution(record.details?.fundingAttribution);
   if(attribution?.transferId&&record.details?.fundingTransferId===key&&walletAttributionFitsRecord(attribution,record,true))key=attribution.transferId;

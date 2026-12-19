@@ -18,6 +18,9 @@ function noteFundingAgrees(parent:NoteGraph,record:PublicRecord,receipt:Record<s
 /** Reuse exact funding sources already held by this view. Public views never
  * inherit private context, and incomplete feeds never become FIFO inputs. */
 export function enrichWalletFundingContext(records:readonly PublicRecord[],sources:readonly PublicRecord[]):PublicRecord[]{
+ // An empty personal history has no rows to enrich. In particular, do not
+ // traverse the entire public Ledger when opening a new account's history.
+ if(!records.length)return [];
  records=retainLedgerFundingAncestors(records,sources);
  const publicOnly=records.every(record=>record.authority==='public-source-projection');
  const byTransfer=new Map<string,Context|null>(),byNote=new Map<string,Context|null>(),byDebit=new Map<string,Context|null>(),own=new Map<PublicRecord,Context>();
@@ -28,8 +31,13 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
   if(held&&JSON.stringify(held.attribution)!==JSON.stringify(context.attribution)){map.set(key,null);return;}
   map.set(key,held?{...context,history:context.history??held.history,cohorts:context.cohorts??held.cohorts}:context);
  };
- for(const record of new Set([...sources,...records])){
+ // Preserve source order and identity without concatenating two full histories.
+ const distinct=new Set<PublicRecord>();
+ for(const rows of [sources,records])for(const record of rows){
   if(publicOnly&&record.authority!=='public-source-projection')continue;
+  if(record.details?.fundingContext||record.details?.fundingCohorts||record.details?.fundingAttribution)distinct.add(record);
+ }
+ for(const record of distinct){
   const note=noteId(record),receipt=object(record.details?.noteReceipt),debit=record.sourceId.replace(/^wallet_ledger:/,''),graph=readLedgerFundingContext(record.details?.fundingContext);
   if(note&&graph&&record.source==='wallet'&&['note_mint','offline_cash_allocate'].includes(String(record.details?.ledgerEntryKind??record.kind))&&(!receipt.debitLedgerId||receipt.debitLedgerId===debit)){
    const key=note+':'+debit,value:NoteGraph={graph,coordinates:[{pulse:record.pulse,kaiUpulse:record.kaiUpulse}],...(typeof receipt.operationId==='string'?{operationId:receipt.operationId}:{}),...(typeof receipt.fundedAtKai==='string'?{fundedAtKai:receipt.fundedAtKai}:{})},before=noteGraphs.get(key);
@@ -53,6 +61,7 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
  const transfers=new Map([...byTransfer].flatMap(([key,value])=>value?[[key,value.attribution] as const]:[]));
  const notes=new Map([...byNote].flatMap(([key,value])=>value?[[key,value.attribution] as const]:[]));
  return records.map(record=>{
+  if(record.authority==='public-source-projection'&&!record.details?.fundingContext&&!own.has(record))return record;
   const carried=own.get(record),matching=carried?.attribution.transferId?byTransfer.get(carried.attribution.transferId):record.authority==='account-source-projection'?(record.evidence.transferId?byTransfer.get(record.evidence.transferId):byDebit.get(record.sourceId.replace(/^wallet_ledger:/,''))):undefined;
   const context=carried&&matching&&JSON.stringify(carried.attribution)===JSON.stringify(matching.attribution)?{...carried,history:carried.history??matching.history,cohorts:carried.cohorts??matching.cohorts}:carried??matching;
   const note=noteId(record),receipt=object(record.details?.noteReceipt),credit=record.sourceId.replace(/^wallet_ledger:/,'');

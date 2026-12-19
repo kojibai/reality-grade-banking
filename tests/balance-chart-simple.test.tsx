@@ -14,3 +14,17 @@ it('shows one total balance chart and retains time periods without Reserve or Se
   expect(host.querySelector('.balance-chart-rails')).toBeNull();expect(host.querySelector('[aria-label="Time period"]')).not.toBeNull();expect(chart.values).toEqual([150,180]);expect(host.textContent).not.toContain('Settlement');expect(host.textContent).not.toContain('Reserve');
  }finally{act(()=>root.unmount());}
 });
+
+it('reuses an unchanged balance plot and redraws a new observation',()=>{
+ const root=createRoot(document.createElement('div'));
+ const render=(value:typeof wallet)=>act(()=>root.render(<BalanceChart wallet={value} observedAt="2026-10-20T10:00:00Z"/>));
+ try{
+  render(wallet);
+  const values=chart.values;
+  render(wallet);
+  expect(chart.values).toBe(values);
+  render({...wallet,totalUsdCents:'19000',reserveUsdCents:'7000'});
+  expect(chart.values).not.toBe(values);
+  expect(chart.values.at(-1)).toBe(190);
+ }finally{act(()=>root.unmount());}
+});

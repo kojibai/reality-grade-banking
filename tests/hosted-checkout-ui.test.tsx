@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import * as cues from '../src/core/interaction-feedback';
 import {act,StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
@@ -33,10 +34,11 @@ it('loads only the small portrait independently while the form is already painte
  try{await act(async()=>root.render(<HostedCheckout request={{username:'merchant',amount:'12.30'}} identitySession={session}/>));expect(host.textContent).toContain('@merchant');expect(host.querySelector<HTMLInputElement>('[aria-label="Payment amount"]')?.value).toBe('12.30');expect(host.querySelector('iframe')).toBeNull();expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/bank/public-profile/merchant?view=portrait',expect.objectContaining({credentials:'omit'}));await act(async()=>finish(Response.json({username:'merchant',avatarUrl:'https://receiz.com/portrait.png'})));expect(host.querySelector<HTMLImageElement>('.checkout-recipient img')?.src).toBe('https://receiz.com/portrait.png');expect(host.querySelector<HTMLImageElement>('.checkout-recipient img')?.loading).toBe('lazy');}finally{await act(async()=>root.unmount());}
 });
 it('reviews then pays through the real controller and presents a sanitized receipt',async()=>{
+ const confirm=vi.fn(),approval=vi.spyOn(cues,'beginFeedback').mockReturnValue(confirm);
  const f=hostedFixture(1000),controller=f.newController();await controller.ready;
  const identity={hostedCheckout:async()=>controller,knownWallet:()=>({wallet:{totalUsdCents:'1000'}}),backup:()=>({bytes:new Uint8Array([1]),filename:'identity_record.png',phrase:''})}as unknown as OpenIdentity;
  const session={open:async()=>identity,import:vi.fn(),close:vi.fn()},host=document.createElement('div'),root=createRoot(host);
- try{await act(async()=>root.render(<HostedCheckout request={{username:'merchant',amount:'10.00'}} identitySession={session}/>));await act(async()=>click(host,'Card or balance'));await act(async()=>click(host,'Continue'));await settle(host,'Review payment');expect(f.transfer).not.toHaveBeenCalled();expect(host.textContent).toContain('Review payment');await act(async()=>click(host,'Pay $10.00'));await settle(host,'Payment complete');expect(host.textContent).toContain('Payment complete');expect(host.textContent).toContain('$10.00');expect(host.textContent).toContain('Save Identity Record');expect(host.textContent).not.toContain('private-fixture');expect(f.transfer).toHaveBeenCalledTimes(1);}finally{await act(async()=>root.unmount());}
+ try{await act(async()=>root.render(<HostedCheckout request={{username:'merchant',amount:'10.00'}} identitySession={session}/>));await act(async()=>click(host,'Card or balance'));await act(async()=>click(host,'Continue'));await settle(host,'Review payment');expect(f.transfer).not.toHaveBeenCalled();expect(approval).not.toHaveBeenCalled();expect(host.textContent).toContain('Review payment');await act(async()=>click(host,'Pay $10.00'));await settle(host,'Payment complete');expect(host.textContent).toContain('Payment complete');expect(host.textContent).toContain('$10.00');expect(host.textContent).toContain('Save Identity Record');expect(host.textContent).not.toContain('private-fixture');expect(f.transfer).toHaveBeenCalledTimes(1);expect(approval).toHaveBeenCalledWith('approve','settled');expect(confirm).toHaveBeenCalledOnce();}finally{approval.mockRestore();await act(async()=>root.unmount());}
 });
 it('shows a restore error without creating or paying and keeps import accessible',async()=>{
  const session={open:vi.fn(async()=>{throw Error('Saved identity unavailable');}),import:vi.fn(),close:vi.fn()},host=document.createElement('div'),root=createRoot(host);

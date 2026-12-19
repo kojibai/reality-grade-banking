@@ -1,3 +1,6 @@
+import {membershipCoding} from '../src/receiz/public-membership-wire.js';
+import {membershipPatch} from './public-membership-wire.js';
+import {createHash} from 'node:crypto';
 import {readPublicSpotlightPlacements} from '../src/receiz/spotlight-placement-view.js';
 import {projectPublicOriginalOffer} from '../src/receiz/public-original-purchase.js';
 import {curatePublicProfileHead,curatePublicProfileHeadRefusal} from '../src/receiz/public-profile-header.js';
@@ -75,9 +78,10 @@ async function readBounded(response: Response): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []; let length = 0;
   try { for (;;) { const { value, done } = await reader.read(); if (done) break; length += value.length; if (length > MAX_BYTES) throw new Error('Public source exceeds supported size.'); chunks.push(value); } }
   catch (error) { await reader.cancel().catch(() => {}); throw error; }
+  if(chunks.length===1&&chunks[0].byteOffset===0&&chunks[0].buffer.byteLength===length)return chunks[0];
   const bytes = new Uint8Array(length); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; } return bytes;
 }
-async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMatch?:string): Promise<CachedResponse> {
+async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMatch?:string,group?:PublicationReads): Promise<CachedResponse> {
   // Receipt codecs belong to an explicit file request, never API startup or
   // ordinary public navigation. The existing native exporter owns the file.
   if(target.pathname.startsWith('/v/')){
@@ -109,8 +113,20 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
     if (!response.ok) {void response.body?.cancel().catch(()=>{});throw new PublicMarketSourceUnavailable(response.status,membership?response.headers.get('x-receiz-public-membership-refusal'):undefined);}
     let bytes = await readBounded(response);let profileHeads:readonly unknown[]|undefined,selectedSnapshot:unknown;
     const type = response.headers.get('content-type') ?? 'application/octet-stream';
+    let fingerprint:string|undefined;
     if (!original) {
       if (!type.includes('application/json')) throw new Error('Receiz public source returned an unsupported response.');
+      // Only overlapping fresh reads of one identical endpoint can repeat a
+      // large projection here. Compare actual transport bytes, never a hint,
+      // asset ID or revision alone. Keep the new response's own headers.
+      fingerprint=group&&(group.active>1||group.last)?createHash('sha256').update(bytes).digest('hex'):undefined;
+      const same=fingerprint&&group?.last?.fingerprint===fingerprint?group.last.projected.deref():undefined;
+      if(same){
+        const etag=response.headers.get('etag');
+        const current={...same,type,etag:membership?membershipEtag(etag)??null:etag,fetchedAt:Date.now()};
+        if(epochs.get(key)===epoch)cache.set(key,current);
+        return current;
+      }
       let input = JSON.parse(new TextDecoder().decode(bytes));
       // Project public discovery fields only; carried audio lyrics remain available
       // in the same response so reading does not reopen the Original.
@@ -162,10 +178,32 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
       if(epochs.get(key)===epoch)epochs.delete(key);
       return {...current,selectedSnapshot};
     }
+    if(group&&fingerprint)group.last={fingerprint,projected:new WeakRef(current)};
     if (!original&&epochs.get(key)===epoch)cache.set(key, current);
     return current;
   })().finally(() => pending.delete(pendingKey));
   pending.set(pendingKey, attempt); return attempt;
+}
+// Only browser publication hints resolving to the identical public URL can
+// share a fresh read. The first starts immediately. While busy, dispatch the
+// next group on the next timer turn, independently of prior responses.
+// Detach before fetch so a later publication cannot join an older snapshot.
+type PublicationReads={active:number;queued?:Promise<CachedResponse>;last?:{fingerprint:string;projected:WeakRef<CachedResponse>}};
+const publicationReads=new Map<string,PublicationReads>();
+function readAfterPublication(target:URL,hint:string):Promise<CachedResponse>{
+ const key=target.href,exact=pending.get(key+':after:'+hint);
+ if(exact)return exact;
+ const group:PublicationReads=publicationReads.get(key)??{active:0};
+ const start=()=>{
+  group.queued=undefined;
+  group.active++;
+  return loadPublicResponse(target,hint,undefined,group).finally(()=>{
+   group.active--;
+   if(!group.active&&!group.queued)publicationReads.delete(key);
+  });
+ };
+ if(!group.active&&!group.queued){publicationReads.set(key,group);return start();}
+ return group.queued??=new Promise<void>(resolve=>setTimeout(resolve,0)).then(start);
 }
 export async function publicMarketMiddleware(request: IncomingMessage, response: ServerResponse, next: () => void): Promise<void> {
   if (!request.url?.startsWith(PREFIX)) { next(); return; }
@@ -174,10 +212,25 @@ export async function publicMarketMiddleware(request: IncomingMessage, response:
   const target = resolvePublicMarketTarget(request.url); if (!target) { response.writeHead(400); response.end(); return; }
   try { const conditional=request.headers?.['if-none-match'];
    const selected=target.pathname.endsWith('/public-membership')?membershipEtag(conditional):undefined;
-   const result = await loadPublicResponse(target,new URL(request.url,'http://localhost').searchParams.get('afterPublication')??new URL(request.url,'http://localhost').searchParams.get('afterTrade')??undefined,selected); response.setHeader('Content-Type', result.type);
+   const query=new URL(request.url,'http://localhost').searchParams,publication=query.get('afterPublication');
+   // A publisher still requires an unconditional, no-store Source read.
+   // Its base is usable for encoding only, never for a freshness decision.
+   const base=publication&&target.pathname.endsWith('/public-membership')?membershipEtag(request.headers?.['delta-base']):selected;
+   const coding=base?.startsWith('"')&&request.headers?.['a-im']===membershipCoding;
+   const previous=coding?cache.get(target.href):undefined;
+   const result=await (publication?readAfterPublication(target,publication):loadPublicResponse(target,query.get('afterTrade')??undefined,selected)); response.setHeader('Content-Type', result.type);
    if(target.pathname.endsWith('/public-membership')&&result.etag){
      response.setHeader('ETag',result.etag);
      if(request.headers?.['if-none-match']===result.etag){response.writeHead(304);response.end();return;}
+     if(coding&&base&&result.etag.startsWith('"')){
+      const patch=membershipPatch(base,previous,result.bytes);
+      if(patch){
+       response.setHeader('IM',membershipCoding);
+       response.setHeader('Delta-Base',patch.base);
+       response.setHeader('X-Bankeiz-Content-SHA256',patch.digest);
+       response.writeHead(226);response.end(patch.bytes);return;
+      }
+     }
    }
    response.writeHead(200); response.end(result.bytes); }
   catch (cause) { const purchase=cause instanceof OriginalPurchaseRefusal;response.writeHead(purchase?402:503, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ ok: false, error: purchase?'original_purchase_required':'Receiz public source is temporarily unavailable.' })); }

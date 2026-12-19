@@ -1,3 +1,4 @@
+import { beginFeedback } from '../../core/interaction-feedback';
 import {InlineOpening} from '../../components/InlineOpening';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {ArrowLeft,ArrowRight,Check} from 'lucide-react';
@@ -36,9 +37,10 @@ type SendFields={recipient:string;amountUsdCents:string;note?:string};
 export function WalletSendOperation({identity,input,inputKey,onRefresh,children,secondaryAction,fundedReview}:{identity?:OpenIdentity;input():SendFields;inputKey:string;onRefresh():void;children:ReactNode;secondaryAction?:ReactNode;
  fundedReview?:{prepare(value:SendFields):Promise<FundedWalletReview|null>;show(review:FundedWalletReview):void};
 }){
+ const approval=useRef<{nonce:string;confirm:()=>void}|null>(null);
  const [review,setReview]=useState<WalletSendReview|null>(null),[outcome,setOutcome]=useState<WalletSendOutcome|null>(null),[approved,setApproved]=useState(false),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('');
  const [failure,setFailure]=useState<ReturnType<typeof bankOperationFailureDetails>|null>(null),api=useRef<WalletSend|null>(null),held=useRef<WalletSendReview|null>(null),running=useRef(false),generation=useRef(0);
- useEffect(()=>{const ticket=++generation.current;running.current=false;setReady(false);setBusy(false);setReview(null);setOutcome(null);setApproved(false);setError('');setFailure(null);
+ useEffect(()=>{approval.current=null;const ticket=++generation.current;running.current=false;setReady(false);setBusy(false);setReview(null);setOutcome(null);setApproved(false);setError('');setFailure(null);
   if(!identity?.walletSend){setReady(true);return;}
   void identity.walletSend().then(async next=>{let pending=await next.status();if(ticket!==generation.current)return;api.current=next;const resumingFunding=pending?.status==='funding';if(resumingFunding){setOutcome(pending);setBusy(true);try{pending=await next.resumeFunding();}finally{if(ticket===generation.current)setBusy(false);}}if(ticket===generation.current){setOutcome(resumingFunding?pending:pending?.status==='unknown'?pending:null);setReady(true);if(resumingFunding&&pending?.status==='recorded')onRefresh();}}).catch(()=>{if(ticket===generation.current){setReady(true);setError('Saved payment details could not be opened. Keep this device and try again.');}});
   return()=>{generation.current++;if(held.current)api.current?.discard(held.current);held.current=null;api.current=null;};
@@ -60,11 +62,12 @@ export function WalletSendOperation({identity,input,inputKey,onRefresh,children,
   catch(cause){if(ticket===generation.current)report(cause);}finally{if(ticket===generation.current){running.current=false;setBusy(false);}}
  }
  async function send(){if(running.current||!approved||!review||!api.current)return;const ticket=generation.current;running.current=true;setBusy(true);setError('');setFailure(null);
-  try{const next=await api.current.execute(review,review.digest);if(ticket===generation.current){held.current=null;setReview(null);setOutcome(next);if(next.status==='recorded')onRefresh();}}
+  approval.current={nonce:review.clientNonce,confirm:beginFeedback('approve','settled')};
+  try{const next=await api.current.execute(review,review.digest);if(ticket===generation.current){held.current=null;setReview(null);setOutcome(next);if(next.status==='recorded'){if(approval.current?.nonce===next.clientNonce)approval.current.confirm();onRefresh();}}}
   catch(cause){if(ticket===generation.current)report(cause);}finally{if(ticket===generation.current){running.current=false;setBusy(false);}}
  }
  async function check(){if(running.current||!api.current)return;const ticket=generation.current;running.current=true;setBusy(true);setError('');
-  try{const next=outcome?.status==='funding'?await api.current.resumeFunding():await api.current.resolve(true,outcome?.clientNonce);if(ticket===generation.current){setOutcome(next);if(next?.status==='recorded')onRefresh();}}
+  try{const next=outcome?.status==='funding'?await api.current.resumeFunding():await api.current.resolve(true,outcome?.clientNonce);if(ticket===generation.current){setOutcome(next);if(next?.status==='recorded'){if(approval.current?.nonce===next.clientNonce)approval.current.confirm();onRefresh();}}}
   catch(cause){if(ticket===generation.current)report(cause);}finally{if(ticket===generation.current){running.current=false;setBusy(false);}}
  }
  async function cancel(){if(running.current||!api.current||outcome?.status!=='unknown')return;const ticket=generation.current;running.current=true;setBusy(true);setError('');setFailure(null);

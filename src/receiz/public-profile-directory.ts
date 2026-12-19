@@ -7,7 +7,25 @@ import {createPublicProfileDirectoryRetention,restorePublicProfileDirectoryHeade
 type Header=PublicProfileHead|PublicProfileHeadRefusal;
 function heads(catalog:PublicMarketCatalog){return[...(catalog.publicProfileHeads??[]),...(catalog.publicProfileHeadRefusals??[])];}
 function basis(head:Header|undefined){return head?publicProfileHeaderDisplayBasis(head)??JSON.stringify(head):null;}
-function hints(catalog:PublicMarketCatalog,after:string|undefined,invalidated:ReadonlyMap<string,number>){return heads(catalog).flatMap(head=>{const p=head.profile,descriptor=publicProfileDescriptor({userId:p.userId,username:p.username,updatedAt:invalidated.has(String(p.userId))?null:'unavailableDecorators'in head&&head.unavailableDecorators?.includes('profile-details')?null:'updatedAt'in p?p.updatedAt??null:null});return descriptor&&descriptor.userId>(after??'')?[descriptor]:[];}).sort((a,b)=>a.userId.localeCompare(b.userId)).slice(0,PROFILE_DIRECTORY_PAGE_SIZE);}
+// One sorted descriptor list per directory walk. Cursors only advance.
+// A new header selection replaces it immediately, even between two pages.
+function directoryHints(invalidated:ReadonlyMap<string,number>){
+ let positive:PublicMarketCatalog['publicProfileHeads'],refused:PublicMarketCatalog['publicProfileHeadRefusals'];
+ let sorted:PublicProfileDescriptor[]=[],offset=0;
+ return (catalog:PublicMarketCatalog,after:string|undefined)=>{
+  if(positive!==catalog.publicProfileHeads||refused!==catalog.publicProfileHeadRefusals){
+   positive=catalog.publicProfileHeads;refused=catalog.publicProfileHeadRefusals;offset=0;
+   sorted=heads(catalog).flatMap(head=>{
+    const p=head.profile;
+    const incomplete=invalidated.has(String(p.userId))||'unavailableDecorators'in head&&head.unavailableDecorators?.includes('profile-details');
+    const descriptor=publicProfileDescriptor({userId:p.userId,username:p.username,updatedAt:!incomplete&&'updatedAt'in p?p.updatedAt??null:null});
+    return descriptor?[descriptor]:[];
+   }).sort((a,b)=>a.userId.localeCompare(b.userId));
+  }
+  while(after&&offset<sorted.length&&sorted[offset].userId<=after)offset++;
+  return sorted.slice(offset,offset+PROFILE_DIRECTORY_PAGE_SIZE);
+ };
+}
 function compatible(next:PublicProfileHead,previous:PublicProfileHead|undefined):PublicProfileHead{
  if(!previous||previous.profile.userId!==next.profile.userId||previous.profile.username!==next.profile.username)return next;
  if(next.unavailableDecorators?.includes('profile-details')&&!previous.unavailableDecorators?.includes('profile-details')){
@@ -27,11 +45,11 @@ export function createPublicProfileDirectoryObserver(dependencies:{fetch:typeof 
  let rerun=false,consumers=0,pending:Promise<void>|undefined,controller:AbortController|undefined;
  async function run(signal:AbortSignal){
   const initial=dependencies.selected();if(!initial?.complete)return;
-  const requestedDetails=new Map(detailChanges);
+  const requestedDetails=new Map(detailChanges),hints=directoryHints(requestedDetails);
   const expected=new Map(heads(initial).map(head=>[String(head.profile.userId),basis(head)])),patches=new Map<string,Header>();let after:string|undefined;
   try{for(;;){
    if(signal.aborted)return;const current=dependencies.selected();if(!current?.complete)return;
-   const known=hints(current,after,requestedDetails),response=await dependencies.fetch('/api/bank/public-profile-directory'+(after?'?after='+after:''),{credentials:'omit',signal,headers:known.length?{'x-receiz-held-profile-heads':JSON.stringify(known)}:undefined});
+   const known=hints(current,after),response=await dependencies.fetch('/api/bank/public-profile-directory'+(after?'?after='+after:''),{credentials:'omit',signal,headers:known.length?{'x-receiz-held-profile-heads':JSON.stringify(known)}:undefined});
    if(!response.ok)throw Error('PUBLIC_PROFILE_DIRECTORY_UNAVAILABLE');
    const input=await response.json();if(input?.ok!==true||input.schema!=='bank.public-profile-directory.v1'||!Array.isArray(input.profiles)||input.profiles.length>PROFILE_DIRECTORY_PAGE_SIZE||!Array.isArray(input.publicProfileHeads)||input.publicProfileHeads.length>2*PROFILE_DIRECTORY_PAGE_SIZE||input.nextCursor!==null&&(!publicProfileDirectoryUid(input.nextCursor)||input.nextCursor<=(after??'')))throw Error('PUBLIC_PROFILE_DIRECTORY_INVALID');
    const descriptors=input.profiles.map(publicProfileDescriptor) as (PublicProfileDescriptor|null)[],bindings=new Map<string,PublicProfileDescriptor>();let last=after??'';
@@ -69,14 +87,20 @@ export function createPublicProfileDirectoryObserver(dependencies:{fetch:typeof 
   if(membershipPending){if(changed)membershipAgain=true;return membershipPending;}
   const attempt=(async()=>{do{
    membershipAgain=false;const initial=dependencies.selected();if(initial&&!initial.complete)return;
-   const expected=new Map((initial?heads(initial):[]).map(head=>[String(head.profile.userId),basis(head)]));
+   // Start the conditional membership read before any directory walk. Only
+   // compare owner headers if a different selection arrived during this read.
+   const positive=initial?.publicProfileHeads,refused=initial?.publicProfileHeadRefusals;
    try{
     const next=await dependencies.membership!(initial),current=dependencies.selected();
     if(!consumers||!next?.complete)continue;
     if(initial?current?.revision!==initial.revision:current!==null){membershipAgain=true;continue;}
     if(current&&!current.complete||samePublicMarketMembership(next,current))continue;
     // An edit delivered while this collection was in flight stays selected.
-    const keep=(current?heads(current):[]).filter(head=>basis(head)!==(expected.get(String(head.profile.userId))??null));
+    let keep:Header[]=[];
+    if(current&&(positive!==current.publicProfileHeads||refused!==current.publicProfileHeadRefusals)){
+     const expected=new Map([...(positive??[]),...(refused??[])].map(head=>[String(head.profile.userId),basis(head)]));
+     keep=heads(current).filter(head=>basis(head)!==(expected.get(String(head.profile.userId))??null));
+    }
     const successor=keep.length?retainPublicProfileHeaders({...next,publicProfileHeads:keep.flatMap(value=>{const head=curatePublicProfileHead(value);return head?[head]:[];}),publicProfileHeadRefusals:keep.flatMap(value=>{const head=curatePublicProfileHeadRefusal(value);return head?[head]:[];})},next):next;
     reusePublicMarketResponse(next,successor);dependencies.publish(successor,current);
     if(!initial)void refreshDirectory(true).catch(()=>{});
@@ -90,7 +114,7 @@ export function createPublicProfileDirectoryObserver(dependencies:{fetch:typeof 
  // An inventory notification carries no rows and never walks profile metadata.
  const refresh=(changed=false,scope?:'inventory')=>scope==='inventory'
   ?refreshMembership(true)
-  :Promise.all([refreshDirectory(changed),refreshMembership(changed)]).then(()=>{});
+  :Promise.all([refreshMembership(changed),refreshDirectory(changed)]).then(()=>{});
  function subscribe(){
   if(++consumers===1){
    void retention.read().then(saved=>{

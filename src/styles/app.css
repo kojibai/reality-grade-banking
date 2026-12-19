@@ -6,8 +6,7 @@
 .header-tools { display: flex; align-items: center; gap: 12px; }
 .demo-label { background: var(--bank-surface-subtle,#eef0f3); padding: 7px 11px; border-radius: 22px; font-size: 12px; font-weight: 550; }
 .avatar { width: 35px; height: 35px; border-radius: 50%; background: var(--bank-info-surface,var(--navy)); color: white; font-size: 12px; font-weight: 600; padding: 0; }
-.main-panel { padding: 0 21px 112px; animation: reveal .2s ease-out; }
-html.public-navigation-instant .main-panel { animation: none; }
+.main-panel { padding: 0 21px 112px; animation: none; }
 .balance-display { display: flex; padding: 0; text-align: left; flex-direction: column; width: 100%; }
 .balance-label { font-size: 15px; color: var(--bank-text-muted,#778499); margin: 6px 0 6px; }
 .balance-amount { font-size: clamp(34px, 10.5vw, 44px); font-weight: 750; letter-spacing: -1.8px; font-variant-numeric: tabular-nums; line-height: 1.18; white-space: nowrap; }
@@ -48,10 +47,18 @@ html.public-navigation-instant .main-panel { animation: none; }
 .row-chevron { color: var(--bank-text-muted,#a2aaba); }
 .sheet { border: 1px solid var(--line); border-radius: 23px; width: min(540px, calc(100% - 22px)); max-height: calc(100dvh - 108px); padding: 0; margin: auto auto 87px; color: var(--navy); background: var(--bg); box-shadow: 0 24px 100px #172b4533; }
 .sheet::backdrop { background: #172b454b; backdrop-filter: blur(3px); }
-.sheet-header { display: flex; justify-content: space-between; align-items: center; padding: 19px 21px 13px; position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid #e9eaf070; }
+.sheet-header { display: flex; justify-content: space-between; align-items: center; padding: 19px 21px 13px; position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--bank-line,#e9eaf070); }
 .sheet-header h2 { font-size: 17px; }
 .icon-button { height: 34px; width: 34px; display: inline-grid; place-items: center; background: var(--bank-surface-subtle,#eeeff2); border-radius: 50%; padding: 0; }
 .sheet-body { padding: 21px; }
+@media (forced-colors:none) {
+  .money-actions button, .sheet-header:not(.sheet-header--back) > .icon-button {
+    box-shadow: inset 0 1px 1px #ffffff36, inset 0 -1px 1px #06193614, 0 2px 5px #081e4208;
+  }
+  .money-actions button:enabled:active, .sheet-header > .icon-button:enabled:active {
+    box-shadow: inset 0 2px 5px #06193626;
+  }
+}
 @media (max-width: 719px) { .account-primary > .value-chart svg { height: 112px; } .account-secondary .asset-row { min-height: 58px; padding-top: 9px; padding-bottom: 9px; } .account-secondary .asset-mark { width: 36px; height: 36px; } }
 @keyframes reveal { from { opacity: .5; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (min-width: 720px) { .console { min-height: calc(100dvh - 32px); margin: 16px auto; border-radius: 22px 22px 0 0; box-shadow: 0 15px 70px #24354e09; } .app-header { height: 101px; padding: 28px 40px; } .bank-home-mark { width: 42px; height: 42px; } .avatar { width: 42px; height: 42px; font-size: 14px; } .main-panel { padding: 22px 40px 125px; } .account-layout { display: grid; grid-template-columns: 1.15fr 1fr; gap: 65px; } .balance-amount { font-size: 60px; } .balance-label { font-size: 19px; } .balance-change { font-size: 18px; } .account-secondary .section-heading:first-child { margin-top: 6px; } .account-secondary section + section { margin-top: 38px; } .asset-row { padding: 17px 16px; min-height: 83px; } .row-copy strong, .row-value { font-size: 15px; } .row-copy > span { font-size: 12px; } .asset-mark { width: 47px; height: 47px; } .growth-panel { margin-top: 24px; padding: 22px; } .value-chart { margin-top: 25px; } .periods { margin-bottom: 26px; } .money-actions button { height: 83px; font-size: 17px; } .sheet { margin: auto; max-height: calc(100dvh - 48px); } }

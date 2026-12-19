@@ -1,11 +1,13 @@
 import {usePriceTimeline} from "./NeuronTimeline";
+import type {OpenIdentity} from '../../receiz/native-identity';
+import {prepareNeuronBalance} from '../../receiz/twin-credits-session';
 import {warmNeurons} from "./TwinNeurons";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {NeuronSpark} from "./NeuronPlot";
 import {readDays,utcDay} from "./neuron-days";
 import {dollars,forecastMicros,useNeuronMarket,useDisplayedPulses} from "./neuron-pulse";
 
-export function NeuronPreview({active=true}:{active?:boolean}){
+export function NeuronPreview({active=true,identity}:{active?:boolean;identity?:OpenIdentity}){
   const host=useRef<HTMLSpanElement>(null);
   const [shown,show]=useState(()=>typeof IntersectionObserver==="undefined");
   useEffect(()=>{
@@ -17,6 +19,9 @@ export function NeuronPreview({active=true}:{active?:boolean}){
   },[]);
   const {series:live,pulse,unavailable,offline}=useNeuronMarket(active&&shown);
   const series=useDisplayedPulses(live,active&&shown,pulse);
+  useEffect(()=>{
+    if(active&&shown&&identity&&!document.hidden)prepareNeuronBalance(identity,offline);
+  },[active,shown,identity,offline]);
   const today=utcDay();
   useEffect(()=>{
     if(!active||!shown)return;

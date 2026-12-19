@@ -1,3 +1,4 @@
+import { beginFeedback } from '../../core/interaction-feedback';
 import { preparePaymentConnection } from '../../receiz/payment-connection';
 import {InlineOpening} from '../../components/InlineOpening';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -28,6 +29,7 @@ export function LiveDeposit({ identity, onClose, onRefresh, resumeSessionId, onR
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [cardStatus, setCardStatus] = useState('');
   const [retainedCheckouts, setRetainedCheckouts] = useState<CardCheckout[]>([]);
   const [observedStatuses,setObservedStatuses]=useState<Record<string,CardDepositStatus['status']>>({});
+  const credit=useRef<{sessionId:string;confirm:()=>void}|null>(null);
   const returnedSession=useRef(resumeSessionId);
   const generation = useRef(0), pending = useRef(false), terminalCheckouts = useRef(new Set<string>());
   useEffect(() => () => { generation.current++; }, []);
@@ -43,7 +45,7 @@ export function LiveDeposit({ identity, onClose, onRefresh, resumeSessionId, onR
   const run = async (operation: () => Promise<void>) => { if (pending.current) return; pending.current = true; const ticket = generation.current; setBusy(true); setError(''); try { await operation(); } catch (cause) { if (ticket === generation.current) setError(cause instanceof Error ? cause.message : 'This deposit could not be opened.'); } finally { if (ticket === generation.current) {pending.current = false;setBusy(false);} } };
   const hold = async (file?: File) => { if (!file) return;
     const ticket = generation.current; await run(async () => { const value = await identity.holdProof(file); if (ticket === generation.current) { setDeposit(value); onRefresh(); } }); };
-  const applyCardStatus=(value:CardCheckout,result:CardDepositStatus)=>{setObservedStatuses(values=>({...values,[value.sessionId]:result.status}));const firstCredit=result.status==='credited'&&!terminalCheckouts.current.has(value.sessionId);if(['credited','expired','unpaid'].includes(result.status)){terminalCheckouts.current.add(value.sessionId);setRetainedCheckouts(values=>values.filter(item=>item.sessionId!==value.sessionId));}setCardStatus(result.status);if(result.status==='credited')onRefresh();if(firstCredit)funding?.onCredited({sessionId:value.sessionId,amountUsdCents:value.amountUsdCents});};
+  const applyCardStatus=(value:CardCheckout,result:CardDepositStatus)=>{setObservedStatuses(values=>({...values,[value.sessionId]:result.status}));const firstCredit=result.status==='credited'&&!terminalCheckouts.current.has(value.sessionId);if(['credited','expired','unpaid'].includes(result.status)){terminalCheckouts.current.add(value.sessionId);setRetainedCheckouts(values=>values.filter(item=>item.sessionId!==value.sessionId));}setCardStatus(result.status);if(result.status==='credited')onRefresh();if(firstCredit&&credit.current?.sessionId===value.sessionId)credit.current.confirm();if(firstCredit)funding?.onCredited({sessionId:value.sessionId,amountUsdCents:value.amountUsdCents});};
   const checkCheckout=(value:CardCheckout)=>run(async()=>{const ticket=generation.current;try{const result=await identity.checkCardDeposit(value);if(ticket===generation.current)applyCardStatus(value,result);}catch(cause){if(ticket===generation.current)setCardStatus('needs-check');throw cause;}});
   if (kind === 'dollars' && !checkout && !amount && !resumeSessionId) preparePaymentConnection();
   const checkCard=()=>checkout?checkCheckout(checkout):Promise.resolve();
@@ -55,8 +57,10 @@ export function LiveDeposit({ identity, onClose, onRefresh, resumeSessionId, onR
   });
   const startCheckout = () => run(async () => {
     const ticket = generation.current;
+    const confirm = beginFeedback('open','credited');
     const value = await identity.beginCardDeposit(amount, true);
     if (ticket !== generation.current) return;
+    credit.current = {sessionId:value.sessionId,confirm};
     const approved = {sessionId: value.sessionId, amountUsdCents: value.amountUsdCents};
     funding?.onCheckout?.(approved);
     if (funding?.purchase) funding.onPurchaseApproved?.(approved);

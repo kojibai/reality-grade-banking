@@ -1,3 +1,4 @@
+import { feedback } from '../../core/interaction-feedback';
 import { preparePaymentConnection } from '../../receiz/payment-connection';
 import {CurrencySend as Send} from '../assets/CurrencySend';
 import {LiveOwnership as Trade} from '../assets/LiveOwnership';
@@ -79,6 +80,19 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
  // Never add the pre-move allowance to the post-move Wallet.
  const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
  const total=walletUnits+(showWalletOnly?0n:personal);
+ // The previous aggregate is a display only. Send and Sell below always use
+ // the currently held position and eligible personal units independently.
+ const previous=session.lastTotal();
+ const walletReady=!view.busy&&!view.error&&ready&&(!identity.connectedCurrencyReceipts||identity.connectedCurrencyReceipts.known()!=null);
+ const settledView=walletReady&&!!state.balance&&!state.awaitingBalance&&!state.readError;
+ const usePrevious=previous!==undefined&&!settledView;
+ const displayed=usePrevious?BigInt(previous):total;
+ const balanceLabel=!usePrevious&&(showWalletOnly||!state.balance)?'NEU in Wallet':
+   state.readError||state.awaitingBalance||usePrevious&&(!state.balance||offline||view.error)
+     ?'Personal Neurons · last confirmed':'Personal Neurons';
+ useEffect(()=>{
+   if(active&&settledView)session.rememberTotal(total);
+ },[active,settledView,total,session]);
  const [selection,select]=useState<{owner:OpenIdentity;action:Exclude<keyof typeof actions,'receive'>;id?:string;position?:typeof position;personal:bigint;held:bigint}>();
  const current=selection?.owner===identity?selection:undefined;
  const action=current?.action;
@@ -138,8 +152,8 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
    {quote?.neuronPriceMicros&&<small>{dollars(quote.neuronPriceMicros)} each · Pulse {quote.neuronPulse?.toLocaleString()}</small>}
    <p>View receipt in Ledger → My history → Currencies.</p>
   </div>:!account&&!state.balance&&<h3>Add Neurons</h3>}
-  {(state.balance||available||(account||marketReady)&&!state.settled)&&<div className="bank-credits-balance">
-    <div>{state.balance||available?<><strong>{total.toLocaleString()}</strong><span>{showWalletOnly||!state.balance?'NEU in Wallet':state.readError?'Personal Neurons · last confirmed':'Personal Neurons'}</span></>:<span>Your Neurons</span>}</div>
+  {(usePrevious||state.balance||available||(account||marketReady)&&!state.settled)&&<div className="bank-credits-balance">
+    <div>{usePrevious||state.balance||available?<><strong>{displayed.toLocaleString()}</strong><span>{balanceLabel}</span></>:<span>Your Neurons</span>}</div>
     {!state.settled&&!state.checkout&&!state.uncertain&&!state.fundingStarted&&<button type="button" className="bank-neuron-add"
       onPointerDown={touchNeuron} disabled={busy||marketReady&&pool?.paused} onClick={add}>
       <NeuronGlyph/>Add Neurons
@@ -150,7 +164,7 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,account=fal
       <ReceizCardCheckout key="topup" checkout={null} purpose="credits" onCheck={()=>session.check()}/>}</>:state.checkout?<><ReceizCardCheckout key="topup" checkout={state.checkout} purpose="credits" onCheck={()=>session.check()}/></>:state.uncertain?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.retry()}>Check this same top-up<ArrowRight size={16}/></button>:state.fundingStarted?<button className="primary-button" type="button" disabled={state.pending} onClick={()=>void session.check()}>Check this top-up<ArrowRight size={16}/></button>:<>
    <section className="bank-neuron-market" aria-label="NEU market">
      <div className="bank-credits-amounts bank-neuron-actions">{(Object.keys(actions) as (keyof typeof actions)[]).map(key=>{
-       if(key==='receive')return onReceive?<button key={key} type="button" disabled={busy} onClick={onReceive}>{actions[key]}</button>:null;
+       if(key==='receive')return onReceive?<button key={key} type="button" disabled={busy} onClick={()=>{feedback('receive');onReceive();}}>{actions[key]}</button>:null;
        if(key==='buy'||key==='use'&&(!pool||!available))return null;
        return <button key={key} type="button" disabled={busy} onClick={()=>{
          choose(key);
