@@ -1,13 +1,13 @@
 # Current Bankeiz capabilities and operating boundaries
 
-Reviewed for Bankeiz 10.0.0 on November 30, 2026. This map describes what the
+Reviewed for Bankeiz 12.0.0 on December 19, 2026. This map describes what the
 implementation supports. The release record separately tracks local tests,
 production deployment, and device-specific financial assessment.
 
 Bankeiz is the live product built on Receiz. Its open implementation also
 includes receiving requirements, independent inspection, matching native
 source and integration materials. Product release publication follows the
-[versioned qualification record](releases/10.0.0-qualification.md).
+[versioned qualification record](releases/12.0.0-qualification.md).
 
 Proof-native cash is the money held and used through the supported account and
 Note contracts. Its source records preserve the funding, ownership and history.
@@ -57,6 +57,9 @@ retain their actual meaning.
 | Calls | One existing native controller/media lifetime across Messages closure, selected-thread changes and retained public navigation; draggable compact controls and actual SPA restore | Browser/OS/network suspension and process termination are outside the documented in-app lifetime. Synthetic browser checks do not establish a real two-device network call. |
 | Public Ledger and Memory Crystal | Existing source inspection and local export/reopen of the already-held Ledger/display context | Local save requires no extra Ledger fetch or Crystal service. Consent-bound publication/disclosure has its separate native contract. |
 | Account proof and verification | Existing original-source reader, deliberately shared proof, exact snapshot/live selector and native v4 closure support | Complete private owner archives, actual source availability, disclosure authority and physical custody remain specific to the admitted closure; unsupported components are not invented. |
+| Neurons and Twin | Wallet retains account-bound holdings, opens the shared Receive panel and displays measured compute prices. Eligible units can fund work or move under the applicable market rules. | A retained balance or indicative price cannot authorize execution. Check currency rules, live terms and the exact receipt. |
+| Offline restart | A retained verified Kai point and same-account history survive loss of a live reader. A valid later observation can extend the view. | Time spent closed is unknown without evidence. Freshness-sensitive actions keep their original requirements. |
+| Public updates | Readers with the selected revision can receive changed rows, withdrawals and ordering information. An invalid delta triggers full recovery. | Public membership describes display. Ownership, authorization and settlement remain bound to their originals. |
 | Public guides | Retained same-document pages, category/audience explanations, source-backed depth, unique public metadata and responsive shared footer | Pages explain implemented scope; no guide or social preview grants financial authority or certifies an operator. |
 
 ## Value and source rules

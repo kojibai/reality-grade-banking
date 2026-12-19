@@ -1,0 +1,56 @@
+{
+  "revision": "c81d44273cb531f22c2747e363c5b1815c488a8e",
+  "seedSha256": "a0764a72df676f67bc0672a43a4da3cf9dda25c915b5ddead395319f7919b133",
+  "node": "v24.15.0",
+  "rows": 60217,
+  "scenarios": [
+    {
+      "name": "repeat",
+      "outputSha256": "c6833701e3c144704427f89d008c8d26969b3fe6e2dd78507c15cf08dc38fa4d",
+      "before": {
+        "medianMs": 16.31,
+        "p95Ms": 18.94
+      },
+      "after": {
+        "medianMs": 16.62,
+        "p95Ms": 18.79
+      }
+    },
+    {
+      "name": "one",
+      "outputSha256": "fabfb731ff0a3f52ee2265980b5131b5639c302657ec8f50f85ad1e34f9ee912",
+      "before": {
+        "medianMs": 31.57,
+        "p95Ms": 35.93
+      },
+      "after": {
+        "medianMs": 23.06,
+        "p95Ms": 25.51
+      }
+    },
+    {
+      "name": "batch",
+      "outputSha256": "18861a738e23378d79dadbc52bbe9a08878f85d9b86d6ceb7a03676f73b0ce0f",
+      "before": {
+        "medianMs": 32.66,
+        "p95Ms": 37.77
+      },
+      "after": {
+        "medianMs": 24.71,
+        "p95Ms": 27.64
+      }
+    },
+    {
+      "name": "interleaved",
+      "outputSha256": "6d2670f261b10efac5740165bd132f0045c66b0cd4a555cc77ec0d7feec0a40d",
+      "before": {
+        "medianMs": 31.95,
+        "p95Ms": 40.3
+      },
+      "after": {
+        "medianMs": 22.42,
+        "p95Ms": 26.42
+      }
+    }
+  ]
+}

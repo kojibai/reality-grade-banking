@@ -1,4 +1,4 @@
-# Public Ledger release — v129
+# Public Ledger release · Bankeiz 12 on Receiz 130
 
 Bankeiz.com is the official reference implementation. `/ledger/` combines public
 activity projections and offers original-source inspection, local retention,

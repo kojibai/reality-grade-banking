@@ -1,29 +1,12 @@
 # Release process
 
-The [Bankeiz 11.0.0 release record](releases/11.0.0.md) and [qualification status](releases/11.0.0-qualification.md) track the Receiz 130 upgrade.
+[Bankeiz 12.0.0](releases/12.0.0.md) uses the coordinated Receiz 130.0.0
+packages. See [qualification](releases/12.0.0-qualification.md) for the
+evidence, [release history](releases/README.md) for prior versions, and
+[publication copy](releases/12.0.0-briefing.md) for public communication.
 
-See [Bankeiz 10.0.0](releases/10.0.0.md) and its [qualification and publication record](releases/10.0.0-qualification.md) for current source, CI, deployment, and live evidence.
-
-The [Bankeiz 9.0.0](releases/9.0.0.md) and [Bankeiz 8.0.0](releases/8.0.0.md) releases retain their own qualification records.
-
-See the [v7.0.0 qualification and publication record](releases/7.0.0-qualification.md)
-for its exact release state. Bankeiz 6.0.0 was published as
-[Your work. Your money. Your economy.](releases/6.0.0.md).
-Its [qualification record](releases/6.0.0-qualification.md) separates the exact
-committed recap, final reviewed source, local qualification, CI, publication,
-deployment and live acceptance. The [v6.0.0 tag](https://github.com/kojibai/reality-grade-banking/releases/tag/v6.0.0)
-identifies `b72fdccef263cd32179987ff86644f64b697faaf`, published November 17, 2026.
-Product 6.0.0 metadata does not change the
-coordinated Receiz SDK/MCP/AI Skills 129.5.0 pins or publish v130.
-
-The preceding publication is **5.0.0**,
-[published November 6, 2026](https://github.com/kojibai/reality-grade-banking/releases/tag/v5.0.0)
-from `10b5fd1694d2c287361e3e29c28251359b73cee5`. Its
-[full release record](releases/5.0.0.md) describes the product and open
-implementation; the matching [qualification record](releases/5.0.0-qualification.md)
-records its exact source, checks and publication. The tagged package/lockfile
-metadata remains 4.0.0 and the Receiz SDK/MCP/AI Skills remain 129.0.0.
-This documentation update does not rewrite that tagged source.
+Compare the remote tag with the local tag before building a commit inventory.
+Use the published commit when they differ. Preserve existing local tags.
 
 The [release index](releases/README.md) retains every version and links the
 concise changelog. Earlier release records remain unchanged. Source preparation,
@@ -71,7 +54,7 @@ Public Ledger releases must also follow [public-ledger-release.md](public-ledger
 
 ## Coordinated SDK, MCP and AI Skills release
 
-The v130 launch remains a separate release step once its packages and source are available. Prepare and qualify on v129 now; retain its valid originals and pending operation/recovery coordinates.
+Bankeiz 12 retains the Receiz 130.0.0 integration introduced in Bankeiz 11. Preserve supported earlier files, verifier paths and pending recovery coordinates during every upgrade.
 
 1. Pin the same exact published version of `@receiz/sdk`, `@receiz/mcp-server` and `@receiz/ai-skills` together; update and review the lockfile. Review the actual package changelogs, schemas, documentation and tool/skill contracts.
 2. Update the matching retained native source distribution and provenance manifest, original source/license notices, generated verifier/note modules and their hashes. Keep previous artifact formats/resources required to reopen existing files. The version-specific native rebuild/resource scripts, receiver profile and financial/account-proof format guards require deliberate compatibility review. Do not change a supported proof's version field to relabel it.
@@ -80,4 +63,4 @@ The v130 launch remains a separate release step once its packages and source are
 5. Build and verify the source archive, proving-resource provenance, licenses, offline resources, conformance output and mobile/desktop flows. Confirm `/schemas/`, every exact schema download, its reference closure, ZIP and manifest against the new installed SDK. Confirm the matching SDK/MCP/AI Skills workflows and account UI version labels. Keep the build's schema inventory/digests as release evidence.
 6. Verify the deployed native source, publication service and qualified financial routes using their real complete sources, then exercise the deployed Bank build. Record any unavailable service or incomplete historical source explicitly. A local test, package-version match or projection does not establish live operational qualification.
 
-Only then publish the official coordinated launch. The v129 readiness work does not claim that unreleased v130 packages or pending source services have been tested.
+Publish the coordinated upgrade only for the scope the evidence supports. Preserve all unresolved production and device qualifications.

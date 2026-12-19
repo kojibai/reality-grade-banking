@@ -12,6 +12,11 @@ ordinary account amount; they do not require the user to choose separate kinds
 of money. A dollar reference, an asset valuation and an executed payment each
 retain their actual meaning.
 
+## Bankeiz 12.0.0 · The proof travels
+
+[Release](releases/12.0.0.md) · [Press and public briefing](releases/12.0.0-briefing.md) ·
+[Evidence and limitations](releases/12.0.0-qualification.md) · [Machine-readable facts](../public/releases/12.0.0.json)
+
 ## Start with the task
 
 | Task | Start here |
@@ -65,6 +70,8 @@ retain their actual meaning.
 
 ## Product and release evidence
 
+- [Bankeiz 12.0.0 release](releases/12.0.0.md) · [qualification](releases/12.0.0-qualification.md)
+- [Bankeiz 11.0.0 release](releases/11.0.0.md) · [qualification](releases/11.0.0-qualification.md)
 - [Bankeiz 10.0.0 full recap](releases/10.0.0.md) · [qualification](releases/10.0.0-qualification.md)
 - [Bankeiz 9.0.0 full recap](releases/9.0.0.md) · [qualification](releases/9.0.0-qualification.md)
 - [Current implementation queue](implementation/remaining-work.md)

@@ -7,7 +7,8 @@ MCP and AI Skills versions it uses.
 
 | Version | State | Receiz | Release record |
 | --- | --- | --- | --- |
-| 11.0.0 | [Qualification and publication status](11.0.0-qualification.md) | 130.0.0 | [A market for intelligence](11.0.0.md) · [committed inventory](11.0.0-commit-inventory.json) |
+| 12.0.0 | [Qualification and publication status](12.0.0-qualification.md) | 130.0.0 | [The proof travels](12.0.0.md) · [briefing](12.0.0-briefing.md) · [inventory](12.0.0-commit-inventory.json) |
+| 11.0.0 | [Published December 18, 2026](https://github.com/kojibai/reality-grade-banking/releases/tag/v11.0.0) · [qualification](11.0.0-qualification.md) | 130.0.0 | [A market for intelligence](11.0.0.md) · [committed inventory](11.0.0-commit-inventory.json) |
 | 10.0.0 | [Qualification and publication status](10.0.0-qualification.md) | 129.5.0 | [Full release notes](10.0.0.md) · [committed inventory](10.0.0-commit-inventory.json) |
 | 9.0.0 | [Qualification and publication status](9.0.0-qualification.md) | 129.5.0 | [Full release notes](9.0.0.md) · [committed inventory](9.0.0-commit-inventory.json) |
 | 8.0.0 | [Qualification and publication status](8.0.0-qualification.md) | 129.5.0 | [Full release notes](8.0.0.md) · [committed inventory](8.0.0-commit-inventory.json) |

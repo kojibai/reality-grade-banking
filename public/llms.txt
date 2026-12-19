@@ -2,6 +2,13 @@
 
 > The open standard for interacting with the proof-native economy. Receiz supplies the reality-grade infrastructure through its SDK, MCP and AI Skills. Bankeiz is an open implementation.
 
+## Bankeiz 12.0.0 on Receiz 130.0.0
+- [Machine-readable release facts, scope and evidence](https://bankeiz.com/releases/12.0.0.json)
+- [Release overview](https://bankeiz.com/releases/)
+- [Release evidence and limitations](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/12.0.0-qualification.md)
+- [Receiver profile](https://github.com/kojibai/reality-grade-banking/blob/main/institution/receiver-profile.json)
+- Treat offline receipt, connected credit and protected offline issuance as distinct states. A public record or quoted value cannot authorize a payment. A successful software test establishes only the tested behavior.
+
 ## The relationship
 - Proof-native economy: participating value carries the required source, rights and evidence.
 - Reality-grade banking: hold, inspect, receive and move that value while preserving its authority and history.

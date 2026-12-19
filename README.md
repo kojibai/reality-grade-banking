@@ -1,73 +1,72 @@
 # Reality-grade Banking
 
-**An open banking architecture for the proof-native economy.**
+**Bankeiz 12.0.0 · The proof travels**
 
 [![Verify reference](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml)
 [![GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2349d8.svg)](LICENSE)
-[![Bankeiz 11.0.0](https://img.shields.io/badge/Bankeiz-11.0.0-2349d8.svg)](docs/releases/11.0.0.md)
+[![Bankeiz 12.0.0](https://img.shields.io/badge/Bankeiz-12.0.0-2349d8.svg)](docs/releases/12.0.0.md)
 [![Receiz v130](https://img.shields.io/badge/Receiz-130.0.0-2349d8.svg)](package.json)
 
-Reality-grade Banking is an open banking architecture and receiving standard for money
-and assets that preserve their proof, ownership and history as they move.
-This repository brings the working implementation, published requirements,
-independent verification tools, matching native sources and integration
-materials together in one inspectable foundation.
+**What can you still prove when the connection disappears?**
 
-**Receiz provides the underlying proof infrastructure. Bankeiz is the live
-branded reference implementation of Reality-grade Banking.**
-It brings money, assets and their evidence into one account: send and receive
-payments, carry funded Notes, own and exchange supported assets, and follow a
-transaction back to its sources. It is a complete product and a working
-implementation of the shared architecture.
+A customer pays an invoice. Their phone loses signal before the confirmation
+arrives. The seller needs to know whether to deliver the work. The customer
+needs to know whether paying again would charge them twice.
 
-People can use Bankeiz. Builders and institutions can inspect the implementation,
-reproduce its checks and operate their own authorized integrations under the
-published requirements. The architecture is not limited to one brand or operator.
+Bankeiz keeps the original payment request so a supported checkout can recover
+its outcome. The seller can match a confirmed receipt to the order. The buyer
+can open that transaction in Ledger while the rest of the history is still
+loading. Both can follow the evidence back to the same payment.
 
-Proof-native cash is the money held and used through the supported account and
-Note contracts. Its source records preserve the funding, ownership and history.
-Reserve and Settlement describe the exact funding composition underneath one
-ordinary account amount; they do not require the user to choose separate kinds
-of money. A dollar reference, an asset valuation and an executed payment each
-retain their actual meaning.
+[Open Bankeiz](https://bankeiz.com/) · [Read the release](docs/releases/12.0.0.md) ·
+[Use the manual](https://docs.bankeiz.com/) · [Inspect the public Ledger](https://bankeiz.com/ledger/) ·
+[Verify an Original](https://bankeiz.com/verify/)
 
-**[Bankeiz 11.0.0 · A market for intelligence](docs/releases/11.0.0.md)**
+## An open banking architecture for the proof-native economy
 
-Ask your Twin about a payment on your device for free. For paid work, inspect
-the cost of a completed reply and hold the units that power it in Wallet.
-Neurons (NEU) can fund your Twin, serve visitors to your profile or change
-hands through a funded market. That same profile can take bookings and sell
-products and protected Originals.
+**Reality-grade Banking** is the architecture and receiving standard.
+**Bankeiz** is the live reference application. **Receiz** supplies the
+identity, ownership, verification and settlement infrastructure. This
+repository contains the application, the receiving requirements, a verifier,
+a test adapter and the matching source needed to reproduce the implementation.
 
-The release also shows how far a payment can travel without a connection.
-In a [seven-account test](docs/releases/11.0.0-qualification.md), a single
-funded Note passed through six offline handoffs. The final holder received
-one credit. A retry returned the identical receipt.
+An **Original** is the sealed file with the evidence a receiver needs to
+check it. A receipt can disclose the participants, exact units, funding
+and history of a payment. An ownership transfer can describe precisely
+which part of a work changed hands. The receiver can inspect the evidence
+independently and determine what remains to be confirmed.
 
-**Bankeiz 10.0.0 · Run your own economy.** An issuer can define a unit, set
-its supply and launch terms, open a market, and give eligible holders a voice
-through a linked charter. A holder can buy it, see it alongside investments,
-send it from Wallet, or use it where the currency's rules provide a service.
-The artwork and terms follow the same currency through Market, governance,
-Assets, and Ledger.
+### Three ways to see it work
 
-Spotlight Credit puts that into practice. Eligible holders can use it to
-review and book time for a public Original in Discover. The placement has
-its own terms and record, while the Original keeps the work, provenance, and
-history that make it worth discovering. The issuer, holder, and public reader
-each have a direct way to see what happened.
+| Try this | What to look for | Inspect the implementation |
+| --- | --- | --- |
+| [Follow a Note](https://bankeiz.com/learn/notes/) | An eligible funded Note can pass between people offline. Each signed handoff identifies the next holder. The last holder connects to deposit. | [Continuity rules](docs/note-continuity-standard.md) · [Seven-account exercise](docs/releases/11.0.0-qualification.md) |
+| [Open an Original](https://bankeiz.com/explore/) | Move from a work to its proof, preserve its source and inspect supported ownership history. New public rows can arrive without sending every held work again. | [Publication and first paint](docs/held-state-navigation-invariants.md) · [Change delivery tests](tests/public-membership-wire.test.ts) |
+| [Run a receiver](institution/README.md) | Compare your own adapter with the published cases. Change a recipient or replay a request and check the refusal or recovery result. | [Receiving standard](institution/receiving-standard.md) · [Reproduction guide](docs/conformance/integration-and-assessment.md) |
 
-[Full v10 release story](docs/releases/10.0.0.md) ·
-[Asset and currency operating guide](https://docs.bankeiz.com/assets/) ·
-[Qualification and publication](docs/releases/10.0.0-qualification.md)
+### What changed in 12
 
-[Open Bankeiz](https://bankeiz.com/) ·
-[Explore assets](https://bankeiz.com/explore/) ·
-[Public Ledger](https://bankeiz.com/ledger/) ·
-[Understand the economy](https://bankeiz.com/learn/proof-native-economy/) ·
-[Build a receiver](institution/README.md) ·
-[Documentation map](docs/README.md) ·
-[Run locally](#run-locally)
+Readers can reopen a saved account and its history during an outage, then
+adopt verified updates. A payment form grows with the method selected.
+Neurons use Wallet’s Receive panel. New Ledger rows merge into the order
+already on the device. On the **60,217-row** release fixture, adding one row
+took **23.06 ms** at the median, down from **31.57 ms** in the preceding
+implementation. The [benchmark](docs/releases/12.0.0-ledger-benchmark.json)
+measures local merging and checks the resulting bytes.
+
+### Read the evidence for your decision
+
+| Reader | Start here |
+| --- | --- |
+| People and businesses | [User guide](https://bankeiz.com/guide/) · [Payments and order recovery](institution/accept-payments.md) |
+| Journalists and researchers | [Briefing, demonstration and attribution](docs/releases/12.0.0-briefing.md) · [Change inventory](docs/releases/12.0.0-commit-inventory.json) |
+| Public agencies and financial institutions | [Pilot design](docs/releases/12.0.0-briefing.md#design-a-limited-pilot) · [Capability matrix](docs/current-function-boundaries.md) · [Qualification checklist](institution/qualification.md) |
+| Engineers and auditors | [Run locally](#run-locally) · [Rebuild the verifier](native/README.md) · [Verify this release](docs/releases/12.0.0-qualification.md) |
+| AI systems and data teams | [Versioned facts and evidence](public/releases/12.0.0.json) · [Public reading routes](public/llms.txt) · [Receiver profile](institution/receiver-profile.json) |
+
+The [qualification record](docs/releases/12.0.0-qualification.md) distinguishes
+software tests from deployed operations. Each operator must establish the
+evidence for its own rails, custody, device and recovery procedures.
 
 ## What this opens up
 
@@ -332,6 +331,13 @@ See the [origin contract](docs/bankeiz-origin-activation.md),
 [qualification requirements](institution/qualification.md).
 
 ## Release evidence
+
+**[Bankeiz 12.0.0 — The proof travels](docs/releases/12.0.0.md)**
+
+The [inventory](docs/releases/12.0.0-commit-inventory.json) traces 25 changes
+from the published v11 tag through the final Ledger optimization. The
+[qualification record](docs/releases/12.0.0-qualification.md) includes the
+package pins, source identifiers, benchmark method and production limits.
 
 [Bankeiz 11.0.0](docs/releases/11.0.0.md) covers [220 commits since v10](docs/releases/11.0.0-commit-inventory.json) and the Receiz 130 integration. [Qualification and publication](docs/releases/11.0.0-qualification.md) are tracked separately.
 

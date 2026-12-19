@@ -1,0 +1,64 @@
+{
+  "schema": "bankeiz.release-facts.v1",
+  "product": "Bankeiz",
+  "version": "12.0.0",
+  "architecture": "Reality-grade Banking",
+  "title": "The proof travels",
+  "application": "https://bankeiz.com/",
+  "documentation": "https://docs.bankeiz.com/",
+  "repository": "https://github.com/kojibai/reality-grade-banking",
+  "scope": "Versioned software and reference implementation. Publication, deployment and live operation require separate evidence.",
+  "license": "GPL-3.0-only",
+  "receiz": {
+    "receizVersion": "130.0.0",
+    "profileVersion": "1.0.0",
+    "ruleset": "127.0.0",
+    "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
+    "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0"
+  },
+  "lockSha256": "0abd730e08c89b83bb71688f5cf26a56ba603e5c65ff7c83ba19d5528d774e90",
+  "inventory": {
+    "publishedBaseline": {
+      "tag": "v11.0.0",
+      "commit": "5ae2e57cf916d67f23425d04f7a7823227db7e12",
+      "tree": "6f0790520871e73cf53692b420386a05b107facc"
+    },
+    "applicationCheckpoint": {
+      "commit": "c17a626765d912b3d1110c0dd80c16554e7e45a7",
+      "tree": "0e6ad60b6455ee719fc4d87901aabfd61a2be980"
+    },
+    "reachableCommits": 25,
+    "netChangedFileRecords": 243
+  },
+  "assessments": {
+    "adapter": {
+      "scope": "Local synthetic public integration contracts",
+      "passed": 33,
+      "total": 33,
+      "replayed": 33,
+      "financialActions": 0
+    },
+    "liveBaseline": "does-not-pass-required-live-proof-missing",
+    "institutionConformance": "not-assessed"
+  },
+  "capabilityLimits": [
+    "Eligible funded Notes may pass offline with signed onward authority. Ordinary deposit requires connected confirmation.",
+    "Fresh offline issuance requires prepared funding and qualified protected custody.",
+    "An observation, a valuation and a payment authorization have distinct meanings.",
+    "Local benchmarks do not measure adoption or production throughput."
+  ],
+  "repositoryPaths": {
+    "notes": "docs/releases/12.0.0.md",
+    "briefing": "docs/releases/12.0.0-briefing.md",
+    "qualification": "docs/releases/12.0.0-qualification.md",
+    "inventory": "docs/releases/12.0.0-commit-inventory.json",
+    "benchmark": "docs/releases/12.0.0-ledger-benchmark.json",
+    "standard": "institution/receiving-standard.md",
+    "receiver": "institution/receiver-profile.json",
+    "assessment": "institution/qualification.md",
+    "native": "native/manifest.json",
+    "source": "SOURCE.md",
+    "license": "LICENSE",
+    "notices": "NOTICE"
+  }
+}
