@@ -15,7 +15,9 @@ function liveSource(initialPulse?:number) {
     const snapshot=held??publicHistoryDisplayMicro();
     return () => snapshot;
   }
-  let anchor=held??observedKaiMicro()??publicHistoryDisplayMicro();
+  // Currency charts use zero for identical static and hydration frames.
+  // Once active, start them at the shared reading or the shipped history.
+  let anchor=held===undefined||held===0n ? observedKaiMicro()??publicHistoryDisplayMicro() : held;
   return (carried?:number) => {
     const now=performance.now();
     const elapsed=microPulsesFromElapsedUsV124(BigInt(Math.round(Math.max(0,now-start)*1000)));
