@@ -74,7 +74,7 @@ export const referenceContractAdapter:ContractAdapter=async({operation,input})=>
  const sdk=await import('@receiz/sdk');
  try{
   if(operation==='note-funding'){const {selectNoteFunding}=await import('../receiz/note-funding.ts');return selectNoteFunding(String(input.amount),input.quote,input.requested as 'reserve'|'settlement'|undefined);}
-  if(operation==='asset-components'){const {inspectNativeAssetFundingComponents}=await import('../receiz/native-asset-backing.ts');return inspectNativeAssetFundingComponents(input.components,input.totals as {amountUsdCents:string;amountPhiMicro:string});}
+  if(operation==='asset-components'){const {inspectNativeAssetFundingComponents}=await import('../receiz/native-asset-components.ts');return inspectNativeAssetFundingComponents(input.components,input.totals as {amountUsdCents:string;amountPhiMicro:string});}
   if(operation==='temporal-vectors'){const report=await sdk.runReceizV125TemporalAuthorityConformance();return report.checks.map(({checkId,outcomeCode,evidenceDigest})=>({checkId,outcomeCode,evidenceDigest}));}
   if(operation==='quote')return sdk.quoteReceizDisplayUsdV122(String(input.amount),String(input.rate));
   if(operation==='validate-intent'){const plan=input.plan as Parameters<typeof sdk.validateReceizValueIntentV122>[0];return {valid:await sdk.validateReceizValueIntentV122(plan),digest:plan.valueIntentDigest};}

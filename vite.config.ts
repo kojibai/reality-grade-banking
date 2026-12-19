@@ -70,7 +70,7 @@ export default defineConfig({
     resolveId(id){if(id==='virtual:receiz-conformance-suite-build')return '\0receiz-conformance-suite-build';},
     load(id){
       if(id!=='\0receiz-conformance-suite-build')return;
-      const paths=['src/receiz/note-funding.ts','src/receiz/native-asset-backing.ts','institution/receiver-profile.json','institution/conformance-protocol.json','institution/receiving-standard.md','docs/note-continuity-standard.md','docs/connected-notes-v129.md'];
+      const paths=['src/receiz/note-funding.ts','src/receiz/native-asset-backing.ts','src/receiz/native-asset-components.ts','institution/receiver-profile.json','institution/conformance-protocol.json','institution/receiving-standard.md','docs/note-continuity-standard.md','docs/connected-notes-v129.md'];
       for(const dir of ['src/conformance/','docs/conformance/'])for(const entry of readdirSync(new URL(dir,import.meta.url),{withFileTypes:true}))if(entry.isFile()&&(dir.startsWith('src')?/\.(?:ts|tsx|css|json)$/:/\.md$/).test(entry.name))paths.push(dir+entry.name);
       const sha=(source:Buffer|string)=>createHash('sha256').update(source).digest('hex');
       const inputs=paths.sort().map(path=>{const url=new URL(path,import.meta.url);this.addWatchFile(url.pathname);return {path,sha256:sha(readFileSync(url))};});

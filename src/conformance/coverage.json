@@ -146,7 +146,8 @@
       ],
       "implementation": [
         "src/receiz/note-funding.ts",
-        "src/receiz/native-asset-backing.ts"
+        "src/receiz/native-asset-backing.ts",
+        "src/receiz/native-asset-components.ts"
       ],
       "tests": [
         "tests/connected-note-runtime.test.ts",
@@ -408,7 +409,8 @@
       ],
       "implementation": [
         "src/receiz/connected-note-runtime.ts",
-        "src/receiz/native-asset-backing.ts"
+        "src/receiz/native-asset-backing.ts",
+        "src/receiz/native-asset-components.ts"
       ],
       "tests": [
         "tests/connected-note-runtime.test.ts",
@@ -900,6 +902,7 @@
       "implementation": [
         "src/receiz/note-funding.ts",
         "src/receiz/native-asset-backing.ts",
+        "src/receiz/native-asset-components.ts",
         "src/receiz/connected-note-runtime.ts"
       ],
       "tests": [
@@ -1189,6 +1192,7 @@
       ],
       "implementation": [
         "src/receiz/native-asset-backing.ts",
+        "src/receiz/native-asset-components.ts",
         "src/receiz/note-funding.ts"
       ],
       "tests": [

@@ -1,9 +1,10 @@
+import {RECEIZ_VERSION} from '../receiz/release-version';
 import {ArrowUpRight} from 'lucide-react';
 import {noteContinuity} from '../content/note-continuity.mjs';
 
 export function NoteContinuityStandard(){
  return <section id="note-continuity" className="note-standard" aria-labelledby="note-standard-title">
-  <header><span className="note-standard-eyebrow">Reality-grade Banking · Receiz v129 integration</span><h2 id="note-standard-title">One Note. Continuous proof.</h2><p>The same value, source and history. Once-only consumption at the supported boundary.</p></header>
+  <header><span className="note-standard-eyebrow">Reality-grade Banking · Receiz v{RECEIZ_VERSION} integration</span><h2 id="note-standard-title">One Note. Continuous proof.</h2><p>The same value, source and history. Once-only consumption at the supported boundary.</p></header>
   <p className="note-standard-intro">Users create, receive, send and deposit. Connected creation reserves native account value without device custody enrollment. Completed originals can be received and retained offline. Account credit reconciles on connection before spending. Protected offline creation follows the same exact-consumption law. This application specification documents Bankeiz’s reference composition and its required evidence within the shared Reality-grade Banking framework.</p>
   <div className="note-standard-paths">{noteContinuity.paths.map(path=><article key={path.id}><h3>{path.title}</h3><p>{path.body}</p></article>)}</div>
   <details className="note-standard-details"><summary>Consumption and continuity requirements</summary><p>Application integration requirements beneath the pinned Receiz registry. These descriptions do not grant proof authority.</p><dl>{noteContinuity.requirements.map(item=><div key={item.id}><dt><span className="note-standard-law">{item.id}</span>{item.title}</dt><dd>{item.body}</dd></div>)}</dl></details>

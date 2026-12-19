@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it, vi, afterEach } from 'vitest';
 import profile from '../institution/receiver-profile.json';
-import { loadNativeVerifier } from '../src/conformance/reference';
+import { institutionChecks, loadNativeVerifier, recorded, runReferenceCases } from '../src/conformance/reference';
 
 afterEach(() => vi.unstubAllGlobals());
 it('includes same-origin preview authentication while rejecting unpinned verifier bytes', async () => {
@@ -47,4 +47,51 @@ it('executes genuine SDK math, state, ownership, asset authority and recovery ve
     expect(report.financialAuthority).toBe(false);
   }
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+const nativeChecks = institutionChecks.filter(check => ['integrity','source','custody','transport'].includes(check.id));
+const runNative = () => runReferenceCases(nativeChecks, () => {}, () => {});
+
+it('shares one bounded retry across dependent checks and starts fresh on a later run', async () => {
+  vi.stubGlobal('location', { origin: 'https://protected.example' });
+  const fetcher = vi.fn(async () => new Response(null, { status: 503 }));
+  const match = vi.fn(async () => { throw new DOMException('Storage unavailable', 'SecurityError'); });
+  vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('caches', { match });
+  const unavailable = await runNative();
+  expect(unavailable.localChecksPassed).toBe(false);
+  expect(unavailable.checks.map(check => check.error)).toEqual(Array(4).fill('VERIFIER_RESOURCE_UNAVAILABLE'));
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(match).toHaveBeenCalledTimes(1);
+  expect(fetcher).toHaveBeenLastCalledWith(expect.any(URL), { credentials:'same-origin', cache:'reload' });
+
+  fetcher.mockImplementation(async () => new Response('changed'));
+  const altered = await runNative();
+  expect(altered.checks.map(check => check.error)).toEqual(Array(4).fill('VERIFIER_BUILD_MISMATCH'));
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(match).toHaveBeenCalledTimes(1);
+});
+
+it('refuses altered installed bytes after an interrupted response body', async () => {
+  vi.stubGlobal('location', { origin: 'https://protected.example' });
+  const fetcher = vi.fn(async () => new Response(new ReadableStream({
+    start(controller) { controller.error(new TypeError('Interrupted')); }
+  })));
+  vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('caches', { match: async () => new Response('not the installed verifier') });
+  await expect(loadNativeVerifier()).rejects.toThrow('VERIFIER_BUILD_MISMATCH');
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('binds the displayed MCP reports to the active receiver release and registry', () => {
+  expect(recorded.receizVersion).toBe(profile.receizVersion);
+  expect(recorded.registryDigest).toBe(profile.registryDigest);
+  expect(recorded.localChecksPassed).toBe(true);
+  expect(recorded.mcpEvidence.map(report => report.name)).toEqual(['receiz_conformance_run','receiz_release_verify']);
+  for (const report of recorded.mcpEvidence) {
+    expect(report.sdkVersion).toBe(profile.receizVersion);
+    expect(report.summary.passed).toBeGreaterThan(0);
+    expect(report.summary.failed).toBe(0);
+    expect(report.writesPerformed).toBe(0);
+  }
 });

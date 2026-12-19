@@ -48,8 +48,8 @@ node scripts/conformance-reference.mjs > reference-evidence.json
 node scripts/conformance-contract.mjs --adapter node scripts/conformance-adapter.mjs > contract-evidence.json
 node scripts/conformance-contract.mjs --verify contract-evidence.json > contract-replay.json
 node scripts/conformance-baseline.mjs --snapshot /tmp/bankeiz-test-sources.json
-npx vitest run --maxWorkers=4 --reporter=json --outputFile=/tmp/bankeiz-vitest.json
-node scripts/conformance-baseline.mjs /tmp/bankeiz-vitest.json --sources /tmp/bankeiz-test-sources.json
+npm test -- --maxWorkers=3 --reporter=json --outputFile=/tmp/bankeiz-vitest.json
+node scripts/conformance-baseline.mjs /tmp/bankeiz-vitest.json /tmp/bankeiz-evidence.json --sources /tmp/bankeiz-test-sources.json --workers 3
 ```
 
 The reference command checks the actual installed SDK/registry, exact native
@@ -59,6 +59,18 @@ worktree identity and the full coverage registry. The SDK's canonical worker
 threads are terminated only after awaited checks and stdout flushing finish.
 No account, signing capability, real funding, claim, transfer or host write is
 opened by the reference runner.
+
+For the full captured-data run, build the application first. Export the
+November 5 public capture paths before taking the source snapshot and keep
+them set through the report command. Use `BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE`,
+`BANKEIZ_PUBLIC_QUOTES_FIXTURE`, `BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE` and
+`BANKEIZ_PUBLIC_SPORTS_FIXTURE` for the matching catalog and market inputs.
+Use `BANK_LEDGER_MEMBERSHIP_FIXTURE` and `BANK_LEDGER_PREPARED_FIXTURE`
+for the paired Ledger capture. The optional `BANK_LEDGER_TARGET_ID` selects
+the Original to check in that Ledger. The record includes SHA-256 digests
+of configured inputs without local paths. The producer checks the digests
+again after the run. Without these captures, keep the local output path
+shown above. The public report refuses failed or skipped tests.
 
 The baseline producer consumes a fresh Vitest JSON report. It publishes only
 public test names, outcomes, durations and exact test/source hashes; it excludes

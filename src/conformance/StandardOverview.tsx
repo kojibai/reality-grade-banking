@@ -26,4 +26,8 @@ export function StandardOverview({onAssess}:{onAssess:()=>void}) {
   ].map(([label,kind,path])=><a key={path} href={path.startsWith('/')?path:sourceLink(path)}><span className="audit-resource-icon"><FileText size={17} strokeWidth={1.5}/></span><span className="audit-resource-label"><strong>{label}</strong><small>{kind}</small></span><ArrowUpRight size={16} aria-hidden="true"/></a>)}
  </nav></section>;
 }
-export function AuditLinks({title,paths}:{title:string;paths:string[]}) {return <div className="audit-links"><h4>{title}</h4><ul>{paths.map(path=><li key={path}><a href={sourceLink(path)}>{path}</a></li>)}</ul></div>;}
+const documentNames:Record<string,string>={
+ 'docs/connected-notes-v129.md':'Connected Notes implementation contract',
+ 'docs/native-assets-and-account-proofs-v129.md':'Native asset and account proof contract',
+};
+export function AuditLinks({title,paths}:{title:string;paths:string[]}) {return <div className="audit-links"><h4>{title}</h4><ul>{paths.map(path=><li key={path}><a href={sourceLink(path)}>{documentNames[path]??path}</a></li>)}</ul></div>;}

@@ -57,7 +57,7 @@ export async function runInstitutionSuite(id: SuiteId): Promise<SuiteReport> {
     for(const check of report.checks) checks.push({id:check.id,expected:'Canonical SDK sandbox vector passes',observed:check.evidence,passed:check.status==='pass'});
   }
   if(id==='assets') {
-    scope='Canonical v129 proof-value admission and replay refusal. No admitted asset, share supply, funded offer, title or liquidity is fabricated. Positive financial cases require original sources and the actual writer.';
+    scope='Canonical SDK proof-value admission and replay refusal. No admitted asset, share supply, funded offer, title or liquidity is fabricated. Positive financial cases require original sources and the actual writer.';
     await add('caller-verified-flag-not-value','Unretained caller-shaped verification refuses',async()=>{
       try { await projectReceizProofValueV129({source:{status:'verified-artifact',verified:true,proofDigest:'a'.repeat(64)} as never,valuationKaiUPulse:'1'}); return {observed:'ACCEPTED',passed:false}; }
       catch(cause) {const observed=cause instanceof Error?cause.message:'UNKNOWN_ERROR'; return {observed,passed:observed==='ARTIFACT_VERIFICATION_NOT_RUNTIME_CUSTODIED'};}

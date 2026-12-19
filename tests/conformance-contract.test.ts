@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {existsSync,readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 it('actively exercises a compatible adapter and derives a passing bounded contract assessment from observed outputs',async()=>{
@@ -62,3 +63,15 @@ it('reopens the unchanged sealed v1 public Original under installed 130 and refu
  expect((await verifyContractTranscript(substituted)).assessmentPassed).toBe(false);
  await expect(createConformanceEvidenceObject(substituted)).rejects.toThrow('EVIDENCE_PASSING_CONTRACT_REQUIRED');
 },30_000);
+
+it('executes asset component checks in the documented standalone Node adapter',async()=>{
+ const {contractCases}=await import('../src/conformance/contract');
+ const cases=(await contractCases('nonce-standalone')).filter(test=>test.request.operation==='asset-components');
+ expect(cases).toHaveLength(5);
+ for(const test of cases){
+  const output=execFileSync(process.execPath,['scripts/conformance-adapter.mjs'],{
+   input:JSON.stringify(test.request),encoding:'utf8',timeout:10000,
+  });
+  expect(JSON.parse(output),test.id).toEqual(test.expected);
+ }
+},60000);

@@ -2,7 +2,7 @@ import {inspectOriginalUsing,type NativeVerifier} from './original-inspection';
 export {inspectOriginalUsing,type NativeVerifier,type NoteInspection} from './original-inspection';
 import profile from '../../institution/receiver-profile.json';
 import manifest from 'virtual:receiz-receiver-build';
-import recorded from '../../docs/verification/2026-10-15-receiver-reference.json';
+import recorded from '../../docs/verification/2026-12-19-receiver-reference.json';
 import { planAndInspectBothEdges } from '../../institution/examples/edge-payments';
 import type {SuiteId} from './suites';
 import type {HarnessIdentity} from './provenance';
@@ -16,7 +16,7 @@ export const institutionChecks = [
   {id:'ownership',name:'Ownership, consent and causal history',description:'Execute the SDK sandbox ownership, revocation, double-claim, replay and unknown-namespace vectors; no live value moves.'},
   {id:'atomic',name:'Atomic state and once-only retry',description:'Run the canonical admission-store contract on isolated in-memory normal, limited and crash-injected adapters. A production store still needs qualification.'},
   {id:'recovery',name:'Exact intent and recovery',description:'Restore canonical original intent, refuse changed retained digests and distinguish identical retry from changed recipient.'},
-  {id:'assets',name:'Asset value and replay authority',description:'Refuse caller-shaped verification and unbound value replay using the actual SDK v129 verifier. Positive funded supply and shares remain independently required.'},
+  {id:'assets',name:'Asset value and replay authority',description:'Refuse caller-shaped verification and unbound value replay using the installed SDK proof-value verifier. Positive funded supply and shares remain independently required.'},
   { id: 'release', name: 'Pinned release & registry', description: 'Compare the actual loaded SDK release and canonical registry with this receiving profile.' },
   { id: 'integrity', name: 'Verifier build integrity', description: 'Hash the exact native module bytes against the pinned build manifest. This checks resource integrity, not institution authority.' },
   { id: 'source', name: 'Carried note required', description: 'An ordinary PNG and unsigned payment JSON must be refused by native source and format validation.' },
@@ -32,13 +32,32 @@ export type CheckResult = { id: CheckId; passed: boolean; durationMs: number; ev
 export type ReferenceReport = { schema: 'receiz.bank.browser-reference-checks.v1'; receizVersion: string; registryDigest: string; verifierModuleSha256: string; startedAt: string; completedAt: string; checks: CheckResult[]; localChecksPassed: boolean; institutionConformance: 'not-assessed'; creditAuthorized: false; financialActionsPerformed: 0; timestampsAreAuthority: false; sourceIdentity?:HarnessIdentity; coverage?:typeof coverage; verifierSourceCommit?:string; operationMatrixDigest?:string; referenceEnvironment?:{origin:string;userAgent:string}; };
 export type InstitutionCheckResult=Omit<CheckResult,'id'>&{id:InstitutionCheckId};
 export type InstitutionReferenceReport=Omit<ReferenceReport,'checks'>&{checks:InstitutionCheckResult[]};
+// Only transport can be retried. A downloaded module must pass the original
+// digest and interface checks before any of its exports are used.
+async function verifierBytes(url:URL):Promise<Uint8Array> {
+  for(let attempt=0;attempt<2;attempt++){
+    try {
+      const response=await fetch(url,attempt===0?{credentials:'same-origin'}:{credentials:'same-origin',cache:'reload'});
+      if(response.ok)return new Uint8Array(await response.arrayBuffer());
+      if(response.status!==408 && response.status<500)break;
+    } catch {
+      // A failed fetch or interrupted body may still have an installed copy.
+    }
+    if(attempt===0){
+      try {
+        const installed=await globalThis.caches?.match(url.pathname,{ignoreVary:true});
+        if(installed?.ok)return new Uint8Array(await installed.arrayBuffer());
+      } catch { /* Private storage can be unavailable. Continue with the pinned URL. */ }
+    }
+  }
+  throw Error('VERIFIER_RESOURCE_UNAVAILABLE');
+}
+
 let nativeLoad: Promise<NativeVerifier> | undefined;
 export function loadNativeVerifier() {
   return nativeLoad ??= (async () => {
     const url = new URL('/native/receiver-verifier.v129.mjs', location.origin); url.searchParams.set('build', manifest.moduleSha256);
-    const response = await fetch(url, { credentials: 'same-origin' });
-    if (!response.ok) throw Error('VERIFIER_RESOURCE_UNAVAILABLE');
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await verifierBytes(url);
     const module: NativeVerifier = await importDigestVerifiedModule(bytes, manifest.moduleSha256, verifiedUrl => import(/* @vite-ignore */ verifiedUrl));
     if (typeof module.inspectConnectedNoteReceipt!=='function'||typeof module.inspectNoteDepositReceipt!=='function'||typeof module.isBankConnectedNoteImage !== 'function'||typeof module.isBankConnectedNoteSource !== 'function'||typeof module.inspectConnectedNote !== 'function'||typeof module.isBankNoteAccountDeposit !== 'function' || typeof module.inspectAccountNoteDeposit !== 'function' || typeof module.openReserveNoteImage !== 'function' || typeof module.inspectReserveNote !== 'function' || typeof module.exportReserveNoteSource !== 'function') throw Error('VERIFIER_INTERFACE_INVALID');
     return module;
@@ -53,13 +72,17 @@ export async function runReferenceCases(selected:readonly (typeof institutionChe
   const sdkLoad = import('@receiz/sdk');
   const assert = (condition: boolean, error: string) => { if (!condition) throw Error(error); };
   const runSuite=async(id:SuiteId)=>{const report=await (await import('./suites')).runInstitutionSuite(id);assert(report.passed,`REFERENCE_SUITE_FAILED:${id}:${report.checks.filter(c=>!c.passed).map(c=>c.id).join(',')}`);return report;};
+  // Share one outcome for this run, including failure. A new run can retry
+  // a failed load. A successfully verified module remains shared with inspection.
+  let load:Promise<NativeVerifier>|undefined;
+  const verifier=()=>load??=loadNativeVerifier();
   const cases: Record<InstitutionCheckId, () => Promise<unknown>> = {
     money:()=>runSuite('money'),ownership:()=>runSuite('ownership'),atomic:()=>runSuite('atomic'),recovery:()=>runSuite('recovery'),assets:()=>runSuite('assets'),
     release: async () => { const sdk = await sdkLoad; assert(sdk.RECEIZ_SDK_VERSION === profile.receizVersion && sdk.RECEIZ_GENERATED_CURRENT_REGISTRY_DIGEST === profile.registryDigest, 'RELEASE_REGISTRY_MISMATCH'); return { sdkVersion: sdk.RECEIZ_SDK_VERSION, registryDigest: sdk.RECEIZ_GENERATED_CURRENT_REGISTRY_DIGEST }; },
-    integrity: async () => { await loadNativeVerifier(); return { moduleSha256: manifest.moduleSha256, sourceCommit: manifest.sourceCommit, verificationIsFinancialAdmission: false }; },
-    source: async () => { const native = await loadNativeVerifier(); const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX9sAAAAASUVORK5CYII='), value => value.charCodeAt(0)); await requireRefusal(() => native.openReserveNoteImage(png), 'BANK_COMPLETE_NOTE_IMAGE_REQUIRED'); await requireRefusal(() => native.openReserveNoteImage(new TextEncoder().encode('{"paid":true,"verified":true}')), 'Invalid PNG: bad signature'); return { ordinaryPng: 'BANK_COMPLETE_NOTE_IMAGE_REQUIRED', unsignedPaymentJson: 'Invalid PNG: bad signature', sourceRequired: true }; },
-    custody: async () => { const native = await loadNativeVerifier(); await requireRefusal(() => native.inspectReserveNote({ verified: true }), 'BANK_NOTE_SOURCE_CUSTODY_REQUIRED'); await requireRefusal(() => native.exportReserveNoteSource({ noteId: 'forged' }), 'BANK_NOTE_SOURCE_CUSTODY_REQUIRED'); return { forgedHandleRefused: true, transportedPropertyBagRefused: true }; },
-    transport: async () => { const native = await loadNativeVerifier(); await requireRefusal(() => native.openReserveNoteImage(new Uint8Array(8 * 1024 * 1024 + 1)), 'BANK_NOTE_TRANSPORT_CAPACITY'); return { maximumCarrierBytes: 8 * 1024 * 1024, oversizeRefused: true }; },
+    integrity: async () => { await verifier(); return { moduleSha256: manifest.moduleSha256, sourceCommit: manifest.sourceCommit, verificationIsFinancialAdmission: false }; },
+    source: async () => { const native = await verifier(); const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX9sAAAAASUVORK5CYII='), value => value.charCodeAt(0)); await requireRefusal(() => native.openReserveNoteImage(png), 'BANK_COMPLETE_NOTE_IMAGE_REQUIRED'); await requireRefusal(() => native.openReserveNoteImage(new TextEncoder().encode('{"paid":true,"verified":true}')), 'Invalid PNG: bad signature'); return { ordinaryPng: 'BANK_COMPLETE_NOTE_IMAGE_REQUIRED', unsignedPaymentJson: 'Invalid PNG: bad signature', sourceRequired: true }; },
+    custody: async () => { const native = await verifier(); await requireRefusal(() => native.inspectReserveNote({ verified: true }), 'BANK_NOTE_SOURCE_CUSTODY_REQUIRED'); await requireRefusal(() => native.exportReserveNoteSource({ noteId: 'forged' }), 'BANK_NOTE_SOURCE_CUSTODY_REQUIRED'); return { forgedHandleRefused: true, transportedPropertyBagRefused: true }; },
+    transport: async () => { const native = await verifier(); await requireRefusal(() => native.openReserveNoteImage(new Uint8Array(8 * 1024 * 1024 + 1)), 'BANK_NOTE_TRANSPORT_CAPACITY'); return { maximumCarrierBytes: 8 * 1024 * 1024, oversizeRefused: true }; },
     temporal: async () => { const report = await (await sdkLoad).runReceizV125TemporalAuthorityConformance(); assert(report.qualified && report.failedChecks.length === 0 && report.checks.length === 11 && report.releaseVersion === profile.receizVersion, 'TEMPORAL_VECTORS_FAILED'); return { reportDigest: report.reportDigest, checks: report.checks, reportIsTemporalAuthority: false }; },
     edges: async () => { const edge = (await sdkLoad).createReceizClient().value.edge; const roles = []; for (const rail of ['settlement', 'reserve'] as const) { const result = await planAndInspectBothEdges(edge, rail, { applicationId: 'reference.fixture', amountPhiMicro: '1', sourceProofObjectId: 'nonfinancial-fixture-source', sourceValueHead: 'a'.repeat(64), destinationSubjectId: 'nonfinancial-fixture-receiver', expectedDestinationHead: 'b'.repeat(64), usdPerPhiMicrocents: '1', priceBasis: { nonfinancialFixture: true }, attemptId: 'nonfinancial-fixture-attempt' }); assert(result.sender.role === 'sender' && result.receiver.role === 'receiver' && result.sender.rail === rail && result.receiver.rail === rail, 'EDGE_ROLE_INSPECTION_FAILED'); roles.push({ rail, roles: [result.sender.role, result.receiver.role], planIsTransactionAuthority: result.plan.authority.planIsTransactionAuthority }); } return { roles, signingPerformed: false, commitsPerformed: 0 }; },
   };

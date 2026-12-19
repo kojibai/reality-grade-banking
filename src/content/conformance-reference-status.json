@@ -7,27 +7,27 @@
   "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
   "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0",
   "verifierModuleSha256": "eb440fe4a698e3f80e931f08a11f6c0a74756c39c103cfc60c2eb81540715da5",
-  "suiteSourceSha256": "390b4102978aff8994269bb8dc0df676bccf8deadcb64693761a6139873bbc2b",
-  "startedAt": "2026-12-18T09:42:34.025Z",
-  "completedAt": "2026-12-18T09:42:34.390Z",
+  "suiteSourceSha256": "89c22bbcdfc6df9cec449c1ed6930ac47f1a3f2cc70a02df9f018b3e55e66deb",
+  "startedAt": "2026-12-19T05:29:36.315Z",
+  "completedAt": "2026-12-19T05:29:36.831Z",
   "checks": [
     {
       "id": "money",
       "passed": true,
       "evidence": null,
-      "durationMs": 31
+      "durationMs": 65
     },
     {
       "id": "ownership",
       "passed": true,
       "evidence": null,
-      "durationMs": 26
+      "durationMs": 29
     },
     {
       "id": "atomic",
       "passed": true,
       "evidence": null,
-      "durationMs": 1
+      "durationMs": 2
     },
     {
       "id": "recovery",
@@ -51,7 +51,7 @@
       "id": "integrity",
       "passed": true,
       "evidence": null,
-      "durationMs": 80
+      "durationMs": 92
     },
     {
       "id": "source",
@@ -75,7 +75,7 @@
       "id": "temporal",
       "passed": true,
       "evidence": null,
-      "durationMs": 219
+      "durationMs": 315
     },
     {
       "id": "edges",

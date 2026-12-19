@@ -1,3 +1,4 @@
+import {RECEIZ_VERSION} from '../receiz/release-version';
 import { AndroidDownloadLink } from '../features/account/AndroidDownloadLink';
 import {useEffect,useId,useRef,useState} from 'react';
 import {deviceCustodyProbeReadiness,inspectDeviceCustodyEvidence,type DeviceCustodyEvidence,type DeviceAuthenticator} from './device-evidence';
@@ -19,13 +20,13 @@ export function DeviceEvidence({onEvidence}:{onEvidence:(value:DeviceCustodyEvid
  const run=async()=>{
   if(!consent||active.current||readiness!=='ready')return;
   const controller=new AbortController();active.current=controller;setBusy(true);setReport(null);onEvidence(null);
-  const result=await inspectDeviceCustodyEvidence({signal:controller.signal,attachment,onProgress:next=>{if(active.current===controller)setStage(next==='registration'?(attachment==='platform'?'Create the test passkey on this device.':'Tap or connect your security key when prompted.'):next==='verifier'?'Opening the pinned v129 verifier.':'Approve the test assertion on this device.');}});
+  const result=await inspectDeviceCustodyEvidence({signal:controller.signal,attachment,onProgress:next=>{if(active.current===controller)setStage(next==='registration'?(attachment==='platform'?'Create the test passkey on this device.':'Tap or connect your security key when prompted.'):next==='verifier'?'Opening the pinned verifier.':'Approve the test assertion on this device.');}});
   if(active.current!==controller||controller.signal.aborted)return;
   active.current=null;setBusy(false);setStage('');setReport(result);onEvidence(result);
  };
  return <section id="device-evidence" className="device-evidence">
   <h3>This device’s custody evidence.</h3>
-  <p>Inspect what this browser actually returns, then run Receiz v129’s unchanged rollback check. This check does not qualify custody or issue a Note.</p>
+  <p>Inspect what this browser actually returns, then run the Receiz v{RECEIZ_VERSION} rollback check. This check does not qualify custody or issue a Note.</p>
   <p>{attachment==='platform'?<>This check creates a passkey named <strong>Reality-grade banking device test</strong> in your password manager. Your password manager may sync it.</>:<>This check creates a separate test credential on your security key. Tap or connect the key when prompted. Your browser may ask for its PIN.</>} Test responses stay on this device.</p>
   <p>Run this check on an authenticator with no active Offline Cash or issued Offline Notes. Some authenticators share a counter across credentials. Existing local qualified Note custody blocks this check.</p>
   <label className="device-evidence-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event=>setConsent(event.target.checked)}/><span>I hold no Offline Cash or issued Offline Notes on this authenticator and approve creating a test credential and up to two test assertions.</span></label>
@@ -42,9 +43,9 @@ export function DeviceEvidence({onEvidence}:{onEvidence:(value:DeviceCustodyEvid
   <p role="status">{stage}</p>
   {report&&<div className="device-evidence-result">
    <h4>Device verification record</h4>
-   <p>{report.rollbackConformance.status==='passed'?'Counter validation passed for this credential. Custody qualification additionally requires verified vendor attestation and the applicable financial-source evidence.':report.rollbackConformance.status==='refused'?'Rollback check refused. The original v129 requirements remain in force.':'The rollback check did not run.'}</p>
+   <p>{report.rollbackConformance.status==='passed'?'Counter validation passed for this credential. Custody qualification additionally requires verified vendor attestation and the applicable financial-source evidence.':report.rollbackConformance.status==='refused'?'Rollback check refused. The original counter requirements remain in force.':'The rollback check did not run.'}</p>
    <dl>
-    <div><dt>Protocol</dt><dd>Receiz v129</dd></div>
+    <div><dt>Protocol</dt><dd>Receiz v{report.receizVersion}</dd></div>
     <div><dt>WebAuthn available</dt><dd>{yes(report.webAuthnAvailable)}</dd></div>
     {report.registration&&<>
      <div><dt>Authenticator</dt><dd>{report.registration.attachment==='platform'?'Built-in':'Security key'}</dd></div>
