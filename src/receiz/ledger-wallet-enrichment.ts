@@ -21,6 +21,30 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
  // An empty personal history has no rows to enrich. In particular, do not
  // traverse the entire public Ledger when opening a new account's history.
  if(!records.length)return [];
+ // Only wallet credits can acquire a graph without carried funding fields.
+ // For a shared public history, keep the other rows out of the ancestor,
+ // cohort and attribution passes. Never narrow a personal or mixed join.
+ if(records===sources){
+  const candidates:PublicRecord[]=[],positions:number[]=[];
+  for(let i=0;i<records.length;i++){
+   const record=records[i];
+   if(record.authority!=='public-source-projection')return joinFunding(records,sources);
+   const details=record.details;
+   if(record.source==='wallet'||details?.fundingContext||details?.fundingCohorts||details?.fundingAttribution){
+    candidates.push(record);positions.push(i);
+   }
+  }
+  if(candidates.length===records.length)return joinFunding(records,sources);
+  const result=records.slice();
+  if(candidates.length){
+   const enriched=joinFunding(candidates,candidates);
+   for(let i=0;i<positions.length;i++)result[positions[i]]=enriched[i];
+  }
+  return result;
+ }
+ return joinFunding(records,sources);
+}
+function joinFunding(records:readonly PublicRecord[],sources:readonly PublicRecord[]):PublicRecord[]{
  records=retainLedgerFundingAncestors(records,sources);
  const publicOnly=records.every(record=>record.authority==='public-source-projection');
  const byTransfer=new Map<string,Context|null>(),byNote=new Map<string,Context|null>(),byDebit=new Map<string,Context|null>(),own=new Map<PublicRecord,Context>();
@@ -28,7 +52,7 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
  const sourceCohorts=new Map<string,WalletProofCohort|null>();
  const add=(map:Map<string,Context|null>,key:string|undefined,context:Context)=>{
   if(!key)return;const held=map.get(key);if(held===null)return;
-  if(held&&JSON.stringify(held.attribution)!==JSON.stringify(context.attribution)){map.set(key,null);return;}
+  if(held&&held.attribution!==context.attribution&&JSON.stringify(held.attribution)!==JSON.stringify(context.attribution)){map.set(key,null);return;}
   map.set(key,held?{...context,history:context.history??held.history,cohorts:context.cohorts??held.cohorts}:context);
  };
  // Preserve source order and identity without concatenating two full histories.
@@ -47,14 +71,15 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
   // A newly attributed debit can spend the same recorded credit as an older
   // payment. Bind its retained public proof cohort by that exact credit ID and
   // native units below; the earlier payment is not a new funding authority.
-  for(const cohort of readWalletProofCohorts(record.details?.fundingCohorts)??[]){
+  const cohorts=readWalletProofCohorts(record.details?.fundingCohorts);
+  for(const cohort of cohorts??[]){
    const before=sourceCohorts.get(cohort.creditSourceId);
    if(before===null||before===cohort)continue;
    sourceCohorts.set(cohort.creditSourceId,before&&JSON.stringify(before)!==JSON.stringify(cohort)?null:cohort);
   }
   const attribution=readWalletFundingAttribution(record.details?.fundingAttribution);
   if(!attribution||!walletAttributionFitsRecord(attribution,record,record.details?.fundingTransferId===record.evidence.transferId))continue;
-  const history=readWalletFundingHistory(record.details?.fundingHistory,attribution),cohorts=readWalletProofCohorts(record.details?.fundingCohorts),context={attribution,history,cohorts};
+  const history=readWalletFundingHistory(record.details?.fundingHistory,attribution),context={attribution,history,cohorts};
   own.set(record,context);add(byTransfer,attribution.transferId,context);add(byNote,attribution.noteId,context);add(byDebit,attribution.walletDebitId,context);
   for(const entry of history??[]){const parent={attribution:entry.parent,cohorts};add(byTransfer,entry.parent.transferId,parent);add(byNote,entry.parent.noteId,parent);}
  }
@@ -63,7 +88,7 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
  return records.map(record=>{
   if(record.authority==='public-source-projection'&&!record.details?.fundingContext&&!own.has(record))return record;
   const carried=own.get(record),matching=carried?.attribution.transferId?byTransfer.get(carried.attribution.transferId):record.authority==='account-source-projection'?(record.evidence.transferId?byTransfer.get(record.evidence.transferId):byDebit.get(record.sourceId.replace(/^wallet_ledger:/,''))):undefined;
-  const context=carried&&matching&&JSON.stringify(carried.attribution)===JSON.stringify(matching.attribution)?{...carried,history:carried.history??matching.history,cohorts:carried.cohorts??matching.cohorts}:carried??matching;
+  const context=carried&&matching&&(carried.attribution===matching.attribution||JSON.stringify(carried.attribution)===JSON.stringify(matching.attribution))?{...carried,history:carried.history??matching.history,cohorts:carried.cohorts??matching.cohorts}:carried??matching;
   const note=noteId(record),receipt=object(record.details?.noteReceipt),credit=record.sourceId.replace(/^wallet_ledger:/,'');
   let graph=readLedgerFundingContext(record.details?.fundingContext,record.evidence.transferId??credit)??(note?readLedgerFundingContext(record.details?.fundingContext,note):undefined);
   if(!graph&&record.authority==='account-source-projection'&&note&&receipt.noteId===note&&receipt.debitLedgerId===credit&&!receipt.creditLedgerId){
@@ -80,7 +105,11 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
    }
   }
   if(graph){
-   const seen=new Set<string>(),pending=[graph.root],cohorts:WalletProofCohort[]=[],resolved={...graph.nodes};let added=false;
+   // Without a cohort there is no marker to fill. Preserve the exact row
+   // unless it carries stale cohort details that still have to be stripped.
+   if(!sourceCohorts.size&&!Object.hasOwn(record.details??{},'fundingCohorts'))return record;
+   const seen=new Set<string>(),pending=[graph.root],cohorts:WalletProofCohort[]=[];
+   let resolved:LedgerFundingContext['nodes']|undefined;
    while(pending.length){const ref=pending.pop()!,key=ref.kind+':'+ref.id;if(seen.has(key))continue;seen.add(key);const node=graph.nodes[key];if(!node)continue;pending.push(...node.parents);
     const cohort=sourceCohorts.get(ref.id);
     if(ref.kind==='credit'&&node.source==='profile_rollup_seed'&&cohort&&node.amountPhiMicro===cohort.amountPhiMicro&&node.occurredAt&&walletFundingTimeKey(cohort.computedAt)!<=walletFundingTimeKey(node.occurredAt)!&&cohort.members.every(member=>!member.pulse||node.kaiUpulse&&BigInt(member.pulse)<=BigInt(node.kaiUpulse)/1000000n)){
@@ -89,15 +118,16 @@ export function enrichWalletFundingContext(records:readonly PublicRecord[],sourc
      // exact credit and native amount. Fill only its empty legacy marker;
      // this remains reconstructed display membership, never proof admission.
      const marker=node.parents.find(parent=>parent.kind==='proof-basis'&&parent.id==='original-credit:'+node.ref.id);
-     if(marker&&!resolved['proof-basis:'+marker.id]){resolved['proof-basis:'+marker.id]={ref:marker,parents:[],objectIds:cohort.members.map(member=>member.objectId)};added=true;}
+     if(marker&&!(resolved??graph.nodes)['proof-basis:'+marker.id]){resolved??={...graph.nodes};resolved['proof-basis:'+marker.id]={ref:marker,parents:[],objectIds:cohort.members.map(member=>member.objectId)};}
     }
    }
-   if(added)record=applyLedgerFundingContext(record,{...graph,nodes:resolved});
+   if(resolved)record=applyLedgerFundingContext(record,{...graph,nodes:resolved});
+   if(!cohorts.length&&!Object.hasOwn(record.details??{},'fundingCohorts'))return record;
    const details={...record.details};if(cohorts.length)details.fundingCohorts=cohorts as unknown as NonNullable<PublicRecord['details']>[];else delete details.fundingCohorts;
    return {...record,details};
   }
   if(!context||!walletAttributionFitsRecord(context.attribution,record,record.details?.fundingTransferId===record.evidence.transferId||record.authority==='account-source-projection'&&context.attribution.transferId===record.evidence.transferId))return record;
-  const held=readWalletFundingAttribution(record.details?.fundingAttribution);if(held&&held.walletDebitId!==context.attribution.walletDebitId)return record;
+  const held=carried?.attribution??readWalletFundingAttribution(record.details?.fundingAttribution);if(held&&held.walletDebitId!==context.attribution.walletDebitId)return record;
   const linked=linkWalletFundingHistory(context.attribution,transfers,notes),history=linked&&linked.length>=(context.history?.length??0)?linked:context.history;
   const cohorts=new Map<string,WalletProofCohort|null>();
   const addCohorts=(values:WalletProofCohort[]|undefined)=>{for(const value of values??[]){const before=cohorts.get(value.creditSourceId);if(before===null||before===value)continue;cohorts.set(value.creditSourceId,before&&JSON.stringify(before)!==JSON.stringify(value)?null:value);}};

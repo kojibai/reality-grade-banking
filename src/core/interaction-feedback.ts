@@ -24,11 +24,32 @@ let audio: AudioContext | undefined;
 let generation = 0;
 let quietUntil = 0;
 let playing = 0;
+let retireTap: (() => void) | undefined;
+// Keep one idle deadline for a burst of taps, never one per oscillator.
+// This is power management only. A press never waits for the deadline.
+const idleMs = unit * phi ** 8;
+let idle: number | undefined;
+
+function cancelIdleSuspend() {
+  if (idle !== undefined) window.clearTimeout(idle);
+  idle = undefined;
+}
+
+function suspendWhenIdle(ctx: AudioContext) {
+  if (idle !== undefined || playing || audio !== ctx) return;
+  idle = window.setTimeout(() => {
+    idle = undefined;
+    if (audio !== ctx || playing || resuming) return;
+    try { void ctx.suspend().catch(() => { if (audio === ctx) release(); }); }
+    catch { release(); }
+  }, idleMs);
+}
 let coldCue: {kind: Touch | Outcome; result: boolean; at: number} | undefined;
 let cancelSetup: (() => void) | undefined;
 let resuming: typeof coldCue;
 
 function release() {
+  cancelIdleSuspend();
   resuming = undefined;
   cancelSetup?.();
   cancelSetup = undefined;
@@ -36,6 +57,7 @@ function release() {
   const old = audio;
   audio = undefined;
   playing = 0;
+  retireTap = undefined;
   try { void old?.close().catch(() => {}); } catch { /* Optional device output. */ }
 }
 
@@ -100,17 +122,24 @@ function tone(ctx: AudioContext, at: number, hz: number, duration: number, level
   gain.gain.exponentialRampToValueAtTime(0.00001, end);
   wave.connect(gain);
   gain.connect(ctx.destination);
-  wave.onended = () => {
+  let connected = true;
+  const disconnect = () => {
+    if (!connected) return;
+    connected = false;
+    wave.onended = null;
     wave.disconnect();
     gain.disconnect();
-    if (audio === ctx && --playing === 0) {
-      try { void ctx.suspend().catch(() => { if (audio === ctx) release(); }); }
-      catch { release(); }
-    }
+    if (retireTap === disconnect) retireTap = undefined;
+    if (audio === ctx) playing--;
+  };
+  wave.onended = () => {
+    disconnect();
+    if (audio === ctx && !playing) suspendWhenIdle(ctx);
   };
   wave.start(at);
   wave.stop(end);
   playing++;
+  return disconnect;
 }
 
 // Opening a hardware audio device can synchronously block for many frames.
@@ -134,19 +163,17 @@ function sound(kind: Touch | Outcome, result: boolean, at: number) {
     } catch { release(); }
   };
   const paint = requestAnimationFrame(() => {
-    if (typeof requestIdleCallback === 'function') {
-      const work = requestIdleCallback(setup);
-      cancelSetup = () => cancelIdleCallback(work);
-    } else {
-      const next = requestAnimationFrame(setup);
-      cancelSetup = () => cancelAnimationFrame(next);
-    }
+    // Yield the first paint without waiting for a second frame or an idle slot.
+    const task = window.setTimeout(setup, 0);
+    cancelSetup = () => window.clearTimeout(task);
   });
   cancelSetup = () => cancelAnimationFrame(paint);
 }
 
 function resumeCue(ctx: AudioContext, kind: Touch | Outcome, result: boolean, at: number) {
-  if (ctx.state === 'running' && playing) {
+  const warm = playing > 0 || idle !== undefined;
+  cancelIdleSuspend();
+  if (ctx.state === 'running' && warm && !resuming) {
     renderCue(ctx, kind, result);
     return;
   }
@@ -160,7 +187,7 @@ function resumeCue(ctx: AudioContext, kind: Touch | Outcome, result: boolean, at
     resuming = undefined;
     if (!cue || document.hidden || ctx.state !== 'running') return;
     if (performance.now() - cue.at > unit * phi ** 2) {
-      if (!playing) void ctx.suspend().catch(() => { if (audio === ctx) release(); });
+      suspendWhenIdle(ctx);
       return;
     }
     renderCue(ctx, cue.kind, cue.result);
@@ -168,11 +195,16 @@ function resumeCue(ctx: AudioContext, kind: Touch | Outcome, result: boolean, at
 }
 
 function renderCue(ctx: AudioContext, kind: Touch | Outcome, result: boolean) {
+  // A tap lasts one unit, the minimum interval between taps. Browsers can
+  // deliver ended events late. Retire the previous tick on the next tap
+  // so stale callbacks cannot exhaust the voice limit or stack old sounds.
+  if (kind === 'tap') retireTap?.();
   if (playing + (result ? 2 : 1) > 4) return;
   const at = ctx.currentTime, [pitch, length] = voices[kind];
   const hz = pitch * root, duration = length * unit / 1000;
   const glide = kind === 'close' ? 0.8 : kind === 'receive' ? 1.5 : kind === 'open' ? 1.2 : 1;
-  tone(ctx, at, hz, duration, result ? 0.036 : 0.022, hz * glide);
+  const disconnect = tone(ctx, at, hz, duration, result ? 0.036 : 0.022, hz * glide);
+  if (kind === 'tap') retireTap = disconnect;
   if (result) {
     const resolution = kind === 'sealed' ? phi : kind === 'credited' ? 4/3 : 3/2;
     tone(ctx, at + duration / phi ** 2, hz * resolution, duration, 0.028);
@@ -187,7 +219,9 @@ function play(kind: Touch | Outcome, result: boolean, only?: Channel) {
     if (!prefs.sound && !prefs.haptics) return;
     const now = performance.now();
     if (!result && !only && now < quietUntil) return;
-    quietUntil = now + (result ? voices[kind][1] * phi : phi ** 2) * unit;
+    // Deduplicate the same press without muting the next distinct navigation.
+    // Preserve the longer quiet interval for a confirmation chord.
+    quietUntil = now + (result ? voices[kind][1] * phi : 1) * unit;
     if (prefs.haptics && only !== 'sound') {
       try { navigator.vibrate?.(Math.round(unit / phi ** (result ? 2 : kind === 'approve' ? 3 : 4))); } catch { /* Unsupported. */ }
     }

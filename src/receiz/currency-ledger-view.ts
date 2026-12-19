@@ -49,6 +49,8 @@ let activeLedger:{id:string;length:number;head:string;artifact:string}|undefined
 let prices = new Map<string,PriceHistory>();
 const trades = new Map<string,readonly CurrencyTrade[]>();
 const listeners = new Set<()=>void>();
+let quoteRevision=0;
+export const currencyQuoteRevision=()=>quoteRevision;
 
 export function subscribeCurrencyPriceHistory(listener:()=>void) {
   listeners.add(listener);
@@ -83,6 +85,7 @@ export function retainCurrencyPriceHistory(
     prices.set(key,points);
     changed = true;
   }
+  if(changed)quoteRevision++;
   for (const [key, activity] of nextTrades ?? []) {
     const previous = trades.get(key);
     if (previous?.length === activity.length && previous.every((trade,index) => trade.id === activity[index].id)) continue;

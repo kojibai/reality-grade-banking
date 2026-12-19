@@ -121,12 +121,23 @@ function mergeFundingEvidence(before:unknown,after:unknown):unknown{
  if(before===after)return before;
  if(Array.isArray(before)||Array.isArray(after)){
   if(!Array.isArray(before)||!Array.isArray(after)||before.length!==after.length)return fundingConflict();
-  const merged=before.map((value,i)=>mergeFundingEvidence(value,after[i]));return merged.every((value,i)=>value===before[i])?before:merged;
+  let merged:unknown[]|undefined;
+  for(let i=0;i<before.length;i++){
+   const next=mergeFundingEvidence(before[i],after[i]);
+   if(next!==before[i]){merged??=before.slice();merged[i]=next;}
+  }
+  return merged??before;
  }
  if(before!==null&&after!==null&&typeof before==='object'&&typeof after==='object'){
-  const a=before as Record<string,unknown>,b=after as Record<string,unknown>,out:Record<string,unknown>={};
-  for(const field of new Set([...Object.keys(a),...Object.keys(b)]))out[field]=mergeFundingEvidence(a[field],b[field]);
-  return Object.keys(out).length===Object.keys(a).length&&Object.keys(out).every(field=>out[field]===a[field])?before:out;
+  // Absent fields retain their exact previous values. Compare every
+  // disclosed field, allocating only along paths with new information.
+  const a=before as Record<string,unknown>,b=after as Record<string,unknown>;
+  let out:Record<string,unknown>|undefined;
+  for(const field of Object.keys(b)){
+   const next=mergeFundingEvidence(a[field],b[field]);
+   if(next!==a[field]||!Object.hasOwn(a,field)){out??={...a};out[field]=next;}
+  }
+  return out??before;
  }
  return fundingConflict();
 }
@@ -144,6 +155,9 @@ function mergeFundingNode(before:FundingNode,after:FundingNode,knownNodes:Record
  if(before===after)return before;
  const {parents:a,...oldFields}=before,{parents:b,...newFields}=after;
  const fields=mergeFundingEvidence(oldFields,newFields) as Omit<FundingNode,'parents'>;
+ if(a.length===b.length&&a.every((ref,i)=>ref.kind===b[i].kind&&ref.id===b[i].id)){
+  return fields===oldFields?before:{...fields,parents:a};
+ }
  const aKeys=new Set(a.map(key)),bKeys=new Set(b.map(key));let parents:FundingRef[];
  if(a.every(r=>bKeys.has(key(r))))parents=b;
  else if(b.every(r=>aKeys.has(key(r))))parents=a;

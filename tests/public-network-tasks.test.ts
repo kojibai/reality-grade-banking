@@ -1,5 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {batchSize,receiveSnapshot,sendSnapshot,type LedgerMessage} from '../src/receiz/public-network-transfer';
+import {readWalletProofCohorts} from '../src/receiz/ledger-wallet-cohorts';
+import {readLedgerFundingContext} from '../src/receiz/ledger-funding-context';
 import {loadPublicNetworkSeed} from '../src/receiz/public-network-tasks';
 import type {PublicNetworkCache} from '../src/receiz/public-network-cache';
 
@@ -62,4 +64,28 @@ it('uses the same bounded reader when workers are unavailable',async()=>{
   local.mockResolvedValue(value);
   expect(await loadPublicNetworkSeed()).toBe(value);
   expect(local).toHaveBeenCalledOnce();
+});
+
+it('reads each transferred funding graph in its own batch and reuses it at completion',async()=>{
+  const w=worker(),pending=loadPublicNetworkSeed();
+  const root={kind:'credit',id:'held'},nodes=vi.fn(()=>({'credit:held':{ref:root,parents:[],amountUsdCents:'42'}}));
+  const context={schema:'receiz.wallet.funding-context.v1',root,get nodes(){return nodes();}};
+  const members=vi.fn(()=>[{objectId:'asset',title:'Original',createdAt:'2026-04-01T00:00:00Z',verifyUrl:'https://receiz.com/v/asset/code',basis:'owned'}]);
+  const cohorts=[{rule:'receiz-profile-rollup-v1-owned-and-received',basis:'reconstructed-membership',creditSourceId:'held',computedAt:'2026-04-02T00:00:00Z',amountPhiMicro:'1',get members(){return members();}}];
+  const row={id:'wallet:held',details:{fundingContext:context,fundingCohorts:cohorts}} as unknown as PublicNetworkCache['records'][number];
+  w.emit({kind:'start',header:{capturedAt:null,coverage:[]},count:2});
+  w.emit({kind:'rows',rows:[row]});
+  const reads=nodes.mock.calls.length,memberReads=members.mock.calls.length;
+  expect(memberReads).toBeGreaterThan(0);
+  expect(reads).toBeGreaterThan(0);
+  expect(w.terminate).not.toHaveBeenCalled();
+  w.emit({kind:'rows',rows:[{id:'actions:other'} as typeof row]});
+  const loaded=await pending;
+  expect(loaded?.records[0]).toBe(row);
+  const held=readLedgerFundingContext(loaded!.records[0].details!.fundingContext);
+  expect(held?.root).toEqual(root);
+  expect(nodes).toHaveBeenCalledTimes(reads);
+  expect(readWalletProofCohorts(loaded!.records[0].details!.fundingCohorts)?.[0].members[0].objectId).toBe('asset');
+  expect(members).toHaveBeenCalledTimes(memberReads);
+  expect(readLedgerFundingContext({...context,nodes:{'credit:held':{ref:root,parents:[],amountUsdCents:'77'}}})?.nodes['credit:held'].amountUsdCents).toBe('77');
 });

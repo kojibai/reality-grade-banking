@@ -168,6 +168,8 @@ it('advances retained object prices locally while every refresh fails',async()=>
  });
 });
 it('keeps standalone pricing current and restores every collection price on return without another read',async()=>{
+ const projection=vi.spyOn(await import('../src/receiz/market-projection/catalog-prices'),'publicCatalogAtPulse');
+ const fullRuns=()=>projection.mock.calls.filter(call=>call[3]==null).length;
  vi.useFakeTimers();
  const input=sourceInput(['a','b']),seed={kind:'sigil',claimPulse:14000000,beat:0,stepIndex:0,creatorVerified:true};
  for(const item of input.transport.publicOriginals)Object.assign(item,{pulse:'14000000',livePulseSeed:seed});
@@ -187,12 +189,23 @@ it('keeps standalone pricing current and restores every collection price on retu
   expect(state.catalog!.items[0]).toBe(basis.items[0]);expect(state.catalog!.items[1].localValuationPulse).toBe(clock.pulse);
   await act(async()=>root.render(<Probe selection={null}/>));
   expect(state.catalog!.items.map(item=>item.localValuationPulse)).toEqual([clock.pulse,clock.pulse]);
+  const full=state.catalog;expect(fullRuns()).toBe(1);
+  for(let i=0;i<4;i++){
+   await act(async()=>root.render(<Probe selection="a"/>));
+   expect(state.catalog!.items[1]).toBe(basis.items[1]);
+   await act(async()=>root.render(<Probe selection={null}/>));
+   expect(state.catalog).toBe(full);expect(fullRuns()).toBe(1);
+  }
+  clock.pulse++;
+  await act(async()=>vi.advanceTimersByTimeAsync(1000));
+  expect(state.catalog).not.toBe(full);expect(fullRuns()).toBe(2);
+  expect(state.catalog!.items.map(item=>item.localValuationPulse)).toEqual([clock.pulse,clock.pulse]);
   expect(state.historyCatalog).toBe(basis);expect(fetch).toHaveBeenCalledTimes(requests);expect(network.membership).toHaveBeenCalledTimes(membershipReads);
   network.membership.mockResolvedValue(parsePublicMarket({...input,transport:{...input.transport,publicOriginals:input.transport.publicOriginals.map(item=>({...item,title:'Updated '+item.id}))}}));network.quotes.mockResolvedValue(quoteInput());
   await act(async()=>state.refresh());
   expect(state.catalog!.items.map(item=>item.title)).toEqual(['Updated a','Updated b']);
   expect(state.catalog!.items.map(item=>item.localValuationPulse)).toEqual([clock.pulse,clock.pulse]);
- }finally{act(()=>root.unmount());}
+ }finally{projection.mockRestore();act(()=>root.unmount());}
 });
 const sealedCard=()=>{
  const collectibleId='rsc_0123456789abcdef',claimHash='a'.repeat(64),sealedAt='2026-10-01T12:00:00Z';

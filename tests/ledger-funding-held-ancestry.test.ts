@@ -11,6 +11,18 @@ function records(authority:PublicRecord['authority']='public-source-projection')
  ];
  return values.map(value=>({...parsePublicNetworkPage('wallet',{ok:true,events:[{id:value.root,kind:'chat_transfer',transferId:'tx:'+value.root,amountUsdCents:'27'}],fundingContexts:{schema:'receiz.wallet.funding-context.v1',root:{kind:'transfer',id:'tx:'+value.root},nodes:{...value.nodes,['transfer:tx:'+value.root]:{ref:{kind:'transfer',id:'tx:'+value.root},amountUsdCents:'27',parents:value.parents}}}}).records[0],authority}));
 }
+it('inspects unrelated public rows once and preserves their order when a funding parent arrives',()=>{
+ const [selected,parent]=records();
+ const [action]=parsePublicNetworkPage('actions',{ok:true,actions:[{id:'other',actionKind:'record',summary:'Action',pulse:1}]}).records;
+ const details=vi.fn(()=>action.details);
+ const other={...action,get details(){return details();}};
+ const initial=[other,selected],before=enrichWalletFundingContext(initial,initial);
+ expect(details).toHaveBeenCalledTimes(1);expect(before[0]).toBe(other);
+ expect(ledgerFundingTrace(before[1]).context?.coverage.status).toBe('incomplete');
+ const next=[other,selected,parent,other],after=enrichWalletFundingContext(next,next);
+ expect(details).toHaveBeenCalledTimes(3);expect(after[0]).toBe(other);expect(after[3]).toBe(other);
+ expect(ledgerFundingTrace(after[1]).steps.map(step=>step.sourceId)).toEqual([asset,'parent','tx:selected']);
+});
 it.each(['public-source-projection','account-source-projection'] as const)('retains every exact held ancestor for %s without IO or unrelated siblings',authority=>{
  const rows=records(authority),fetch=vi.fn();vi.stubGlobal('fetch',fetch);
  try{

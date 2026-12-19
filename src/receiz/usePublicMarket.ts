@@ -10,6 +10,7 @@ import { fetchPublicSports, mergePublicSports,retainPublicSportsInput,readStored
 import { fetchPublicMarket,observePublicMarketMembership, refusesPublicMarketSelection, rememberPublicMarketResponse, retainPublicMarket, retainPublicProfileHeaders, reusePublicMarketResponse, fetchPublicQuotes, readRetainedPublicQuotes, mergePublicQuotes, parsePublicMarket, rememberPublicOriginalLocators, retainPublicArtwork, validatePublicQuotes, type PublicMarketCatalog } from './public-market';
 import {prepareMarketDisplaySource,useMarketDisplaySource,adoptMarketDisplaySource} from './market-projection/display-source';
 import {publicCatalogAtPulse} from './market-projection/catalog-prices';
+import {currencyQuoteRevision,subscribeCurrencyPriceHistory} from './currency-ledger-view';
 
 import {acceptDiscoveredPublicAssets,assetPublicationFreshnessHint,mergeAdmittedPublicAssets,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,publishDiscoveredPublicCatalog} from './asset-publication-adoption';
 function adoptCatalog(catalog:PublicMarketCatalog|null){const next=mergeAdmittedPublicAssets(catalog??{items:[],complete:false,revision:'local-admission',observedAt:null,sourceCount:0});return catalog||next.items.length?next:null;}
@@ -333,7 +334,19 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
   }, [active, refresh,refreshSports,prepareMissingHints]);
   const followPulse=displayActive&&(active||prepareProfileDisplay);
   useEffect(()=>{if(!followPulse)return;const update=()=>{if(document.visibilityState==='visible')setPulse(marketDisplayPulse);};void restoreOfflineKai().then(update,()=>{});const timer=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('pageshow',update);window.addEventListener('focus',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);window.removeEventListener('focus',update);};},[followPulse]);
-  const pricedCatalog=useMemo(()=>active&&displayActive&&pulse>0?publicCatalogAtPulse(catalog,pricingSource,pulse,selectedItemId):catalog,[catalog,pricingSource,pulse,active,displayActive,selectedItemId]);
+  // The dock changes which prices we show, not the operands. Keep only this
+  // pulse's full projection, and never build it for an account-only read.
+  const pricing=active&&displayActive&&pulse>0;
+  const quotes=useSyncExternalStore(pricing?subscribeCurrencyPriceHistory:inactiveCatalog,currencyQuoteRevision,currencyQuoteRevision);
+  const project=useMemo(()=>{
+    let full:PublicMarketCatalog|undefined;
+    return (selection:typeof selectedItemId)=>{
+      if(!pricing||!catalog)return catalog;
+      if(selection!=null)return publicCatalogAtPulse(catalog,pricingSource,pulse,selection);
+      return full??=publicCatalogAtPulse(catalog,pricingSource,pulse);
+    };
+  },[catalog,pricingSource,pulse,pricing,quotes]);
+  const pricedCatalog=useMemo(()=>project(selectedItemId),[project,selectedItemId]);
   const prepared=preparedBankCatalogEnabled()||preparedSnapshot.value||preparedSnapshot.carried?preparedSnapshot:null,family=prepared?.value??prepared?.carried;
  // A separate membership successor does not inherit this packet's currentness.
  const selectedFamily=!!family&&catalog===family.seed.catalog,accepted=prepared?.phase==='ready'&&selectedFamily?prepared.value:null;

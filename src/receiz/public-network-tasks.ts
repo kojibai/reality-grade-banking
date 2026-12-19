@@ -1,4 +1,6 @@
 import {loadPublicNetworkCache as readCache,loadPublicNetworkSeed as readSeed,savePublicNetworkCache as saveCache,type PublicNetworkCache} from './public-network-cache';
+import {readWalletProofCohorts} from './ledger-wallet-cohorts';
+import {readLedgerFundingContext} from './ledger-funding-context';
 import {batchSize,receiveSnapshot,sendSnapshot,type LedgerMessage} from './public-network-transfer';
 
 // Each worker owns one read or write and releases its parsed history immediately
@@ -29,7 +31,20 @@ function read(kind:'cache'|'seed',signal?:AbortSignal){
   return run<PublicNetworkCache|null>((send,finish)=>{
     const receive=receiveSnapshot(()=>send({kind:'next'}),finish);
     send({kind});
-    return message=>message.kind==='empty'?finish(null):receive(message);
+    return message=>{
+      if(message.kind==='empty')return finish(null);
+      // Worker cloning loses the reader's object identities. Populate the
+      // existing weak entries in bounded batches, before the final history
+      // join. No partial rows or coverage are published by this step.
+      if(message.kind==='rows'&&message.rows.length<=batchSize){
+        for(const row of message.rows){
+          const context=row.details?.fundingContext;
+          if(context)readLedgerFundingContext(context);
+          if(row.details?.fundingCohorts)readWalletProofCohorts(row.details.fundingCohorts);
+        }
+      }
+      receive(message);
+    };
   },signal).catch(local);
 }
 

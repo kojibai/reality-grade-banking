@@ -92,12 +92,17 @@ it('retries a failed live read on a quick return while keeping held values visib
 it('retains the event index across cloned local-pulse updates but reindexes a changed copy model',async()=>{
  vi.stubGlobal('fetch',async()=>new Response(null,{status:503}));
  const frames:LedgerValueIndex[]=[];
- function Capture(){const index=useLedgerValueSource(true);if(index)frames.push(index);return null;}
+ function Capture({active=true}:{active?:boolean}){const index=useLedgerValueSource(active);if(index)frames.push(index);return null;}
  const held=retainedMarketDisplaySource()!,copy={collectibleId:'rsc_aaaaaaaaaaaaaaaa',claimHash:'a'.repeat(64),sealedAt:new Date('2026-05-10T12:00:00Z').toISOString(),birthUsdValue:10,proofValueUsd:20,currentValueUsd:21,valuationPulse:held.serverPulse,valuation:{baseUsdValue:20,birthUsdValue:10,marketUsdValue:25,scoreDelta:3,seed:'a'.repeat(64)}};
  const row={...held.valueRows.find(row=>row.source==='sports-economy-card')!,sealedCopies:[copy]};
  act(()=>publishMarketDisplaySource({...held,valueRows:[row],proofObjectHash:'f'.repeat(64)}));
  const host=document.createElement('div');document.body.append(host);root=createRoot(host);
  await act(async()=>root!.render(<Capture/>));const first=frames.at(-1)!;
+ for(let i=0;i<4;i++){
+  await act(async()=>root!.render(<Capture active={false}/>));
+  await act(async()=>root!.render(<Capture/>));
+ }
+ expect(new Set(frames.slice(frames.indexOf(first))).size).toBe(1);
  act(()=>publishMarketDisplaySource({...structuredClone(first.source),serverPulse:first.source.serverPulse+1}));
  expect(frames.at(-1)!.source.serverPulse).toBe(first.source.serverPulse+1);
  expect(frames.at(-1)!.copyValuations).toBe(first.copyValuations);

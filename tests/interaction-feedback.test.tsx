@@ -27,12 +27,12 @@ class TestAudio {
 }
 
 async function flushAudio(){
- // Two simulated frames and the device resume promise.
- await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ // The post-paint setup task and the device resume promise.
+ await Promise.resolve();
+ await new Promise<void>(resolve=>window.setTimeout(resolve,0));
 }
 function setup(){
  vi.stubGlobal('AudioContext',TestAudio);
- vi.stubGlobal('requestIdleCallback',undefined);
  vi.stubGlobal('requestAnimationFrame',(callback:FrameRequestCallback)=>{queueMicrotask(()=>callback(performance.now()));return 1;});
  Object.defineProperty(navigator,'vibrate',{configurable:true,value:vibrate});
 }
@@ -41,6 +41,7 @@ afterEach(()=>{
  localStorage.removeItem('bankeiz.interaction-feedback.v1');
  window.dispatchEvent(new StorageEvent('storage',{key:null}));
  Reflect.deleteProperty(navigator,'vibrate');
+ vi.useRealTimers();
  vi.unstubAllGlobals();
  vi.restoreAllMocks();
  vi.clearAllMocks();
@@ -58,7 +59,10 @@ it('uses a single lazy context, bounds repeated taps and disconnects after the l
  expect(vibrate).toHaveBeenCalledOnce();
  expect(started).toHaveBeenCalledOnce();
  expect(ended).toHaveBeenCalledOnce();
+ vi.useFakeTimers();
  waves[0].onended();
+ expect(suspend).not.toHaveBeenCalled();
+ vi.advanceTimersByTime(2500);
  expect(suspend).toHaveBeenCalledOnce();
  window.dispatchEvent(new Event('pagehide'));
  expect(close).toHaveBeenCalledOnce();
@@ -94,6 +98,7 @@ it('keeps sound and touch independent and silences active output when muted',asy
   beginFeedback('approve','settled')();
   expect(vibrate).toHaveBeenCalledOnce();
   await act(async()=>sound.click());
+  await flushAudio();
   expect(vibrate).toHaveBeenCalledOnce();
   expect(create).toHaveBeenCalledTimes(2);
   expect(JSON.parse(localStorage.getItem('bankeiz.interaction-feedback.v1')!)).toEqual({sound:true,haptics:false});
@@ -138,4 +143,61 @@ it('bounds pending audio work even when the device never finishes resuming',asyn
  await flushAudio();
  expect(started).not.toHaveBeenCalled();
  expect(close).toHaveBeenCalledOnce();
+});
+
+it('keeps distinct dock taps warm with one idle suspend and no extra resume until idle',async()=>{
+ setup();
+ const resume=vi.spyOn(TestAudio.prototype,'resume');
+ feedback('tap');
+ await flushAudio();
+ const first=performance.now();
+ vi.useFakeTimers();
+ vi.spyOn(performance,'now').mockReturnValue(first);
+ waves[0].onended();
+ for(let i=1;i<=24;i++){
+  vi.advanceTimersByTime(80);
+  vi.mocked(performance.now).mockReturnValue(first+i*80);
+  feedback('tap');
+  feedback('tap');
+  expect(started).toHaveBeenCalledTimes(i+1);
+  waves[i].onended();
+ }
+ expect(create).toHaveBeenCalledOnce();
+ expect(resume).toHaveBeenCalledOnce();
+ expect(suspend).not.toHaveBeenCalled();
+ expect(vibrate).toHaveBeenCalledTimes(25);
+ vi.advanceTimersByTime(2500);
+ expect(suspend).toHaveBeenCalledOnce();
+ vi.mocked(performance.now).mockReturnValue(first+5000);
+ feedback('open');
+ await Promise.resolve();
+ expect(resume).toHaveBeenCalledTimes(2);
+ expect(started).toHaveBeenCalledTimes(26);
+ waves[25].onended();
+ window.dispatchEvent(new Event('pagehide'));
+ vi.advanceTimersByTime(3000);
+ expect(suspend).toHaveBeenCalledOnce();
+ expect(close).toHaveBeenCalledOnce();
+});
+
+it('does not lose navigation ticks when the browser delays ended callbacks',async()=>{
+ setup();
+ feedback('tap');
+ await flushAudio();
+ const first=performance.now();
+ vi.useFakeTimers();
+ vi.spyOn(performance,'now').mockReturnValue(first);
+ const late=waves[0].onended;
+ for(let i=1;i<=12;i++){
+  vi.mocked(performance.now).mockReturnValue(first+i*80);
+  feedback('tap');
+  expect(waves[i-1].onended).toBeNull();
+  expect(started).toHaveBeenCalledTimes(i+1);
+ }
+ late();
+ vi.advanceTimersByTime(2500);
+ expect(suspend).not.toHaveBeenCalled();
+ waves[12].onended();
+ vi.advanceTimersByTime(2500);
+ expect(suspend).toHaveBeenCalledOnce();
 });

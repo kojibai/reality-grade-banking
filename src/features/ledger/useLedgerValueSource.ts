@@ -51,7 +51,12 @@ export function useLedgerValueSource(active: boolean) {
   const index=useMemo(()=>{if(!source)return null;if(!heldIndex.current||!sameLedgerValueInputs(heldIndex.current.source,source))heldIndex.current=indexLedgerValues(source);return heldIndex.current;},[source]);
   return useMemo(()=>{
     if(!active)return heldValue.current;
-    const next=index&&source?{...index,source,evaluationPulse:Math.max(pulse,source.serverPulse)}:null;
+    // The source subscription pauses under another tab. Resuming it with
+    // identical operands must not invalidate all visible memoized rows.
+    const evaluationPulse=source?Math.max(pulse,source.serverPulse):pulse;
+    const held=heldValue.current;
+    if(held&&held.source===source&&held.evaluationPulse===evaluationPulse)return held;
+    const next=index&&source?{...index,source,evaluationPulse}:null;
     heldValue.current=next;return next;
   },[active,index,pulse,source]);
 }
