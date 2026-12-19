@@ -2060,7 +2060,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "fbdd9bca40628e747e23a0b15f06c5467b96de79dc8959fe4f9b70298127d4a7"
+      "sha256": "a5e5fedd7d8f1d34c5cde0775e7928d6959f558aaf784f9aa969b96e1f47c3a8"
     },
     {
       "path": "public/native/offline-notes.v129.manifest.json",
@@ -2421,11 +2421,11 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "d2cd302604b6cb668c56e67ba58eb676856951af48dd942d7fd5bfa0afd672a1",
+      "sha256": "1753d3e02315fd6c9debc818b725aad2040e9689e7567ea3c0e6e892db57c541",
       "bytes": 11790889
     },
     "inspector.js.map": {
-      "sha256": "2ddfb323b77899896cbee1452886d390c20dbeb4b3c2cc08762ea36aa43b40fd",
+      "sha256": "f8f1e54646a0234f50b614fd9fc5a81ea8d156b54cda7840f4502d4f95ea4bd7",
       "bytes": 31034987
     },
     "verify.mjs": {
@@ -2433,7 +2433,7 @@
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "04ca11cb8368d93e2229b36f6f670870176b0bba56ac16e72f655d76eaac7ceb",
+      "sha256": "2a8ab05173ae8b8708233db6848e77f4d8f7c00b148771931c9ff7cb14f35cbd",
       "bytes": 11795739
     },
     "README.txt": {
@@ -2501,8 +2501,8 @@
       "bytes": 1176
     },
     "THIRD_PARTY_NOTICES.md": {
-      "sha256": "85d55750d7fc72502694ce7322b29d1fad4743614df53822640fb9a653e67bb8",
-      "bytes": 6424
+      "sha256": "1155c5e0ff3383814997a6fa0c02602bea8feccd4f8dbb7922e6b23a9ae8c43d",
+      "bytes": 6458
     }
   }
 }
