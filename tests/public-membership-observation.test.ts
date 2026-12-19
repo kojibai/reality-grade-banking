@@ -22,7 +22,11 @@ it('accepts a selected successor independently of its display timestamp and keep
  expect(newer.revision).toBe(b);
  release(Response.json(member(a,'2026-11-09T00:00:00Z'),{headers:{etag:'"'+a+'"'}}));await earlier;
  expect((await fetchPublicMarket(undefined,'')).revision).toBe(b);
- expect(fetcher.mock.calls[2][1]?.headers).toEqual({'If-None-Match':'"'+b+'"'});
+ // Only the accepted response can be the base for the next compact read.
+ expect(fetcher.mock.calls[2][1]?.headers).toEqual({
+  'If-None-Match':'"'+b+'"',
+  'A-IM':'bankeiz-public-rows-v1',
+ });
 });
 it('observes a changed public profile index when the Originals membership is unchanged',async()=>{
  const first={...member(a,'2026-11-13T22:00:00Z')},next={...member(a,'2026-11-13T22:01:00Z')};
