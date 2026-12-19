@@ -29,6 +29,10 @@ it('keeps public release facts, source inventory, manuals and machine entry poin
 it('connects every operating chapter and its evidence to the current release',async()=>{
  const {docsArticles,docsOrigin}=await import('../src/content/banking-docs.mjs');
  const facts=json('public/releases/'+json('package.json').version+'.json');
+ const coverage=json(facts.repositoryPaths.coverage);
+ for(const [key,count] of Object.entries(facts.coverage)){
+  expect(coverage[key],key).toHaveLength(Number(count));
+ }
  const chapters=new Set<string>();
  for(const domain of facts.domains){
   expect(domain.review.trim().length,domain.name).toBeGreaterThan(0);
@@ -47,7 +51,7 @@ it('leads with the complete system and uses direct language in public release co
  const publicPage=[page.title,page.intro,page.description,...page.sections.flat()].join(' ');
  const copy:Record<string,string>={
   'README.md':read('README.md'),[paths.notes]:read(paths.notes),
-  [paths.system]:read(paths.system),[paths.briefing]:read(paths.briefing),
+  [paths.engineering]:read(paths.engineering),[paths.system]:read(paths.system),[paths.briefing]:read(paths.briefing),
   '/releases/':publicPage,'public/llms.txt':read('public/llms.txt'),
   'CHANGELOG.md':read('CHANGELOG.md').split(/^## /m)[1],
   'release image':json('public/social/manifest.json').images['/releases/'].alt,

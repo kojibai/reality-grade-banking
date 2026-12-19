@@ -38,6 +38,23 @@ tools together.
 
 [The complete system](docs/bankeiz.md) · [Public briefing (PDF)](docs/releases/12.0.0-briefing.pdf) · [Official release record](docs/releases/12.0.0.md) · [Evidence for machines](public/releases/12.0.0.json)
 
+## A public standard with an executable test
+
+Bankeiz publishes the rules for receiving value **and the means to challenge
+an implementation**. The [receiving standard](institution/receiving-standard.md)
+sets out **16 requirements**. The [Note continuity standard](docs/note-continuity-standard.md)
+defines **14 laws**. A [public registry](src/conformance/coverage.json) maps
+them to code, tests and evidence across **seven capability areas**.
+
+An independent team supplies its own receiver. The test harness calculates
+the expected outcomes, checks the actual state and records the exchange for
+replay. The reference adapter passes **33 of 33 synthetic cases**. A second
+run replays all 33 with zero financial actions. The
+[public console](https://bankeiz.com/conformance/) reports 12 browser checks
+separately from the engineering run and live qualification.
+
+[Fourteen engineering milestones with dated source](docs/engineering-record.md) · [Implement a receiver](docs/conformance/integration-and-assessment.md) · [Rebuild the verifier](native/README.md)
+
 ## The full system
 
 | Start with | What you do in Bankeiz | Follow the record |

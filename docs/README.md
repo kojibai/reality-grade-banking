@@ -1,6 +1,6 @@
 # Reality-grade Banking documentation
 
-[Bankeiz as a whole](bankeiz.md) · [Public briefing](releases/12.0.0-briefing.pdf) · [Operating manual](https://docs.bankeiz.com/)
+[Engineering record](engineering-record.md) · [Bankeiz as a whole](bankeiz.md) · [Public briefing](releases/12.0.0-briefing.pdf) · [Operating manual](https://docs.bankeiz.com/)
 
 Reality-grade Banking is the open architecture and receiving standard published
 by this repository. Bankeiz is its live branded reference implementation, built

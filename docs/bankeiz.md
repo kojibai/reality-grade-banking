@@ -34,6 +34,8 @@ and receives later verified changes through the same rules.
 
 [Open the application](https://bankeiz.com/) · [Operating manual](https://docs.bankeiz.com/) · [Examples and limits](current-function-boundaries.md) · [Receiving standard](../institution/receiving-standard.md) · [Release archive](releases/README.md)
 
+[The public standards, conformance system and fourteen engineering milestones](engineering-record.md)
+
 ## How to read this system
 
 The application connects three kinds of work. People **create** records
