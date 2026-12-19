@@ -42,7 +42,7 @@ const oldDrawer = '/assets/drawer-A1234567.js';
 
 function release(version) {
   const files = {
-    '/index.html': `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bank ${version}</title><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script></html>`,
+    '/index.html': `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bank ${version}</title><link rel="stylesheet" href="/fixture.css"><div id="root"></div><div id="viewport-probe" aria-hidden="true" style="position:fixed;inset:0 auto auto 0;width:100vw;height:0;visibility:hidden;pointer-events:none"></div><script type="module" src="/fixture.js"></script></html>`,
     '/fixture.css': style,
     '/fixture.js': entry,
     '/discover/index.html': '<!doctype html><title>Discover</title><h1>Discover</h1>',
@@ -96,8 +96,16 @@ try {
   await other.goto(origin+'/#account');
   await other.getByRole('button',{name:'Account settings'}).waitFor();
 
-  const measure = async (view,width) => {
+  await page.bringToFront();
+  // Chromium can update the layout viewport one frame before vw units.
+  // Wait for both independently of the Account controls we assert below.
+  const resize = async (view,width) => {
     await view.setViewportSize({width,height:844});
+    await view.waitForFunction(target => window.innerWidth === target &&
+      document.getElementById('viewport-probe').getBoundingClientRect().width === target,
+      width,{timeout:5000});
+  };
+  const measure = async view => {
     return view.evaluate(async () => {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const bounds = selector => {
@@ -111,10 +119,11 @@ try {
   const widths = [280,320,375,390,440,768];
   const initial = [];
   for (const width of widths) {
+    await resize(page,width);
     await page.evaluate(() => document.documentElement.dataset.bankAppearance = 'light');
-    const light = await measure(page,width);
+    const light = await measure(page);
     await page.evaluate(() => document.documentElement.dataset.bankAppearance = 'dark');
-    assert.deepEqual(await measure(page,width),light,'Account geometry must match in both themes at '+width);
+    assert.deepEqual(await measure(page),light,'Account geometry must match in both themes at '+width);
     const [,,,,,,dock,send,tab] = light;
     assert.ok(send.height >= 44 && tab.height >= 44 && tab.width >= 44,'Keep mobile actions tappable at '+width);
     if (width <= 440) {
@@ -135,7 +144,8 @@ try {
   }
   assert.equal(await page.title(),'Bank A','preparing a build leaves the current Bank visible');
   for (const [index,width] of widths.entries()) {
-    const current = await measure(page,width);
+    await resize(page,width);
+    const current = await measure(page);
     assert.deepEqual(current,initial[index],'ready update must leave the settled layout in place at '+width);
     const [,clock,discover,messages,avatar] = current;
     const button = await action.boundingBox();
