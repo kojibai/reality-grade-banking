@@ -2,6 +2,7 @@ import { blake3 } from "hash-wasm";
 
 import { canonicalizeReceizV122 } from "./v122Canonical.js";
 import {
+  readPortableKai,
   restoreOfflineKai,
   continueAdmittedKaiHead,
   readKaiExecutionBound,
@@ -517,17 +518,25 @@ export function createKaiSigilContinuation(custody: object) {
 }
 
 type LiveProofInput = Readonly<{
+  scope?: "local";
+  previousCoordinate?: ReceizKksV1ProofCoordinate;
   ownerIdentityAdmission?: unknown;
   previousKaiSigilProofHead?: string | null;
   prove: ReceizKaiSigilProofFactoryV1;
 }>;
 
 async function assembleLiveProof(args: LiveProofInput, capture: boolean, sealer?: object | null): Promise<ReceizKksV1ProofCoordinate> {
-  const previous = args.previousKaiSigilProofHead ?? null;
+  const portable = args.scope === "local";
+  if (portable && (!capture || sealer != null || args.ownerIdentityAdmission !== undefined ||
+      args.previousKaiSigilProofHead !== undefined)) return fail("OFFLINE_KAI_PROOF_INPUT_INVALID");
+  const prior = portable && args.previousCoordinate !== undefined
+    ? await admitReceizKksV1ProofCoordinate(args.previousCoordinate, { maximumInclusiveKaiUpulse: String(readPortableKai("head")) })
+    : undefined;
+  const previous = prior?.kaiSigil.proofHead ?? args.previousKaiSigilProofHead ?? null;
   const custody = args.ownerIdentityAdmission;
   // Explicit standalone custody cannot join a concurrently resolving
   // Subject with the same predecessor (including two null roots).
-  const scope = capture && sealer === undefined && custody === undefined ? resolvingHeads.get(previous) : undefined;
+  const scope = !portable && capture && sealer === undefined && custody === undefined ? resolvingHeads.get(previous) : undefined;
   let issue = scope?.issue;
   if (custody !== undefined) {
     if (!custody || typeof custody !== "object") return fail("IDENTITY_ADMISSION_CUSTODY_REQUIRED");
@@ -543,10 +552,11 @@ async function assembleLiveProof(args: LiveProofInput, capture: boolean, sealer?
   // Node calls may instead carry the exact enrolled signer's local custody.
   const local = sealer && !scope && custody === undefined
     ? await (await import("./offlineSealKai.js")).localSealKai.get(sealer)?.() : undefined;
-  if (!issue && !scope && !local) await restoreOfflineKai();
-  const upulse = issue ? issue() : BigInt((local ?? issueFreshSealKai()).uPulse);
+  if (!portable && !issue && !scope && !local) await restoreOfflineKai();
+  const upulse = portable ? readPortableKai("issue") : issue ? issue() : BigInt((local ?? issueFreshSealKai()).uPulse);
+  if (prior && upulse <= BigInt(prior.kaiUpulse)) return fail("V125_KAI_SIGIL_KAI_NONCAUSAL");
   const payload = payloadFromUpulse(String(upulse),
-    issue || local ? "sealed-carried-coordinate" : "live-monotonic-frequency-from-genesis", previous);
+    portable || issue || local ? "sealed-carried-coordinate" : "live-monotonic-frequency-from-genesis", previous);
   const commitment = await proofCommitment(payload);
   const generated = await args.prove({ payload, ...commitment });
   const groth16 = Object.freeze({

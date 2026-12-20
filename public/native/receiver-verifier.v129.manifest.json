@@ -1,11 +1,11 @@
 {
   "schema": "receiz.bank.receiver-verifier-build.v1",
-  "version": "130.1.0",
+  "version": "130.2.0",
   "sourceCommit": "528e397e1d4821e3591258227b9739e1f9856f52",
-  "moduleSha256": "f0fec1170c253388610d6f842a0ab6d1e03a1d935418f64ed352ea775a5acc52",
-  "sourceMapSha256": "9d90fbd8acefc80bf65e22c088e6e78fd8df9e7f85ec3b838fe50e534cc25477",
-  "sourceTreeSha256": "71de657571a0c71586d32b8acca8f3f99586822d7169b74a95e931eb6b2387bd",
-  "bytes": 2234182,
+  "moduleSha256": "db6dbc06da5d4b32d6a60aae91c3b6580aa36af8d5add1c9bb768ae655af6304",
+  "sourceMapSha256": "be7826752b6bc57028f56b784d9a406285467f191e0d6f7400b7b6d63f07c4ed",
+  "sourceTreeSha256": "3278043ba84b91ca19a253c75aabdfb1c98dbc6cf83751bd23bdab0ea558fe4b",
+  "bytes": 2235173,
   "inputs": [
     {
       "path": "receiz/packages/receiz-sdk/src/v124KaiBridge.generated.ts",
@@ -97,7 +97,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "417b56cfaa1e780d85782bca8032964e72a63af7e640b0fb2dfe70cfb24257a3"
+      "sha256": "aa4309130e1e2832cf13761c3ba8fe85e49fce81f32029b6d388f35aa39d1a04"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v114Registry.generated.ts",
@@ -249,11 +249,11 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/kaiRecovery.ts",
-      "sha256": "1998e96dd0bbac512bd5418a8353121027284cc656bd55ac29eb6671eac41a1e"
+      "sha256": "e74f3d68dc7d78ad036f2670c10a76d189c5bef34b0f8b9cedf8cfbc3d00f22d"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v124Kai.ts",
-      "sha256": "1d8cc687a8ee5832671b4aeef699f755259e89b28d2dea952192607a19781412"
+      "sha256": "c70d0206a2d48da21f02945f0dba1d612f7cb8cb5942c5dc668c0e30fbd06648"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/kaiSigilVerificationKey.ts",
@@ -261,7 +261,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v125KaiAuthority.ts",
-      "sha256": "03c3878598b47d2852068509a3cd0a43efccafa50b818bbc7fa45bb41aca792e"
+      "sha256": "51da0255de6678f409aa508b80433d2c40edc4e2c45ef5d3a8fd5dd14df93119"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/proofHistory.ts",

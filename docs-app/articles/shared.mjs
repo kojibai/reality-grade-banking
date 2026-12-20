@@ -1,5 +1,5 @@
 export const docsOrigin='https://docs.bankeiz.com';
-export const docsEdition={reviewed:'2026-12-19',packages:'130.1.0',ruleset:'127.0.0',sourceRevision:'b01d3f822c75f765f51e8757f359522508e62b24'};
+export const docsEdition={reviewed:'2026-12-19',packages:'130.2.0',ruleset:'127.0.0',sourceRevision:'b01d3f822c75f765f51e8757f359522508e62b24'};
 export const source=(path,label,revision=docsEdition.sourceRevision)=>[label,`https://github.com/kojibai/reality-grade-banking/blob/${revision}/${path}`];
 export const p=text=>({type:'paragraph',text});
 export const list=(...items)=>({type:'list',items});

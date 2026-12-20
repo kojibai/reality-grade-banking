@@ -1,7 +1,7 @@
 {
   "schema": "receiz.bank.conformance-coverage.v1",
   "profileVersion": "1.0.0",
-  "receizVersion": "130.1.0",
+  "receizVersion": "130.2.0",
   "ruleset": "127.0.0",
   "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
   "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0",
@@ -1490,9 +1490,9 @@
   ],
   "assessmentAutomation": "partial-machine-verification; production receiver assessment requires independent evidence",
   "publicToolkit": {
-    "sdk": "@receiz/sdk@130.1.0",
-    "mcp": "@receiz/mcp-server@130.1.0",
-    "aiSkills": "@receiz/ai-skills@130.1.0",
+    "sdk": "@receiz/sdk@130.2.0",
+    "mcp": "@receiz/mcp-server@130.2.0",
+    "aiSkills": "@receiz/ai-skills@130.2.0",
     "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
     "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0",
     "schemas": "/schemas/",

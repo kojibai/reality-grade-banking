@@ -35,7 +35,7 @@ try{
  const context=await browser.newContext({viewport:{width:1100,height:950},serviceWorkers:'block',reducedMotion:'reduce',permissions:['clipboard-read','clipboard-write']}),page=await context.newPage(),errors=[],forbidden=[];let sourceReads=0,nativeEntry=0,blockSources=false;
  page.setDefaultTimeout(20000);page.on('pageerror',error=>{errors.push(error.message);console.error('Browser error:',error.message);});
  await context.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());
-  if(url.pathname==='/src/receiz/client.ts')return route.fulfill({contentType:'text/javascript',body:'export const RECEIZ_VERSION="130.1.0";export const loadReceiz=()=>import("/__invoice-sdk.mjs");export const publicClient=async()=>(await loadReceiz()).createReceizClient();'});
+  if(url.pathname==='/src/receiz/client.ts')return route.fulfill({contentType:'text/javascript',body:'export const RECEIZ_VERSION="130.2.0";export const loadReceiz=()=>import("/__invoice-sdk.mjs");export const publicClient=async()=>(await loadReceiz()).createReceizClient();'});
   if(url.pathname==='/src/receiz/native-identity.ts'){nativeEntry++;return route.fulfill({contentType:'text/javascript',body:'export const restoreNativeIdentity=async()=>null;export const createNativeIdentity=()=>new Promise(()=>{});export const importNativeIdentity=createNativeIdentity;'});}
   if(url.origin==='https://receiz.com'&&url.pathname.startsWith('/api/proof-material/packages/')){
    if(blockSources){sourceReads++;return route.abort();}const json=body=>route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(body)});

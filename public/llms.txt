@@ -6,7 +6,10 @@
 - [The system, from individual activity to independent institutions](https://github.com/kojibai/reality-grade-banking/blob/main/docs/bankeiz.md)
 - [Public briefing and reporting guide](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/13.0.0-briefing.md)
 
-## Bankeiz 13.0.0 on Receiz 130.1.0
+## Bankeiz 13 · Current integration with Receiz 130.2.0
+
+- [Current Receiz package and lockfile coordinates](https://bankeiz.com/integrations/receiz.json)
+- [Carry a signed public Ledger between devices](https://github.com/kojibai/reality-grade-banking/blob/main/docs/public-ledger-handoff.md)
 - [Machine-readable release facts, scope and evidence](https://bankeiz.com/releases/13.0.0.json)
 - [Local reading after a timer reset](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/13.0.0.md) — A verified receipt anchors the reopened session. A local valuation grants no payment authority.
 - [Release overview](https://bankeiz.com/releases/)

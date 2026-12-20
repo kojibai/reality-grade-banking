@@ -1,6 +1,6 @@
 {
   "schema": "bankeiz.native-corresponding-source.v1",
-  "receizVersion": "130.1.0",
+  "receizVersion": "130.2.0",
   "sourceCommit": "528e397e1d4821e3591258227b9739e1f9856f52",
   "esbuildVersion": "0.28.2",
   "typescriptVersion": "5.9.3",
@@ -688,7 +688,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "417b56cfaa1e780d85782bca8032964e72a63af7e640b0fb2dfe70cfb24257a3"
+      "sha256": "aa4309130e1e2832cf13761c3ba8fe85e49fce81f32029b6d388f35aa39d1a04"
     },
     {
       "path": "packages/receiz-sdk/src/economyShowcaseTransport.ts",
@@ -752,7 +752,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/kaiRecovery.ts",
-      "sha256": "1998e96dd0bbac512bd5418a8353121027284cc656bd55ac29eb6671eac41a1e"
+      "sha256": "e74f3d68dc7d78ad036f2670c10a76d189c5bef34b0f8b9cedf8cfbc3d00f22d"
     },
     {
       "path": "packages/receiz-sdk/src/kaiSigilVerificationKey.ts",
@@ -883,6 +883,10 @@
       "sha256": "bf7aaff438237228b702bc41c31524885cd5a6b458ebb07ba4f4d951f4e4909e"
     },
     {
+      "path": "packages/receiz-sdk/src/portableLedgerKai.ts",
+      "sha256": "67863273e8a30257513ced32b942ad807946a948eb1a68773d73598f0727eb01"
+    },
+    {
       "path": "packages/receiz-sdk/src/portableStateSegments.ts",
       "sha256": "de4de9367cf65b026363fdf5b3b6d97450036a254acc4266e15be34f55480a19"
     },
@@ -925,6 +929,10 @@
     {
       "path": "packages/receiz-sdk/src/proofValueV129.ts",
       "sha256": "3cd1ddd7839aafb1313cbbb52a1cdd1495d7c3031db93854abd80dab3ad9071b"
+    },
+    {
+      "path": "packages/receiz-sdk/src/publicLedgerStatement.ts",
+      "sha256": "6de97399ae9cedd3100ffa21864b89cd196622d4216a27363ebbbdbd33798ea3"
     },
     {
       "path": "packages/receiz-sdk/src/publicProjection.ts",
@@ -1108,7 +1116,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/v124Kai.ts",
-      "sha256": "1d8cc687a8ee5832671b4aeef699f755259e89b28d2dea952192607a19781412"
+      "sha256": "c70d0206a2d48da21f02945f0dba1d612f7cb8cb5942c5dc668c0e30fbd06648"
     },
     {
       "path": "packages/receiz-sdk/src/v124KaiBridge.generated.ts",
@@ -1220,7 +1228,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/v125KaiAuthority.ts",
-      "sha256": "03c3878598b47d2852068509a3cd0a43efccafa50b818bbc7fa45bb41aca792e"
+      "sha256": "51da0255de6678f409aa508b80433d2c40edc4e2c45ef5d3a8fd5dd14df93119"
     },
     {
       "path": "packages/receiz-sdk/src/v125LawfulAction.ts",
@@ -1938,7 +1946,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "417b56cfaa1e780d85782bca8032964e72a63af7e640b0fb2dfe70cfb24257a3"
+      "sha256": "aa4309130e1e2832cf13761c3ba8fe85e49fce81f32029b6d388f35aa39d1a04"
     },
     {
       "path": "packages/receiz-sdk/src/economyShowcaseTransport.ts",
@@ -2034,7 +2042,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/offlineKaiProof.ts",
-      "sha256": "7aaacebe8349878ed330d29cbbd5f6a688f45a9dab9c63b319de2e5b15045ed1"
+      "sha256": "6a75978dbeb94098989a3cf32dd5c78e7531dd4555249c0e169d2665e56b2f8c"
     },
     {
       "path": "packages/receiz-sdk/src/offlineKaiProofNodeWorker.ts",
@@ -2330,7 +2338,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/v124Kai.ts",
-      "sha256": "1d8cc687a8ee5832671b4aeef699f755259e89b28d2dea952192607a19781412"
+      "sha256": "c70d0206a2d48da21f02945f0dba1d612f7cb8cb5942c5dc668c0e30fbd06648"
     },
     {
       "path": "packages/receiz-sdk/src/v124KaiBridge.generated.ts",
@@ -2438,7 +2446,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/v125KaiAuthority.ts",
-      "sha256": "03c3878598b47d2852068509a3cd0a43efccafa50b818bbc7fa45bb41aca792e"
+      "sha256": "51da0255de6678f409aa508b80433d2c40edc4e2c45ef5d3a8fd5dd14df93119"
     },
     {
       "path": "packages/receiz-sdk/src/v125LawfulAction.ts",
@@ -9975,8 +9983,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/offline-resources/kai-proof-worker.mjs",
-      "sha256": "fd15d654873a28a1bdc08f86aef5a8805076ee7965683a6915c0462e92b49c5c",
-      "bytes": 29436,
+      "sha256": "c909e39b55989477ee095d24d1b3cdf3c4bcc6171fb08e8d52907cc4fdaf86a7",
+      "bytes": 30427,
       "mode": 420
     },
     {
@@ -9999,7 +10007,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/package.json",
-      "sha256": "4a7336f5c8f71c3de673ee721b932c3fe4c34c51029f41bd8ac9b4ab47156b2a",
+      "sha256": "6a9e9f47d7a5b57266a6e0183425873d3f8780e66d59560fb4bb50d6cf5a96ba",
       "bytes": 9004,
       "mode": 420
     },
@@ -10617,7 +10625,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "417b56cfaa1e780d85782bca8032964e72a63af7e640b0fb2dfe70cfb24257a3",
+      "sha256": "aa4309130e1e2832cf13761c3ba8fe85e49fce81f32029b6d388f35aa39d1a04",
       "bytes": 933,
       "mode": 420
     },
@@ -10797,8 +10805,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/offlineKaiProof.ts",
-      "sha256": "7aaacebe8349878ed330d29cbbd5f6a688f45a9dab9c63b319de2e5b15045ed1",
-      "bytes": 1979,
+      "sha256": "6a75978dbeb94098989a3cf32dd5c78e7531dd4555249c0e169d2665e56b2f8c",
+      "bytes": 1940,
       "mode": 420
     },
     {
@@ -10899,8 +10907,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/offlineSealImplementation.js",
-      "sha256": "68c67d245b8ce40a46879d5c0f1b7dbba048b58146b9e84b52f4b8f5e2a6d4b6",
-      "bytes": 909916,
+      "sha256": "a0465d372313982978cbaa9701572a20a1109a11b2f46721c1cd6c01301326db",
+      "bytes": 910988,
       "mode": 420
     },
     {
@@ -11031,8 +11039,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/publicFunctionInventory.generated.ts",
-      "sha256": "31613c7bc90f9e023791b12685c6f85ba292f559227c4d7d3a7ae5981f1ac15c",
-      "bytes": 1853000,
+      "sha256": "5620d906e25f474e47c6ff8d6ccf9a672781a9c04252522e0edc606dd29ad26a",
+      "bytes": 1856162,
       "mode": 420
     },
     {
@@ -11337,8 +11345,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v124Kai.ts",
-      "sha256": "1d8cc687a8ee5832671b4aeef699f755259e89b28d2dea952192607a19781412",
-      "bytes": 11720,
+      "sha256": "c70d0206a2d48da21f02945f0dba1d612f7cb8cb5942c5dc668c0e30fbd06648",
+      "bytes": 13180,
       "mode": 420
     },
     {
@@ -11505,8 +11513,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v125KaiAuthority.ts",
-      "sha256": "03c3878598b47d2852068509a3cd0a43efccafa50b818bbc7fa45bb41aca792e",
-      "bytes": 25978,
+      "sha256": "51da0255de6678f409aa508b80433d2c40edc4e2c45ef5d3a8fd5dd14df93119",
+      "bytes": 26721,
       "mode": 420
     },
     {
@@ -17337,7 +17345,7 @@
     },
     {
       "path": "vault/packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "417b56cfaa1e780d85782bca8032964e72a63af7e640b0fb2dfe70cfb24257a3",
+      "sha256": "aa4309130e1e2832cf13761c3ba8fe85e49fce81f32029b6d388f35aa39d1a04",
       "bytes": 933,
       "mode": 420
     },
@@ -17715,8 +17723,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/kaiRecovery.ts",
-      "sha256": "1998e96dd0bbac512bd5418a8353121027284cc656bd55ac29eb6671eac41a1e",
-      "bytes": 17215,
+      "sha256": "e74f3d68dc7d78ad036f2670c10a76d189c5bef34b0f8b9cedf8cfbc3d00f22d",
+      "bytes": 19656,
       "mode": 420
     },
     {
@@ -17745,8 +17753,8 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/offlineKaiProver.ts",
-      "sha256": "7d0ba484223f916c2347c34243438fcec9f37b465c5bcf8dc66fa0ff6305917b",
-      "bytes": 3876,
+      "sha256": "2a5fbea21b547fa3d6e826298d18cb1b1371f68d198ad97a1d4973e30be510fd",
+      "bytes": 4018,
       "mode": 420
     },
     {
@@ -17823,8 +17831,8 @@
     },
     {
       "path": "sdk-release-baselines/v130/app/lib/kai/liveProofKai.ts",
-      "sha256": "5303fd439af2444923993a698ed78e5b2a95d28220535aa5241f1faae1253bf0",
-      "bytes": 4051,
+      "sha256": "25d8b96ef014fa4fc0455fd051bd3f8539d45b42b8a65f754dc1ea355039546b",
+      "bytes": 4148,
       "mode": 420
     },
     {
@@ -17855,6 +17863,18 @@
       "path": "sdk-release-baselines/v130/app/lib/market/shareTradeAccounting.ts",
       "sha256": "0a21dae5c64959d3ec37af20cb80d77c1b48d0dea4c37cfec0b1055c659bddb5",
       "bytes": 7610,
+      "mode": 420
+    },
+    {
+      "path": "receiz/packages/receiz-sdk/src/portableLedgerKai.ts",
+      "sha256": "67863273e8a30257513ced32b942ad807946a948eb1a68773d73598f0727eb01",
+      "bytes": 3904,
+      "mode": 420
+    },
+    {
+      "path": "receiz/packages/receiz-sdk/src/publicLedgerStatement.ts",
+      "sha256": "6de97399ae9cedd3100ffa21864b89cd196622d4216a27363ebbbdbd33798ea3",
+      "bytes": 11801,
       "mode": 420
     }
   ],
@@ -18097,7 +18117,7 @@
     },
     {
       "path": "dist/currentRelease.generated.js",
-      "sha256": "ae2dd3c6abcb7ad5074be4a0226c274ea972e6f582fbc5a26d710f320d8d6cba"
+      "sha256": "51c0853589a7c4e2437dccab147b8a997d58172385d1b7a04ab48c09c1ed87c4"
     },
     {
       "path": "dist/economyShowcaseTransport.js",
@@ -18177,7 +18197,7 @@
     },
     {
       "path": "dist/kaiRecovery.js",
-      "sha256": "e6e0cd55e6caeeedc31fb75048009860eb9ba80a630a9cb13d27f5a18198ec65"
+      "sha256": "c81d7bf660562595eb2dd1cd32cd9c6b19749975d25c872d25d2dc67d5a7335f"
     },
     {
       "path": "dist/kaiSigilVerificationKey.js",
@@ -18253,7 +18273,7 @@
     },
     {
       "path": "dist/offlineKaiProof.js",
-      "sha256": "b0d019eff511cdd8bf2389797e8e42ece5f463a91b9d6379608426b1a0ded58b"
+      "sha256": "3d8e389147ee21c2a9c4b26f01eb2750a1c4d89962cff8bb9db01bc75cf5100e"
     },
     {
       "path": "dist/offlineKaiProofNode.js",
@@ -18265,7 +18285,7 @@
     },
     {
       "path": "dist/offlineKaiProver.js",
-      "sha256": "18f4c4dc5a36892dda21010d056004c1999db9279600ce4cc67c888043bcc45d"
+      "sha256": "b0e7f1ec3d5eed7d4cb20e1b5cc95b5c6a7504eb2abfe5785273522460d0afe1"
     },
     {
       "path": "dist/offlineNoteAndroidHandoff.js",
@@ -18325,7 +18345,7 @@
     },
     {
       "path": "dist/offlineSealImplementation.js",
-      "sha256": "9dcc93383791b0e79c8b14f41f08768abbb3953dc63722db9eaf66105ebcb95b"
+      "sha256": "339203a8653a55af01145abb18c4aa30e32a6866ee7752dbcbdcf6d177889f54"
     },
     {
       "path": "dist/offlineSealKai.js",
@@ -18362,6 +18382,10 @@
     {
       "path": "dist/portableAssetReader.js",
       "sha256": "fbc6477de480def408fe70646d41746fb1889b1c3273e7690e7c008defc7e4a8"
+    },
+    {
+      "path": "dist/portableLedgerKai.js",
+      "sha256": "45b313f546907386fd86e27ba7056485fe8976bd463215ccb6a83cbf6576f427"
     },
     {
       "path": "dist/portableStateSegments.js",
@@ -18417,7 +18441,11 @@
     },
     {
       "path": "dist/publicFunctionInventory.generated.js",
-      "sha256": "8873b61db4dbdd1327deb922c6a7a070d28399c36bd8d366f47ceb6ff1ad0052"
+      "sha256": "179fe64324322eb0c4cbf06136e5870ec41e574ef0261bb935ab39709fd9db1c"
+    },
+    {
+      "path": "dist/publicLedgerStatement.js",
+      "sha256": "68680bda6ef5dd7b98fb5a87395964bd185acb85efd9466c0cc23622f19f5075"
     },
     {
       "path": "dist/publicProjection.js",
@@ -18625,7 +18653,7 @@
     },
     {
       "path": "dist/v124Kai.js",
-      "sha256": "b4077aa10e159562f95ea9b824ffa0d79942cdcb08c4340b9f0e510a5c1e773b"
+      "sha256": "0416c9dfef33848bfa7f9212ce6739899746b0a8cccb5158e134bb88d7bb6b3a"
     },
     {
       "path": "dist/v124KaiBridge.generated.js",
@@ -18741,7 +18769,7 @@
     },
     {
       "path": "dist/v125KaiAuthority.js",
-      "sha256": "91bd1dec927f25df2e2a96ff97146d97e32988a925a2fd948d730fbe77e6060b"
+      "sha256": "3b5848960ea84f424a0831daba40bd4c5ab062ad3e5a2fca947e8a816a949174"
     },
     {
       "path": "dist/v125LawfulAction.js",
@@ -23268,7 +23296,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "417b56cfaa1e780d85782bca8032964e72a63af7e640b0fb2dfe70cfb24257a3"
+      "sha256": "aa4309130e1e2832cf13761c3ba8fe85e49fce81f32029b6d388f35aa39d1a04"
     },
     {
       "path": "packages/receiz-sdk/src/economyShowcaseTransport.ts",
@@ -23332,7 +23360,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/kaiRecovery.ts",
-      "sha256": "1998e96dd0bbac512bd5418a8353121027284cc656bd55ac29eb6671eac41a1e"
+      "sha256": "e74f3d68dc7d78ad036f2670c10a76d189c5bef34b0f8b9cedf8cfbc3d00f22d"
     },
     {
       "path": "packages/receiz-sdk/src/kaiSigilVerificationKey.ts",
@@ -23463,6 +23491,10 @@
       "sha256": "bf7aaff438237228b702bc41c31524885cd5a6b458ebb07ba4f4d951f4e4909e"
     },
     {
+      "path": "packages/receiz-sdk/src/portableLedgerKai.ts",
+      "sha256": "67863273e8a30257513ced32b942ad807946a948eb1a68773d73598f0727eb01"
+    },
+    {
       "path": "packages/receiz-sdk/src/portableStateSegments.ts",
       "sha256": "de4de9367cf65b026363fdf5b3b6d97450036a254acc4266e15be34f55480a19"
     },
@@ -23505,6 +23537,10 @@
     {
       "path": "packages/receiz-sdk/src/proofValueV129.ts",
       "sha256": "3cd1ddd7839aafb1313cbbb52a1cdd1495d7c3031db93854abd80dab3ad9071b"
+    },
+    {
+      "path": "packages/receiz-sdk/src/publicLedgerStatement.ts",
+      "sha256": "6de97399ae9cedd3100ffa21864b89cd196622d4216a27363ebbbdbd33798ea3"
     },
     {
       "path": "packages/receiz-sdk/src/publicProjection.ts",
@@ -23688,7 +23724,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/v124Kai.ts",
-      "sha256": "1d8cc687a8ee5832671b4aeef699f755259e89b28d2dea952192607a19781412"
+      "sha256": "c70d0206a2d48da21f02945f0dba1d612f7cb8cb5942c5dc668c0e30fbd06648"
     },
     {
       "path": "packages/receiz-sdk/src/v124KaiBridge.generated.ts",
@@ -23800,7 +23836,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/v125KaiAuthority.ts",
-      "sha256": "03c3878598b47d2852068509a3cd0a43efccafa50b818bbc7fa45bb41aca792e"
+      "sha256": "51da0255de6678f409aa508b80433d2c40edc4e2c45ef5d3a8fd5dd14df93119"
     },
     {
       "path": "packages/receiz-sdk/src/v125LawfulAction.ts",
@@ -25177,5 +25213,5 @@
       "sha256": "8439102fe147e93526e820112654a3e0d0d3c849ca7297af368e4a9817f21358"
     }
   ],
-  "sdkSourceCommit": "c671f9f07c2d66f1d7a19be7834ce75270acf9e6"
+  "sdkSourceCommit": "b38a52f5043debd543ad04f3fc266deaf7c917e9"
 }

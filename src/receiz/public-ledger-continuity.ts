@@ -1,3 +1,5 @@
+import {retainLedgerIssuer} from '../../node_modules/@receiz/sdk/dist/heldLedgerKai.js';
+import {observedKaiMicro} from './display-kai';
 import {executedUnitMicros,currencyPricesAlreadySelected,retainCurrencyPriceHistory,type CurrencyPricePoint,type CurrencyTrade} from './currency-ledger-view';
 import type {PublicLedgerFileReview} from './public-ledger-proof';
 import type {PublicLedgerSource,PublicSpotlightPlacement} from './public-ledger-statement';
@@ -5,6 +7,15 @@ import {readPublicLedgerBytes} from './public-ledger-transfer';
 import {mergePublicRecords,type PublicRecord} from './public-network';
 import {walletPointTime} from './wallet-series';
 import {projectSpotlightPlacements} from './spotlight-placement-view';
+
+// The existing projection selects one continuous Ledger. Reuse its SDK
+// interval for display only, leaving wallet recovery and execution untouched.
+const retainDisplayIssuer=retainLedgerIssuer();
+let displayIssuer:ReturnType<typeof retainDisplayIssuer>|undefined;
+export function ledgerDisplayPulse(carried:number){
+ const micro=observedKaiMicro()??displayIssuer?.('head');
+ return micro===undefined?carried:Math.max(carried,Number(micro/1_000_000n));
+}
 
 let pending:Promise<PublicLedgerFileReview|null>|null=null;
 let heldRead:Promise<PublicLedgerFileReview|null>|null=null;
@@ -112,6 +123,10 @@ export async function publicLedgerDisplayRows(review:PublicLedgerFileReview,know
    return left>right?-1:left<right?1:a.id.localeCompare(b.id);
   });
   retainCurrencyPriceHistory({id:ledgerId,history:sourceHistory,artifact:review.artifactSha256},prices,trades);
+  if(currencyPricesAlreadySelected(review.artifactSha256)){
+   const micro=BigInt(review.snapshot.kaiUpulse);
+   if(micro>0n&&micro<BigInt(Number.MAX_SAFE_INTEGER))displayIssuer=retainDisplayIssuer(micro);
+  }
  }
  // The exact admitted original outranks conflicting discovery rows. Do not
  // route those weaker duplicates through the peer-evidence conflict policy.

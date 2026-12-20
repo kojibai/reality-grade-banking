@@ -117,7 +117,7 @@ function createLiveKaiHead(held?: bigint) {
   if (held === undefined) resetLocalHeadForTests = () => { lastIssued = null; elapsedUs = undefined; };
   // The process issuer can be loaded first by either ESM or CommonJS.
   // Prepare the verifier-owned recovery closure this very issuer reads.
-  return Object.freeze(Object.assign(issue, { prepareServerLedgerKai, localKaiProjection, recoveredKai, recoveredServerHead, prepareLocalKai, restoreLocalKai }));
+  return Object.freeze(Object.assign(issue, { supportsKaiPreparationOptions: true, prepareServerLedgerKai, localKaiProjection, recoveredKai, recoveredServerHead, prepareLocalKai, restoreLocalKai }));
 }
 
 /** @internal Isolated causal successor of an admitted KaiSigil. This does
@@ -150,7 +150,30 @@ const issueLiveKai = sharedIssuer();
 
 // Preparation and issuance must use the same private recovery state even
 // when an application and a bundled SDK load separate copies of this module.
-export const prepareReceizKai = issueLiveKai.prepareLocalKai ?? prepareLocalKai;
+export async function prepareReceizKai(options?: import("./kaiRecovery.js").ReceizKaiPreparation) {
+  // A 130.0/130.1 issuer silently ignores arguments and contacts its default
+  // host. Refuse mixed runtimes before passing it a local-only policy.
+  if (options !== undefined && !issueLiveKai.supportsKaiPreparationOptions) throw Error("KAI_RUNTIME_UPDATE_REQUIRED");
+  const exact = await (issueLiveKai.prepareLocalKai ?? prepareLocalKai)(options);
+  if (exact) {
+    const { openPortableLedgerKai } = await import("./portableLedgerKai.js");
+    portableIssuer = await openPortableLedgerKai(exact);
+  } else if (options?.ledgerOriginal) throw Error("KAI_RUNTIME_UPDATE_REQUIRED");
+}
+
+// Only the public preparation entry loads the full Original reader. The
+// challenge route and proof worker need no artifact parsers or rendering code.
+let portableIssuer: ReturnType<typeof continueAdmittedKaiHead> | undefined;
+function portableKai(mode: "head" | "issue") {
+  return portableIssuer?.(mode);
+}
+
+/** @internal Independent of the global execution clock and signer custody. */
+export function readPortableKai(mode: "head" | "issue") {
+  const micro = portableKai(mode);
+  if (micro === undefined) throw Error("KAI_LOCAL_LEDGER_REQUIRED");
+  return micro;
+}
 /** @internal Local verification and proof creation never initiate a request. */
 export const restoreOfflineKai = issueLiveKai.restoreLocalKai ?? restoreLocalKai;
 
@@ -184,6 +207,10 @@ export function issueFreshSealKai(): ReceizKaiNow {
  * for an unobserved interval. The default execution reader stays strict. */
 export function receizKaiNow(options?: Readonly<{ scope: "local" }>): ReceizKaiNow & { readonly unobserved?: true } {
   if (options?.scope === "local" && installedKaiUpulse === undefined) {
+    const carried = portableKai("head");
+    if (carried !== undefined && issueLiveKai.recoveredKai() === undefined) {
+      return Object.freeze({ pulse: Number(carried / 1_000_000n), uPulse: Number(carried), unobserved: true as const });
+    }
     const micro = issueLiveKai.localKaiProjection?.();
     if (micro === undefined) return issueLiveKai();
     if (micro <= 0n || micro > BigInt(Number.MAX_SAFE_INTEGER)) return fail("V124_KAI_NOW_RANGE_INVALID");

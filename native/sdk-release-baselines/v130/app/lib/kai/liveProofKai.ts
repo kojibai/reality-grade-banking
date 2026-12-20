@@ -1,6 +1,6 @@
 import { GENESIS_TS, microPulsesFromElapsedUsV124 } from "../../../packages/receiz-sdk/src/v124KaiBridge.generated";
 import { readRecoveredExecutionKai } from "../../../packages/receiz-sdk/src/v124Kai";
-import { recoveredKai } from "../../../packages/receiz-sdk/src/kaiRecovery";
+import { hasSelectedKaiRecovery, recoveredKai } from "../../../packages/receiz-sdk/src/kaiRecovery";
 import { bindKaiElapsedUs, installedKaiUpulse } from "../../../packages/receiz-sdk/src/v124KaiElapsed";
 
 // Use the SDK projection generated from the frozen Kai-Klok arithmetic.
@@ -16,6 +16,7 @@ function createLiveSource() {
     // project a different coordinate for that same custody on the app side.
     const micro = readRecoveredExecutionKai() ?? recoveredKai();
     if (micro !== undefined) return micro;
+    if (hasSelectedKaiRecovery()) throw Error("KAI_RECONNECT_REQUIRED");
     if (typeof window === "undefined" && typeof process !== "undefined" && process.versions?.node) {
       if (!serverOrigin) {
         const origin = performance.timeOrigin;

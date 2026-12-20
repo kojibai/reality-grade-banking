@@ -5,7 +5,7 @@
 [![Verify reference](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml)
 [![GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2349d8.svg)](LICENSE)
 [![Bankeiz 13.0.0](https://img.shields.io/badge/Bankeiz-13.0.0-2349d8.svg)](docs/releases/13.0.0.md)
-[![Receiz v130.1.0](https://img.shields.io/badge/Receiz-130.1.0-2349d8.svg)](package.json)
+[![Receiz v130.2.0](https://img.shields.io/badge/Receiz-130.2.0-2349d8.svg)](package.json)
 
 **An open architecture for economic life.**
 
@@ -201,9 +201,15 @@ flowchart LR
     O --> V["Independent receiving and verification"]
 ```
 
-The SDK, MCP server and agent skills are pinned together at **130.1.0**. The active
-registry bindings and digests are recorded in
+The SDK, MCP server and agent skills are pinned together at **130.2.0**. The active
+[package and lockfile coordinates](public/integrations/receiz.json) accompany the registry bindings in
 [receiver-profile.json](institution/receiver-profile.json).
+
+**Carry the Ledger between devices.** Open a signed public Ledger Original on
+another device. Bankeiz checks the file and its signed history locally, keeps
+the complete accepted history and advances the Ledger display from that point
+during the current session. A phone date change adds no elapsed time. Payment
+authorization stays with the wallet. [Offline handoff and agent setup](docs/public-ledger-handoff.md).
 
 | Boundary | Implementation |
 | --- | --- |

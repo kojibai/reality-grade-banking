@@ -1,11 +1,11 @@
 {
   "schema": "bankeiz.native-asset-publication.v129",
-  "receizVersion": "130.1.0",
+  "receizVersion": "130.2.0",
   "entry": "app/lib/profile/showcase/connectedAssetPublication.client.ts",
-  "moduleSha256": "22c4c2981b306795e1e25628ef473a9cbe52c5e22b54e331c227eb94aa65c978",
-  "sourceTreeSha256": "002ab9c6cf61369151d70eefac313326d67bec9593293d7b1d44653059f214cd",
-  "inputs": 549,
-  "bytes": 3132357,
+  "moduleSha256": "6e7dfbf5bfd586f06f5a92517934286c0e13136ea5609e64f097e1080774d365",
+  "sourceTreeSha256": "a3e096911e54eab1d770f522d0d22c81ff0bd667f1ef15c65faa44a5d53c263c",
+  "inputs": 551,
+  "bytes": 3133354,
   "applicationPatches": [
     {
       "id": "bankeiz-webauthn-realm",
@@ -2848,7 +2848,7 @@
     "process.env.PBI_ALLOWED_ORIGINS": "\"\"",
     "process.env.NEXT_PUBLIC_RECEIZ_SIGNING_V4_ROOT_PUBLIC_KEYS_JSON": "\"\"",
     "process.env.NEXT_PUBLIC_RECEIZ_SIGNING_V4_PUBLIC_KEYS_JSON": "\"\"",
-    "process.env.NEXT_PUBLIC_SW_VERSION": "\"130.1.0\"",
+    "process.env.NEXT_PUBLIC_SW_VERSION": "\"130.2.0\"",
     "process.env.NEXT_PUBLIC_RECEIZ_PROFILE_RUNTIME_ID": "\"\""
   }
 }

@@ -3,7 +3,7 @@
 `writePublicSdkSchemas(directory = 'dist')` in
 [`scripts/build-public-schemas.mjs`](../scripts/build-public-schemas.mjs) copies
 the complete installed `@receiz/sdk` schema tree for the coordinated release to
-its versioned distribution path. For `130.1.0`, it publishes to
+its versioned distribution path. For `130.2.0`, it publishes to
 `/schemas/sdk/v130/` without parsing or reserializing the published bytes or
 rewriting `$id`, `$schema`, `$ref`, filenames or generation directories. The
 installed package currently retains 47 schemas in v120, v122, v125, v126 and

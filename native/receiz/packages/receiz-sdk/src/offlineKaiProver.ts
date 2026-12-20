@@ -20,7 +20,9 @@ type FullProve = (
 
 export function validateOfflineKaiProofInput(input: object) {
   if (!input || typeof input !== "object" || Array.isArray(input)
-    || Object.keys(input).some(key => key !== "previousKaiSigilProofHead" && key !== "ownerIdentityAdmission")) {
+    || ("scope" in input ? input.scope !== "local" ||
+      Object.keys(input).some(key => key !== "scope" && key !== "previousCoordinate")
+      : Object.keys(input).some(key => key !== "previousKaiSigilProofHead" && key !== "ownerIdentityAdmission"))) {
     throw new TypeError("OFFLINE_KAI_PROOF_INPUT_INVALID");
   }
 }

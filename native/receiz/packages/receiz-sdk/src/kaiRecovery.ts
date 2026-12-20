@@ -5,6 +5,30 @@ import { installedPublicLedger } from "./installedPublicLedger.generated.js";
 import { microPulsesFromElapsedUsV124 } from "./v124KaiBridge.generated.js";
 import { base64UrlDecode, base64UrlEncode, isRecord, sha256Hex, toArrayBuffer } from "./verifier/crypto.js";
 
+// A transport moves signed bytes only. Select it once per JS realm, including
+// SDK copies inside workers' bundles. The policy never contains proof state.
+type Recovery = "local-only" | ((challenge: string, signal: AbortSignal) => Promise<unknown>);
+export type ReceizKaiPreparation = Readonly<{
+  recovery?: Recovery;
+  /** Exact bytes of a public Ledger Original for scoped offline use. */
+  ledgerOriginal?: Uint8Array;
+}>;
+const transportKey = Symbol.for("receiz.kai.recovery.transport.v1");
+function policy(): Recovery | undefined {
+  return Object.getOwnPropertyDescriptor(globalThis, transportKey)?.value;
+}
+/** @internal Explicit recovery selection also binds the app's server reader.
+ * A missing live observation never grants it permission to sample an epoch. */
+export function hasSelectedKaiRecovery() {
+  return policy() !== undefined;
+}
+function selectRecovery(requested: Recovery) {
+  if (requested !== "local-only" && typeof requested !== "function") throw Error("KAI_RECOVERY_INVALID");
+  if (policy() === requested) return;
+  if (policy() !== undefined || pending) throw Error("KAI_RECOVERY_CONFLICT");
+  Object.defineProperty(globalThis, transportKey, { value: requested });
+}
+
 const key = "receiz.kai.resumption.v1";
 const installed = BigInt(installedPublicLedger?.kaiUpulse ?? "0");
 const higher = (a: bigint, b: bigint) => a > b ? a : b;
@@ -185,7 +209,8 @@ async function recover(floor: bigint) {
   await interval.prepare(true);
   floor = await restore(interval, floor);
   if (active && active.signed >= floor && active.signed > required) return;
-  if (globalThis.navigator?.onLine === false) throw Error("KAI_RECONNECT_REQUIRED");
+  const transport = policy();
+  if (transport === "local-only" || (!transport && globalThis.navigator?.onLine === false)) throw Error("KAI_RECONNECT_REQUIRED");
   const pair = await crypto.subtle.generateKey("Ed25519", false, ["sign", "verify"]) as CryptoKeyPair;
   const nonce = base64UrlEncode(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)));
   // Bind the private counter correlation to the challenge. Only its hash
@@ -194,15 +219,21 @@ async function recover(floor: bigint) {
   const challenge = await challengeFor(nonce, String(requestTick ?? 0n), 3);
   let response: unknown;
   try {
-    const result = await fetch("https://receiz.com/api/kai/head?challenge=" + challenge, {
-      credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!result.ok) {
-      if ([408, 502, 503, 504].includes(result.status) && !result.headers?.has("Retry-After")) throw transientTransport;
-      throw Error("KAI_RECONNECT_REQUIRED");
+    const signal = AbortSignal.timeout(10000);
+    let body: unknown;
+    if (transport) {
+      body = await Promise.race([transport(challenge, signal), new Promise<never>((_, reject) =>
+        signal.addEventListener("abort", () => reject(transientTransport), { once: true }))]);
+    } else {
+      const result = await fetch("https://receiz.com/api/kai/head?challenge=" + challenge, {
+        credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer", signal,
+      });
+      if (!result.ok) {
+        if ([408, 502, 503, 504].includes(result.status) && !result.headers?.has("Retry-After")) throw transientTransport;
+        throw Error("KAI_RECONNECT_REQUIRED");
+      }
+      body = await result.json();
     }
-    const body: unknown = await result.json();
     // Keep the same scalar values across the asynchronous signature check
     // and admission, even with a caller-supplied fetch implementation.
     response = isRecord(body) ? { ...body } : body;
@@ -298,6 +329,7 @@ export function unobservedSealInterval(floor: bigint) {
       floor = held;
       predecessor = undefined;
     }
+    if (policy() === "local-only") return held;
     if (globalThis.navigator?.onLine !== true) {
       watchReconnect(floor);
       return held;
@@ -315,7 +347,7 @@ export function unobservedSealInterval(floor: bigint) {
 }
 
 function refreshCounterlessReceipt() {
-  if (!active || unobserved !== active) return;
+  if (policy() === "local-only" || !active || unobserved !== active) return;
   const floor = active.signed;
   if (globalThis.navigator?.onLine !== true) {
     watchReconnect(floor);
@@ -328,8 +360,19 @@ function refreshCounterlessReceipt() {
   });
 }
 
-/** Prepare an unbound synchronous SDK reader once, before its first use. */
-export async function prepareReceizKai(): Promise<void> {
+/** With a Ledger Original, prepare only the independent local projection
+ * and offline prover. Do not bootstrap an execution clock from an archive. */
+export async function prepareReceizKai(options?: ReceizKaiPreparation): Promise<Uint8Array | undefined> {
+  if (options !== undefined && (!isRecord(options) ||
+      Object.keys(options).some(k => k !== "ledgerOriginal" && k !== "recovery"))) throw Error("KAI_RECOVERY_INVALID");
+  if (options && Object.hasOwn(options, "ledgerOriginal")) {
+    if (options.recovery !== undefined && options.recovery !== "local-only") throw Error("KAI_RECOVERY_CONFLICT");
+    selectRecovery("local-only");
+    const bytes = options.ledgerOriginal;
+    if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.byteLength > 16 * 1024 * 1024) throw Error("PUBLIC_LEDGER_ORIGINAL_REQUIRED");
+    return new Uint8Array(bytes);
+  }
+  if (options && Object.hasOwn(options, "recovery")) selectRecovery(options.recovery!);
   if (!installed) {
     await recoverKaiAfter(0n);
     refreshCounterlessReceipt();

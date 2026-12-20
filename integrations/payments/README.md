@@ -11,12 +11,12 @@ for a saved fixed-total checkout. The package below connects automated orders.
 ## Install
 
 ```sh
-npm install @receiz/sdk@130.1.0 https://bankeiz.com/integrations/bankeiz-payments-0.3.1.tgz
+npm install @receiz/sdk@130.2.0 https://bankeiz.com/integrations/bankeiz-payments-0.3.2.tgz
 ```
 
 This is a downloadable package, not an npm registry publication. Before deploying
 the new build, use `npm run payments:build` in the Bankeiz source checkout and
-install its `public/integrations/bankeiz-payments-0.3.1.tgz` file locally.
+install its `public/integrations/bankeiz-payments-0.3.2.tgz` file locally.
 
 The portable core uses standard JavaScript. The included SQLite adapter/example
 requires Node 24 and a persistent local disk. Use the atomic store port with your

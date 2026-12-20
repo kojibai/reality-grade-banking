@@ -4,7 +4,7 @@ Original Bankeiz reference work is licensed under [GPL-3.0-only](LICENSE), with 
 
 ## Read-only native receiver bundle
 
-`public/native/receiver-verifier.v129.mjs` and its complete `.map` retain their v129 file names. Their Receiz 130.1.0 build and native source commit are recorded in the [manifest](public/native/receiver-verifier.v129.manifest.json). The source map embeds the actual imported source text, including upstream license comments where present. The manifest identifies each embedded path and SHA-256. It is not a substitute for dependency licenses or the preferred source/build materials required by applicable terms.
+`public/native/receiver-verifier.v129.mjs` and its complete `.map` retain their v129 file names. Their Receiz 130.2.0 build and native source commit are recorded in the [manifest](public/native/receiver-verifier.v129.manifest.json). The source map embeds the actual imported source text, including upstream license comments where present. The manifest identifies each embedded path and SHA-256. It is not a substitute for dependency licenses or the preferred source/build materials required by applicable terms.
 
 | Component in the source map | Version | Declared license | Included notice |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ The bundled `ffjavascript` browser distribution incorporates additional code. Th
 
 ## Application dependencies and assets
 
-The coordinated `@receiz/sdk`, `@receiz/mcp-server` and `@receiz/ai-skills` packages are pinned to 130.1.0 and declare MIT in their published package metadata. That declaration does not remove their dependencies' separate terms. The Bank's original native runtime and built application also use the existing cryptographic dependency tree, so review must cover the complete distributed application, not only the new verifier.
+The coordinated `@receiz/sdk`, `@receiz/mcp-server` and `@receiz/ai-skills` packages are pinned to 130.2.0 and declare MIT in their published package metadata. That declaration does not remove their dependencies' separate terms. The Bank's original native runtime and built application also use the existing cryptographic dependency tree, so review must cover the complete distributed application, not only the new verifier.
 
 Other direct/runtime dependencies are recorded by `package-lock.json` and their own installed notices. QR decoding retains [jsQR's Apache-2.0 license](src/vendor/jsqr/LICENSE); the build publishes its exact text at `/legal/vendor/jsqr-Apache-2.0.txt`. Note typography retains [Cinzel's SIL Open Font License](public/notes/fonts/OFL.txt). Public sharing artwork uses unmodified Inter 4.1 Regular and SemiBold from the [official Inter release](https://github.com/rsms/inter/releases/tag/v4.1), under the retained [SIL Open Font License](scripts/social/fonts/OFL.txt), published at `/legal/vendor/Inter-OFL.txt`. These fonts are build inputs, not browser font downloads. [Note artwork provenance](public/notes/README.md) describes the generated presentation assets; artwork never grants financial authority.
 

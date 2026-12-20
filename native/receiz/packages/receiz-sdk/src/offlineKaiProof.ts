@@ -3,6 +3,9 @@ import { createPinnedKaiProver, validateOfflineKaiProofInput } from "./offlineKa
 export { RECEIZ_OFFLINE_KAI_PROOF_RESOURCES } from "./offlineKaiProver.js";
 
 export type ReceizOfflineKaiProofFactory = (input?: Readonly<{
+  /** Use only the Ledger Original opened via prepareReceizKai. */
+  scope?: "local";
+  previousCoordinate?: ReceizKksV1ProofCoordinate;
   /** Continue the SDK-admitted Identity Seal when supplied. */
   ownerIdentityAdmission?: unknown;
   /** The consumer must verify this head against its admitted predecessor. */
@@ -23,8 +26,7 @@ export async function createReceizOfflineKaiProofFactory(resources: Readonly<{
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
-        prepareLiveKaiProofCoordinate({ prove, ownerIdentityAdmission: input.ownerIdentityAdmission,
-          ...(input.previousKaiSigilProofHead === undefined ? {} : { previousKaiSigilProofHead: input.previousKaiSigilProofHead }),
+        prepareLiveKaiProofCoordinate({ ...input, prove,
         }).then(coordinate => admitReceizKksV1ProofCoordinate(coordinate)),
         new Promise<never>((_, reject) => {
           watchdog = setTimeout(() => reject(new Error("OFFLINE_KAI_PROOF_EXECUTION_TIMEOUT")), 30_000);
