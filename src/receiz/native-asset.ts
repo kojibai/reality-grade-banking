@@ -1,3 +1,4 @@
+import {appendCurrencyObservation,type CurrencyObservation,type CurrencySnapshot} from './currency-observations';
 import {prepareActionKai} from './prepare-kai';
 import {readNeuronGap} from './neuron-funding';
 import type {ReceizIdentityLoginProof} from '@receiz/sdk';
@@ -45,18 +46,20 @@ export function createNativeAssets(input:{ownerReceizId:string;keyId:string;onCo
  async function resolve(approved=false,operationId?:string):Promise<NativeAssetResult|null>{return input.lock(async()=>{const value=await state();if(!value)return null;if(operationId!==undefined&&value.current.prepared.request.requestId!==operationId)fail('RECOVERY_SOURCE_MISMATCH');if(value.current.state==='unknown'&&!approved)fail('RECOVERY_CONSENT_REQUIRED');return resolveCheckpoint(value,value.current);});}
  const recovery:BankExecutionRecovery={status:async()=>{const s=await state();if(!s)return null;if(s.current.state!=='unknown')await verifyNativeAssetSource(s.current.source,preparedReview(s.current.prepared));return{operationId:s.current.prepared.request.requestId,operationKind:'asset.execution',planDigest:s.current.prepared.planDigest,state:s.current.state,hasRecovery:s.current.state==='committed'};},resolve,exportRecovery:async()=>{const value=await state();if(!value||value.current.state!=='committed')fail('COMMITTED_RECOVERY_REQUIRED');const {packet}=await verifyNativeAssetSource(value.current.source,preparedReview(value.current.prepared));input.assertOpen();return{bytes:new TextEncoder().encode(JSON.stringify(packet)),filename:`asset-${value.current.prepared.planDigest}.receiz-asset.json`};}};
  return Object.freeze({recovery,
-  async readConnectedCurrencyReceipts():Promise<readonly NativeAssetReceipt[]> {
+  async readConnectedCurrencyReceipts():Promise<CurrencySnapshot> {
    const saved=await state();
    const latest=new Map<string,NativeAssetReceipt>();
+   const observations=new Map<string,CurrencyObservation[]>();
    for(const checkpoint of saved?[...saved.history,saved.current]:[]){
     if(checkpoint.state!=='committed'||!checkpoint.prepared.ticket.startsWith('cc1.'))continue;
     const {receipt}=await verifyNativeAssetSource(checkpoint.source,preparedReview(checkpoint.prepared));
     input.assertOpen();
     if(receipt.schema!=='receiz.bank.native-asset-receipt.v1'||!receipt.assetAfter.currency)continue;
+    appendCurrencyObservation(observations,receipt);
     const prior=latest.get(receipt.assetAfter.id);
     if(!prior||BigInt(receipt.kaiUPulse)>=BigInt(prior.kaiUPulse))latest.set(receipt.assetAfter.id,receipt);
    }
-   return [...latest.values()];
+   return Object.assign([...latest.values()],{observations});
   },
   /** Resume only the already-approved operation's exact result lookup. */
   async resumeUnknown(){return input.lock(async()=>{

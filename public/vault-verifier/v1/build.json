@@ -2088,7 +2088,7 @@
     },
     {
       "path": "src/core/money.ts",
-      "sha256": "29f2ee11120f8d02ab0f3eee89679b7f90342c42eb88c8def3b367c0abd704a7"
+      "sha256": "54e4313e1f476ef59b5f73149110ed29508a964dd3d3a3f6813bcb58d5b40439"
     },
     {
       "path": "src/receiz/account-proof-png.ts",
@@ -2147,6 +2147,10 @@
       "sha256": "5bdcd84cf19ee01bcedffd55266342fd1d7de1ab052ed46fd8625b2b300e1cd6"
     },
     {
+      "path": "src/receiz/currency-observations.ts",
+      "sha256": "80c2bd6360129bcf8cc099e0c5763858dface8c24503b124806bed4a97e011c6"
+    },
+    {
       "path": "src/receiz/custody-delivery.ts",
       "sha256": "ff496dd8fbc005cfab14f0086ce3bf60a929fc667e03e7dee4ce0f8c925cd421"
     },
@@ -2200,7 +2204,7 @@
     },
     {
       "path": "src/receiz/native-asset.ts",
-      "sha256": "6e29abf37e403e310c28db05f9bf973921b4cfcafbcc99ff6e1d76d5fedf0422"
+      "sha256": "e15fcc53d7475f0304b6721c8ffdb339ba282faed45a058dca3fba5cdcff44df"
     },
     {
       "path": "src/receiz/native-chat-paths.ts",
@@ -2421,20 +2425,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "4eebb5d6b1c5e019905fed5f2887ea5779a222b34127aeef2258a3f0482853c0",
-      "bytes": 11792566
+      "sha256": "25bda0eaa3333652dff5780bed35c5f982679991eea4cae38be0e85578f5bcd6",
+      "bytes": 11793582
     },
     "inspector.js.map": {
-      "sha256": "4155bd2e783147a98e7943833e30601ade99a05375a7ea102ece01e189364b33",
-      "bytes": 31042109
+      "sha256": "3a2c9194aebe0cca85dbbb878ee3b956d4c0f46f4100a49d743b7855b60d19c5",
+      "bytes": 31046373
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "1f3f06f65cf57bd9f7fe78f8675abc7b9a3789b1121e8ae6cc9dc7e7534ed294",
-      "bytes": 11797416
+      "sha256": "2bf8299c08004851bdfe6ffab835fec699a64cf0df757a9073d02905f48ec13b",
+      "bytes": 11798432
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",

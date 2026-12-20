@@ -1,3 +1,4 @@
+import type {CurrencyActivityTarget} from '../ledger/CurrencyActivityDetail';
 import {retainPublicAsset} from '../../receiz/public-asset-page';
 import {BalanceDetails} from './BalanceDetails';
 import {currentAvailabilityDifference} from '../../receiz/wallet-availability';
@@ -6,6 +7,7 @@ import {EarnFromOriginals} from '../qualification/EarnFromOriginals';
 import {BusinessUpgradePanel} from '../messages/BusinessUpgradePanel';
 import {MarketTradeFlow} from '../market/MarketTradeFlow';
 import {lazy,Suspense,useEffect} from 'react';
+import {CurrencySheet} from '../assets/CurrencySheet';
 import {TwinNeurons} from '../messages/TwinNeurons';
 import type { UIAction } from '../../core/useBank';
 import type { OpenIdentity } from '../../receiz/native-identity';
@@ -25,9 +27,10 @@ import { CreateAsset } from '../assets/CreateAsset';
 import {AssetCreationSheet} from '../assets/AssetCreationSheet';
 import { IdentityProfile } from './IdentityProfile';
 const CreatorCircle=lazy(()=>import('./CreatorCircle').then(m=>({default:m.CreatorCircle})));
-export function LiveActions({ action, identity, wallet, onClose, onForget, onRefresh, paymentRequest, cardResumeSessionId, onCardResumeConsumed, onOpenAssistant = onClose, onVaultsEntryConsumed, onLinkedPaymentSaved, active = true, marketItems = [], showcase, onOpen }: { onOpen?:(action:UIAction)=>void; onOpenAssistant?:()=>void;onVaultsEntryConsumed?:()=>void; onLinkedPaymentSaved?:(token:string)=>void; cardResumeSessionId?:string|null;onCardResumeConsumed?:()=>void;marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; active?: boolean; action: UIAction; identity: OpenIdentity; wallet: SharedWallet | null; onClose: () => void; onForget: () => Promise<void>; onRefresh: () => void; paymentRequest?: PaymentRequest | null }) {
+export function LiveActions({ currencyActivity, action, identity, wallet, onClose, onForget, onRefresh, paymentRequest, cardResumeSessionId, onCardResumeConsumed, onOpenAssistant = onClose, onVaultsEntryConsumed, onLinkedPaymentSaved, active = true, marketItems = [], showcase, onOpen }: { currencyActivity?:(node:CurrencyActivityTarget|null)=>void;onOpen?:(action:UIAction)=>void; onOpenAssistant?:()=>void;onVaultsEntryConsumed?:()=>void; onLinkedPaymentSaved?:(token:string)=>void; cardResumeSessionId?:string|null;onCardResumeConsumed?:()=>void;marketItems?: PublicMarketItem[]; showcase?: PublicMarketItem[]; active?: boolean; action: UIAction; identity: OpenIdentity; wallet: SharedWallet | null; onClose: () => void; onForget: () => Promise<void>; onRefresh: () => void; paymentRequest?: PaymentRequest | null }) {
   useEffect(()=>{if(action.kind==='send'&&cardResumeSessionId)onCardResumeConsumed?.();},[action.kind,cardResumeSessionId,onCardResumeConsumed]);
   const titles: Record<string, string> = { neurons:'Neurons', business: 'Business', 'market-trade':'Market trade','account-proof':'Your account proof','earn-originals':'Earn from Originals',deposit: 'Add', send: 'Send', receive: 'Receive', store: 'Store', balance: 'Your balance', growth: 'Settlement', profile: 'Your Receiz ID', currency: 'New original', exchange: 'Exchange', rules: 'Money rules' };
+  if(action.kind==='currencies')return <CurrencySheet activityRef={currencyActivity} key={identity.binding.artifactSha256} identity={identity} active={active} items={marketItems} onClose={onClose} onRefresh={onRefresh}/>;
   let body;
   if (action.kind === 'balance' || action.kind === 'growth') {
     const observation=identity.knownWallet?.()??null;

@@ -1,0 +1,73 @@
+import {useMemo} from 'react';
+import {ArrowUpRight} from 'lucide-react';
+import {ValueChart} from '../../components/ValueChart';
+import {formatCurrencyUnits,formatMoney} from '../../core/money';
+import type {CurrencySnapshot} from '../../receiz/currency-observations';
+import type {HeldDeposit} from '../../receiz/deposit-source';
+import type {PublicRecord} from '../../receiz/public-network';
+import {unitDollars,type PublicCurrencyActivity} from '../../receiz/currency-ledger-view';
+import {walletPointTime} from '../../receiz/wallet-series';
+import {ledgerRecordedTime} from '../../receiz/ledger-inspection';
+
+export type CurrencyActivityTarget={node:HTMLDivElement;receipts:CurrencySnapshot;sources:readonly HeldDeposit[]};
+type Point={at:string;quantity:bigint};
+function walletHistory(target:CurrencyActivityTarget,id:string){
+ const history=target.receipts.observations?.get(id);
+ const source=target.sources.find(row=>row.kind==='proof'&&row.nativeAsset?.currency&&row.nativeAsset.assetId===id)?.nativeAsset;
+ const points:Point[]=[];
+ function add(kai:string,quantity:bigint){
+   try{points.push({at:walletPointTime(kai),quantity});}catch{ /* A coordinate outside the chart remains in Ledger. */ }
+ }
+ for(const p of history??[])add(p.kai,p.quantity);
+ if(source&&(!history?.length||BigInt(source.sourceKaiUPulse)>BigInt(history.at(-1)!.kai)))
+   add(source.sourceKaiUPulse,BigInt(source.quantityMicro));
+ return points;
+}
+
+const units=(quantity:bigint)=>formatCurrencyUnits(String(quantity));
+const date=(at:string)=>new Date(at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
+ record:PublicRecord;currency:PublicCurrencyActivity|null;title:string;target:CurrencyActivityTarget;onLedger():void;
+}){
+ const id=currency?.assetId;
+ const symbol=currency?.symbol;
+ const chart=useMemo(()=>id?walletHistory(target,id):[],[target,id]);
+ const quantity=currency?.quantityMicro?BigInt(currency.quantityMicro):undefined;
+ const paid=currency?.tradeUsdCents;
+ const trade=title==='Bought'||title==='Sold';
+ const rate=trade&&paid&&quantity?unitDollars(String((BigInt(paid)*10000000000n+quantity/2n)/quantity)):undefined;
+ const purchase=record.details?.neuronPurchase;
+ const topUp=purchase&&typeof purchase==='object'&&!Array.isArray(purchase)?purchase:null;
+ const when=ledgerRecordedTime(record);
+ const side=title==='Bought'?'buy':title==='Sold'?'sell':title==='Sent'?'send':undefined;
+ const events=id?target.receipts.observations?.get(id):undefined;
+ // Overlapping symbols or time alone never tie a Ledger line to custody.
+ const index=side&&quantity&&!record.accountFlowConflict?events?.findIndex(p=>
+   p.transactionId===record.sourceId&&p.side===side&&p.moved===quantity&&
+   (!record.kaiUpulse||p.kai===record.kaiUpulse)&&(paid===undefined||p.amount===paid))??-1:-1;
+ const match=index>=0?events?.[index]:undefined;
+ const prior=index>0?events?.[index-1]:undefined;
+ const before=match&&prior&&quantity&&prior.quantity+(side==='buy'?quantity:-quantity)===match.quantity?prior:undefined;
+ const last=chart.at(-1);
+ return <section className="currency-event-detail" aria-label="Transaction details">
+   <dl>
+     {when&&<><dt>Recorded</dt><dd>{new Date(when).toLocaleString()}</dd></>}
+     {quantity&&<><dt>Quantity</dt><dd>{units(quantity)} {symbol}</dd></>}
+     {rate&&<><dt>Average price</dt><dd>{rate} / {symbol}</dd></>}
+     {paid!=null&&<><dt>{title==='Sold'?'Proceeds':'Amount paid'}</dt><dd>{formatMoney(paid)}</dd></>}
+     {typeof topUp?.neuronPriceMicros==='number'&&<><dt>Purchase price</dt><dd>{unitDollars(String(topUp.neuronPriceMicros))} / NEU</dd></>}
+     {record.sender&&<><dt>From</dt><dd>{record.sender}</dd></>}
+     {record.recipient&&<><dt>To</dt><dd>{record.recipient}</dd></>}
+     {before&&<><dt>Balance before</dt><dd>{units(before.quantity)} {symbol}</dd></>}
+     {match&&<><dt>Balance after</dt><dd>{units(match.quantity)} {symbol}</dd></>}
+     {match&&match.basis!==null&&<><dt>Cost basis after</dt><dd>{formatMoney(String(match.basis))}</dd></>}
+   </dl>
+   {last&&<><header><strong>Wallet history</strong><span>{units(last.quantity)} {symbol}</span></header>
+     {chart.length>1?<><ValueChart values={chart.map(p=>Number(p.quantity)/1e6)} times={chart.map(p=>Date.parse(p.at))}
+       interpolation="step" label={symbol+' ownership history'}
+       tooltip={i=>({value:units(chart[i].quantity)+' '+symbol,label:new Date(chart[i].at).toLocaleString()})}/>
+       <div className="chart-date-range"><span>{date(chart[0].at)}</span><span>{date(last.at)}</span></div></>:
+       <p>One confirmed balance · {date(last.at)}</p>}</>}
+   <button type="button" className="subtle-link" onClick={onLedger}>View in Ledger <ArrowUpRight size={13}/></button>
+ </section>;
+}

@@ -8,10 +8,11 @@ const id=(value:unknown)=>typeof value==='string'&&value.length>0&&value.length<
 function accountFlow(raw:unknown,accountUid:string):AccountHistoryFlow|null|undefined{
  const row=object(raw),kind=String(row.actionKind??row.kind??row.entry_kind??''),payload=object(row.payload);
  if(row.user_id!==undefined&&row.user_id!==accountUid)return null;
- const transfer=/transfer|owner.*changed/.test(kind);
+ const ownership=kind==='asset.send-ownership'&&!!row.currency;
+ const transfer=ownership||/transfer|owner.*changed/.test(kind);
  const actor=id(object(row.actor).userId??row.actorUserId??row.actor_user_id);
  if(!transfer&&actor&&actor!==accountUid)return null;
- const sender=id(object(row.sender).userId??row.sender_user_id??object(row.fromActor).userId??payload.senderUserId??(transfer?(row.actorUserId??row.actor_user_id):undefined));
+ const sender=id(object(row.sender).userId??row.sender_user_id??object(row.fromActor).userId??payload.senderUserId??(ownership?actor:transfer?(row.actorUserId??row.actor_user_id):undefined));
  const recipient=id(object(row.recipient).userId??row.recipient_user_id??object(row.toActor).userId??payload.recipientUserId??(transfer?(row.subjectUserId??row.subject_user_id):undefined));
  const participant=sender===accountUid&&recipient===accountUid?'self':sender===accountUid?'out':recipient===accountUid?'in':undefined;
  const declared=row.direction==='credit'?'in':row.direction==='debit'?'out':undefined;

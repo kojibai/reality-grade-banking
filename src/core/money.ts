@@ -19,6 +19,9 @@ export function formatUnits(value: string, decimals = 6): string {
   const amount = BigInt(value), fraction = (amount % SCALE).toString().padStart(6, '0').slice(0, decimals).replace(/0+$/, '');
   return `${amount / SCALE}${fraction ? `.${fraction}` : ''}`;
 }
+export function formatCurrencyUnits(micro:string):string{
+  return formatUnits(micro).replace(/^[0-9]+/,whole=>BigInt(whole).toLocaleString('en-US'));
+}
 let dollarFormatter:Intl.NumberFormat|undefined;
 export function formatMoney(cents: string): string {
   const value = BigInt(cents), absolute = value < 0n ? -value : value;

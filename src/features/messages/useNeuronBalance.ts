@@ -1,0 +1,68 @@
+import {useEffect,useMemo,useSyncExternalStore} from 'react';
+import {heldNeuronPosition,useHeldCurrencyReceipts} from '../assets/useHeldCurrencyReceipts';
+import {useHeldAssetSources} from '../assets/useHeldAssetSources';
+import {neuronAssetId} from '../../receiz/public-asset-page';
+import {twinCreditsSession} from '../../receiz/twin-credits-session';
+import type {OpenIdentity} from '../../receiz/native-identity';
+import type {CurrencySnapshot} from '../../receiz/currency-observations';
+import {chartChange} from '../../core/chart-history';
+import {formatMoney} from '../../core/money';
+import {baseMicros, dollars, type Point} from './neuron-pulse';
+
+export function useNeuronBalance(identity:OpenIdentity,active:boolean,poolId?:string){
+ const session=twinCreditsSession(identity);
+ const state=useSyncExternalStore(session.subscribe,session.known,session.known);
+ const view=useHeldAssetSources(identity,active,0,identity.readHeldDeposits??null);
+ const {receipts,ready}=useHeldCurrencyReceipts(identity,active);
+ const official=identity.operations?neuronAssetId:undefined;
+ const id=official??poolId;
+ const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,id),[view.sources,receipts,id]);
+ const walletUnits=BigInt(position?.quantity??'0')/1000000n;
+ const personal=BigInt(session.personalUnits()??'0');
+ // A move can land in Wallet before the new allocation. Never count it twice.
+ const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
+ const total=walletUnits+(showWalletOnly?0n:personal);
+ const previous=session.lastTotal();
+ const walletReady=!view.busy&&!view.error&&ready&&(!identity.connectedCurrencyReceipts||identity.connectedCurrencyReceipts.known()!=null);
+ const settledView=walletReady&&!!state.balance&&!state.awaitingBalance&&!state.readError;
+ const usePrevious=previous!==undefined&&!settledView;
+ const displayed=usePrevious?BigInt(previous):total;
+ useEffect(()=>{
+   if(active&&settledView)session.rememberTotal(total);
+ },[active,settledView,total,session]);
+ const observations=(receipts as CurrencySnapshot).observations?.get(position?.id??id??neuronAssetId);
+ const latest=observations?.at(-1);
+ const source=position?.source;
+ const kai=source&&('receipt'in source?source.receipt.kaiUPulse:source.nativeAsset.sourceKaiUPulse);
+ const basis=!usePrevious&&personal===0n&&latest&&latest.kai===kai&&latest.quantity===displayed*1000000n?latest.basis:null;
+ return {session,state,view,receipts,ready,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis};
+}
+
+export type NeuronBalance=ReturnType<typeof useNeuronBalance>;
+export function neuronValue(units:bigint, priceMicros:number){
+ return (units*BigInt(priceMicros)+5000n)/10000n;
+}
+export function neuronMark(point:Point|undefined,id?:string){
+ if(!point||point.pool&&id&&point.pool.assetId!==id)return;
+ return Math.round(baseMicros(point));
+}
+export function movement(from:bigint,to:bigint){
+ const {deltaCents,percent,trend}=chartChange(String(from),String(to));
+ return {color:trend==='up'?'positive':trend==='down'?'negative':'muted',
+   amount:(trend==='up'?'+':'')+formatMoney(deltaCents),
+   label:(trend==='up'?'↗ ':trend==='down'?'↘ ':'→ ')+(percent===null?'—':(percent>0?'+':'')+percent.toLocaleString(undefined,{maximumFractionDigits:percent&&Math.abs(percent)<.01?4:2})+'%')};
+}
+export function neuronDisplay(balance:NeuronBalance,series:readonly Point[],prices:readonly [number,number][],stale:boolean){
+ const {displayed,position,official,usePrevious}=balance;
+ const last=series.at(-1);
+ const receipt=balance.observations?.at(-1);
+ const mark=neuronMark(last,official??position?.id)??(!last?receipt?.priceMicros:undefined);
+ if(!mark)return;
+ const cents=neuronValue(displayed,mark);
+ const prefix=stale||usePrevious||!last?'Last ':!last.messages||last.samplePulse&&!last.pool?'Est. ':'';
+
+ // Show price movement separately when there is no complete acquisition cost.
+ const opening=prices.length>1?prices[0][1]:series.length>1?series[0].price:undefined;
+ const priceMove=opening&&last&&opening!==last.price?movement(BigInt(opening),BigInt(last.price)):null;
+ return {mark,cents,prefix,unitPrice:dollars(mark),priceMove};
+}

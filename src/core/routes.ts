@@ -44,6 +44,7 @@ export function parseRoute(hash: string): ConsoleRoute {
       const nearbyPayment=nearbyPaymentLinkToken(hash);
       return {panel,sheet:{kind:'receive',...(nearbyPayment?{nearbyPayment}:{})}};
     }
+    if(kind==='currencies'&&!id)return {panel,sheet:{kind:'currencies'}};
     if(kind==='neurons')return {panel,sheet:{kind:'neurons'}};
     if(kind==='balance')return {panel,sheet:{kind:'balance',...(id==='settlement'?{focus:'settlement' as const}:{})}};
     if (kind === 'send') return { panel, sheet: { kind: 'send', assetId: id } };

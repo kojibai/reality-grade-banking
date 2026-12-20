@@ -2,6 +2,12 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import {CurrencySheet} from '../src/features/assets/CurrencySheet';
+import {NeuronPreview} from '../src/features/messages/NeuronPreview';
+import {holdingSeries} from '../src/features/messages/NeuronHoldings';
+import {createHeldSourceView} from '../src/receiz/held-source-view';
+import {appendCurrencyObservation,type CurrencyObservation} from '../src/receiz/currency-observations';
+import type {NativeAssetReceipt} from '../src/receiz/native-asset-protocol';
 import {CurrencyAssets} from '../src/features/assets/CurrencyAssets';
 import {twinCreditsSession} from '../src/receiz/twin-credits-session';
 import {TwinCreditsPanel} from '../src/features/messages/TwinCreditsPanel';
@@ -795,4 +801,88 @@ it.each(['Send','Sell'])('continues a pending NEU %s when a received holding arr
   expect(readHeldDeposits).toHaveBeenCalledTimes(3);
   expect(operations).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+});
+
+it('routes the selected currency from Holdings and Market through the same Buy, Sell and Send reviews offline',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ document.body.append(host);
+ const asset=heldCurrency();
+ const id=asset.nativeAsset!.assetId;
+ const listings=[['Field credit','FIELD',id],['Another currency','ALT','d'.repeat(64)]].map(([title,symbol,assetId])=>({
+   title,id:'profile:demo:'+assetId,artworkUrl:null,nativeAsset:{id:assetId,headSourceSha256:'a'.repeat(64),
+     currency:{symbol,priceUsdCentsPerUnit:'25',supplyMicro:'5000000'}}
+ })) as PublicMarketItem[];
+ let sources=[asset];
+ const read=vi.fn(async()=>sources),listDeposits=vi.fn(),refreshHeldCurrencyPositions=vi.fn();
+ const identity={binding:{artifactSha256:'a'.repeat(64),artifactOwnerReceizId:'sample.receiz.id'},knownDeposits:()=>sources,
+  readHeldDeposits:read,listDeposits,refreshHeldCurrencyPositions} as unknown as OpenIdentity;
+ const click=async(label:string)=>act(async()=>{
+   const button=[...host.querySelectorAll('button')].find(b=>b.textContent===label||b.getAttribute('aria-label')===label);
+   expect(button,label).toBeTruthy();button!.click();
+ });
+ const choose=(name:string)=>act(async()=>[...host.querySelectorAll<HTMLButtonElement>('.asset-row')].find(b=>b.textContent?.includes(name))!.click());
+ const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ try{
+   await act(async()=>root.render(<CurrencySheet identity={identity} active items={listings} onRefresh={()=>{}} onClose={()=>{}}/>));
+   expect(host.textContent).toContain('2 FIELD');
+   await click('Buy');expect(review.input?.()).toMatchObject({kind:'buy-currency',assetId:id});
+   await click('Go back');await click('Market');
+   expect(host.querySelectorAll('.asset-row')).toHaveLength(2);
+   await choose('Another currency');
+   expect(host.textContent).not.toContain('Sell');expect(host.textContent).not.toContain('Send');
+   await click('Buy');expect(review.input?.()).toMatchObject({kind:'buy-currency',assetId:'d'.repeat(64)});
+   await click('Go back');await click('Go back');await choose('Field credit');
+   await click('Sell');expect(review.input?.()).toMatchObject({kind:'sell-share',assetId:id,buyer:'currency-pool'});
+   await click('Go back');await click('Send');
+   await act(async()=>{enter(host,'Whole units to send','1');enter(host,'Recipient','@receiver');});
+   expect(review.input?.()).toEqual({kind:'send-ownership',assetDigest:asset.executionDigest,quantityMicro:'1000000',recipient:'@receiver'});
+   expect(read).toHaveBeenCalledOnce();expect(listDeposits).not.toHaveBeenCalled();expect(refreshHeldCurrencyPositions).not.toHaveBeenCalled();
+   sources=[];await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+   expect(read).toHaveBeenCalledTimes(2);
+   expect(()=>review.input?.()).toThrow('no longer available');
+   await click('Go back');expect(host.textContent).not.toContain('Sell');
+ }finally{await act(async()=>root.unmount());connection.mockRestore();host.remove();}
+});
+
+it('preserves owner observations, prices only the units held at each pulse and never treats an incoming transfer as a gain',()=>{
+ const observations=new Map<string,CurrencyObservation[]>();
+ const record=(pulse:number,quantity:number,added:number,cents:number)=>appendCurrencyObservation(observations,{
+   kaiUPulse:String(pulse*1e6),review:{request:{kind:'buy-currency',quantityMicro:String(added*1e6)},terms:{debitUsdCents:String(cents)}},
+   assetAfter:{id:neuronAssetId,ownerQuantityMicro:String(quantity*1e6)}
+ } as NativeAssetReceipt);
+ record(200,1000,1000,800);record(400,1500,500,500);
+ const rows=observations.get(neuronAssetId)!;
+ expect(rows.at(-1)?.basis).toBe(1300n);
+ const history=holdingSeries(rows,1500n,'400000000',[[100,3000],[200,8000],[300,9000],[400,10000],[500,11000]]);
+ expect(history.map(r=>[r.units,r.price])).toEqual([[1000n,8000],[1000n,9000],[1500n,10000],[1500n,11000]]);
+ record(510,2000,100,70);expect(rows.at(-1)?.basis).toBeNull();
+ record(520,0,0,0);record(530,50,50,40);expect(rows.at(-1)?.basis).toBe(40n);
+});
+
+it('shows the standalone Neurons shortcut without holdings and counts each owned currency once across reopen and owner changes',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const field=heldCurrency(),onOpen=vi.fn(),onCurrencies=vi.fn(),items:PublicMarketItem[]=[];
+ let sources=[field];
+ const read=vi.fn(async()=>sources);
+ const held=createHeldSourceView({assertOpen(){},read});
+ const first={knownDeposits:held.known,readHeldDeposits:held.read} as unknown as OpenIdentity;
+ const other={knownDeposits:()=>[],readHeldDeposits:async()=>[]} as unknown as OpenIdentity;
+ const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ vi.stubGlobal("IntersectionObserver",undefined);
+ const render=(identity:OpenIdentity,active=true)=>act(async()=>root.render(<NeuronPreview active={active} identity={identity} items={items} onOpen={onOpen} onCurrencies={onCurrencies}/>));
+ try{
+   await render(first);
+   for(let n=0;n<4;n++){await render(first,false);await render(first);}
+   expect(read).toHaveBeenCalledOnce();
+   expect(host.querySelector('.account-currencies')?.textContent).toContain('$0.502 FIELD');
+   host.querySelector<HTMLButtonElement>('.account-currencies')!.click();expect(onCurrencies).toHaveBeenCalledOnce();
+   sources=[{...field,nativeAsset:{...field.nativeAsset!,quantityMicro:'3000000'}}];held.invalidate();
+   await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+   expect(read).toHaveBeenCalledTimes(2);
+   expect(host.querySelector('.account-currencies')?.textContent).toContain('$0.753 FIELD');
+   await render(other);
+   expect(host.querySelector('.account-currencies')).toBeNull();
+   host.querySelector<HTMLButtonElement>('[aria-label="Neurons · View price and add"]')!.click();
+   expect(onOpen).toHaveBeenCalledOnce();
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();connection.mockRestore();}
 });
