@@ -44,7 +44,12 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
   const assets = useMemo(() => {
     if(!items)return [];
     if(filter==='All'&&!normalizedQuery)return items;
-    return items.filter(asset => matchesMarketContent(asset,filter)&&(!normalizedQuery || `${asset.title} ${asset.summary} ${asset.assetId}`.toLocaleLowerCase().includes(normalizedQuery)));
+    // Match the public owner directly, including films without a separate PBI signature.
+    if(/^@[a-z0-9_]{3,24}$/.test(normalizedQuery)){
+      const username=normalizedQuery.slice(1);
+      return items.filter(asset=>asset.ownerUsername===username&&matchesMarketContent(asset,filter));
+    }
+    return items.filter(asset => matchesMarketContent(asset,filter)&&(!normalizedQuery || asset.ownerUsername===normalizedQuery || `${asset.title} ${asset.summary} ${asset.assetId}`.toLocaleLowerCase().includes(normalizedQuery)));
   }, [items, normalizedQuery, filter]);
   const selected = useMemo(()=>selectedId?items?.find(item=>item.id===selectedId):undefined,[items,selectedId]);
   const loadMore = useRef<HTMLDivElement | null>(null), collection = useRef<HTMLElement | null>(null);
@@ -82,7 +87,7 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
   };
   const countLabel=assets.length.toLocaleString()+(assets.length===1?' asset':' assets');
   const controls=!overviewOnly&&<>
-    <label className="search-field"><Search size={19} /><input placeholder={explorer?'Search proof objects':'Search assets or currencies'} value={query} onChange={event => setQuery(event.target.value)} aria-label={explorer?'Search proof objects':'Search assets or currencies'} /></label>
+    <label className="search-field"><Search size={19} /><input placeholder={explorer?'Search objects or @username':'Search assets or @username'} value={query} onChange={event => setQuery(event.target.value)} aria-label={explorer?'Search proof objects':'Search assets or currencies'} /></label>
     <div className="filters" role="group" aria-label="Asset categories">{MARKET_CONTENT_FILTERS.map(label => explorer?<a key={label} className={filter===label?'active':''} aria-current={filter===label?'page':undefined} href={label==='All'?'/explore/':`/explore/${label.toLowerCase()}/`}>{label}</a>:<button key={label} className={filter === label ? 'active' : ''} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div></>;
   return <section><h1>{overviewOnly?'Global Market Cap':publicCategory?.label??(explorer?'Explore proof objects':'Market')}</h1><p className="page-subtitle">{overviewOnly?'The public valuation universe. Connected to its sources.':publicCategory?.description??(explorer?'Sealed moments. Public value. Connected history.':'Put your value to work.')}</p>
     {!overviewOnly?<div className={'market-explorer-tools'+(scrollTools.away?' is-away':'')} onFocusCapture={scrollTools.reveal}>{controls}</div>:controls}

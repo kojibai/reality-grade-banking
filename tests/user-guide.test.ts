@@ -50,6 +50,15 @@ it('renders practical task controls and all canonical chapters without copying t
  const shipped=readdirSync('public/films').filter(file=>file.endsWith('.mp4')).map(file=>'/films/'+file.slice(0,-4));
  expect(sources).toHaveLength(shipped.length+1);
  expect(new Set(sources)).toEqual(new Set([...shipped,'/participant-media/participant']));
+ const records=JSON.parse(readFileSync('scripts/film-originals.json','utf8'));
+ for(const card of main.querySelectorAll('.film-edition')){
+  const film=card.querySelector<HTMLTemplateElement>('template')!.content.querySelector('video')!.dataset.filmSrc!;
+  const link=card.querySelector('[data-original]')!;
+  expect(link.getAttribute('href')).toBe(records[film].path);
+  expect(link.hasAttribute('target')).toBe(false);
+  expect(card.querySelector('[download]')?.getAttribute('href')).toBe(film+'.mp4');
+ }
+ expect(main.querySelectorAll('.film-edition').length).toBe(filmPlayers.length);
  for(const player of filmPlayers){
   expect(player.hasAttribute('src')).toBe(false);
   expect(player.getAttribute('preload')).toBe('none');

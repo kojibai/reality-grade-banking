@@ -37,7 +37,12 @@ describe('deterministic receiving demonstration',()=>{
   for(const source of ['/accept','/accept/'])expect(routes.find((r:{source:string})=>r.source===source)?.destination).toBe('/accept/index.html');
   for(const id of ['difference','second-payment','email-payments','the-original','independent','developers','comparison','economy','institutions','entrance','keep-moving'])expect(html).toContain(`id="${id}"`);
   for(const text of ['ACCEPT THE MONEY.','NOT JUST THE PAYMENT NOTIFICATION.','Deterministic demonstration','No money moves','Current authority','Accepted transition','verifyTransitionSet','prepareCommitSet','receiveReserve'])expect(plain.includes(text)).toBe(true);
-  expect(html).not.toMatch(/[a-f0-9]{64}/);
+  // The walkthrough links its real Showcase asset. Keep all example claims
+  // free of simulated proof hashes, including hidden attributes.
+  const films=JSON.parse(readFileSync('scripts/film-originals.json','utf8'));
+  const link='data-original href="'+films['/films/bankeiz-follow-the-next-payment'].path+'"';
+  expect(html).toContain(link);
+  expect(html.replace(link,'')).not.toMatch(/[a-f0-9]{64}/);
   expect(html).not.toContain('onclick=');
   expect(html).toContain('data-public-script="accept-money"');
  });

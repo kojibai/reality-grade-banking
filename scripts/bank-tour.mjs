@@ -1,3 +1,4 @@
+import {filmLinks} from './film-originals.mjs';
 import {readFileSync} from 'node:fs';
 import {scopeLearnCss} from './scope-learn-css.mjs';
 const questions=[
@@ -139,7 +140,8 @@ export function bankTour(){
  <button type="button" data-day-start><span aria-hidden="true">▶</span> Watch the film · ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}</button>
  </div>
  <div class="day-controls"><div><small data-day-count>01 / ${tour.chapters.length}</small><h3 data-day-title>Where did the day go?</h3></div><a data-day-action href="/docs/getting-started/">Find your way around →</a></div>
- <div class="day-extra"><button type="button" data-day-share>Copy chapter link</button><a href="/bankeiz-tour/day.mp4" download="A-day-with-Bankeiz.mp4">Save film ↓</a><button type="button" data-day-reset hidden>Start over</button></div>
+ <div class="day-proof">${filmLinks('/bankeiz-tour/day')}</div>
+ <div class="day-extra"><a data-day-clip hidden>Clip Original ↗</a><button type="button" data-day-share aria-label="Copy chapter link">Copy link</button><button type="button" data-day-reset hidden>Start over</button></div>
  <p class="day-status" role="status"></p></div>
  <aside><label for="day-search">Jump to a chapter</label><input type="search" id="day-search" autocomplete="off" placeholder="Try “bookings” or “lost phone”">
  <div class="day-results" role="group" aria-label="Film chapters"></div></aside></div>

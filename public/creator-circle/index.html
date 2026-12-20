@@ -11,8 +11,10 @@
 <meta property="og:description" content="Your work earns. Your introductions do too.">
 <meta property="og:image" content="https://bankeiz.com/films/bankeiz-earn-from-originals.webp">
 <link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/learn/film-origin.css">
 <link rel="stylesheet" href="./circle.css">
 <script type="module" src="./circle.js"></script>
+<script type="module" src="/learn/film-feed.js"></script>
 </head>
 <body data-creator-circle>
 <header><nav class="shell"><a class="logo" href="/"><img src="/icon.svg" width="34" height="34" alt="">Bankeiz</a><a class="navlink" href="#proof">How it works</a><a class="navlink" href="#calculator">Earnings</a><a class="navlink" href="#kit">Creator kit</a><a class="button dark" href="/#account/profile/creators">Join free <span>↗</span></a></nav></header>
@@ -25,7 +27,7 @@
 <div class="ctas"><a class="button" href="/#account/profile/creators">Get my free link <span>↗</span></a><a class="under" href="#calculator">See what it pays ↓</a></div>
 <small>Free to join. No paid plan or follower minimum.</small>
 </div>
-<div class="stage">
+<div class="stage"><div class="stage-frame">
 <button class="film" id="watch" aria-label="Play Creator Circle, 32 seconds">
 <img src="/films/bankeiz-earn-from-originals.webp" alt="An artist at work on a canvas" fetchpriority="high" width="1280" height="720">
 <span class="eyeline">THE CREATOR FILM <b>00:32</b></span>
@@ -33,6 +35,8 @@
 <span class="foot">Start with something<br>you made.</span>
 </button>
 <svg class="seal" viewBox="0 0 152 152" aria-hidden="true"><defs><path id="round" d="M76 76m-55 0a55 55 0 1 1 110 0a55 55 0 1 1-110 0"/></defs><circle cx="76" cy="76" r="75" fill="#d5ff76"/><text><textPath href="#round" textLength="343">BANKEIZ　✳　CREATOR CIRCLE　✳　</textPath></text><path d="M51 101 101 51M52 51h49v49" stroke="currentColor" stroke-width="10" fill="none"/></svg>
+</div>
+<div class="film-origin"><a data-original href="/asset/profile%3Abankeiz%3Aimported-0741116cb9497e37f35ec8119d00bd8f87f058521707491f8c1cd9a6d43663d1/"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3.5a4.4 4.4 0 0 1 6 0 5 5 0 0 1 5.5 5.5 4.4 4.4 0 0 1 0 6 5 5 0 0 1-5.5 5.5 4.4 4.4 0 0 1-6 0A5 5 0 0 1 3.5 15a4.4 4.4 0 0 1 0-6A5 5 0 0 1 9 3.5Zm-1 8.6 2.6 2.6 5.5-5.5"/></svg><span>View Original<svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg><small>Sealed by @bankeiz</small></span></a><a download="intro.mp4" href="/creator-circle/intro.mp4" aria-label="Save Original"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Save</a></div>
 </div>
 </section>
 <section id="proof" class="night">
@@ -68,7 +72,7 @@ Here's how I keep the first version of my work and share its history. Open my pr
 <button class="under" id="copy">Copy caption</button><span role="status" id="copied"></span>
 <p class="minor">Add your personal link. Use only claims that match your experience.</p></div>
 </div>
-<div class="tools"><a href="./intro.mp4" download="Bankeiz-Creator-Circle.mp4">Download vertical film ↓</a><a href="/#account/profile/creators">Get my profile QR ↗</a><a href="/learn/#tour=economy">See the full walkthrough ↗</a></div>
+<div class="tools"><a href="/#account/profile/creators">Get my profile QR ↗</a><a href="/learn/#tour=economy">See the full walkthrough ↗</a></div>
 </section>
 <section class="shell faq"><h2>Good to know.</h2>
 <details><summary>What counts as a referral?</summary><p>Someone opens your Creator Circle link, chooses your invite and uses it on an eligible new Premium, Business or Automation checkout. In Bankeiz the selection stays with that account in the same browser tab. Check the code before payment. Self-referrals, views, free accounts, tips, deposits, purchases of your work and Neuron top-ups earn no plan commission.</p></details>
@@ -79,7 +83,7 @@ Here's how I keep the first version of my work and share its history. Open my pr
 <section class="closing"><h2>Make the next <em>intro.</em></h2><a class="button dark" href="/#account/profile/creators">Join Creator Circle free ↗</a></section>
 </main>
 <footer class="shell"><a href="/">Bankeiz</a><a href="/learn/">Learn</a><a href="/guide/">User guide</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></footer>
-<dialog id="player" aria-label="Creator Circle film"><button aria-label="Close film" id="close">×</button><video playsinline preload="none" controls poster="./poster.webp"><track kind="captions" label="English" srclang="en" src="./intro.en.vtt"></video></dialog>
+<dialog id="player" aria-label="Creator Circle film"><div class="film-head">Creator Circle<button aria-label="Close film" id="close">×</button></div><video playsinline preload="none" controls poster="./poster.webp"><track kind="captions" label="English" srclang="en" src="./intro.en.vtt"></video><div class="film-origin"><a data-original href="/asset/profile%3Abankeiz%3Aimported-0741116cb9497e37f35ec8119d00bd8f87f058521707491f8c1cd9a6d43663d1/"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3.5a4.4 4.4 0 0 1 6 0 5 5 0 0 1 5.5 5.5 4.4 4.4 0 0 1 0 6 5 5 0 0 1-5.5 5.5 4.4 4.4 0 0 1-6 0A5 5 0 0 1 3.5 15a4.4 4.4 0 0 1 0-6A5 5 0 0 1 9 3.5Zm-1 8.6 2.6 2.6 5.5-5.5"/></svg><span>View Original<svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg><small>Sealed by @bankeiz</small></span></a><a download="intro.mp4" href="/creator-circle/intro.mp4" aria-label="Save Original"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Save</a></div></dialog>
 <noscript><a href="./intro.mp4">Watch the Creator Circle film</a></noscript>
 </body>
 </html>

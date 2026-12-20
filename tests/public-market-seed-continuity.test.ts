@@ -75,3 +75,17 @@ it('packages a same-count Hide, addition and Unhide without reading chart histor
   }
  }finally{await rm(root,{recursive:true,force:true});}
 },30000);
+it('keeps a verified card for an unchanged local locator without advertising it or crossing an owner or proof change',()=>{
+ const path='/v/20261020_1200/ABCD1234/12345678?a=12abcdef&local=1&ms=1791828092396';
+ const profileOriginal={code:'ABCD1234',pulse:'12345678',verifyPath:path,mediaKind:'moment',media:null,claimHashHex:'1'.repeat(64),hasPbiSignature:true,pbiReceiptHash:'2'.repeat(64),proof:{circuit:'Groth16',groth16Id:'ABCD1234',poseidon:'1234'}};
+ const initial={...row('local'),verifyHref:path,profileOriginal},hash='A'.repeat(64);
+ const previous={...membership([{...initial,profileOriginal:{...profileOriginal,recordCardMediaSha256Hex:hash}}]),snapshot:snapshot([])};
+ const advance=(item:unknown)=>{
+  const result=buildMembershipOnlyPublicMarketSeed({membership:membership([item]),snapshot:snapshot([]),previous});
+  return parsePublicMarket(result,result.snapshot).items[0].proofManifestSource;
+ };
+ expect(advance(initial)).toMatchObject({verifyPath:null,recordCardMediaSha256Hex:hash});
+ expect(advance({...initial,ownerUserId:'other'})?.recordCardMediaSha256Hex).toBeNull();
+ expect(advance({...initial,profileOriginal:{...profileOriginal,verifyPath:path.replace('12abcdef','12abcdee')}})?.recordCardMediaSha256Hex).toBeNull();
+ expect(advance({...initial,profileOriginal:{...profileOriginal,pbiReceiptHash:'3'.repeat(64)}})?.recordCardMediaSha256Hex).toBeNull();
+});

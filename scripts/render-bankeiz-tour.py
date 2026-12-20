@@ -4,7 +4,7 @@
 import os,sys,subprocess as sp,json,math,re
 from pathlib import Path
 tmp=Path(os.environ['CREATOR_AUDIO'])
-out=Path('public/bankeiz-tour')
+out=tmp/'bankeiz-tour'
 out.mkdir(exist_ok=True)
 def run(*args):
  sp.run(['ffmpeg','-loglevel','error','-nostdin','-y',*map(str,args)],check=True)
@@ -15,7 +15,7 @@ def save(p,val):
 def encode(inp,video,opts=()):
  run(*inp,*opts,'-map','0:v:0','-map','1:a:0' if '-framerate' in inp else '0:a:0','-vf','fps=20,scale=1024:576:force_original_aspect_ratio=decrease,pad=1024:576:(ow-iw)/2:(oh-ih)/2:color=0x081426,setsar=1,format=yuv420p','-c:v','libx264','-preset','medium','-threads','4','-g','80','-crf','29','-maxrate','390k','-bufsize','780k','-video_track_timescale','20000','-c:a','aac','-ar','48000','-ac','1','-b:a','56k',video)
 if sys.argv[1]=='clips':
- for name in [*Path('public/films').glob('*.mp4'),Path('public/participant-media/participant.mp4'),Path('public/creator-circle/intro.mp4')]:
+ for name in [*Path('public/films').glob('*.mp4'),Path('public/participant-media/participant.mp4'),tmp/'creator-circle/intro.mp4']:
   file=tmp/(name.stem+'.mp4')
   if file.exists() and file.stat().st_mtime>max(name.stat().st_mtime,Path(__file__).stat().st_mtime):continue
   print(name,flush=True)
@@ -202,7 +202,7 @@ for line in lines:
   title='Creator Circle in 32 seconds' if name=='intro' else library.pop(name)['title']
   video=tmp/(name+'.mp4')
   label,link=actions.get(clip,(parentLabel,parentLink))
-  vtt=Path('public/creator-circle/intro.en.vtt' if name=='intro' else 'public/participant-media/participant.en.vtt' if name=='participant' else 'public/films/'+name+'.en.vtt')
+  vtt=Path(tmp/'creator-circle/intro.en.vtt' if name=='intro' else 'public/participant-media/participant.en.vtt' if name=='participant' else 'public/films/'+name+'.en.vtt')
   cues=[(sec(a),sec(b),text.strip()) for a,b,text in re.findall(r'([\d:.]+) --> ([\d:.]+)\n(.+?)(?:\n\n|$)',vtt.read_text().strip(),re.S)]
   assert cues,name
  else:

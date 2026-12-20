@@ -33,5 +33,10 @@ export function decodeNavigationEnvelope(input,readBytes){
    }else{if(++total>flatTokens)return fail();row.push(part);}
   }
  }
- if(total!==flatTokens)return fail();return {navigation,shared:sharedExampleMarkup(sharedExamples)};
+ if(total!==flatTokens)return fail();
+ if(packet.ledgerLinks){
+  const row=navigation.pages['/ledger/'].content;
+  for(const [i,value] of row.entries())if(typeof value==='string')row[i]=value.replace(/\0([^\0]{1,24000})\0/g,(_,s)=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''));
+ }
+ return {navigation,shared:sharedExampleMarkup(sharedExamples)};
 }

@@ -13,11 +13,15 @@ import '../styles/source-links.css';
 import {currencyGovernancePath,retainPublicAsset,retainPublicAssetShares} from '../receiz/public-asset-page';
 import {beginPublicAssetTrade,beginPublicCurrencyGovernance} from '../receiz/public-asset-trade';
 import {PublicAssetTradeHost} from './PublicAssetTradeHost';
-import {assetReturnDestination} from '../core/asset-return';
+import {assetReturnDestination,filmReturnDestination,standaloneFilmReturn} from '../core/asset-return';
 const AssetEvidence=lazy(()=>import('./PublicAssetEvidence').then(module=>({default:module.PublicAssetEvidence})));
 export function PublicAssetPage({item,returnPath='/explore/'}:{item:PublicMarketItem;returnPath?:string}){
  const [depth,setDepth]=useState(false);
- const destination=assetReturnDestination(typeof history==='undefined'?null:history.state,returnPath);
+ const [standalone,setStandalone]=useState<ReturnType<typeof standaloneFilmReturn>>(null);
+ useLayoutEffect(()=>{setStandalone(standaloneFilmReturn());},[item.id]);
+ const state=typeof history==='undefined'?null:history.state;
+ const film=filmReturnDestination(state)??standalone;
+ const destination=film??assetReturnDestination(state,returnPath);
  useLayoutEffect(()=>{retainPublicAsset(item);},[item.id,item.title,item.summary,item.assetId,item.mediaKind,item.sourceUrl,item.playback?.url,item.playback?.mimeType,item.hasPbiSignature,item.pbiReceiptHash]);
  useLayoutEffect(()=>{retainPublicAssetShares(item);},[item.id,item.assetId,item.originalDigest,item.shareInventory?.observedAtKaiUPulse]);
  useEffect(()=>{
@@ -29,7 +33,10 @@ export function PublicAssetPage({item,returnPath='/explore/'}:{item:PublicMarket
   retainPublicAsset(item);
   beginPublicAssetTrade({itemId:item.id,title:item.title,side,fromCurrencyLink:true});
  },[item]);
- return <article className="public-asset-page"><nav className="public-asset-top" aria-label="Asset navigation"><a href={destination.path}><ArrowLeft size={15}/>{destination.label}</a><AssetPageLinks item={item} standalone/></nav><div className="public-asset-category">{marketContentLabel(item)} · Public original{item.nativeAsset?.currency&&
+ return <article className="public-asset-page"><nav className="public-asset-top" aria-label="Asset navigation"><a href={destination.path} onClick={film?event=>{
+  if(event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||history.length<2)return;
+  event.preventDefault();history.back();
+ }:undefined}><ArrowLeft size={15}/>{destination.label}</a><AssetPageLinks item={item} standalone/></nav><div className="public-asset-category">{marketContentLabel(item)} · Public original{item.nativeAsset?.currency&&
    <a className="public-currency-voting" href={currencyGovernancePath(item.nativeAsset.id)}>Public voting <ArrowUpRight size={14}/></a>}</div><PublicAssetDetail item={item} standalone onTrade={side=>beginPublicAssetTrade({itemId:item.id,side,title:item.title})} onCurrencyGovernance={item.nativeAsset?.currency?.issuerControls?charterArtwork=>beginPublicCurrencyGovernance({currencyAssetId:item.nativeAsset!.id,title:item.title,charterArtwork}):undefined}/><details className="public-asset-evidence" onToggle={event=>setDepth(event.currentTarget.open)}><summary>History &amp; original evidence<ChevronDown size={17}/></summary>{depth&&<Suspense fallback={<p className="body-copy small-copy"><InlineOpening label="Preparing the evidence reader"/></p>}><AssetEvidence item={item}/></Suspense>}</details>
   <nav className="public-asset-bottom" aria-label="Understand this asset">
    <h2>Understand this asset</h2>

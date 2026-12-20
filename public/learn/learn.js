@@ -96,6 +96,7 @@
     const has=selector=>document.querySelector(selector);
     loadPublic(has('[data-public-script]')?.dataset.publicScript||(has('.meet-public')?'meet':has('[data-coop]')?'cooperatives':has('.moments-page')?'moments':''));
     if(has('[data-economy-interfaces],[data-economy-circle],[data-economy-numbers],'+economyControls))loadPublic('economy');
+    if(has('.film-origin'))loadPublic('film-feed');
     if(has('[data-bank-tour]'))loadPublic('bank-tour');
     if(has('[data-bank-tour],[data-film-library]'))loadPublic('film-routes');
     if(has('[data-client-work-root]'))loadPublic('client-work-demo');
@@ -378,7 +379,7 @@
     const assetReturnPath=enteringAsset?(leavingAsset?history.state?.assetReturnPath:panel?'/#'+panel:location.pathname):undefined;
     const current=snapshot();rememberPosition(current.url,current.scroll);history.replaceState({...history.state,publicNavigation:current},'');
     if(location.pathname==='/'&&bankRoot&&!bankRoot.hidden)bankUrl=current.url;
-    history.pushState({ ...(assetReturnPath?{assetReturnPath}:{}),publicNavigation: { url: historyUrl(target), scroll: returning ? positions.get(target) ?? 0 : 0 } }, '', target); void render(returning);
+    history.pushState({ ...(assetReturnPath?{assetReturnPath,...(history.state?.filmReturn?.asset===target?{assetFilm:history.state.filmReturn.feed?'Feed':'Film'}:{})}:{}),publicNavigation: { url: historyUrl(target), scroll: returning ? positions.get(target) ?? 0 : 0 } }, '', target); void render(returning);
   };
   // Lazy public destinations reuse this retained router and catalog by reference.
   Object.assign(element,{pages,navigate,ensurePublicRuntime:page=>page&&(page===pages['/explore/']||page===pages['/feed/']||page===pages['/discover/']||page===pages['/ledger/'])?ensurePublicRuntime(page):undefined});

@@ -49,3 +49,19 @@ it('restores the same exact navigation on browsers without native base64 decodin
   else Reflect.deleteProperty(Uint8Array,'fromBase64');
  }
 });
+
+it('keeps each long Ledger receipt link byte-exact in Discovery without changing legacy links or markup',async()=>{
+ const {gunzipSync}=await import('node:zlib');
+ const receipt=(n:number)=>Buffer.from(JSON.stringify({id:n,title:literal,url:'https://bankeiz.com/'+literal.repeat(15)})).toString('base64url');
+ const content=Array.from({length:60},(_,n)=>'<a href="/receipt/#r='+receipt(n)+'">Receipt '+n+'</a>');
+ const nav={pages:{'/ledger/':{head:'',content:[...content,0,'<a href="/receipt/#p=held">Held</a>']}}};
+ const before=structuredClone(nav);
+ const standard=encodeNavigationEnvelope(nav);
+ const packed=encodeNavigationEnvelope(nav,'',{packReceipts:true,preferSmaller:true});
+ expect(JSON.parse(gunzipSync(Buffer.from(packed.data,'base64url')).toString()).ledgerLinks).toBe(true);
+ expect(decodeNavigationEnvelope(packed)).toEqual({navigation:before,shared:''});
+ expect(decodeNavigationEnvelope(standard)).toEqual({navigation:before,shared:''});
+ expect(nav).toEqual(before);
+ nav.pages['/ledger/'].content.push('unchanged\0literal');
+ expect(decodeNavigationEnvelope(encodeNavigationEnvelope(nav,'',{packReceipts:true})).navigation).toEqual(nav);
+});

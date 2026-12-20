@@ -1,3 +1,4 @@
+import {filmLinks} from './film-originals.mjs';
 import {bankTour} from './bank-tour.mjs';
 import {governanceGuide} from '../src/content/governance-guide.mjs';
 import {governanceGuideContent} from './governance-guide.mjs';
@@ -109,10 +110,10 @@ const noteShowcase = `<div class="article-notes motion-region"><div class="notes
 export const filmFallbackPattern = /(<template><video data-guide-film-player\b[\s\S]*?<\/template>)(<noscript data-guide-film-fallback>[\s\S]*?<\/noscript>)/g;
 export function learnFilm(file, title, { media = `/films/${file}`, poster = `${media}.webp` } = {}) {
   const video = native => `<video data-guide-film-player controls playsinline preload="none" poster="${poster}" aria-label="${title}" ${native ? `src="${media}.mp4"` : `data-film-src="${media}"`}><track kind="captions" ${native ? `src="${media}.en.vtt"` : ''} srclang="en" label="English" default></video>`;
-  return `<details class="learn-film" data-learn-film>
+  return `<div class="film-edition"><details class="learn-film" data-learn-film>
     <summary><span class="learn-film-copy"><span class="learn-film-play" aria-hidden="true"></span><span class="learn-film-title"><span class="learn-film-watch">Watch the film</span><span class="learn-film-close">Close film</span><strong>${title}</strong></span></span><img class="learn-film-poster" src="${poster}" alt="" width="1280" height="720" loading="lazy" decoding="async"></summary>
     <div class="learn-film-player"><template>${video(false)}</template><noscript data-guide-film-fallback>${video(true)}</noscript></div>
-  </details>`;
+  </details>${filmLinks(media)}</div>`;
 }
 
 export function learnHome() {

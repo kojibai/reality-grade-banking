@@ -12,6 +12,7 @@ function mount(root,signal){
  const find=s=>root.querySelector(s);
  const video=find('video'),play=find('[data-day-start]'),title=find('[data-day-title]'),count=find('[data-day-count]'),action=find('[data-day-action]');
  const results=find('.day-results'),search=find('input'),status=find('.day-status'),share=find('[data-day-share]'),reset=find('[data-day-reset]');
+ const clip=find('[data-day-clip]');
  const buttons=new Map(),questions=new Map();
  for(const item of root.querySelectorAll('[data-day-question]')){
   const question=item.closest('details').querySelector('summary').textContent;
@@ -22,10 +23,15 @@ function mount(root,signal){
   if(!row||selected===row)return;
   if(selected)buttons.get(selected.id)?.removeAttribute('aria-current');
   selected=row;
+  if(clip){
+   clip.hidden=!row.original;
+   if(row.original)clip.href=row.original;
+   else clip.removeAttribute('href');
+  }
   title.textContent=row.title;
   count.textContent=String(index+1).padStart(2,'0')+' / '+chapters.length+' · '+stamp(row.start);
   action.textContent=row.action+' →';action.href=row.href;
-  share.textContent='Copy chapter link';
+  share.textContent='Copy link';
   const button=buttons.get(row.id);
   button?.setAttribute('aria-current','time');
   if(button&&!search.value&&!results.contains(document.activeElement))results.scrollTop+=button.getBoundingClientRect().top-results.getBoundingClientRect().top-42;
@@ -35,7 +41,7 @@ function mount(root,signal){
   show(chapters[i],i);
  }
  function choose(row){
-  start=row.start;show(row,chapters.indexOf(row));
+  start=row.start;video.dataset.position=start;show(row,chapters.indexOf(row));
   play.textContent='▶ Watch from '+stamp(start);
   if(!playing)reset.hidden=start===0;
  }
@@ -148,6 +154,7 @@ function mount(root,signal){
     if(item.dataset.dayQuestion===back.question)item.closest('details').open=true;
    }
   }
+  video.dataset.position=start;
   if(start){play.textContent='▶ Resume · '+stamp(start);reset.hidden=false;}
   at(start);if(!returning)fromLink();
  }).catch(()=>{results.textContent='Index unavailable. Watch the film or use the links below.';});

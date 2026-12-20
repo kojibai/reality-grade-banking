@@ -3,10 +3,12 @@
 import {Resvg} from '@resvg/resvg-js';
 import {spawn,execFileSync} from 'node:child_process';
 import {once} from 'node:events';
-import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,writeFile,mkdtemp,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const folder='public/creator-circle/',work=await mkdtemp(join(tmpdir(),'creator-film-'));
+const folder=join(process.env.CREATOR_AUDIO,'creator-circle/');
+await mkdir(folder,{recursive:true});
+const work=await mkdtemp(join(tmpdir(),'creator-film-'));
 const fps=24,span=4,rate=44100;
 const scenes=[
  ['earn-from-originals',1,'The work','starts here.','A photo. A song. A design.','Start with something you made.'],

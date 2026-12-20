@@ -1,3 +1,4 @@
+import {filmLinks,originalStyles} from './film-originals.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
@@ -39,10 +40,10 @@ export async function writeFilmWatchPages({outdir,origin,films}){
    '<meta property="og:description" content="'+summary+'"><meta property="og:url" content="'+canonical+'"><meta property="og:image" content="'+thumbnail+'">'+
    '<script type="application/ld+json">'+schema+'</script><style>'+
    ':root{color-scheme:light dark;font-family:system-ui,sans-serif;background:#f7f9fd;color:#172e4b}body{margin:0}a{color:#284dbd;text-underline-offset:.2em}main{max-width:60rem;margin:auto;padding:clamp(1rem,4vw,3rem);box-sizing:border-box}h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.08;letter-spacing:-.035em;margin:1.3rem 0}video{display:block;width:100%;aspect-ratio:16/9;border-radius:1rem;background:#081527}article{max-width:44rem;margin:2rem 0;line-height:1.65}h2{font-size:1.15rem}@media(prefers-color-scheme:dark){:root{background:#081527;color:#eef4ff}a{color:#aabaff}}'+
-   '</style></head><body><main><nav aria-label="Film navigation"><a href="/guide/#guide-films">Films and walkthroughs</a></nav><h1>'+text+'</h1>'+
+   originalStyles()+'</style></head><body><main><nav aria-label="Film navigation"><a href="/guide/#guide-films">Films and walkthroughs</a></nav><h1>'+text+'</h1>'+
    '<video aria-label="'+text+'" width="1280" height="720" controls playsinline preload="none" poster="'+poster+'"><source src="'+media+'.mp4" type="video/mp4">'+
-   '<track kind="captions" src="'+media+'.en.vtt" srclang="en" label="English" default></video><article><h2>Transcript</h2>'+
-   paragraphs.map(paragraph=>'<p>'+escape(paragraph)+'</p>').join('')+'</article></main></body></html>';
+   '<track kind="captions" src="'+media+'.en.vtt" srclang="en" label="English" default></video>'+filmLinks(media)+'<article><h2>Transcript</h2>'+
+   paragraphs.map(paragraph=>'<p>'+escape(paragraph)+'</p>').join('')+'</article></main><script type="module" src="/learn/film-feed.js"></script></body></html>';
   await mkdir(join(outdir,path),{recursive:true});
   await writeFile(join(outdir,path,'index.html'),html);
   paths.push(path);

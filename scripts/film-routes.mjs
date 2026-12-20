@@ -1,5 +1,6 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {originalStyles} from './film-originals.mjs';
 import postcss from 'postcss';
 import {docsArticles} from '../docs-app/content.mjs';
 import {docsDocument} from '../docs-app/renderer.mjs';
@@ -33,7 +34,7 @@ export async function writeFilmRoutes(outdir,filmPaths){
  ]);
  const styles={
   manual:scope(docsCss,'.film-manual')+'.film-manual .docs-layout{display:block;max-width:1050px;margin:auto}.film-manual section{scroll-margin-top:140px}.film-manual .film-reference{display:inline-block;margin-bottom:22px}',
-  circle:scope(circleCss,'.film-circle'),
+  circle:scope(originalStyles()+circleCss,'.film-circle'),
   handover:scope(handover.match(/<style data-client-work-library>([\s\S]*?)<\/style>/)[1],'.film-handover'),
   watch:scope(films[0].match(/<style>([\s\S]*?)<\/style>/)[1],'.film-watch')
  };

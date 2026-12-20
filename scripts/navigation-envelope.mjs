@@ -9,28 +9,47 @@ export function decodeNavigationEnvelope(input){
 const decodeText=value=>value.replaceAll('&quot;','"').replaceAll('&gt;','>').replaceAll('&lt;','<').replaceAll('&amp;','&');
 /** Lossless grammar over presentation references, beneath existing source and
  * custody. Literal strings and unknown fields are never normalized or dropped. */
-function packNavigationReferences(input,examples,referenceCost){
+// Long receipt links contain repeated URLs and field names. Base64 shifts
+// repeated bytes out of alignment. Carry their exact binary strings inside
+// the gzip packet, without parsing, shortening or regenerating any receipt.
+function packLedgerLinks(content){
+ if(!Array.isArray(content)||content.some(v=>typeof v==='string'&&v.includes('\0')))return false;
+ let packed=false;
+ for(const [i,value] of content.entries()){
+  if(typeof value!=='string')continue;
+  content[i]=value.replace(/(href="\/receipt\/#r=)([\w-]{512,32000})"/g,(match,prefix,encoded)=>{
+   const bytes=Buffer.from(encoded,'base64url');
+   if(bytes.includes(0)||bytes.toString('base64url')!==encoded)return match;
+   packed=true;
+   return prefix+'\0'+bytes.toString('latin1')+'\0"';
+  });
+ }
+ return packed;
+}
+function packNavigationReferences(input,examples,literalCost,packReceipts){
  const navigation=structuredClone(input),sharedExamples=structuredClone(examples);
+ const ledgerLinks=packReceipts&&packLedgerLinks(navigation.pages?.['/ledger/']?.content);
  const arrays=navigationArrays(navigation,sharedExamples),flatTokens=arrays.reduce((sum,row)=>sum+row.length,0),dictionary=[],known=new Map(),key=(a,b)=>JSON.stringify([a,b]);
  for(const row of arrays)if(!row.every(part=>typeof part==='string'||Number.isSafeInteger(part)&&part>=0))throw Error('NAVIGATION_REFERENCE_INVALID');
  for(let pass=0;pass<14;pass++){
   const counts=new Map();for(const row of arrays)for(let i=0;i+1<row.length;i++){const pair=key(row[i],row[i+1]);counts.set(pair,(counts.get(pair)??0)+1);}
-  const candidates=new Set([...counts].filter(([pair,count])=>count>=16&&pair.length*count>pair.length+20+count*referenceCost).map(([pair])=>pair));let changed=0;
+  const candidates=new Set([...counts].filter(([pair,count])=>count>=16&&pair.length*count>pair.length+20+count*(pair.includes('"')?literalCost:7)).map(([pair])=>pair));let changed=0;
   for(const row of arrays){const next=[];for(let i=0;i<row.length;){const pair=i+1<row.length?key(row[i],row[i+1]):'';if(candidates.has(pair)){let id=known.get(pair);if(id===undefined){id=-dictionary.length-1;dictionary.push([row[i],row[i+1]]);known.set(pair,id);}next.push(id);i+=2;changed++;}else next.push(row[i++]);}row.length=0;for(const part of next)row.push(part);}
   if(!changed)break;
  }
 
- return Buffer.from(JSON.stringify({navigation,sharedExamples,dictionary,flatTokens}));
+ return Buffer.from(JSON.stringify({navigation,sharedExamples,dictionary,flatTokens,ledgerLinks:ledgerLinks||undefined}));
 }
-export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false,compactText=false}={}){
+export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false,compactText=false,packReceipts=false}={}){
  const match=shared.match(/^<template data-shared-example-views>([^<]*)<\/template>$/),examples=shared?JSON.parse(decodeText(match?.[1]??'null')):null;
  if(shared&&(!match||sharedExampleMarkup(examples)!==shared))throw Error('NAVIGATION_SHARED_TEMPLATE_INVALID');
- const original=packNavigationReferences(input,examples,7),gzip={level:9,memLevel:5};
+ const original=packNavigationReferences(input,examples,7,packReceipts),gzip={level:9,memLevel:5};
  let bytes=original,compressed=gzipSync(original,gzip);
  if(preferSmaller){
-  // Small references can compress better as literals. Try a higher reference
-  // cost for static documents and keep whichever exact encoding is smallest.
-  const selective=packNavigationReferences(input,examples,10);
+  // Repeated short text compresses well in place. Charge extra for
+  // replacing a pair containing a literal, keeping numeric spans compact.
+  // Only the static build compares sizes. Both use the same exact decoder.
+  const selective=packNavigationReferences(input,examples,11,packReceipts);
   const filtered=gzipSync(original,{level:9,memLevel:6,strategy:constants.Z_FILTERED});
   const selectiveCompressed=gzipSync(selective,gzip);
   if(filtered.length<compressed.length)compressed=filtered;

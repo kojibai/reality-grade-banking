@@ -109,6 +109,21 @@ export function buildMembershipOnlyPublicMarketSeed({membership:input,snapshot,p
  const completeQuotes={...combined,data:{...combined.data,liveMarkets:combined.data.liveMarkets.map(row=>{const quote={...row};delete quote.shareInventory;const inventory=selectedItems.get(row.itemId)?.shareInventory;if(inventory)quote.shareInventory=inventory;return quote;})}};
  const rows=new Map((membership.transport as SeedTransport).publicOriginals.map(row=>[row.id,row]));
  for(const item of current.items){const previousItem=known.get(item.id),retained=retainPublicMomentManifest(retainPublicArtwork(item,previousItem),previousItem),row=rows.get(item.id)!,profile=row.profileOriginal;if(item.ownerReceivingUsername)row.ownerReceivingUsername=item.ownerReceivingUsername;if(retained.artworkUrl!==item.artworkUrl)profile.artworkUrl=retained.artworkUrl;if(retained.proofManifestSource?.recordCardMediaSha256Hex!==item.proofManifestSource?.recordCardMediaSha256Hex)profile.recordCardMediaSha256Hex=retained.proofManifestSource!.recordCardMediaSha256Hex;}
+ // A device-only verification locator stays in the raw public projection.
+ // It never enters the link reader. At the packaging boundary we still have
+ // both exact coordinates, so preserve the existing verified card on an
+ // otherwise identical projection of the same owner and Original.
+ let priorLocal:Map<string,Record<string,unknown>>|undefined;
+ for(const [id,row] of rows){
+  const next=row.profileOriginal;
+  if(next?.media!==null||next.recordCardMediaSha256Hex||typeof next.verifyPath!=='string'||!/[?&]local=1(?:&|$)/.test(next.verifyPath))continue;
+  const before=known.get(id),now=items.get(id),basis=before?.proofManifestSource?.recordCardMediaSha256Hex;
+  if(!now?.proofManifestSource||!basis||!before?.ownerIdentity?.userId||before.ownerIdentity.userId!==now.ownerIdentity?.userId||
+     before.ownerUsername!==now.ownerUsername||before.assetId!==now.assetId||before.pulse!==now.pulse||before.originalDigest!==now.originalDigest)continue;
+  priorLocal??=new Map((previous!.transport as SeedTransport).publicOriginals.map(old=>[old.id,old.profileOriginal]));
+  const held=priorLocal.get(id);
+  if(held?.verifyPath===next.verifyPath&&JSON.stringify({...before.proofManifestSource,recordCardMediaSha256Hex:null})===JSON.stringify(now.proofManifestSource))next.recordCardMediaSha256Hex=basis;
+ }
  // An offered but refused/ambiguous header is distinct from absent metadata.
  const eligiblePrior=prior?{...prior,publicProfileHeads:prior.publicProfileHeads?.filter(head=>!offered.has(head.profile.userId+':'+head.profile.username))}:null,selection=retainPublicProfileHeaders(parsePublicMarket(membership),eligiblePrior),headers=[...(selection.publicProfileHeads??[]),...(selection.publicProfileHeadRefusals??[])];
  return {...membership,transport:{...(membership.transport as SeedTransport),...(headers.length?{publicProfileHeads:headers}:{})},snapshot:publicMarketSeedQuotes(completeQuotes,new Set(items.keys())) as {data:{liveMarkets:SeedQuote[]}}};

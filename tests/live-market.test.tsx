@@ -257,3 +257,23 @@ it('routes a public Market purchase with the exact Market item ID to the connect
 it('does not offer an executable trade for a discovery object without a supported Market listing',()=>{
  const value=catalog(1);value.items[0]={...value.items[0],id:'sports:rsc_0123456789abcdef',category:'sports',sourceUrl:null};source.value={catalog:value,status:'live',error:null,refresh:vi.fn()};const{host,open}=mount();act(()=>(host.querySelector('.market-rows button')as HTMLButtonElement).click());const button=[...host.querySelectorAll('dialog button')].find(b=>b.textContent?.includes('Buy ownership'))as HTMLButtonElement;expect(button.disabled).toBe(true);expect(open).not.toHaveBeenCalled();
 });
+it.each(['market','explorer'] as const)('finds the exact public owner by handle in %s without reloading the collection',mode=>{
+ const held=loadedSource(3),fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+ Object.assign(held.catalog!.items[0],{ownerUsername:'studio',mediaKind:'video',hasPbiSignature:false});
+ Object.assign(held.catalog!.items[1],{ownerUsername:'studio2',title:'A film about @studio'});
+ Object.assign(held.catalog!.items[2],{ownerUsername:'studio',mediaKind:'image'});
+ source.value=held;
+ const {host}=mount(mode),input=host.querySelector<HTMLInputElement>('.market-explorer-tools input')!;
+ const search=(q:string)=>act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,q);input.dispatchEvent(new Event('input',{bubbles:true}));});
+ search(' @STUDIO ');
+ expect(host.querySelectorAll('.market-rows .asset-row')).toHaveLength(2);
+ expect(host.querySelector('.market-rows')?.textContent).toContain('Public object 0');
+ expect(host.querySelector('.market-rows')?.textContent).not.toContain('A film about');
+ search('studio');
+ expect(host.querySelectorAll('.market-rows .asset-row')).toHaveLength(3);
+ search('A film about');
+ expect(host.querySelectorAll('.market-rows .asset-row')).toHaveLength(1);
+ search('');
+ expect(host.querySelectorAll('.market-rows .asset-row')).toHaveLength(3);
+ expect(fetcher).not.toHaveBeenCalled();expect(held.refresh).not.toHaveBeenCalled();
+});

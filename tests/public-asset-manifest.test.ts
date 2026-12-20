@@ -86,3 +86,18 @@ it('keeps only an admitted receipt PNG as Moment display material across cold re
   expect(fetcher).not.toHaveBeenCalled();
  }finally{fetcher.mockRestore();}
 });
+it('carries a verified card without PBI only on the exact same owner and proof',()=>{
+ const ownerIdentity={userId:'original-owner',username:'artist',createdAt:'2026-11-01T00:00:00Z'};
+ const base=momentProjection();
+ const item={...base,ownerIdentity,hasPbiSignature:false,pbiReceiptHash:undefined,proofManifestSource:{...base.proofManifestSource!,pbiReceiptHash:null}};
+ const previous={...item,proofManifestSource:{...item.proofManifestSource,recordCardMediaSha256Hex:'AB'.repeat(32)}};
+ expect(retainPublicMomentManifest(item,previous).proofManifestSource?.recordCardMediaSha256Hex).toBe('AB'.repeat(32));
+ for(const changed of [{...item,ownerIdentity:{...ownerIdentity,userId:'changed'}},{...item,hasPbiSignature:true},{...item,ownerIdentity:undefined},{...item,proofManifestSource:{...item.proofManifestSource,recordMediaSha256Hex:'EF'.repeat(32)}}]){
+  expect(retainPublicMomentManifest(changed,previous)).toBe(changed);
+ }
+});
+it('keeps the coordinate and card without exporting a device-only verification route',()=>{
+ const source=readPublicAssetManifestSource({...profile,media:null,verifyPath:verifyPath+'?a=12345678&local=1&ms=1791828092396',recordCardMediaSha256Hex:hash});
+ expect(source?.verifyPath).toBeNull();
+ expect(source?.code).toBe(profile.code);expect(source?.recordCardMediaSha256Hex).toBe(hash.toUpperCase());
+});

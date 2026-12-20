@@ -172,6 +172,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     if(html.includes('data-bank-tour')) {
       urls.add('/learn/bank-tour.js');
       urls.add('/learn/film-routes.js');
+      urls.add('/learn/film-feed.js');
       urls.add('/creator-circle/circle.js');
       urls.add('/creator-circle/examples.js');
       urls.add('/creator-circle/poster.webp');

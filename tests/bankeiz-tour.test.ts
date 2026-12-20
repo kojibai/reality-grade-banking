@@ -29,3 +29,11 @@ it('illustrates each signup at its own rate, including annual plans and the ceil
  expect(illustration('pro','month',40).last).toBe(50);
  expect(()=>illustration('unknown','month',1)).toThrow();
 });
+it('keeps a distinct source, download and asset route for every film',()=>{
+ const records=Object.values(JSON.parse(readFileSync('scripts/film-originals.json','utf8')) as Record<string,{path:string;sourceDigest:string;sha256:string}>);
+ expect(records.length).toBe(index.chapters.filter(c=>c.id.startsWith('watch-')).length+1);
+ for(const key of ['path','sourceDigest','sha256'] as const)expect(new Set(records.map(row=>row[key])).size).toBe(records.length);
+ const circle=readFileSync('public/creator-circle/index.html','utf8');
+ expect(circle.match(/data-original href=/g)).toHaveLength(2);
+ expect(circle).toContain('download="intro.mp4" href="/creator-circle/intro.mp4"');
+});

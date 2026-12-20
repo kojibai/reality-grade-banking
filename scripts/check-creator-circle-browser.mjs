@@ -44,6 +44,8 @@ try{
    }
    await page.locator('#watch').click();
    await page.waitForFunction(()=>document.querySelector('dialog video').currentTime>0);
+   assert.equal(await page.locator('dialog a[data-original]').getAttribute('href'),chapters.find(r=>r.id==='watch-intro').original);
+   assert.equal(await page.locator('dialog [download]').getAttribute('href'),'/creator-circle/intro.mp4');
    await page.locator('#close').click();
    await page.waitForFunction(()=>document.querySelector('dialog video').paused);
    await page.goto(url+'learn/#tour=economy',{waitUntil:'domcontentloaded'});
@@ -54,6 +56,24 @@ try{
    await fit('.bank-tour');
    assert.ok(!movies.some(x=>x.endsWith('/day.mp4')));
    await page.setViewportSize({width:375,height:812});
+   // Every chapter resolves in the same held router, including direct film
+   // pages. No extra document navigation while opening a guide or coming back.
+   await page.waitForFunction(()=>document.getElementById('receiz-navigation')?.pages?.['/docs/backup/']);
+   const missing=await page.evaluate(paths=>{
+    const pages=document.getElementById('receiz-navigation').pages;
+    return paths.filter(path=>!pages[path]?.content);
+   },[...destinations]);
+   assert.deepEqual(missing,[]);
+   const originals=JSON.parse(await readFile('scripts/film-originals.json','utf8'));
+   const assertOriginal=async (player,media)=>{
+    const links=player.locator('.film-origin');
+    assert.equal(await links.locator('[data-original]').getAttribute('href'),originals[media].path);
+    assert.equal(await links.locator('[download]').getAttribute('href'),media+'.mp4');
+    assert.equal(await links.locator('[target]').count(),0);
+   };
+   await assertOriginal(page.locator('.day-proof'),'/bankeiz-tour/day');
+   const docs=[];
+   page.on('request',request=>{if(request.isNavigationRequest())docs.push(request.url());});
    const search=page.locator('#day-search');
    for(const term of ['bookings','lost phone']){
     await search.fill(term);
@@ -65,6 +85,17 @@ try{
    assert.equal(await title.textContent(),backup.title);
    const action=page.locator('[data-day-action]');
    assert.equal(await action.getAttribute('href'),backup.href);
+   await video.evaluate(v=>v.pause());
+   const time=await video.evaluate(v=>v.currentTime);
+   await action.click();
+   await page.locator('.film-manual h1').waitFor();
+   assert.equal(page.context().pages().length,1);
+   await page.goBack();
+   await page.waitForFunction(t=>document.querySelector('[data-day-title]')?.textContent===t,backup.title);
+   assert.equal(await search.inputValue(),'lost phone');
+   await page.locator('[data-day-start]').click();
+   await page.waitForFunction(t=>{const v=document.querySelector('[data-bank-tour] video');return !v.paused&&Math.abs(v.currentTime-t)<4;},time);
+   assert.deepEqual(docs,[]);
    const next=chapters.find(r=>r.id==='records');
    await video.evaluate((v,t)=>{v.currentTime=t;},next.start+.2);
    await page.waitForFunction(t=>document.querySelector('[data-day-title]').textContent===t,next.title);
@@ -74,9 +105,72 @@ try{
    await item.locator('summary').click();
    await item.locator('button').click();
    assert.equal(await title.textContent(),chapters.find(r=>r.id==='watch-check-received-payment').title);
+   const short=chapters.find(r=>r.id==='watch-check-received-payment');
+   const clip=page.locator('[data-day-clip]');
+   assert.ok(await clip.isVisible());
+   assert.equal(await clip.getAttribute('href'),short.original);
+   assert.equal(short.original,originals['/films/bankeiz-check-received-payment'].path);
    await page.locator('[data-day-reset]').click();
    await page.waitForFunction(()=>document.querySelector('[data-bank-tour] video').currentTime<4);
    assert.equal(await title.textContent(),chapters[0].title);
+   assert.ok(await clip.isHidden());
+   const feedButton=page.locator('.day-proof [data-film-feed]');
+   await feedButton.click();
+   const feed=page.locator('.bank-film-reel');
+   await feed.waitFor();
+   assert.equal(await feed.locator('.reel-track>div').count(),Object.keys(originals).length);
+   assert.equal(await feed.locator('a').getAttribute('href'),originals['/bankeiz-tour/day'].path);
+   await feed.locator('.reel-track').evaluate(n=>n.scrollBy(0,n.clientHeight));
+   await page.waitForFunction(path=>document.querySelector('.bank-film-reel a')?.pathname===path,originals['/films/bankeiz-learn'].path);
+   await page.waitForFunction(()=>document.querySelector('.bank-film-reel video').currentTime>0);
+   assert.equal(await feed.locator('video').count(),1);
+   const feedTime=await feed.locator('video').evaluate(v=>{v.pause();v.currentTime=5;return v.currentTime;});
+   await feed.locator('[data-original]').click();
+   await page.waitForURL(url.slice(0,-1)+originals['/films/bankeiz-learn'].path);
+   assert.equal(await page.evaluate(()=>history.state.assetFilm),'Feed');
+   await page.goBack();
+   await feed.waitFor();
+   await page.waitForFunction(t=>{const v=document.querySelector('.bank-film-reel video');return v&&v.currentTime>=t&&v.currentTime<t+4;},feedTime);
+   assert.equal(await feed.locator('a').getAttribute('href'),originals['/films/bankeiz-learn'].path);
+   // The asset's own return control must preserve the entry that opened it.
+   const assetBack=page.locator('.public-asset-top a').first();
+   await feed.locator('[data-original]').click();
+   await assetBack.waitFor();
+   assert.equal((await assetBack.innerText()).trim(),'Film feed');
+   await assetBack.click();
+   await feed.waitFor();
+   assert.equal(await feed.locator('a').getAttribute('href'),originals['/films/bankeiz-learn'].path);
+   await feed.locator('button[aria-label="Close film feed"]').click();
+   assert.equal(await page.locator('.bank-film-reel').count(),0);
+   assert.deepEqual(docs,[]);
+   await page.locator('.day-proof [data-original]').click();
+   await page.waitForURL(url.slice(0,-1)+originals['/bankeiz-tour/day'].path);
+   await assetBack.waitFor();
+   assert.equal((await assetBack.innerText()).trim(),'Walkthrough');
+   await assetBack.click();
+   await feedButton.waitFor();
+   assert.equal(await page.locator('.bank-film-reel').count(),0);
+   assert.deepEqual(docs,[]);
+   await page.goto(url+'guide/',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.getElementById('receiz-navigation')?.pages?.['/guide/films/participant/']);
+   const cards=page.locator('[data-film-key]');
+   assert.equal(await cards.count(),43);
+   const links=await cards.evaluateAll(nodes=>nodes.map(n=>[
+    n.querySelector('template').content.querySelector('video').dataset.filmSrc,
+    n.querySelector('[data-original]').getAttribute('href'),
+    n.querySelector('[download]').getAttribute('href')
+   ]));
+   for(const [media,path,file] of links){
+    assert.equal(path,originals[media].path);assert.equal(file,media+'.mp4');
+   }
+   const card=page.locator('[data-film-key="participant"]');
+   docs.length=0;
+   await card.locator('.guide-film-page a').click();
+   await page.locator('.film-watch article').waitFor();
+   await assertOriginal(page.locator('.film-watch'),'/participant-media/participant');
+   await page.goBack();
+   await card.waitFor();assert.deepEqual(docs,[]);
+   assert.equal(page.context().pages().length,1);
    assert.deepEqual(errors,[]);
    console.log(engine.name(),chapters.length,'chapters,',destinations.size,'destinations, 4 widths, film playback, seek, guide, questions, calculator and kit passed.');
   }finally{await browser.close();}

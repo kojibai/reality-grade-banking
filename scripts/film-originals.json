@@ -1,0 +1,227 @@
+{
+  "/bankeiz-tour/day": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-b724282126b255f8071a2af456ae8ab69ef675f5f494c0a002a9404be7e10134/",
+    "sourceDigest": "ad13175f4a736c9e74fe5f45df975840fc4683fcf76db5586e0de705e64e6cf3",
+    "sha256": "ed2c2b18a6636198e2c4b8418e35da61558121cf966d78924721d263ef4625d3"
+  },
+  "/films/bankeiz-learn": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-bc6596ff660901a3cf0cdf3def6e0298ca1ecacad90827b9a7cc9f8de30c1b44/",
+    "sourceDigest": "c45f84ac48b96877e594c44847bfd74c8824a8a0dbfe971591f3d2838e301d22",
+    "sha256": "a814f35b5a568764b783de42b4ac916616607664e8d1bc9418624c354bdde620"
+  },
+  "/films/bankeiz-identity-in-hand": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-1b2d0b2b13b0f4e663bcd349da2b21a9ed32234b390f09d1e0dbbd36bf89f9ae/",
+    "sourceDigest": "b46646c232a33d9931cb42cf4de2d2bdb27a972c073c3250408149c8e21a11ff",
+    "sha256": "109255273f5257ef4a8679463e0752ecec1363a6a6f075c1c1154b1f3147bf06"
+  },
+  "/films/bankeiz-recovery-story": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-675626f7949eee3d02e781cfc71ea0ff11d108a12e72d611200f0516948fce39/",
+    "sourceDigest": "07cba6f9989bcde6df9f7b6ccbc273678d6c4f9481d554d55f23f9b1ebad9892",
+    "sha256": "4e56f44ea0d6e8441b77797a84cef63223f6fc6c2cdf2c88f4e8a7251a70d938"
+  },
+  "/films/bankeiz-recovery-walkthrough": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-7464d6ed5d010d10e3aeca7ee32924fac1e45e26e37c91aacccd896c619d6a68/",
+    "sourceDigest": "0402dd002ba1a8f4deb546f7fa2751c7ad76d8684fbf773e6cb2aa745c4955e6",
+    "sha256": "45fbb6be9d94d0210bd15c8b13630ea7f94e14859fa372be687c60849a40b06a"
+  },
+  "/films/bankeiz-earn-from-originals": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-b9ea9815b1b06e65771042f3a139e8cb937513a7db8a55594c5380e284f3e079/",
+    "sourceDigest": "41e9673bd665765f7fdb22b6c4a3f23852b1313a8b8de5f41be4672f0170acda",
+    "sha256": "8d1fc5699899eed2e4ea2cf686057a6499f8ed08db02cf7414e9ae5a64fd497b"
+  },
+  "/films/bankeiz-create-an-original": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-3140c65cf1465d04750a1e4dac3862787f6862d5a66fec1e83d10c126da5330a/",
+    "sourceDigest": "0a3db1cca45605746de6c856ee74ac4376e85664c69b688cba59a55186e80423",
+    "sha256": "c0bc593b5ea89cd2d2abaed89f50992ed435af4b3bbe359b78c86f0a63f703e3"
+  },
+  "/films/bankeiz-sign-and-inspect-an-original": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-43b0ede5980a8de2f2126326b816878b657fe1ef48d0e3cf747401bc0108a94a/",
+    "sourceDigest": "9c22c7c0358f4d374a0a284aceb91d22619ef1dc60b8769b1a34582694824fc3",
+    "sha256": "fe6b81acd47a08c2ea4a081d08351dea63afc344a41c89a7f071411281238add"
+  },
+  "/films/bankeiz-how-value-works": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-c0ac28216a04ee9631a752dd7661fc56e225f5fde8882b5bda457badfdb2ec44/",
+    "sourceDigest": "a09b14214ecaef8f4ea878f0952de91bec8b64ea35f885c4ba65880357768a89",
+    "sha256": "64412a00da311b0445c4ea70164143623a4ffcc5af69c84d8e2dc482bb16047c"
+  },
+  "/films/bankeiz-replay-a-calculation": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-d52cbddeccac5a03952f067499f963a4e5c049594a80eb83cefb993291667a5f/",
+    "sourceDigest": "9a1ce09a2662494a7e04f9636711df65414ed452ffca63f7c6da2470358cf662",
+    "sha256": "a9efddbbaa975bacaed72bff7a5e6096d1d497937febecc048dff334e197c24f"
+  },
+  "/films/bankeiz-open-the-proof": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-b0b16f11d724775ce2d111962667c76c2365b6cc761a2877fdfbc91ca0caa4c3/",
+    "sourceDigest": "35351ab7e1a9be77ccaeaefc50ffddb76ef28e527e9d01743ce5c130f33f5cc5",
+    "sha256": "be02c46865cc2812d541235fe3b1b322792d6c8c1a479bdfe23ad50c847cc039"
+  },
+  "/films/bankeiz-inspect-a-public-original": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-54ecb14c6d7439999d76a26edb7f3e2553197fb9e06a8a69c7a48eb7d0f252d7/",
+    "sourceDigest": "ee1b01af01f730cc86bca11460d269bbd4bc4ffc330f0eae0fcbeb75f520c7bf",
+    "sha256": "12cc9820588cc050d43dfa5e8168b7ca63979cd3b3c5af98539867816b87e4f9"
+  },
+  "/films/bankeiz-spot-a-changed-copy": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-e0f988be9819a9887856f620a55c3a8ce6e3b4c67c0eaea71d87197957799116/",
+    "sourceDigest": "359f2e623c3c82ce9231ce320a80094037bf666caee4c866fe2ac778505d8efb",
+    "sha256": "78655534e5dec0be1fc875a7c36a9aed100446129a4bcfd51b8b1269844be4d4"
+  },
+  "/films/bankeiz-public-profile": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-fe68b7da8994cc631007e491e0b6de033ba6fedd51d5d78b8a2b567caa8bb96d/",
+    "sourceDigest": "029aa4665cde9acd0e453db300741e01f7feea03c0e108ed1cd33ace579df598",
+    "sha256": "880d30771d4f3bc879035576e7716d099200e61aa89ba9db27f97d2df51be9f3"
+  },
+  "/creator-circle/intro": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-0741116cb9497e37f35ec8119d00bd8f87f058521707491f8c1cd9a6d43663d1/",
+    "sourceDigest": "92e3a95bc07784e7437e2e001543f1eafafce8d3fb9d315e4a4da518ff9733a8",
+    "sha256": "471d72e8cc007c72ff764b76f208ce226bea130850f013f0b93f72083eb1413d"
+  },
+  "/films/bankeiz-receive-directly": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-1bf465c45e94c43a04daadc029d9d4e1ef7f9e548e3fe190e4728b777e123287/",
+    "sourceDigest": "9537943906dc3c1e9bea0a318d1bbb9ec1b9e237a27bb3258ba9f98265114cf7",
+    "sha256": "f7b0e93d00ea2929e05cded8d91209ce9bea1a7299ccc9402073742ab5a79842"
+  },
+  "/films/bankeiz-get-paid": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-70b8ff1f0ac9f2e5e173f8b15e67ab8ce10e6cc2a8fad683c826b0822b199b32/",
+    "sourceDigest": "b5dc5b96a273a0a93048437447f3b61a8c17cd0986dc17cb7dd5ce52ca6aca79",
+    "sha256": "c748d7f4be68889f9572a9261fedbc7ec5fa608ce9bab2711054cac8b564c53b"
+  },
+  "/films/bankeiz-check-received-payment": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-8a9d59ad323bcf26158d56e472a7b952a3ed41acf26cee0347624923e78088e6/",
+    "sourceDigest": "1b7a5cd810edcabeaa9a2bb4c651187ba7052002953cc0ebb99f08e4355c82c9",
+    "sha256": "06dfdcc094729b943f4bcfb9e6684e2a0c2b0e5bb8fa992c5120845de525b82a"
+  },
+  "/films/bankeiz-review-before-sending": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-f9070d4bddd99d76d15403ca50da6b58a20ce585783ebedb47116a511fbe0364/",
+    "sourceDigest": "0c629514d6a4860dc745e2d3e491e0822311a6501b8a5b84965a15b166bdc466",
+    "sha256": "352a716e1f0842fba2517cb81d69f5762a63e45f7de8fe1c50375200288dca27"
+  },
+  "/films/bankeiz-payment-review": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-c5624883fe6adbc949deeae301015cdcdc0c839336e5e1eb40516533e22c2149/",
+    "sourceDigest": "c1579ba5b7559c7b136d549e641d16817a80bd8d68c292a5fd877814e8aae4f7",
+    "sha256": "bf71835e137de01cde45b70510cb98bb87d6962e7e7f04ebfb61c482c674549b"
+  },
+  "/films/bankeiz-payment-confidence": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-d1b99093f385d22d8851cf75fba7c45ced2def96f4f88a9bd1b0475d3a5dd799/",
+    "sourceDigest": "86871980fdcf0a794bf081ee19cdbf2df9c90530301d0e8a538d51f50ae87bdb",
+    "sha256": "40eb5f39a9c72c010ab0e8f865c750e9ac541b2ff78fdd353a13830ed6ee27f4"
+  },
+  "/films/bankeiz-payment-record": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-6421970d70f2bb8a7898c368a6c2b6bbbce5d197cfc49077e073541882b852a8/",
+    "sourceDigest": "9b385a77742cb220cd341c00ddda98bea7bc7eaf10c6a46aa82f5ed7f23d8f42",
+    "sha256": "44c190e06a1979875872b6b2e555e1e24fe323686703df61fcbc40cbb3850b5d"
+  },
+  "/films/bankeiz-receipt-record": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-8f43470b8e6422da6b32948b2e4cee4512be5b66c51a29225d534902f1309c68/",
+    "sourceDigest": "666d6106bcd3d44b9b5debc3b5653ce3acc73d6bc690904eafc6c5508bd862f1",
+    "sha256": "2000e78992b50eaece02816c5a3b11f1a6293629dff1df5054bcdb228fabbb19"
+  },
+  "/films/bankeiz-follow-the-next-payment": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-bf80adfcbbc0f434f769fd8c320d30e95317cb6914876e6125400021bbd8f666/",
+    "sourceDigest": "e90bae85903d07c31300504c3bd7563b4adbf2f472cba0dff30143fef0617327",
+    "sha256": "4753aed59bf2d4ecef05a3130bc0b98ad7e3edebac8b6372faa367666baf095f"
+  },
+  "/films/bankeiz-check-held-note": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-902a1d674dc028aa05466d4ecd0366bb4d04dbedf5ef4e2500b0d7f7b3055530/",
+    "sourceDigest": "761fb4acb1cd6b009ac94f60ef30f073241ee807b103eabb8f51295fbc45784f",
+    "sha256": "a5023eb8dc3bdf17a1ae40529863ecfcf5355bbe7b017ff0127018f81383afcb"
+  },
+  "/films/bankeiz-offline-banking": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-c076feac437cecae67627bfd26a8bb38c237ec6027f88f9a1c473eded91c4921/",
+    "sourceDigest": "aa0046490341df82542f167ad995c02ba9644a4d6add2cbba13419d1e8fbfb2b",
+    "sha256": "7796656e5a506846ee33963ed61a7e8211ba863ed1e10e1a61ca819dc2fe1937"
+  },
+  "/films/bankeiz-vault-story": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-5a228c39edf38ec8d800ea6e5f8ebdc496fae536528d20eb78b29ee3dff8ffbe/",
+    "sourceDigest": "62174333e3b063c1cb682e86fbdb628c941ec117118484199719afcbe2502196",
+    "sha256": "166818a489997e55b4aac25b2d0876af43ee9d82a9be1cfeecbd7e8b1a0edee5"
+  },
+  "/films/bankeiz-vault-walkthrough": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-2d5a9126948f29d38fa883118a5fbff4b659fb875aad885504db7e3b22d94e01/",
+    "sourceDigest": "9a76d1db6ca875b8665ef54e52645a58dc0ca0fb0cfb7b539c178f923224dfe9",
+    "sha256": "cb40387c24af3004b00dd3b9c406f9b5e3ec5af1e30b2f0fb15e6bc4b20fae6c"
+  },
+  "/films/bankeiz-protect-a-vault": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-55b1cace03e180d75bc4cc6ed7961eef054c0669decbdb651515d97fb0b93a81/",
+    "sourceDigest": "12a9f296a9e59be17070beb064175e3cf33f7daca65ec5d280721952ce1e785a",
+    "sha256": "85660f6e6e4325316cddff50fff8cbf9fdda43e6c60f7c45129d916120b59a20"
+  },
+  "/films/bankeiz-book": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-464a93cea2aa014ddc7a2b1381d8c694a0c5a36bcd22d1db51f90c76df3f380d/",
+    "sourceDigest": "c217b5b201939c37f16550305051aa870b9e9fdac1279bff8f105ecbbd92c75d",
+    "sha256": "9998fc939b3627376613cb1d8ad1663c5c2f983cb05a3fd2175faaefabc5110e"
+  },
+  "/films/bankeiz-choose-a-time": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-5ff1d93a889fdc170080c6977cdc4fe6fbbac8174be432c05a654e819fa437cb/",
+    "sourceDigest": "244077aec43488b58eb7cdebd24ff4984ea1c2fb5bea20123081a00c5d9531b2",
+    "sha256": "8ca9e8fd9e040143f9138a790f8cc5e4cb4e143f319e82eb24b435d7b4414520"
+  },
+  "/films/bankeiz-set-booking-hours": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-bc2bd3edd8070ade5a2075c3e120f8c6d6c539940bf99372afe374e93a31a69a/",
+    "sourceDigest": "2a3dccde44801b17b0279872e47d5c9473f067125060115cb9af70e8a3acc47e",
+    "sha256": "f6be24748d336a280eafb70ec416cd839307b7d7571361710c4234fac2f1afbf"
+  },
+  "/films/bankeiz-keep-meeting-record": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-d48f5f563a0905718cf17a44262da7ac44db7acfc9aeb8708b6588ec8bfefd13/",
+    "sourceDigest": "348734bf251ab65075479978721a811585864d7f480d1e9fd459607c6ba1e98c",
+    "sha256": "67f6d9c6e0077dd2ecdd97caca145916d51e2da8da2b889580e440b6795f919c"
+  },
+  "/films/bankeiz-client-workspace": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-fb2f80fb94430d96f0bf34997c5c53e4fb19d0c89785710e24419ec89b8241b4/",
+    "sourceDigest": "dd4952a50f0b7e7c8bd7590d7ce777680c666ba61f996e07f1ac195499db31f2",
+    "sha256": "85466d4a86c2613abd9b9678e8792afc0956f6dbc3809f0663892d6596a73cdc"
+  },
+  "/films/bankeiz-add-a-store-product": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-fec40563de7cac142e39ffe8bd4c45b8d04acadac7ce788c3d6e9f2df52eabfe/",
+    "sourceDigest": "e1ccb1bfd277f100795341348a2c3ec230bab2e9b9aa953ad3b0ad806f0828dd",
+    "sha256": "4794b2ce65d17368696aae00f745df71f716d8956298d9bd2cebc9537605672e"
+  },
+  "/films/bankeiz-publish-a-store-product": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-64ef60ddedf3384487787c0ecb91e73a5b5a9633ea228c96a47cc7f4acfdfb78/",
+    "sourceDigest": "8eb929ee79c716382284048153b82043121bf6aec7573a0d58baf38ab3c66c82",
+    "sha256": "2b9989becd81dcace4e046f421b65f871286ad9b6e79bdc20c73579eeda33301"
+  },
+  "/films/bankeiz-share-a-checkout-link": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-5434ad0f4f816f22b15c40b9695a8228d1729b8f9a69d5106dfdec8c63497dc0/",
+    "sourceDigest": "cbaf526fdfba2445fa143221848257487fac502ac060fb15cdaa12b8205b7ae5",
+    "sha256": "4c68a1494869c4928289a07606dcc4c666212bab74bdda9dba7a4041f4616fd6"
+  },
+  "/films/bankeiz-let-the-work-open-doors": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-8bbd1813268a6d2afa29dea73a9b8191b29a7501ca15eda13ac05b848d83969c/",
+    "sourceDigest": "804e328175291580ca208ac030d2b20260c06994d1394624712bc1b02ba2e2eb",
+    "sha256": "775a0ce2afc14b81a8f84e7cd2132d62b5339642f07b5f59ce4c4d2149fd45b1"
+  },
+  "/films/bankeiz-agent-story": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-aadb8eb391f6d5a9b72acd0eb1b5ad864a92c2d9c9d9c85afdac32d186a4eab9/",
+    "sourceDigest": "8430c5886f22b525698517e5d8aef17286a123e537a6076fdcde74ccabcd4a23",
+    "sha256": "a3c8fcd99dd971bba95d0bd98c984cb4ccf2e1f062d4cc710f76cc2e5d4ca63d"
+  },
+  "/films/bankeiz-ask-your-twin": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-fdbdd242f8f8289fbc5948c09de431d6228bb03b919dd9fd24a6bb95e0ed9de7/",
+    "sourceDigest": "4be797b16fbb9a5329ba096a4dd13b8dc5052370f2770aaf5a5f1393a0807632",
+    "sha256": "29a8a628dba9f479c2d15f326f1986e7e7504b945570d2575fcbd6199ad9c6d0"
+  },
+  "/films/bankeiz-agent-walkthrough": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-96bcec3bf8d2ddded5cec3e637ade6fd017e36263113d91cdc864fb1c4f5e020/",
+    "sourceDigest": "59d6924e2c3c0d62fcb5bcc310ae8030ed1ef86c645fdac6c1a977706b67f308",
+    "sha256": "a58f45410e22af4a86f06728ba2cc49524a4ebf62943dc38bf1496a94c948a7e"
+  },
+  "/films/bankeiz-set-up-your-twin": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-9ed834da40dc44da0d073a33c0a76bb9cec4f4a3ef2eac534ccbadb465503e60/",
+    "sourceDigest": "510270acafe68f608a17157eda884f50b90b1fecd00a6d5f4fb3c59890da3db2",
+    "sha256": "a477a1b27a1d3133460a724f2bd445c057ea79fce1c2cc950646cf14c16e08c7"
+  },
+  "/films/bankeiz-business-studio": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-83ee22bcc0829cf9dece64d41b24e6047611958a103c805e948a37ac1a3db47b/",
+    "sourceDigest": "46852b7a07049ac79ef5faab625f1838874234295e6719f62c603742dcc7474c",
+    "sha256": "940d4f3fad885cecbbfa60feee65330944f97eaf1e6b15a818fbbf5db50e0058"
+  },
+  "/films/bankeiz-public-original": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-339ae1c4a41ecf3eba76ad0c3277ee7a431f5315f58fd6652a194a86f9ad9a80/",
+    "sourceDigest": "73145167d66c01c3dce8c5534d41da46eeaaf3454cb23db1ff94c9e90ada6530",
+    "sha256": "85d34f83bee79cf8b210f5c41caf5b7671a0631e3be215ad9e700e4167b8bdea"
+  },
+  "/participant-media/participant": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-8094db33520b18eab069e8e869a3cc82ca9511c6f22723da4e07e447e5f9680f/",
+    "sourceDigest": "52a04f3b790b52cff96e18639ad4a88fd5395a06ca2d00251485b15875c0c65a",
+    "sha256": "cdfaf49deaa61aa3acf37afb41e45049725fb3179a8b62ddabf91b664ba14bc1"
+  }
+}

@@ -45,6 +45,6 @@ $('watch').onclick=()=>{
 };
 $('close').onclick=()=>dialog.close();
 dialog.onclose=()=>video.pause();
-dialog.onclick=e=>{if(e.target===dialog)dialog.close();};
+dialog.onclick=e=>{if(e.target===dialog||e.target.closest('a[data-original]'))dialog.close();};
 }
 if(document.body.hasAttribute('data-creator-circle'))initCircle(document.body);
