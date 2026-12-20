@@ -937,7 +937,7 @@ export const loadAssetPublicationState = (binding:{artifactSha256:string}) => lo
 export const saveAssetPublicationState = (binding:{artifactSha256:string},value:unknown,expected:unknown) => saveNoteState(binding,'asset-publication',value,expected);
 
 /** Immutable encrypted byte custody; digest references never replace SDK admission. */
-type PrivateByteFamily = 'offline-note-source' | 'composer-original-source' | 'wallet-financial-original';
+type PrivateByteFamily = 'chat-import-batch' | 'offline-note-source' | 'composer-original-source' | 'wallet-financial-original';
 async function savePrivateByteBlob(family: PrivateByteFamily, binding: { artifactSha256: string }, input: Uint8Array): Promise<string> {
   const bytes = new Uint8Array(input); if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('BANK_NOTE_DEVICE_CAPACITY');
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -1263,6 +1263,14 @@ export const saveMessagingConsent=(binding:{artifactSha256:string},value:unknown
 // vault and revision checks. It never reads or replaces financial checkpoints.
 export const loadMessagingDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'messaging-display-v1');
 export const saveMessagingDisplay=(binding:{artifactSha256:string},value:import('./messaging-retention').MessagingDisplay,expected:unknown)=>saveNoteState(binding,'messaging-display-v1',value,expected);
+
+// Personal export data stays in the device's owner-bound encrypted vault.
+// This import never appends messages to a native Twin conversation.
+type ChatBinding={artifactSha256:string};
+export const loadChatImport=(binding:ChatBinding)=>loadNoteState(binding,'chat-import-v1');
+export const saveChatImport=(binding:ChatBinding,value:unknown,previous:unknown)=>saveNoteState(binding,'chat-import-v1',value,previous);
+export const retainChatBatch=(binding:ChatBinding,data:Uint8Array)=>savePrivateByteBlob('chat-import-batch',binding,data);
+export const readChatBatch=(binding:ChatBinding,key:string)=>loadPrivateByteBlob('chat-import-batch',binding,key);
 
 // Optional, bounded display only. Never contains credentials or authorization tickets.
 export const loadConnectionDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'connections-display-v1');

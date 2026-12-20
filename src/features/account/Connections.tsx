@@ -1,10 +1,11 @@
-import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {lazy,Suspense,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {ChevronRight,ChevronLeft,Plus,RefreshCw,Check,ShieldCheck,Link2,Layers,Webhook,Plug,Brain,FileText} from 'lucide-react';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {providerClient,names,oauth,authorizationURL,capabilities,channel,type Link,type Entry,type Provider} from '../../receiz/connections';
 import {marks} from './provider-marks';
 import './connections.css';
 
+const ChatHistory=lazy(()=>import('./ChatHistory'));
 const groups: [string,Provider[]][]=[
  ['Contacts & schedule',['gmail','calendar','hubspot','salesforce']],
  ['Payments & commerce',['stripe','square','paypal','shopify','quickbooks']],
@@ -23,7 +24,7 @@ function Mark({p}:{p:Provider}){
  </span>
 }
 type ActionResult={status:string};
-type View='home'|'directory'|'settings'|'activity'|'twin';
+type View='history'|'home'|'directory'|'settings'|'activity'|'twin';
 type Draft={channel:string;revision:string;action:string;fields:Record<string,string>};
 type Review={steps:Draft[];ticket:string;review:string};
 function download(file:File){
@@ -33,6 +34,7 @@ function download(file:File){
 const blank:Link[]=[];
 const choices:Entry[]=[];
 export default function Connections({identity,active,initial='home'}:{identity:OpenIdentity;active:boolean;initial?:View}){
+ const [excerpt,fill]=useState('');
  const client=useMemo(()=>providerClient(identity),[identity]);
  const data=useSyncExternalStore(client.subscribe,client.current);
  const links=data?.links??blank;
@@ -99,15 +101,18 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  const available=links.flatMap(l=>capabilities[l.provider].filter(k=>['send','draft','create','update','schedule','write'].includes(k)&&['ask','allow'].includes(l.permissions[k])).map(k=>({link:l,action:k})));
  const brains=links.filter(l=>['ask','allow'].includes(l.permissions.ask));
  const current=selected;
+ const chats=<button type="button" className="connect-row" onClick={()=>go('history')}><Layers size={20}/><span>Chat history<small>ChatGPT &amp; Claude · Private on this device</small></span><ChevronRight size={16}/></button>;
  const back=view==='home'?null:<button className="connect-back" onClick={()=>go('home')}><ChevronLeft size={16}/> Connections</button>;
  return <div className="connections" ref={root}>
  <fieldset disabled={busy}>
  {back}
+ {view==='history'&&<Suspense fallback={<p role="status">Opening history…</p>}><ChatHistory binding={identity.binding} onUse={data?.canOperate&&brains.length?text=>{fill(text);pick([]);respond('');go('twin')}:undefined}/></Suspense>}
  {view==='home'&&<>
  <div className="connect-title"><h2>Your providers</h2><button aria-label="Refresh connections" onClick={()=>void task(refresh)}><RefreshCw size={17}/></button></div>
  <p>Bring your tools together. Choose what stays private and what your Twin handles.</p>
  {links.map(l=>rows(l.provider))}
  <button className="primary-button" onClick={()=>go('directory')}><Plus size={17}/> Add a provider</button>
+ {chats}
  {!!(links.length||records.length||data?.kept?.length||data?.actions.length)&&<button className="connect-row" onClick={()=>go('activity')}><Layers/><span>Activity<small>Records, links and action results</small></span><ChevronRight/></button>}
  {!!links.length&&<button className="connect-row" onClick={()=>go('twin')}><Brain/><span>Your Twin<small>Ask a question or review an action</small></span><ChevronRight/></button>}
  </>}
@@ -147,7 +152,7 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  <button className="primary-button">Save settings</button></form>
  <button className="secondary-button" onClick={()=>go('activity')}>View activity</button>
  <details><summary>Remove connection</summary><p>Remove the saved credential and stop new requests. Your saved history stays. Revoke provider access on its site too.</p>
- <button className="secondary-button" onClick={()=>void task(async()=>{await read({op:'remove',...channel(current)});setSteps([]);confirm(undefined);pick([]);respond('');go('home');await refresh()})}>Disconnect {names[p]}</button></details>
+ <button className="secondary-button" onClick={()=>void task(async()=>{await read({op:'remove',...channel(current)});setSteps([]);confirm(undefined);pick([]);fill('');respond('');go('home');await refresh()})}>Disconnect {names[p]}</button></details>
  </>}</>}
  {view==='activity'&&<>
  <h2>Activity</h2>
@@ -190,16 +195,18 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  </>}
  {view==='twin'&&<>
  <h2>Your Twin</h2>
+ {chats}
  {data&&!data.canOperate?<p>Operating your Twin requires a plan with Twin access.</p>:<>
- {brains.length>0&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget),brain=brains.find(l=>l.id===f.get('model'))!;void task(async()=>{
+ {brains.length>0&&<form onChange={e=>{const box=e.currentTarget.querySelector<HTMLInputElement>('input[type=checkbox]');if(box&&e.nativeEvent.target!==box)box.checked=false}} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget),brain=brains.find(l=>l.id===f.get('model'))!;void task(async()=>{
+ if(!f.has('consent'))return;
  const result=await read({op:'ask',...channel(brain),records:selectedKeys,prompt:f.get('prompt')});respond(String(result.answer))
  })}}>
  <h3>Ask with context</h3><label>Intelligence provider<select name="model">{brains.map(l=><option value={l.id} key={l.id}>{names[l.provider]}</option>)}</select></label>
  <button type="button" className="text-button" onClick={()=>go('activity')}>Choose records · {selectedKeys.length} selected</button>
  {selectedKeys.map(id=><small key={id}>{records.find(r=>r.digest===id)?.title??id}</small>)}
- <label>Question<textarea name="prompt" required maxLength={3000} rows={3}/></label>
+ <label>Question<textarea aria-label="Question" name="prompt" required maxLength={3000} value={excerpt} onChange={e=>fill(e.target.value)} rows={excerpt?6:3}/></label>
  <small>Only send information you want the selected intelligence provider to receive.</small>
- <label><input required type="checkbox" key={selectedKeys.join(',')}/> I approve sending my question and the full contents of these selected records to the provider above.</label>
+ <label><input required name="consent" type="checkbox" key={selectedKeys.join(',')}/> I approve sending my question and the full contents of these selected records to the provider above.</label>
  <button className="secondary-button">Send question</button>
  {answer&&<p className="connect-box">{answer}</p>}
  </form>}
