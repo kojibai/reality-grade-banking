@@ -906,6 +906,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
           if(grant?.accountUid!==uid||grant.applicationId!==BANK_APPLICATION_ID)throw Error('TWIN_WORKSPACE_IDENTITY_CHANGED');
           headers.set('authorization','Bearer '+grant.accessToken);
         }
+        if(input.action==='connections'&&input.command?.op==='chat-put')headers.set('x-bankeiz-chat-upload','1');
         const response=await fetch('/api/bank/twin-workspace',{method:'POST',credentials:'omit',redirect:'error',signal:lifetime.signal,headers,body:form??JSON.stringify(data)});assertOpen();return response.json();
       }});
     })().catch(error=>{twinWorkspacePromise=undefined;throw error;});

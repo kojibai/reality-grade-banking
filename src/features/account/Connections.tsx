@@ -101,12 +101,12 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  const available=links.flatMap(l=>capabilities[l.provider].filter(k=>['send','draft','create','update','schedule','write'].includes(k)&&['ask','allow'].includes(l.permissions[k])).map(k=>({link:l,action:k})));
  const brains=links.filter(l=>['ask','allow'].includes(l.permissions.ask));
  const current=selected;
- const chats=<button type="button" className="connect-row" onClick={()=>go('history')}><Layers size={20}/><span>Chat history<small>ChatGPT &amp; Claude · Private on this device</small></span><ChevronRight size={16}/></button>;
+ const chats=<button type="button" className="connect-row" onClick={()=>go('history')}><Layers size={20}/><span>Chat history<small>ChatGPT &amp; Claude · Private history</small></span><ChevronRight size={16}/></button>;
  const back=view==='home'?null:<button className="connect-back" onClick={()=>go('home')}><ChevronLeft size={16}/> Connections</button>;
  return <div className="connections" ref={root}>
  <fieldset disabled={busy}>
  {back}
- {view==='history'&&<Suspense fallback={<p role="status">Opening history…</p>}><ChatHistory binding={identity.binding} onUse={data?.canOperate&&brains.length?text=>{fill(text);pick([]);respond('');go('twin')}:undefined}/></Suspense>}
+ {view==='history'&&<Suspense fallback={<p role="status">Opening history…</p>}><ChatHistory binding={identity.binding} request={read} active={active} canSync={data?.canOperate} onUse={data?.canOperate&&brains.length?text=>{fill(text);pick([]);respond('');go('twin')}:undefined}/></Suspense>}
  {view==='home'&&<>
  <div className="connect-title"><h2>Your providers</h2><button aria-label="Refresh connections" onClick={()=>void task(refresh)}><RefreshCw size={17}/></button></div>
  <p>Bring your tools together. Choose what stays private and what your Twin handles.</p>

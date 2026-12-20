@@ -83,3 +83,20 @@ it('restricts connection commands to the continued owner and one private route',
  expect((await relayTwinWorkspace(request({action:'connections',command}))).status).toBe(403);
  expect((await relayTwinWorkspace(request({action:'connections',command:{op:'proxy'}}))).status).toBe(400);
 });
+
+it('only expands the private body limit for continued owner chat uploads',async()=>{
+ const command={op:'chat-put',encoded:'a'.repeat(90000)};
+ const headers={'x-bankeiz-chat-upload':'1'};
+ const fetcher=host((path,init)=>{
+  expect(path).toBe('/api/world/connections');
+  expect(new Headers(init.headers).get('x-receiz-chat-upload')).toBe('1');
+  expect(JSON.parse(String(init.body))).toEqual(command);
+  return Response.json({ok:true,owner:uid});
+ });
+ expect((await relayTwinWorkspace(request({action:'connections',command},headers))).status).toBe(200);
+ expect((await relayTwinWorkspace(request({action:'connections',command:{...command,op:'ask'}},headers))).status).toBe(400);
+ expect((await relayTwinWorkspace(request({action:'connections',command}))).ok).toBe(false);
+ expect(fetcher).toHaveBeenCalledTimes(2);
+ host(()=>Response.json({ok:true,owner:uid}),'22222222-2222-4222-8222-222222222222');
+ expect((await relayTwinWorkspace(request({action:'connections',command},headers))).status).toBe(403);
+});

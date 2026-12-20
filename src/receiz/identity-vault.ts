@@ -938,10 +938,11 @@ export const saveAssetPublicationState = (binding:{artifactSha256:string},value:
 
 /** Immutable encrypted byte custody; digest references never replace SDK admission. */
 type PrivateByteFamily = 'chat-import-batch' | 'offline-note-source' | 'composer-original-source' | 'wallet-financial-original';
-async function savePrivateByteBlob(family: PrivateByteFamily, binding: { artifactSha256: string }, input: Uint8Array): Promise<string> {
+async function savePrivateByteBlob(family: PrivateByteFamily, binding: { artifactSha256: string }, input: Uint8Array, expectedDigest?:string): Promise<string> {
   const bytes = new Uint8Array(input); if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('BANK_NOTE_DEVICE_CAPACITY');
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(v => v.toString(16).padStart(2, '0')).join('');
   const saved = await held(); if (!saved) throw new Error('BANK_NOTE_IDENTITY_UNAVAILABLE'); await sameSavedIdentity(saved, binding);
+  if(expectedDigest!==undefined&&digest!==expectedDigest)throw Error('BANK_NOTE_SOURCE_REFERENCE_INVALID');
   const key = `${family}|${BANK_STORAGE_APPLICATION_ID}|${binding.artifactSha256}|${digest}`, iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(key) }, saved.wrappingKey, bytes), db = await database();
   try { await new Promise<void>((resolve, reject) => {
@@ -1269,7 +1270,7 @@ export const saveMessagingDisplay=(binding:{artifactSha256:string},value:import(
 type ChatBinding={artifactSha256:string};
 export const loadChatImport=(binding:ChatBinding)=>loadNoteState(binding,'chat-import-v1');
 export const saveChatImport=(binding:ChatBinding,value:unknown,previous:unknown)=>saveNoteState(binding,'chat-import-v1',value,previous);
-export const retainChatBatch=(binding:ChatBinding,data:Uint8Array)=>savePrivateByteBlob('chat-import-batch',binding,data);
+export const retainChatBatch=(binding:ChatBinding,data:Uint8Array,expected?:string)=>savePrivateByteBlob('chat-import-batch',binding,data,expected);
 export const readChatBatch=(binding:ChatBinding,key:string)=>loadPrivateByteBlob('chat-import-batch',binding,key);
 
 // Optional, bounded display only. Never contains credentials or authorization tickets.
