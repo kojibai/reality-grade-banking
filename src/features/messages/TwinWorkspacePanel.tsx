@@ -6,6 +6,7 @@ import {TwinWorkspaceOpening} from './TwinWorkspaceOpening';
 import {readHeldTwinMind,type HeldMindConversation,type HeldMindLedger} from '../../receiz/twin-mind-display';
 import {businessCapabilities} from '../../receiz/business-setup';
 import {CopyFeedbackIcon,useCopyFeedback} from '../../components/CopyFeedback';
+import {ConnectionEntry} from '../account/ConnectionEntry';
 import {TwinWorkCard} from './TwinWorkCard';
 import {projectTwinWorkTask} from '../../receiz/twin-work-display';
 import './twin-workspace.css';
@@ -77,6 +78,7 @@ export function TwinWorkspacePanel({workAccess, onWorkUpgraded,identity,accountU
  }
  const choose=(value:typeof tab)=>{setReview(false);setError('');setNotice('');if(value!=='embed')setPreviewExpanded(false);setTab(value);};
  return <div className="bank-twin-workspace" data-active={active}><div className="twin-workspace-top"><button type="button" onClick={onBack}><ArrowLeft size={15}/>Conversation</button><span><Brain size={16}/>Your Twin</span></div><nav aria-label="Twin controls">{(['settings','mind','work','embed'] as const).map(value=><button type="button" key={value} aria-current={tab===value?'page':undefined} onPointerEnter={value==='mind'?()=>void prepareMindCode().catch(()=>{}):undefined} onPointerDown={value==='mind'?()=>void prepareMindCode().catch(()=>{}):undefined} onFocus={value==='mind'?()=>void prepareMindCode().catch(()=>{}):undefined} onClick={()=>choose(value)}>{value==='embed'?'Add to website':title(value)}</button>)}</nav><div className="twin-workspace-scroll">
+  {tab==='settings'&&settings&&<ConnectionEntry identity={identity} active={active} twin/>}
   {tab==='settings'&&settings&&<TwinSettingsForm key={settings.agent?.updatedAt??'new'} value={settings} busy={busy} onSave={patch=>void run(client=>client.save(patch),'Your Twin settings are saved.')} onPortrait={(file,style,prompt)=>run(client=>client.portrait(file,style,prompt),'Your Twin portrait is saved.')} />}
   {tab==='settings'&&!settings&&!settingsError&&!error&&<TwinWorkspaceOpening view="settings" active={active}/>}
   {tab==='mind'&&<><h3>Your continuity.</h3><p className="twin-muted">Your available sources and conversations, together.</p>{mind&&<Suspense fallback={<TwinWorkspaceOpening view="mind" active={active}/>}><TwinMindView value={mind} active={active}/></Suspense>}</>}

@@ -54,4 +54,9 @@ export async function counterRequestStatus(request:CounterRequest,sale:Pick<Fixe
  const value=object(await request(`${COUNTER_PATH}?saleDigest=${sale.digest}`,{method:'GET'}));if(value.ok!==true||value.schema!=='receiz.merchant-counter.v1')throw Error('Checkout status is temporarily unavailable.');if(value.found===false)return'legacy';if(value.found!==true||value.saleDigest!==sale.digest||value.recipientUserId!==sale.recipientUserId||value.amountUsdCents!==sale.amountUsdCents||!['open','paid','cancelled'].includes(String(value.status)))throw Error('Checkout reference does not match.');return value.status as'open'|'paid'|'cancelled';
 }
 
-export async function publicCounterRequestStatus(sale:Pick<FixedSale,'digest'|'recipientUserId'|'amountUsdCents'>){return counterRequestStatus(async(path,init)=>{const response=await fetch('/api/bank/native'+path,{method:init.method,credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(10000)});if(response.status===404)return{ok:true,schema:'receiz.merchant-counter.v1',found:false};if(!response.ok)throw Error('Checkout status is temporarily unavailable.');return response.json();},sale);}
+export async function publicCounterRequestStatus(sale:Pick<FixedSale,'digest'|'recipientUserId'|'amountUsdCents'>,observe?:(mode:unknown)=>void,signal?:AbortSignal){
+ let mode:unknown;
+ const status=await counterRequestStatus(async(path,init)=>{const response=await fetch('/api/bank/native'+path,{method:init.method,credentials:'omit',cache:'no-store',signal:signal??AbortSignal.timeout(10000)});if(response.status===404)return{ok:true,schema:'receiz.merchant-counter.v1',found:false};if(!response.ok)throw Error('Checkout status is temporarily unavailable.');const body=await response.json();mode=body?.providerMode;return body;},sale);
+ if(status!=='legacy')observe?.(mode);
+ return status;
+}

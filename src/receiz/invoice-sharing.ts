@@ -6,8 +6,12 @@ function sourceHead(value:string):string{
  const url=new URL(value);if(url.origin!=='https://receiz.com'||url.username||url.password||url.search||!/^\/v\/[^/?#]+\/[^/?#]+\/[^/?#]+$/.test(url.pathname))throw Error('INVOICE_LINK_INVALID');
  const fields=new URLSearchParams(url.hash.slice(1));if(fields.getAll('material').length!==1||[...fields.keys()].some(key=>key!=='material')||!/^rmc[12]:[a-f0-9]{64}$/.test(fields.get('material')!))throw Error('INVOICE_LINK_INVALID');return url.href;
 }
+export function merchantInvoiceLink(href:string){
+ const fields=new URLSearchParams(new URL(href,BANK_PUBLIC_ORIGIN).hash.slice(1));
+ return fields.getAll('collection').length===1&&fields.get('collection')==='merchant';
+}
 export function invoiceLinkSource(href:string):string{
- const url=new URL(href,BANK_PUBLIC_ORIGIN),fields=new URLSearchParams(url.hash.slice(1));if(!/^\/invoice\/view\/?$/.test(url.pathname)||url.search||fields.getAll('source').length!==1||[...fields.keys()].some(key=>key!=='source'))throw Error('INVOICE_LINK_INVALID');return sourceHead(fields.get('source')!);
+ const url=new URL(href,BANK_PUBLIC_ORIGIN),fields=new URLSearchParams(url.hash.slice(1));if(!/^\/invoice\/view\/?$/.test(url.pathname)||url.search||fields.getAll('source').length!==1||[...fields.keys()].some(key=>key!=='source'&&(key!=='collection'||!merchantInvoiceLink(href))))throw Error('INVOICE_LINK_INVALID');return sourceHead(fields.get('source')!);
 }
 export function knownInvoiceLink(href:string):InvoiceSource|null{try{return complete.get(invoiceLinkSource(href))??null;}catch{return null;}}
 /** Explicit invoice sharing only. The actor already holds the native sealed

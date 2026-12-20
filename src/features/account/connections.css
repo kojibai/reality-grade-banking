@@ -1,0 +1,25 @@
+.connections{font-size:15px;line-height:1.5;color:var(--navy);overflow-wrap:anywhere}
+.connections fieldset{min-width:0;padding:0;border:0;margin:0}
+.connections .connect-title,.connections .connect-row,.connections .connect-permission,.connections .connect-back{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.connections h2{font-size:clamp(22px,6vw,28px);letter-spacing:-.04em;margin:.3em 0}
+.connections h3{font-size:16px;margin:20px 0 7px}
+.connections :is(small,p){color:var(--bank-text-secondary,#47617f);white-space:pre-wrap;margin:6px 0 13px}
+.connections small{font-size:13px;display:block;margin:3px 0 0;font-weight:400}
+.connections button{min-height:44px}
+.connections .connect-back{color:var(--blue);font-size:14px;gap:4px}
+.connections .connect-title button,.connections .connect-mark{display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--blue);background:var(--bank-surface-subtle,#edf2ff);border-radius:15px}
+.connections .connect-row,.connections .connect-permission{width:100%;border-bottom:1px solid var(--line);padding:13px 0;text-align:left;font-weight:600}
+.connect-row span:not(.connect-mark){flex:1;min-width:0}
+.connect-row svg{color:var(--blue);flex:none}
+.connections .connect-box{background:var(--bank-surface-subtle,#edf2ff);border-radius:16px;padding:15px;border:1px solid var(--line);margin:13px 0}
+.connections label{display:block;margin-top:10px;font-size:14px}
+.connections :is(input:not([type=checkbox]),textarea,select){width:100%;padding:11px;border:1px solid var(--bank-line,#c6d0e1);background:var(--bank-field,#fff);color:inherit;min-height:44px;font-size:16px;border-radius:12px;margin:5px 0}
+.connections .connect-permission select{width:auto;max-width:48%;font-size:14px}
+.connections :is(.primary-button,.secondary-button){margin:10px 0 2px}
+.connections .connect-activity{display:grid;grid-template-columns:24px 1fr;align-items:center;gap:8px}
+.connect-activity input{width:19px;height:19px;accent-color:var(--blue)}
+.connect-detail{grid-column:1/-1;min-width:0}
+.connections pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.connections summary{padding:16px 0;color:var(--blue);cursor:pointer}
+.connections [role=alert]{color:var(--bank-danger,#a01e33)}
+.connections [role=status],.connections [role=alert]{background:var(--surface);border-radius:14px;padding:12px}

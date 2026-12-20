@@ -1264,6 +1264,9 @@ export const saveMessagingConsent=(binding:{artifactSha256:string},value:unknown
 export const loadMessagingDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'messaging-display-v1');
 export const saveMessagingDisplay=(binding:{artifactSha256:string},value:import('./messaging-retention').MessagingDisplay,expected:unknown)=>saveNoteState(binding,'messaging-display-v1',value,expected);
 
+// Optional, bounded display only. Never contains credentials or authorization tickets.
+export const loadConnectionDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'connections-display-v1');
+export const saveConnectionDisplay=(binding:{artifactSha256:string},value:unknown,expected:unknown)=>saveNoteState(binding,'connections-display-v1',value,expected);
 export const loadOrganizerDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'organizer-display-v1');
 export const saveOrganizerDisplay=(binding:{artifactSha256:string},value:import('./organizer-types').OrganizerDisplay,expected:unknown)=>saveNoteState(binding,'organizer-display-v1',value,expected);
 

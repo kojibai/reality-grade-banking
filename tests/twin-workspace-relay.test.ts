@@ -68,3 +68,18 @@ it('passes saved work management to the exact authenticated task and refuses a s
  expect((await relayTwinWorkspace(request({...input,ownerUserId:'someone-else'}))).status).toBe(400);
  expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it('restricts connection commands to the continued owner and one private route',async()=>{
+ const command={op:'list'};
+ host((path,init)=>{
+  expect(path).toBe('/api/world/connections');
+  expect(new Headers(init.headers).get('x-receiz-connections')).toBe('1');
+  expect(JSON.parse(String(init.body))).toEqual(command);
+  return Response.json({ok:true,owner:uid,links:[]});
+ });
+ const response=await relayTwinWorkspace(request({action:'connections',command}));
+ expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toContain('no-store');
+ host(()=>Response.json({ok:true,owner:'someone-else'}));
+ expect((await relayTwinWorkspace(request({action:'connections',command}))).status).toBe(403);
+ expect((await relayTwinWorkspace(request({action:'connections',command:{op:'proxy'}}))).status).toBe(400);
+});

@@ -1,3 +1,4 @@
+import {readProviderMode,type ProviderMode} from '../merchant-checkout';
 import {readFixedSale,type FixedSale} from '../fixed-checkout';
 import {COUNTER_PRODUCT_PATH,counterProductId,counterStoreUsername} from './product-links';
 import {calculateCart,emptyCart,key,productImageSource,text,uint,type CounterModifierGroup} from './domain';
@@ -26,7 +27,7 @@ export interface CounterProductPreview extends CounterProductTerms{
  images:CounterPublicImage[];information:CounterProductInformation;
 }
 export interface CounterProductOrder{
- kind:'order';linkId:string;attemptId:string;request:FixedSale;
+ kind:'order';linkId:string;attemptId:string;request:FixedSale;providerMode?:ProviderMode;
  terms:CounterProductTerms&{options:string[]};status:'open'|'paid'|'cancelled';
 }
 type Selection={linkId:string;attemptId?:string;signal?:AbortSignal};
@@ -79,7 +80,8 @@ export async function readCounterProductOrder(value:unknown,selection:Selection)
  if(!Array.isArray(options)||options.length>100||options.some(option=>!text(option,80)))return invalid();
  const sale=await readFixedSale(request);
  if(sale.username!==display.username||sale.amountUsdCents!==display.amountUsdCents)return invalid();
- return {kind,linkId,attemptId,request:sale,terms:{...display,options},status};
+ const mode=readProviderMode(object(value).providerMode);
+ return {kind,linkId,attemptId,...(mode!=='bank'?{providerMode:mode}:{}),request:sale,terms:{...display,options},status};
 }
 
 function readPreview(value:Record<string,unknown>,expectedLink:string):CounterProductPreview{

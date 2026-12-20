@@ -1,0 +1,119 @@
+// @vitest-environment happy-dom
+import {act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {it,expect,vi,afterEach} from 'vitest';
+import Connections from '../src/features/account/Connections';
+import {authorizationURL,providerClient} from '../src/receiz/connections';
+import {chooseMerchantRail,readProviderMode} from '../src/receiz/merchant-checkout';
+import type {OpenIdentity} from '../src/receiz/native-identity';
+import {HostedCheckout} from '../src/checkout/HostedCheckout';
+import {createFixedSale} from '../src/receiz/fixed-checkout';
+
+const vault=vi.hoisted(()=>({loadConnectionDisplay:vi.fn(async():Promise<unknown>=>null),saveConnectionDisplay:vi.fn()}));
+vi.mock('../src/receiz/identity-vault',()=>vault);
+Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+const owner='10000000-0000-4000-8000-000000000002';
+const source={provider:'stripe' as const,id:'one',revision:'v1',permissions:{read:'ask',counter:'both',store:'provider'}};
+const entry={digest:'a'.repeat(64),title:'Studio order',provider:'stripe' as const,reference:'receipt',project:null,seq:1};
+const snapshot={links:[source],records:[entry],owner,actions:[],canOperate:true};
+function fixture(connections=vi.fn(async(_input:Record<string,unknown>):Promise<Record<string,unknown>>=>snapshot)){
+ return {walletReceivingAddress:()=>owner,binding:{artifactSha256:'1'.repeat(64)},twinWorkspace:async()=>({accountUid:owner,connections})} as unknown as OpenIdentity;
+}
+afterEach(()=>{vi.unstubAllGlobals();vi.resetAllMocks()});
+
+it('reads only on request, coalesces opens and never saves a credential or a response for another owner',async()=>{
+ const api=vi.fn(async()=>({...snapshot,credential:'never-store'}));
+ const client=providerClient(fixture(api));
+ expect(api).not.toHaveBeenCalled();
+ await Promise.all([client.list(),client.list()]);await client.list();
+ expect(api).toHaveBeenCalledTimes(2);
+ expect(vault.saveConnectionDisplay).toHaveBeenCalledTimes(1);
+ expect(JSON.stringify(vault.saveConnectionDisplay.mock.calls)).not.toContain('never-store');
+ api.mockResolvedValueOnce({...snapshot,owner:'other',credential:''});
+ await expect(client.list()).rejects.toThrow('owner_mismatch');
+ expect(client.current()).toEqual(snapshot);
+});
+it('retains a sealed record descriptor across a cold offline reopen, without carrying the private payload',async()=>{
+ const client=providerClient(fixture());await client.list();
+ const descriptor={recordHash:entry.digest,payloadSha256:'2'.repeat(64),filename:'provider-record.json',mimeType:'application/json'};
+ await client.keep(entry,descriptor);
+ vault.loadConnectionDisplay.mockResolvedValue(vault.saveConnectionDisplay.mock.calls.at(-1)![1]);
+ const offline=providerClient(fixture(vi.fn().mockRejectedValue(Error('offline'))));
+ await offline.restore();await expect(offline.list()).rejects.toThrow('offline');
+ expect(offline.current()?.kept).toEqual([{entry,descriptor}]);
+ vault.loadConnectionDisplay.mockResolvedValue({...snapshot,owner:'other'});
+ const stranger=providerClient(fixture());await stranger.restore();expect(stranger.current()).toBeNull();
+});
+it('separates the provider balance, merchant controls and proof from wallet activity',async()=>{
+ const api=vi.fn(async(input:Record<string,unknown>)=>input.op==='sync'?{owner,added:0,balance:{available:[{amount:1000,currency:'usd'}],pending:[]}}:input.op==='record'?{owner,digest:entry.digest,provider:'stripe',row:{amount:1000}}:snapshot);
+ const id=fixture(api),host=document.createElement('div'),root=createRoot(host);
+ const click=async(label:string)=>act(async()=>{const button=[...host.querySelectorAll('button')].find(b=>b.textContent?.includes(label));expect(button,label).toBeTruthy();button!.click()});
+ const seal=vi.fn(async()=>new File(['sealed'],'record.png'));id.sealRecordExport=seal;
+ try{
+  await act(async()=>root.render(<Connections identity={id} active/>));
+  await click('Stripe');
+  expect(host.querySelector<HTMLSelectElement>('select[name=store]')?.value).toBe('provider');
+  expect(host.querySelector<HTMLSelectElement>('select[name=counter]')?.value).toBe('both');
+  await click('Sync records');expect(host.textContent).toContain('$10.00');
+  await click('Keep proof');await click('Studio order');expect(seal).not.toHaveBeenCalled();
+  await click('Keep a sealed copy');expect(seal).toHaveBeenCalledOnce();
+  expect(api.mock.calls.map(([v])=>v.op)).toEqual(['list','sync','record']);
+ }finally{await act(async()=>root.unmount())}
+});
+const sale={schema:'bank.fixed-checkout.v1',saleId:'20000000-0000-4000-8000-000000000099',recipientUserId:owner,username:'merchant',currency:'usd',amountUsdCents:'1000'} as const;
+it('a registered provider-only counter order never creates an identity or a second checkout on render',async()=>{
+ const {digest}=await createFixedSale(sale);
+ const api=vi.fn(async(url:RequestInfo|URL)=>!String(url).includes('/merchant-counter')?new Response(null,{status:404}):Response.json({ok:true,schema:'receiz.merchant-counter.v1',found:true,status:'open',saleDigest:digest,recipientUserId:owner,amountUsdCents:'1000',providerMode:'provider'}));
+ vi.stubGlobal('fetch',api);
+ const session={open:vi.fn(),restore:vi.fn(),import:vi.fn(),close:vi.fn()},host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(async()=>root.render(<HostedCheckout identitySession={session} request={{username:'merchant',amount:'10.00',counter:true,fixedSale:sale}}/>));
+  for(let i=0;i<60&&!host.textContent?.includes('with Stripe');i++)await act(async()=>{await new Promise(r=>setTimeout(r,10))});
+  expect(host.textContent).toContain('Pay $10.00 with Stripe');expect(session.open).not.toHaveBeenCalled();
+  expect(api.mock.calls.filter(([url])=>String(url).includes('/merchant-counter'))).toHaveLength(1);
+ }finally{await act(async()=>root.unmount())}
+});
+it('keeps native checkout as the default and rejects untrusted destinations',async()=>{
+ expect(readProviderMode(undefined)).toBe('bank');expect(()=>readProviderMode('custom')).toThrow();
+ expect(()=>authorizationURL('gmail','https://accounts.google.com.example.org')).toThrow();
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json({ok:true,rail:'stripe',url:'https://checkout.stripe.com.example.org/x'})));
+ await expect(chooseMerchantRail(sale,'stripe')).rejects.toThrow('address');
+});
+
+it('registers only an explicitly configured invoice and checks the returned sale digest',async()=>{
+ const {invoiceCollection}=await import('../src/receiz/connections');
+ const exact=await createFixedSale(sale);
+ const api=vi.fn(async()=>({owner,digest:exact.digest}));
+ vault.loadConnectionDisplay.mockResolvedValue(snapshot);
+ expect(await invoiceCollection(fixture(api),exact)).toBe(false);
+ expect(api).not.toHaveBeenCalled();
+ vault.loadConnectionDisplay.mockResolvedValue({...snapshot,links:[{...source,permissions:{invoice:'both',checkout:'allow'}}]});
+ expect(await invoiceCollection(fixture(api),exact)).toBe(true);
+ expect(api).toHaveBeenCalledWith({op:'invoice',channel:source.id,revision:source.revision,sale:exact});
+ api.mockResolvedValue({owner,digest:'mismatch'});
+ await expect(invoiceCollection(fixture(api),exact)).rejects.toThrow('invoice_connection_unavailable');
+});
+it('an invoice collection hint never supplies or overrides invoice terms',async()=>{
+ const {invoiceLinkSource,merchantInvoiceLink}=await import('../src/receiz/invoice-sharing');
+ const head='https://receiz.com/v/x/y/z#material=rmc2:'+entry.digest;
+ const href='https://bankeiz.com/invoice/view/#source='+encodeURIComponent(head);
+ expect(merchantInvoiceLink(href)).toBe(false);
+ expect(invoiceLinkSource(href+'&collection=merchant')).toBe(head);
+ for(const suffix of ['&collection=both','&collection=merchant&amount=0','&collection=merchant&collection=merchant'])expect(()=>invoiceLinkSource(href+suffix)).toThrow();
+});
+
+it('shows setup only in Identity and hides Twin options before saving and after disconnecting',async()=>{
+ const {ConnectionEntry}=await import('../src/features/account/ConnectionEntry');
+ let connected=false;
+ const api=vi.fn(async()=>({...snapshot,links:connected?[source]:[]}));
+ const identity=fixture(api),client=providerClient(identity),host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(async()=>{await client.restore();root.render(<><ConnectionEntry identity={identity} active/><ConnectionEntry identity={identity} active twin/></>)});
+  expect(host.textContent).toContain('Connections');expect(host.textContent).not.toContain('Connected tools');
+  expect(api).not.toHaveBeenCalled();
+  connected=true;await act(async()=>{await client.list()});
+  expect(host.textContent).toContain('Connected tools');
+  connected=false;await act(async()=>{await client.list()});
+  expect(host.textContent).not.toContain('Connected tools');
+ }finally{await act(async()=>root.unmount())}
+});

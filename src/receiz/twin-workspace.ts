@@ -5,7 +5,7 @@ export type TwinAgent={version:number;agentId:string;ownerUserId:string;displayN
 export type TwinPortrait={ownerUserId?:string;avatarId:string;avatarImageUrl:string;visualStyle?:string;sourceImageUrl?:string|null};
 export type TwinSettings={profile:{userId:string;username:string;displayName?:string};agent:TwinAgent|null;avatar:TwinPortrait|null};
 export const twinEmbedCode=(settings:TwinSettings)=>`<script src="https://receiz.com/receiz-twin-embed.js" data-username="${settings.profile.username}" async></script>`;
-export type TwinWorkspaceRequest={action:'inspect'|'save'|'portrait'|'work'|'task'|'manage-work';taskId?:string;workAction?:TwinWorkAction;patch?:Record<string,unknown>;style?:string;prompt?:string;view?:'tasks'|'summary';operation?:{id:string;quoteExpiresAt:string}};
+export type TwinWorkspaceRequest={action:'inspect'|'save'|'portrait'|'work'|'task'|'manage-work'|'connections';command?:Record<string,unknown>;taskId?:string;workAction?:TwinWorkAction;patch?:Record<string,unknown>;style?:string;prompt?:string;view?:'tasks'|'summary';operation?:{id:string;quoteExpiresAt:string}};
 export type TwinWork={tasks:Record<string,unknown>[];campaigns:Record<string,unknown>[];attribution?:Record<string,unknown>};
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 /** Same owner, same native Twin. No reads until requested, no second settings
@@ -84,6 +84,7 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;r
  const resume=()=>{clearTimeout(timer);if(visible())void refresh();};
  return{
   accountUid:input.accountUid,
+  connections(command:Record<string,unknown>){return read({action:'connections',command});},
   knownSettings(){try{input.assertOpen();return heldSettings;}catch{return null;}},
   knownWork(){try{input.assertOpen();return heldWork;}catch{return null;}},
   settings:load,

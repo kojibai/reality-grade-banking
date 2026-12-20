@@ -102,7 +102,7 @@ export function ProductCheckout({linkId,attemptId,identitySession,embedded=false
   return <Suspense fallback={<main className="checkout-opening"><h1>Opening checkout…</h1></main>}>
    <HostedCheckout identitySession={identitySession}
     request={{username:fixedSale.username,amount:priceText(fixedSale.amountUsdCents),fixedSale,counter:true}}
-    product={terms} initialCounterStatus={order.held?undefined:status}/>
+    product={terms} providerMode={order.value.providerMode} initialCounterStatus={order.held?undefined:status}/>
   </Suspense>;
  }
  return <ProductLanding linkId={linkId} product={product} listing={listing} embedded={embedded} selected={selected}

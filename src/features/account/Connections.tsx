@@ -1,0 +1,258 @@
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {ChevronRight,ChevronLeft,Plus,RefreshCw,Check,ShieldCheck,Link2,Layers,Mail,CalendarDays,Landmark,Brain,FileText} from 'lucide-react';
+import type {OpenIdentity} from '../../receiz/native-identity';
+import {providerClient,names,oauth,authorizationURL,capabilities,channel,type Link,type Entry,type Provider} from '../../receiz/connections';
+import './connections.css';
+
+const groups: [string,Provider[]][]=[
+ ['Contacts & schedule',['gmail','calendar','hubspot','salesforce']],
+ ['Payments & commerce',['stripe','square','paypal','shopify','quickbooks']],
+ ['Intelligence',['openai','anthropic','gemini']],
+ ['Bring another tool',['custom','webhook','file']]
+];
+const labels:Record<string,string>={draft:'Draft email',send:'Send email',create:'Create contact',update:'Update contact',ask:'Answer with selected context',schedule:'Add calendar event',read:'Read records',import:'Import records',receive:'Receive signed updates',checkout:'Accept merchant payments',write:'Add a record',twin:'Share selected records with my Twin'};
+const issues:Record<string,string>={popup_blocked:'Allow the provider window and try again.',proof_unavailable:'This sealed copy is unavailable on this device.',provider_not_configured:'This provider hasn’t been configured on Receiz yet.',permission_required:'Review permissions for this connection.',twin_access_required:'Allow Twin access on each selected source first.',connection_changed:'The connection changed. Refresh before continuing.',already_connected:'Already connected. Remove the old connection before replacing it.',reconnect_required:'Reconnect this provider to continue.',owned_twin_premium_required:'Your plan needs Twin access for this action.',request_expired:'This review expired. Start again.',invalid_address:'Check the email address.',invalid_contact:'Enter the provider contact ID.',import_capacity:'Choose up to 250 records at a time.',provider_refused:'The provider declined the request. Check the account permissions.'};
+function Mark({p}:{p:Provider}){
+ const Icon=p==='gmail'?Mail:p==='calendar'?CalendarDays:p==='file'?FileText:capabilities[p].includes('ask')?Brain:groups[1][1].includes(p)?Landmark:Layers;
+ return <span className="connect-mark"><Icon size={20}/></span>
+}
+type ActionResult={status:string};
+type View='home'|'directory'|'settings'|'activity'|'twin';
+type Draft={channel:string;revision:string;action:string;fields:Record<string,string>};
+type Review={steps:Draft[];ticket:string;review:string};
+function download(file:File){
+ const url=URL.createObjectURL(file),a=document.createElement('a');
+ a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+const blank:Link[]=[];
+const choices:Entry[]=[];
+export default function Connections({identity,active,initial='home'}:{identity:OpenIdentity;active:boolean;initial?:View}){
+ const client=useMemo(()=>providerClient(identity),[identity]);
+ const data=useSyncExternalStore(client.subscribe,client.current);
+ const links=data?.links??blank;
+ const [view,setView]=useState<View>(initial),[p,select]=useState<Provider>('gmail');
+ const selected=links.find(l=>l.provider===p);
+ const [busy,setBusy]=useState(false),[message,notice]=useState(''),[error,issue]=useState(''),[secret,setSecret]=useState(''),[waiting,setWaiting]=useState(false);
+ const [history,append]=useState<Entry[]>(choices),[detail,inspect]=useState<{entry:Entry;row:unknown}>(),[selectedKeys,pick]=useState<string[]>([]);
+ const records=useMemo(()=>[...data?.records??[],...history],[data,history]);
+ const [batch,next]=useState(''),[balances,setBalances]=useState<{available:{currency:string;amount:number}[];pending:{currency:string;amount:number}[]}>();
+ const [steps,setSteps]=useState<Draft[]>([]),[review,confirm]=useState<Review>(),[answer,respond]=useState(''),[finishCode,code]=useState('');
+ const alive=useRef(false),lock=useRef(false),root=useRef<HTMLDivElement>(null);
+ const read=client.command;
+ const refresh=()=>client.list(true).then(()=>append([]));
+ function go(to:View,provider?:Provider){
+  if(provider)select(provider);
+  setView(to);notice('');issue('');setSecret('');setWaiting(false);code('');next('');setBalances(undefined);inspect(undefined);
+  const host=root.current?.closest('.sheet-body');if(host)host.scrollTop=0;
+ }
+ async function task(action:()=>Promise<void>){
+  if(lock.current)return;lock.current=true;setBusy(true);issue('');notice('');
+  try{await action()}catch(e){if(alive.current)issue(issues[(e as Error).message]||'Unable to confirm the result. Check activity before trying again.')}
+  finally{lock.current=false;if(alive.current)setBusy(false)}
+ }
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
+ useEffect(()=>{
+  if(!active)return;
+  void client.restore();
+  void client.list().catch(()=>{if(alive.current)issue('Offline or unavailable. Saved records remain here.')});
+ },[client,active]);
+ useEffect(()=>{
+  if(!waiting||!active||typeof BroadcastChannel==='undefined')return;
+  const ch=new BroadcastChannel('bankeiz-connections');
+  ch.onmessage=event=>{if(typeof event.data==='string'&&/^[\w-]{43}$/.test(event.data))code(event.data)};
+  return()=>ch.close()
+ },[active,waiting]);
+ async function connect(form:FormData){
+  if(oauth(p)&&!waiting){
+   const win=window.open('about:blank','_blank');if(win)win.opener=null;
+   try{
+    const result=await read({op:'begin',provider:p});
+    if(!alive.current||!win){win?.close();throw Error('popup_blocked')}
+    setWaiting(true);win.location.replace(authorizationURL(p,result.url));return;
+   }catch(e){win?.close();throw e}
+  }
+  const result=await read(waiting?{op:'finish',provider:p,ticket:finishCode}:{op:'connect',provider:p,token:form.get('token'),shop:form.get('shop')});
+  setWaiting(false);code('');if(typeof result.webhookSecret==='string')setSecret(result.webhookSecret);
+  await refresh();notice('Connected. Choose the records and actions below.');
+ }
+ async function save(link:Link,form:FormData){
+  const permissions=Object.fromEntries(form);
+  if(link.provider==='stripe')permissions.checkout=[permissions.counter,permissions.store,permissions.invoice].some(m=>m==='provider'||m==='both')?'allow':'off';
+  await read({op:'configure',...channel(link),permissions});
+  confirm(undefined);setSteps([]);await refresh();notice('Permissions saved.');
+ }
+ async function sync(link:Link,cursor?:string){
+  const result=await read({op:'sync',...channel(link),cursor});next(typeof result.next==='string'?result.next:'');
+  if(result.balance)setBalances(result.balance as typeof balances);
+  if(result.added)await refresh();notice(String(result.added)+' new records saved.');
+ }
+ function rows(provider:Provider){
+  const item=links.find(l=>l.provider===provider);
+  return <button type="button" key={provider} className="connect-row" onClick={()=>go('settings',provider)}><Mark p={provider}/><span>{names[provider]}<small>{item?'Connected':capabilities[provider].map(c=>labels[c]).join(' · ')}</small></span>{item?<ChevronRight size={17}/>:<Plus size={18}/>}</button>
+ }
+ const available=links.flatMap(l=>capabilities[l.provider].filter(k=>['send','draft','create','update','schedule','write'].includes(k)&&['ask','allow'].includes(l.permissions[k])).map(k=>({link:l,action:k})));
+ const brains=links.filter(l=>['ask','allow'].includes(l.permissions.ask));
+ const current=selected;
+ const back=view==='home'?null:<button className="connect-back" onClick={()=>go('home')}><ChevronLeft size={16}/> Connections</button>;
+ return <div className="connections" ref={root}>
+ <fieldset disabled={busy}>
+ {back}
+ {view==='home'&&<>
+ <div className="connect-title"><h2>Your providers</h2><button aria-label="Refresh connections" onClick={()=>void task(refresh)}><RefreshCw size={17}/></button></div>
+ <p>Bring your tools together. Choose what stays private and what your Twin handles.</p>
+ {links.map(l=>rows(l.provider))}
+ <button className="primary-button" onClick={()=>go('directory')}><Plus size={17}/> Add a provider</button>
+ {!!(links.length||records.length||data?.kept?.length||data?.actions.length)&&<button className="connect-row" onClick={()=>go('activity')}><Layers/><span>Activity<small>Records, links and action results</small></span><ChevronRight/></button>}
+ {!!links.length&&<button className="connect-row" onClick={()=>go('twin')}><Brain/><span>Your Twin<small>Ask a question or review an action</small></span><ChevronRight/></button>}
+ </>}
+ {view==='directory'&&groups.map(([group,list])=><section key={group}><h3>{group}</h3>{list.map(rows)}</section>)}
+ {view==='settings'&&<>
+ <div className="connect-title"><h2>{names[p]}</h2><Mark p={p}/></div>
+ {!current?<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void task(()=>connect(f))}}>
+ <p>{oauth(p)?'Review access on the provider’s site, then finish here.':p==='webhook'?'Send signed events from your existing app. Keep the signing secret private.':p==='file'?'Import CSV, JSON or JSONL. Imported rows keep their source label.':p==='custom'?'Use the HTTPS service configured by your Receiz operator. Only the fixed records endpoint receives this key.':'Your key stays encrypted on Receiz. Removing the connection removes the saved key.'}</p>
+ {waiting?<label>One-time connection code<input autoComplete="off" value={finishCode} onChange={e=>code(e.target.value)} required pattern="[A-Za-z0-9_-]{43}"/></label>:!oauth(p)&&!['webhook','file'].includes(p)&&<>
+ {p==='shopify'&&<label>Store name before .myshopify.com<input name="shop" required pattern="[a-z0-9\\-]+"/></label>}
+ <label>Provider access token<input name="token" type="password" required autoComplete="off"/></label></>}
+ <button className="primary-button">{waiting?'Finish connection':'Connect '+names[p]}</button>
+ {waiting&&<button type="button" className="text-button" onClick={()=>{setWaiting(false);code('')}}>Cancel</button>}
+ </form>:<>
+ {secret&&<div className="connect-box">Copy this secret now. It appears only once.<code>{secret}</code></div>}
+ {p==='webhook'&&<p>Signed webhook URL <code>https://receiz.com/api/world/connections/webhook?channel={current.id}</code></p>}
+ {['allow','ask'].includes(current.permissions.read)&&<>
+ <button className="primary-button" onClick={()=>void task(()=>sync(current))}>Sync records</button>
+ {batch&&<button className="secondary-button" onClick={()=>void task(()=>sync(current,batch))}>Load more from {names[p]}</button>}
+ </>}
+ {balances&&<div className="connect-box"><strong>Held at {names[p]}</strong>
+ {(['available','pending'] as const).map(k=>balances[k].map(b=><p key={k+b.currency}>{k==='pending'?'Pending':'Available'} · {b.currency.toLowerCase()==='usd'?(b.amount/100).toLocaleString('en-US',{style:'currency',currency:'USD'}):b.amount+' minor units '+b.currency.toUpperCase()}</p>))}
+ <small>These funds stay at {names[p]}. Your Bankeiz balance stays separate.</small>
+ <button className="text-button" onClick={()=>go('activity')}><ShieldCheck size={16}/> Keep proof of a payment</button></div>}
+ {p==='file'&&['allow','ask'].includes(current.permissions.import)&&<label>Import up to 250 rows · 48 KB<input type="file" accept=".csv,.json,.jsonl,.ndjson" onChange={e=>{
+ const file=e.target.files?.[0];e.target.value='';if(!file)return;void task(async()=>{
+ if(file.size>48000)throw Error('import_capacity');
+ const result=await read({op:'import',...channel(current),name:file.name,text:await file.text()});await refresh();notice(String(result.added)+' new records saved.');
+ })}}/></label>}
+ <form key={current.revision} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void task(()=>save(current,f))}}>
+ <h3>Permissions</h3>
+ {capabilities[p].filter(a=>a!=='checkout').concat('twin').map(a=><label className="connect-permission" key={a}>{labels[a]}<select name={a} defaultValue={current.permissions[a]??'off'}>
+ <option value="off">Off</option>{a!=='twin'&&a!=='receive'&&<option value="ask">Ask</option>}<option value="allow">Allow</option></select></label>)}
+ {capabilities[p].includes('read')&&<small>Ask reads only when you sync. Allow also enables periodic imports.</small>}
+ <small>Allow enables your requests. External changes still require a reviewed instruction. Your Twin sees only the records you select.</small>
+ {p==='stripe'&&<MerchantFields link={current}/>}
+ <button className="primary-button">Save settings</button></form>
+ <button className="secondary-button" onClick={()=>go('activity')}>View activity</button>
+ <details><summary>Remove connection</summary><p>Remove the saved credential and stop new requests. Your saved history stays. Revoke provider access on its site too.</p>
+ <button className="secondary-button" onClick={()=>void task(async()=>{await read({op:'remove',...channel(current)});setSteps([]);confirm(undefined);pick([]);respond('');go('home');await refresh()})}>Disconnect {names[p]}</button></details>
+ </>}</>}
+ {view==='activity'&&<>
+ <h2>Activity</h2>
+ {!!data?.kept?.length&&identity.readRecordExport&&<details><summary>Proof you hold · {data.kept.length}</summary>
+ <p>Download your recent sealed records, even offline.</p>
+ {data.kept.map(({entry,descriptor})=><button className="connect-row" key={entry.digest} onClick={()=>void task(async()=>{
+ const file=await identity.readRecordExport!(descriptor);
+ if(!file)throw Error('proof_unavailable');
+ if(alive.current)download(file)
+ })}><ShieldCheck size={18}/><span>{entry.title}<small>{names[entry.provider]} · Download sealed copy</small></span></button>)}</details>}
+ {!!data?.actions.length&&<section><h3>Twin actions</h3>{data.actions.map(a=><div className="connect-box" key={a.id}><strong>{labels[a.action]} · {a.status==='dispatching'?'Awaiting confirmation':a.status}</strong>
+ <small>{a.external_reference??a.id}</small>
+ {a.status==='refused'&&<button className="text-button" onClick={()=>void task(async()=>{await read({op:'retry',id:a.id});await refresh()})}>Retry this step</button>}
+ {a.status==='uncertain'&&<p>Check the provider before issuing another instruction. This request won’t be repeated.</p>}</div>)}</section>}
+ {records.length>0?<p>Choose two records to link their history, or select records to share with your Twin.</p>:<p>Sync a connected provider to see its records here.</p>}
+ {selectedKeys.length===2&&<button className="secondary-button" onClick={()=>void task(async()=>{await read({op:'link',digest:selectedKeys[0],other:selectedKeys[1]});pick([]);await refresh()})}><Link2 size={16}/> Link selected records</button>}
+ {!!selectedKeys.length&&<button className="secondary-button" onClick={()=>go('twin')}>Ask your Twin about {selectedKeys.length} selected</button>}
+ {records.map(r=><div key={r.digest} className="connect-activity">
+ <input type="checkbox" aria-label={'Select '+r.title} checked={selectedKeys.includes(r.digest)} disabled={selectedKeys.length>=5&&!selectedKeys.includes(r.digest)} onChange={()=>pick(keys=>keys.includes(r.digest)?keys.filter(d=>d!==r.digest):[...keys,r.digest])}/>
+ <button className="connect-row" onClick={()=>void task(async()=>{
+ if(detail?.entry.digest===r.digest){inspect(undefined);return}
+ const result=await read({op:'record',digest:r.digest});if(result.digest!==r.digest||result.provider!==r.provider)throw Error('record_mismatch');inspect({entry:r,row:result.row})
+ })}><span>{r.title}<small>{names[r.provider]} · {r.reference||'Imported'}{r.project?' · Linked':''}</small></span><ChevronRight size={16}/></button>
+ {detail?.entry.digest===r.digest&&<div className="connect-detail"><RecordSummary entry={r} row={detail.row}/>
+ {r.project&&<><strong>Related records</strong>{records.filter(x=>x.project===r.project&&x.digest!==r.digest).map(x=><p key={x.digest}>{names[x.provider]} · {x.title}</p>)}<button className="text-button" onClick={()=>void task(async()=>{await read({op:'unlink',digest:r.digest});await refresh()})}>Unlink this record</button></>}
+ {identity.sealRecordExport&&<><button className="secondary-button" onClick={()=>void task(async()=>{
+ const bytes=new TextEncoder().encode(JSON.stringify({provider:r.provider,reference:r.reference,record:detail.row}));
+ const file=await identity.sealRecordExport!({bytes,filename:'provider-record.json',mimeType:'application/json',recordHash:r.digest});
+ if(!alive.current)return;
+ download(file);
+ const payloadSha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+ await client.keep(r,{recordHash:r.digest,payloadSha256,filename:'provider-record.json',mimeType:'application/json'});
+ notice('Sealed on this device. Your copy opens offline.')
+ })}><ShieldCheck size={15}/> Keep a sealed copy</button>
+ <small>Keep the record in your hands, even offline. The seal protects your copy.{groups[1][1].includes(r.provider)?' Funds stay with the provider.':''}</small></>}
+ </div>}</div>)}
+ {records.length>0&&records.length%50===0&&<button className="secondary-button" onClick={()=>void task(async()=>{
+ const result=await read({op:'older',before:records.at(-1)?.seq});const rows=result.records as Entry[];if(!rows.length)notice('You’ve reached the first record.');else append([...history,...rows])
+ })}>Earlier records</button>}
+ </>}
+ {view==='twin'&&<>
+ <h2>Your Twin</h2>
+ {data&&!data.canOperate?<p>Operating your Twin requires a plan with Twin access.</p>:<>
+ {brains.length>0&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget),brain=brains.find(l=>l.id===f.get('model'))!;void task(async()=>{
+ const result=await read({op:'ask',...channel(brain),records:selectedKeys,prompt:f.get('prompt')});respond(String(result.answer))
+ })}}>
+ <h3>Ask with context</h3><label>Intelligence provider<select name="model">{brains.map(l=><option value={l.id} key={l.id}>{names[l.provider]}</option>)}</select></label>
+ <button type="button" className="text-button" onClick={()=>go('activity')}>Choose records · {selectedKeys.length} selected</button>
+ {selectedKeys.map(id=><small key={id}>{records.find(r=>r.digest===id)?.title??id}</small>)}
+ <label>Question<textarea name="prompt" required maxLength={3000} rows={3}/></label>
+ <small>Only send information you want the selected intelligence provider to receive.</small>
+ <label><input required type="checkbox" key={selectedKeys.join(',')}/> I approve sending my question and the full contents of these selected records to the provider above.</label>
+ <button className="secondary-button">Send question</button>
+ {answer&&<p className="connect-box">{answer}</p>}
+ </form>}
+ <h3>Take action</h3>
+ {!available.length?<p>Enable actions on a connection to draft or send email, update your contacts or schedule events.</p>:<>
+ {!review&&steps.length<5&&<StepForm available={available} onAdd={step=>setSteps([...steps,step])}/>}
+ {(review?.steps??steps).map((s,i)=><div className="connect-box" key={i}><strong>{names[links.find(l=>l.id===s.channel)?.provider??'custom']} · {labels[s.action]}</strong>
+ {Object.entries(s.fields).map(([key,v])=><p key={key}>{key} · {v}</p>)}
+ {!review&&<button className="text-button" onClick={()=>setSteps(steps.filter((_,j)=>i!==j))}>Remove</button>}</div>)}
+ {steps.length>0&&!review&&<button className="primary-button" onClick={()=>void task(async()=>{const plan=await read({op:'plan',steps});confirm(plan as unknown as Review)})}>Review {steps.length} {steps.length===1?'action':'actions'}</button>}
+ {review&&<><p>Each step runs independently. Approved messages and updates leave Bankeiz.</p><button className="primary-button" onClick={()=>void task(async()=>{
+ const approved=review;confirm(undefined);setSteps([]);
+ go('activity');
+ try{
+  const result=await read({op:'execute',ticket:approved.ticket,review:approved.review});
+  if((result.steps as ActionResult[]).some(step=>step.status==='check_history'))issue('Some steps could not be confirmed. Review activity before trying again.')
+ }finally{await refresh()}
+ })}>Approve &amp; run</button><button className="secondary-button" onClick={()=>confirm(undefined)}>Edit actions</button></>}
+ </>}
+ </>}
+ </>}
+ </fieldset>
+ {busy&&<p role="status">Working…</p>}{message&&<p role="status"><Check size={15}/> {message}</p>}{error&&<p role="alert">{error}</p>}
+ </div>
+}
+function RecordSummary({entry,row}:{entry:Entry;row:unknown}){
+ const data=row as Record<string,unknown>;
+ const money=entry.provider==='stripe'&&data.currency==='usd'&&Number.isSafeInteger(data.amount);
+ return <div className="connect-box">
+ <small>{names[entry.provider]} · {entry.reference||'Imported record'}</small>
+ {money&&<h2>{(Number(data.amount)/100).toLocaleString('en-US',{style:'currency',currency:'USD'})}</h2>}
+ {typeof data.status==='string'&&<strong>{data.status}</strong>}
+ <details><summary>View source record</summary><pre>{JSON.stringify(row,null,2)}</pre></details>
+ </div>
+}
+function MerchantFields({link}:{link:Link}){
+ return <section><h3>Merchant checkout</h3><p>Your username and personal QR stay with Bankeiz. Choose how customers pay on new orders. Invoice settings apply to links copied on this device.</p>
+
+ {['counter','store','invoice'].map(key=><label className="connect-permission" key={key}>{key==='counter'?'Counter':key==='invoice'?'Shared invoice links':'Store'}<select name={key} defaultValue={link.permissions[key]??'bank'}><option value="bank">Bankeiz</option><option value="both">Both</option><option value="provider">Stripe</option></select></label>)}
+ <small>Stripe receives external payments. Your Bankeiz balance stays separate.</small></section>
+}
+function StepForm({available,onAdd}:{available:{link:Link;action:string}[];onAdd:(s:Draft)=>void}){
+ const [index,setIndex]=useState(0);
+ const {action,link}=available[index]??available[0];
+ const mail=['send','draft'].includes(action),contact=['create','update'].includes(action);
+ return <form onSubmit={e=>{
+ e.preventDefault();const f=new FormData(e.currentTarget);
+ const fields:Record<string,string>={};f.forEach((v,k)=>fields[k]=['start','end'].includes(k)?new Date(String(v)).toISOString():String(v));
+ onAdd({...channel(link),action,fields});e.currentTarget.reset();
+ }}>
+ <label>Action<select value={index} onChange={e=>setIndex(Number(e.target.value))}>{available.map(({link:l,action:a},i)=><option key={l.id+a} value={i}>{names[l.provider]} · {labels[a]}</option>)}</select></label>
+ <div key={action+link.id}>
+ {action==='update'&&<label>Contact ID<input required name="id"/></label>}
+ {contact&&<label>Last name<input required name="name" maxLength={120}/></label>}
+ {(contact||mail)&&<label>Email address<input type="email" required name="email"/></label>}
+ {mail&&<label>Subject<input required name="subject" maxLength={150}/></label>}
+ {(mail||action==='write')&&<label>Message<textarea name="text" required maxLength={6000}/></label>}
+ {action==='schedule'&&<><label>Event<input name="title" required/></label><label>Starts<input type="datetime-local" name="start" required/></label><label>Ends<input type="datetime-local" name="end" required/></label></>}
+ </div>
+ <button className="secondary-button">Add step</button>
+ </form>
+}

@@ -21,7 +21,14 @@ const query=new URLSearchParams(location.search),role=query.get('role')??'mercha
 const read=<T,>(key:string,fallback:T):T=>JSON.parse(sessionStorage.getItem(prefix+':'+key)??JSON.stringify(fallback)),write=(key:string,value:unknown)=>sessionStorage.setItem(prefix+':'+key,JSON.stringify(value)),payments=()=>JSON.parse(localStorage.getItem(paymentKey)??'[]')as ReturnType<typeof syntheticWalletRecord>[];
 const lock=async<T,>(work:()=>Promise<T>):Promise<T>=>await navigator.locks.request(prefix+':'+role,work);
 if(role==='merchant'){
- const receive=createMerchantReceive({accountUid:merchant,request:async(path,signal)=>{signal.throwIfAborted();const records=payments();if(path.startsWith('/api/wallet/ledger'))return{ok:true,accountUserId:merchant,events:[...records].reverse().map(raw=>({id:raw.transfer.id,kind:'chat_transfer',transferId:raw.transfer.id,recipient:{userId:merchant},publicNote:raw.source.message.wallet_transfer.note})),nextCursor:null};const q=new URL(path,'https://fixture.test').searchParams;return records.find(raw=>raw.transfer.id===q.get('transferId')&&raw.transfer.clientNonce===q.get('clientNonce'))??{ok:true,found:false};}});
+ const receive=createMerchantReceive({accountUid:merchant,request:async(path,signal)=>{signal.throwIfAborted();const records=payments();const q=new URL(path,'https://fixture.test').searchParams;
+  const saleDigest=q.get('saleDigest');
+  if(saleDigest){
+   const candidates=records.filter(raw=>raw.source.message.wallet_transfer.note==='bank.sale.v1:'+saleDigest+':'+raw.transfer.clientNonce)
+    .map(raw=>({transferId:raw.transfer.id,clientNonce:raw.transfer.clientNonce}));
+   return {ok:true,accountUserId:merchant,saleDigest,candidates,nextCursor:null};
+  }
+  return records.find(raw=>raw.transfer.id===q.get('transferId')&&raw.transfer.clientNonce===q.get('clientNonce'))??{ok:true,found:false};}});
  const counter=createMerchantCounter({identityDigest:owner,accountUid:merchant,username:'merchant',assertCurrent(){},receive,lock,store:{read:async()=>read<MerchantCounterState|null>('counter',null),write:async(next,expected)=>{if(JSON.stringify(read('counter',null))!==JSON.stringify(expected))throw Error('revision conflict');write('counter',next);}}});
  counter.subscribe(()=>{const active=counter.snapshot().active;if(active)localStorage.setItem(saleKey,JSON.stringify(active.request));});
  const identity={username:'merchant',merchantCounter:async()=>counter}as unknown as OpenIdentity;

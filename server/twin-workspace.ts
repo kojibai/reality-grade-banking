@@ -17,9 +17,10 @@ export async function relayTwinWorkspace(request:Request):Promise<Response>{
    if([...form.keys()].some(key=>!['input','image'].includes(key))||form.getAll('input').length!==1||form.getAll('image').length!==1)return failure('twin_workspace_input_invalid',400);
    input=JSON.parse(String(form.get('input')));const image=form.get('image');if(!(image instanceof File)||!image.type.startsWith('image/')||!image.size||image.size>3_500_000)return failure('twin_image_invalid',400);file=image;
   }else{if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return failure('twin_workspace_input_invalid',400);input=await readJson(request,64*1024);}
-  if(!record(input)||Object.keys(input).some(key=>!['accountUid','continuation','action','patch','style','prompt','operation','view','taskId','workAction'].includes(key))||typeof input.accountUid!=='string'||!uuid.test(input.accountUid)||!['inspect','save','portrait','mind','work','task','manage-work'].includes(String(input.action)))return failure('twin_workspace_input_invalid',400);
+  if(!record(input)||Object.keys(input).some(key=>!['accountUid','continuation','action','patch','style','prompt','operation','view','taskId','workAction','command'].includes(key))||typeof input.accountUid!=='string'||!uuid.test(input.accountUid)||!['inspect','save','portrait','mind','work','task','manage-work','connections'].includes(String(input.action)))return failure('twin_workspace_input_invalid',400);
   const action=String(input.action),write=['save','portrait','task','manage-work'].includes(action),op=input.operation;
   const brandedOutreach=action==='task'||action==='manage-work'&&input.workAction==='send';
+  if((action==='connections')!==Object.hasOwn(input,'command'))return failure('connection_input_invalid',400);
   if(authorization&&!brandedOutreach)return failure('twin_workspace_request_refused',403);
   if(input.view!==undefined&&(action!=='work'||(input.view!=='tasks'&&input.view!=='summary')))return failure('twin_workspace_input_invalid',400);
   if(write&&(!record(op)||Object.keys(op).some(key=>!['id','quoteExpiresAt'].includes(key))||typeof op.id!=='string'||!/^[A-Za-z0-9:_-]{8,100}$/.test(op.id)||typeof op.quoteExpiresAt!=='string'||!Number.isFinite(Date.parse(op.quoteExpiresAt))))return failure('twin_workspace_operation_required',400);
@@ -31,6 +32,15 @@ export async function relayTwinWorkspace(request:Request):Promise<Response>{
   const proof=continuationProof(input.continuation),signal=AbortSignal.any([request.signal,AbortSignal.timeout(action==='portrait'?120_000:60_000)]),base={credentials:'omit' as const,redirect:'error' as const,signal};
   const continued=await fetch(origin+'/api/auth/receiz-id/continue',{...base,method:'POST',headers:{'content-type':'application/json'},body:proof});const admitted=await readJson(continued,4*1024*1024);
   if(!continued.ok||admitted.ok!==true||!record(admitted.session)||admitted.session.uid!==input.accountUid)return failure('twin_workspace_owner_mismatch',403);const cookie=freshCookie(continued.headers);if(!cookie)return failure('twin_workspace_session_unavailable',403);
+  if(action==='connections'){
+   const command=input.command;
+   if(!record(command)||typeof command.op!=='string'||!['list','older','record','link','unlink','begin','finish','connect','configure','remove','sync','import','plan','execute','retry','ask','invoice'].includes(command.op))return failure('connection_input_invalid',400);
+   const response=await fetch(origin+'/api/world/connections',{...base,method:'POST',headers:{cookie,'content-type':'application/json','x-receiz-connections':'1'},body:JSON.stringify(command)});
+   const value=await readJson(response,3*1024*1024);
+   if(!response.ok||value.ok!==true)return failure(typeof value.error==='string'&&/^[a-z_]{4,64}$/.test(value.error)?value.error:'connection_unavailable',400);
+   if(value.owner!==input.accountUid)return failure('connection_owner_mismatch',403);
+   return Response.json(value,{headers:{'cache-control':'private, no-store','x-content-type-options':'nosniff'}});
+  }
   const native=async(path:string,method='GET',body?:BodyInit)=>{const response=await fetch(origin+path,{...base,method,headers:{accept:'application/json',cookie,...(brandedOutreach&&authorization?{authorization}:{}),...(typeof body==='string'?{'content-type':'application/json'}:{})},...(body?{body}:{})});const result=await readJson(response,16*1024*1024);if(!response.ok||result.ok!==true)throw Error(typeof result.error==='string'?result.error:'twin_result_unconfirmed');return result;};
   let result:Record<string,unknown>;
   if(action==='inspect')result=await native('/api/world/agent');
