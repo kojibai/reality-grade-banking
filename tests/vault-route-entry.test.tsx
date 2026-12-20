@@ -13,7 +13,7 @@ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 const owner=(name:string)=>({username:name,binding:{identityOwnerReceizId:name,artifactOwnerReceizId:name+'.receiz.id'},localHistory:{},listDeposits:async()=>[],pendingCardDeposit:async()=>null,vaults:f.vaults});
 let root:ReturnType<typeof createRoot>|undefined,host:HTMLDivElement;
 afterEach(()=>{act(()=>root?.unmount());root=undefined;document.body.replaceChildren();history.replaceState(null,'','/');vi.clearAllMocks();vi.restoreAllMocks();});
-async function start(identity:unknown){f.identity=identity;history.replaceState(null,'','/#account/profile/vaults/create');host=document.createElement('div');document.body.append(host);root=createRoot(host);await act(async()=>root!.render(<App/>));await act(async()=>{await vi.dynamicImportSettled();});}
+async function start(identity:unknown,url='/#account/profile/vaults/create'){f.identity=identity;history.replaceState(null,'',url);host=document.createElement('div');document.body.append(host);root=createRoot(host);await act(async()=>root!.render(<App/>));await act(async()=>{await vi.dynamicImportSettled();});}
 async function route(url:string){history.replaceState(null,'',url);await act(async()=>{dispatchEvent(new Event('receiz-bank:surface'));await vi.dynamicImportSettled();});}
 it.each(['button','cancel'])('opens nested Create, consumes once and closes only the top popover through %s',async closeMode=>{
  await start(owner('first'));expect(location.hash).toBe('#account/profile');expect(host.querySelectorAll('dialog')).toHaveLength(2);expect(host.textContent).toContain('Create your vault');expect(f.create).not.toHaveBeenCalled();
@@ -29,4 +29,37 @@ it('retains the nested draft while public navigation suspends both dialogs and p
 it('retains a signed-out destination without auto-creating an account and opens it after existing admission',async()=>{
  await start(null);expect(f.create).not.toHaveBeenCalled();expect(host.textContent).not.toContain('Create your vault');expect(location.hash).toBe('#account/profile/vaults/create');
  f.identity=owner('admitted');await act(async()=>{root!.render(<App/>);await vi.dynamicImportSettled();});expect(host.textContent).toContain('Create your vault');expect(location.hash).toBe('#account/profile');expect(f.create).not.toHaveBeenCalled();
+});
+
+it('carries the creator dashboard through account admission without joining or creating on arrival',async()=>{
+ const upgradeTwin=vi.fn();
+ await start(null,'/#account/profile/creators');
+ expect(f.create).not.toHaveBeenCalled();
+ expect(location.hash).toBe('#account/profile/creators');
+ f.identity={...owner('creator'),upgradeTwin};
+ await act(async()=>root!.render(<App/>));
+ await act(async()=>{await vi.dynamicImportSettled();});
+ expect(host.textContent).toContain('Get my free link');
+ expect(upgradeTwin).not.toHaveBeenCalled();
+ expect(location.hash).toBe('#account/profile/creators');
+});
+
+it('opens the Creator Circle dashboard from Identity and returns without enrolling',async()=>{
+ const upgradeTwin=vi.fn();
+ await start({...owner('creator'),upgradeTwin},'/#account/profile');
+ const open=[...host.querySelectorAll<HTMLButtonElement>('.identity-vault-entry')].find(el=>el.textContent?.includes('Creator Circle'))!;
+ await act(async()=>open.click());
+ await act(async()=>{await vi.dynamicImportSettled();});
+ const dashboard=host.querySelector('[data-creator-explainer]')!.closest('dialog')!;
+ expect(dashboard.textContent).toContain('Get my free link');
+ await act(async()=>dashboard.querySelector<HTMLButtonElement>('[aria-label="Create an asset"]')!.click());
+ const studio=dashboard.querySelector('.sheet--asset-studio')!;
+ expect(studio.querySelector('.asset-creation')).toBeTruthy();
+ await act(async()=>studio.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click());
+ expect(dashboard.querySelector('.sheet--asset-studio')).toBeNull();
+ expect(dashboard.isConnected).toBe(true);
+ await act(async()=>dashboard.querySelector<HTMLButtonElement>('[aria-label="Go back"]')!.click());
+ expect(host.querySelector('[data-creator-explainer]')).toBeNull();
+ expect(open.isConnected).toBe(true);
+ expect(upgradeTwin).not.toHaveBeenCalled();
 });

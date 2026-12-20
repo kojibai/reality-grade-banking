@@ -1,4 +1,5 @@
 import {build} from 'esbuild';
+import {shareNestedStyleParts} from './compact-navigation.mjs';
 import {decodeNavigationEnvelope,navigationScript as writeNavigationScript} from './navigation-envelope.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import { readFile, readdir, mkdir, writeFile, copyFile } from 'node:fs/promises';
@@ -108,7 +109,7 @@ const patchLegal=({navigation,shared},options)=>{
  navigation.pages['/legal/']=legalPage;
  return writeNavigationScript(navigation,shared,options);
 };
-const bundle=patchLegal(publicEntry),runtimeBundle=patchLegal(runtimeEntry),homeBundle=patchLegal(home,{preferSmaller:true,compactText:true}),navigation=publicEntry.navigation;
+const bundle=patchLegal(publicEntry),runtimeBundle=patchLegal(runtimeEntry),homeBundle=patchLegal({...home,navigation:shareNestedStyleParts(home.navigation)},{preferSmaller:true,compactText:true}),navigation=publicEntry.navigation;
 // Attach the compact decoder only to the home document. The shared router
 // reads it at the ordinary decode point, with no extra asset or stylesheet request.
 const {outputFiles:[homeReader]}=await build({
@@ -130,6 +131,8 @@ for (const path of [...Object.keys(navigation.pages),...Object.keys(navigation.a
   const runtime=navigation.pages[navigation.aliases?.[path]??path]?.runtime;
   const output=(await readFile(file,'utf8')).replace(navigationPattern,()=>runtime?runtimeBundle:bundle);
   await writeFile(file,output);
+  // The short entrances carry the same final Legal destination and source URL.
+  if(path==='/creators/')await Promise.all(['circle','creator-circle'].map(alias=>writeFile('dist/'+alias+'/index.html',output)));
   // Profile navigation must include the final Legal destination.
   if(path==='/explore/'){
     const {buildProfileShell}=await import('../server/profile-runtime/public-market-document.mjs');

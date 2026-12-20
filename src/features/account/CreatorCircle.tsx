@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ArrowUpRight,Copy,Download,Share2} from 'lucide-react';
+import {ArrowUpRight,Copy,Download,Share2,Play,ChevronDown,PenLine,Plus,ChevronRight} from 'lucide-react';
+import {campaigns,disclosure} from '../../content/creator-playbook.mjs';
 import {paymentQr,paymentQrPath} from '../../receiz/payment-qr';
 import {identityProfileUsername} from '../../receiz/profile-avatar';
 import {receivingUsernameForIdentity} from '../../../native/receiz/app/lib/profile/receivingUsername.js';
@@ -9,6 +10,9 @@ import {forgetInvite,selectInvite,selectedInvite} from '../../receiz/creator-inv
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {twinUpgradeSession} from '../../receiz/twin-upgrade-session';
 import {TwinUpgradePanel} from '../messages/TwinUpgradePanel';
+import {AssetCreationSheet} from '../assets/AssetCreationSheet';
+import {CreateAsset} from '../assets/CreateAsset';
+import type {PublicMarketItem} from '../../receiz/public-market';
 import './creator-circle.css';
 
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
@@ -26,6 +30,30 @@ function getReport(owner:OpenIdentity){
  reports.set(owner,request);
  return request;
 }
+const feedPath='/learn/film-feed.js';
+type Feed={showCreatorFilm:(button:HTMLButtonElement)=>void};
+function DashboardTitle({joined}:{joined:boolean}){
+ const ready=useRef<Feed|null>(null),button=useRef<HTMLButtonElement>(null);
+ const [unavailable,setUnavailable]=useState(false);
+ useEffect(()=>{
+   let active=true;
+   const host=button.current?.parentElement;
+   void import(/* @vite-ignore */ feedPath).then(module=>{if(active)ready.current=module;}).catch(()=>{});
+   return()=>{active=false;host?.querySelector<HTMLDialogElement>('.bank-film-reel')?.close();};
+ },[]);
+ function play(){
+   const show=(feed:Feed)=>{
+     if(button.current?.isConnected&&!button.current.closest('[hidden]'))feed.showCreatorFilm(button.current);
+   };
+   if(ready.current?.showCreatorFilm)show(ready.current);
+   else void import(/* @vite-ignore */ feedPath).then(show).catch(()=>setUnavailable(true));
+ }
+ return <div className="creator-heading">
+   <h2>{joined?'Creator dashboard':<>Seal it here.<br/>Share it everywhere.</>}</h2>
+   {unavailable?<a href="/creators" className="creator-watch" aria-label="Open Creator Circle film"><Play size={17}/></a>:
+   <button type="button" ref={button} className="creator-watch" aria-label="Watch Creator Circle, 32 seconds" title="Watch Creator Circle · 0:32" aria-haspopup="dialog" data-creator-explainer onClick={play}><Play size={16} fill="currentColor"/></button>}
+ </div>;
+}
 function LinkKit({link}:{link:string}){
  const [notice,setNotice]=useState(''),[format,setFormat]=useState(0);
  const symbol=useMemo(()=>{
@@ -36,10 +64,9 @@ function LinkKit({link}:{link:string}){
   try{await navigator.clipboard.writeText(text);setNotice('Copied.');}
   catch{setNotice('Select the text and copy it from this screen.');}
  };
- const caption=['I sealed this work as an Original. Open my profile and inspect the proof behind it.',
- 'Explore my work, book a session or start your own profile on Bankeiz.',
- 'Here’s how I share what I make. Open my Bankeiz profile, explore an Original and follow its history.'][format];
- const text='Ad · I earn a commission on qualifying plan upgrades through my link.\n\n'+caption+'\n'+link;
+ const campaign=campaigns[format];
+ const [draft,setDraft]=useState<string>();
+ const text=[disclosure,draft??campaign.hook+' '+campaign.script,link].join('\n\n');
  async function share(){
   if(!navigator.share)return copy(text);
   try{await navigator.share({text});}catch(error){if((error as Error).name!=='AbortError')await copy(text);}
@@ -52,19 +79,24 @@ function LinkKit({link}:{link:string}){
   const a=document.createElement('a');a.href=canvas.toDataURL();a.download='bankeiz-creator-invite.png';a.click();
  }
  return <>
-  <p className="body-copy">This invite opens your profile. Visitors choose the invite before upgrading. Share only a profile you want public.</p>
+  <p className="body-copy">Your invite opens your public profile. Visitors accept it before upgrading.</p>
   <div className="creator-code"><svg viewBox={[0,0,symbol.edge,symbol.edge].join(' ')} role="img" aria-label="Profile invitation QR"><path d={symbol.path}/></svg>
-   <div><a href={link} target="_blank" rel="noopener noreferrer">{link}</a>
+   <div><small>Profile invite</small><a href={link} title={link}>{link.replace('https://','').split('?')[0].replace(/\/$/,'')}</a>
     <button className="text-button" onClick={download}><Download size={15}/> Save QR</button></div>
   </div>
-  <div className="dual-action"><button className="primary-button" onClick={()=>void copy(link)}><Copy size={16}/> Copy link</button>
+  <div className="creator-actions"><button className="primary-button" onClick={()=>void copy(link)}><Copy size={16}/> Copy link</button>
    <button className="secondary-button" onClick={()=>void share()}><Share2 size={16}/> Share</button></div>
   <p className="small-copy" role="status">{notice}</p>
-  <details><summary>Make your first post</summary>
-   <select aria-label="Post topic" value={format} onChange={e=>setFormat(Number(e.target.value))}><option value="0">My Original</option><option value="1">Bookings</option><option value="2">My process</option></select>
-   <p className="creator-caption">{text}</p>
+  <details><summary><PenLine size={17} aria-hidden/>Create a post<ChevronDown size={17} aria-hidden/></summary>
+   <select aria-label="Post topic" value={format} onChange={e=>{setFormat(Number(e.target.value));setDraft(undefined);setNotice('');}}>
+    {campaigns.map((item,i)=><option key={item.format} value={i}>{item.format} · {item.title}</option>)}</select>
+   <p>{campaign.shots}</p>
+   <small>{disclosure}</small>
+   <textarea aria-label="Personalize your script" value={draft??campaign.hook+' '+campaign.script} rows={6} onChange={e=>{setDraft(e.target.value);setNotice('');}}/>
+   <small>Keep the disclosure on screen and say it before the invitation. The disclosure and your link travel with the post.</small>
    <button className="text-button" onClick={()=>void copy(text)}>Copy caption and link</button>
-   <p>Adapt this to your experience. Keep the disclosure with the post and say it in your video.</p>
+   <p><strong>Make it yours</strong> · {campaign.remix}</p>
+   <a className="text-button" href={'/learn/#tour='+campaign.lesson}>{campaign.learn} <ArrowUpRight size={14}/></a>
   </details>
  </>;
 }
@@ -72,6 +104,13 @@ function Activity({report}:{report:CreatorReport}){
  return <section><h3>Referral activity</h3>
  {report.activity===null?<p>Live reporting is unavailable. Your invite code is confirmed.</p>:<>
  <p>Last 30 days · {report.clicks} clicks · {report.paidSignups} paid signups</p>
+ {report.activity.length>0&&<><small>By status · latest {report.activity.length} referrals</small>
+ <dl className="creator-totals">{(Object.keys(stages) as (keyof typeof stages)[]).map(status=>{
+   const rows=report.activity!.filter(row=>row.status===status);
+   if(!rows.length)return null;
+   const cents=rows.reduce((total,row)=>total+(row.commissionCents??0),0);
+   return <div key={status}><dt>{stages[status]}</dt><dd>{rows.some(row=>row.commissionCents===null)||!Number.isSafeInteger(cents)?'Unavailable':usd.format(cents/100)}</dd></div>;
+ })}</dl></>}
  {report.activity.length===0?<p>No recorded upgrades yet.</p>:<><p>Latest commissions</p><ul>{report.activity.map((row,i)=><li key={i}>
  <span>{plans[row.plan]}<small>{stages[row.status]}</small></span>
  <strong>{row.commissionCents===null?'Amount unavailable':usd.format(row.commissionCents/100)}</strong>
@@ -80,7 +119,9 @@ function Activity({report}:{report:CreatorReport}){
  <p>Receiz handles payouts. A 45-day hold applies. Only Paid marks a recorded payout. This report adds nothing to your Wallet.</p>
  </section>;
 }
-export function CreatorCircle({identity,invite,onClose}:{identity:OpenIdentity;invite?:string;onClose:()=>void}){
+export function CreatorCircle({identity,invite,onClose,onRefresh,active=true,marketItems}:{identity:OpenIdentity;invite?:string;onClose:()=>void;onRefresh:()=>void;active?:boolean;marketItems?:PublicMarketItem[]}){
+ const [studio,setStudio]=useState<OpenIdentity|null>(null);
+ const closeStudio=()=>setStudio(null);
  const [report,setReport]=useState<CreatorReport>(),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [plansOpen,showPlans]=useState(false);
  const alive=useRef(false),working=useRef(false);
@@ -110,14 +151,20 @@ export function CreatorCircle({identity,invite,onClose}:{identity:OpenIdentity;i
  const handle=name&&profileUsername(receivingUsernameForIdentity(name,identity.username??''));
  const link=report&&handle&&report.status==='active'?'https://bankeiz.com'+profilePagePath(handle)+'?via='+report.code:null;
  if(plansOpen)return <TwinUpgradePanel identity={identity} initialReview onBack={()=>{setSelected(selectedInvite(identity.walletReceivingAddress?.()??uid));showPlans(false);}} backLabel="Back to invite" onUpgraded={onClose}/>;
- return <div className="creator-panel">
+ return <><div className="creator-panel">
  {invite?<><h2>Explore the plans</h2>
  <p>Using invite <strong>{invite}</strong> lets the referrer earn a commission on a qualifying paid plan. Your price stays the same. The invite applies to this account in this tab.</p>
  {unfinished?<><p>You already started a checkout. This invite leaves that checkout unchanged.</p>
  <button className="primary-button" onClick={()=>showPlans(true)}>Return to checkout</button></>:
  <button className="primary-button" disabled={busy} onClick={()=>selected===invite?showPlans(true):void submit()}>{busy?'Checking invite…':selected===invite?'See plans':'Use invite & see plans'}</button>}
  <button className="secondary-button" onClick={onClose}>Stay on the free plan</button></>:<>
- {!report&&<><h2>Share your work.<br/>Earn on introductions.</h2><p>Open or join Creator Circle free with this Receiz ID. Receiz creates your referral code and records eligible plan commissions. No subscription required.</p></>}
+ <DashboardTitle joined={!!report}/>
+ <button type="button" className="creator-seal" aria-label="Create an asset" aria-haspopup="dialog" onClick={()=>setStudio(identity)}>
+  <span aria-hidden="true" className="creator-stack"><Plus size={20}/></span>
+  <span><strong>Create an asset</strong><small>Seal here. Share anywhere.</small></span>
+  <ChevronRight size={17} aria-hidden/>
+ </button>
+ {!report&&<><p>Start with work you want public. Share your profile with your invite and earn a commission on qualifying plan upgrades. Joining is free.</p></>}
  {link&&<LinkKit link={link}/>}
  {report&&!link&&<p>{report.status==='active'?'Set up your public profile to share a profile invite.':'Your Receiz affiliate status is '+report.status+'. Sharing is unavailable.'}</p>}
  {report&&<Activity report={report}/>}
@@ -125,6 +172,10 @@ export function CreatorCircle({identity,invite,onClose}:{identity:OpenIdentity;i
  </>}
  {message&&<p role="alert">{message}</p>}
  {selected&&!unfinished&&<p>Invite {selected} selected. <button className="text-button" onClick={()=>{forgetInvite(identity.walletReceivingAddress?.()??uid);setSelected(undefined);}}>Remove invite</button></p>}
- <a className="text-button" href="/creator-circle/">How it works & creator kit <ArrowUpRight size={14}/></a>
- </div>;
+ <a className="text-button" href="/creators#studio">Creator kit & first-week plan <ArrowUpRight size={14}/></a>
+ </div>
+ {!invite&&studio===identity&&<AssetCreationSheet active={active} onClose={closeStudio}>
+  <CreateAsset identity={identity} active={active} marketItems={marketItems} onClose={closeStudio} onRefresh={onRefresh}/>
+ </AssetCreationSheet>}
+ </>;
 }

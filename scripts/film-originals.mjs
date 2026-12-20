@@ -3,8 +3,8 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 
-// Build-time links from the accepted Showcase rows. The download is always
-// the player's exact file. Only the file itself carries the film's proof.
+// Build-time links from the accepted Showcase rows. A mobile rendition is
+// playback only. Downloads always retain the published film with its proof.
 let editions;
 function originals(){
  return editions??=JSON.parse(readFileSync('scripts/film-originals.json','utf8'));
@@ -69,6 +69,6 @@ export async function filmFeedScript(films,media=Object.keys(originals())){
   return {title,poster,media:key,path:filmOriginal(key).path};
  });
  const [script,styles]=await Promise.all(['film-feed.mjs','film-feed.css'].map(name=>readFile(join('scripts',name),'utf8')));
- const code=script+'\ninstallFilmFeed('+JSON.stringify(editions)+','+JSON.stringify(styles)+');\nexport function init(){}\n';
+ const code=script+'\nexport const showCreatorFilm=installFilmFeed('+JSON.stringify(editions)+','+JSON.stringify(styles)+');\nexport function init(){}\n';
  return code;
 }

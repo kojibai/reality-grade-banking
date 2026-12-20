@@ -51,9 +51,9 @@ export function LiveActions({ currencyActivity, action, identity, wallet, onClos
   else if (action.kind === 'business') body = <BusinessUpgradePanel identity={identity} onOpenAssistant={onOpenAssistant} active={active}/>;
   else if(action.kind==='profile'&&action.creators){
     titles.profile=action.invite?'Creator invite':'Creator Circle';
-    body=<Suspense fallback={<p>Opening Creator Circle…</p>}><CreatorCircle identity={identity} key={identity.binding.artifactSha256+':'+(action.invite??'')} invite={action.invite} onClose={onClose}/></Suspense>;
+    body=<Suspense fallback={<p>Opening Creator Circle…</p>}><CreatorCircle identity={identity} active={active} onRefresh={onRefresh} marketItems={marketItems} key={identity.binding.artifactSha256+':'+(action.invite??'')} invite={action.invite} onClose={onClose}/></Suspense>;
   }
-  else if (action.kind === 'profile') body = <IdentityProfile active={active} accountUid={wallet?.userId} vaultsEntry={action.vaults} onUseSendNearby={onOpen?amount=>onOpen({kind:'send',nearbyGuide:{amount}}):undefined} onVaultsEntryConsumed={onVaultsEntryConsumed} identity={identity} onForget={onForget} onRefresh={onRefresh} />;
+  else if (action.kind === 'profile') body = <IdentityProfile active={active} marketItems={marketItems} accountUid={wallet?.userId} vaultsEntry={action.vaults} onUseSendNearby={onOpen?amount=>onOpen({kind:'send',nearbyGuide:{amount}}):undefined} onVaultsEntryConsumed={onVaultsEntryConsumed} identity={identity} onForget={onForget} onRefresh={onRefresh} />;
   else if (action.kind === 'currency') body = <CreateAsset marketItems={marketItems} active={active} identity={identity} onRefresh={onRefresh} onClose={onClose} />;
   else if(action.kind==='market-trade') body=<MarketTradeFlow key={`${identity.binding?.artifactSha256}:${action.marketItemId}:${action.side}`} identity={identity} wallet={wallet} intent={{itemId:action.marketItemId,side:action.side,title:marketItems.find(item=>item.id===action.marketItemId)?.title??'Proof object'}} onRefresh={onRefresh}/>;
   else if (action.kind === 'trade') body = <LiveOwnership identity={identity} mode={action.mode} initialDigest={action.assetId} onRefresh={onRefresh} />;

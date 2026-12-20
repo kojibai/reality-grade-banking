@@ -34,6 +34,8 @@ it('keeps a distinct source, download and asset route for every film',()=>{
  expect(records.length).toBe(index.chapters.filter(c=>c.id.startsWith('watch-')).length+1);
  for(const key of ['path','sourceDigest','sha256'] as const)expect(new Set(records.map(row=>row[key])).size).toBe(records.length);
  const circle=readFileSync('public/creator-circle/index.html','utf8');
- expect(circle.match(/data-original href=/g)).toHaveLength(2);
+ expect(circle.match(/data-original href=/g)).toHaveLength(1);
+ expect(circle).toContain('data-open-circle-film');
+ expect(circle).not.toContain('<dialog id="player"');
  expect(circle).toContain('download="intro.mp4" href="/creator-circle/intro.mp4"');
 });

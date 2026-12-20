@@ -53,7 +53,7 @@ async function mount(invite?:string){
  const host=document.createElement('div'),root=createRoot(host);
  const upgradeTwin=vi.fn(async()=>({accountUid:uid,twinAccess:false,creator:creatorReport(summary),invite}));
  const identity={upgradeTwin,knownProfile:()=>({username:'studio'}),walletReceivingAddress:()=>uid} as unknown as OpenIdentity;
- await act(async()=>root.render(<CreatorCircle identity={identity} invite={invite} onClose={()=>{}}/>));
+ await act(async()=>root.render(<CreatorCircle identity={identity} onRefresh={vi.fn()} invite={invite} onClose={()=>{}}/>));
  function button(label:string){
   const found=[...host.querySelectorAll('button')].find(el=>el.textContent===label);
   if(!found)throw Error('Missing button '+label+' in '+host.textContent);
@@ -88,5 +88,28 @@ it('requires explicit acceptance and keeps removal effective on returning from p
   await act(async()=>ui.button('Back to invite').click());
   expect(selectedInvite(uid)).toBeUndefined();
   expect(ui.button('Use invite & see plans')).toBeTruthy();
+ }finally{await ui.close();}
+});
+
+it('personalizes each campaign without dropping disclosure, tracking code or plan status',async()=>{
+ const ui=await mount();
+ try{
+  await act(async()=>ui.button('Get my free link').click());
+  const select=ui.host.querySelector('select')!;
+  expect(select.options.length).toBe(6);
+  const copy=vi.fn(async(_value:string)=>{});
+  vi.stubGlobal('navigator',{clipboard:{writeText:copy}});
+  const seen=new Set<string>();
+  for(let n=0;n<select.options.length;n++){
+   await act(async()=>{select.value=String(n);select.dispatchEvent(new Event('change',{bubbles:true}));});
+   await act(async()=>ui.button('Copy caption and link').click());
+   const text=copy.mock.calls[n][0];
+   expect(text.startsWith('Ad · I earn a commission')).toBe(true);
+   expect(text.endsWith('https://bankeiz.com/studio/?via='+code)).toBe(true);
+   seen.add(text);
+  }
+  expect(seen.size).toBe(6);
+  expect(ui.host.querySelector('.creator-totals')?.textContent).toBe('Pending$37.25');
+  expect(ui.upgradeTwin).toHaveBeenCalledOnce();
  }finally{await ui.close();}
 });

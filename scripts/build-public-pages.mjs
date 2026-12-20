@@ -25,7 +25,7 @@ import {crystallizePublicDiagrams} from './crystal-diagrams.mjs';
 import {meetingPage,meetingContent,meetingPreviewCss} from './meeting-page.mjs';
 import {bankingPage,bankingContent} from './banking-page.mjs';
 import {guidePage,guideFilmEntries,guideContent,guideStyles} from './user-guide-page.mjs';
-import {writeFilmRoutes} from './film-routes.mjs';
+import {writeFilmRoutes,creatorPage} from './film-routes.mjs';
 import {bindFilmOriginals,originalStyles} from './film-originals.mjs';
 import {writeFilmWatchPages} from './film-watch-pages.mjs';
 import {productPreviewCss} from './product-walkthrough.mjs';
@@ -315,6 +315,8 @@ const bankCss = Object.fromEntries(await Promise.all(bankStyles.map(async url =>
 const bankContent = bankHtml.match(/<div id="root">([\s\S]*?)<\/div><noscript>/)[1];
 const bankHead = bankHtml.match(/<head>([\s\S]+)<\/head>/)[1];
 const directMarketingEntries=captureDirectMarketingEntries(publicPages);
+const circle=await creatorPage();
+publicPages['/creators/']={...circle,head:circle.head.replace('<style data-public-page-style="film-circle">',`<link rel="stylesheet" href="${cssUrl}"><style data-public-page-style="film-circle">`)+footerAppearanceStyle+`<script src="${jsUrl}" defer></script>${valueBoot}`};
 const footerTargets=new Set([...footerGroups.flatMap(group=>group.links),...footerNotices]
  .map(([,href])=>href).filter(path=>path.startsWith('/')));
 footerTargets.add('/learn/reality-grade-banking/');
@@ -436,10 +438,13 @@ const libraryResult=await writeClientWorkLibrary({outdir:'dist',pages:clientWork
 console.log(`Built ${libraryResult.pages} complete static client-work resources and ${libraryResult.downloads} usable text downloads, without app startup payloads.`);
 await mkdir('dist/ledger/proofs',{recursive:true});
 await writeFile('dist/ledger/proofs/index.html',runtimeDocumentHtml(runtimeDocuments.get('/ledger/proofs/'),'ledger'));
+const creatorDocument=await readFile('dist/creators/index.html','utf8');
+await mkdir('dist/circle',{recursive:true});
+await Promise.all(['circle','creator-circle'].map(path=>writeFile('dist/'+path+'/index.html',creatorDocument)));
 await bindFilmOriginals('dist',guideFilmEntries);
 const filmPaths=await writeFilmWatchPages({outdir:'dist',origin,films:guideFilmEntries});
 await writeFilmRoutes('dist',filmPaths);
-const urls = [...metadataPages.filter(page=>!page.noindex).map(page=>page.path),'/analytics/','/vote/',...assetPaths,...filmPaths,'/creator-circle/'];
+const urls = [...metadataPages.filter(page=>!page.noindex).map(page=>page.path),'/analytics/','/vote/',...assetPaths,...filmPaths,'/creators'];
 if(urls.length>50000)throw Error('SITEMAP_PARTITION_REQUIRED');
 // Omit lastmod rather than claiming that a build or a live pulse rewrote every
 // guide. Canonical publication dates can be added when they are source-backed.

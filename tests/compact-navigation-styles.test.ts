@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import{act}from'react';import{readFileSync}from'node:fs';import{expect,it,vi}from'vitest';import{compactNavigation}from'../scripts/compact-navigation.mjs';
+import{act}from'react';import{readFileSync}from'node:fs';import{expect,it,vi}from'vitest';import{compactNavigation,shareNestedStyleParts}from'../scripts/compact-navigation.mjs';
 const css='.account{color:#14283f;padding:24px}',publicCss='.public{color:#244cdb}',head=`<title>Guide</title><link rel="canonical" href="https://bankeiz.com/guide/"><style data-public-page-style="guide">${css}${publicCss}</style>`;
 const source=()=>compactNavigation({pages:{'/guide/':{title:'Guide',head,content:'<main>Guide <a href="/">Your account</a></main>'}},bank:{head:'<title>Bankeiz</title><link rel="canonical" href="https://bankeiz.com/">',content:'<main>Account</main>',entry:'/unused-bank.js',styles:['/account.css'],css:{'/account.css':css}}});
 it('shares exact stylesheet bytes between public heads and the retained Bank without changing either destination',()=>{const result=source(),decode=(value:any)=>Array.isArray(value)?value.map(part=>typeof part==='number'?result.styles[part]:part).join(''):value;expect(decode(result.pages['/guide/'].head)).toBe(head);expect(decode((result.bank.css as Record<string,unknown>)['/account.css'])).toBe(css);expect(result.styles.filter(value=>value===css)).toHaveLength(1);expect(result.bank.styles).toEqual(['/account.css']);});
@@ -108,4 +108,15 @@ it('carries long line and fill coordinates once and restores the exact SVG',()=>
  const parts=packed.pages['/explore/'].content;
  expect(packed.styles.filter(part=>part===steps)).toHaveLength(1);
  expect(Array.isArray(parts)&&parts.map(part=>typeof part==='number'?packed.styles[part]:part).join('')).toBe(svg);
+});
+
+it('shares nested style bytes in the home packet without changing either destination',()=>{
+ const shared=Array.from({length:70},(_,i)=>'.item-'+i+'{content:"}";padding:'+i+'px}').join('');
+ const styles=['@media(min-width:400px){'+shared+'}', '@container(min-width:20rem){'+shared+'.extra{color:blue}}'];
+ const pages={'/a/':{head:[0],content:''},'/b/':{head:[1],content:''}};
+ const output=shareNestedStyleParts({styles,pages,bank:{head:'',content:''}});
+ for(const [i,key] of Object.keys(pages).entries()){
+  expect(output.pages[key].head.map((ref:number)=>output.styles[ref]).join('')).toBe(styles[i]);
+ }
+ expect(output.styles.join('').length).toBeLessThan(shared.length+150);
 });

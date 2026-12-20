@@ -1,3 +1,4 @@
+import {withAppAppearance} from './app-appearance.mjs';
 import {filmFeedScript} from './film-originals.mjs';
 import {guideContent,guideStyles,guideFilmEntries} from './user-guide-page.mjs';
 import {learnArticle} from './learn-template.mjs';
@@ -10,6 +11,16 @@ export function userGuidePageDevPlugin(){
     configureServer(server){
       server.middlewares.use(async(req,res,next)=>{
         const path=(req.url??'').split('?')[0].replace(/\/$/,'');
+        if(['/creators','/circle','/creator-circle'].includes(path)){
+          try{
+            const {creatorPage}=await import('./film-routes.mjs');
+            const {head,content}=await creatorPage();
+            const css=await (await import('node:fs/promises')).readFile('src/styles/site-footer-appearance.css','utf8');
+            res.setHeader('Content-Type','text/html; charset=utf-8');
+            res.end(withAppAppearance('<!doctype html><html><head>'+head+'<style>'+css+'</style><script type="module" src="/learn/film-feed.js"></script><script type="module" src="/creator-circle/circle.js"></script></head><body data-bank-surface="learn" style="margin:0">'+content+'</body></html>'));
+          }catch(error){next(error);}
+          return;
+        }
         if(path==='/learn/film-feed.js'){
           try{res.setHeader('Content-Type','text/javascript; charset=utf-8');res.end(await filmFeedScript(guideFilmEntries));}
           catch(error){next(error);}

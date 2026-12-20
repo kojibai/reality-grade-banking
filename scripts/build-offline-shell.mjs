@@ -152,7 +152,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     if(intelligenceGuide)urls.add(intelligenceGuide.artwork.replace('.webp','-600.webp'));
     if(canonicalPath==='/business/client-management/')urls.add('/learn/twin-intelligence/client-management-600.webp');
     if(canonicalPath==='/your-twin/')urls.add('/learn/twin-intelligence/twin-brain-600.webp');
-    const knownGuide=!!intelligenceGuide||[agenticFinancePage.path,governanceGuide.path,'/invitation/','/registry/','/build/','/accept/','/pay/',bookingGuidePage.path,emailGuidePage.path,matterPage.path].includes(canonicalPath)||canonicalPath===momentsPage.path||canonicalPath===meetingPage.path||standardPages.some(page=>page.path===canonicalPath)||outcomePages.some(page=>page.path===canonicalPath)||['/merchant/','/protect/','/vaults/','/id/','/guide/'].includes(canonicalPath)||cooperative||path==='/business/'||canonicalPath===directoryPage.path||businessFitPages.some(page=>page.path===path)||path==='/learn/guides/'||learningPages.some(page=>learningPath(page)===path),category=assetCategories.some(item=>item.path===path);
+    const knownGuide=!!intelligenceGuide||[agenticFinancePage.path,governanceGuide.path,'/invitation/','/registry/','/build/','/accept/','/pay/',bookingGuidePage.path,emailGuidePage.path,matterPage.path].includes(canonicalPath)||canonicalPath===momentsPage.path||canonicalPath===meetingPage.path||standardPages.some(page=>page.path===canonicalPath)||outcomePages.some(page=>page.path===canonicalPath)||['/merchant/','/protect/','/vaults/','/id/','/guide/','/creators/'].includes(canonicalPath)||cooperative||path==='/business/'||canonicalPath===directoryPage.path||businessFitPages.some(page=>page.path===path)||path==='/learn/guides/'||learningPages.some(page=>learningPath(page)===path),category=assetCategories.some(item=>item.path===path);
     if(canonicalPath===directoryPage.path)urls.add('/learn/business-fit.js');
     const standaloneGuide=standaloneMarketingEntryPaths.includes(canonicalPath);
     if (!standaloneGuide && !/^\/learn\/(?:[a-z0-9-]+\/)?$/.test(path) && !['/legal/','/schemas/','/discover/','/feed/','/explore/','/ledger/','/analytics/','/verify/','/receipt/'].includes(path)&&!knownGuide&&!relationshipGuide&&!category) throw Error('OFFLINE_PUBLIC_ROUTE_INVALID:'+path);
@@ -162,6 +162,10 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
     const originalGuide=['/learn/receiz-id/','/learn/proof-objects/','/learn/reserve-and-settlement/'].includes(path);
     const retained=physical((category||path==='/market-cap/')?'/explore/':(knownGuide||relationshipGuide)&&!originalGuide?'/learn/':path);
     urls.add(retained); pages[path] = retained; if (path !== '/') pages[path.slice(0, -1)] = retained;
+  }
+  if(pages['/creators/']){
+    for(const path of ['/circle','/circle/','/creator-circle','/creator-circle/'])pages[path]=pages['/creators/'];
+    urls.add('/films/bankeiz-earn-from-originals.webp');
   }
   for(const [alias,path] of Object.entries(publicRouteAliases)){
     const retained=pages[path];if(!retained)continue;pages[alias]=retained;pages[alias.slice(0,-1)]=retained;

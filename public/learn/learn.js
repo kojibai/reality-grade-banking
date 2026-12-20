@@ -1,6 +1,6 @@
 // Presentation only: no identity reads, requests, account changes, or third-party runtime.
 (() => {
-  const root = document.documentElement;
+  const root = document.documentElement,has=selector=>document.querySelector(selector);
 
 
   const filmDisclosure = '[data-learn-film]';
@@ -82,18 +82,21 @@
     reveals.forEach(node => revealObserver.observe(node));
     root.classList.add('motion-ready');
 
+    revealHash();
+  };
+  function revealHash(){
+      // Restrict selectors to a DOM id, including malformed hashes.
       let id; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
       const target = document.getElementById(id);
       target?.querySelectorAll('.reveal').forEach(node => node.classList.add('visible'));
       target?.classList.add('visible');
-  };
+  }
   configureMotion();
   window.addEventListener('receiz-learn:page', configureMotion);
   const economyControls='[data-learning-step],[data-example-input]', artwork='[data-af-charge]:not([data-af-ready])';
   let learningReady=false;
   const loadPublic=file=>file&&import('/learn/'+file+'.js').then(module=>{module.init();if(file==='economy')learningReady=true;return true;}).catch(()=>{});
   const fit=()=>{
-    const has=selector=>document.querySelector(selector);
     loadPublic(has('[data-public-script]')?.dataset.publicScript||(has('.meet-public')?'meet':has('[data-coop]')?'cooperatives':has('.moments-page')?'moments':''));
     if(has('[data-economy-interfaces],[data-economy-circle],[data-economy-numbers],'+economyControls))loadPublic('economy');
     if(has('.film-origin'))loadPublic('film-feed');
@@ -105,26 +108,21 @@
   fit();addEventListener('receiz-learn:page',fit);
   const learnFirst=event=>{
     const target=event.target;
-    const file=!learningReady&&target.closest?.(economyControls)?'economy':target.closest?.(artwork)&&'charged-artwork';
+    const file=event.isTrusted&&target.closest?.('[data-open-circle-film]')&&!has('.film-circle [data-film-feed]')
+      ?'film-feed':!learningReady&&target.closest?.(economyControls)?'economy':target.closest?.(artwork)&&'charged-artwork';
     // Preserve the original pointer coordinates when an action beats its module.
     if(file)void loadPublic(file).then(ready=>{if(ready&&target.isConnected)target.dispatchEvent(new event.constructor(event.type,event));});
   };
   document.addEventListener('click',learnFirst);document.addEventListener('input',learnFirst);
   reducedMotion.addEventListener?.('change', configureMotion);
-  addEventListener('hashchange', () => {
-    // Restrict selectors to a DOM id, including malformed user-supplied hashes.
-    let id; try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
-    const target = document.getElementById(id);
-    target?.classList.add('visible');
-    target?.querySelectorAll('.reveal').forEach(node => node.classList.add('visible'));
-  });
+  addEventListener('hashchange',revealHash);
   const visibility = () => root.classList.toggle('document-hidden', document.hidden);
   visibility();
   document.addEventListener('visibilitychange', visibility);
   let scheduled = false;
   const readProgress = () => {
     scheduled = false;
-    const header = document.querySelector('.learn-header'), progress = document.querySelector('.reading-progress');
+    const header = has('.learn-header'), progress = has('.reading-progress');
     header?.classList.toggle('scrolled', scrollY > 12);
     if (progress) {
       const range = root.scrollHeight - innerHeight;
@@ -166,7 +164,7 @@
   let bankLoaded = !!bankRoot, bankUrl = '/', bankFocus = null;
   let bankLoading = null;
   const bankAvailable=()=>bank.entry||bankLoaded;
-  const pathname = path => aliases[path=path.endsWith('/')?path:path+'/']||(path==='/explorer/'?'/explore/':path==='/observatory/'?'/analytics/':path);
+  const pathname = path => aliases[path=path.endsWith('/')?path:path+'/']||(path==='/explorer/'?'/explore/':path==='/observatory/'?'/analytics/':path==='/creator-circle/'||path==='/circle/'?'/creators/':path);
   const assetMetadata=new Map(),assetEntries=new Map();
   const profileNames=new Set(reserved);
   const profileName=path=>{const match=/^\/(?:u\/)?([a-z0-9_]{3,24})\/?$/.exec(path);return match&&(path.startsWith('/u/')||!(pages[pathname(path)]||profileNames.has(match[1])))?match[1]:null;};

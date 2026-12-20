@@ -21,6 +21,11 @@ for(const button of choices)button.onclick=()=>{
  period=button.dataset.period;paint();
 };
 paint();
+for(const button of root.querySelectorAll('[data-copy-script]'))button.onclick=async()=>{
+ const quote=button.closest('details').querySelector('blockquote');
+ try{await navigator.clipboard.writeText(quote.textContent);button.textContent='Copied';}
+ catch{getSelection().selectAllChildren(quote);button.textContent='Select Copy on your device';}
+};
 const disclosure='Ad · I earn a commission on qualifying plan upgrades through this link.\n\n';
 const ideas=[
  [$('hook').textContent,$('brief').textContent,$('caption').textContent.slice(disclosure.length)],
@@ -37,14 +42,9 @@ $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('caption').textContent);$('copied').textContent='Copied';}
  catch{getSelection().selectAllChildren($('caption'));$('copied').textContent='Select Copy on your device';}
 };
-const dialog=$('player'),video=dialog.querySelector('video');
-$('watch').onclick=()=>{
- dialog.showModal();
- if(!video.hasAttribute('src'))video.src='/creator-circle/intro.mp4';
- video.play().catch(()=>{video.controls=true;});
-};
-$('close').onclick=()=>dialog.close();
-dialog.onclose=()=>video.pause();
-dialog.onclick=e=>{if(e.target===dialog||e.target.closest('a[data-original]'))dialog.close();};
 }
-if(document.body.hasAttribute('data-creator-circle'))initCircle(document.body);
+export function init(){
+ const root=document.querySelector('.film-circle')??(document.body.hasAttribute('data-creator-circle')?document.body:null);
+ if(root)initCircle(root);
+}
+init();

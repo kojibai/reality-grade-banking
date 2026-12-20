@@ -63,7 +63,13 @@ export function compactNavigation(input, {installedAppearance} = {}) {
 // Chunk factoring can place the same rules inside different emitted styles.
 // Share their exact text at build time. The existing flat reference decoder
 // still joins only the visited destination; CSS and its cascade stay identical.
-function shareStyleParts(input){
+// Home carries no second bank.css map. Factor the remaining shared text
+// inside differently wrapped media queries after the initial rule pass.
+// Braces are just split points here. Consumers always join the exact bytes.
+export function shareNestedStyleParts(input){
+ return shareStyleParts(input,value=>value.split(/(?<=\})/));
+}
+function shareStyleParts(input,splitNested){
  const split=value=>{
   const parts=[];let start=0,depth=0,quote='',comment=false;
   for(let i=0;i<value.length;i++){
@@ -77,11 +83,11 @@ function shareStyleParts(input){
   }
   if(start<value.length)parts.push(value.slice(start));return parts;
  };
- const pieces=input.styles.map(value=>value.length>=1024?split(value):[value]),members=new Map();
+ const pieces=input.styles.map(value=>value.length>=1024?(splitNested??split)(value):[value]),members=new Map();
  pieces.forEach((parts,index)=>{for(const part of new Set(parts)){if(!members.has(part))members.set(part,[]);members.get(part).push(index);}});
  // Keep adjacent rules shared by the same chunks as one exact text run.
  // This avoids replacing a shared block with hundreds of small references.
- const grouped=pieces.map(parts=>{const result=[];let key='',text='';for(const part of parts){const owners=members.get(part),next=owners.length>1?owners.join(','):'';if(next!==key&&text){result.push(text);text='';}key=next;text+=part;}if(text)result.push(text);return result;}),counts=new Map();
+ const grouped=pieces.map(parts=>{const result=[];let key='',text='';for(const part of parts){const owners=members.get(part),next=owners.length>1&&(!splitNested||part!=='}')?owners.join(','):'';if(next!==key&&text){result.push(text);text='';}key=next;text+=part;}if(text)result.push(text);return result;}),counts=new Map();
  for(const parts of grouped)for(const part of parts)if(part.length>=128)counts.set(part,(counts.get(part)??0)+1);
  const styles=[],indices=new Map(),intern=value=>{if(!indices.has(value)){indices.set(value,styles.length);styles.push(value);}return indices.get(value);};
  const mappings=grouped.map((parts,index)=>{

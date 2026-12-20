@@ -32,7 +32,12 @@ try{
      }
     }
    };
-   await page.goto(url+'creator-circle/',{waitUntil:'domcontentloaded'});
+   await page.goto(url+'creators/',{waitUntil:'domcontentloaded'});
+   await page.waitForSelector('[data-open-circle-film]');
+   await page.waitForFunction(()=>document.querySelector('.film-circle [data-film-feed]'));
+   assert.equal(await page.locator('.film-circle').evaluate(el=>el.getBoundingClientRect().top),0);
+   assert.equal(await page.locator('.circle-footer [data-bank-theme-toggle]').count(),1);
+   assert.equal(await page.locator('.circle-brief').count(),6);
    await fit('body');
    assert.equal(movies.length,0);
    await page.locator('#count').evaluate(n=>{n.value=5;n.dispatchEvent(new Event('input'));});
@@ -42,13 +47,29 @@ try{
    for(const tab of await page.locator('[data-idea]').all()){
     await tab.click();assert.match(await page.locator('#caption').textContent(),/^Ad · I earn/);
    }
-   await page.locator('#watch').click();
-   await page.waitForFunction(()=>document.querySelector('dialog video').currentTime>0);
-   assert.equal(await page.locator('dialog a[data-original]').getAttribute('href'),chapters.find(r=>r.id==='watch-intro').original);
-   assert.equal(await page.locator('dialog [download]').getAttribute('href'),'/creator-circle/intro.mp4');
-   await page.locator('#close').click();
-   await page.waitForFunction(()=>document.querySelector('dialog video').paused);
-   await page.goto(url+'learn/#tour=economy',{waitUntil:'domcontentloaded'});
+   await page.locator('#watch').tap();
+   const circle=page.locator('.bank-film-reel');
+   await circle.waitFor();
+   assert.equal(await circle.locator('video').count(),1);
+   assert.equal(await circle.locator('h2').textContent(),'Creator Circle');
+   await page.waitForFunction(()=>document.querySelector('.bank-film-reel video').currentTime>0);
+   assert.equal(await circle.locator('a[data-original]').getAttribute('href'),chapters.find(r=>r.id==='watch-intro').original);
+   assert.equal(await circle.locator('[download]').getAttribute('href'),'/creator-circle/intro.mp4');
+   await circle.getByRole('button',{name:'Close film feed'}).click();
+   await circle.waitFor({state:'detached'});
+   const nav=[];
+   page.on('request',req=>{if(req.isNavigationRequest()&&req.frame()===page.mainFrame())nav.push(req.url());});
+   await page.locator('.circle-footer [data-bank-theme-toggle]').click();
+   assert.equal(await page.locator('html').getAttribute('data-bank-appearance'),'dark');
+   await page.locator('.circle-footer a[href="/learn/"]').click();
+   await page.waitForURL(url+'learn/');
+   await page.locator('a[href="/creators"]').first().click();
+   await page.waitForSelector('.film-circle');
+   await page.locator('.circle-footer [data-bank-theme-toggle]').click();
+   assert.equal(await page.locator('html').getAttribute('data-bank-appearance'),'light');
+   await page.locator('.film-circle a[href="/learn/#tour=economy"]').click();
+   await page.waitForURL(url+'learn/#tour=economy');
+   assert.deepEqual(nav,[]);
    const title=page.locator('[data-day-title]'),video=page.locator('[data-bank-tour] video');
    await page.locator('.day-results button[aria-current]').waitFor();
    assert.equal(await page.locator('.day-results button').count(),chapters.length);

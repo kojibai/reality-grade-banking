@@ -24,7 +24,7 @@ it('adds the theme button and the matching GitHub version link only when the pag
 
 it('lists Creator Circle once alongside Get paid in the Banking footer',()=>{
  const footer=parse(siteFooterHtml('/learn/'));
- const invites=footer.querySelectorAll('a[href="/creator-circle/"]');
+ const invites=footer.querySelectorAll('a[href="/creators"]');
  expect(invites).toHaveLength(1);
  expect(invites[0].textContent).toBe('Creator Circle');
  const banking=[...footer.querySelectorAll('nav[aria-label="Banking footer links"] a')];

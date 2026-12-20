@@ -61,7 +61,7 @@ for(const [i,[name,at]] of scenes.entries()){
 filters.push(scenes.map((_,i)=>'[v'+i+']').join('')+'concat=n='+scenes.length+':v=1:a=0[cut]','[cut][0:v]overlay=shortest=1:format=auto,format=yuv420p[v]');
 const score=7;
 filters.push('['+score+':a]volume=0.29[music]','['+(score+1)+':a]aresample=44100,highpass=f=65,volume=1.32[voice]','[music][voice]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.92:level=false:latency=1[sound]');
-const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','720x1280','-r',String(fps),'-i','pipe:0',...sources,'-f','s16le','-ar',String(rate),'-ac','1','-i',join(work,'audio'),'-i',voice,'-filter_complex',filters.join(';'),'-map','[v]','-map','[sound]','-c:v','libx264','-threads','4','-preset','fast','-crf','19','-c:a','aac','-b:a','128k','-movflags','+faststart',folder+'intro.mp4'],{stdio:['pipe','inherit','inherit']});
+const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','720x1280','-r',String(fps),'-i','pipe:0',...sources,'-f','s16le','-ar',String(rate),'-ac','1','-i',join(work,'audio'),'-i',voice,'-filter_complex',filters.join(';'),'-map','[v]','-map','[sound]','-c:v','libx264','-threads','4','-preset','fast','-r','24','-level:v','3.1','-crf','19','-c:a','aac','-b:a','128k','-movflags','+faststart',folder+'intro.mp4'],{stdio:['pipe','inherit','inherit']});
 const done=once(ff,'exit');
 const time=t=>'00:00:'+String(t).padStart(2,'0')+'.000';
 let cues='WEBVTT\n';
@@ -88,5 +88,7 @@ for(let index=0;index<scenes.length;index++){
 ff.stdin.end();
 if((await done)[0]!==0)throw Error('Creator film encoding failed');
 await writeFile(folder+'intro.en.vtt',cues);
+// Lightweight mobile playback. Preserve the exact signed edition for Save.
+execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',folder+'intro.mp4','-map','0:v:0','-map','0:a:0','-vf','scale=540:960:flags=lanczos','-c:v','libx264','-preset','slow','-threads','2','-crf','22','-profile:v','main','-pix_fmt','yuv420p','-level:v','3.1','-g','48','-maxrate','1200k','-bufsize','1800k','-c:a','copy','-movflags','+faststart',folder+'watch.mp4']);
 execFileSync('ffmpeg',['-v','error','-y','-ss','2','-i',folder+'intro.mp4','-frames:v','1','-quality','90',folder+'poster.webp']);
 await rm(work,{recursive:true,force:true});

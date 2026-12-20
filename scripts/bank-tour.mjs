@@ -119,7 +119,7 @@ const questions=[
   "Start with work you own. Check its signed history, offer a paid booking or sell from your profile. A qualifying referral earns separately. No view count guarantees a sale or payout.",
   "creator-circle",
   "Explore Creator Circle",
-  "/creator-circle/"
+  "/creators/"
  ]
 ];
 export function bankTour(){

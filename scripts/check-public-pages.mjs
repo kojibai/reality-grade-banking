@@ -279,7 +279,20 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
   assert.deepEqual(opened.shared?[opened.shared]:routeHtml.match(sharedExamplePattern),sharedExampleBank,`Cold ${path} keeps the same shared walkthrough destinations`);
   if(entry.runtime)assert.ok(!output.includes('<link rel="stylesheet" href="/learn/learn.css'),path+' must paint without loading Learn styles.');
   assert.deepEqual(opened.navigation, entry.runtime?{...carriedNavigation,learnCss}:carriedNavigation, `Public navigation differs at ${path}`);
-  if (path === '/schemas/') {
+  if(path==='/creators/'){
+    const {creatorPage}=await import('./film-routes.mjs');
+    const creator=await creatorPage();
+    assert.equal(entry.content,creator.content,'Creator Circle carries the complete header, studio, film and compact footer.');
+    assert.ok(entry.head.includes('data-public-page-style="film-circle"'));
+    assert.ok(entry.content.includes('href="/#account/profile/creators"'));
+    assert.equal(entry.content.match(/data-bank-theme-toggle/g)?.length,1);
+    assert.ok(entry.head.includes('rel="canonical" href="https://bankeiz.com/creators"'));
+    const image='/creator-circle/creator-circle-v1.png';
+    for(const key of ['property="og:image"','name="twitter:image"'])assert.ok(entry.head.includes(key+' content="https://bankeiz.com'+image+'"'));
+    const png=await readFile('dist'+image);
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[1200,630]);
+    for(const alias of ['circle','creator-circle'])assert.equal(await readFile('dist/'+alias+'/index.html','utf8'),output);
+  } else if (path === '/schemas/') {
     assert.ok(entry.content.includes('class="schema-header"'),'Reference retains its own existing header');
     assert.ok(entry.head.includes('<style data-public-page-style="schemas">'),'Reference styles travel with the carried page');
     assert.ok(!entry.head.includes('href="/schemas/schemas.css"'),'No new stylesheet request is required on reference navigation');

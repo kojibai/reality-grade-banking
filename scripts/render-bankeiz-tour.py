@@ -132,10 +132,10 @@ import textwrap
 library={x['file']:x for x in json.loads((tmp/'films.json').read_text())}
 # Routes outside the operating manual.
 routes=dict(profiles='/learn/your-account/',discovery='/explore/',restart='/learn/banking-outage/',email='/email/',proposal='/proposals/',agreement='/sign-agreements/',invoice='/business/invoices/',handover='/learn/resources/project-handover/',store='/accept-payments/',physical='/learn/physical-assets/',currency='/docs/assets/',vote='/learn/governance/',community='/coops/',analytics='/analytics/')
-routes['creator-circle']='/creator-circle/'
+routes['creator-circle']='/creators/'
 actions={
  'learn':('Find a task','/guide/'),'get-paid':('Request payment','/learn/get-paid/'),
- 'intro':('Get a free creator link','/creator-circle/'),
+ 'intro':('Get a free creator link','/creators/'),
  'public-profile':('Explore public profiles','/explore/'),
  'sign-and-inspect-an-original':('Try the signing guide','/learn/earn-from-originals/'),
  'open-the-proof':('Inspect a real file','/learn/earn-from-originals/#inspect-an-original'),
