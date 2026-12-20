@@ -117,3 +117,19 @@ it('shows setup only in Identity and hides Twin options before saving and after 
   expect(host.textContent).not.toContain('Connected tools');
  }finally{await act(async()=>root.unmount())}
 });
+
+it('includes all 12 provider marks inside Connections with text labels and no external image requests',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(async()=>root.render(<Connections identity={fixture()} active initial="directory"/>));
+  const logos=[...host.querySelectorAll<HTMLImageElement>('.connect-brand img')];
+  expect(logos).toHaveLength(12);
+  expect(new Set(logos.map(icon=>icon.src)).size).toBe(12);
+  for(const icon of logos){
+   expect(icon.alt).toBe('');
+   expect(icon.closest('button')?.textContent).toBeTruthy();
+   expect(icon.src).toMatch(/^data:image\/svg\+xml/);
+  }
+  expect(host.querySelectorAll('.connect-row')).toHaveLength(15);
+ }finally{await act(async()=>root.unmount())}
+});

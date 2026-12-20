@@ -1,7 +1,8 @@
 import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {ChevronRight,ChevronLeft,Plus,RefreshCw,Check,ShieldCheck,Link2,Layers,Mail,CalendarDays,Landmark,Brain,FileText} from 'lucide-react';
+import {ChevronRight,ChevronLeft,Plus,RefreshCw,Check,ShieldCheck,Link2,Layers,Webhook,Plug,Brain,FileText} from 'lucide-react';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {providerClient,names,oauth,authorizationURL,capabilities,channel,type Link,type Entry,type Provider} from '../../receiz/connections';
+import {marks} from './provider-marks';
 import './connections.css';
 
 const groups: [string,Provider[]][]=[
@@ -13,8 +14,13 @@ const groups: [string,Provider[]][]=[
 const labels:Record<string,string>={draft:'Draft email',send:'Send email',create:'Create contact',update:'Update contact',ask:'Answer with selected context',schedule:'Add calendar event',read:'Read records',import:'Import records',receive:'Receive signed updates',checkout:'Accept merchant payments',write:'Add a record',twin:'Share selected records with my Twin'};
 const issues:Record<string,string>={popup_blocked:'Allow the provider window and try again.',proof_unavailable:'This sealed copy is unavailable on this device.',provider_not_configured:'This provider hasn’t been configured on Receiz yet.',permission_required:'Review permissions for this connection.',twin_access_required:'Allow Twin access on each selected source first.',connection_changed:'The connection changed. Refresh before continuing.',already_connected:'Already connected. Remove the old connection before replacing it.',reconnect_required:'Reconnect this provider to continue.',owned_twin_premium_required:'Your plan needs Twin access for this action.',request_expired:'This review expired. Start again.',invalid_address:'Check the email address.',invalid_contact:'Enter the provider contact ID.',import_capacity:'Choose up to 250 records at a time.',provider_refused:'The provider declined the request. Check the account permissions.'};
 function Mark({p}:{p:Provider}){
- const Icon=p==='gmail'?Mail:p==='calendar'?CalendarDays:p==='file'?FileText:capabilities[p].includes('ask')?Brain:groups[1][1].includes(p)?Landmark:Layers;
- return <span className="connect-mark"><Icon size={20}/></span>
+ if(p==='file'||p==='webhook'||p==='custom'){
+  const Icon=p==='file'?FileText:p==='webhook'?Webhook:Plug;
+  return <span aria-hidden="true" className="connect-mark"><Icon size={20}/></span>
+ }
+ return <span aria-hidden="true" className="connect-mark connect-brand" data-provider={p}>
+  <img src={marks[p]} width={24} height={24} alt="" draggable={false}/>
+ </span>
 }
 type ActionResult={status:string};
 type View='home'|'directory'|'settings'|'activity'|'twin';
@@ -43,7 +49,7 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  function go(to:View,provider?:Provider){
   if(provider)select(provider);
   setView(to);notice('');issue('');setSecret('');setWaiting(false);code('');next('');setBalances(undefined);inspect(undefined);
-  const host=root.current?.closest('.sheet-body');if(host)host.scrollTop=0;
+  const host=root.current?.closest('.sheet');if(host)host.scrollTop=0;
  }
  async function task(action:()=>Promise<void>){
   if(lock.current)return;lock.current=true;setBusy(true);issue('');notice('');
@@ -164,7 +170,7 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  <button className="connect-row" onClick={()=>void task(async()=>{
  if(detail?.entry.digest===r.digest){inspect(undefined);return}
  const result=await read({op:'record',digest:r.digest});if(result.digest!==r.digest||result.provider!==r.provider)throw Error('record_mismatch');inspect({entry:r,row:result.row})
- })}><span>{r.title}<small>{names[r.provider]} · {r.reference||'Imported'}{r.project?' · Linked':''}</small></span><ChevronRight size={16}/></button>
+ })}><Mark p={r.provider}/><span>{r.title}<small>{names[r.provider]} · {r.reference||'Imported'}{r.project?' · Linked':''}</small></span><ChevronRight size={16}/></button>
  {detail?.entry.digest===r.digest&&<div className="connect-detail"><RecordSummary entry={r} row={detail.row}/>
  {r.project&&<><strong>Related records</strong>{records.filter(x=>x.project===r.project&&x.digest!==r.digest).map(x=><p key={x.digest}>{names[x.provider]} · {x.title}</p>)}<button className="text-button" onClick={()=>void task(async()=>{await read({op:'unlink',digest:r.digest});await refresh()})}>Unlink this record</button></>}
  {identity.sealRecordExport&&<><button className="secondary-button" onClick={()=>void task(async()=>{

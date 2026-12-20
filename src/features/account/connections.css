@@ -23,3 +23,10 @@
 .connections summary{padding:16px 0;color:var(--blue);cursor:pointer}
 .connections [role=alert]{color:var(--bank-danger,#a01e33)}
 .connections [role=status],.connections [role=alert]{background:var(--surface);border-radius:14px;padding:12px}
+
+.connections .connect-brand{background:#fff;box-shadow:inset 0 0 0 1px #172b4515}
+.connections .connect-brand img{display:block;object-fit:contain}
+.connections .connect-brand:is([data-provider=stripe],[data-provider=salesforce]) img{width:34px}
+.connections .connect-brand:is([data-provider=gmail],[data-provider=gemini]) img{width:27px;height:27px}
+.connections .connect-activity .connect-brand{width:32px;height:32px;border-radius:10px}
+.connections .connect-activity .connect-brand img{max-width:24px;max-height:19px}
