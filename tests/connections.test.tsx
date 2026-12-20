@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import {act} from 'react';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {createRoot} from 'react-dom/client';
 import {it,expect,vi,afterEach} from 'vitest';
 import Connections from '../src/features/account/Connections';
@@ -240,4 +242,56 @@ it('keeps QuickBooks history across an interrupted disconnect, cold reopen and e
   await tap('Activity');expect(host.textContent).toContain(record.title);
   expect(api.mock.calls.map(([input])=>input.op)).toEqual(['list','remove','list','remove','list']);
  }finally{await act(async()=>root.unmount())}
+});
+
+it('shows Coming soon only on unavailable additions and updates on a readiness-only response',async()=>{
+ const ready={unavailable:['stripe','quickbooks','custom'],stripeCheckout:false};
+ const api=vi.fn(async(_input:Record<string,unknown>):Promise<Record<string,unknown>>=>({...snapshot,head:'one',readiness:ready}));
+ const id=fixture(api),host=document.createElement('div'),root=createRoot(host);
+ const button=(name:string)=>[...host.querySelectorAll('button')].find(b=>b.textContent?.trim().startsWith(name))!;
+ try{
+  await act(async()=>root.render(<Connections identity={id} active/>));
+  expect(button('Stripe').disabled).toBe(false);
+  expect(button('Stripe').textContent).toContain('Connected');
+  await act(async()=>button('Add a provider').click());
+  for(const name of ['Gmail','Google Calendar','Stripe','QuickBooks','Custom API']){
+   expect(button(name).textContent).toContain('Coming soon');
+   expect(button(name).disabled).toBe(true);
+   await act(async()=>button(name).click());
+  }
+  expect(button('HubSpot').disabled).toBe(false);
+  expect(api).toHaveBeenCalledTimes(1);
+  api.mockResolvedValueOnce({owner,head:'one',unchanged:true,canOperate:true,readiness:{...ready,googleApproved:true}});
+  await act(async()=>{await providerClient(id).list()});
+  expect(button('Gmail').disabled).toBe(false);
+  expect(button('Google Calendar').disabled).toBe(false);
+  expect(button('QuickBooks').disabled).toBe(true);
+  expect(api).toHaveBeenCalledTimes(2);
+ }finally{await act(async()=>root.unmount())}
+});
+
+it('clears callback fragments, distinguishes errors and only signals the initiating window',()=>{
+ const script=readFileSync('public/connections-return.js','utf8');
+ const run=(hash:string)=>{
+  const status={textContent:''},code={textContent:''},sent:string[]=[],clear=vi.fn(),closed=vi.fn();
+  class Bus{
+   constructor(name:string){expect(name).toBe('bankeiz-connections-'+owner)}
+   postMessage(message:string){expect(clear).toHaveBeenCalledOnce();sent.push(message)}
+   close(){closed()}
+  }
+  runInNewContext(script,{location:{hash:'#'+hash,pathname:'/connections-return.html'},history:{replaceState:clear},
+   document:{documentElement:{dataset:{}},getElementById:()=>status,querySelector:()=>code},window:{addEventListener:()=>{}},
+   matchMedia:()=>({matches:false}),BroadcastChannel:Bus});
+  expect(clear).toHaveBeenCalledWith(null,'','/connections-return.html');
+  return {status:status.textContent,code:code.textContent,sent,closed};
+ };
+ expect(run('expired').status).toContain('expired');
+ expect(run('failed').status).not.toContain('cancelled');
+ expect(run('failed.'+owner).sent).toEqual(['failed']);
+ expect(run('cancelled.'+owner).sent).toEqual(['cancelled']);
+ expect(run('cancelled.'+owner).closed).toHaveBeenCalledOnce();
+ const ticket='a'.repeat(43),result=run(ticket+'.'+owner);
+ expect(result.sent).toEqual([ticket]);expect(result.code).toBe(ticket);
+ expect(run(ticket+'.'+owner+'.other').sent).toEqual([]);
+ expect(run(ticket+'.invalid').code).toBe('');
 });

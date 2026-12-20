@@ -6,7 +6,12 @@ export type Provider=keyof typeof names;
 export const capabilities:Record<Provider,string[]>={
  gmail:['read','draft','send'],calendar:['read','schedule'],hubspot:['read','create','update'],salesforce:['read','create','update'],stripe:['read','checkout'],square:['read'],paypal:['read'],shopify:['read'],quickbooks:['read'],openai:['ask'],anthropic:['ask'],gemini:['ask'],custom:['read','write'],webhook:['receive'],file:['import']
 };
-export type Readiness={hostedBookings?:boolean;unavailable:Provider[];stripeCheckout:boolean};
+export type Readiness={googleApproved?:boolean;hostedBookings?:boolean;unavailable:Provider[];stripeCheckout:boolean};
+// Older deployments know which credentials exist but not Google review status.
+export function comingSoon(p:Provider,readiness?:Readiness){
+ if((p==='gmail'||p==='calendar')&&readiness?.googleApproved!==true)return true;
+ return readiness?readiness.unavailable.includes(p):p==='stripe'||p==='quickbooks'||p==='custom';
+}
 export type Link={id:string;label?:string;sync_error?:string|null;provider:Provider;revision:string;permissions:Record<string,string>};
 export type Entry={digest:string;channel?:string;provider:Provider;seq:number;project:string|null;title:string;reference:string};
 export type Action={id:string;action:string;channel:string;status:string;external_reference?:string};
