@@ -15,7 +15,8 @@ import {AmountInput} from '../components/AmountInput';
 import {formatMoney} from '../core/money';
 import type {CheckoutRequest,CheckoutReturn} from '../receiz/checkout-request';
 import {OriginalDownload} from './OriginalDownload';
-import {buildFixedSaleUrl,type FixedSaleFields} from '../receiz/fixed-checkout';
+import {publicCounterRequestStatus} from '../receiz/counter/status';
+import {buildFixedSaleUrl,createFixedSale,type FixedSaleFields} from '../receiz/fixed-checkout';
 const sameSale=(a?:FixedSaleFields,b?:FixedSaleFields)=>a===undefined?b===undefined:b!==undefined&&a.saleId===b.saleId&&a.recipientUserId===b.recipientUserId&&a.username===b.username&&a.amountUsdCents===b.amountUsdCents&&a.currency===b.currency&&a.schema===b.schema&&a.originalId===b.originalId&&a.originalSha256===b.originalSha256;
 import {emptyCheckoutSnapshot,type CheckoutSnapshot,type CheckoutReceipt as Receipt} from '../receiz/checkout-state';
 import type {OpenIdentity} from '../receiz/native-identity';
@@ -42,7 +43,7 @@ export function HostedCheckout({request,identitySession,returnContext,onPaid,emb
  const[counterStatus,setCounterStatus]=useState<'open'|'paid'|'cancelled'|'legacy'|null>(initialCounterStatus??null),[counterStatusError,setCounterStatusError]=useState('');const counterStatusFlight=useRef<Promise<'open'|'paid'|'cancelled'|'legacy'>|null>(null);
  const [rail,setRail]=useState<ProviderMode>(request.counter?providerMode??'bank':'bank');
  const selectedRail=useRef(rail);
- const readCounterStatus=()=>counterStatusFlight.current??=(async()=>{const [{createFixedSale},{publicCounterRequestStatus}]=await Promise.all([import('../receiz/fixed-checkout'),import('../receiz/counter/transport')]);return publicCounterRequestStatus(await createFixedSale(request.fixedSale!),value=>{
+ const readCounterStatus=()=>counterStatusFlight.current??=(async()=>{return publicCounterRequestStatus(await createFixedSale(request.fixedSale!),value=>{
    if(active.current){selectedRail.current=readProviderMode(value);setRail(selectedRail.current)}
   });})();
  const [restoredSale,setRestoredSale]=useState<FixedSaleFields|undefined>(undefined),fixedSale=restoredSale??request.fixedSale;
@@ -57,6 +58,10 @@ export function HostedCheckout({request,identitySession,returnContext,onPaid,emb
  const owner=useRef<OpenIdentity|null>(null),active=useRef(true),remove=useRef<(()=>void)|null>(null),running=useRef(false);
  async function adopt(next:OpenIdentity){
   if(!active.current)return;owner.current=next;remove.current?.();setIdentity(next);setController(null);setCardObservation(null);setReturnedReceipt(null);setOriginalPaid(false);setOfferError('');setEntryError(false);setError('');
+  // Inspection publishes a pending snapshot before it resolves. Initialize
+  // this owner's Counter view now, so a later result never undoes a tap
+  // on "Check my saved payment" while the receipt is being recovered.
+  if(request.counter)setEngaged(Boolean(returnContext));
   if(request.originalId){setRestoredSale(undefined);setSnapshot(emptyCheckoutSnapshot());setEngaged(Boolean(returnContext));setBackView(false);setMethod('balance');}
   if(!next.hostedCheckout)throw Error('Checkout could not be opened.');const api=await next.hostedCheckout();if(!active.current||owner.current!==next)return;
   remove.current=api.subscribe(()=>{if(active.current&&owner.current===next)setSnapshot(api.snapshot());});setController(api);await api.ready;if(!active.current||owner.current!==next)return;
@@ -90,7 +95,9 @@ export function HostedCheckout({request,identitySession,returnContext,onPaid,emb
   // Original entry already checked its local history and the seller quote also reports paid purchases.
   if(selectedSale&&!request.originalId){const receipt=await api.inspectFixedSale(selectedSale);if(!active.current||owner.current!==next)return;if(receipt){setReturnedReceipt(receipt);setEngaged(true);return true;}}
   const state=api.snapshot();setSnapshot(state);const pending=state.approvalHistory.length>0&&!['paid','not-sent'].includes(state.phase);
-  if((pending||Boolean(request.originalId)&&state.phase==='reviewed')&&state.approval?.recipient.username===request.username&&sameSale(state.approval.fixedSale,selectedSale)){setEngaged(Boolean(returnContext)||state.phase==='reviewed');setMethod(state.approval.method==='note'||embeddedOriginal&&state.approval.method==='card'?state.approval.method:'balance');setAmount(`${BigInt(state.approval.amountUsdCents)/100n}.${String(BigInt(state.approval.amountUsdCents)%100n).padStart(2,'0')}`);}
+  if((pending||Boolean(request.originalId)&&state.phase==='reviewed')&&state.approval?.recipient.username===request.username&&sameSale(state.approval.fixedSale,selectedSale)){
+   if(!request.counter||state.phase==='reviewed')setEngaged(Boolean(returnContext)||state.phase==='reviewed');
+   setMethod(state.approval.method==='note'||embeddedOriginal&&state.approval.method==='card'?state.approval.method:'balance');setAmount(`${BigInt(state.approval.amountUsdCents)/100n}.${String(BigInt(state.approval.amountUsdCents)%100n).padStart(2,'0')}`);}
  }
  async function openProductCheckout(isCurrent:()=>boolean){
   const held=await identitySession.restore?.();

@@ -4,11 +4,10 @@ import {readFixedSale} from '../fixed-checkout';
 import {validateCart,calculateCart} from './domain';
 import {validateCatalog,uint} from './domain';
 import type {CounterCatalogDelta,CounterCatalogTransport,CounterRequestResult} from './controller';
-import type {FixedSale} from '../fixed-checkout';
 import {readStorefrontSettingsState,type StorefrontSettings} from './storefront-settings';
 import {parseCounterFulfillment,type FulfillmentUpdate} from './fulfillment';
-export const COUNTER_PATH='/api/connect/merchant-counter';
-export type CounterRequest=(path:string,input:{method:'GET'|'POST';body?:unknown})=>Promise<unknown>;
+import {COUNTER_PATH,type CounterRequest} from './status';
+export {COUNTER_PATH,counterRequestStatus,publicCounterRequestStatus,type CounterRequest} from './status';
 const object=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 async function response(value:unknown,ownerUid:string):Promise<CounterCatalogDelta>{const r=object(value);if(r.ok!==true||r.schema!=='receiz.merchant-counter.v1'||r.ownerUid!==ownerUid||!Number.isSafeInteger(r.revision)||Number(r.revision)<0||!Array.isArray(r.items)||!r.reserved||typeof r.reserved!=='object'||Array.isArray(r.reserved)||Object.values(r.reserved).some(v=>!uint(v)))throw Error('Your Counter source is unavailable. Your saved items and carts are kept.');validateCatalog(r.items);return{revision:r.revision as number,items:r.items,reserved:r.reserved as Record<string,string>,...(r.requests===undefined?{}:{requests:await readCounterRequestIndex(r.requests,ownerUid)})};}
 export function createCounterCatalogTransport(request:CounterRequest,ownerUid:string):CounterCatalogTransport{
@@ -48,15 +47,4 @@ export function createCounterCatalogTransport(request:CounterRequest,ownerUid:st
   if(value.ok!==true||!counterProductId(value.linkId))throw Error('This buy link could not be published.');
   return value.linkId;
  },async uploadImage(file){if(file.size>10*1024*1024)throw Error('Choose an image smaller than 10 MB.');const bytes=new Uint8Array(await file.arrayBuffer());let raw='';for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));return readImage(await request(COUNTER_PATH,{method:'POST',body:{action:'image',mime:file.type,dataBase64:btoa(raw)}}));},async image(source){const digest=source.replace(/^sha256:/,'');if(!/^[a-f0-9]{64}$/.test(digest))throw Error('Invalid image source.');return(await readImage(await request(`${COUNTER_PATH}?image=${digest}`,{method:'GET'}))).bytes;}};
-}
-/** Only status is public. Catalog, cart and customer details never travel here. */
-export async function counterRequestStatus(request:CounterRequest,sale:Pick<FixedSale,'digest'|'recipientUserId'|'amountUsdCents'>):Promise<'open'|'paid'|'cancelled'|'legacy'>{
- const value=object(await request(`${COUNTER_PATH}?saleDigest=${sale.digest}`,{method:'GET'}));if(value.ok!==true||value.schema!=='receiz.merchant-counter.v1')throw Error('Checkout status is temporarily unavailable.');if(value.found===false)return'legacy';if(value.found!==true||value.saleDigest!==sale.digest||value.recipientUserId!==sale.recipientUserId||value.amountUsdCents!==sale.amountUsdCents||!['open','paid','cancelled'].includes(String(value.status)))throw Error('Checkout reference does not match.');return value.status as'open'|'paid'|'cancelled';
-}
-
-export async function publicCounterRequestStatus(sale:Pick<FixedSale,'digest'|'recipientUserId'|'amountUsdCents'>,observe?:(mode:unknown)=>void,signal?:AbortSignal){
- let mode:unknown;
- const status=await counterRequestStatus(async(path,init)=>{const response=await fetch('/api/bank/native'+path,{method:init.method,credentials:'omit',cache:'no-store',signal:signal??AbortSignal.timeout(10000)});if(response.status===404)return{ok:true,schema:'receiz.merchant-counter.v1',found:false};if(!response.ok)throw Error('Checkout status is temporarily unavailable.');const body=await response.json();mode=body?.providerMode;return body;},sale);
- if(status!=='legacy')observe?.(mode);
- return status;
 }

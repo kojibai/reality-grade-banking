@@ -46,7 +46,7 @@ function CounterSession({identity,onBack,visible=true,initialRegisterView,backLa
    if(!selected||seen.current===selected.request.digest)return 'unchanged';
    const native=controller.check(signal,[selected.request.saleId]);
    if(!connected.current||selected.receipts.length||selected.requestStatus!=='open')return native;
-   const status=import('../../receiz/counter/transport').then(async({publicCounterRequestStatus})=>{
+   const status=import('../../receiz/counter/status').then(async({publicCounterRequestStatus})=>{
     let stripe=false;
     const phase=await publicCounterRequestStatus(selected.request,mode=>{stripe=mode==='provider'},signal);
     if(current&&!signal.aborted&&stripe&&phase==='paid'&&controller.snapshot().active?.request.digest===selected.request.digest){
