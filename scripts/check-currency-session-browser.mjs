@@ -1,0 +1,130 @@
+import {build} from 'esbuild';
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import assert from 'node:assert/strict';
+
+// Local stress fixture. The navigation chrome, sheet, price and Ledger
+// components are real. Synthetic owner records never reach an external API.
+// Half-hour jumps exercise resume behavior rather than every elapsed timer.
+const app=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
+ import React,{useState} from 'react';
+ import {createRoot} from 'react-dom/client';
+ import {ConsoleShell} from './src/components/ConsoleShell';
+ import {CurrencySheet} from './src/features/assets/CurrencySheet';
+ import {NeuronPreview} from './src/features/messages/NeuronPreview';
+ import {Ledger} from './src/features/ledger/Ledger';
+ import {createHeldSourceView} from './src/receiz/held-source-view';
+ import {appendCurrencyObservation} from './src/receiz/currency-observations';
+ import {neuronAssetId as id} from './src/receiz/public-asset-page';
+ import {twinCreditsSession} from './src/receiz/twin-credits-session';
+ import './src/styles/tokens.css';
+ import './src/styles/app.css';
+ import './src/styles/features.css';
+ const noop=()=>{},empty=[],observations=new Map();
+ const currency={policy:{kind:'fixed-reserve-pool',neuronSpreadBps:50,priceUsdCentsPerUnit:'1',issueOnPurchase:true}};
+ const data={deposit:0,receipts:0};
+ let receipt;
+ for(let i=1;i<=500;i++){
+   receipt={transactionId:'transaction-'+i,kaiUPulse:String((15000000+i*100)*1e6),
+    review:{request:{kind:'buy-currency',quantityMicro:'100000000'},terms:{debitUsdCents:'100',neuronQuote:{priceMicros:10000+i%17}}},
+    assetAfter:{id,status:'active',currency,ownerQuantityMicro:String(i*100000000),supplyMicro:'500000000000'}};
+   appendCurrencyObservation(observations,receipt);
+ }
+ const snapshots=Object.assign([receipt],{observations});
+ const records=Array.from({length:500},(_,i)=>({source:'actions',id:'actions:transaction-'+(i+1),sourceId:'transaction-'+(i+1),kind:'asset.buy-currency',
+  authority:'account-source-projection',time:'2026-11-01T00:00:00Z',actor:null,title:'Bought',detail:'',sourceUrl:null,evidence:{},amountUsdCents:'100',
+  kaiUpulse:String((15000000+(i+1)*100)*1e6),pulse:null,details:{currency:{symbol:'NEU',assetId:id,quantityMicro:'100000000',neuronEvent:'buy',tradeUsdCents:'100',priceUsdCentsPerUnit:'1'}}})).reverse();
+ const personalHistory={available:true,records,completeAtSealedHead:true};
+ const deposits=createHeldSourceView({assertOpen:noop,read:async()=>{data.deposit++;return empty;}});
+ const receipts=createHeldSourceView({assertOpen:noop,read:async()=>{data.receipts++;return snapshots;}});
+ const identity={operations:{},binding:{artifactSha256:'f'.repeat(64)},walletReceivingAddress:()=>'owner',knownDeposits:deposits.known,readHeldDeposits:deposits.read,connectedCurrencyReceipts:receipts};
+ twinCreditsSession(identity).reflectBalance({personal:'3',purchased:'3',visitors:'0',totalRemaining:'3',grantRemaining:'0'});
+ function App(){
+   const [open,setOpen]=useState(false),[activity,setActivity]=useState(null),[panel,navigate]=useState('account');
+   return <ConsoleShell panel={panel} onNavigate={navigate} onDeposit={noop} onProfile={noop}>
+     <div hidden={panel!=='account'}><NeuronPreview active={panel==='account'&&!open} identity={identity} items={empty} onOpen={noop} onCurrencies={()=>setOpen(true)}/></div>
+     <div hidden={panel!=='ledger'}><Ledger identity={identity} active={panel==='ledger'} initialTab="mine" currencyActivity={activity} personalHistory={personalHistory}/></div>
+     {open&&<CurrencySheet identity={identity} items={empty} active onClose={()=>setOpen(false)} onRefresh={noop} activityRef={setActivity}/>}
+   </ConsoleShell>;
+ }
+ createRoot(document.getElementById('root')).render(<App/>);
+ window.counts=data;
+ `},bundle:true,external:['/notes/*'],loader:{'.ttf':'dataurl'},write:false,outfile:'session.js',format:'esm',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'pdf-url',setup(b){
+  b.onLoad({filter:/pdf\.worker\.min\.mjs$/},()=>({contents:"export default '/worker.mjs'"}));
+}}]});
+const server=createServer((req,res)=>{
+ const file=app.outputFiles.find(f=>f.path.endsWith(req.url));
+ if(req.url==='/')res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/session.css"><div id="root"></div><script type="module" src="/session.js"></script>');
+ else if(file)res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript':'text/css'}).end(file.contents);
+ else res.writeHead(404).end();
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const origin='http://127.0.0.1:'+server.address().port;
+let browser;
+try{
+browser=await chromium.launch({headless:true,executablePath:process.env.BANK_BROWSER_EXECUTABLE});
+const c=await browser.newContext({viewport:{width:375,height:812},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+await c.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+const page=await c.newPage();
+const errors=[];
+page.on('pageerror',e=>{if(!errors.length)console.error(e.message.slice(0,200));errors.push(e.message);});
+await page.clock.install();
+await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{get:()=>false}));
+await page.goto(origin);
+await page.locator('.account-currencies').waitFor({timeout:8000});
+const cdp=await c.newCDPSession(page);
+await cdp.send('Performance.enable');
+const snapshots=[];
+const times={};
+for(let block=0;block<13;block++){
+ if(block)await page.clock.fastForward(1800000);
+ const measurements=await page.evaluate(async rounds=>{
+   const results={};
+   const tap=async (selector,index=0)=>{
+     const node=document.querySelectorAll(selector)[index];
+     if(!node)throw Error('Missing '+selector+' #'+index+' '+document.body.innerText.slice(0,260));
+     const label=node.textContent.slice(0,16)||node.ariaLabel;
+     const start=performance.now();
+     node.click();
+     await Promise.resolve();
+     void document.body.offsetHeight;
+     (results[label]??=[]).push(performance.now()-start);
+   };
+   const yieldTask=()=>new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=()=>{channel.port1.close();channel.port2.close();resolve();};channel.port2.postMessage(1);});
+   for(let i=0;i<rounds;i++){
+     await tap('.account-currencies');
+     await tap('.neuron-holdings button',0);
+     for(let j=0;j<6;j++)await tap('.neuron-holdings .periods button',j);
+     await tap('.neuron-holdings button',1);
+     await tap('.currency-tabs button',1);
+     await tap('.currency-tabs button',2);
+     await tap('.currency-event button',0);
+     await tap('.currency-event button',0);
+     await tap('.currency-tabs button',0);
+     await tap('.currency-sheet .sheet-header button');
+     for(const n of [1,3,4,0])await tap('.bottom-nav button',n);
+     if(i%4===0)for(const name of ['online','offline','pageshow','focus','bankeiz:asset-sources','bankeiz:currency-receipts'])window.dispatchEvent(new Event(name));
+     await yieldTask();
+   }
+   return results;
+ },Number(process.env.BANK_ROUNDS??12));
+ for(const [k,v] of Object.entries(measurements))(times[k]??=[]).push(...v);
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ await cdp.send('HeapProfiler.collectGarbage');
+ const {metrics}=await cdp.send('Performance.getMetrics');
+ const snapshot=Object.fromEntries(metrics.filter(m=>['JSHeapUsedSize','Nodes','JSEventListeners','Documents','TaskDuration'].includes(m.name)).map(m=>[m.name,m.value]));
+ console.log(block,snapshot.JSHeapUsedSize,snapshot.Nodes,snapshot.JSEventListeners,snapshot.Documents,snapshot.TaskDuration.toFixed(2));
+ snapshots.push(snapshot);
+}
+const stats=Object.entries(times).map(([k,t])=>[k,t.sort((a,b)=>a-b)[Math.floor(.95*t.length)],t.length]);
+console.log('p95',stats.sort((a,b)=>b[1]-a[1]).slice(0,7),'taps',stats.reduce((a,b)=>a+b[2],0));
+const counts=await page.evaluate(()=>window.counts);
+console.log(counts);
+assert.deepEqual(counts,{deposit:1,receipts:1});
+assert.equal(errors.length,0);
+const warm=snapshots[6],end=snapshots.at(-1);
+assert.equal(end.Documents,warm.Documents);
+assert.ok(end.Nodes<=warm.Nodes+100,'Retained DOM accumulated across panel visits');
+assert.ok(end.JSEventListeners<=warm.JSEventListeners+16,'Event subscriptions accumulated');
+assert.ok(end.JSHeapUsedSize<warm.JSHeapUsedSize+2*1024*1024,'Retained heap increased by over 2 MiB after warm-up');
+}finally{await browser?.close();server.closeAllConnections();server.close();}

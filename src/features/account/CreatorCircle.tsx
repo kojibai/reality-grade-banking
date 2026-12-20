@@ -5,7 +5,8 @@ import {paymentQr,paymentQrPath} from '../../receiz/payment-qr';
 import {identityProfileUsername} from '../../receiz/profile-avatar';
 import {receivingUsernameForIdentity} from '../../../native/receiz/app/lib/profile/receivingUsername.js';
 import {profilePagePath,profileUsername} from '../../receiz/account-name';
-import {creatorCode,type CreatorReport} from '../../receiz/creator-report';
+import {creatorState,getReport,prepareCreatorReport} from './creator-session';
+import type {CreatorReport} from '../../receiz/creator-report';
 import {forgetInvite,selectInvite,selectedInvite} from '../../receiz/creator-invite';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {twinUpgradeSession} from '../../receiz/twin-upgrade-session';
@@ -18,18 +19,6 @@ import './creator-circle.css';
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const plans={premium:'Premium',business:'Business',pro:'Automation'};
 const stages={pending:'Pending',approved:'Approved or hold elapsed',paid:'Paid',reversed:'Reversed'};
-const reports=new WeakMap<OpenIdentity,Promise<CreatorReport>>();
-function getReport(owner:OpenIdentity){
- const current=reports.get(owner);
- if(current)return current;
- const request=Promise.resolve().then(async()=>{
-  const result=await owner.upgradeTwin?.({action:'creator-report'});
-  if(!result?.creator||!creatorCode(result.creator.code))throw Error('REPORT_UNAVAILABLE');
-  return result.creator;
- }).finally(()=>reports.delete(owner));
- reports.set(owner,request);
- return request;
-}
 const feedPath='/learn/film-feed.js';
 type Feed={showCreatorFilm:(button:HTMLButtonElement)=>void};
 function DashboardTitle({joined}:{joined:boolean}){
@@ -119,16 +108,33 @@ function Activity({report}:{report:CreatorReport}){
  <p>Receiz handles payouts. A 45-day hold applies. Only Paid marks a recorded payout. This report adds nothing to your Wallet.</p>
  </section>;
 }
-export function CreatorCircle({identity,invite,onClose,onRefresh,active=true,marketItems}:{identity:OpenIdentity;invite?:string;onClose:()=>void;onRefresh:()=>void;active?:boolean;marketItems?:PublicMarketItem[]}){
+export function CreatorCircle(props:Parameters<typeof CreatorDashboard>[0]){
+ const id=props.identity;
+ return <CreatorDashboard key={[id.binding?.artifactSha256,id.walletReceivingAddress?.(),props.invite].join(':')} {...props}/>;
+}
+function CreatorDashboard({identity,invite,onClose,onRefresh,active=true,marketItems}:{identity:OpenIdentity;invite?:string;onClose:()=>void;onRefresh:()=>void;active?:boolean;marketItems?:PublicMarketItem[]}){
  const [studio,setStudio]=useState<OpenIdentity|null>(null);
  const closeStudio=()=>setStudio(null);
- const [report,setReport]=useState<CreatorReport>(),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const state=creatorState(identity);
+ const report=state.report;
+ const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const [plansOpen,showPlans]=useState(false);
  const alive=useRef(false),working=useRef(false);
  const uid=identity.walletReceivingAddress?.()??'';
  const [selected,setSelected]=useState(()=>selectedInvite(uid));
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
- async function submit(){
+ useEffect(()=>{
+   if(!active||invite)return;
+   const load=()=>{
+     const pending=prepareCreatorReport(identity);
+     if(pending)void submit(pending);
+   };
+   load();
+   window.addEventListener('online',load);
+   document.addEventListener('visibilitychange',load);
+   return ()=>{window.removeEventListener('online',load);document.removeEventListener('visibilitychange',load);};
+ },[active,identity,invite,state]);
+ async function submit(pending?:Promise<CreatorReport>){
   if(working.current)return;
   working.current=true;setBusy(true);setMessage('');
   try{
@@ -139,8 +145,8 @@ export function CreatorCircle({identity,invite,onClose,onRefresh,active=true,mar
     selectInvite(response.accountUid,invite);
     setSelected(invite);showPlans(true);
    }else{
-    const next=await getReport(identity);
-    if(alive.current)setReport(next);
+    await (pending??getReport(identity,state));
+
    }
   }catch{if(alive.current)setMessage(invite?'Invite unavailable. Check the link or continue without it.':'Receiz could not confirm your creator details. Try again when connected.');}
   finally{working.current=false;if(alive.current)setBusy(false);}
@@ -168,7 +174,7 @@ export function CreatorCircle({identity,invite,onClose,onRefresh,active=true,mar
  {link&&<LinkKit link={link}/>}
  {report&&!link&&<p>{report.status==='active'?'Set up your public profile to share a profile invite.':'Your Receiz affiliate status is '+report.status+'. Sharing is unavailable.'}</p>}
  {report&&<Activity report={report}/>}
- <button disabled={busy} className={report?'secondary-button':'primary-button'} onClick={()=>void submit()}>{busy?'Checking with Receiz…':report?'Refresh activity':'Get my free link'}</button>
+ {!report&&!message?<p role="status">{busy?'Preparing your profile invite…':'Your invite appears when connected.'}</p>:<button disabled={busy} className={report?'secondary-button':'primary-button'} onClick={()=>void submit()}>{busy?'Checking with Receiz…':report?'Refresh activity':'Retry connection'}</button>}
  </>}
  {message&&<p role="alert">{message}</p>}
  {selected&&!unfinished&&<p>Invite {selected} selected. <button className="text-button" onClick={()=>{forgetInvite(identity.walletReceivingAddress?.()??uid);setSelected(undefined);}}>Remove invite</button></p>}

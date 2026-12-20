@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {CurrencyActivityDetail,type CurrencyActivityTarget} from './CurrencyActivityDetail';
 import {ArrowUpRight,ChevronDown} from 'lucide-react';
 import {formatMoney,formatCurrencyUnits} from '../../core/money';
@@ -23,24 +23,16 @@ function describe({record}:LedgerPaymentGroup){
  const flow=record.authority==='account-source-projection'&&!record.accountFlowConflict?record.accountFlow:undefined;
  const transfer=record.kind==='asset.send-ownership'||/transfer/.test(record.kind);
  const title=currency?.neuronEvent==='usage'?'Used for replies':currency?.neuronEvent==='plan'?'Moved to Wallet':
-   currency?.neuronEvent==='pool'?'Pool update':topUp||record.kind==='asset.buy-currency'?'Bought':
+   currency?.neuronEvent==='pool'&&!transfer?'Pool update':topUp||record.kind==='asset.buy-currency'?'Bought':
    record.kind==='asset.sell-currency'?'Sold':transfer&&flow==='out'?'Sent':transfer&&flow==='in'?'Received':ledgerRecordTitle(record);
- const quantity=currency?.quantityMicro?formatCurrencyUnits(currency.quantityMicro):typeof credits==='string'&&/^\d+$/.test(credits)?BigInt(credits).toLocaleString():null;
+ const quantity=currency?.quantityMicro??(typeof credits==='string'&&/^\d+$/.test(credits)?credits+'000000':null);
  const cents=currency?.tradeUsdCents??(!transfer?record.amountUsdCents:null);
  return {id,symbol,title,quantity,cents,currency};
 }
 
 // The existing private Ledger owns the merge, grouping, pagination and receipt.
 // Keep a lightweight list in the sheet and hand the original row back by ID.
-export function CurrencyActivity({groups,history,onLedger,target}:{
- target:CurrencyActivityTarget;
- groups:LedgerPaymentGroup[];history?:ReturnType<typeof usePrivateHistory>;onLedger(id?:string):void;
-}){
- const [currency,setCurrency]=useState('');
- const [direction,setDirection]=useState<typeof filters[number]>('All');
- const [shown,show]=useState(20);
- const [expanded,expand]=useState<string|null>(null);
- const {labels,rows,counts}=useMemo(()=>{
+export function describeCurrencyGroups(groups:LedgerPaymentGroup[]){
    const labels=new Map<string,string>();
    const rows=new Map<LedgerPaymentGroup,ReturnType<typeof describe>>();
    for(const group of groups){
@@ -51,11 +43,40 @@ export function CurrencyActivity({groups,history,onLedger,target}:{
    const counts=new Map<string,number>();
    for(const label of labels.values())counts.set(label,(counts.get(label)??0)+1);
    return {labels,rows,counts};
- },[groups]);
- const matches=useMemo(()=>groups.filter(group=>{
+}
+export function CurrencyActivity({groups,history,onLedger,target,summary}:{
+ summary:ReturnType<typeof describeCurrencyGroups>;
+ target:CurrencyActivityTarget;
+ groups:LedgerPaymentGroup[];history?:ReturnType<typeof usePrivateHistory>;onLedger(id?:string):void;
+}){
+ const [currency,setCurrency]=useState('');
+ const [direction,setDirection]=useState<typeof filters[number]>('All');
+ const [shown,show]=useState(20);
+ const [expanded,expand]=useState<string|null>(null);
+ const {labels,rows,counts}=summary;
+ const matches=useMemo(()=>!currency&&direction==='All'?groups:groups.filter(group=>{
    const row=rows.get(group)!;
    return (!currency||row.id===currency)&&(direction==='All'||row.title===direction);
  }),[groups,rows,direction,currency]);
+ const more=useRef<HTMLButtonElement>(null);
+ const canPage=matches.length>shown||!!history?.canLoadMore;
+ const loadMore=history?.loadMore;
+ // Follow the existing private cursor only while the end is visible. A page
+ // without matching activity isn't the end of the account's history.
+ useEffect(()=>{
+   const target=more.current;
+   if(!target||!canPage||history?.busy||history?.error||typeof IntersectionObserver==='undefined')return;
+   let alive=true;
+   const observer=new IntersectionObserver(entries=>{
+     if(!alive||!entries.some(e=>e.isIntersecting))return;
+     alive=false;
+     observer.disconnect();
+     if(matches.length>shown)show(n=>n+20);
+     else void loadMore?.();
+   },{rootMargin:'180px'});
+   observer.observe(target);
+   return ()=>{alive=false;observer.disconnect();};
+ },[canPage,history?.busy,history?.error,history?.cache?.nextCursor,loadMore,matches.length,shown]);
  const open=(id?:string)=>{feedback('open');onLedger(id);};
  return <section aria-label="Currency activity" className="currency-activity">
    <header>
@@ -86,7 +107,7 @@ export function CurrencyActivity({groups,history,onLedger,target}:{
        {id===neuronAssetId?<span className="asset-mark"><NeuronGlyph/></span>:symbol?<CurrencyMark symbol={symbol}/>:null}
        <span className="row-copy"><strong>{title}{symbol?' '+symbol:''}</strong>
          <span>{when?new Date(when).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable'}</span></span>
-       <span className="currency-quote">{quantity&&symbol&&<strong>{quantity} {symbol}</strong>}
+       <span className="currency-quote">{quantity&&symbol&&<strong>{formatCurrencyUnits(quantity)} {symbol}</strong>}
          {cents!=null&&<span>{formatMoney(cents)}</span>}</span><ChevronDown size={15}/>
      </button>
      {selected&&<CurrencyActivityDetail target={target} record={record} currency={instrument} title={title} onLedger={()=>open(record.id)}/>}
@@ -95,7 +116,7 @@ export function CurrencyActivity({groups,history,onLedger,target}:{
    {!matches.length&&<p className="empty-state">{history?.busy?'Reading your history…':'No matching currency activity in your loaded history.'}</p>}
    {history?.error&&<p className="small-copy" role="status">{history.error}</p>}
    {history?.error&&<button type="button" className="text-button" disabled={history.busy} onClick={()=>void history.refresh()}>Retry history</button>}
-   {(matches.length>shown||history?.canLoadMore)&&<button type="button" className="text-button" disabled={history?.busy}
+   {canPage&&<button ref={more} type="button"  className="text-button" disabled={history?.busy}
      onClick={()=>matches.length>shown?show(n=>n+20):void history?.loadMore()}>Show more activity</button>}
    <button type="button" className="subtle-link" onClick={()=>open()}>Full currency history <ArrowUpRight size={13}/></button>
  </section>;

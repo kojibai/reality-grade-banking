@@ -13,9 +13,12 @@ function observeScroll(read:(y:number)=>void){
 }
 
 /** Direction changes affect only retained controls, never their source/list. */
-export function useScrollReveal(active:boolean,focusSelector:string,naturalAnchor?:RefObject<HTMLElement|null>,resetOnNavigation=false){
+export function useScrollReveal(active:boolean,focusSelector:string,naturalAnchor?:RefObject<HTMLElement|null>,resetOnNavigation=false,restoringY?:number){
  const [away,setAway]=useState(false);
- useEffect(()=>{if(!active){if(!naturalAnchor)setAway(false);return;}let previous=window.scrollY;
+ useEffect(()=>{if(!active){if(!naturalAnchor)setAway(false);return;}
+ // The dock already knows where it is about to restore Market. Reading
+ // scrollY after unhiding the rows would force layout before that restore.
+ let previous=restoringY??window.scrollY;
  const read=(y:number)=>{
   const delta=y-previous;
   const before=naturalAnchor?!naturalAnchor.current||naturalAnchor.current.getBoundingClientRect().top>=0:y<180;
@@ -29,6 +32,6 @@ export function useScrollReveal(active:boolean,focusSelector:string,naturalAncho
  const reset=()=>{previous=window.scrollY;setAway(false);};
  if(resetOnNavigation)window.addEventListener('receiz-bank:surface',reset);
  const stop=observeScroll(read);
- return()=>{stop();if(resetOnNavigation)window.removeEventListener('receiz-bank:surface',reset);};},[active,focusSelector,naturalAnchor,resetOnNavigation]);
+ return()=>{stop();if(resetOnNavigation)window.removeEventListener('receiz-bank:surface',reset);};},[active,focusSelector,naturalAnchor,resetOnNavigation,restoringY]);
  return {away,reveal:()=>setAway(false)};
 }

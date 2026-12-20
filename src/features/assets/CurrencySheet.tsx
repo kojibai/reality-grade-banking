@@ -102,6 +102,10 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
  const last=owned&&(balance.receipts as CurrencySnapshot).observations?.get(owned.id)?.at(-1);
  const cost=neuron?balance.basis:owned?.row?.displayBasis!=null?BigInt(owned.row.displayBasis):last&&owned?.row?.balance&&last.kai===owned.row.balance.kai
    &&last.quantity===BigInt(owned.row.balance.quantity)?last.basis:null;
+ const walletCost=neuron?balance.walletBasis:null;
+ const recorded=neuron?balance.observations?.at(-1):last;
+ const confirmedCost=cost??walletCost;
+ const lastCost=recorded?.quantity&&recorded.basis!=null?recorded.basis:null;
  const unit=owned?.row&&currencyPrice(owned.row);
  const marked=neuron?value?.cents:unit&&owned?.row?.balance?
    BigInt(shareCapitalizationUsdCents(unit,owned.row.balance.quantity)):undefined;
@@ -129,7 +133,10 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
            neuron&&value?.priceMove&&<span className={value.priceMove.color}>{value.priceMove.label} price change</span>}
         </div></>}
       {detailPrice&&<small>{neuron&&value?.prefix}{detailPrice} per {detail.symbol}{neuron&&owned?' · Estimated value':''}</small>}
-      {owned&&<div className="currency-cost"><span>Cost basis</span><strong>{cost!=null?formatMoney(String(cost)):'Unavailable'}</strong></div>}
+      {owned&&<div className="currency-cost">
+        <span>{cost!=null?'Cost basis':walletCost!=null?'Wallet cost basis':lastCost!=null?'Last recorded cost basis':'Cost basis'}</span>
+        <strong>{confirmedCost!=null||lastCost!=null?formatMoney(String(confirmedCost??lastCost)):'No purchase cost recorded'}</strong>
+      </div>}
       <div className="currency-actions">
        <button type="button" className="primary-button" disabled={!terms||neuron&&portfolio.live.at(-1)?.pool?.paused} onClick={()=>start('buy')}><Plus size={16}/>Buy</button>
        {owned&&<><button type="button" className="secondary-button" disabled={!canMove} onClick={()=>start('sell')}><Minus size={16}/>Sell</button>

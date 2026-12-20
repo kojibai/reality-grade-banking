@@ -27,13 +27,13 @@ function selectedObject(prefix:string): string | null { try { const id=location.
 const MarketCollectionRow=memo(function MarketCollectionRow({item,firstFrame,active,onOpen}:{item:PublicMarketItem;firstFrame:boolean;active:boolean;onOpen:(item:PublicMarketItem)=>void}){
  return <PublicObjectRow item={item} onOpen={onOpen} trackImpression={active} artwork={<AssetsRowArtwork item={item} initiallyNear={firstFrame}/>}/>;
 });
-type MarketProps = { currencyManagement?:CurrencyManagementContext; initialVisibleCount?:number; initialHistory?:MarketHistorySnapshot; overview?:ReactNode; mode?:'market'|'explorer';active?: boolean; onAction?: (action: UIAction) => void; source?: ReturnType<typeof usePublicMarket>;publicCategory?:{label:string;description:string};overviewOnly?:boolean;sourceActive?:boolean };
+type MarketProps = { restoringY?:number;currencyManagement?:CurrencyManagementContext; initialVisibleCount?:number; initialHistory?:MarketHistorySnapshot; overview?:ReactNode; mode?:'market'|'explorer';active?: boolean; onAction?: (action: UIAction) => void; source?: ReturnType<typeof usePublicMarket>;publicCategory?:{label:string;description:string};overviewOnly?:boolean;sourceActive?:boolean };
 export function Market(props: MarketProps) { return props.source ? <MarketView {...props} source={props.source} /> : <ConnectedMarket {...props} />; }
 function ConnectedMarket(props: MarketProps) { const source = usePublicMarket(props.active); return <MarketView {...props} source={source} />; }
-function MarketView({ initialVisibleCount, initialHistory, mode='market',active = true, sourceActive=active, onAction, source,publicCategory,overviewOnly=false,overview,currencyManagement }: MarketProps & { source: ReturnType<typeof usePublicMarket> }) {
+function MarketView({ restoringY,initialVisibleCount, initialHistory, mode='market',active = true, sourceActive=active, onAction, source,publicCategory,overviewOnly=false,overview,currencyManagement }: MarketProps & { source: ReturnType<typeof usePublicMarket> }) {
   const explorer=mode==='explorer',prefix=explorer?'#object/':'#market/public/';
   const initialCapabilities=useContext(PublicDocumentCapabilitiesContext),intersectionObserver=initialCapabilities?.intersectionObserver??typeof IntersectionObserver!=='undefined';
-  const scrollTools=useScrollReveal(active&&!overviewOnly,'.market-explorer-tools .search-field');
+  const scrollTools=useScrollReveal(active&&!overviewOnly,'.market-explorer-tools .search-field',undefined,false,restoringY);
   const bank = useContext(BankContext); const open = onAction ?? bank?.open ?? (() => {}); const { catalog, historyCatalog, status, quoteStatus, error, refresh } = source;
   const [feedOpen,setFeedOpen]=useState(false),feedMounted=useRef(false);
   useEffect(()=>{if(!active)setFeedOpen(false);},[active]);

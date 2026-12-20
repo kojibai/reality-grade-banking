@@ -278,3 +278,9 @@ it("advances a cold held sample offline once per Kai pulse without changing chec
     vi.doUnmock("../src/core/useDeviceOffline");
   }
 });
+
+it('retains every archived price between sparse live readings after reconnect',async()=>{
+ const {priceTimeline}=await import('../src/features/messages/neuron-days');
+ expect(priceTimeline([[1,8000],[3,9100],[5,9900],[7,7500]],[{pulse:3,price:9300},{pulse:6,price:9999}]))
+  .toEqual([[1,8000],[3,9300],[5,9900],[6,9999],[7,7500]]);
+});

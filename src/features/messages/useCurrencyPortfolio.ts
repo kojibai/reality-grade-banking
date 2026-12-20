@@ -60,7 +60,7 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
       return {id:row.id,title:row.title,symbol:row.symbol,quantity,kai,price,basis};
     });
     const currencies={ownerUid:owner,walletUnits:String(walletUnits),mark:held?mark??previous?.mark:undefined,
-      basis:balance.basis?.toString()??null,rows};
+      basis:balance.walletBasis?.toString()??null,rows};
     if(previous?.ownerUid===owner&&previous.walletUnits===currencies.walletUnits&&previous.mark===currencies.mark
       &&previous.basis===currencies.basis&&previous.rows.length===rows.length&&rows.every((row,i)=>{
         const prior=previous.rows[i];
@@ -68,7 +68,7 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
           &&row.title===prior.title&&row.symbol===prior.symbol&&row.basis===prior.basis;
       }))return;
     identity.retainTwinHistory(owner,{currencies});
-  },[identity,owner,watching,walletReady,others,receipts,walletUnits,held,balance.basis,mark!==undefined]);
+  },[identity,owner,watching,walletReady,others,receipts,walletUnits,held,balance.walletBasis,mark!==undefined]);
   const count=others.length+Number(held);
   const hasOthers=others.length>0;
   const revision=useSyncExternalStore(watching&&(market||hasOthers)?subscribeCurrencyPriceHistory:idle,currencyQuoteRevision,currencyQuoteRevision);

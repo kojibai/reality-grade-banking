@@ -18,11 +18,11 @@ export function receiptCurrencyLabel(receipt:NativeAssetReceipt){
 
 const noReceipts: readonly NativeAssetReceipt[] = [];
 
-export function useHeldCurrencyReceipts(identity: OpenIdentity, active: boolean) {
-  const source = identity.connectedCurrencyReceipts;
+export function useHeldCurrencyReceipts(identity: OpenIdentity|undefined, active: boolean) {
+  const source = identity?.connectedCurrencyReceipts;
   // Snapshot once per activation, including when another panel advanced it.
-  const frame=useMemo(()=>({source,receipts:source?.known()??null,settled:false}),[source,active]);
-  const [view,setView] = useState({...frame,frame});
+  const frame=useMemo(()=>({}),[source,active]);
+  const [view,setView] = useState(()=>({source,receipts:source?.known()??null,settled:false,frame}));
   useEffect(() => {
     if (!active || !source) return;
     let open = true;
@@ -41,7 +41,7 @@ export function useHeldCurrencyReceipts(identity: OpenIdentity, active: boolean)
       removeEventListener('bankeiz:currency-receipts', read);
     };
   }, [active, source, frame]);
-  const receipts = view.frame===frame ? view.receipts : frame.receipts ?? (view.source===source ? view.receipts : null);
+  const receipts = view.frame===frame ? view.receipts : source?.known() ?? (view.source===source ? view.receipts : null);
   return {receipts: receipts ?? noReceipts, ready: !source || receipts != null || view.source === source && view.settled};
 }
 

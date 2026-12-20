@@ -81,14 +81,19 @@ export function retainCurrencyPriceHistory(
   for(const [key,points] of next) {
     const previous=prices.get(key);
     if(previous?.length===points.length&&previous.every((point,index)=>
-      point.kaiUPulse===points[index].kaiUPulse&&point.at===points[index].at&&point.usdCents===points[index].usdCents&&point.pulsesPerUnit===points[index].pulsesPerUnit))continue;
+      point.kaiUPulse===points[index].kaiUPulse&&point.at===points[index].at&&point.usdCents===points[index].usdCents&&point.unitMicros===points[index].unitMicros&&point.pulsesPerUnit===points[index].pulsesPerUnit))continue;
     prices.set(key,points);
     changed = true;
   }
   if(changed)quoteRevision++;
   for (const [key, activity] of nextTrades ?? []) {
     const previous = trades.get(key);
-    if (previous?.length === activity.length && previous.every((trade,index) => trade.id === activity[index].id)) continue;
+    if (previous?.length === activity.length && previous.every((trade,index) => {
+      const next=activity[index];
+      return trade.id===next.id&&trade.side===next.side&&trade.at===next.at&&trade.kaiUPulse===next.kaiUPulse&&
+       trade.quantityMicro===next.quantityMicro&&trade.priceUsdCentsPerUnit===next.priceUsdCentsPerUnit&&
+       trade.tradeUsdCents===next.tradeUsdCents&&trade.unitMicros===next.unitMicros;
+    })) continue;
     trades.set(key, activity);
     changed = true;
   }

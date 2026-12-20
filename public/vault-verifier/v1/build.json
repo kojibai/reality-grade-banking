@@ -2148,7 +2148,7 @@
     },
     {
       "path": "src/receiz/currency-observations.ts",
-      "sha256": "80c2bd6360129bcf8cc099e0c5763858dface8c24503b124806bed4a97e011c6"
+      "sha256": "356594349558160412c59a2f74fe02ddd5bfc6174e09ac1b202e0a57b9278377"
     },
     {
       "path": "src/receiz/custody-delivery.ts",
@@ -2156,7 +2156,7 @@
     },
     {
       "path": "src/receiz/deposit-source.ts",
-      "sha256": "cefba8d8b8034ccf7835f7439ec61ba671c68a3d500e2df696e360c565fc05c2"
+      "sha256": "79a492292f98dc3c312bb28346cbc55084b3b8c1adf55b1200adae6c6a0c7eeb"
     },
     {
       "path": "src/receiz/governance-cursor.ts",
@@ -2192,7 +2192,7 @@
     },
     {
       "path": "src/receiz/native-asset-holding.ts",
-      "sha256": "3f6167abdd446715727ef0991994d853d7dedce2b0b72eb83c0d948b5cbe115b"
+      "sha256": "2b851418b36820b5f3ab22a14228956c7026c8738790277ff974c6aae762b019"
     },
     {
       "path": "src/receiz/native-asset-protocol.ts",
@@ -2425,20 +2425,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "f59a831daedc6bf801943c2c185fb121c672dbe8986f114179726627d8c3f229",
-      "bytes": 11793613
+      "sha256": "43f8b07511d6738c3cde26e21e22507a5a5491037f191b3e34cd748aa6ed25db",
+      "bytes": 11794815
     },
     "inspector.js.map": {
-      "sha256": "12706855b6fd3bcd97f6b1024decf440d981ea7b774979a54180bd1a82d5dbc7",
-      "bytes": 31046743
+      "sha256": "881626e8af49f8e54a421b485630c31605b7e27a3604318ea64e03f232855056",
+      "bytes": 31051136
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "db429a56b98b5a0299d42319c5e86f37ed13f3a93be967581eebddd3e5e7eefb",
-      "bytes": 11798463
+      "sha256": "390e66956c6b3259c57dedce37ae6df074bf402a4f47343bad4e5e0439f90579",
+      "bytes": 11799665
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",

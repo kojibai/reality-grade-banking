@@ -19,10 +19,27 @@ export async function openNativeAssetHoldingFile(file:File,owner:Pick<ReceizIden
  return {certificate,deposit:{digest:opened.sealedArtifact.artifactSha256,filename,title:a.definition.name,kind:'proof',status:'held-proof',pulse:(BigInt(certificate.issuedAtKaiUPulse)/1000000n).toString(),bytes:new Uint8Array(bytes),executionDigest:a.headSourceSha256,nativeAsset:{...(certificate.custody?{custody:certificate.custody,walletHead:certificate.holder.walletHead}:{}),assetId:a.id,quantityMicro:a.quantityMicro,lockedQuantityMicro:a.lockedAskQuantityMicro,supplyMicro:a.supplyMicro,symbol:a.definition.symbol,backingRail:a.backingRail,...(Object.hasOwn(a,'backingComponents')?{backingComponents:a.backingComponents}:{}),...(a.currency?{currency:a.currency}:{}),backingUsdCents:a.backingUsdCents,backingPhiMicro:a.backingPhiMicro,status:a.status,sourceKaiUPulse:a.headKaiUPulse,issuedAtKaiUPulse:certificate.issuedAtKaiUPulse}}};
 }
 export function selectNativeAssetHoldings(sources:readonly HeldDeposit[]):HeldDeposit[]{
+ // Keep quantity changes on the selected view, without retaining old proof
+ // bytes or using the display history to select a spendable position.
+ const positions=new Map<string,import('./currency-observations').CurrencyPositionPoint[]>();
  const current=new Map<string,HeldDeposit>(),other:HeldDeposit[]=[];
  for(const source of sources){const a=source.nativeAsset;if(!a){other.push(source);continue;}const prior=current.get(a.assetId);
+  if(a.custody==='connected-wallet'&&a.currency&&source.executionDigest){
+   const points=positions.get(a.assetId)??[];
+   if(source.currencyPositions)for(const point of source.currencyPositions)points.push(point);
+   points.push({kai:a.sourceKaiUPulse,quantity:a.quantityMicro,head:source.executionDigest});
+   positions.set(a.assetId,points);
+  }
   if(!prior||BigInt(a.sourceKaiUPulse)>BigInt(prior.nativeAsset!.sourceKaiUPulse)||a.sourceKaiUPulse===prior.nativeAsset!.sourceKaiUPulse&&source.executionDigest===prior.executionDigest&&BigInt(a.issuedAtKaiUPulse)>BigInt(prior.nativeAsset!.issuedAtKaiUPulse))current.set(a.assetId,source);
   else if(a.sourceKaiUPulse===prior.nativeAsset!.sourceKaiUPulse&&source.executionDigest!==prior.executionDigest)throw Error('BANK_ASSET_HOLDING_CONFLICT');
+ }
+ for(const [id,points] of positions){
+  const latest=current.get(id)!;
+  if(points.length<2||latest.nativeAsset?.custody!=='connected-wallet')continue;
+  points.sort((a,b)=>BigInt(a.kai)<BigInt(b.kai)?-1:BigInt(a.kai)>BigInt(b.kai)?1:0);
+  const changes=points.filter((point,index)=>!index||points[index-1].quantity!==point.quantity);
+  if(changes.length>1||changes[0].kai!==latest.nativeAsset.sourceKaiUPulse)
+    current.set(id,{...latest,currencyPositions:changes});
  }
  return [...other,...[...current.values()].filter(v=>v.nativeAsset!.custody==='connected-wallet'||v.nativeAsset!.status==='active'&&BigInt(v.nativeAsset!.quantityMicro)+BigInt(v.nativeAsset!.lockedQuantityMicro)>0n)];
 }

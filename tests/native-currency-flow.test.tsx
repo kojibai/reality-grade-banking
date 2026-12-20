@@ -922,3 +922,37 @@ it('retains Currencies on cold offline reopen until both owner reads settle, wit
    expect((await open()).known()?.twinHistory?.currencies?.rows).toEqual([]);
  }finally{await act(async()=>root.unmount());connection.mockRestore();vi.unstubAllGlobals();}
 });
+
+it('opens in USD with every wallet trade and keeps wallet cost separate from personal units offline',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ const observations=new Map<string,CurrencyObservation[]>(),field=heldCurrency();
+ const currency={...field.nativeAsset!.currency!,policy:{kind:'fixed-reserve-pool',neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+ const buy=(pulse:number,units:number,price:number)=>{
+   const receipt={transactionId:'order-'+pulse,kaiUPulse:String(pulse*1e6),
+     review:{request:{kind:'buy-currency',quantityMicro:'100000000'},terms:{debitUsdCents:'100',neuronQuote:{priceMicros:price}}},
+     assetAfter:{id:neuronAssetId,ownerQuantityMicro:String(units*1e6),status:'active',currency}} as unknown as NativeAssetReceipt;
+   appendCurrencyObservation(observations,receipt);
+   return receipt;
+ };
+ buy(100,100,8000);buy(200,200,9000);
+ const latest=buy(300,300,9500);
+ const read=vi.fn(async()=>Object.assign([latest],{observations}));
+ const source=createHeldSourceView({read,assertOpen(){}});
+ const identity={binding:{},operations:{},readHeldDeposits:async()=>[],knownDeposits:()=>[],connectedCurrencyReceipts:source} as unknown as OpenIdentity;
+ twinCreditsSession(identity).reflectBalance({purchased:'7',grantRemaining:'0',personal:'7',totalRemaining:'7',visitors:'0'});
+ try{
+   await act(async()=>root.render(<CurrencySheet identity={identity} items={[]} active onClose={()=>{}} onRefresh={()=>{}}/>));
+   expect(host.textContent).toContain('307 NEU');
+   expect(host.textContent).toContain('Wallet cost basis$3.00');
+   expect(host.textContent).not.toContain('unrealized');
+   const svg=()=>host.querySelector('.neuron-holdings svg')!;
+   expect(svg().getAttribute('aria-label')).toContain('Wallet holdings in dollars, from 0.8 to 2.85');
+   expect(svg().querySelector('path[fill="none"]')?.getAttribute('d')?.match(/ V/g)).toHaveLength(2);
+   const click=(label:string)=>act(async()=>[...host.querySelectorAll<HTMLButtonElement>('.neuron-holdings button')].find(b=>b.textContent===label)!.click());
+   await click('NEU');expect(svg().getAttribute('aria-label')).toContain('from 100 to 300');
+   await click('USD');
+   for(const period of ['1D','1W','1M','3M','1Y','All'])await click(period);
+   expect(read).toHaveBeenCalledOnce();
+ }finally{await act(async()=>root.unmount());offline.mockRestore();}
+});

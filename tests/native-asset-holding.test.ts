@@ -20,3 +20,21 @@ it('retains a connected zero-position successor so an older purchase receipt can
  heldEarlier.nativeAsset!.custody='connected-wallet';
  expect(selectNativeAssetHoldings([paidAway,heldEarlier])).toEqual([paidAway]);
 });
+
+it('retains quantity steps across verified deliveries and unordered cold restore without retaining old bytes',async()=>{
+ const {positionHistory}=await import('../src/receiz/currency-observations');
+ function point(head:string,kai:string,units:string){
+   const row=held(head,kai,units);
+   Object.assign(row.nativeAsset!,{custody:'connected-wallet',currency:{policy:{kind:'fixed-reserve-pool'}}});
+   return row;
+ }
+ const a=point('a','10','2'),b=point('b','20','3'),c=point('c','30','4');
+ const first=selectNativeAssetHoldings([a,b]);
+ const advanced=selectNativeAssetHoldings([...first,c])[0];
+ const restored=selectNativeAssetHoldings([b,c,a,b])[0];
+ expect(restored.currencyPositions).toEqual(advanced.currencyPositions);
+ expect(positionHistory([{kai:'20',transactionId:'paid',quantity:3n,basis:85n}],restored)?.map(p=>[p.quantity,p.basis]))
+   .toEqual([[2n,null],[3n,85n],[4n,null]]);
+ expect(restored.bytes).toBe(c.bytes);
+ expect(JSON.stringify(restored.currencyPositions)).not.toContain('bytes');
+});

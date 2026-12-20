@@ -176,7 +176,7 @@ it('keeps standalone pricing current and restores every collection price on retu
  localStorage.setItem('receiz-bank-public-discovery-v2',JSON.stringify(input));network.membership.mockRejectedValue(Error('offline'));network.quotes.mockRejectedValue(Error('offline'));
  const fetch=vi.fn(async(input:RequestInfo|URL)=>String(input).endsWith('/public-profile-directory/stream')?new Response(new ReadableStream(),{headers:{'content-type':'text/event-stream'}}):new Response('',{status:404}));vi.stubGlobal('fetch',fetch);
  let state!:ReturnType<typeof usePublicMarket>;const root=createRoot(document.createElement('div'));
- function Probe({selection}:{selection:string|null}){state=usePublicMarket(true,true,selection);return null;}
+ function Probe({selection}:{selection:string|null|ReadonlySet<string>}){state=usePublicMarket(true,true,selection);return null;}
  try{
   await act(async()=>root.render(<Probe selection="a"/>));
   const basis=state.historyCatalog!,requests=fetch.mock.calls.length,membershipReads=network.membership.mock.calls.length;
@@ -190,6 +190,14 @@ it('keeps standalone pricing current and restores every collection price on retu
   await act(async()=>root.render(<Probe selection={null}/>));
   expect(state.catalog!.items.map(item=>item.localValuationPulse)).toEqual([clock.pulse,clock.pulse]);
   const full=state.catalog;expect(fullRuns()).toBe(1);
+  const calculated=projection.mock.calls.length;
+  const account=new Set(['a']);
+  for(let i=0;i<32;i++){
+   await act(async()=>root.render(<Probe selection={account}/>));
+   expect(state.catalog).toBe(full);
+   await act(async()=>root.render(<Probe selection={null}/>));
+  }
+  expect(projection).toHaveBeenCalledTimes(calculated);
   for(let i=0;i<4;i++){
    await act(async()=>root.render(<Probe selection="a"/>));
    expect(state.catalog!.items[1]).toBe(basis.items[1]);

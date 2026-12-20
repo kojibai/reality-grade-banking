@@ -1,4 +1,4 @@
-import {useContext,useEffect,useRef,useState,type ReactNode,type Ref} from 'react';
+import {memo,useContext,useEffect,useRef,useState,type ReactNode,type Ref} from 'react';
 import {PublicDocumentFormatContext} from '../../core/public-document-format';
 import {ArrowDownRight,ArrowUpRight} from 'lucide-react';
 import {AssetMark} from '../../components/AssetMark';
@@ -22,14 +22,14 @@ export function PublicObjectArtwork({artworkUrl,item,eager=true,children,imageRe
  if(document&&item)return <span className="asset-mark market-object-document"><ProofPdfPreview key={document+':'+item.originalDigest} url={document} title={item.title} cacheKey={'market:'+item.id+':'+(item.originalDigest??document)}/></span>;
  return artwork||artwork===undefined&&!!artworkUrl?<span className="asset-mark market-object-artwork"><img src={artwork??undefined} alt="" loading={eager?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer" crossOrigin={artwork?.includes('/api/proof-material/packages/')?'anonymous':undefined} onError={()=>setFailedArtwork(artwork??null)}/></span>:item?.mediaKind==='moment'?<span className="asset-mark market-object-moment"><MomentCard item={item} thumbnail/></span>:<AssetMark kind="proof"/>;
 }
-function PublicObjectProvenance({item}:{item:PublicMarketItem}){
+const PublicObjectProvenance=memo(function PublicObjectProvenance({item}:{item:PublicMarketItem}){
  const format=useContext(PublicDocumentFormatContext),locale=format?.locale,options=format?{timeZone:format.timeZone}:undefined;
  const copies=item.category==='sports'&&(item.circulationCount??1)>1;
- const carried=item.sealedCopies??[],owners=[...new Set(carried.map(copy=>copy.ownerUsername?`@${copy.ownerUsername}`:copy.ownerDisplayName).filter((owner):owner is string=>!!owner))],times=carried.map(copy=>Date.parse(copy.sealedAt)).filter(Number.isFinite),first=times.length?Math.min(...times):null,last=times.length?Math.max(...times):null;
- const owner=copies&&owners.length?`${owners[0]}${owners.length>1?` +${owners.length-1} ${owners.length===2?'owner':'owners'}`:''}`:copies?'Owners vary by copy':item.ownerUsername?`@${item.ownerUsername}`:item.ownerDisplayName??'Owner not supplied';
+ const carried=copies?item.sealedCopies:undefined,owners=carried?[...new Set(carried.map(copy=>copy.ownerUsername?`@${copy.ownerUsername}`:copy.ownerDisplayName).filter((owner):owner is string=>!!owner))]:null,times=carried?.map(copy=>Date.parse(copy.sealedAt)).filter(Number.isFinite),first=times?.length?Math.min(...times):null,last=times?.length?Math.max(...times):null;
+ const owner=copies&&owners?.length?`${owners[0]}${owners.length>1?` +${owners.length-1} ${owners.length===2?'owner':'owners'}`:''}`:copies?'Owners vary by copy':item.ownerUsername?`@${item.ownerUsername}`:item.ownerDisplayName??'Owner not supplied';
  const sealed=copies&&first!==null?`Sealed ${first===last?new Date(first).toLocaleString(locale,options):`${new Date(first).toLocaleDateString(locale,options)}–${new Date(last!).toLocaleDateString(locale,options)}`}`:copies?'Sealed times vary by copy':item.sealedAt?`Sealed ${new Date(item.sealedAt).toLocaleString(locale,options)}`:'Sealed time not supplied';
  return <span className="market-object-provenance"><span>{owner}</span><span>{sealed}</span></span>;
-}
+});
 /** Shared discovery/showcase row. Pricing and ownership remain the supplied
  * source projection; opening the row never establishes transferable rights. */
 export function PublicObjectRow({item,onOpen,eagerArtwork=true,artwork,trackImpression=false}:{item:PublicMarketItem;onOpen:(item:PublicMarketItem)=>void;eagerArtwork?:boolean;artwork?:ReactNode;trackImpression?:boolean}){

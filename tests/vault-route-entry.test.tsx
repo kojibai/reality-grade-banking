@@ -31,27 +31,28 @@ it('retains a signed-out destination without auto-creating an account and opens 
  f.identity=owner('admitted');await act(async()=>{root!.render(<App/>);await vi.dynamicImportSettled();});expect(host.textContent).toContain('Create your vault');expect(location.hash).toBe('#account/profile');expect(f.create).not.toHaveBeenCalled();
 });
 
-it('carries the creator dashboard through account admission without joining or creating on arrival',async()=>{
- const upgradeTwin=vi.fn();
+it('carries the creator dashboard through account admission and loads the link only after admission',async()=>{
+ const upgradeTwin=vi.fn(async()=>({accountUid:'creator',creator:{code:'CREATOR1',status:'active',activity:[],clicks:0,paidSignups:0}}));
  await start(null,'/#account/profile/creators');
  expect(f.create).not.toHaveBeenCalled();
+ expect(upgradeTwin).not.toHaveBeenCalled();
  expect(location.hash).toBe('#account/profile/creators');
  f.identity={...owner('creator'),upgradeTwin};
  await act(async()=>root!.render(<App/>));
  await act(async()=>{await vi.dynamicImportSettled();});
- expect(host.textContent).toContain('Get my free link');
- expect(upgradeTwin).not.toHaveBeenCalled();
+ expect(host.textContent).toContain('Copy link');
+ expect(upgradeTwin).toHaveBeenCalledExactlyOnceWith({action:'creator-report'});
  expect(location.hash).toBe('#account/profile/creators');
 });
 
-it('opens the Creator Circle dashboard from Identity and returns without enrolling',async()=>{
- const upgradeTwin=vi.fn();
+it('opens the Creator Circle dashboard from Identity and reuses the link across asset creation',async()=>{
+ const upgradeTwin=vi.fn(async()=>({accountUid:'creator',creator:{code:'CREATOR1',status:'active',activity:[],clicks:0,paidSignups:0}}));
  await start({...owner('creator'),upgradeTwin},'/#account/profile');
  const open=[...host.querySelectorAll<HTMLButtonElement>('.identity-vault-entry')].find(el=>el.textContent?.includes('Creator Circle'))!;
  await act(async()=>open.click());
  await act(async()=>{await vi.dynamicImportSettled();});
  const dashboard=host.querySelector('[data-creator-explainer]')!.closest('dialog')!;
- expect(dashboard.textContent).toContain('Get my free link');
+ expect(dashboard.textContent).toContain('Copy link');
  await act(async()=>dashboard.querySelector<HTMLButtonElement>('[aria-label="Create an asset"]')!.click());
  const studio=dashboard.querySelector('.sheet--asset-studio')!;
  expect(studio.querySelector('.asset-creation')).toBeTruthy();
@@ -61,5 +62,5 @@ it('opens the Creator Circle dashboard from Identity and returns without enrolli
  await act(async()=>dashboard.querySelector<HTMLButtonElement>('[aria-label="Go back"]')!.click());
  expect(host.querySelector('[data-creator-explainer]')).toBeNull();
  expect(open.isConnected).toBe(true);
- expect(upgradeTwin).not.toHaveBeenCalled();
+ expect(upgradeTwin).toHaveBeenCalledExactlyOnceWith({action:'creator-report'});
 });

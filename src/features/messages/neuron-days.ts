@@ -4,10 +4,16 @@ export type Price=[pulse:number,price:number];
 type History={day:string;rows:Day[];prices?:Price[]};
 export function priceTimeline(archive:Price[]|undefined, recent:readonly {pulse:number;price:number}[]){
   if(!archive?.length)return [];
-  if(!recent.length||recent[recent.length-1].pulse<archive[archive.length-1][0])return archive;
-  const first=recent[0].pulse;
-  const prices=archive.filter(([pulse])=>pulse<first);
-  for(const p of recent)prices.push([p.pulse,p.price]);
+  if(!recent.length)return archive;
+  // Reconnects produce sparse recent readings. Overwrite only the same pulse.
+  const prices:Price[]=[];
+  let i=0;
+  for(const p of recent){
+    while(i<archive.length&&archive[i][0]<p.pulse)prices.push(archive[i++]);
+    if(archive[i]?.[0]===p.pulse)i++;
+    prices.push([p.pulse,p.price]);
+  }
+  while(i<archive.length)prices.push(archive[i++]);
   return prices;
 }
 const key="receiz.neurons.days.v1";

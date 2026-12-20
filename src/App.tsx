@@ -112,7 +112,9 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   // These sheets use their own data. Opening one over Account or Ledger
   // must not start repricing the entire hidden Market on every pulse.
   const accountOnly=(panel==='account'||panel==='ledger')&&
-    (!sheet||sheet.kind==='currencies'||sheet.kind==='neurons'||sheet.kind==='messages'||sheet.kind==='receive'||sheet.kind==='balance');
+    (!sheet||sheet.kind==='currencies'||sheet.kind==='neurons'||sheet.kind==='messages'||sheet.kind==='receive'||sheet.kind==='balance'
+      ||sheet.kind==='send'||sheet.kind==='profile'||sheet.kind==='deposit'||sheet.kind==='account-proof'
+      ||sheet.kind==='growth'||sheet.kind==='business'||sheet.kind==='rules');
   // The editor fully covers Market. Keep its held catalog subscription
   // for local admissions, but pause remote refresh and chart calculations.
   const creatingAsset=sheet?.kind==='currency';
@@ -174,6 +176,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
     const hash = routeHash(next);
     if (onBank && !sheet && next === panel && location.hash === hash) return;
     positions.current[panel] = scrollY;
+    if(next==='market')positions.current.market??=0;
     transientParent.current=undefined;
     const recorded=pushBankRoute(next,null);
     setPanel(next);
@@ -216,10 +219,10 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const dock=<RetainedBankNavigation onBank={onBank} panel={panel} navigate={navigate} deposit={()=>open({kind:'deposit'})}/>;
   return <><PublicProfilePortal identity={account.identity} userId={account.wallet?.userId??account.identity.walletReceivingAddress?.()??null} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} onRefresh={refreshAccountSources}/><PublicAssetTradePortal account={account}/><ConsoleShell identityImage={identityImage} active={onBank} panel={panel} onNavigate={navigate} onDeposit={() => open({ kind: 'deposit' })} onProfile={() => open({ kind: 'profile' })} onMessages={()=>open({kind:'messages'})} navigation={dock} appChrome={{updateAllowed:!sheet && !account.busy,heldPulse:account.wallet?.pulse?Number(account.wallet.pulse):undefined}}>
     <div hidden={panel !== 'account'}><LiveAccount onCurrencies={()=>open({kind:'currencies'})} neuronOwner={account.identity} neuronsActive={onBank&&panel==='account'&&!sheet} onNeurons={()=>open({kind:'neurons'})} portfolio={investments.data} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} receivedNotes={account.receivedNotes} walletHistory={account.walletHistory} historyComplete={account.historyComplete} showcase={showcase} wallet={account.wallet} busy={account.busy} error={account.error} observedAt={account.observedAt} syncPending={account.syncPending} onRefresh={() => void account.refresh()} onSend={() => open({ kind: 'send' })} onReceive={() => open({ kind: 'receive' })} onBalance={() => open({ kind: 'balance' })} onAvailability={() => open({kind:'balance',focus:'settlement'})} onAssets={() => navigate('assets')} onInvestments={() => { positions.current.assets=0; navigate('assets'); }} onLedger={() => navigate('ledger')} /></div>
-    <div hidden={panel !== 'market'}><Market source={publicMarket} active={onBank && panel === 'market' && !creatingAsset} onAction={open}
+    <div hidden={panel !== 'market'}><Market restoringY={positions.current.market} source={publicMarket} active={onBank && panel === 'market' && !creatingAsset} onAction={open}
       currencyManagement={{identity:account.identity,accountUid:account.wallet?.userId??account.identity.walletReceivingAddress?.()??null,onRefresh:refreshAccountSources}} /></div>
     <div hidden={panel !== 'assets'}><LiveAssets identity={account.identity} active={onBank && panel === 'assets'} revision={sourceRevision} investments={investments} investmentHistory={investmentHistory} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} historyItems={publicMarket.historyCatalog?.items??EMPTY_MARKET_ITEMS} pulse={publicMarket.pulse} showcase={showcase} showcaseBusy={publicMarket.status === 'loading'} accountUid={showcaseUid??null} onRefresh={refreshAccountSources} onOpen={open} /></div>
-    <div hidden={panel !== 'ledger'}><Ledger currencyActivity={onBank&&sheet?.kind==='currencies'?currencyActivity:null}
+    <div hidden={panel !== 'ledger'}><Ledger identity={account.identity} currencyActivity={onBank&&sheet?.kind==='currencies'?currencyActivity:null}
       onCurrencyLedger={()=>{positions.current.ledger=0;navigate('ledger');}} sourceReader={account.identity?.readHeldLedgerOriginal} active={onBank && panel === 'ledger'} personalHistory={personalHistory} privateHistory={privateHistory} /></div>
     {messagesMounted.current&&<MessagesPanel onVisit={destination=>{
       if(destination==='profile'||destination==='neurons')open({kind:destination});

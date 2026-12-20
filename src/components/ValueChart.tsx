@@ -9,13 +9,13 @@ function nearestPoint(points:readonly ChartPoint[],target:number,axis:'x'|'index
   while(lo<hi){const mid=(lo+hi)>>>1;if(points[mid][axis]<target)lo=mid+1;else hi=mid;}
   return points[lo>0&&target-points[lo-1][axis]<=points[lo][axis]-target?lo-1:lo];
 }
-export function ValueChart({ values, times, timeRange, compact = false, color = 'blue', interpolation = 'smooth',label = 'Account balance', description, onInspect, tooltip }: { values: number[]; times?: number[]; timeRange?: ChartTimeRange; compact?: boolean; color?: 'blue' | 'green' | 'red' | 'navy'; interpolation?:'smooth'|'step';label?: string; description?: string; onInspect?: (value: number) => void; tooltip?: (index: number) => { value: string; label: string } }) {
+export function ValueChart({ values, times, timeRange, minimumSpan = 1, compact = false, color = 'blue', interpolation = 'smooth',label = 'Account balance', description, onInspect, tooltip }: { values: number[]; times?: number[]; timeRange?: ChartTimeRange; minimumSpan?: number; compact?: boolean; color?: 'blue' | 'green' | 'red' | 'navy'; interpolation?:'smooth'|'step';label?: string; description?: string; onInspect?: (value: number) => void; tooltip?: (index: number) => { value: string; label: string } }) {
   const gradient = useId().replace(/:/g, ''), [active, setActive] = useState<number | null>(null);
   const width = 320, height = compact ? 66 : 124, pad = compact ? 6 : 12;
   const geometry = useMemo(() => {
     if (!values.length || values.some(value => !Number.isFinite(value))) return null;
     let min = values[0], max = values[0]; for (const value of values) { min = Math.min(min, value); max = Math.max(max, value); }
-    const span = Math.max(max - min, 1);
+    const span = Math.max(max - min, minimumSpan);
     const validTimes=times?.length===values.length&&times.every((time,index)=>Number.isFinite(time)&&(!index||time>=times[index-1]));
     const domain=timeRange&&Number.isFinite(timeRange.start)&&Number.isFinite(timeRange.end)&&timeRange.end>timeRange.start?timeRange:undefined;
     const start=domain?.start??times?.[0],end=domain?.end??times?.at(-1);
@@ -28,7 +28,7 @@ export function ValueChart({ values, times, timeRange, compact = false, color = 
     // earlier observation. Its timestamp and inspection remain unchanged.
     const path = points.length === 1 ? `M${pad},${points[0].y} L${width-pad},${points[0].y}` : points.map((point, i) => i === 0 ? `M${point.x},${point.y}` : interpolation==='step'?`H${plot(point.x)} V${plot(point.y)}`:`C${(points[i - 1].x + point.x) / 2},${points[i - 1].y} ${(points[i - 1].x + point.x) / 2},${point.y} ${point.x},${point.y}`).join(' ');
     return { points, path, timed, start, end, x, y };
-  }, [values, times, timeRange, compact, height, pad,interpolation]);
+  }, [values, times, timeRange, minimumSpan, compact, height, pad,interpolation]);
   if (!geometry) return <div className="chart-empty">Value history will appear here.</div>;
   const { points, path } = geometry, last = points.at(-1)!,selected=active===null?null:nearestPoint(points,Math.min(active,values.length-1),'index'),index=selected?.index??null;
   const detail = index === null ? null : tooltip?.(index) ?? { value: new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(values[index]), label };

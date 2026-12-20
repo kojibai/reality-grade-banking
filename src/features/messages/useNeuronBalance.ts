@@ -4,7 +4,7 @@ import {useHeldAssetSources} from '../assets/useHeldAssetSources';
 import {neuronAssetId} from '../../receiz/public-asset-page';
 import {twinCreditsSession} from '../../receiz/twin-credits-session';
 import type {OpenIdentity} from '../../receiz/native-identity';
-import type {CurrencySnapshot} from '../../receiz/currency-observations';
+import {positionHistory,type CurrencySnapshot} from '../../receiz/currency-observations';
 import {chartChange} from '../../core/chart-history';
 import {formatMoney} from '../../core/money';
 import {baseMicros, dollars, type Point} from './neuron-pulse';
@@ -41,12 +41,18 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,poolId?:st
  useEffect(()=>{
    if(active&&settledView)session.rememberTotal(total,walletUnits);
  },[active,settledView,total,walletUnits,session]);
- const observations=(receipts as CurrencySnapshot).observations?.get(position?.id??id??neuronAssetId);
+ const history=(receipts as CurrencySnapshot).observations?.get(position?.id??id??neuronAssetId);
+ const holding=position?.source&&'nativeAsset'in position.source?position.source:undefined;
+ const observations=useMemo(()=>positionHistory(history,holding),[history,holding]);
  const latest=observations?.at(-1);
  const source=position?.source;
  const kai=source&&('receipt'in source?source.receipt.kaiUPulse:source.nativeAsset.sourceKaiUPulse);
- const basis=!walletReady&&saved?.basis!=null&&displayed===retainedWallet?BigInt(saved.basis):!usePrevious&&personal===0n&&latest&&latest.kai===kai&&latest.quantity===displayed*1000000n?latest.basis:null;
- return {session,state,view,receipts,ready,walletReady,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis};
+ // Personal allocations have separate purchase records. They never erase
+ // wallet acquisition cost or become part of its unrealized return.
+ const walletBasis=!walletReady&&saved?.basis!=null?BigInt(saved.basis):
+   latest&&latest.kai===kai&&latest.quantity===walletUnits*1000000n?latest.basis:null;
+ const basis=displayed===(walletReady?walletUnits:retainedWallet)?walletBasis:null;
+ return {session,state,view,receipts,ready,walletReady,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis,walletBasis};
 }
 
 export type NeuronBalance=ReturnType<typeof useNeuronBalance>;

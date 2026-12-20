@@ -1,7 +1,7 @@
 import {lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {Check, ChevronDown, Download, FileText, PackageCheck} from 'lucide-react';
 import type {OpenIdentity} from '../../../receiz/native-identity';
-import {MessagingError, type NativeMessaging, type ChatMessage, type ChatAttachment} from '../../../receiz/native-messaging';
+import {mergeChatMessages, MessagingError, type NativeMessaging, type ChatMessage, type ChatAttachment} from '../../../receiz/native-messaging';
 import {proposalContentDigest, proposalEventBody, projectProposalEvents, readChatProposal, readProposalEvent, type ChatProposal, type ProposalEvent} from '../../../receiz/chat-proposal';
 import {readFixedSale, type FixedSale, type FixedSaleFields} from '../../../receiz/fixed-checkout';
 import {readChatAttachmentInfo} from '../../../receiz/chat-attachment';
@@ -18,7 +18,7 @@ export type ProposalCardProps = {identity: OpenIdentity; api: NativeMessaging; m
 type UnknownUpdate = {kind: ProposalEvent['kind']; body: string; beforeIds: readonly string[]; attachment?: ChatAttachment; stage: 'upload' | 'send'};
 type ActivityAttempt = {proposalId: string; proposalDigest: string; actorUserId: string; messageId: string; messageBody: string; attempt: UnknownUpdate};
 type View = {busy: boolean; hydrated: boolean; retentionError: boolean; digest: string | null; error: string; notice: string; unknown: UnknownUpdate | null; localMessages: readonly ChatMessage[]; sellerReceipt: MerchantPaymentEvidence | null};
-type Session = {snapshot: () => View; subscribe: (listener: () => void) => () => void; update: (change: Partial<View>) => void; verified?: {file: File; digest: string}; verification?: Promise<{file: File; digest: string}>};
+type Session = {idle:()=>boolean; snapshot: () => View; subscribe: (listener: () => void) => () => void; update: (change: Partial<View>) => void; verified?: {file: File; digest: string}; verification?: Promise<{file: File; digest: string}>};
 // This map only coalesces mounted UI operations. Native encrypted proposal-draft
 // retention below supplies cold recovery; native controllers admit all results.
 const retained = new Map<string, Session>(), anonymousKeys = new WeakMap<OpenIdentity, string>();
@@ -30,7 +30,13 @@ function sessionFor({identity, api, message}: ProposalCardProps): Session {
   if (!session) {
     let state: View = {busy: false, hydrated: false, retentionError: false, digest: null, error: '', notice: '', unknown: null, localMessages: [], sellerReceipt: null};
     const listeners = new Set<() => void>();
-    session = {snapshot: () => state, subscribe: listener => {listeners.add(listener); return () => {listeners.delete(listener);};}, update: change => {state = {...state, ...change}; for (const listener of listeners) listener();}};
+    session = {idle:()=>!listeners.size&&!state.busy&&!state.unknown&&!state.retentionError&&!state.sellerReceipt&&!state.localMessages.length, snapshot: () => state, subscribe: listener => {listeners.add(listener); return () => {listeners.delete(listener);};}, update: change => {state = {...state, ...change}; for (const listener of listeners) listener();}};
+    // Discard only idle previews. Never evict a mounted operation or
+    // an unconfirmed result to make room for a different conversation.
+    if(retained.size>=24)for(const [old,value] of retained){
+      if(value.idle())retained.delete(old);
+      if(retained.size<24)break;
+    }
     retained.set(key, session);
   }
   return session;
@@ -94,12 +100,13 @@ function ReadableProposalCard(props: ProposalCardProps & {proposal: ChatProposal
   const active = () => mounted.current && current.current.identity === identity && current.current.api === api && owner.current.identity === identity && owner.current.api === api && owner.current.messageId === message.id && owner.current.body === message.body && current.current.isCurrent();
   const assertCurrent = () => {if (!active()) throw Error('PROPOSAL_CONTEXT_CHANGED');};
   const allMessages = () => [...current.current.messages, ...session.snapshot().localMessages, ...(api.knownMessages(proposal.conversationId)?.messages ?? [])];
-  const projection = state.digest ? projectProposalEvents(proposal, state.digest, allMessages()) : null;
+  const visibleMessages = state.digest ? allMessages() : [];
+  const projection = state.digest ? projectProposalEvents(proposal, state.digest, visibleMessages) : null;
   const issuer = api.accountUid === proposal.issuer.userId, recipient = proposal.recipients.includes(api.accountUid), participant = issuer || recipient;
   const kind = proposal.draft.kind === 'invoice' ? 'Invoice' : 'Proposal', accepted = projection?.acceptedBy.includes(api.accountUid), declined = projection?.declinedBy.includes(api.accountUid), received = projection?.receivedBy.includes(api.accountUid), withdrawn = projection?.withdrawn;
   const exactCheckout = checkout?.approval?.fixedSale?.digest === proposal.fixedSale.digest && checkout.approval.accountUid === api.accountUid ? checkout : null;
   const approval = exactCheckout?.approval, funding = exactCheckout?.walletOutcome?.status === 'funding' ? exactCheckout.walletOutcome : null;
-  const deliveries = projection?.deliveryMessageIds.map(id => allMessages().find(row => row.id === id)).filter((row): row is ChatMessage => Boolean(row)) ?? [];
+  const deliveries = projection?.deliveryMessageIds.map(id => visibleMessages.find(row => row.id === id)).filter((row): row is ChatMessage => Boolean(row)) ?? [];
   const blocked = state.busy || !state.hydrated || state.retentionError;
 
   function explain(cause: unknown) {
@@ -253,13 +260,17 @@ function ReadableProposalCard(props: ProposalCardProps & {proposal: ChatProposal
     const attempt = session.snapshot().unknown; if (!attempt) return;
     const page = await api.messages(proposal.conversationId); assertCurrent();
     const digest = session.snapshot().digest ?? await proposalContentDigest(proposal); assertCurrent();
+    // Failed reconciliation often returns the same conversation. Keep only
+    // its authenticated events for this proposal, once per message.
+    const localMessages = mergeChatMessages([...session.snapshot().localMessages],
+      page.messages.filter(row => readProposalEvent(row, proposal, digest)));
     if (attempt.stage === 'upload') {
       await retainActivity(null, digest); assertCurrent();
-      session.update({unknown: null, localMessages: [...session.snapshot().localMessages, ...page.messages], notice: 'The conversation was checked. No delivery message was sent by this attempt. Choose the file again to send it.'});
+      session.update({unknown: null, localMessages, notice: 'The conversation was checked. No delivery message was sent by this attempt. Choose the file again to send it.'});
     } else {
       const found = page.messages.find(row => exactUpdate(row, attempt, digest));
       if (found) {await retainActivity(null, digest); assertCurrent();}
-      session.update({localMessages: [...session.snapshot().localMessages, ...page.messages], ...(found ? {unknown: null, notice: ''} : {notice: 'The update is not confirmed yet. Check this conversation again; the original attempt will not be repeated.'})});
+      session.update({localMessages, ...(found ? {unknown: null, notice: ''} : {notice: 'The update is not confirmed yet. Check this conversation again; the original attempt will not be repeated.'})});
     }
     if (active()) current.current.onUpdated();
   }

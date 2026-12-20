@@ -61,12 +61,10 @@ async function mount(invite?:string){
  }
  return {host,button,upgradeTwin,close:()=>act(()=>root.unmount())};
 }
-it('joins on request only, coalesces repeated taps and provides a profile, disclosure and QR',async()=>{
+it('loads the profile link, disclosure and QR automatically on dashboard entry',async()=>{
  const ui=await mount();
  try{
-  expect(ui.upgradeTwin).not.toHaveBeenCalled();
-  const join=ui.button('Get my free link');
-  await act(async()=>{join.click();join.click();});
+  expect(ui.host.textContent).not.toContain('Get my free link');
   expect(ui.upgradeTwin).toHaveBeenCalledTimes(1);
   expect(ui.upgradeTwin).toHaveBeenCalledWith({action:'creator-report'});
   expect(ui.host.querySelector('.creator-code a')?.getAttribute('href')).toEqual('https://bankeiz.com/studio/?via='+code);
@@ -94,7 +92,7 @@ it('requires explicit acceptance and keeps removal effective on returning from p
 it('personalizes each campaign without dropping disclosure, tracking code or plan status',async()=>{
  const ui=await mount();
  try{
-  await act(async()=>ui.button('Get my free link').click());
+  expect(ui.upgradeTwin).toHaveBeenCalledOnce();
   const select=ui.host.querySelector('select')!;
   expect(select.options.length).toBe(6);
   const copy=vi.fn(async(_value:string)=>{});
@@ -112,4 +110,25 @@ it('personalizes each campaign without dropping disclosure, tracking code or pla
   expect(ui.host.querySelector('.creator-totals')?.textContent).toBe('Pending$37.25');
   expect(ui.upgradeTwin).toHaveBeenCalledOnce();
  }finally{await ui.close();}
+});
+
+it('shares an in-flight report with the dashboard, restores it on reopen and keeps separate accounts isolated',async()=>{
+ const {prepareCreatorReport}=await import('../src/features/account/creator-session');
+ const upgradeTwin=vi.fn(async()=>({accountUid:uid,twinAccess:false,creator:creatorReport(summary)}));
+ const identity={upgradeTwin,knownProfile:()=>({username:'studio'}),walletReceivingAddress:()=>uid} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host);
+ const show=(id:OpenIdentity)=>act(async()=>root.render(<CreatorCircle identity={id} onRefresh={vi.fn()} onClose={()=>{}}/>));
+ try{
+   const pending=prepareCreatorReport(identity);
+   expect(prepareCreatorReport(identity)).toBe(pending);
+   await show(identity);
+   for(let n=0;n<12;n++){await act(async()=>root.render(null));await show(identity);}
+   expect(upgradeTwin).toHaveBeenCalledOnce();
+   expect(host.textContent).toContain('Copy link');
+   await act(async()=>host.querySelector<HTMLButtonElement>('.creator-panel > .secondary-button')!.click());
+   expect(upgradeTwin).toHaveBeenCalledTimes(2);
+   await show({...identity,walletReceivingAddress:()=>'someone-else'});
+   expect(host.querySelector('.creator-code')).toBeNull();
+   expect(host.textContent).not.toContain('$37.25');
+ }finally{act(()=>root.unmount());}
 });

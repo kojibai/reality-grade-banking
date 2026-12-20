@@ -16,6 +16,7 @@ import {receivingUsernameForIdentity} from '../../../native/receiz/app/lib/profi
 import {profilePagePath,profileUsername,retainedPublicProfile,knownProfilePbiAuthorship} from '../../receiz/public-profile';
 import {ProfileVotingSheet} from '../voting/ProfileVotingSheet';
 import './identity-governance.css';
+import {prepareCreatorReport} from './creator-session';
 const CreatorDashboard=lazy(()=>import('./CreatorCircle').then(module=>({default:module.CreatorCircle})));
 const PrivateVaults=lazy(()=>import('../vault/VaultExperience').then(module=>({default:module.VaultExperience})));
 
@@ -126,7 +127,7 @@ export function IdentityProfile({ marketItems, identity, onForget, onRefresh, ac
     {passkeyError&&<p className="error-message" role="alert">{passkeyError}</p>}
     {identity.vaults&&<button type="button" className="identity-vault-entry" onClick={()=>setVaultsOpen({owner:identity,mode:'home'})}><LockKeyhole size={23} strokeWidth={1.3}/><span><strong>Your vaults</strong><small>Your money. Your originals. Their proof.</small></span><ChevronRight size={16}/></button>}
     <ConnectionEntry identity={identity} active={active&&childSheetActive}/>
-    {identity.upgradeTwin&&<button type="button" className="identity-vault-entry" aria-haspopup="dialog" onClick={()=>setCreatorOpen(identity)}>
+    {identity.upgradeTwin&&<button type="button" className="identity-vault-entry" aria-haspopup="dialog" onClick={()=>{setCreatorOpen(identity);void prepareCreatorReport(identity)?.catch(()=>{});}}>
       <Orbit size={23} strokeWidth={1.4} aria-hidden="true"/><span><strong>Creator Circle</strong><small>Dashboard · Invites, earnings &amp; scripts</small></span><ChevronRight size={16} aria-hidden="true"/>
     </button>}
     {creatorOpen===identity&&<Sheet title="Creator Circle" navigation="back" active={active&&childSheetActive} onClose={()=>setCreatorOpen(null)}>

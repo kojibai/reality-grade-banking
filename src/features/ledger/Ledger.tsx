@@ -1,6 +1,10 @@
+import {includeCurrencyReceipts} from './currency-records';
+import {useHeldCurrencyReceipts} from '../assets/useHeldCurrencyReceipts';
+import {useHeldAssetSources} from '../assets/useHeldAssetSources';
+import type {OpenIdentity} from '../../receiz/native-identity';
 import type {CurrencyActivityTarget} from './CurrencyActivityDetail';
 import {createPortal} from 'react-dom';
-import {CurrencyActivity} from './CurrencyActivity';
+import {CurrencyActivity,describeCurrencyGroups} from './CurrencyActivity';
 import {LedgerPages} from './LedgerPages';
 import {neuronAssetId} from '../../receiz/public-asset-page';
 import {NeuronGlyph} from '../messages/NeuronGlyph';
@@ -76,7 +80,7 @@ const LedgerRow=memo(function LedgerRow({ liveNeuron,sourceReader,record, expand
     </section>}<LedgerInspector liveNeuron={liveNeuron} sourceReader={sourceReader} preparedReceipt={link} record={record} value={value} currentValue={/transfer|send/i.test(record.kind)||isCertificateMovement(record.kind)?ledgerCurrentAssetValue(record,valueSource):null} valuation={valuation} relations={relations} valueSource={valueSource} inApp/><LedgerExecutionRecords sourceReader={sourceReader} records={executionRecords} valueSource={valueSource} relations={relations}/><p className="body-copy small-copy">{personal ? record.origin === 'private-account' ? 'Private activity from your authenticated account. Held proof history remains authoritative.' : 'History carried by your opened Identity Record.' : 'Public source record. Inspect the original proof for independent verification.'}</p></div>}
   </div>;
 });
-export function Ledger({ currencyActivity,onCurrencyLedger,sourceReader,active = true, personalHistory = null, privateHistory,initialTab='public' }: { currencyActivity?:CurrencyActivityTarget|null;onCurrencyLedger?():void;sourceReader?:HeldLedgerOriginalReader;initialTab?:'mine'|'public';active?: boolean; personalHistory?: PersonalHistory | null; privateHistory?: ReturnType<typeof usePrivateHistory> }) {
+export function Ledger({ identity,currencyActivity,onCurrencyLedger,sourceReader,active = true, personalHistory = null, privateHistory,initialTab='public' }: { identity?:OpenIdentity;currencyActivity?:CurrencyActivityTarget|null;onCurrencyLedger?():void;sourceReader?:HeldLedgerOriginalReader;initialTab?:'mine'|'public';active?: boolean; personalHistory?: PersonalHistory | null; privateHistory?: ReturnType<typeof usePrivateHistory> }) {
   const scrollAnchor=useRef<HTMLDivElement>(null),scrollTools=useScrollReveal(active,'.ledger-scroll-tools .ledger-search',scrollAnchor);
   const [filter,setFilter]=useState<ActivityCategory>('all');
   const [historyFilter,setHistoryFilter]=useState<'all'|'out'|'in'|'currencies'>('all');
@@ -101,7 +105,16 @@ export function Ledger({ currencyActivity,onCurrencyLedger,sourceReader,active =
   // A tab switch changes the view, not the already held source relationships.
   const needsMine=prepareMine||!!currencyActivity;
   useEffect(()=>{if(currencyActivity)setPrepareMine(true);},[currencyActivity]);
-  const mine = useMemo(()=>needsMine?enrichWalletFundingContext(mergePublicRecords(privateHistory?.cache?.records ?? [], personalHistory?.records ?? []),records):noRecords,[needsMine,privateHistory?.cache?.records,personalHistory?.records,records]);
+  const readMine=active&&tab==='mine'&&!currencyActivity;
+  const local=useHeldCurrencyReceipts(identity,readMine);
+  const held=useHeldAssetSources(identity,readMine,0,identity?.readHeldDeposits??null);
+  const receipts=currencyActivity?.receipts??identity?.connectedCurrencyReceipts?.known()??local.receipts;
+  const deposits=currencyActivity?.sources??identity?.knownDeposits?.()??held.sources;
+  const accountRows=useMemo(()=>needsMine?mergePublicRecords(privateHistory?.cache?.records??[],personalHistory?.records??[]):noRecords,
+    [needsMine,privateHistory?.cache?.records,personalHistory?.records]);
+  const withCurrencies=useMemo(()=>needsMine?includeCurrencyReceipts(accountRows,receipts,deposits):noRecords,
+    [needsMine,accountRows,receipts,deposits]);
+  const mine=useMemo(()=>needsMine?enrichWalletFundingContext(withCurrencies,records):noRecords,[needsMine,withCurrencies,records]);
   const publicRelations=useMemo(()=>indexLedgerRelations(records),[records]);
   const mineRelations=useMemo(()=>indexLedgerRelations(mine),[mine]);
   const relations=tab==='mine'?mineRelations:publicRelations;
@@ -110,11 +123,14 @@ export function Ledger({ currencyActivity,onCurrencyLedger,sourceReader,active =
       record={record} valueSource={valueSource} relations={relations} expanded={expanded===record.id} onExpand={toggleExpanded}/>,
     [active,sourceReader,tab,valueSource,relations,expanded,toggleExpanded]);
   const mineGroups=useMemo(()=>groupLedgerPaymentRecords(mine),[mine]);
-  const needCurrencies=!!currencyActivity||historyFilter==='currencies';
-  const currencyGroups=useMemo(()=>needCurrencies
-    ?mineGroups.filter(group=>activityCategory(group.record)==='currencies'):[],[mineGroups,needCurrencies]);
+  // Reuse one view of the current account groups across tab changes.
+  const currencies=useMemo(()=>{
+    let groups:LedgerPaymentGroup[]|undefined,summary:ReturnType<typeof describeCurrencyGroups>|undefined;
+    const get=()=>groups??=mineGroups.filter(group=>activityCategory(group.record)==='currencies');
+    return {get,describe:()=>summary??=describeCurrencyGroups(get())};
+  },[mineGroups]);
   const visibleMine=useMemo(()=>filterLedgerGroups(historyFilter==='all'?mineGroups:historyFilter==='currencies'
-    ?currencyGroups:mineGroups.filter(group=>group.record.accountFlow===historyFilter),queries.mine),[mineGroups,currencyGroups,historyFilter,queries.mine]);
+    ?currencies.get():mineGroups.filter(group=>group.record.accountFlow===historyFilter),queries.mine),[mineGroups,currencies,historyFilter,queries.mine]);
   const openCurrencyLedger=(id?:string)=>{
     setPrepareMine(true);setTab('mine');setHistoryFilter('currencies');
     setQueries(current=>({...current,mine:id??''}));setExpanded(id??null);setShown(50);
@@ -141,7 +157,7 @@ export function Ledger({ currencyActivity,onCurrencyLedger,sourceReader,active =
     }, { rootMargin: '600px 0px' });
     observer.observe(sentinel.current); return () => { alive = false; observer.disconnect(); };
   }, [active, tab, queries.public, shown, filtered.length, busy, bootstrap, loadMore]);
-  return <>{currencyActivity&&createPortal(<CurrencyActivity target={currencyActivity} groups={currencyGroups} history={privateHistory} onLedger={openCurrencyLedger}/>,currencyActivity.node)}
+  return <>{currencyActivity&&createPortal(<CurrencyActivity target={currencyActivity} groups={currencies.get()} summary={currencies.describe()} history={privateHistory} onLedger={openCurrencyLedger}/>,currencyActivity.node)}
   <section data-history-error={privateHistory?.failureCode ?? undefined}><h1>Ledger</h1><p className="page-subtitle">Every movement keeps its story.</p><div ref={scrollAnchor} data-ledger-scroll-anchor aria-hidden="true"/><div className={'ledger-scroll-tools'+(scrollTools.away?' is-away':'')} onFocusCapture={scrollTools.reveal}><div className="segmented ledger-tabs"><button className={tab === 'mine' ? 'active' : ''} onClick={() => { setPrepareMine(true); if(tab!=='mine')resetRows(); setTab('mine'); setExpanded(null); }}>My history</button><button className={tab === 'public' ? 'active' : ''} onClick={() => { if(tab!=='public')resetRows(); setTab('public'); setExpanded(null); }}>Public</button></div>
     <LedgerSearch mine={tab==='mine'} query={queries[tab]} onChange={query=>{setQueries(current=>({...current,[tab]:query}));resetRows();}}/>
     {tab==='public'?<nav className="ledger-activity-filters" aria-label="Activity type">{ACTIVITY_FILTERS.filter(value=>value!=='currencies'||hasCurrencies).map(value=><button key={value} aria-pressed={value===activeFilter} onClick={()=>{setFilter(value);resetRows();}}>{value==='all'?'All activity':value[0].toUpperCase()+value.slice(1)}</button>)}</nav>:personalHistory?.available||privateHistory?.cache?<nav className="ledger-activity-filters" aria-label="Your activity direction">{(['all','out','in','currencies'] as const).map(direction=><button key={direction} aria-pressed={historyFilter===direction} onClick={()=>{setHistoryFilter(direction);resetRows();}}>{direction==='all'?'All':direction==='out'?'Sent':direction==='currencies'?'Currencies':'Received'}</button>)}</nav>:null}</div>
@@ -150,6 +166,6 @@ export function Ledger({ currencyActivity,onCurrencyLedger,sourceReader,active =
       {errors.length > 0 && <p className="body-copy small-copy" role="status">Some public sources are unavailable: {errors.map(source => sourceLabels[source]).join(', ')}. Retained activity stays visible.</p>}
       <div className="rows-surface ledger-public-rows"><LedgerPages active={active} groups={filtered} shown={shown} expanded={expanded} renderRow={renderRow}/>{!filtered.length && <div className="empty-state">{bootstrap || busy ? <InlineOpening label="Preparing public activity"/> : records.length ? 'No matching activity in the loaded sources.' : 'Public activity could not be retrieved. Refresh to try again.'}</div>}</div>
       <div ref={sentinel} className="public-market-sentinel" aria-hidden="true" />{(typeof IntersectionObserver === 'undefined'||!!queries.public.trim()&&shown<filtered.length) && <button className="text-button public-market-more" onClick={() => shown < filtered.length ? setShown(count => count + 50) : void loadMore()}>Show more activity</button>}
-    </> : personalHistory?.available || privateHistory?.cache ? <><div className="ledger-public-header"><span>{privateHistory?.cache ? 'Your private activity' : privateHistory ? 'Your private activity' : 'History carried by your Identity Record'}</span>{privateHistory && <button onClick={() => void privateHistory.refresh()} disabled={privateHistory.busy}><RefreshCw size={14} />Refresh</button>}</div>{privateHistory?.error && <p className="body-copy small-copy" role="status">{privateHistory.error}</p>}<div className="rows-surface ledger-personal-rows"><LedgerPages active={active} groups={visibleMine} shown={shown} expanded={expanded} renderRow={renderRow}/>{!visibleMine.length && <div className="empty-state">{privateHistory?.busy ? <InlineOpening label="Preparing your activity"/> : privateHistory?.error ? 'Your activity could not be loaded. Refresh to try again.' : queries.mine.trim() ? 'No matching activity in your loaded history.' : historyFilter==='currencies'?'No currency activity in the loaded history.':historyFilter!=='all' ? `No ${historyFilter==='in'?'received':'sent'} activity in the loaded history.` : privateHistory?.cache ? 'No account activity recorded yet.' : 'Previous activity is not available yet.'}</div>}</div><div ref={privateSentinel} className="public-market-sentinel" aria-hidden="true" />{(shown < visibleMine.length || privateHistory?.canLoadMore) && <button className="text-button" disabled={privateHistory?.busy} onClick={() => shown < visibleMine.length ? setShown(count => count + 50) : void privateHistory?.loadMore()}>{privateHistory?.busy ? 'Loading activity…' : 'Show more activity'}</button>}{active&&<a className="settings-link" href="/guide/#account-walkthrough">Received payment walkthrough</a>}</> : <div className="empty-state"><h2>Your history</h2><p>{privateHistory?.busy ? <InlineOpening label="Preparing your private activity"/> : personalHistory ? 'Your account is open. Previous activity is not available yet.' : 'Open your account to see your transactions and receipts.'}</p>{privateHistory?.error && <p className="body-copy small-copy" role="status">{privateHistory.error}</p>}{privateHistory && <button className="secondary-button" onClick={() => void privateHistory.refresh()} disabled={privateHistory.busy}>Retry history</button>}</div>}
+    </> : personalHistory?.available || privateHistory?.cache || mine.length>0 ? <><div className="ledger-public-header"><span>{privateHistory?.cache ? 'Your private activity' : privateHistory ? 'Your private activity' : 'History carried by your Identity Record'}</span>{privateHistory && <button onClick={() => void privateHistory.refresh()} disabled={privateHistory.busy}><RefreshCw size={14} />Refresh</button>}</div>{privateHistory?.error && <p className="body-copy small-copy" role="status">{privateHistory.error}</p>}<div className="rows-surface ledger-personal-rows"><LedgerPages active={active} groups={visibleMine} shown={shown} expanded={expanded} renderRow={renderRow}/>{!visibleMine.length && <div className="empty-state">{privateHistory?.busy ? <InlineOpening label="Preparing your activity"/> : privateHistory?.error ? 'Your activity could not be loaded. Refresh to try again.' : queries.mine.trim() ? 'No matching activity in your loaded history.' : historyFilter==='currencies'?'No currency activity in the loaded history.':historyFilter!=='all' ? `No ${historyFilter==='in'?'received':'sent'} activity in the loaded history.` : privateHistory?.cache ? 'No account activity recorded yet.' : 'Previous activity is not available yet.'}</div>}</div><div ref={privateSentinel} className="public-market-sentinel" aria-hidden="true" />{(shown < visibleMine.length || privateHistory?.canLoadMore) && <button className="text-button" disabled={privateHistory?.busy} onClick={() => shown < visibleMine.length ? setShown(count => count + 50) : void privateHistory?.loadMore()}>{privateHistory?.busy ? 'Loading activity…' : 'Show more activity'}</button>}{active&&<a className="settings-link" href="/guide/#account-walkthrough">Received payment walkthrough</a>}</> : <div className="empty-state"><h2>Your history</h2><p>{privateHistory?.busy ? <InlineOpening label="Preparing your private activity"/> : personalHistory ? 'Your account is open. Previous activity is not available yet.' : 'Open your account to see your transactions and receipts.'}</p>{privateHistory?.error && <p className="body-copy small-copy" role="status">{privateHistory.error}</p>}{privateHistory && <button className="secondary-button" onClick={() => void privateHistory.refresh()} disabled={privateHistory.busy}>Retry history</button>}</div>}
   </section></>;
 }

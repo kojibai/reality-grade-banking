@@ -550,4 +550,7 @@ export function preparePublicQuotes(signal?:AbortSignal):Promise<unknown>{
  if(!pendingTrade&&!pendingPublication&&retainedQuotes&&age>=0&&age<60_000)return signal?.aborted?Promise.reject(new DOMException('The operation was aborted.','AbortError')):Promise.resolve(retainedQuotes.snapshot);
  return fetchPublicQuotes(signal);
 }
-export function formatPublicPrice(value: number | null): string { return value === null ? 'Value unavailable' : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value); }
+let priceFormat:Intl.NumberFormat|undefined;
+export function formatPublicPrice(value: number | null): string {
+ return value===null?'Value unavailable':(priceFormat??=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2})).format(value);
+}

@@ -342,6 +342,10 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     let full:PublicMarketCatalog|undefined;
     return (selection:typeof selectedItemId)=>{
       if(!pricing||!catalog)return catalog;
+      // Bank account pricing is a subset of this same pulse's full dock
+      // projection. Returning from Market can reuse it until an operand
+      // changes. Standalone asset selections still isolate all other rows.
+      if(full&&selection instanceof Set)return full;
       if(selection!=null)return publicCatalogAtPulse(catalog,pricingSource,pulse,selection);
       return full??=publicCatalogAtPulse(catalog,pricingSource,pulse);
     };

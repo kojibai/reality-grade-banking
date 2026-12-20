@@ -53,7 +53,7 @@ export function usePrivateHistory(identity: OpenIdentity | null, accountUid: str
       if (ticket !== generation.current || canStart && !canStart()) return;
       const cursor = older ? held.current?.nextCursor ?? undefined : undefined;
       if (older && !cursor) return;
-      if (!older) { paused.current = false; seen.current.clear(); }
+      if (!older) paused.current = false;
       if (cursor && seen.current.has(cursor)) throw new Error('Repeated private history cursor.');
       if (cursor) seen.current.add(cursor);
       setError(null); setFailureCode(null);
@@ -61,11 +61,13 @@ export function usePrivateHistory(identity: OpenIdentity | null, accountUid: str
       const page = await identity.readPrivateHistory(cursor);
       if (ticket !== generation.current) return;
       if (page.accountUid !== accountUid) throw new Error('PRIVATE_HISTORY_ACCOUNT_MISMATCH');
-      if (page.nextCursor && (page.nextCursor === cursor || seen.current.has(page.nextCursor))) throw new Error('Repeated private history cursor.');
+      if (older && page.nextCursor && (page.nextCursor === cursor || seen.current.has(page.nextCursor))) throw new Error('Repeated private history cursor.');
       // An identical authenticated page adds no evidence. Keep the existing
       // view (including later local notes) and avoid traversing the archive.
-      if(!older&&held.current?.nextCursor===page.nextCursor&&committedHead.current===page.sourceJson)return;
-      committedHead.current=null;
+      // An identical head also preserves pagination progress. Rewinding to
+      // page two would re-read and re-encrypt every completed page on wake.
+      if(!older&&committedHead.current===page.sourceJson)return;
+      if(!older){committedHead.current=null;seen.current.clear();}
       const previous = held.current?.accountUid === accountUid ? held.current.records : [];
       const next: PrivateHistoryCache = { schema: 'bank.private-history-cache.v1', accountUid, observedAt: new Date().toISOString(), records: mergePublicRecords(previous, page.records), pages: appendPrivateLedgerPage(held.current?.pages,page,cursor??null), nextCursor: page.nextCursor };
       updatePrivateHistory(identity, accountUid, next); held.current = next; setCache({ identity, accountUid, value: next });
@@ -78,10 +80,10 @@ export function usePrivateHistory(identity: OpenIdentity | null, accountUid: str
           const latest=held.current,value=latest&&latest!==next?{...retained,records:mergePublicRecords(retained.records,latest.records)}:retained;
           if(updatePrivateHistory(identity,accountUid,value)){held.current=value;setCache({identity,accountUid,value});}
         }
-      } catch { if (ticket === generation.current) setError('Activity loaded. This device could not retain it for offline access.'); }
+      } catch { if (ticket === generation.current) {committedHead.current=null;setError('Activity loaded. This device could not retain it for offline access.');} }
     } catch (cause) {
       if(attempt)attempt.failed=true;
-      if (ticket === generation.current) { paused.current = true; setFailureCode(privateHistoryFailureCode(cause)); setError('Your activity could not be loaded. Retained activity stays available. Refresh to try again.'); }
+      if (ticket === generation.current) { committedHead.current=null; paused.current = true; setFailureCode(privateHistoryFailureCode(cause)); setError('Your activity could not be loaded. Retained activity stays available. Refresh to try again.'); }
     } finally { if (ticket === generation.current) { pending.current = false; setBusy(false);if(refreshQueued.current){refreshQueued.current=false;void read();} } }
   }, [identity, accountUid]);
   const refresh = useCallback(() => {if(scope.current.identity!==identity||scope.current.accountUid!==accountUid)return Promise.resolve();if(pending.current){refreshQueued.current=true;return Promise.resolve();}return read();}, [identity,accountUid,read]), loadMore = useCallback(() => read(true), [read]);

@@ -1,9 +1,17 @@
+import {nativeCurrencyPrice} from '../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
+import type {HeldDeposit} from './deposit-source';
 import type {NativeAssetReceipt} from './native-asset-protocol';
 
 // Small display points on the existing owner snapshot. No extra source reads,
 // serialized proof copies or permission to spend from historical positions.
 export type CurrencyObservation = Readonly<{
   transactionId:string;
+  kind?:string;
+  unitCents?:string;
+  sourceDigest?:string;
+  symbol?:string;
+  recipient?:string;
+  allocation?:'plan'|'usage';
   side?:'buy'|'sell'|'send';
   moved?:bigint;
   amount?:string;
@@ -26,7 +34,7 @@ export function appendCurrencyObservation(histories:Map<string,CurrencyObservati
   const side=request.kind==='buy-currency'&&!request.twin?'buy':
     request.kind==='sell-share'&&!request.twin&&request.buyer==='currency-pool'?'sell':
     request.kind==='send-ownership'?'send':undefined;
-  const moved=side&&'quantityMicro'in request?BigInt(request.quantityMicro):undefined;
+  const moved='quantityMicro'in request?BigInt(request.quantityMicro):undefined;
   const prepaid='prepaidMicro'in request?BigInt(request.prepaidMicro??'0'):0n;
   const amount=side==='buy'?terms.debitUsdCents:side==='sell'?terms.creditUsdCents:undefined;
   // Only an exact purchase explains a new cost. A transfer or missing
@@ -37,9 +45,35 @@ export function appendCurrencyObservation(histories:Map<string,CurrencyObservati
   else if(request.kind==='buy-currency'&&!request.twin&&quantity-before===BigInt(request.quantityMicro)
     &&(!prior||prior.basis!==null)&&BigInt(terms.debitUsdCents)>0n){
     basis=(prior?.basis??0n)+BigInt(terms.debitUsdCents);
-  }else if(quantity<before&&prior?.basis!=null&&moved!==undefined&&before-quantity===moved-prepaid){
+  }else if(quantity<before&&prior?.basis!=null&&side&&moved!==undefined&&before-quantity===moved-prepaid){
     basis=(prior.basis*quantity+before/2n)/before;
   }
-  rows.push({transactionId:receipt.transactionId,side,moved,amount,kai,quantity,basis,priceMicros:terms.neuronQuote?.priceMicros});
+  const kind=request.kind==='sell-share'?'sell-currency':request.kind==='book-currency-service'?request.placement.kind:request.kind;
+  rows.push({transactionId:receipt.transactionId,side,moved,amount,kai,quantity,basis,
+    kind:'asset.'+kind,sourceDigest:receipt.nativeAssetSourceSha256,
+    symbol:request.kind==='issue-currency'?request.definition.symbol:prior?.symbol,
+    recipient:request.kind==='send-ownership'?request.recipient:undefined,
+    allocation:'twin'in request&&request.twin?request.kind==='buy-currency'?'plan':'usage':undefined,
+    unitCents:asset.currency&&nativeCurrencyPrice(asset.currency),priceMicros:terms.neuronQuote?.priceMicros});
   if(!prior)histories.set(asset.id,rows);
+}
+
+// A signed position is an observation, never an inferred trade or receipt.
+// Use the exact quantities between locally executed operations as well.
+export type CurrencyPositionPoint = Readonly<{kai:string;quantity:string;head:string}>;
+export function positionHistory(history:readonly CurrencyObservation[]|undefined,source?:HeldDeposit){
+ const changes=source?.currencyPositions;
+ if(!changes?.length)return history;
+ const result:CurrencyObservation[]=[];
+ let i=0;
+ for(const point of changes){
+   while(history&&i<history.length&&BigInt(history[i].kai)<BigInt(point.kai))result.push(history[i++]);
+   if(history?.[i]?.kai===point.kai)continue;
+   const prior=result.at(-1);
+   const quantity=BigInt(point.quantity);
+   if(prior?.quantity===quantity)continue;
+   result.push({kai:point.kai,transactionId:point.head,quantity,basis:null});
+ }
+ if(history)while(i<history.length)result.push(history[i++]);
+ return result;
 }

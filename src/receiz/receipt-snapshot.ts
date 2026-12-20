@@ -33,13 +33,17 @@ async function readReceiptSource(digest:string,fetcher:typeof fetch):Promise<{re
  return {receipt,bytes:bytes.length};
 }
 // Successful URLs only; failures remain retryable. No account/row initialization.
-const inFlight=new Map<string,Promise<string>>(),saved=new Map<string,string>();
+const inFlight=new Map<string,Promise<string>>(),saved=new Set<string>();
+function rememberSnapshot(digest:string){
+ saved.add(digest);
+ if(saved.size>128)saved.delete(saved.values().next().value!);
+}
 export async function saveReceiptSnapshot(receipt:LedgerReceipt,fetcher:typeof fetch=fetch){
  const payload=JSON.stringify(readLedgerReceipt(receipt)),bytes=new TextEncoder().encode(payload);if(bytes.length>MAX_BYTES)throw Error('RECEIPT_TOO_LARGE');
  const digest=await receiptDigest(bytes),url=receiptSnapshotUrl(digest);
  if(saved.has(digest))return url;
  const existing=inFlight.get(digest);if(existing)return existing;
- const work=(async()=>{const retained=await cachedReceiptSnapshot(digest);if(retained?.payload===payload){saved.set(digest,url);return url;}const response=await fetcher(endpoint(digest),{method:'POST',credentials:'omit',headers:{'content-type':'application/json'},body:payload,signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('RECEIPT_SAVE_UNAVAILABLE');const result=await response.json();if(result.ok!==true||result.sha256!==digest)throw Error('RECEIPT_SAVE_UNAVAILABLE');saved.set(digest,url);void retainReceiptSnapshot(digest,payload);if(saved.size>128)saved.delete(saved.keys().next().value!);return url;})();
+ const work=(async()=>{const retained=await cachedReceiptSnapshot(digest);if(retained?.payload===payload){rememberSnapshot(digest);return url;}const response=await fetcher(endpoint(digest),{method:'POST',credentials:'omit',headers:{'content-type':'application/json'},body:payload,signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('RECEIPT_SAVE_UNAVAILABLE');const result=await response.json();if(result.ok!==true||result.sha256!==digest)throw Error('RECEIPT_SAVE_UNAVAILABLE');rememberSnapshot(digest);void retainReceiptSnapshot(digest,payload);return url;})();
  inFlight.set(digest,work);try{return await work;}finally{inFlight.delete(digest);}
 }
 /** A seed is supplied only by the short receipt server after its digest check. */

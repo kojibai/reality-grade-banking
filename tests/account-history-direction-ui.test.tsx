@@ -115,3 +115,31 @@ it('uses the same personal currency groups for Activity and the Ledger, includin
    expect(fetch).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });
+
+it('shows every held order across currencies once alongside the private activity and follows the exact order to Ledger',async()=>{
+ const {projectAccountHistoryRecords}=await import('../src/receiz/account-history-direction');
+ const first='a'.repeat(64),second='b'.repeat(64);
+ const event=(transactionId:string,kind:string,side:'buy'|'sell'|'send',symbol:string,n:number)=>({
+   transactionId,kind:'asset.'+kind,kai:String(n*1000000),quantity:side==='sell'?0n:1000000n,
+   basis:side==='sell'?0n:25n,side,moved:1000000n,unitCents:'25',symbol,amount:side==='send'?undefined:'25'});
+ const receipts=Object.assign([],{observations:new Map([
+   [first,[event('t1','buy-currency','buy','GOLD',1),event('t2','sell-currency','sell','GOLD',2)]],
+   [second,[event('t3','buy-currency','buy','FIELD',3),event('t4','send-ownership','send','FIELD',4)]],
+ ])});
+ const records=projectAccountHistoryRecords('actions',[
+   {id:'t1',actionKind:'asset.buy-currency',currency:{assetId:first,symbol:'GOLD',priceUsdCentsPerUnit:'25',quantityMicro:'1000000',tradeUsdCents:'25'}},
+   {id:'t5',actionKind:'asset.send-ownership',actorUserId:'other',subjectUserId:'me',
+    currency:{assetId:second,symbol:'FIELD',priceUsdCentsPerUnit:'25',quantityMicro:'1000000'}},
+ ],'me');
+ const host=document.createElement('div'),portal=document.createElement('div'),root=createRoot(host);
+ try{
+   await act(async()=>root.render(<Ledger active={false} currencyActivity={{node:portal,receipts,sources:[]}}
+     personalHistory={{records,available:true,completeAtSealedHead:true}}/>));
+   expect(portal.querySelectorAll('.asset-row')).toHaveLength(5);
+   for(const label of ['Bought GOLD','Sold GOLD','Bought FIELD','Sent FIELD','Received FIELD'])expect(portal.textContent).toContain(label);
+   await act(async()=>[...portal.querySelectorAll<HTMLButtonElement>('.asset-row')].find(b=>b.textContent?.includes('Sold GOLD'))!.click());
+   await act(async()=>portal.querySelector<HTMLButtonElement>('.currency-event-detail button')!.click());
+   expect(host.querySelector('input')?.value).toBe('actions:t2');
+   expect(host.querySelectorAll('.ledger-event')).toHaveLength(1);
+ }finally{await act(async()=>root.unmount());}
+});

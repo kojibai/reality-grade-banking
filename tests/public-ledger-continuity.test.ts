@@ -84,8 +84,12 @@ it('projects only accepted buys and sells and keeps every trade at a shared quot
  const opening=review('currency-source');
  const first=opening.value.snapshot.records[0];
  const currency={assetId,symbol:'CASH',priceUsdCentsPerUnit:'123',quantityMicro:'2000000'};
+ const neuron='e'.repeat(64);
+ const fills=[95,98,93].map((cents,i)=>({...first,id:'neu-'+i,entryHash:String(i+1).repeat(64),kind:'asset.buy-currency',kaiUpulse:String(1100000+i),
+   currency:{assetId:neuron,symbol:'NEU',neuronEvent:'buy',priceUsdCentsPerUnit:'1',quantityMicro:'100000000',tradeUsdCents:String(cents)}}));
  const held={...opening.value,snapshot:{...opening.value.snapshot,ledgerId:'trade-projection',sourceHistory:['held'],
   records:[
+   ...fills,
    {...first,id:'buy',kind:'asset.buy-currency',currency:{...currency,tradeUsdCents:'246'}},
    {...first,id:'send',entryHash:'c'.repeat(64),kind:'asset.send-ownership',kaiUpulse:'1000001',currency},
    {...first,id:'sell',entryHash:'d'.repeat(64),kind:'asset.sell-currency',kaiUpulse:'1000002',currency:{...currency,tradeUsdCents:'190'}},
@@ -99,6 +103,7 @@ it('projects only accepted buys and sells and keeps every trade at a shared quot
  f.custody.set(held,{source:opening.source});
  const rows=await publicLedgerDisplayRows(held as never,[]);
  expect(ledgerRecordTitle(rows.find(row=>row.sourceId==='placement')!)).toBe('Placement started');
+ expect(heldCurrencyPriceHistory(neuron,'NEU').map(p=>p.unitMicros)).toEqual(['9500','9800','9300']);
  expect(heldCurrencyTrades(assetId,'CASH')).toEqual([
   expect.objectContaining({side:'sell',kaiUPulse:'1000002',quantityMicro:'2000000',priceUsdCentsPerUnit:'123',tradeUsdCents:'190'}),
   expect.objectContaining({side:'buy',kaiUPulse:'1000000',quantityMicro:'2000000',priceUsdCentsPerUnit:'123',tradeUsdCents:'246'}),

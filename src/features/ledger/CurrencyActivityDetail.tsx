@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {ValueChart} from '../../components/ValueChart';
 import {formatCurrencyUnits,formatMoney} from '../../core/money';
-import type {CurrencySnapshot} from '../../receiz/currency-observations';
+import {positionHistory,type CurrencySnapshot} from '../../receiz/currency-observations';
 import type {HeldDeposit} from '../../receiz/deposit-source';
 import type {PublicRecord} from '../../receiz/public-network';
 import {unitDollars,type PublicCurrencyActivity} from '../../receiz/currency-ledger-view';
@@ -12,8 +12,9 @@ import {ledgerRecordedTime} from '../../receiz/ledger-inspection';
 export type CurrencyActivityTarget={node:HTMLDivElement;receipts:CurrencySnapshot;sources:readonly HeldDeposit[]};
 type Point={at:string;quantity:bigint};
 function walletHistory(target:CurrencyActivityTarget,id:string){
- const history=target.receipts.observations?.get(id);
- const source=target.sources.find(row=>row.kind==='proof'&&row.nativeAsset?.currency&&row.nativeAsset.assetId===id)?.nativeAsset;
+ const held=target.sources.find(row=>row.kind==='proof'&&row.nativeAsset?.currency&&row.nativeAsset.assetId===id);
+ const source=held?.nativeAsset;
+ const history=positionHistory(target.receipts.observations?.get(id),held);
  const points:Point[]=[];
  function add(kai:string,quantity:bigint){
    try{points.push({at:walletPointTime(kai),quantity});}catch{ /* A coordinate outside the chart remains in Ledger. */ }

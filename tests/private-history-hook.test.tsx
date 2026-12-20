@@ -134,3 +134,23 @@ it('ignores a late authenticated read after switching identity instances with th
   expect(state.cache?.records.map(row=>row.sourceId)).toEqual(['private-b']);expect(vault.save).toHaveBeenCalledOnce();
  }finally{act(()=>root.unmount());}
 });
+
+it('keeps the oldest reached cursor on repeated authenticated heads without rewriting completed pages',async()=>{
+ const head=page('A',['recent'],'second');
+ const read=vi.fn(async(cursor?:string)=>cursor?page('A',['previous']):head);
+ vault.save.mockImplementation(async(_binding,next)=>next);
+ await observe(read,async state=>{
+   await act(async()=>state().loadMore());
+   expect(state().canLoadMore).toBe(false);
+   const retained=state().cache;
+   for(let i=0;i<64;i++)await act(async()=>state().refresh());
+   expect(state().cache).toBe(retained);
+   expect(state().canLoadMore).toBe(false);
+   expect(vault.save).toHaveBeenCalledTimes(2);
+   read.mockResolvedValueOnce(page('A',['newest'],'fresh'));
+   await act(async()=>state().refresh());
+   expect(state().cache?.nextCursor).toBe('fresh');
+   expect(state().cache?.records).toHaveLength(3);
+   expect(vault.save).toHaveBeenCalledTimes(3);
+ });
+});
