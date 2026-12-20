@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {createRoot} from 'react-dom/client';
 import {it,expect,vi,afterEach} from 'vitest';
 import Connections from '../src/features/account/Connections';
+import {listenForConnection} from '../src/features/account/connection-return';
 import {authorizationURL,providerClient} from '../src/receiz/connections';
 import {chooseMerchantRail,readProviderMode} from '../src/receiz/merchant-checkout';
 import type {OpenIdentity} from '../src/receiz/native-identity';
@@ -274,15 +275,17 @@ it('clears callback fragments, distinguishes errors and only signals the initiat
  const script=readFileSync('public/connections-return.js','utf8');
  const run=(hash:string)=>{
   const status={textContent:''},code={textContent:''},sent:string[]=[],clear=vi.fn(),closed=vi.fn();
+  const listeners=new Map<string,()=>void>();
   class Bus{
    constructor(name:string){expect(name).toBe('bankeiz-connections-'+owner)}
    postMessage(message:string){expect(clear).toHaveBeenCalledOnce();sent.push(message)}
    close(){closed()}
   }
   runInNewContext(script,{location:{hash:'#'+hash,pathname:'/connections-return.html'},history:{replaceState:clear},
-   document:{documentElement:{dataset:{}},getElementById:()=>status,querySelector:()=>code},window:{addEventListener:()=>{}},
+   document:{documentElement:{dataset:{}},getElementById:()=>status,querySelector:()=>code},window:{addEventListener:(name:string,fn:()=>void)=>listeners.set(name,fn)},requestAnimationFrame:()=>{},
    matchMedia:()=>({matches:false}),BroadcastChannel:Bus});
   expect(clear).toHaveBeenCalledWith(null,'','/connections-return.html');
+  listeners.get('pagehide')?.();
   return {status:status.textContent,code:code.textContent,sent,closed};
  };
  expect(run('expired').status).toContain('expired');
@@ -291,7 +294,60 @@ it('clears callback fragments, distinguishes errors and only signals the initiat
  expect(run('cancelled.'+owner).sent).toEqual(['cancelled']);
  expect(run('cancelled.'+owner).closed).toHaveBeenCalledOnce();
  const ticket='a'.repeat(43),result=run(ticket+'.'+owner);
- expect(result.sent).toEqual([ticket]);expect(result.code).toBe(ticket);
+ expect(result.sent).toEqual([ticket]);expect(result.code).toBe('');
+ expect(result.status).not.toContain(ticket);
+ expect(run(ticket).sent).toEqual([]);
  expect(run(ticket+'.'+owner+'.other').sent).toEqual([]);
  expect(run(ticket+'.invalid').code).toBe('');
+});
+
+it('requires the same popup, origin and handoff without BroadcastChannel, and finishes once',()=>{
+ vi.stubGlobal('BroadcastChannel',undefined);
+ const popup=window.open('about:blank')!,receive=vi.fn(),name='bankeiz-connections-'+owner;
+ const pending=listenForConnection(popup,owner,receive);
+ const result='a'.repeat(43);
+ const deliver=(source:Window,origin:string,key:string)=>window.dispatchEvent(new MessageEvent('message',{source,origin,data:{name:key,result}}));
+ deliver(window,location.origin,name);
+ deliver(popup,'https://outside.example',name);
+ deliver(popup,location.origin,name+'x');
+ expect(receive).not.toHaveBeenCalled();
+ deliver(popup,location.origin,name);deliver(popup,location.origin,name);
+ expect(receive.mock.calls).toEqual([[result]]);
+ pending.close();
+});
+it('automatically redeems one HubSpot return even if a different sheet temporarily covers the initiating account',async()=>{
+ const ticket='x'.repeat(43),link={...source,provider:'hubspot',permissions:{read:'ask'}};
+ let receiver:Bus|undefined,linked=false;
+ class Bus{
+  onmessage?:(e:{data:string})=>void;
+  close=vi.fn();postMessage=vi.fn();
+  constructor(readonly name:string){receiver=this}
+ }
+ vi.stubGlobal('BroadcastChannel',Bus);
+ const replace=vi.fn(()=>expect(receiver?.name).toMatch(/^bankeiz-connections-/));
+ const popup={location:{replace},closed:false,close:vi.fn(),opener:window};
+ const open=vi.spyOn(window,'open').mockReturnValue(popup as unknown as Window);
+ const api=vi.fn(async(cmd:Record<string,unknown>):Promise<Record<string,unknown>>=>{
+  if(cmd.op==='begin')return {owner,url:'https://app.hubspot.com/oauth/authorize'};
+  if(cmd.op==='finish'){linked=true;return {owner,connection:link}}
+  return {...snapshot,links:linked?[link]:[]};
+ });
+ const id=fixture(api),host=document.createElement('div'),root=createRoot(host);
+ const tap=async(label:string)=>act(async()=>{host.querySelectorAll('button').forEach(b=>{if(b.textContent?.startsWith(label))b.click()})});
+ try{
+  await act(async()=>root.render(<Connections identity={id} active initial="directory"/>));
+  await tap('HubSpot');
+  const form=host.querySelector('form')!;
+  await act(async()=>{form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))});
+  expect(replace).toHaveBeenCalledOnce();
+  expect(popup.opener).toBeNull();
+  expect(host.textContent).not.toMatch(/connection code|Finish connection/i);
+  await act(async()=>root.render(<Connections identity={id} active={false}/>));
+  await act(async()=>{receiver!.onmessage!({data:ticket});receiver!.onmessage!({data:ticket})});
+  expect(api.mock.calls.map(([v])=>v.op)).toEqual(['list','begin','finish','list']);
+  expect(api.mock.calls[2][0]).toEqual({op:'finish',provider:'hubspot',handoff:api.mock.calls[1][0].handoff,ticket});
+  expect(receiver!.close).toHaveBeenCalledOnce();
+  expect(popup.close).toHaveBeenCalledOnce();
+  expect(host.textContent).toContain('Sync records');
+ }finally{open.mockRestore();await act(async()=>root.unmount())}
 });

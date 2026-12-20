@@ -3,6 +3,7 @@ import {ChevronRight,ChevronLeft,Plus,RefreshCw,Check,ShieldCheck,Link2,Layers,W
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {providerClient,names,comingSoon,oauth,authorizationURL,capabilities,channel,type Link,type Entry,type Provider} from '../../receiz/connections';
 import {marks} from './provider-marks';
+import {listenForConnection} from './connection-return';
 import './connections.css';
 
 const ChatHistory=lazy(()=>import('./ChatHistory'));
@@ -13,7 +14,7 @@ const groups: [string,Provider[]][]=[
  ['Bring another tool',['custom','webhook','file']]
 ];
 const labels:Record<string,string>={draft:'Draft email',send:'Send email',create:'Create contact',update:'Update contact',ask:'Answer with selected context',schedule:'Add calendar event',read:'Read records',import:'Import records',receive:'Receive signed updates',checkout:'Accept merchant payments',write:'Add a record',twin:'Share selected records with my Twin'};
-const issues:Record<string,string>={booking_test_required:'Send the signed booking test from this connection first.',booking_provider_invalid:'Use an approved public booking address without query parameters.',checkout_already_configured:'Another account handles this checkout. Turn it off there first.',sync_in_progress:'This connection is already syncing.',provider_rate_limited:'Your provider is busy. Try again later.',provider_refused:'The provider declined access. Check your key and permissions.',popup_blocked:'Allow the provider window and try again.',proof_unavailable:'This sealed copy is unavailable on this device.',provider_not_configured:'Coming soon',permission_required:'Review permissions for this connection.',twin_access_required:'Allow Twin access on each selected source first.',connection_changed:'The connection changed. Refresh before continuing.',already_connected:'That connection already exists. Choose another name or account.',reconnect_required:'Reconnect this provider to continue.',owned_twin_premium_required:'Your plan needs Twin access for this action.',request_expired:'This review expired. Start again.',invalid_address:'Check the email address.',invalid_contact:'Enter the provider contact ID.',import_capacity:'Choose up to 250 records at a time.'};
+const issues:Record<string,string>={booking_test_required:'Send the signed booking test from this connection first.',booking_provider_invalid:'Use an approved public booking address without query parameters.',checkout_already_configured:'Another account handles this checkout. Turn it off there first.',sync_in_progress:'This connection is already syncing.',provider_rate_limited:'Your provider is busy. Try again later.',provider_refused:'The provider declined access. Check your key and permissions.',popup_blocked:'Allow the provider window and try again.',proof_unavailable:'This sealed copy is unavailable on this device.',provider_setup_required:'This provider needs an update before it can connect.',provider_not_configured:'Coming soon',permission_required:'Review permissions for this connection.',twin_access_required:'Allow Twin access on each selected source first.',connection_changed:'The connection changed. Refresh before continuing.',already_connected:'That connection already exists. Choose another name or account.',reconnect_required:'Reconnect this provider to continue.',owned_twin_premium_required:'Your plan needs Twin access for this action.',request_expired:'This review expired. Start again.',invalid_address:'Check the email address.',invalid_contact:'Enter the provider contact ID.',import_capacity:'Choose up to 250 records at a time.'};
 function Mark({p}:{p:Provider}){
  if(p==='file'||p==='webhook'||p==='custom'){
   const Icon=p==='file'?FileText:p==='webhook'?Webhook:Plug;
@@ -43,7 +44,8 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  const [selectedId,choose]=useState<string>();
  const selected=links.find(l=>l.id===selectedId&&l.provider===p);
  const blocked=comingSoon(p,data?.readiness);
- const handoff=useRef('');
+ const handoff=useRef<ReturnType<typeof listenForConnection>|null>(null);
+ function stopHandoff(){handoff.current?.close();handoff.current=null}
  const [busy,setBusy]=useState(false),[message,notice]=useState(''),[error,issue]=useState(''),[secret,setSecret]=useState(''),[waiting,setWaiting]=useState(false);
  const [history,append]=useState<Entry[]>(choices),[detail,inspect]=useState<{entry:Entry;row:unknown}>(),[selectedKeys,pick]=useState<string[]>([]);
  const records=useMemo(()=>{
@@ -54,14 +56,14 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  },[data?.records,history]);
  const [visibleCount,showCount]=useState(40);
  const [batch,next]=useState(''),[balances,setBalances]=useState<{available:{currency:string;amount:number}[];pending:{currency:string;amount:number}[]}>();
- const [steps,setSteps]=useState<Draft[]>([]),[review,confirm]=useState<Review>(),[answer,respond]=useState(''),[finishCode,code]=useState('');
+ const [steps,setSteps]=useState<Draft[]>([]),[review,confirm]=useState<Review>(),[answer,respond]=useState('');
  const alive=useRef(false),lock=useRef(false),root=useRef<HTMLDivElement>(null);
  const read=client.command;
  const refresh=()=>client.list(true).then(()=>append([]));
  function go(to:View,provider?:Provider,id?:string){
-  choose(id);handoff.current='';
+  choose(id);stopHandoff();
   if(provider)select(provider);
-  setView(to);notice('');issue('');setSecret('');setWaiting(false);code('');next('');setBalances(undefined);inspect(undefined);
+  setView(to);notice('');issue('');setSecret('');setWaiting(false);next('');setBalances(undefined);inspect(undefined);
   const host=root.current?.closest('.sheet');if(host)host.scrollTop=0;
  }
  async function task(action:()=>Promise<void>){
@@ -69,46 +71,23 @@ export default function Connections({identity,active,initial='home'}:{identity:O
   try{await action()}catch(e){if(alive.current)issue(issues[(e as Error).message]||'Unable to confirm the result. Check activity before trying again.')}
   finally{lock.current=false;if(alive.current)setBusy(false)}
  }
- useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;stopHandoff()}},[client]);
  useEffect(()=>{
   if(!active)return;
   void client.list().catch(()=>{if(alive.current)issue('Offline or unavailable. Saved records remain here.')});
  },[client,active]);
  const subscribed=active&&links.length>0;
  useEffect(()=>{if(subscribed)return client.watch()},[client,subscribed]);
- useEffect(()=>{
-  if(!waiting||!active||!handoff.current||typeof BroadcastChannel==='undefined')return;
-  const id=handoff.current,ch=new BroadcastChannel('bankeiz-connections-'+id);
-  ch.onmessage=event=>{
-   if(!alive.current||id!==handoff.current)return;
-   if(event.data==='cancelled'||event.data==='failed'){
-    if(lock.current)return;
-    handoff.current='';setWaiting(false);code('');
-    if(event.data==='cancelled')notice('Connection cancelled.');
-    else issue('The provider couldn’t complete the connection. Try again.');
-    return;
-   }
-   if(typeof event.data!=='string'||!/^[\w-]{43}$/.test(event.data))return;
-   code(event.data);
-   if(!lock.current)void task(()=>finish(event.data,ch));
-  };
-  return()=>ch.close();
- },[active,waiting,p]);
  async function accepted(result:Record<string,unknown>){
   if(!alive.current)return;
   const link=result.connection as Link;
   if(!link?.id||link.provider!==p)throw Error('connection_unavailable');
-  choose(link.id);handoff.current='';setWaiting(false);code('');
+  choose(link.id);setWaiting(false);
   if(typeof result.webhookSecret==='string')setSecret(result.webhookSecret);
   await refresh();notice('Connected. Choose the records and actions below.');
  }
- async function finish(ticket:string,ch?:BroadcastChannel){
-  const result=await read({op:'finish',provider:p,ticket,handoff:handoff.current});
-  try{ch?.postMessage('connected')}catch{/* The initiating sheet closed during consent. */}
-  await accepted(result);
- }
  async function connect(form:FormData){
-  if(waiting)return finish(finishCode);
+  if(waiting||handoff.current)return;
   const label=String(form.get('label')??'').trim();
   if(oauth(p)){
    const win=window.open('about:blank','_blank');
@@ -118,8 +97,21 @@ export default function Connections({identity,active,initial='home'}:{identity:O
     const id=crypto.randomUUID();
     const result=await read({op:'begin',provider:p,label,handoff:id});
     if(!alive.current||win.closed){win.close();throw Error('popup_blocked')}
-    handoff.current=id;setWaiting(true);win.location.replace(authorizationURL(p,result.url));return;
-   }catch(e){win.close();throw e}
+    const url=authorizationURL(p,result.url);
+    // Install the receiver before navigation, including when the authorizing
+    // window has already put this tab in the background.
+    const receiver=listenForConnection(win,id,ticket=>{
+     if(!alive.current||handoff.current!==receiver)return;
+     stopHandoff();setWaiting(false);
+     if(ticket==='cancelled'){notice('Connection cancelled.');return}
+     if(ticket==='failed'){issue('The provider couldn’t complete the connection. Try again.');return}
+     void task(async()=>{
+      const response=await read({op:'finish',provider:p,ticket,handoff:id});
+      await accepted(response);
+     });
+    });
+    handoff.current=receiver;setWaiting(true);win.location.replace(url);return;
+   }catch(e){stopHandoff();setWaiting(false);win.close();throw e}
   }
   await accepted(await read({op:'connect',provider:p,label,token:form.get('token'),shop:form.get('shop')}));
  }
@@ -180,13 +172,13 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  {view==='settings'&&<>
  <div className="connect-title"><h2>{current?title(current):names[p]}</h2><Mark p={p}/></div>
  {selectedId&&!current?<p>This connection is no longer available.</p>:!current&&blocked&&!waiting?<p role="status">Coming soon</p>:!current?<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void task(()=>connect(f))}}>
- <p>{oauth(p)?'Review access on the provider’s site, then finish here.':p==='webhook'?'Send signed events from your existing app. Keep the signing secret private.':p==='file'?'Import CSV, JSON or JSONL. Imported rows keep their source label.':p==='custom'?'Use the HTTPS service configured by your Receiz operator. Only the fixed records endpoint receives this key.':'Your key stays encrypted on Receiz. Removing the connection removes the saved key.'}</p>
+ <p>{oauth(p)?'Approve access on the provider’s site. Bankeiz finishes automatically.':p==='webhook'?'Send signed events from your existing app. Keep the signing secret private.':p==='file'?'Import CSV, JSON or JSONL. Imported rows keep their source label.':p==='custom'?'Use the HTTPS service configured by your Receiz operator. Only the fixed records endpoint receives this key.':'Your key stays encrypted on Receiz. Removing the connection removes the saved key.'}</p>
  {!waiting&&<label>Account name{!links.some(l=>l.provider===p)&&' (optional)'}<input name="label" maxLength={60} required={links.some(l=>l.provider===p)} placeholder="Work or personal"/></label>}
- {waiting?<label>One-time connection code<input autoComplete="off" value={finishCode} onChange={e=>code(e.target.value)} required pattern="[A-Za-z0-9_-]{43}"/></label>:!oauth(p)&&!['webhook','file'].includes(p)&&<>
+ {!waiting&&!oauth(p)&&!['webhook','file'].includes(p)&&<>
  {p==='shopify'&&<label>Store name before .myshopify.com<input name="shop" required pattern="[a-z0-9\\-]+"/></label>}
  <label>Provider access token<input name="token" type="password" required autoComplete="off"/></label></>}
- <button className="primary-button">{waiting?'Finish connection':'Connect '+names[p]}</button>
- {waiting&&<button type="button" className="text-button" onClick={()=>{handoff.current='';setWaiting(false);code('')}}>Cancel</button>}
+ {waiting?<button type="button" className="text-button" onClick={()=>{stopHandoff();setWaiting(false)}}>Cancel</button>:
+ <button className="primary-button">Connect {names[p]}</button>}
  </form>:<>
  {p==='quickbooks'&&current.sync_error==='revocation_pending'?<>
  <p role="status">Sync and Twin access are off. QuickBooks hasn’t confirmed disconnection. Your saved history stays here.</p>
