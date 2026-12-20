@@ -30,13 +30,21 @@ export async function relayTwinWorkspace(request:Request):Promise<Response>{
    if(typeof input.taskId!=='string'||!uuid.test(input.taskId)||!['review','continue','restart','send','archive'].includes(String(input.workAction))||input.patch!==undefined||input.style!==undefined||input.prompt!==undefined||file)return failure('twin_workspace_input_invalid',400);
   }else if(input.taskId!==undefined||input.workAction!==undefined)return failure('twin_workspace_input_invalid',400);
   if(!write&&(input.patch!==undefined||input.prompt!==undefined||input.style!==undefined||input.operation!==undefined||file))return failure('twin_workspace_input_invalid',400);
-  const proof=continuationProof(input.continuation),signal=AbortSignal.any([request.signal,AbortSignal.timeout(action==='portrait'?120_000:60_000)]),base={credentials:'omit' as const,redirect:'error' as const,signal};
+  const proof=continuationProof(input.continuation),signal=AbortSignal.any([request.signal,AbortSignal.timeout(action==='portrait'||action==='connections'&&record(input.command)&&input.command.op==='watch'?120_000:60_000)]),base={credentials:'omit' as const,redirect:'error' as const,signal};
   const continued=await fetch(origin+'/api/auth/receiz-id/continue',{...base,method:'POST',headers:{'content-type':'application/json'},body:proof});const admitted=await readJson(continued,4*1024*1024);
   if(!continued.ok||admitted.ok!==true||!record(admitted.session)||admitted.session.uid!==input.accountUid)return failure('twin_workspace_owner_mismatch',403);const cookie=freshCookie(continued.headers);if(!cookie)return failure('twin_workspace_session_unavailable',403);
   if(action==='connections'){
    const command=input.command;
-   if(!record(command)||typeof command.op!=='string'||!['list','older','record','link','unlink','begin','finish','connect','configure','remove','sync','import','plan','execute','retry','ask','invoice','chat-index','chat-get','chat-put','chat-search'].includes(command.op))return failure('connection_input_invalid',400);
-   const response=await fetch(origin+'/api/world/connections',{...base,method:'POST',headers:{cookie,'content-type':'application/json','x-receiz-connections':'1',...(command.op==='chat-put'?{'x-receiz-chat-upload':'1'}:{})},body:JSON.stringify(command)});
+   if(!record(command)||typeof command.op!=='string'||!['watch','list','older','record','link','unlink','begin','finish','connect','configure','remove','sync','import','plan','execute','retry','ask','invoice','chat-index','chat-get','chat-put','chat-search'].includes(command.op))return failure('connection_input_invalid',400);
+   const watching=command.op==='watch';
+   if(watching&&Object.keys(command).length!==1)return failure('connection_input_invalid',400);
+   const response=await fetch(origin+'/api/world/connections',{...base,method:'POST',headers:{cookie,'content-type':'application/json','x-receiz-connections':'1',...(watching?{accept:'text/event-stream'}:{}),...(command.op==='chat-put'?{'x-receiz-chat-upload':'1'}:{})},body:JSON.stringify(command)});
+   if(watching){
+    if(!response.ok||!response.body||!response.headers.get('content-type')?.startsWith('text/event-stream')){
+     await response.body?.cancel();return failure('connection_unavailable',503);
+    }
+    return new Response(response.body,{headers:{'content-type':'text/event-stream; charset=utf-8','cache-control':'private,no-store,no-transform','x-accel-buffering':'no'}});
+   }
    const value=await readJson(response,3*1024*1024);
    if(!response.ok||value.ok!==true)return failure(typeof value.error==='string'&&/^[a-z_]{4,64}$/.test(value.error)?value.error:'connection_unavailable',400);
    if(value.owner!==input.accountUid)return failure('connection_owner_mismatch',403);

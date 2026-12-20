@@ -133,3 +133,73 @@ it('includes all 12 provider marks inside Connections with text labels and no ex
   expect(host.querySelectorAll('.connect-row')).toHaveLength(15);
  }finally{await act(async()=>root.unmount())}
 });
+
+it('reuses verified display rows on changes and never accepts a mismatched channel delta',async()=>{
+ const held={...entry,channel:source.id};
+ const parser=vi.fn(async(_input:Record<string,unknown>):Promise<Record<string,unknown>>=>({...snapshot,records:[held],head:'one'}));
+ const client=providerClient(fixture(parser));
+ const first=await client.list();
+ parser.mockResolvedValueOnce({owner,head:'one',canOperate:true,unchanged:true});
+ expect(await client.list()).toBe(first);
+ expect(parser.mock.calls[1][0]).toEqual({op:'list',version:2,head:'one',known:[held.digest]});
+ const delta={seq:held.seq,provider:held.provider,channel:held.channel,digest:held.digest,project:null};
+ parser.mockResolvedValueOnce({...snapshot,head:'two',records:[delta]});
+ const second=await client.list();
+ expect(second.records[0]).toBe(first.records[0]);
+ parser.mockResolvedValueOnce({...snapshot,head:'three',records:[{...delta,channel:'another'}]});
+ await expect(client.list()).rejects.toThrow('connection_changed');
+ expect(client.current()).toBe(second);
+});
+it('keeps one in-flight read across all openers and collapses a burst to the latest head',async()=>{
+ let release!:(v:Record<string,unknown>)=>void;
+ const response=new Promise<Record<string,unknown>>(resolve=>{release=resolve});
+ const request=vi.fn(async(_input:Record<string,unknown>):Promise<Record<string,unknown>>=>({...snapshot,head:'final'})).mockReturnValueOnce(response);
+ const client=providerClient(fixture(request));
+ const first=client.list();
+ const burst=Array.from({length:500},(_,i)=>client.list(false,String(i)));
+ const last=client.list(false,'final');
+ release({...snapshot,head:'stale'});
+ await Promise.all([first,...burst,last]);
+ expect(request).toHaveBeenCalledTimes(2);
+ expect(client.current()?.head).toBe('final');
+});
+it('binds an invoice on a fresh device to the selected Stripe account, sharing the first settings read',async()=>{
+ const {invoiceCollection}=await import('../src/receiz/connections');
+ const fixed=await createFixedSale(sale);
+ const enabled={...source,id:'two',revision:'v2',label:'Studio',permissions:{checkout:'allow',invoice:'provider'}};
+ const api=vi.fn(async(input:Record<string,unknown>)=>input.op==='invoice'?{owner,digest:fixed.digest}:{...snapshot,links:[source,enabled]});
+ const id=fixture(api);
+ const [,registered]=await Promise.all([providerClient(id).prime(),invoiceCollection(id,fixed)]);
+ expect(registered).toBe(true);
+ expect(api.mock.calls.map(([v])=>v.op)).toEqual(['list','invoice']);
+ expect(api.mock.calls[1][0]).toMatchObject({channel:'two',revision:'v2',sale:fixed});
+});
+it('opens one private delivery reader per visible identity and releases it when the last view closes',async()=>{
+ const id=fixture();
+ const watch=vi.fn(async(_signal:AbortSignal)=>new Response(new ReadableStream({start(c){
+  c.enqueue(new TextEncoder().encode('data: {"type":"changed","revision":"'+entry.digest+'"}\n\n'));
+ }}),{headers:{'content-type':'text/event-stream'}}));
+ const api=await id.twinWorkspace!();
+ const newer=vi.fn(async()=>({...snapshot,head:entry.digest}));
+ Object.assign(id,{twinWorkspace:async()=>({...api,connections:newer,watchConnections:watch})});
+ const client=providerClient(id);
+ const first=client.watch(),second=client.watch();
+ try{
+  await vi.waitFor(()=>expect(client.current()?.head).toBe(entry.digest));
+  expect(watch).toHaveBeenCalledOnce();
+  first();first();
+  expect(watch.mock.calls[0][0].aborted).toBe(false);
+ }finally{second();first()}
+ expect(watch.mock.calls[0][0].aborted).toBe(true);
+});
+
+it('does not probe providers during fresh account setup and still accepts an explicit connection',async()=>{
+ const api=vi.fn(async()=>snapshot);
+ const id=Object.assign(fixture(api),{freshAccount:true as const});
+ const client=providerClient(id);
+ expect(await client.prime()).toBeNull();
+ expect(api).not.toHaveBeenCalled();
+ await client.list();
+ expect(await client.prime()).toEqual(snapshot);
+ expect(api).toHaveBeenCalledOnce();
+});

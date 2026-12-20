@@ -18,6 +18,12 @@ function Composer({identity,onBack,active=true}:{identity:OpenIdentity;onBack():
  const owner=useRef(identity),visible=useRef(active),alive=useRef(true);owner.current=identity;visible.current=active;
  const current=()=>alive.current&&owner.current===identity&&visible.current;
  const [api,setApi]=useState<NativeMessaging|null>(null),[query,setQuery]=useState(''),[selected,setSelected]=useState<{userId:string;username:string;displayName?:string}|null>(null),[client,setClient]=useState<Client|null>(null),[source,setSource]=useState<InvoiceSource|null>(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[link,setLink]=useState(''),[setupUnknown,setSetupUnknown]=useState(false);
+ useEffect(()=>{
+  if(!active||!identity.twinWorkspace)return;
+  let live=true;
+  void import('../../receiz/connections').then(({providerClient})=>live?providerClient(identity).prime():undefined).catch(()=>{});
+  return()=>{live=false};
+ },[identity,active]);
  const running=useRef(false),copied=useCopyFeedback(source?.artifactSha256??'');
  const snapshot=useSyncExternalStore(client?.workspace.subscribe??subscribe,client?.workspace.snapshot??idle,client?.workspace.snapshot??idle);
  useEffect(()=>{alive.current=true;let valid=true;void identity.messaging?.().then(next=>{if(valid&&current())setApi(next);}).catch(()=>{if(valid&&current())setError('Messages could not be opened yet. Your account is still here. Return and try again.');});return()=>{valid=false;alive.current=false;};},[identity]);

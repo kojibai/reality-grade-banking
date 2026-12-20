@@ -10,7 +10,7 @@ export type TwinWork={tasks:Record<string,unknown>[];campaigns:Record<string,unk
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 /** Same owner, same native Twin. No reads until requested, no second settings
  * store, and no mutation retry with a replacement operation identifier. */
-export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;retainedSettings?:TwinSettings;onWork?(value:TwinWork&{ownerUid:string}):void;onSettings?(value:TwinSettings):void;onContacts?(owner:string,contacts:unknown[]):Promise<void>;request(input:TwinWorkspaceRequest,file?:File):Promise<unknown>}){
+export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;retainedSettings?:TwinSettings;onWork?(value:TwinWork&{ownerUid:string}):void;onSettings?(value:TwinSettings):void;onContacts?(owner:string,contacts:unknown[]):Promise<void>;request(input:TwinWorkspaceRequest,file?:File,signal?:AbortSignal):Promise<unknown>}){
  let heldSettings=input.retainedSettings?.profile.userId===input.accountUid?input.retainedSettings:null;
  let settings=heldSettings?Promise.resolve(heldSettings):undefined,work:Promise<TwinWork>|undefined,heldWork:TwinWork|null=null;
  let hasCampaigns=false,lastWorkVersion='';
@@ -84,6 +84,13 @@ export function createTwinWorkspace(input:{accountUid:string;assertOpen():void;r
  const resume=()=>{clearTimeout(timer);if(visible())void refresh();};
  return{
   accountUid:input.accountUid,
+  async watchConnections(signal:AbortSignal){
+   input.assertOpen();
+   const response=await input.request({action:'connections',command:{op:'watch'}},undefined,signal);
+   input.assertOpen();
+   if(!(response instanceof Response))throw Error('connection_unavailable');
+   return response;
+  },
   connections(command:Record<string,unknown>){return read({action:'connections',command});},
   knownSettings(){try{input.assertOpen();return heldSettings;}catch{return null;}},
   knownWork(){try{input.assertOpen();return heldWork;}catch{return null;}},

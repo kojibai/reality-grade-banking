@@ -34,7 +34,7 @@ function CounterSession({identity,onBack,visible=true,initialRegisterView,backLa
     if(enabled&&!connected.current)watch.current?.wake();
     connected.current=enabled;
    };
-   stop=client.subscribe(update);update();
+   stop=client.subscribe(update);update();void client.prime().catch(()=>{});
   }).catch(()=>{});
   return()=>{live=false;stop?.()};
  },[identity]);

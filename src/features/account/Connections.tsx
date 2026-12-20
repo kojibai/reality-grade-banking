@@ -13,7 +13,7 @@ const groups: [string,Provider[]][]=[
  ['Bring another tool',['custom','webhook','file']]
 ];
 const labels:Record<string,string>={draft:'Draft email',send:'Send email',create:'Create contact',update:'Update contact',ask:'Answer with selected context',schedule:'Add calendar event',read:'Read records',import:'Import records',receive:'Receive signed updates',checkout:'Accept merchant payments',write:'Add a record',twin:'Share selected records with my Twin'};
-const issues:Record<string,string>={popup_blocked:'Allow the provider window and try again.',proof_unavailable:'This sealed copy is unavailable on this device.',provider_not_configured:'This provider hasn’t been configured on Receiz yet.',permission_required:'Review permissions for this connection.',twin_access_required:'Allow Twin access on each selected source first.',connection_changed:'The connection changed. Refresh before continuing.',already_connected:'Already connected. Remove the old connection before replacing it.',reconnect_required:'Reconnect this provider to continue.',owned_twin_premium_required:'Your plan needs Twin access for this action.',request_expired:'This review expired. Start again.',invalid_address:'Check the email address.',invalid_contact:'Enter the provider contact ID.',import_capacity:'Choose up to 250 records at a time.',provider_refused:'The provider declined the request. Check the account permissions.'};
+const issues:Record<string,string>={booking_test_required:'Send the signed booking test from this connection first.',booking_provider_invalid:'Use an approved public booking address without query parameters.',checkout_already_configured:'Another account handles this checkout. Turn it off there first.',sync_in_progress:'This connection is already syncing.',provider_rate_limited:'Your provider is busy. Try again later.',provider_refused:'The provider declined access. Check your key and permissions.',popup_blocked:'Allow the provider window and try again.',proof_unavailable:'This sealed copy is unavailable on this device.',provider_not_configured:'This provider hasn’t been configured on Receiz yet.',permission_required:'Review permissions for this connection.',twin_access_required:'Allow Twin access on each selected source first.',connection_changed:'The connection changed. Refresh before continuing.',already_connected:'That connection already exists. Choose another name or account.',reconnect_required:'Reconnect this provider to continue.',owned_twin_premium_required:'Your plan needs Twin access for this action.',request_expired:'This review expired. Start again.',invalid_address:'Check the email address.',invalid_contact:'Enter the provider contact ID.',import_capacity:'Choose up to 250 records at a time.'};
 function Mark({p}:{p:Provider}){
  if(p==='file'||p==='webhook'||p==='custom'){
   const Icon=p==='file'?FileText:p==='webhook'?Webhook:Plug;
@@ -31,6 +31,7 @@ function download(file:File){
  const url=URL.createObjectURL(file),a=document.createElement('a');
  a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
+const title=(link:Link)=>names[link.provider]+(link.label?' · '+link.label:'');
 const blank:Link[]=[];
 const choices:Entry[]=[];
 export default function Connections({identity,active,initial='home'}:{identity:OpenIdentity;active:boolean;initial?:View}){
@@ -39,16 +40,26 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  const data=useSyncExternalStore(client.subscribe,client.current);
  const links=data?.links??blank;
  const [view,setView]=useState<View>(initial),[p,select]=useState<Provider>('gmail');
- const selected=links.find(l=>l.provider===p);
+ const [selectedId,choose]=useState<string>();
+ const selected=links.find(l=>l.id===selectedId&&l.provider===p);
+ const blocked=data?.readiness?.unavailable.includes(p);
+ const handoff=useRef('');
  const [busy,setBusy]=useState(false),[message,notice]=useState(''),[error,issue]=useState(''),[secret,setSecret]=useState(''),[waiting,setWaiting]=useState(false);
  const [history,append]=useState<Entry[]>(choices),[detail,inspect]=useState<{entry:Entry;row:unknown}>(),[selectedKeys,pick]=useState<string[]>([]);
- const records=useMemo(()=>[...data?.records??[],...history],[data,history]);
+ const records=useMemo(()=>{
+  const rows=data?.records??choices;
+  if(!history.length)return rows;
+  const seen=new Set(rows.map(r=>r.digest));
+  return [...rows,...history.filter(r=>!seen.has(r.digest))];
+ },[data?.records,history]);
+ const [visibleCount,showCount]=useState(40);
  const [batch,next]=useState(''),[balances,setBalances]=useState<{available:{currency:string;amount:number}[];pending:{currency:string;amount:number}[]}>();
  const [steps,setSteps]=useState<Draft[]>([]),[review,confirm]=useState<Review>(),[answer,respond]=useState(''),[finishCode,code]=useState('');
  const alive=useRef(false),lock=useRef(false),root=useRef<HTMLDivElement>(null);
  const read=client.command;
  const refresh=()=>client.list(true).then(()=>append([]));
- function go(to:View,provider?:Provider){
+ function go(to:View,provider?:Provider,id?:string){
+  choose(id);handoff.current='';
   if(provider)select(provider);
   setView(to);notice('');issue('');setSecret('');setWaiting(false);code('');next('');setBalances(undefined);inspect(undefined);
   const host=root.current?.closest('.sheet');if(host)host.scrollTop=0;
@@ -61,31 +72,57 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
  useEffect(()=>{
   if(!active)return;
-  void client.restore();
   void client.list().catch(()=>{if(alive.current)issue('Offline or unavailable. Saved records remain here.')});
  },[client,active]);
+ const subscribed=active&&links.length>0;
+ useEffect(()=>{if(subscribed)return client.watch()},[client,subscribed]);
  useEffect(()=>{
-  if(!waiting||!active||typeof BroadcastChannel==='undefined')return;
-  const ch=new BroadcastChannel('bankeiz-connections');
-  ch.onmessage=event=>{if(typeof event.data==='string'&&/^[\w-]{43}$/.test(event.data))code(event.data)};
-  return()=>ch.close()
- },[active,waiting]);
- async function connect(form:FormData){
-  if(oauth(p)&&!waiting){
-   const win=window.open('about:blank','_blank');if(win)win.opener=null;
-   try{
-    const result=await read({op:'begin',provider:p});
-    if(!alive.current||!win){win?.close();throw Error('popup_blocked')}
-    setWaiting(true);win.location.replace(authorizationURL(p,result.url));return;
-   }catch(e){win?.close();throw e}
-  }
-  const result=await read(waiting?{op:'finish',provider:p,ticket:finishCode}:{op:'connect',provider:p,token:form.get('token'),shop:form.get('shop')});
-  setWaiting(false);code('');if(typeof result.webhookSecret==='string')setSecret(result.webhookSecret);
+  if(!waiting||!active||!handoff.current||typeof BroadcastChannel==='undefined')return;
+  const id=handoff.current,ch=new BroadcastChannel('bankeiz-connections-'+id);
+  ch.onmessage=event=>{
+   if(!alive.current||id!==handoff.current)return;
+   if(event.data==='cancelled'){handoff.current='';setWaiting(false);notice('Connection cancelled.');return}
+   if(typeof event.data!=='string'||!/^[\w-]{43}$/.test(event.data))return;
+   code(event.data);
+   if(!lock.current)void task(()=>finish(event.data,ch));
+  };
+  return()=>ch.close();
+ },[active,waiting,p]);
+ async function accepted(result:Record<string,unknown>){
+  if(!alive.current)return;
+  const link=result.connection as Link;
+  if(!link?.id||link.provider!==p)throw Error('connection_unavailable');
+  choose(link.id);handoff.current='';setWaiting(false);code('');
+  if(typeof result.webhookSecret==='string')setSecret(result.webhookSecret);
   await refresh();notice('Connected. Choose the records and actions below.');
+ }
+ async function finish(ticket:string,ch?:BroadcastChannel){
+  const result=await read({op:'finish',provider:p,ticket,handoff:handoff.current});
+  try{ch?.postMessage('connected')}catch{/* The initiating sheet closed during consent. */}
+  await accepted(result);
+ }
+ async function connect(form:FormData){
+  if(waiting)return finish(finishCode);
+  const label=String(form.get('label')??'').trim();
+  if(oauth(p)){
+   const win=window.open('about:blank','_blank');
+   if(!win)throw Error('popup_blocked');
+   win.opener=null;
+   try{
+    const id=crypto.randomUUID();
+    const result=await read({op:'begin',provider:p,label,handoff:id});
+    if(!alive.current||win.closed){win.close();throw Error('popup_blocked')}
+    handoff.current=id;setWaiting(true);win.location.replace(authorizationURL(p,result.url));return;
+   }catch(e){win.close();throw e}
+  }
+  await accepted(await read({op:'connect',provider:p,label,token:form.get('token'),shop:form.get('shop')}));
  }
  async function save(link:Link,form:FormData){
   const permissions=Object.fromEntries(form);
-  if(link.provider==='stripe')permissions.checkout=[permissions.counter,permissions.store,permissions.invoice].some(m=>m==='provider'||m==='both')?'allow':'off';
+  if(link.provider==='webhook'&&permissions.receive!=='allow')delete permissions.bookingPage;
+  if(link.provider==='stripe'&&data?.readiness?.stripeCheckout===false){
+   for(const key of ['counter','store','invoice','checkout'])if(link.permissions[key])permissions[key]=link.permissions[key];
+  }else if(link.provider==='stripe')permissions.checkout=[permissions.counter,permissions.store,permissions.invoice].some(m=>m==='provider'||m==='both')?'allow':'off';
   await read({op:'configure',...channel(link),permissions});
   confirm(undefined);setSteps([]);await refresh();notice('Permissions saved.');
  }
@@ -94,9 +131,11 @@ export default function Connections({identity,active,initial='home'}:{identity:O
   if(result.balance)setBalances(result.balance as typeof balances);
   if(result.added)await refresh();notice(String(result.added)+' new records saved.');
  }
- function rows(provider:Provider){
-  const item=links.find(l=>l.provider===provider);
-  return <button type="button" key={provider} className="connect-row" onClick={()=>go('settings',provider)}><Mark p={provider}/><span>{names[provider]}<small>{item?'Connected':capabilities[provider].map(c=>labels[c]).join(' · ')}</small></span>{item?<ChevronRight size={17}/>:<Plus size={18}/>}</button>
+ function rows(provider:Provider,item?:Link){
+  const disabled=!item&&data?.readiness?.unavailable.includes(provider);
+  const description=item?(item.sync_error==='reconnect_required'?'Reconnect required':item.sync_error?'Sync pending':'Connected'):
+   disabled?'Setup pending':capabilities[provider].map(c=>labels[c]).join(' · ');
+  return <button type="button" key={item?.id??provider} className="connect-row" disabled={disabled} onClick={()=>go('settings',provider,item?.id)}><Mark p={provider}/><span>{item?title(item):names[provider]}<small>{description}</small></span>{item?<ChevronRight size={16}/>:!disabled&&<Plus size={16}/>}</button>
  }
  const available=links.flatMap(l=>capabilities[l.provider].filter(k=>['send','draft','create','update','schedule','write'].includes(k)&&['ask','allow'].includes(l.permissions[k])).map(k=>({link:l,action:k})));
  const brains=links.filter(l=>['ask','allow'].includes(l.permissions.ask));
@@ -110,25 +149,27 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  {view==='home'&&<>
  <div className="connect-title"><h2>Your providers</h2><button aria-label="Refresh connections" onClick={()=>void task(refresh)}><RefreshCw size={17}/></button></div>
  <p>Bring your tools together. Choose what stays private and what your Twin handles.</p>
- {links.map(l=>rows(l.provider))}
+ {links.slice(0,visibleCount).map(l=>rows(l.provider,l))}
+ {links.length>visibleCount&&<button className="text-button" onClick={()=>showCount(n=>n+40)}>Show more accounts</button>}
  <button className="primary-button" onClick={()=>go('directory')}><Plus size={17}/> Add a provider</button>
  {chats}
  {!!(links.length||records.length||data?.kept?.length||data?.actions.length)&&<button className="connect-row" onClick={()=>go('activity')}><Layers/><span>Activity<small>Records, links and action results</small></span><ChevronRight/></button>}
  {!!links.length&&<button className="connect-row" onClick={()=>go('twin')}><Brain/><span>Your Twin<small>Ask a question or review an action</small></span><ChevronRight/></button>}
  </>}
- {view==='directory'&&groups.map(([group,list])=><section key={group}><h3>{group}</h3>{list.map(rows)}</section>)}
+ {view==='directory'&&groups.map(([group,list])=><section key={group}><h3>{group}</h3>{list.map(provider=>rows(provider))}</section>)}
  {view==='settings'&&<>
- <div className="connect-title"><h2>{names[p]}</h2><Mark p={p}/></div>
- {!current?<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void task(()=>connect(f))}}>
+ <div className="connect-title"><h2>{current?title(current):names[p]}</h2><Mark p={p}/></div>
+ {selectedId&&!current?<p>This connection is no longer available.</p>:!current&&blocked?<p>Provider setup is pending.</p>:!current?<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void task(()=>connect(f))}}>
  <p>{oauth(p)?'Review access on the provider’s site, then finish here.':p==='webhook'?'Send signed events from your existing app. Keep the signing secret private.':p==='file'?'Import CSV, JSON or JSONL. Imported rows keep their source label.':p==='custom'?'Use the HTTPS service configured by your Receiz operator. Only the fixed records endpoint receives this key.':'Your key stays encrypted on Receiz. Removing the connection removes the saved key.'}</p>
+ {!waiting&&<label>Account name{!links.some(l=>l.provider===p)&&' (optional)'}<input name="label" maxLength={60} required={links.some(l=>l.provider===p)} placeholder="Work or personal"/></label>}
  {waiting?<label>One-time connection code<input autoComplete="off" value={finishCode} onChange={e=>code(e.target.value)} required pattern="[A-Za-z0-9_-]{43}"/></label>:!oauth(p)&&!['webhook','file'].includes(p)&&<>
  {p==='shopify'&&<label>Store name before .myshopify.com<input name="shop" required pattern="[a-z0-9\\-]+"/></label>}
  <label>Provider access token<input name="token" type="password" required autoComplete="off"/></label></>}
  <button className="primary-button">{waiting?'Finish connection':'Connect '+names[p]}</button>
- {waiting&&<button type="button" className="text-button" onClick={()=>{setWaiting(false);code('')}}>Cancel</button>}
+ {waiting&&<button type="button" className="text-button" onClick={()=>{handoff.current='';setWaiting(false);code('')}}>Cancel</button>}
  </form>:<>
  {secret&&<div className="connect-box">Copy this secret now. It appears only once.<code>{secret}</code></div>}
- {p==='webhook'&&<p>Signed webhook URL <code>https://receiz.com/api/world/connections/webhook?channel={current.id}</code></p>}
+ {p==='webhook'&&<WebhookSetup link={current} received={records.find(r=>r.channel===current.id)}/>}
  {['allow','ask'].includes(current.permissions.read)&&<>
  <button className="primary-button" onClick={()=>void task(()=>sync(current))}>Sync records</button>
  {batch&&<button className="secondary-button" onClick={()=>void task(()=>sync(current,batch))}>Load more from {names[p]}</button>}
@@ -148,7 +189,8 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  <option value="off">Off</option>{a!=='twin'&&a!=='receive'&&<option value="ask">Ask</option>}<option value="allow">Allow</option></select></label>)}
  {capabilities[p].includes('read')&&<small>Ask reads only when you sync. Allow also enables periodic imports.</small>}
  <small>Allow enables your requests. External changes still require a reviewed instruction. Your Twin sees only the records you select.</small>
- {p==='stripe'&&<MerchantFields link={current}/>}
+ {p==='stripe'&&(data?.readiness?.stripeCheckout===false?<p>Merchant checkout setup is pending. Existing payment settings stay in place.</p>:<MerchantFields link={current}/>)}
+ {p==='webhook'&&data?.readiness?.hostedBookings&&<BookingSetup link={current}/>}
  <button className="primary-button">Save settings</button></form>
  <button className="secondary-button" onClick={()=>go('activity')}>View activity</button>
  <details><summary>Remove connection</summary><p>Remove the saved credential and stop new requests. Your saved history stays. Revoke provider access on its site too.</p>
@@ -175,7 +217,7 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  <button className="connect-row" onClick={()=>void task(async()=>{
  if(detail?.entry.digest===r.digest){inspect(undefined);return}
  const result=await read({op:'record',digest:r.digest});if(result.digest!==r.digest||result.provider!==r.provider)throw Error('record_mismatch');inspect({entry:r,row:result.row})
- })}><Mark p={r.provider}/><span>{r.title}<small>{names[r.provider]} · {r.reference||'Imported'}{r.project?' · Linked':''}</small></span><ChevronRight size={16}/></button>
+ })}><Mark p={r.provider}/><span>{r.title}<small>{links.find(l=>l.id===r.channel)?.label||names[r.provider]} · {r.reference||'Imported'}{r.project?' · Linked':''}</small></span><ChevronRight size={16}/></button>
  {detail?.entry.digest===r.digest&&<div className="connect-detail"><RecordSummary entry={r} row={detail.row}/>
  {r.project&&<><strong>Related records</strong>{records.filter(x=>x.project===r.project&&x.digest!==r.digest).map(x=><p key={x.digest}>{names[x.provider]} · {x.title}</p>)}<button className="text-button" onClick={()=>void task(async()=>{await read({op:'unlink',digest:r.digest});await refresh()})}>Unlink this record</button></>}
  {identity.sealRecordExport&&<><button className="secondary-button" onClick={()=>void task(async()=>{
@@ -197,11 +239,11 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  <h2>Your Twin</h2>
  {chats}
  {data&&!data.canOperate?<p>Operating your Twin requires a plan with Twin access.</p>:<>
- {brains.length>0&&<form onChange={e=>{const box=e.currentTarget.querySelector<HTMLInputElement>('input[type=checkbox]');if(box&&e.nativeEvent.target!==box)box.checked=false}} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget),brain=brains.find(l=>l.id===f.get('model'))!;void task(async()=>{
+ {brains.length>0&&<form key={brains.map(b=>b.id+b.revision).join()} onChange={e=>{const box=e.currentTarget.querySelector<HTMLInputElement>('input[type=checkbox]');if(box&&e.nativeEvent.target!==box)box.checked=false}} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget),brain=brains.find(l=>l.id===f.get('model'))!;void task(async()=>{
  if(!f.has('consent'))return;
  const result=await read({op:'ask',...channel(brain),records:selectedKeys,prompt:f.get('prompt')});respond(String(result.answer))
  })}}>
- <h3>Ask with context</h3><label>Intelligence provider<select name="model">{brains.map(l=><option value={l.id} key={l.id}>{names[l.provider]}</option>)}</select></label>
+ <h3>Ask with context</h3><label>Intelligence provider<select name="model">{brains.map(l=><option value={l.id} key={l.id}>{title(l)}</option>)}</select></label>
  <button type="button" className="text-button" onClick={()=>go('activity')}>Choose records · {selectedKeys.length} selected</button>
  {selectedKeys.map(id=><small key={id}>{records.find(r=>r.digest===id)?.title??id}</small>)}
  <label>Question<textarea aria-label="Question" name="prompt" required maxLength={3000} value={excerpt} onChange={e=>fill(e.target.value)} rows={excerpt?6:3}/></label>
@@ -213,7 +255,7 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  <h3>Take action</h3>
  {!available.length?<p>Enable actions on a connection to draft or send email, update your contacts or schedule events.</p>:<>
  {!review&&steps.length<5&&<StepForm available={available} onAdd={step=>setSteps([...steps,step])}/>}
- {(review?.steps??steps).map((s,i)=><div className="connect-box" key={i}><strong>{names[links.find(l=>l.id===s.channel)?.provider??'custom']} · {labels[s.action]}</strong>
+ {(review?.steps??steps).map((s,i)=><div className="connect-box" key={i}><strong>{links.filter(l=>l.id===s.channel).map(title).join('')||'Disconnected'} · {labels[s.action]}</strong>
  {Object.entries(s.fields).map(([key,v])=><p key={key}>{key} · {v}</p>)}
  {!review&&<button className="text-button" onClick={()=>setSteps(steps.filter((_,j)=>i!==j))}>Remove</button>}</div>)}
  {steps.length>0&&!review&&<button className="primary-button" onClick={()=>void task(async()=>{const plan=await read({op:'plan',steps});confirm(plan as unknown as Review)})}>Review {steps.length} {steps.length===1?'action':'actions'}</button>}
@@ -242,23 +284,50 @@ function RecordSummary({entry,row}:{entry:Entry;row:unknown}){
  <details><summary>View source record</summary><pre>{JSON.stringify(row,null,2)}</pre></details>
  </div>
 }
+function WebhookSetup({link,received}:{link:Link;received?:Entry}){
+ const endpoint='https://receiz.com/api/world/connections/webhook?channel='+link.id;
+ const [copied,show]=useState(false);
+ return <section className="connect-box">
+  <strong>{link.permissions.receive!=='allow'?'Receiving paused':received?'Signed event received':'Waiting for a signed event'}</strong>
+  {received&&<small>Latest visible record · {received.title}</small>}
+  <label>Webhook URL<input readOnly value={endpoint} onFocus={e=>e.target.select()}/></label>
+  {typeof navigator.clipboard?.writeText==="function"&&<button type="button" className="text-button" onClick={()=>void navigator.clipboard.writeText(endpoint).then(()=>show(true),()=>show(false))}>{copied?'Copied':'Copy URL'}</button>}
+  <details><summary>Connect a service</summary>
+   <p>Send a JSON event with a unique id to this URL. Your service or adapter signs the exact body with the secret above. Keep it on your server.</p>
+   <small>x-receiz-timestamp · Unix seconds</small>
+   <small>x-receiz-signature · sha256= followed by the hex HMAC-SHA256 of timestamp.body</small>
+   <p>Each signed event appears in Activity. External payments stay with the provider.</p>
+  </details>
+ </section>
+}
+function BookingSetup({link}:{link:Link}){
+ const [url,setUrl]=useState(link.permissions.bookingPage??'');
+ return <details open={!!link.permissions.bookingPage}><summary>Provider bookings</summary>
+  <p>Offer a separate booking page alongside your Bankeiz calendar. Your provider manages its slots, checkout and confirmations.</p>
+  <label>Public booking URL<input name="bookingPage" type="url" maxLength={512} placeholder="https://provider.example/studio" value={url} onChange={e=>setUrl(e.target.value)}/></label>
+  {url&&<><p>Send this exact signed test to your webhook, allow receiving, then save settings.</p>
+   <pre>{JSON.stringify({id:'booking.test',url})}</pre></>}
+  <small>Leave this blank to remove the link. Bankeiz meetings still require their own booking.</small>
+ </details>
+}
 function MerchantFields({link}:{link:Link}){
- return <section><h3>Merchant checkout</h3><p>Your username and personal QR stay with Bankeiz. Choose how customers pay on new orders. Invoice settings apply to links copied on this device.</p>
+ return <section><h3>Merchant checkout</h3><p>Your username and personal QR stay with Bankeiz. Choose how customers pay on new orders. Invoice settings apply to new shared links.</p>
 
  {['counter','store','invoice'].map(key=><label className="connect-permission" key={key}>{key==='counter'?'Counter':key==='invoice'?'Shared invoice links':'Store'}<select name={key} defaultValue={link.permissions[key]??'bank'}><option value="bank">Bankeiz</option><option value="both">Both</option><option value="provider">Stripe</option></select></label>)}
  <small>Stripe receives external payments. Your Bankeiz balance stays separate.</small></section>
 }
 function StepForm({available,onAdd}:{available:{link:Link;action:string}[];onAdd:(s:Draft)=>void}){
- const [index,setIndex]=useState(0);
- const {action,link}=available[index]??available[0];
+ const [selection,setSelection]=useState('');
+ const key=(l:Link,a:string)=>l.id+'/'+l.revision+'/'+a;
+ const {action,link}=available.find(v=>key(v.link,v.action)===selection)??available[0];
  const mail=['send','draft'].includes(action),contact=['create','update'].includes(action);
  return <form onSubmit={e=>{
  e.preventDefault();const f=new FormData(e.currentTarget);
  const fields:Record<string,string>={};f.forEach((v,k)=>fields[k]=['start','end'].includes(k)?new Date(String(v)).toISOString():String(v));
  onAdd({...channel(link),action,fields});e.currentTarget.reset();
  }}>
- <label>Action<select value={index} onChange={e=>setIndex(Number(e.target.value))}>{available.map(({link:l,action:a},i)=><option key={l.id+a} value={i}>{names[l.provider]} · {labels[a]}</option>)}</select></label>
- <div key={action+link.id}>
+ <label>Action<select value={key(link,action)} onChange={e=>setSelection(e.target.value)}>{available.map(({link:l,action:a})=><option key={l.id+a} value={key(l,a)}>{title(l)} · {labels[a]}</option>)}</select></label>
+ <div key={key(link,action)}>
  {action==='update'&&<label>Contact ID<input required name="id"/></label>}
  {contact&&<label>Last name<input required name="name" maxLength={120}/></label>}
  {(contact||mail)&&<label>Email address<input type="email" required name="email"/></label>}

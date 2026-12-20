@@ -18,3 +18,28 @@ it('preserves every guest detail after a taken slot and choosing a replacement t
  await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));expect(host.textContent).toContain('no longer available');await act(async()=>button('Choose a time').click());await act(async()=>host.querySelectorAll<HTMLButtonElement>('[data-slot-start]')[1]!.click());await act(async()=>button('Continue').click());for(const[name,value]of Object.entries(values))expect(host.querySelector<HTMLInputElement>('[name="'+name+'"]')!.value).toBe(value);
  }finally{act(()=>root.unmount());host.remove();}
 });
+
+it('keeps the calendar usable while an optional hosted booking link loads and never sends the guest or a slot',async()=>{
+ const owner={username:'studio',userId:'host',displayName:'Studio',avatarUrl:null};
+ const config={slotMinutes:30,hourStarts:[9],weekdayIndexes:[1],daysForward:14};
+ let deliver!:(response:Response)=>void;
+ const optional=new Promise<Response>(resolve=>{deliver=resolve});
+ const request=vi.fn(async(_path:string,init?:RequestInit)=>new Headers(init?.headers).has('x-receiz-booking-provider')?optional:Response.json({
+   ok:true,owner,providerBookingLookup:true,scheduleConfig:config,savedScheduleConfig:config,customQuestions:[],savedCustomQuestions:[],
+   slots:[{id:'slot',startAt:'2026-11-02T14:00:00.000Z',endAt:'2026-11-02T14:30:00.000Z'}]
+ }));
+ const service=createPublicBooking({username:'studio',request}),host=document.createElement('div'),root=createRoot(host);
+ try{
+  await act(async()=>root.render(<PublicBookingPage service={service}/>));
+  expect(host.querySelector('[data-slot-start]')).toBeTruthy();
+  expect(host.textContent).not.toContain('external.example');
+  await act(async()=>deliver(Response.json({ok:true,owner,page:'https://external.example/studio'})));
+  const a=host.querySelector('a[href="https://external.example/studio"]');
+  expect(a?.textContent).toContain('external.example');
+  expect(a?.getAttribute('rel')).toBe('noreferrer');
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request.mock.calls[1][1]?.body).toBeUndefined();
+  await act(async()=>host.querySelector<HTMLButtonElement>('[data-slot-start]')!.click());
+  expect(host.textContent).not.toContain('external.example');
+ }finally{await act(async()=>root.unmount())}
+});

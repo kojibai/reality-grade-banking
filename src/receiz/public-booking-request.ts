@@ -9,6 +9,7 @@ export function createPublicBookingRequest(request:typeof fetch=globalThis.fetch
   if(!path.startsWith('/')||path.startsWith('//')||!route||url.origin!=='https://bankeiz.com'||!['GET','POST'].includes(init?.method??'GET'))throw Error('BOOKING_PATH_DENIED');
   const options=bookingOverrides(url.searchParams);
   const headers=new Headers({'Accept':'application/json'});if((init?.method??'GET')==='POST')headers.set('Content-Type','application/json');
+  if((init?.method??'GET')==='GET'&&new Headers(init?.headers).get('x-receiz-booking-provider')==='1')headers.set('x-receiz-booking-provider','1');
   return request('/api/bank/booking/'+route[1]+(options.size?'?'+options:''),{method:init?.method??'GET',headers,body:init?.body,signal:init?.signal,credentials:'same-origin'});
  };
 }

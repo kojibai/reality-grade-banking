@@ -75,6 +75,7 @@ export async function handlePublicBookingConversation(request:Request,{fetch:tra
  const who=existing??'guest_'+randomUUID();
  if(request.method==='GET'&&!existing)headers.set('Set-Cookie',`receiz_world_visitor=${encodeURIComponent(who)}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly${url.protocol==='https:'?'; Secure':''}`);
  const nativeHeaders=new Headers({'Content-Type':'application/json',Accept:conversation?'text/event-stream':'application/json',Cookie:'receiz_world_visitor='+who});
+ if(request.method==='GET'&&request.headers.get('x-receiz-booking-provider')==='1')nativeHeaders.set('x-receiz-booking-provider','1');
  const agent=request.headers.get('user-agent');if(agent)nativeHeaders.set('User-Agent',agent.slice(0,512));
  const ip=request.headers.get('x-vercel-forwarded-for');if(ip&&ip.length<128)nativeHeaders.set('X-Forwarded-For',ip);
  try{

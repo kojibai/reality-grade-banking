@@ -16,7 +16,7 @@ export function ConnectionEntry({identity,active,twin=false}:{identity:OpenIdent
    const client=providerClient(identity);
    await client.restore();if(!current)return;
    const update=()=>setEnabled(client.current()?.links.length?identity:null);
-   stop=client.subscribe(update);update();
+   stop=client.subscribe(update);update();if(identity.knownTwinWorkspace?.())void client.prime().catch(()=>{});
   }).catch(()=>{});
   return()=>{current=false;stop?.()};
  },[twin,active,identity]);

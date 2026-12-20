@@ -3,7 +3,7 @@
 export function observeCurrencyDelivery(input:{
   lifetime:AbortSignal;
   open(signal:AbortSignal):Promise<Response>;
-  reconcile():Promise<void>;
+  reconcile(revision:string):Promise<void>;
   fallback():Promise<void>;
 }){
   let closed=false,away=false,attempt=0,resume=false,controller:AbortController|undefined;
@@ -15,7 +15,7 @@ export function observeCurrencyDelivery(input:{
     if(reading)return;
     while(visible()&&pending){
       reading=pending;pending='';
-      try{await input.reconcile();seen=reading;}
+      try{await input.reconcile(reading);seen=reading;}
       catch{controller?.abort();return;}
       finally{reading='';}
     }

@@ -26,6 +26,7 @@ export interface BookingPrice {currency:'usd';priceUsdCents:string;feeUsdCents:'
 export interface BookingSettings {conversationEnabled:boolean;conversationAvailable?:boolean}
 export interface BookingSettingsInput {bookingPriceUsdCents?:string;bookingPolicyRevision?:string|null;conversationEnabled?:boolean;bookingOffers?:BookingOffer[]}
 export interface BookingAvailability {
+ providerBookingLookup?:true;
  bookingPrice?:BookingPrice;bookingSettings?:BookingSettings;bookingOffers?:BookingOffer[];selectedBookingOffer?:BookingOffer;
  conversation?:PublicBookingConversation;
  owner:AccountPresentation&{userId?:string;username:string;displayName:string;avatarUrl:string|null};scheduleConfig:BookingSchedule;savedScheduleConfig:BookingSchedule;

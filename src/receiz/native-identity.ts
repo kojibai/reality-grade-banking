@@ -893,7 +893,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       if(!uid||uid!==accountUid)throw Error('TWIN_WORKSPACE_IDENTITY_CHANGED');
       const assertOpen=()=>{lifetime.signal.throwIfAborted();if(accountUid!==uid)throw Error('TWIN_WORKSPACE_IDENTITY_CHANGED');};
       assertOpen();
-      return heldTwinWorkspace=createTwinWorkspace({accountUid:uid,assertOpen,retainedSettings:knownMessagingDisplay()?.twinHistory?.settings,onSettings:settings=>retainTwinHistory(uid,{settings}),onWork:work=>retainTwinHistory(uid,{work}),onContacts:async(owner,contacts)=>{const held=await openOrganizer(owner);assertOpen();held.mergeSavedContacts(owner,contacts);},request:async(input,file)=>{
+      return heldTwinWorkspace=createTwinWorkspace({accountUid:uid,assertOpen,retainedSettings:knownMessagingDisplay()?.twinHistory?.settings,onSettings:settings=>retainTwinHistory(uid,{settings}),onWork:work=>retainTwinHistory(uid,{work}),onContacts:async(owner,contacts)=>{const held=await openOrganizer(owner);assertOpen();held.mergeSavedContacts(owner,contacts);},request:async(input,file,watchSignal)=>{
         assertOpen();await prepareTransport();assertOpen();
         const continuation=await unsigned.identity.buildReceizIdContinueRequest({schema:'receiz.device.identity.v1',createdAt:keyFile.issuedAt,updatedAt:keyFile.issuedAt,localUid:keyFile.owner.uid,username:keyFile.owner.username??keyFile.keyId,displayName:keyFile.owner.displayName??keyFile.owner.username??'Receiz account',deviceName:null,keyFile:transportKeyFile},{passphrase:transportPhrase});assertOpen();
         const data={...input,accountUid:uid,continuation:typeof continuation==='string'?continuation:JSON.stringify(continuation)};
@@ -907,7 +907,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
           headers.set('authorization','Bearer '+grant.accessToken);
         }
         if(input.action==='connections'&&input.command?.op==='chat-put')headers.set('x-bankeiz-chat-upload','1');
-        const response=await fetch('/api/bank/twin-workspace',{method:'POST',credentials:'omit',redirect:'error',signal:lifetime.signal,headers,body:form??JSON.stringify(data)});assertOpen();return response.json();
+        const response=await fetch('/api/bank/twin-workspace',{method:'POST',credentials:'omit',redirect:'error',signal:watchSignal?AbortSignal.any([lifetime.signal,watchSignal]):lifetime.signal,headers,body:form??JSON.stringify(data)});assertOpen();return watchSignal?response:response.json();
       }});
     })().catch(error=>{twinWorkspacePromise=undefined;throw error;});
   }
