@@ -1,5 +1,6 @@
 import type { ReceizKeyFile } from '@receiz/sdk';
-import { serializeReceizIdentityArtifact, receizKaiNow } from '@receiz/sdk';
+import { serializeReceizIdentityArtifact } from '@receiz/sdk';
+import type {ReceizOfflineReplaySealCapture} from '@receiz/sdk/offline';
 import artworkBuild from '../../public/native/identity-artwork.v129.manifest.json';
 
 interface Creation { createdAt: string; creationKaiMicroPulse: string | null }
@@ -69,13 +70,14 @@ export async function rasterizeArtwork(svg: string, stamp: Stamp): Promise<Uint8
 /** Creation-only PNG source. The admitted creation key supplies original birth
  * artwork; its same-key portable successor supplies the full recovery payload.
  * The caller seals this complete source with the existing owned SDK sealer. */
-export async function createNewIdentityImageSource(keyFile: ReceizKeyFile, creationKey: ReceizKeyFile, dependencies?: {
+export async function createNewIdentityImageSource(keyFile: ReceizKeyFile, creationKey: ReceizKeyFile, source: ReceizOfflineReplaySealCapture | {
   runtime: IdentityArtworkRuntime;
   rasterize(svg: string, stamp: Stamp): Promise<Uint8Array>;
   kai(): { pulse: number; uPulse: number | bigint };
   now(): Date;
 }) {
   if (keyFile.keyId !== creationKey.keyId || keyFile.owner.uid !== creationKey.owner.uid || keyFile.crypto.publicKeyRawB64u !== creationKey.crypto.publicKeyRawB64u) throw Error('IDENTITY_IMAGE_OWNER_MISMATCH');
+  const dependencies = 'runtime' in source ? source : undefined;
   const native = dependencies?.runtime ?? await loadArtwork();
   const creation = native.creation({ ownerUserId: creationKey.owner.uid, profileUserId: creationKey.owner.uid, snapshot: creationKey.portableState?.snapshot });
   if (!creation?.creationKaiMicroPulse) throw Error('IDENTITY_IMAGE_CREATION_SOURCE_REQUIRED');
@@ -87,8 +89,8 @@ export async function createNewIdentityImageSource(keyFile: ReceizKeyFile, creat
     pbiSignedAt: keyFile.attestation?.attestedAt ?? null,
     pbiSignedKaiMicroPulse: keyFile.attestation?.pbiSignedKaiMicroPulse ?? creation.creationKaiMicroPulse,
   });
-  const kai = (dependencies?.kai ?? receizKaiNow)();
-  const savedAt = (dependencies?.now ?? (() => new Date()))().toISOString();
+  const kai = 'runtime' in source ? source.kai() : source.kai;
+  const savedAt = dependencies ? dependencies.now().toISOString() : keyFile.portableState!.exportedAt;
   const head = native.head(keyFile.portableState?.snapshot);
   const stamp = { creationKaiPulse: String(BigInt(creation.creationKaiMicroPulse) / 1000000n), accountHeadKaiPulse: head.kaiPulse, savedKaiPulse: String(kai.pulse) };
   const image = await (dependencies?.rasterize ?? rasterizeArtwork)(art.bannerSvg, stamp);

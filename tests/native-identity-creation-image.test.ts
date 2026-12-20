@@ -8,7 +8,7 @@ vi.mock('../src/receiz/client',()=>({loadReceiz:async()=>({verifyReceizArtifact:
 // enrollment, before proof resources, signatures or network work are consumed.
 vi.mock('@receiz/sdk/offline',async original=>{
  const sdk=await original<typeof import('@receiz/sdk/offline')>(),boundary=sdk.createReceizOfflineSealer({store:sdk.createReceizMemorySealStore(),resources:{wasm:new Uint8Array([1]),zkey:new Uint8Array([2])}});
- return {createReceizIndexedDbSealStore:()=>({}),createReceizOfflineSealer:()=>({enroll:async()=>{},createIdentity:async(input:Parameters<typeof boundary.createIdentity>[0])=>{try{await boundary.createIdentity(input);}catch(cause){if(!(cause instanceof Error)||cause.message!=='offline_seal_enrollment_required')throw cause;}return {artifactBytes:new Uint8Array([1])};},seal:p.seal})};
+ return {createReceizIndexedDbSealStore:()=>({}),createReceizOfflineSealer:()=>({enroll:async()=>{},createIdentity:async(input:Parameters<typeof boundary.createIdentity>[0])=>{try{await boundary.createIdentity(input);}catch(cause){if(!(cause instanceof Error)||cause.message!=='offline_seal_enrollment_required')throw cause;}return {artifactBytes:new Uint8Array([1])};},sealPreparedReplay:async(prepare:Parameters<typeof boundary.sealPreparedReplay>[0])=>p.seal(await prepare({kai:{pulse:15000000,uPulse:15000000000123},createProofAuthorityChallenge(){throw Error("unexpected challenge");}}))})};
 });
 vi.mock('../src/receiz/proof-resource-continuity',()=>({loadBankProofResources:async()=>({wasm:new Uint8Array([1]),zkey:new Uint8Array([2])})}));
 vi.mock('../src/receiz/new-account-genesis',async original=>({...await original<typeof import('../src/receiz/new-account-genesis')>(),initializeFreshBankAccount:async(value:unknown)=>value}));

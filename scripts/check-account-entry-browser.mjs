@@ -1,9 +1,12 @@
-// Opt-in release check. Only the SDK's public device challenge and signed Kai
-// head may leave the browser. Never persist, print or publish an Identity Record.
+// Opt-in release check. Only the public device challenge leaves the browser
+// by default. BANK_ENTRY_KAI=live also permits the SDK's public Kai challenge.
+// Never persist, print or publish an Identity Record.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
 import {preview} from 'vite';
+import {projectReceizIdentityAccount,readReceizIdentityArtifact} from '@receiz/sdk';
+import {verifyReceizOfflineSealedFile} from '@receiz/sdk/offline';
 
 let disconnected=false;
 const server=await preview({configFile:false,plugins:[{
@@ -18,6 +21,7 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true});
 const errors=[];
 async function device(browser,install=false){
  const enrollments=new Set();
+ const readings=[];
  const context=await browser.newContext({viewport:{width:440,height:882},isMobile:true,hasTouch:true,
   serviceWorkers:install?'allow':'block',acceptDownloads:true});
  context.setDefaultTimeout(45000);
@@ -32,18 +36,24 @@ async function device(browser,install=false){
    const relay=(async()=>{
     const response=await context.request.post('https://receiz.com'+enroll,{data,maxRedirects:0});
     assert.equal(response.status(),200,'Enrollment service failed');
-    console.log('Enrollment response:',(await response.json()).enrollmentKai?'signed Kai':'certificate only');
+    const {enrollmentKai}=await response.json();
+    assert.ok(enrollmentKai?.kaiUpulse,'Expected signed enrollment Kai');
+    readings.push(BigInt(enrollmentKai.kaiUpulse));
     await route.fulfill({response});
    })();
    enrollments.add(relay);
    try{await relay;}finally{enrollments.delete(relay);}
    return;
   }
-  if(url.origin==='https://receiz.com'&&url.pathname==='/api/kai/head'&&request.method()==='GET')return route.continue();
+  if(url.origin==='https://receiz.com'&&url.pathname==='/api/kai/head'){
+   if(process.env.BANK_ENTRY_KAI==='live')return route.continue();
+   // Same refusal seen from the edge, without a CORS response header.
+   return route.fulfill({status:403,headers:{'retry-after':'30'},body:''});
+  }
   if(url.origin===origin&&!url.pathname.startsWith('/api/')&&request.method()==='GET')return route.continue();
   return route.fulfill({status:503,body:'{}'});
  });
- return {context,async finishEnrollment(){while(enrollments.size)await Promise.all(enrollments);}};
+ return {context,readings,async finishEnrollment(){while(enrollments.size)await Promise.all(enrollments);}};
 }
 async function visit(context,skew=false){
  const page=await context.newPage();
@@ -65,15 +75,27 @@ async function check(engine){
  const browser=await engine.launch(engine===chromium&&process.env.BANK_BROWSER_EXECUTABLE?
   {executablePath:process.env.BANK_BROWSER_EXECUTABLE}:{});
  try{
-  const {context:first}=await device(browser,true);
+  const {context:first,readings}=await device(browser,true);
   const page=await visit(first,true);
+  const start=performance.now();
   await button(page,'Enter').click();
   const owner=await account(page);
+  console.log(engine.name(),'opened account settings in',Math.round(performance.now()-start),'ms');
   console.log(engine.name(),'opened with the device clock 30 seconds behind');
   const [download]=await Promise.all([page.waitForEvent('download'),button(page,'Back up my Identity Record').click()]);
   const buffer=await readFile(await download.path());
   assert.ok(buffer.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex')),'Expected a PNG backup');
   await download.delete();
+  assert.equal(readings.length,1,'Fresh entry must enroll exactly once');
+  const [sealed,projection]=await Promise.all([
+   verifyReceizOfflineSealedFile({bytes:new Uint8Array(buffer),filename:'identity.png',mimeType:'image/png'}),
+   readReceizIdentityArtifact(new Uint8Array(buffer)).then(key=>projectReceizIdentityAccount(key)),
+  ]);
+  assert.ok(sealed.ok&&projection.portableStateVerified,'Expected verified outer seal and signed wallet');
+  const genesis=BigInt(projection.verifiedState.bankGenesis.kaiUPulse);
+  assert.ok(genesis>=readings[0],'Genesis predates the admitted enrollment');
+  assert.ok(String(genesis/1000000n)===sealed.bundle.kaiPulseEternal,'Genesis and PNG seal differ');
+  console.log(engine.name(),'verified genesis and PNG with one enrollment',process.env.BANK_ENTRY_KAI==='live'?'(live reader)':'(global reader blocked)');
   const {context:second,finishEnrollment}=await device(browser);
   const login=await visit(second);
   const [chooser]=await Promise.all([login.waitForEvent('filechooser'),button(login,'Use existing account').click()]);

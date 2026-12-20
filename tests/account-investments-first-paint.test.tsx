@@ -23,7 +23,10 @@ vi.mock('../src/receiz/client',async()=>{const sdk=await import('@receiz/sdk');r
  createReceizProofAuthorityChallenge:()=>({challenge:{nonce:'first-paint-fixture'},challengeB64Url:'fixture'}),
  createReceizClient:({accessToken,applicationId=BANK_APPLICATION_ID}:{accessToken?:string;applicationId?:string}={})=>accessToken?{auth:{grantedScopes:async()=>[...BANK_READ_SCOPES]},request:p.request,connect:{wallet:()=>new Promise(()=>{})}}:{identity:{continueReceizId:p.continue,signLoginProof:async()=>({challengeB64Url:'fixture',signatureB64Url:'fixture'}),exchangeProofAuthority:(args:unknown)=>p.grant(args,applicationId)}},
 })};});
-vi.mock('@receiz/sdk/offline',()=>({createReceizIndexedDbSealStore:()=>({}),createReceizOfflineSealer:()=>({enroll:async()=>{},createIdentity:async()=>({artifactBytes:new Uint8Array([1])}),seal:async()=>({artifactBytes:new Uint8Array([2]),filename:'identity.png'})})}));
+vi.mock('@receiz/sdk/offline',()=>({createReceizIndexedDbSealStore:()=>({}),createReceizOfflineSealer:()=>({enroll:async()=>{},createIdentity:async()=>({artifactBytes:new Uint8Array([1])}),sealPreparedReplay:async(prepare:(capture:unknown)=>Promise<unknown>)=>{
+ await prepare({kai:{pulse:15000000,uPulse:15000000000123}});
+ return {artifactBytes:new Uint8Array([2]),filename:'identity.png'};
+}})}));
 vi.mock('../src/receiz/identity-image',()=>({createNewIdentityImageSource:p.image}));
 vi.mock('../src/receiz/proof-resource-continuity',()=>({loadBankProofResources:async()=>({wasm:new Uint8Array([1]),zkey:new Uint8Array([2])})}));
 vi.mock('../src/receiz/identity-protection',()=>({unprotectIdentityKeyFile:async(value:unknown)=>value}));
@@ -45,7 +48,7 @@ function firstAccountCommit(identity:OpenIdentity){
 }
 it('paints genuine fresh creation with zero Investments in its first Account commit while background reads remain unresolved',async()=>{
  const identity=await createNativeIdentity(true);let view:ReturnType<typeof firstAccountCommit>|undefined;
- try{expect(p.projection?.portableStateVerified).toBe(true);expect(readCarriedWalletObservation(p.projection!)?.source).toBe('account-genesis');view=firstAccountCommit(identity);expect(view.first).toEqual({balance:'$0.00',investment:'$0.00'});expect(p.request).not.toHaveBeenCalled();}finally{view?.close();identity.dispose();}
+ try{expect(p.projection?.portableStateVerified).toBe(true);expect(readCarriedWalletObservation(p.projection!)?.source).toBe('account-genesis');expect(readCarriedWalletObservation(p.projection!)?.history?.[0].kaiUPulse).toBe('15000000000123');view=firstAccountCommit(identity);expect(view.first).toEqual({balance:'$0.00',investment:'$0.00'});expect(p.request).not.toHaveBeenCalled();}finally{view?.close();identity.dispose();}
 });
 it('keeps retained same-account holdings in the first commit without waiting for the catalog or portfolio read',async()=>{
  const genesis=await historicalGenesis();p.wallet=genesis;p.retained=parseMarketPortfolio({...portfolioFixture(),actorUserId:genesis.wallet.userId},genesis.wallet.userId);

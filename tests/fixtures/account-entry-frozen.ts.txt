@@ -6,7 +6,7 @@ async function createFreshNativeIdentity(consentApproved: boolean): Promise<Open
   const signerStore=certificateTimeSafeStore(createReceizIndexedDbSealStore('receiz-bank-canonical-device-signer'));
   const sealer = createReceizOfflineSealer({ store: signerStore, resources, fetch: certificateTimeSafeFetch(nativeFetch) });
   await atIdentityCreationStage('device-signer',()=>sealer.enroll());
-  // v129's onboarding sealer requires protected bootstrap custody. This secret
+  // The onboarding sealer requires protected bootstrap custody. This secret
   // stays internal; the actual user-held download is sealed with the same key
   // in its supported no-phrase form, then independently admitted again.
   const protectionSecret = sdk.receizBase64UrlEncode(crypto.getRandomValues(new Uint8Array(32)));
@@ -15,13 +15,19 @@ async function createFreshNativeIdentity(consentApproved: boolean): Promise<Open
   const admission = await sdk.createReceizArtifactAdmissionEngine()(verification, { profile: 'identity', identityPassphrase: protectionSecret });
   const protectedBinding = await sdk.readReceizIdentityPublicBinding(admission);
   const protectedKey = await sdk.readReceizIdentityArtifact(protectedSeal.artifactBytes);
-  const initializedKey = await atIdentityCreationStage('account-genesis',()=>initializeFreshBankAccount(protectedKey, protectionSecret));
-  const portableKey = await unprotectIdentityKeyFile(initializedKey, protectionSecret);
   const owned = createReceizOfflineSealer({ ownerIdentityAdmission: admission, store: signerStore, resources, fetch: certificateTimeSafeFetch(nativeFetch) });
-  const sealed = await atIdentityCreationStage('portable-identity',async()=>{
-    const { createNewIdentityImageSource } = await import('./identity-image');
-    return owned.seal(await createNewIdentityImageSource(portableKey, protectedKey));
-  });
+  // One SDK-owned capture for the account, PNG stamp and enclosing seal.
+  // Signed enrollment already supplies this issuer on a completely new device.
+  const sealed = await atIdentityCreationStage('portable-identity',()=>owned.sealPreparedReplay(async capture=>{
+    const [portableKey,{createNewIdentityImageSource}] = await Promise.all([
+      atIdentityCreationStage('account-genesis',async()=>{
+        const initializedKey = await initializeFreshBankAccount(protectedKey, protectionSecret, capture);
+        return unprotectIdentityKeyFile(initializedKey, protectionSecret);
+      }),
+      import('./identity-image'),
+    ]);
+    return createNewIdentityImageSource(portableKey, protectedKey, capture);
+  }));
   const identity = await openIdentity(sealed.artifactBytes, '', sealed.filename, true, { bytes: new Uint8Array(protectedSeal.artifactBytes), phrase: protectionSecret }, true, true);
   if (identity.needsPhrase || identity.binding.keyId !== protectedBinding.keyId || identity.binding.artifactOwnerReceizId !== protectedBinding.artifactOwnerReceizId) { identity.dispose(); throw new Error('The self-contained Identity Record did not preserve its original identity.'); }
   const genesis = identity.knownWallet();

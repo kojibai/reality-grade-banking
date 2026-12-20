@@ -11,3 +11,8 @@ it('returns the original successful operation once',async()=>{
  expect(await atIdentityCreationStage('identity-seal',async()=>{calls++;return result;})).toBe(result);
  expect(calls).toBe(1);
 });
+it('preserves the sanitized genesis stage inside a prepared portable seal',async()=>{
+ await expect(atIdentityCreationStage('portable-identity',()=>atIdentityCreationStage('account-genesis',async()=>{
+  throw Error('private text');
+ }))).rejects.toThrow(/^Your ID could not be created\. Stage: account-genesis · Error$/);
+});

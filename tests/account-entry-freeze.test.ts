@@ -13,6 +13,8 @@ it('blocks the exact naming regression before build even if a TypeScript spread 
 });
 it('blocks additional onboarding waits and requires the retained no-phrase identity output',()=>{
  for(const changed of [
+  source.replace('initializeFreshBankAccount(protectedKey, protectionSecret, capture)', 'initializeFreshBankAccount(protectedKey, protectionSecret)'),
+  source.replace('createNewIdentityImageSource(portableKey, protectedKey, capture)', 'createNewIdentityImageSource(portableKey, protectedKey)'),
   source.replace("await atIdentityCreationStage('device-signer'", "await redundantAccountRead(); await atIdentityCreationStage('device-signer'"),
   source.replace("openIdentity(sealed.artifactBytes, '', sealed.filename", "openIdentity(sealed.artifactBytes, protectionSecret, sealed.filename"),
  ]){

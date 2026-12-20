@@ -1,3 +1,4 @@
+import type {ReceizOfflineReplaySealCapture} from '@receiz/sdk/offline';
 import {prepareActionKai} from './prepare-kai';
 import {projectReceizAccountDisplayName} from './account-name.js';
 import type { ReceizKeyFile } from '@receiz/sdk';
@@ -8,15 +9,18 @@ import { BANK_APPLICATION_ID } from './config';
  * The signed empty genesis is local account truth, never a funding capability.
  * Import/restore must preserve their existing sources and never call this path.
  */
-export async function initializeFreshBankAccount(keyFile: ReceizKeyFile, passphrase = ''): Promise<ReceizKeyFile> {
+export async function initializeFreshBankAccount(keyFile: ReceizKeyFile, passphrase = '', capture?: ReceizOfflineReplaySealCapture): Promise<ReceizKeyFile> {
   const sdk = await loadReceiz(), projection = await sdk.projectReceizIdentityAccount(keyFile);
   const snapshot = projection.verifiedState as Record<string, unknown> | null;
   const account = snapshot?.account as { userId?: unknown } | undefined;
   const identityKey = snapshot?.identityKey as { keyId?: unknown } | undefined;
   if (!projection.portableStateVerified || projection.authority !== 'verified-identity-portable-state' || !snapshot || snapshot.schema !== 'receiz.device.identity.v1' || snapshot.createdAt !== keyFile.issuedAt || !Number.isFinite(Date.parse(keyFile.issuedAt)) || account?.userId !== keyFile.owner.uid || identityKey?.keyId !== 'pending' || Object.keys(snapshot).some(key => !['schema', 'createdAt', 'account', 'identityKey'].includes(key))) throw new Error('BANK_FRESH_IDENTITY_GENESIS_REQUIRED');
-  // The new identity is verified. Reuse the SDK's own prepared issuer.
-  await prepareActionKai(sdk);
-  const at = new Date().toISOString(), kai = sdk.receizKaiNow();
+  // The owned seal supplies its exact signed coordinate. Standalone SDK
+  // callers without a seal still require the strict execution reader.
+  if (!capture) await prepareActionKai(sdk);
+  const kai = capture ? capture.kai : sdk.receizKaiNow();
+  // Birth metadata describes this same event. Never derive Kai from it.
+  const at = keyFile.issuedAt;
   const wallet = {
     userId: keyFile.owner.uid, balanceUsd: '0.00', balancePhiMicro: '0',
     valueStates: { settledBalanceUsdCents: '0', ecosystemBalanceUsdCents: '0', livePortfolioValueUsdCents: '0', unrealizedPnlUsdCents: '0', withdrawableNowUsdCents: '0' },
