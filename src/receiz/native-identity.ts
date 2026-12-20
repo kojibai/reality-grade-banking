@@ -1,3 +1,4 @@
+import {paymentRetry} from './payment-recovery';
 import {prepareActionKai} from './prepare-kai';
 import {bankAndroidWalletHardware,bankAndroidWalletHardwareForSetup} from './android-wallet-hardware';
 import {createWalletDebitWitness} from './wallet-debit-witness';
@@ -1278,6 +1279,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     });return connectedNotes;
   }
   function receivingUid(){return accountUid??carriedAccountUid??knownWallet?.wallet.userId??keyFile.owner.uid;}
+  const retryNoteDeposits=paymentRetry(lifetime.signal,()=>synchronizeReceivedNotes());
   function localReceivedNotes(){
     const uid=receivingUid(),context={receiverUserId:uid,receiverKeyId:binding.keyId};
     if(receivedNoteQueue&&receivedNoteQueueUid===uid)return receivedNoteQueue;
@@ -1286,7 +1288,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     // checkpoint. Never rewrite or discard a financial row to rebind it.
     receivedNoteQueueUid=uid;
     const assertQueueOpen=()=>{noteOpen();if(receivingUid()!==uid)throw Error('BANK_NOTE_IDENTITY_CHANGED');};
-    receivedNoteQueue=createLocalNoteDepositQueue({uid,keyId:binding.keyId,assertOpen:assertQueueOpen,
+    receivedNoteQueue=createLocalNoteDepositQueue({uid,retry:retryNoteDeposits,keyId:binding.keyId,assertOpen:assertQueueOpen,
       handoffWitness:noteHandoffWitness,read:()=>loadReceivedNoteDepositState(binding),write:(next,previous)=>saveReceivedNoteDepositState(binding,next,previous),
       retain:bytes=>saveOfflineNoteBlob(binding,bytes),restore:ref=>loadOfflineNoteBlob(binding,ref),
       verify:async bytes=>{
@@ -1346,8 +1348,14 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     finally{noteOpen();await finishSelfDeposits();walletRevision++;await paintReceivedNotes();noteHistoryRecorded();}
     if(refresh)await readAndAdoptWallet();
   }
+  let syncingNotes:Promise<void>|undefined;
   function synchronizeReceivedNotes(retryFailed=false){
-    return withAccountExecutionLock(()=>navigator.locks.request(`receiz-bank-notes:${binding.keyId}`,{signal:lifetime.signal},async()=>{await assertNoOtherPending(false);await reconcileReceivedNotesLocked(true,retryFailed);}));
+    if(!retryFailed&&syncingNotes)return syncingNotes;
+    const pending=withAccountExecutionLock(async()=>{await navigator.locks.request(`receiz-bank-notes:${binding.keyId}`,{signal:lifetime.signal},async()=>{await assertNoOtherPending(false);await reconcileReceivedNotesLocked(true,retryFailed);});}).finally(()=>{
+      if(syncingNotes===pending)syncingNotes=undefined;
+    });
+    syncingNotes=pending;
+    return pending;
   }
   let receivedNotesStarted=false;
   function startReceivedNotes(){
@@ -1355,7 +1363,6 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     // Optional retention opens after the admitted account frame. Empty queues
     // load neither the native proof module nor a transport session.
     void paintReceivedNotes().then(()=>{if(receivedNoteDisplay.some(note=>note.status==='received')&&navigator.onLine!==false)return synchronizeReceivedNotes();}).catch(()=>{});
-    if(typeof addEventListener==='function')addEventListener('online',()=>{if(receivedNoteDisplay.some(note=>note.status==='received'))void synchronizeReceivedNotes().catch(()=>{});},{signal:lifetime.signal});
   }
   async function assertNoPendingWalletSend(){noteOpen();if(await hasPendingMarketTrade(await loadMarketTradeState(binding)))throw Error('BANK_EXECUTION_PENDING');if(hasPendingWalletSend(await loadWalletSendState(binding)))throw Error('BANK_EXECUTION_PENDING');noteOpen();}
   async function notePending(){
@@ -2950,8 +2957,8 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     });
     return fundedWalletSession;
   })().catch(error=>{fundedWalletPromise=undefined;throw error;});
-  const openWalletSend=(nonce?:string)=>import('./wallet-send').then(({createWalletSend})=>createWalletSend({
-    ownerReceizId:binding.artifactOwnerReceizId,assertOpen:noteOpen,
+  const openWalletSend=(nonce?:string,onInterrupted?:()=>void)=>import('./wallet-send').then(({createWalletSend})=>createWalletSend({
+    ownerReceizId:binding.artifactOwnerReceizId,assertOpen:noteOpen,onInterrupted,
     onRecorded:recordConnectedWalletResponse,
     afterRecorded:async(_response,uid)=>announceConnectedWalletRecord(uid),
     assertNoOtherPending:assertWalletSendReady,
@@ -2964,6 +2971,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   const walletSend=()=>walletSendPromise??=openWalletSend().catch(error=>{walletSendPromise=undefined;throw error;});
   let deferredWalletSendPromise:Promise<import('./wallet-send-deferred').DeferredWalletSend>|undefined;
   const deferredWalletSend=()=>deferredWalletSendPromise??=import('./wallet-send-deferred').then(({createDeferredWalletSend})=>createDeferredWalletSend({
+    retry:paymentRetry(lifetime.signal,async()=>{await (await deferredWalletSend()).resume(true);}),
     account:()=>{
       noteOpen();
       const wallet=knownWallet?.wallet;
@@ -2999,18 +3007,20 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
           await storage.saveWalletOriginal(binding,record.transferId,raw,null);
         return 'recorded';
       }
-      const payment=await openWalletSend(entry.clientNonce);
+      let interrupted=false;
+      const payment=await openWalletSend(entry.clientNonce,()=>{interrupted=true;});
       let result=await payment.resumeDeferred(entry.clientNonce);
       if(!result){
         const review=await payment.prepare({recipient:entry.recipientUserId,amountUsdCents:entry.amountUsdCents,note:entry.note},{clientNonce:entry.clientNonce});
         if(review.accountUid!==entry.accountUid)throw Error('BANK_WALLET_IDENTITY_CHANGED');
         result=await payment.execute(review,review.digest);
       }
-      return result.status==='recorded'||result.status==='not-sent'?result.status:'unknown';
+      return result.status==='recorded'||result.status==='not-sent'?result.status:interrupted?'interrupted':'unknown';
     },
   })).catch(error=>{deferredWalletSendPromise=undefined;throw error;});
   let nearbyWalletReceivePromise:Promise<import('./wallet-nearby-receive').NearbyWalletReceive>|undefined;
   const nearbyWalletReceive=()=>nearbyWalletReceivePromise??=import('./wallet-nearby-receive').then(({createNearbyWalletReceive})=>createNearbyWalletReceive({
+    retry:paymentRetry(lifetime.signal,async()=>{await (await nearbyWalletReceive()).resume(true);}),
     applicationId:BANK_APPLICATION_ID,
     accountUid:()=>{noteOpen();return receivingUid();},
     online:()=>!lifetime.signal.aborted&&navigator.onLine!==false,
@@ -3618,6 +3628,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     const resumeHeldWalletPayments=()=>{
       if(navigator.onLine===false)return;
       resumeHeldAssetExecution();
+      if(receivedNoteDisplay.some(note=>note.status==='received'&&!note.depositError))void synchronizeReceivedNotes().catch(()=>{});
       void loadDeferredWalletSends(binding).then(async held=>{
         if(Array.isArray(held)&&held.some(row=>row?.status==='pending'))await (await deferredWalletSend()).resume();
       }).catch(()=>{});

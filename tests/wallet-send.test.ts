@@ -20,11 +20,14 @@ it.each([false,true])('deferred Send keeps one nonce when a response is lost (co
  const f=fixture();
  f.sdkTransfer.mockImplementationOnce(async body=>{
   if(committed)f.record=syntheticWalletRecord(body,sender);
-  throw Error('connection interrupted');
+  const {markTransportFailure}=await import('../src/receiz/payment-recovery');
+  markTransportFailure(new TypeError('connection interrupted'));
  });
- const api=createWalletSend(f.options),review=await api.prepare({recipient,amountUsdCents:'1000'});
+ const onInterrupted=vi.fn();
+ const api=createWalletSend({...f.options,onInterrupted}),review=await api.prepare({recipient,amountUsdCents:'1000'});
  const first=await api.execute(review,review.digest);
  expect(first.status).toBe(committed?'recorded':'unknown');
+ expect(onInterrupted).toHaveBeenCalledTimes(committed?0:1);
  const reopened=createWalletSend(f.options);
  expect((await reopened.resumeDeferred(review.clientNonce))?.status).toBe('recorded');
  expect((await reopened.resumeDeferred(review.clientNonce))?.status).toBe('recorded');

@@ -1,3 +1,4 @@
+import {interruptedPayment} from './payment-recovery';
 import {ORIGINAL_TRANSFER_ROUTE,originalPurchaseRefusals} from './original-checkout';
 import {parseFixedSalePaymentNote} from './fixed-checkout';
 import {parseReceivingUsername,receivingUsernameSearch,selectReceivingUsername} from '../../native/receiz/app/lib/profile/receivingUsername.js';
@@ -65,7 +66,7 @@ function cancelled(raw:unknown,c:Checkpoint):boolean{
 }
 /** The installed SDK's connected Wallet operation. These retained HTTP originals
  * are observations, never native financial-root receipts or edge commits. */
-export function createWalletSend(input:{ownerReceizId:string;assertOpen():void;assertNoOtherPending(continuingFundingNonce?:string):Promise<void>;onRecorded?(response:unknown,accountUid:string):Promise<void>;afterRecorded?(response:unknown,accountUid:string):Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;write(next:WalletSendState,previous:unknown):Promise<void>};connect(readOnly?:boolean):Promise<{client:WalletClient;accountUid:string}>;funding?:{begin(amount:string,referenceId:string,context?:CheckoutContext):Promise<CardCheckout>;check(checkout:CardCheckout,beforeCredit:()=>Promise<void>):Promise<CardDepositStatus>}}){
+export function createWalletSend(input:{onInterrupted?():void;ownerReceizId:string;assertOpen():void;assertNoOtherPending(continuingFundingNonce?:string):Promise<void>;onRecorded?(response:unknown,accountUid:string):Promise<void>;afterRecorded?(response:unknown,accountUid:string):Promise<void>;lock<T>(operation:()=>Promise<T>):Promise<T>;store:{read():Promise<unknown>;write(next:WalletSendState,previous:unknown):Promise<void>};connect(readOnly?:boolean):Promise<{client:WalletClient;accountUid:string}>;funding?:{begin(amount:string,referenceId:string,context?:CheckoutContext):Promise<CardCheckout>;check(checkout:CardCheckout,beforeCredit:()=>Promise<void>):Promise<CardDepositStatus>}}){
  const held=new WeakSet<WalletSendReview>();
  const digest=async(value:unknown)=>(await loadReceiz()).digestReceizCanonicalV122(value);
  const withoutDigest=(r:WalletSendReview)=>Object.fromEntries(Object.entries(r).filter(([k])=>k!=='digest'));
@@ -143,9 +144,9 @@ export function createWalletSend(input:{ownerReceizId:string;assertOpen():void;a
   }catch{input.assertOpen();return outcome(s.current);}
  }
  async function submit(s:WalletSendState,context:Awaited<ReturnType<typeof input.connect>>,allowFunding=true,retrying=false):Promise<WalletSendOutcome>{
-  const {body,review}=s.current,originalPurchase=review.note?.startsWith('bank.original.v1:');let acknowledgement:unknown;
+  const {body,review}=s.current,originalPurchase=review.note?.startsWith('bank.original.v1:');let acknowledgement:unknown,interrupted=false;
   try{acknowledgement=review.note?await context.client.request(originalPurchase?ORIGINAL_TRANSFER_ROUTE:'/api/connect/transfers/public-note',{method:'POST',body}):await context.client.connect.transfer(body);}catch(error){
-   input.assertOpen();const e=error as {status?:number;payload?:Json},p=e.payload;
+   input.assertOpen();interrupted=interruptedPayment(error);const e=error as {status?:number;payload?:Json},p=e.payload;
    const bookingClosed=!!review.booking&&(p?.error==='calendar_booking_closed'||p?.submission?.error==='calendar_booking_closed')&&p?.submission?.status==='not-submitted'&&p.submission.clientNonce===body.clientNonce&&sameBookingCheckout(p.booking,review.booking);
    const originalRefused=originalPurchase&&originalPurchaseRefusals.has(p?.error)&&p?.submission?.status==='not-submitted'&&p.submission.clientNonce===body.clientNonce;
    const counterRefused=!!parseFixedSalePaymentNote(review.note)&&parseFixedSalePaymentNote(review.note)?.clientNonce===body.clientNonce&&['merchant_counter_closed','merchant_counter_payment_mismatch'].includes(p?.error)&&p?.submission?.status==='not-submitted'&&p.submission.clientNonce===body.clientNonce;
@@ -163,7 +164,14 @@ export function createWalletSend(input:{ownerReceizId:string;assertOpen():void;a
   input.assertOpen();
   let result:WalletSendOutcome|undefined;try{result=recorded(acknowledgement,s.current);}catch{/* Only incomplete/foreign originals need the outcome read. */}
   if(result){try{return await retainRecorded(s,acknowledgement,result,acknowledgement);}catch{return{status:'unknown',clientNonce:body.clientNonce};}}
-  try{return await lookup(s,context,acknowledgement);}catch{return{status:'unknown',clientNonce:body.clientNonce};}
+  try{
+   const status=await lookup(s,context,acknowledgement);
+   if(status.status==='unknown'&&interrupted)input.onInterrupted?.();
+   return status;
+  }catch(error){
+   if(interruptedPayment(error)&&(interrupted||acknowledgement!==undefined))input.onInterrupted?.();
+   return{status:'unknown',clientNonce:body.clientNonce};
+  }
  }
  return Object.freeze({
   async status():Promise<(WalletSendOutcome&{context?:WalletSendContext})|null>{const s=await read();if(!s)return null;const {review,body}=s.current;return{...outcome(s.current),...(review.conversationId?{context:{conversationId:body.conversationId,accountUid:review.accountUid,recipientUserId:body.recipientUserId,recipientLabel:review.recipientLabel,amountUsdCents:review.amountUsdCents,clientNonce:body.clientNonce}}:{})};},

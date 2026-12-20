@@ -55,11 +55,11 @@ test('merchant carries two signed offline payments across reopen and confirms wi
     }, challengeB64Url=>signReceizIdentityLoginProof({keyFile,passphrase,challengeB64Url})),
   });
   let online=false;
-  const confirm=vi.fn(transferOriginal);
+  const confirm=vi.fn(transferOriginal),retry=vi.fn();
   const recipient=vi.fn(()=>merchant);
   const open=()=>createNearbyWalletReceive({
     applicationId:BANK_APPLICATION_ID,accountUid:recipient,online:()=>online,lock:async work=>work(),
-    store:recipientCustody,confirm,onRecorded:()=>{},
+    store:recipientCustody,confirm,retry,onRecorded:()=>{},
   });
   const receive=open();
   const qr=parsePaymentRequest(buildPaymentRequest('coffee.receiz.id','19',merchant));
@@ -81,10 +81,13 @@ test('merchant carries two signed offline payments across reopen and confirms wi
   const reopened=open();
   expect((await reopened.list()).map(row=>row.original)).toEqual([undefined,undefined]);
   online=true;
-  confirm.mockRejectedValueOnce(Error('Temporary source outage'));
+  const {ReceizHttpError}=await import('@receiz/sdk');
+  confirm.mockRejectedValueOnce(new ReceizHttpError(503,{}));
   await reopened.resume();
   expect((await reopened.list()).map(row=>Boolean(row.original))).toEqual([false,true]);
-  await reopened.resume();
+  expect(retry).toHaveBeenCalledExactlyOnceWith(true);
+  await reopened.resume(true);
+  expect(retry.mock.calls).toEqual([[true],[false]]);
   recipient.mockClear();
   await open().resume();
   expect(recipient).not.toHaveBeenCalled();

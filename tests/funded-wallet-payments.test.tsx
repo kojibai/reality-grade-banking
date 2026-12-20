@@ -500,3 +500,32 @@ test('witness payment belongs to the editable Send form and never accompanies a 
     expect(identity.witnessedWallet).not.toHaveBeenCalled();
   } finally { await act(async()=>root.unmount());host.remove(); }
 });
+
+test.each(['outage','unknown recipient','refusal'] as const)('regular Send handles %s during online review without dispatching a payment',async scenario=>{
+ const {ReceizHttpError}=await import('@receiz/sdk');
+ const host=document.createElement('div'),root=createRoot(host);
+ document.body.append(host);
+ const uid='10000000-0000-4000-8000-000000000002';
+ const wallet={outgoing:async()=>null,review:async()=>{throw Error('BANK_WALLET_DEVICE_REQUIRED');}};
+ const hosted={status:async()=>null,prepare:vi.fn(async()=>{throw new ReceizHttpError(scenario==='refusal'?403:503,{});}),execute:vi.fn()};
+ const deferred={prepare:vi.fn(async()=>({recipientLabel:'coffee',amountUsdCents:'100',confirmationDigest:'exact'})),approve:vi.fn(),resume:vi.fn()};
+ const identity={binding:{artifactSha256:'a'.repeat(64)},walletSend:async()=>hosted,fundedWallet:async()=>wallet,deferredWalletSend:async()=>deferred} as unknown as OpenIdentity;
+ try{
+  await act(async()=>root.render(<LiveSend identity={identity} wallet={null} initialRecipient={scenario==='unknown recipient'?undefined:{userId:uid,username:'coffee'}}
+   initialRequest={scenario==='unknown recipient'?{recipient:'coffee',amount:'1.00'}:undefined} onClose={()=>{}}/>));
+  if(scenario!=='unknown recipient'){
+   const amount=host.querySelector<HTMLInputElement>('input[inputmode=decimal]')!;
+   await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(amount,'1.00');amount.dispatchEvent(new Event('input',{bubbles:true}));});
+  }
+  await click(host,'Review payment');
+  expect(hosted.prepare).toHaveBeenCalledOnce();expect(hosted.execute).not.toHaveBeenCalled();
+  expect(deferred.approve).not.toHaveBeenCalled();
+  if(scenario==='outage'){
+   expect(deferred.prepare).toHaveBeenCalledExactlyOnceWith({recipient:uid,amountUsdCents:'100',note:''},'coffee');
+   expect(host.textContent).toContain('Wallet will use your balance when you reconnect.');
+   await act(async()=>host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+   await click(host,'Send payment');
+   expect(deferred.approve).toHaveBeenCalledOnce();expect(deferred.resume).toHaveBeenCalledOnce();
+  }else expect(deferred.prepare).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());host.remove();}
+});

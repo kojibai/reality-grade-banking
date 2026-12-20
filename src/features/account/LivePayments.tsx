@@ -1,3 +1,4 @@
+import type {DeferredWalletSendReview} from '../../receiz/wallet-send-deferred';
 import {useDeviceOffline} from '../../core/useDeviceOffline';
 import StoreManagement from './counter/StoreManagement';
 import {InlineOpening} from '../../components/InlineOpening';
@@ -143,6 +144,7 @@ export function LiveSend({ identity,onNeurons,onBuyCurrency, active = true, onRe
   const offline=useDeviceOffline();
   const heldView = useHeldAssetSources(identity, active, 0, identity?.readHeldDeposits ?? null);
   const [nearby,setNearby]=useState(!!initialRequest?.nearbyRecipient),[keepOffline,setKeepOffline]=useState(false);
+  const [savedReview,setSavedReview]=useState<{identity:OpenIdentity;review:DeferredWalletSendReview}>();
   const [fundedReview,setFundedReview]=useState<{identity:OpenIdentity;review:FundedWalletReview}>();
   const [noteMode, setNoteMode] = useState<'create'|'deposit'|null>(null);
   const [nearbyGuide,setNearbyGuide]=useState(!!initialNearbyGuide);
@@ -196,8 +198,9 @@ export function LiveSend({ identity,onNeurons,onBuyCurrency, active = true, onRe
   </>;
   const request=()=>({amountUsdCents:bankOperationDollars(amount),recipient:recipientCoordinate,note:sendNote});
   const initialReview=fundedReview?.identity===identity?fundedReview?.review:undefined;
-  const useFunded=active&&!!identity?.fundedWallet&&(offline||keepOffline||!!initialReview);
-  const returnToSend=()=>{setFundedReview(undefined);setKeepOffline(false);};
+  const initialDeferred=savedReview?.identity===identity?savedReview?.review:undefined;
+  const useFunded=active&&!!identity?.fundedWallet&&(offline||keepOffline||!!initialReview||!!initialDeferred);
+  const returnToSend=()=>{setSavedReview(undefined);setFundedReview(undefined);setKeepOffline(false);};
   const checkFunded=active&&identity?.fundedWallet?{
     async prepare(value:ReturnType<typeof request>){
       try{return await (await identity.fundedWallet!()).review({...value,nearby:false});}
@@ -207,6 +210,10 @@ export function LiveSend({ identity,onNeurons,onBuyCurrency, active = true, onRe
       }
     },
     show(review:FundedWalletReview){setFundedReview({identity,review});},
+    fallback:nearbyAccount&&identity.deferredWalletSend&&(!scannedAccount||!retainedRecipient||scannedAccount===retainedRecipient.userId)
+      ? {recipient:nearbyAccount,label:selectedRecipient?.displayName??recipient,
+          show(review:DeferredWalletSendReview){setSavedReview({identity,review});}}
+      : undefined,
   }:undefined;
   const witness=active&&identity?.witnessedWallet&&<WitnessedWalletEntrance key={'witnessed-wallet:'+identity.binding.artifactSha256} identity={identity} onRefresh={onRefresh}/>;
   const fields=<>
@@ -219,7 +226,7 @@ export function LiveSend({ identity,onNeurons,onBuyCurrency, active = true, onRe
     <div className="send-recipient"><RecipientInput allowEmail identity={identity} value={recipient} onChange={value=>{if(nearbyGuide)setKeepOffline(false);setNearby(false);setScannedAccount(undefined);setSelectedRecipient(undefined);setRecipient(value);}} onSelect={person=>{if(nearbyGuide)setKeepOffline(false);setNearby(false);setScannedAccount(undefined);setSelectedRecipient(person);setRecipient(person.username);}}/><PaymentScanner compact onRequest={request=>applyPaymentRequest(request,false)} onCameraRequest={request=>applyPaymentRequest(request,true)}/></div>
     <details className="send-note-field"><summary>Add a memo <span>Optional</span></summary><label className="form-field"><span>Payment memo</span><small id={noteHint}>This memo is included with your payment in the public Ledger.</small><textarea aria-label="Payment memo" aria-describedby={noteHint} value={sendNote} onChange={event=>setSendNote(event.target.value)} maxLength={280} rows={2} placeholder="What is this payment for?"/></label></details>
   </>;
-  return <>{choices}{useFunded?<FundedWalletSend key={identity!.binding.artifactSha256} identity={identity!} request={()=>{setKeepOffline(true);return {...request(),nearby};}} recipientLabel={selectedRecipient?.displayName??recipient} preferNearby={offline&&!!identity!.deferredWalletSend} onRefresh={onRefresh} initialReview={initialReview} onEdit={returnToSend} onNext={returnToSend}>{fields}{witness}</FundedWalletSend>:
+  return <>{choices}{useFunded?<FundedWalletSend key={identity!.binding.artifactSha256} identity={identity!} request={()=>{setKeepOffline(true);return {...request(),nearby};}} recipientLabel={selectedRecipient?.displayName??recipient} preferNearby={offline&&!!identity!.deferredWalletSend} onRefresh={onRefresh} initialReview={initialReview} initialDeferred={initialDeferred} onEdit={returnToSend} onNext={returnToSend}>{fields}{witness}</FundedWalletSend>:
   <WalletSendOperation identity={identity} inputKey={JSON.stringify([recipientCoordinate,amount,sendNote])} input={request} fundedReview={checkFunded} onRefresh={onRefresh} secondaryAction={identity&&<>{nearbyAccount&&identity.deferredWalletSend&&<button type="button" className="text-button" onClick={()=>{setNearby(true);setKeepOffline(true);}}>Recipient offline? Create a payment QR</button>}
     <details className="transaction-proof-details receiving-help-entrance"><summary>More receiving options</summary><p className="small-copy">For receiving through another application or institution.</p><button className="receiving-help-launch" type="button" onClick={()=>setReceivingHelp(true)}>Help someone receive</button></details>
     {witness}</>}>{fields}</WalletSendOperation>}

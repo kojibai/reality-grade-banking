@@ -1,3 +1,4 @@
+import {interruptedPayment} from './payment-recovery';
 import {needsHandoffProof,openWitnessedNote,type NoteHandoffWitness} from './note-handoff-witness';
 import {sameNoteFundingParts} from './note-funding';
 import type {BankForwardedNote,BankNoteDeposit,BankNoteDepositResult,BankNoteRail,BankNoteFundingParts} from './offline-notes';
@@ -28,7 +29,7 @@ export function readReceivedNoteDepositCheckpoint(value:unknown):State|null{
 /** An encrypted local receiving queue, never a replacement wallet or consumption
  * authority. The complete v129 terminal is admitted before display. Only the
  * existing native credit verifier at submit() can confirm reconciliation. */
-export function createLocalNoteDepositQueue(input:{uid:string;keyId:string;assertOpen():void;read():Promise<unknown>;write(next:unknown,previous:unknown):Promise<void>;
+export function createLocalNoteDepositQueue(input:{retry?:(interrupted:boolean)=>void;uid:string;keyId:string;assertOpen():void;read():Promise<unknown>;write(next:unknown,previous:unknown):Promise<void>;
  retain(bytes:Uint8Array):Promise<string>;restore(ref:string):Promise<Uint8Array>;verify(bytes:Uint8Array):Promise<ReceivedNoteSource>;
  handoffWitness?:NoteHandoffWitness;forward?(source:Uint8Array,request:Uint8Array):Promise<Uint8Array>;verifyForward?(source:Uint8Array,successor:Uint8Array):Promise<void>;prepare?(bytes:Uint8Array):Promise<Uint8Array>;submit(bytes:Uint8Array,options:{recoverFirst:boolean;preparedRequestBytes?:Uint8Array}):Promise<BankNoteDeposit>}){
  const digest=async(bytes:Uint8Array)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(v=>v.toString(16).padStart(2,'0')).join('');
@@ -165,6 +166,7 @@ export function createLocalNoteDepositQueue(input:{uid:string;keyId:string;asser
   },
   reconcile(options:{retryFailed?:boolean}={}){
    return reconciliation??=(async()=>{
+    let interrupted=false;
     let current=await load();
     for(const [id,row]of Object.entries(current.state.entries)){
      if(row.status!=='received'||row.lastError&&!options.retryFailed)continue;
@@ -174,7 +176,12 @@ export function createLocalNoteDepositQueue(input:{uid:string;keyId:string;asser
      }
      const held=await original(row.sourceRef),recoverFirst=row.submissionEntered!==false;
      let submissionRef=row.submissionRef;
-     if(!submissionRef&&input.prepare){submissionRef=await input.retain(await input.prepare(held.terminalSourceBytes.slice()));input.assertOpen();}
+     if(!submissionRef&&input.prepare){
+      let request:Uint8Array;
+      try{request=await input.prepare(held.terminalSourceBytes.slice());}
+      catch(cause){input.assertOpen();if(!interruptedPayment(cause))throw cause;interrupted=true;continue;}
+      submissionRef=await input.retain(request);input.assertOpen();
+     }
      // Persist entry into submission before the consequential request. A fresh
      // original needs one POST; unknown/reopened legacy attempts recover first.
      if(!recoverFirst||submissionRef!==row.submissionRef){current.state.entries[id]={...row,submissionEntered:true,...(submissionRef?{submissionRef}:{})};await input.write(current.state,current.previous);input.assertOpen();current=await load();}
@@ -184,6 +191,8 @@ export function createLocalNoteDepositQueue(input:{uid:string;keyId:string;asser
      try{credited=await input.submit(held.terminalSourceBytes.slice(),{recoverFirst,...(preparedRequestBytes?{preparedRequestBytes}:{})});input.assertOpen();}
      catch(cause){
       input.assertOpen();
+      // The durable marker forces a receipt lookup before any repeat POST.
+      if(interruptedPayment(cause)&&!row.lastError){interrupted=true;continue;}
       // A failed response grants no credit and leaves this exact Source held.
       // Pause only this attempt until explicit retry so another Note progresses.
       const message=cause instanceof Error?cause.message:'';
@@ -196,6 +205,7 @@ export function createLocalNoteDepositQueue(input:{uid:string;keyId:string;asser
      const {lastError:_lastError,...acceptedRow}=row;
      current.state.entries[id]={...acceptedRow,...(submissionRef?{submissionRef}:{}),submissionEntered:true,status:'confirmed',creditRef};await input.write(current.state,current.previous);input.assertOpen();current=await load();
     }
+    input.retry?.(interrupted);
    })().finally(()=>{reconciliation=undefined;});
   },
  };

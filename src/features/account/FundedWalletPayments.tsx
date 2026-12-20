@@ -176,12 +176,12 @@ export function DeferredWalletPayments({identity}:{identity:OpenIdentity}){
   </details>;
 }
 
-export function FundedWalletSend({identity,request,recipientLabel,onRefresh,onNext,initialReview,onEdit,preferNearby=false,children}:{
+export function FundedWalletSend({identity,request,recipientLabel,onRefresh,onNext,initialReview,initialDeferred,onEdit,preferNearby=false,children}:{
   identity:OpenIdentity; request:()=>{recipient:string;amountUsdCents:string;note?:string;nearby:boolean};
-  recipientLabel?:string;onRefresh:()=>void;onNext:()=>void;initialReview?:FundedWalletReview;onEdit?:()=>void;preferNearby?:boolean;children:ReactNode;
+  recipientLabel?:string;onRefresh:()=>void;onNext:()=>void;initialReview?:FundedWalletReview;initialDeferred?:DeferredWalletSendReview;onEdit?:()=>void;preferNearby?:boolean;children:ReactNode;
 }){
   const [review,setReview]=useState<FundedWalletReview|null>(initialReview??null),[result,setResult]=useState<FundedWalletSendResult|null>(null);
-  const [deferredReview,setDeferredReview]=useState<DeferredWalletSendReview|null>(null);
+  const [deferredReview,setDeferredReview]=useState<DeferredWalletSendReview|null>(initialDeferred??null);
   const [deferredAmount,setDeferredAmount]=useState<string|null>(null);
   const [nearbyCode,setNearbyCode]=useState<NearbyPaymentCode|null>(null);
   const [noteSend,setNoteSend]=useState<{note:BankNoteImage|BankReceivedNoteDeposit|BankForwardedNote;recipient:string}>();

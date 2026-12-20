@@ -1,3 +1,4 @@
+import {markTransportFailure} from './payment-recovery';
 import {COUNTER_PRODUCT_PATH,permittedCounterProductQuery} from './counter/product-links.js';
 import {isOriginalPurchasePath,ORIGINAL_TRANSFER_ROUTE} from './original-checkout-path.js';
 import {governanceCursorKey} from './governance-cursor.js';
@@ -142,5 +143,8 @@ export const nativeFetch: typeof fetch = (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input), 'https://receiz.com');
   const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
   if (!permittedNativePath(url.href, method)) throw new Error('Unsupported Receiz bank transport.');
-  return fetch(`/api/bank/native${url.pathname}${url.search}`, { ...init, credentials: 'omit', redirect: 'error', signal: init?.signal ?? AbortSignal.timeout(nativeRequestTimeout(input,method,init?.headers)) });
+  const response = fetch(`/api/bank/native${url.pathname}${url.search}`, { ...init, credentials: 'omit', redirect: 'error', signal: init?.signal ?? AbortSignal.timeout(nativeRequestTimeout(input,method,init?.headers)) });
+  return url.pathname.startsWith('/api/connect/transfers') || url.pathname.startsWith('/api/connect/offline-notes/') ||
+    url.pathname === '/api/chat/conversations' || url.pathname === '/api/chat/users/search' ?
+    response.catch(markTransportFailure) : response;
 };

@@ -1,3 +1,5 @@
+import {interruptedPayment} from '../../receiz/payment-recovery';
+import type {DeferredWalletSendReview} from '../../receiz/wallet-send-deferred';
 import { beginFeedback } from '../../core/interaction-feedback';
 import {InlineOpening} from '../../components/InlineOpening';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
@@ -35,7 +37,9 @@ export function WalletSendRecovery({identity,onRefresh=()=>{},pendingActions=tru
 type SendFields={recipient:string;amountUsdCents:string;note?:string};
 
 export function WalletSendOperation({identity,input,inputKey,onRefresh,children,secondaryAction,fundedReview}:{identity?:OpenIdentity;input():SendFields;inputKey:string;onRefresh():void;children:ReactNode;secondaryAction?:ReactNode;
- fundedReview?:{prepare(value:SendFields):Promise<FundedWalletReview|null>;show(review:FundedWalletReview):void};
+ fundedReview?:{prepare(value:SendFields):Promise<FundedWalletReview|null>;show(review:FundedWalletReview):void;
+   fallback?:{recipient:string;label:string;show(review:DeferredWalletSendReview):void}};
+
 }){
  const approval=useRef<{nonce:string;confirm:()=>void}|null>(null);
  const [review,setReview]=useState<WalletSendReview|null>(null),[outcome,setOutcome]=useState<WalletSendOutcome|null>(null),[approved,setApproved]=useState(false),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState('');
@@ -55,7 +59,19 @@ export function WalletSendOperation({identity,input,inputKey,onRefresh,children,
     if(funded){fundedReview.show(funded);return;}
    }
    if(!api.current)throw Error('BANK_OPERATION_RUNTIME_UNAVAILABLE');
-   const next=await api.current.prepare(value);
+   let next:WalletSendReview;
+   try{next=await api.current.prepare(value);}
+   catch(error){
+    // Only a read failed. Never enter this path after approval or execution.
+    const fallback=fundedReview?.fallback;
+    if(ticket!==generation.current)return;
+    if(!fallback||!identity?.deferredWalletSend||!interruptedPayment(error))throw error;
+    const queue=await identity.deferredWalletSend();
+    if(ticket!==generation.current)return;
+    const review=await queue.prepare({...value,recipient:fallback.recipient},fallback.label);
+    if(ticket===generation.current)fallback.show(review);
+    return;
+   }
    if(ticket!==generation.current){api.current?.discard(next);return;}
    held.current=next;setReview(next);setApproved(false);
   }

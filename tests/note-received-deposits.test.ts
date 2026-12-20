@@ -82,3 +82,25 @@ it('retains the exact signed claim before submission and reuses it after a lost 
  await queue.reconcile();expect((await queue.list())[0]).toMatchObject({status:'received',depositError:'LOST_CLAIM_RESPONSE'});
  await inventory.createLocalNoteDepositQueue(input).reconcile({retryFailed:true});expect(preparations).toBe(1);expect(attempts).toBe(2);
 },30000);
+
+it('recovers a transport interruption automatically on cold reopen with the same prepared claim and verified credit',async()=>{
+ const {markTransportFailure}=await import('../src/receiz/payment-recovery');
+ const p=ports(),retries:boolean[]=[],submitted:Uint8Array[]=[];
+ let preparations=0;
+ const open=()=>inventory.createLocalNoteDepositQueue({...p.input,retry:value=>retries.push(value),
+  prepare:async()=>new Uint8Array([++preparations,2,3]),
+  submit:async(bytes,options)=>{
+   submitted.push(options.preparedRequestBytes!.slice());
+   if(submitted.length===1){expect(options.recoverFirst).toBe(false);markTransportFailure(new TypeError('lost acknowledgement'));}
+   expect(options.recoverFirst).toBe(true);
+   return p.input.submit(bytes,options);
+  }});
+ const first=open();await first.receive(terminal);await first.reconcile();
+ expect((await first.list())[0]).not.toHaveProperty('depositError');
+ expect(await first.confirmed(metadata.noteId)).toBeNull();
+ const second=open();await Promise.all([second.reconcile(),second.reconcile()]);
+ expect((await second.confirmed(metadata.noteId))?.status).toBe('confirmed');
+ expect(retries).toEqual([true,false]);expect(preparations).toBe(1);
+ expect(submitted).toHaveLength(2);expect(submitted[1]).toEqual(submitted[0]);
+ await second.reconcile();expect(submitted).toHaveLength(2);
+},30000);

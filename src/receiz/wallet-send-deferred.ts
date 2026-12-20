@@ -1,3 +1,4 @@
+import {interruptedPayment} from './payment-recovery';
 import { loadReceiz } from './client';
 import { verifyNearbyWalletPayment, type NearbyWalletPayment, type NearbyWalletSplit } from './wallet-nearby-consent';
 
@@ -23,7 +24,8 @@ type Ports = {
     write(next: readonly DeferredWalletSendEntry[], previous: unknown): Promise<void>;
   };
   signNearby?(review: DeferredWalletSendReview): Promise<NearbyWalletPayment>;
-  deliver(entry: DeferredWalletSendEntry): Promise<'recorded' | 'not-sent' | 'unknown'>;
+  retry?(interrupted: boolean): void;
+  deliver(entry: DeferredWalletSendEntry): Promise<'recorded' | 'not-sent' | 'unknown' | 'interrupted'>;
 };
 
 const accountId = (value: unknown): value is string => typeof value === 'string'
@@ -48,6 +50,8 @@ export function createDeferredWalletSend(input: Ports) {
   const held = new WeakSet<DeferredWalletSendReview>();
   const listeners = new Set<() => void>();
   let resuming: Promise<void> | undefined;
+  // A timed wake must never retry an unrelated refusal or an unresolved handoff.
+  let interruptedIds: Set<string> | undefined;
   function announce() {
     for (const listener of listeners) {
       try { listener(); } catch { /* A view cannot interrupt settlement. */ }
@@ -144,23 +148,27 @@ export function createDeferredWalletSend(input: Ports) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    resume() {
+    resume(retryOnly = false) {
       return resuming ??= input.lock(async () => {
         if (!input.online()) return;
         let { raw, entries } = await read();
         const current = input.account();
         if (!current || entries.some(entry => entry.accountUid !== current.accountUid))
           throw Error('BANK_WALLET_IDENTITY_CHANGED');
+        let interrupted: Set<string> | undefined;
         for (const entry of entries) {
           if (!input.online()) break;
-          if (entry.status !== 'pending') continue;
-          const status = await input.deliver(entry).catch(() => 'unknown' as const);
+          if (entry.status !== 'pending' || retryOnly && !interruptedIds?.has(entry.clientNonce)) continue;
+          const status = await input.deliver(entry).catch(error => interruptedPayment(error) ? 'interrupted' as const : 'unknown' as const);
+          if (status === 'interrupted') { (interrupted ??= new Set()).add(entry.clientNonce); continue; }
           if (status === 'unknown') continue;
           const next = entries.map(row => row.clientNonce === entry.clientNonce ? { ...row, status } : row);
           await input.store.write(next, raw);
           raw = entries = next;
           announce();
         }
+        interruptedIds = interrupted;
+        input.retry?.(!!interrupted);
       }).finally(() => { resuming = undefined; });
     },
   };
