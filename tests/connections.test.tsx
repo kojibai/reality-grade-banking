@@ -203,3 +203,41 @@ it('does not probe providers during fresh account setup and still accepts an exp
  expect(await client.prime()).toEqual(snapshot);
  expect(api).toHaveBeenCalledOnce();
 });
+
+it('keeps QuickBooks history across an interrupted disconnect, cold reopen and explicit retry',async()=>{
+ const link={id:'invoices',provider:'quickbooks',revision:'r1',permissions:{read:'allow'}};
+ const paused={...link,revision:'r2',permissions:{},sync_error:'revocation_pending'};
+ const record={...entry,channel:link.id,provider:link.provider,title:'Invoice 77'};
+ let stage=0;
+ const api=vi.fn(async(input:Record<string,unknown>)=>{
+  if(input.op==='remove'){
+   expect(input.channel).toBe(link.id);
+   expect(input.revision).toBe(stage?'r2':'r1');
+   if(!stage++){throw Error('revocation_pending')}
+   return {owner};
+  }
+  return {...snapshot,links:stage===2?[]:[stage?paused:link],records:[record]};
+ });
+ const host=document.createElement('div'),root=createRoot(host);
+ const tap=async(label:string)=>act(async()=>{
+  const b=[...host.querySelectorAll('button')].find(x=>x.textContent?.includes(label));expect(b,label).toBeTruthy();b!.click();
+ });
+ try{
+  await act(async()=>root.render(<Connections identity={fixture(api)} active/>));
+  await tap('QuickBooks');
+  expect(host.textContent).toContain('Revoke QuickBooks access');
+  await tap('Disconnect QuickBooks');
+  expect(host.textContent).toContain('Retry disconnect');
+  expect(host.textContent).not.toContain('Save settings');
+  expect(host.textContent).not.toContain('Sync records');
+  const held=vault.saveConnectionDisplay.mock.calls.at(-1)![1];
+  vault.loadConnectionDisplay.mockResolvedValue(held);
+  const offline=providerClient(fixture(vi.fn().mockRejectedValue(Error('offline'))));
+  await offline.restore();await expect(offline.list()).rejects.toThrow('offline');
+  expect(offline.current()?.links).toEqual([paused]);expect(offline.current()?.records).toEqual([record]);
+  await tap('Retry disconnect');
+  expect(host.textContent).not.toContain('Retry disconnect');
+  await tap('Activity');expect(host.textContent).toContain(record.title);
+  expect(api.mock.calls.map(([input])=>input.op)).toEqual(['list','remove','list','remove','list']);
+ }finally{await act(async()=>root.unmount())}
+});

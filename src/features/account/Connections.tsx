@@ -131,9 +131,23 @@ export default function Connections({identity,active,initial='home'}:{identity:O
   if(result.balance)setBalances(result.balance as typeof balances);
   if(result.added)await refresh();notice(String(result.added)+' new records saved.');
  }
+ async function disconnect(link:Link){
+  try{await read({op:'remove',...channel(link)})}
+  catch(error){
+   // A response can be lost after Receiz has already paused the grant.
+   // Reconcile its new revision without guessing whether Intuit revoked it.
+   if(link.provider==='quickbooks'){
+    await refresh().catch(()=>{});
+    const latest=client.current()?.links.find(item=>item.id===link.id);
+    if(latest?.sync_error==='revocation_pending')return;
+   }
+   throw error;
+  }
+  setSteps([]);confirm(undefined);pick([]);fill('');respond('');go('home');await refresh();
+ }
  function rows(provider:Provider,item?:Link){
   const disabled=!item&&data?.readiness?.unavailable.includes(provider);
-  const description=item?(item.sync_error==='reconnect_required'?'Reconnect required':item.sync_error?'Sync pending':'Connected'):
+  const description=item?(item.sync_error==='revocation_pending'?'Disconnect pending':item.sync_error==='reconnect_required'?'Reconnect required':item.sync_error?'Sync pending':'Connected'):
    disabled?'Setup pending':capabilities[provider].map(c=>labels[c]).join(' · ');
   return <button type="button" key={item?.id??provider} className="connect-row" disabled={disabled} onClick={()=>go('settings',provider,item?.id)}><Mark p={provider}/><span>{item?title(item):names[provider]}<small>{description}</small></span>{item?<ChevronRight size={16}/>:!disabled&&<Plus size={16}/>}</button>
  }
@@ -168,6 +182,11 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  <button className="primary-button">{waiting?'Finish connection':'Connect '+names[p]}</button>
  {waiting&&<button type="button" className="text-button" onClick={()=>{handoff.current='';setWaiting(false);code('')}}>Cancel</button>}
  </form>:<>
+ {p==='quickbooks'&&current.sync_error==='revocation_pending'?<>
+ <p role="status">Sync and Twin access are off. QuickBooks hasn’t confirmed disconnection. Your saved history stays here.</p>
+ <button className="primary-button" onClick={()=>void task(()=>disconnect(current))}>Retry disconnect</button>
+ <button className="secondary-button" onClick={()=>go('activity')}>View activity</button>
+ </>:<>
  {secret&&<div className="connect-box">Copy this secret now. It appears only once.<code>{secret}</code></div>}
  {p==='webhook'&&<WebhookSetup link={current} received={records.find(r=>r.channel===current.id)}/>}
  {['allow','ask'].includes(current.permissions.read)&&<>
@@ -193,8 +212,10 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  {p==='webhook'&&data?.readiness?.hostedBookings&&<BookingSetup link={current}/>}
  <button className="primary-button">Save settings</button></form>
  <button className="secondary-button" onClick={()=>go('activity')}>View activity</button>
- <details><summary>Remove connection</summary><p>Remove the saved credential and stop new requests. Your saved history stays. Revoke provider access on its site too.</p>
- <button className="secondary-button" onClick={()=>void task(async()=>{await read({op:'remove',...channel(current)});setSteps([]);confirm(undefined);pick([]);fill('');respond('');go('home');await refresh()})}>Disconnect {names[p]}</button></details>
+ <details><summary>Remove connection</summary>
+ <p>{p==='quickbooks'?'Revoke QuickBooks access and stop syncing invoices. Your saved history stays here.':'Remove the saved credential and stop new requests. Your saved history stays. Revoke provider access on its site too.'}</p>
+ <button className="secondary-button" onClick={()=>void task(()=>disconnect(current))}>Disconnect {names[p]}</button></details>
+ </>}
  </>}</>}
  {view==='activity'&&<>
  <h2>Activity</h2>
