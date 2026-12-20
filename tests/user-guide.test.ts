@@ -124,6 +124,9 @@ it('serves the same static guide in development and leaves the reserved username
  let body='';const res={statusCode:0,setHeader:vi.fn(),end(value:string){body=value;}};
  await middleware({url:'/guide?from=dev'},res,()=>{throw Error('GUIDE_NOT_SERVED');});
  expect(res.statusCode).toBe(200);expect(body).toContain(guideContent());expect(body).toContain('data-public-page-style="guide"');expect(body).not.toContain('type="module"');expect(transform).toHaveBeenCalledWith('/guide/',expect.any(String));
+ await middleware({url:'/creators/'},res,()=>{throw Error('CREATORS_NOT_SERVED')});
+ expect(body).toContain('<style id="bankeiz-appearance">');
+ expect(body).toContain('src="/creator-circle/circle.js"');
  const next=vi.fn();await middleware({url:'/u/guide/'},res,next);expect(next).toHaveBeenCalledTimes(1);
 });
 it('keeps the public capitalization guide aligned with the implemented share accounting',async()=>{

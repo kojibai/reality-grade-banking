@@ -14,6 +14,16 @@ it('bundles both actual document font URL imports as byte-exact usable data URLs
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(await readFile(resolve('scripts/social/fonts',fonts[index]))));
  }
 });
+it('keeps every provider logo local and byte-exact in browser fixtures',async()=>{
+ const result=await buildBrowserFixture({entryPoints:['src/features/account/provider-marks/index.ts'],bundle:true,write:false,format:'esm',platform:'browser',logLevel:'silent'});
+ const {marks}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64')) as {marks:Record<string,string>};
+ expect(Object.keys(marks)).toHaveLength(12);
+ await Promise.all(Object.entries(marks).map(async([name,url])=>{
+  expect(url).toMatch(/^data:image\/svg\+xml[;,]/);
+  const original=await readFile(resolve('src/features/account/provider-marks',name+'.svg'));
+  expect(Buffer.from(await (await fetch(url)).arrayBuffer()).equals(original)).toBe(true);
+ }));
+});
 it('compiles the actual fresh-owner browser fixture with its existing worker fixture and real inline fonts',async()=>{
  const result=await buildBrowserFixture({entryPoints:['tests/browser/fresh-owner-profile.tsx'],bundle:true,write:false,metafile:true,format:'esm',splitting:true,jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},outdir:resolve('test-results/fresh-owner-profile/fixture'),external:['/notes/*'],plugins:[{name:'fixture-public-url',setup(builder){builder.onResolve({filter:/\?url$/},args=>({path:args.path,namespace:'fixture-url'}));builder.onLoad({filter:/.*/,namespace:'fixture-url'},()=>({contents:'export default "/unused-pdf-worker.mjs";',loader:'js'}));}}],logLevel:'silent'});
  expect(result.outputFiles.some(file=>file.path.endsWith('fresh-owner-profile.js'))).toBe(true);
