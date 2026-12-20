@@ -17,7 +17,7 @@ it('seals and cold-reopens the exact legacy moment Source with the actual canoni
  const actor=await sdk.createReceizArtifactAdmissionEngine()(await sdk.verifyReceizArtifact(new File([new Uint8Array(f.identity.bytes)],'identity.png')),{profile:'identity',identityPassphrase:f.identity.phrase});
  const binding=await sdk.readReceizIdentityPublicBinding(actor),owner=binding.artifactOwnerReceizId,uid='13c41d48-d844-414f-9f72-efae2db63325',username='fixture_creator';
  const forbidden=vi.fn(async()=>{throw Error('LEGACY_SOURCE_MUST_NOT_READ_NETWORK');});
- const actualSealer=sdk.offline.createReceizOfflineSealer({ownerIdentityAdmission:actor,store:f.store,resources:f.resources,fetch:forbidden}),seal=vi.fn(actualSealer.seal);
+ const actualSealer=sdk.offline.createReceizOfflineSealer({ownerIdentityAdmission:actor,store:f.store,resources:f.resources,fetch:forbidden}),seal=vi.fn(actualSealer.sealPreparedReplay);
  const unsigned=sdk.createReceizClient({applicationId:BANK_APPLICATION_ID,baseUrl:'https://receiz.com',fetchImpl:forbidden}),sources:Array<{bytes:Uint8Array;filename:string}>=[];
  let state:unknown=null;
  const project=async(bytes:Uint8Array,filename:string)=>projectHeldDeposit(await unsigned.artifacts.verifyAndOpen(new File([new Uint8Array(bytes)],filename)),bytes,filename,owner);
@@ -31,11 +31,12 @@ it('seals and cold-reopens the exact legacy moment Source with the actual canoni
  for(const [path,port]of [['./asset-publication','assetPublicationModule'],['./identity-vault','vault'],['./asset-publication-adoption','adoptionModule'],['./asset-publication-runtime','nativeModule'],['./asset-moment','momentModule']])compiled=compiled.replaceAll(`import('${path}')`,`Promise.resolve(${port})`);
  vi.stubGlobal('navigator',{locks:{request:async(_name:string,_options:unknown,run:()=>Promise<unknown>)=>run()}});
  const names=['lifetime','validateAssetDefinition','assetPublicationModule','vault','adoptionModule','nativeModule','momentModule','binding','sdk','unsigned','projectHeldDeposit','accountUid','knownWallet','presentationUsername','keyFile','publicAccountUsername','noteOpen','loadDepositSources','openComposedPublisher','openAssetPublicationRuntime','ownedSealer','assetDocumentSealer','holdProof','projectOwnedSource','heldSourceView','retainCalendarOriginal'];
- const values=[{signal:new AbortController().signal},validateAssetDefinition,assetPublicationModule,vault,adoptionModule,nativeModule,momentModule,binding,sdk,unsigned,projectHeldDeposit,uid,null,username,{owner:{username}},publicAccountUsername,()=>{},async()=>sources,forbidden,transport,async()=>({seal}),forbidden,hold,project,{invalidate(){}},()=>{}];
+ const values=[{signal:new AbortController().signal},validateAssetDefinition,assetPublicationModule,vault,adoptionModule,nativeModule,momentModule,binding,{...sdk,receizKaiNow:forbidden},unsigned,projectHeldDeposit,uid,null,username,{owner:{username}},publicAccountUsername,()=>{},async()=>sources,forbidden,transport,async()=>({sealPreparedReplay:seal}),forbidden,hold,project,{invalidate(){}},()=>{}];
  const create=new Function(...names,`${compiled};return createAsset;`)(...values),definition={name:'A sealed moment',symbol:'MOMENT',units:'1000',description:'The moment claims authorship.',linkedProofDigest:null};
  const held=await create(definition,{files:[new File(['Exact authored words.'],'essay.txt',{type:'text/plain'})],title:'The story',text:'A longer account of this moment.'});
  const opened=await unsigned.artifacts.verifyAndOpen(new File([held.bytes],held.filename)),payload=JSON.parse(new TextDecoder().decode(opened.verifiedPayload.bytes));
  expect(payload).toMatchObject({schema:'receiz.bank.asset-definition.v1',createsSpendableValue:false,backingCommitted:false,issuerReceizId:owner,moment:{schema:'receiz.bank.moment-content.v1',title:'The story',text:'A longer account of this moment.',files:[{filename:'essay.txt',mimeType:'text/plain',size:21}]}});
+ expect(String(payload.kai.pulse)).toBe(opened.verification.bundle?.kaiPulseEternal);
  expect(held.title).toBe('A sealed moment');expect(sources[0].bytes).toEqual(held.bytes);expect(held.publication.status).toBe('pending');expect(state).toMatchObject({status:'pending',sourceDigest:held.digest});
  expect((await create(null,undefined,true)).bytes).toEqual(held.bytes);expect((await create(null,undefined,false,undefined,undefined,held.digest)).digest).toBe(held.digest);
  expect(seal).toHaveBeenCalledOnce();expect(sources).toHaveLength(1);expect(forbidden).not.toHaveBeenCalled();

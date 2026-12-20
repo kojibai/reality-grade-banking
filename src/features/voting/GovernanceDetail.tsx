@@ -12,6 +12,7 @@ import {GovernanceProof} from './GovernanceProof';
 import type {GovernanceOriginal} from '../../receiz/governance-documents';
 import {executionPulse} from '../../receiz/display-kai';
 import {prepareReceizKai} from '@receiz/sdk';
+import {prepareActionKai} from '../../receiz/prepare-kai';
 import {charterAdmitsMember,charterElectorate} from '../../receiz/governance-documents';
 import {lazy,Suspense,useEffect,useState,type ReactNode} from 'react';
 import {ArrowLeft,FileCheck2,Vote} from 'lucide-react';
@@ -111,12 +112,22 @@ export function GovernanceDetail({currencyDeliveryRows,onCurrencyApplied,row,row
   const deadline=register?.closes;
   useEffect(()=>{
     if(deadline===undefined)return;
-    const refresh=()=>setNow(BigInt(executionPulse(Number(row.pulse))));
-    void prepareReceizKai().then(refresh,()=>{});
-    const interval=window.setInterval(refresh,15000);
-    document.addEventListener('visibilitychange',refresh);
-    return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',refresh);};
-  },[deadline]);
+    let active=true;
+    const refresh=()=>{
+      const pulse=BigInt(executionPulse(Number(row.pulse)));
+      if(active)setNow(pulse);
+      return pulse;
+    };
+    // An already closed proposal cannot reopen. Never prepare a clock
+    // or retain an interval for it. Open windows still use strict time.
+    if(refresh()>=deadline)return;
+    const stop=()=>{active=false;window.clearInterval(interval);document.removeEventListener('visibilitychange',tick);};
+    const tick=()=>{if(active&&refresh()>=deadline)stop();};
+    const interval=window.setInterval(tick,15000);
+    document.addEventListener('visibilitychange',tick);
+    void prepareActionKai({prepareReceizKai})?.then(tick,()=>{});
+    return stop;
+  },[deadline,row.pulse]);
   const closed=deadline!==undefined&&now>=deadline;
   const member=(id:string)=>example?.member(id)??memberName?.(id)??id;
   const related=terms.kind==='charter'?rows.filter(r=>r.document.terms.kind!=='charter'&&r.document.terms.charter===row.digest):rows.filter(r=>'proposal' in r.document.terms&&r.document.terms.proposal===row.digest);

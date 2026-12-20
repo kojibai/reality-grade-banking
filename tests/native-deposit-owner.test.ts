@@ -11,14 +11,14 @@ vi.mock('../src/receiz/client', () => ({ loadReceiz: async () => ({
   readReceizIdentityPublicBinding: async () => ({ identityOwnerReceizId: 'receiz_device_fixture', artifactOwnerReceizId: 'fixture.receiz.id', keyId: 'fixture', artifactSha256: 'a'.repeat(64) }),
   readReceizIdentityArtifact: async () => ({ owner: { uid: 'receiz_device_fixture', username: 'fixture' }, crypto: { privateKeyCiphertextB64u: 'fixture' } }),
   projectReceizIdentityAccount: async () => ({}),
-  receizKaiNow: () => ({ pulse: 1 }),
+  receizKaiNow: () => { throw Error('KAI_RECONNECT_REQUIRED'); },
   sha256ReceizBytes:async()=> 'b'.repeat(64),
   createReceizClient: () => ({ artifacts: { verifyAndOpen: async () => ({
     sealedArtifact: { continuity: { ownerReceizId: fixture.owner }, artifactSha256: 'b'.repeat(64) },
     verifiedPayload: { bytes: fixture.payload ?? new TextEncoder().encode('fixture source'), filename: 'fixture.txt' }, verification: { bundle: {} },
   }) } }),
 }) }));
-vi.mock('@receiz/sdk/offline', () => ({ createReceizIndexedDbSealStore: () => ({}), createReceizOfflineSealer: () => ({ enroll: async () => {}, seal: async ({ bytes }: { bytes: Uint8Array }) => { fixture.payload = bytes; return { artifactBytes: bytes, filename: 'intake.receiz', mimeType: 'application/json' }; } }) }));
+vi.mock('@receiz/sdk/offline', () => ({ createReceizIndexedDbSealStore: () => ({}), createReceizOfflineSealer: () => ({ enroll: async () => {}, sealPreparedReplay: async (prepare:(capture:unknown)=>Promise<{bytes:Uint8Array}>) => { const {bytes}=await prepare({kai:{pulse:1,uPulse:1000001}});fixture.payload = bytes; return { artifactBytes: bytes, filename: 'intake.receiz', mimeType: 'application/json' }; } }) }));
 vi.mock('../src/receiz/identity-vault', () => ({
   loadWalletObservation: async () => null,
   saveDepositSource: async (_binding: unknown, bytes: Uint8Array, filename: string) => { fixture.sources.push({ bytes, filename }); },
@@ -50,6 +50,7 @@ it('the native intake pipeline seals and reopens the request-bound Receiz delive
     const deposit = await identity.startAssetIntake({ title: 'Fixture Jordans', category: 'physical', quantity: '1', estimatedValue: '' });
     expect(deposit.delivery?.addressLines).toEqual(['1270 Ave of the Americas, 7th Fl', 'New York, NY 10020', 'United States']);
     const payload = JSON.parse(new TextDecoder().decode(deposit.bytes));
+    expect(payload.kai).toEqual({pulse:1,uPulse:1000001});
     expect(deposit.delivery?.reference).toBe(payload.requestId);
     expect(deposit.status).toBe('awaiting-custody');
     expect((await identity.listDeposits())[0].delivery).toEqual(deposit.delivery);

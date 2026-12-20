@@ -20,7 +20,10 @@ beforeAll(async()=>{
  const a=await r.createReceizArtifactAdmissionEngine()(await r.verifyReceizArtifact(fixture.identity.bytes),{profile:'identity',identityPassphrase:fixture.identity.phrase}),b=await r.readReceizIdentityPublicBinding(a);
  owner={keyId:b.keyId,receizId:b.artifactOwnerReceizId};
  const sealer=r.offline.createReceizOfflineSealer({store:fixture.store,resources:fixture.resources,ownerIdentityAdmission:a,fetch:async()=>{throw Error('NO_NETWORK');}});
- images={render:async()=>png,seal:async(input)=>{seals++;return sealer.seal(input);},verify:async(bytes)=>(await r.verifyReceizArtifact(bytes)).status==='verified-artifact'};
+ images={render:async()=>png,seal:async()=>{throw Error('UNPREPARED_SEAL');},sealPrivate:async prepare=>{
+  seals++;
+  return sealer.sealPreparedReplay(({kai}:import('@receiz/sdk/offline').ReceizOfflineReplaySealCapture)=>prepare(String(kai.uPulse)));
+ },verify:async(bytes)=>(await r.verifyReceizArtifact(bytes)).status==='verified-artifact'};
 },60000);
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 const interaction={review:async()=>true,saveAndReopen:async(image:{bytes:Uint8Array})=>image.bytes.slice()};

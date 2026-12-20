@@ -54,7 +54,7 @@ import { parsePrivateHistoryPage, privateHistoryPath, type PrivateHistoryPage } 
 import { createBankExecutionRecovery, type BankExecutionRecovery } from './bank-execution-recovery';
 import { deviceBankExecutionStore } from './bank-execution-vault';
 import { createBankCommittedSourceRestoration } from './bank-committed-sources';
-import {restoreOfflineKai} from '../../node_modules/@receiz/sdk/dist/v124Kai.js';
+import {restoreDisplayKai} from './display-kai';
 import { initializeFreshBankAccount } from './new-account-genesis';
 import {loadBankProofResources} from './proof-resource-continuity';
 import {readLocalAccountCheckpoint} from './local-account-checkpoint';
@@ -194,7 +194,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   const sdk = await loadReceiz();
   // Restore the SDK's verified reader alongside admission. Held identity,
   // media and wallet data remain usable without a head service response.
-  void restoreOfflineKai().catch(()=>{});
+  void restoreDisplayKai().catch(()=>{});
   const verification = await sdk.verifyReceizArtifact(bytes);
   if (verification.status !== 'verified-artifact') throw new Error('Import your complete Receiz Identity Record. This file is not a verified identity proof.');
   const admission = await sdk.createReceizArtifactAdmissionEngine()(verification, { profile: 'identity', identityPassphrase: phrase });
@@ -547,6 +547,14 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       lifetime.signal.throwIfAborted();
       return noteVaultManager=createNoteVaultManager({owner:{keyId:binding.keyId,receizId:binding.artifactOwnerReceizId},signal:lifetime.signal,
         images:{render:rasterizeVaultArtwork,verify:async source=>{noteOpen();const result=await sdk.verifyReceizArtifact(source);noteOpen();return result.status==='verified-artifact';},
+          sealPrivate:async prepare=>{
+            noteOpen();
+            noteFileSealer??=ownedSealer().catch(error=>{noteFileSealer=undefined;throw error;});
+            const sealed=await(await noteFileSealer).sealPreparedReplay(async({kai})=>{
+              noteOpen();const image=await prepare(String(kai.uPulse));noteOpen();return image;
+            });
+            noteOpen();return sealed;
+          },
           seal:async input=>{noteOpen();noteFileSealer??=ownedSealer().catch(error=>{noteFileSealer=undefined;throw error;});const sealed=await(await noteFileSealer).seal(input);noteOpen();return sealed;},
         },
       });
@@ -1001,7 +1009,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   // Only an optional display extension. The admitted wallet and Note already
   // carry their own endpoints. Never require or invent a newer one to show them.
   function walletDisplayKai():string|undefined {
-    try { return String(sdk.receizKaiNow().uPulse); }
+    try { return String(sdk.receizKaiNow({scope:'local'}).uPulse); }
     catch(error){
       if(error instanceof Error&&error.message==='KAI_RECONNECT_REQUIRED')return undefined;
       throw error;
@@ -1837,10 +1845,13 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     if (['credited', 'expired', 'unpaid'].includes(status.status)&&!retainedForSend) await saveCardOperation(binding, null, false, operation.operationId);
     return status;
   }
-  async function projectOwnedSource(exact:Uint8Array,filename:string,verified?:import('@receiz/sdk').ReceizOpenedArtifact){
+  async function projectOwnedSource(exact:Uint8Array,filename:string,verified?:import('@receiz/sdk').ReceizOpenedArtifact,retained=false){
     const file=new File([new Uint8Array(exact)],filename),opened=verified??await(await import('./proof-capture')).openCanonicalProofFile(file);
     let payload:unknown;try{payload=JSON.parse(new TextDecoder().decode(opened.verifiedPayload.bytes));}catch{/* Ordinary non-JSON original. */}
-    if((payload as {schema?:unknown})?.schema==='receiz.bank.native-asset-holding.v1')return (await import('./native-asset-holding')).openNativeAssetHoldingFile(file,binding).then(v=>v.deposit);
+    if((payload as {schema?:unknown})?.schema==='receiz.bank.native-asset-holding.v1'){
+      const {readRetainedHolding,openNativeAssetHoldingFile}=await import('./native-asset-holding');
+      return (await (retained?readRetainedHolding:openNativeAssetHoldingFile)(file,binding)).deposit;
+    }
     return projectHeldDeposit(opened,exact,filename,binding.artifactOwnerReceizId);
   }
   async function holdProof(file: File) {
@@ -1978,7 +1989,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       if (source.role === 'account-coordination' || source.role === 'account-genesis') continue;
       // A failed successor cannot replace the settled display with a partial
       // inventory. The held-view reader retains that frame and retries later.
-      result.push(await projectOwnedSource(source.bytes,source.filename));
+      result.push(await projectOwnedSource(source.bytes,source.filename,undefined,true));
     }
     return (await import('./native-asset-holding')).selectNativeAssetHoldings(result);
   }});
@@ -1990,9 +2001,12 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     if (attachment && attachment.size > 8 * 1024 * 1024) throw new Error('Use a photo or document up to 8 MB.');
     const evidence = attachment ? { filename: attachment.name, mimeType: attachment.type, bytesB64u: sdk.receizBase64UrlEncode(new Uint8Array(await attachment.arrayBuffer())) } : null;
     const requestId = crypto.randomUUID();
-    const payload = { schema: 'receiz.bank.asset-intake-request.v1', requestId, asset, evidence, delivery: asset.category === 'physical' ? physicalDeliveryInstructions(requestId) : null, custody: 'awaiting-receipt', createsSpendableValue: false, kai: sdk.receizKaiNow() };
     const sealer = await ownedSealer();
-    const sealed = await sealer.seal({ bytes: new TextEncoder().encode(JSON.stringify(payload)), filename: 'asset-deposit.json', mimeType: 'application/json' });
+    const sealed = await sealer.sealPreparedReplay(async ({kai}) => {
+      noteOpen();
+      const payload = { schema: 'receiz.bank.asset-intake-request.v1', requestId, asset, evidence, delivery: asset.category === 'physical' ? physicalDeliveryInstructions(requestId) : null, custody: 'awaiting-receipt', createsSpendableValue: false, kai };
+      return { bytes: new TextEncoder().encode(JSON.stringify(payload)), filename: 'asset-deposit.json', mimeType: 'application/json' };
+    });
     return holdProof(new File([new Uint8Array(sealed.artifactBytes)], sealed.filename, { type: sealed.mimeType }));
   }
   async function nativeReadiness(approveNativeAccess = false) {
@@ -2119,10 +2133,13 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
           return(await native.sealConnectedComposerContent({content:(intent as {composer:import('./asset-composer').ComposerAssetContent}).composer,assertCurrent:noteOpen,
             sealDocument:args=>sealDocument({...args,options:{...args.options,onProgress:(ratio:number)=>{onProgress?.({stage:'sealing',ratio});}}})})).artifact;
         }
-        const payload={schema:'receiz.bank.asset-definition.v1',...intent,creatorUsername:publicAccountUsername(presentationUsername??keyFile.owner.username)??undefined,issuerReceizId:binding.artifactOwnerReceizId,createsSpendableValue:false,backingCommitted:false,kai:sdk.receizKaiNow()},payloadBytes=new TextEncoder().encode(JSON.stringify(payload));
-        if(payloadBytes.length>10*1024*1024)throw Error('This moment and its linked proof exceed the supported combined capacity. Use smaller originals.');
         const sealer=await openAttemptSealer();lifetime.signal.throwIfAborted();
-        const sealed=await sealer.seal({bytes:payloadBytes,filename:`${definition.symbol.toLowerCase()}.receiz-asset.json`,mimeType:'application/json'});
+        const sealed=await sealer.sealPreparedReplay(async({kai})=>{
+          lifetime.signal.throwIfAborted();
+          const payload={schema:'receiz.bank.asset-definition.v1',...intent,creatorUsername:publicAccountUsername(presentationUsername??keyFile.owner.username)??undefined,issuerReceizId:binding.artifactOwnerReceizId,createsSpendableValue:false,backingCommitted:false,kai},payloadBytes=new TextEncoder().encode(JSON.stringify(payload));
+          if(payloadBytes.length>10*1024*1024)throw Error('This moment and its linked proof exceed the supported combined capacity. Use smaller originals.');
+          return {bytes:payloadBytes,filename:`${definition!.symbol.toLowerCase()}.receiz-asset.json`,mimeType:'application/json'};
+        });
         return new File([new Uint8Array(sealed.artifactBytes)],sealed.filename,{type:sealed.mimeType});
       },
       retain:async file=>{onProgress?.({stage:'saving'});const held=await holdProof(file);heldDeposit=held;publicationDigest=held.digest;adoption.retainAssetPublicationSource(held.digest,file);return held.digest;},
@@ -3540,7 +3557,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     const held=[profilePresentation,state?.profileView?.profile,state?.profile,name?retainedPublicProfile(name):null].find(value=>value?.userId===uid&&typeof value.createdAt==='string'&&Number.isFinite(Date.parse(value.createdAt)));
     return exportRecord({source:{bytes:new Uint8Array(bytes),filename,phrase},keyFile,binding,accountUid:uid,username:name,heldProfile:held,
       assertCurrent:()=>{noteOpen();if((accountUid??carriedAccountUid??knownWallet?.wallet.userId??null)!==uid)throw Error('IDENTITY_RECORD_ACCOUNT_MISMATCH');},
-      seal:async input=>{noteOpen();return(await ownedSealer()).seal(input);}});
+      seal:async prepare=>{noteOpen();return(await ownedSealer()).sealPreparedReplay(prepare);}});
   }
   async function persistDeviceCustody(onlyIfEmpty=false) {
     await saveDeviceIdentity(bytes, filename, phrase, consentApproved, protectedTransport,onlyIfEmpty);

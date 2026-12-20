@@ -28,3 +28,12 @@ it('keeps the working Original creation and publication choreography frozen at t
  expect(delayedSeal).not.toBe(source);
  expect(()=>assertFrozenAssetPublicationSource(path,delayedSeal,baseline.files[path])).toThrow(/BANK_ASSET_PUBLICATION_FROZEN.*#create/);
 });
+
+it('rejects reintroducing an independent clock in the legacy Original seal',()=>{
+ const path='src/receiz/native-identity.ts';
+ const pin=JSON.parse(readFileSync('tests/fixtures/asset-publication-freeze.json','utf8')).files[path];
+ const source=readFileSync(path,'utf8');
+ const changed=source.replace('backingCommitted:false,kai},payloadBytes','backingCommitted:false,kai:sdk.receizKaiNow()},payloadBytes');
+ expect(changed).not.toBe(source);
+ expect(()=>assertFrozenAssetPublicationSource(path,changed,pin)).toThrow(/BANK_ASSET_PUBLICATION_FROZEN.*#createAsset/);
+});

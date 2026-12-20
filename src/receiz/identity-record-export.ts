@@ -1,6 +1,7 @@
 import type {ReceizKeyFile,ReceizIdentityPublicBinding} from '@receiz/sdk';
 import {loadReceiz} from './client';
-import {prepareActionKai} from './prepare-kai';
+import {walletPointTime} from './wallet-series';
+import type {createReceizOfflineSealer} from '@receiz/sdk/offline';
 import {artwork} from './identity-artwork-runtime.mjs';
 import {readReceizAccountStateHead as artworkHead} from '../../native/receiz/app/lib/auth/receizAccountStateHead';
 import {insertPngTextChunks} from '../../native/receiz/app/utils/pngChunks';
@@ -9,7 +10,7 @@ import {rasterizeArtwork,type Stamp} from './identity-image';
 
 export type IdentityRecordBackup={bytes:Uint8Array;filename:string;phrase:string};
 type Input={source:IdentityRecordBackup;keyFile:ReceizKeyFile;binding:ReceizIdentityPublicBinding;accountUid:string|null;username:string|null;heldProfile?:unknown;
- assertCurrent():void;seal(input:{bytes:Uint8Array;filename:string;mimeType:string}):Promise<{artifactBytes:Uint8Array;filename:string}>;
+ assertCurrent():void;seal:ReturnType<typeof createReceizOfflineSealer>['sealPreparedReplay'];
  readProfile?:(username:string)=>Promise<unknown>;rasterize?:(svg:string,stamp:Stamp)=>Promise<Uint8Array>};
 const object=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const png=(bytes:Uint8Array)=>[137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value);
@@ -55,15 +56,19 @@ export async function exportIdentityRecord(input:Input):Promise<IdentityRecordBa
  if(!args)throw Error('IDENTITY_RECORD_PRESENTATION_REQUIRED');
  // Exactly the existing default profile header arguments: no device key seed,
  // custom-image replacement, new birthday or invented PBI attestation.
- await prepareActionKai(sdk);input.assertCurrent();
- const art=artwork(args),kai=sdk.receizKaiNow(),savedAt=new Date().toISOString(),head=artworkHead(keyFile.portableState?.snapshot);
- const stamp={creationKaiPulse:String(BigInt(args.creationKaiMicroPulse)/1000000n),accountHeadKaiPulse:head.kaiPulse,savedKaiPulse:String(kai.pulse)};
- const image=await(input.rasterize??rasterizeArtwork)(art.bannerSvg,stamp);input.assertCurrent();
- const bytes=insertPngTextChunks(image,[
-  {keyword:'receiz.identity_record.v1',text:JSON.stringify({schema:'receiz.identity_record.v1',kind:'identity-record',keyId:keyFile.keyId,ownerUid:keyFile.owner.uid,receizId:args.receizId,pulse:art.pulse,seedHash:art.seedHash,issuedAt:keyFile.issuedAt,embeddedAt:savedAt,kaiStamp:{schema:'receiz.identity_record.kai_stamp.v1',...stamp,accountHeadKaiUpulse:head.kaiUpulse,savedAt}})},
-  {keyword:'receiz.identity_record.keyfile.v1',text:original},
- ]);
- const sealed=await input.seal({bytes,filename:`identity_record_${args.receizId}.png`,mimeType:'image/png'});input.assertCurrent();
+ const art=artwork(args),head=artworkHead(keyFile.portableState?.snapshot);
+ const sealed=await input.seal(async({kai})=>{
+   input.assertCurrent();
+   const savedAt=walletPointTime(String(kai.uPulse));
+   const stamp={creationKaiPulse:String(BigInt(args.creationKaiMicroPulse)/1000000n),accountHeadKaiPulse:head.kaiPulse,savedKaiPulse:String(kai.pulse)};
+   const image=await(input.rasterize??rasterizeArtwork)(art.bannerSvg,stamp);input.assertCurrent();
+   const bytes=insertPngTextChunks(image,[
+    {keyword:'receiz.identity_record.v1',text:JSON.stringify({schema:'receiz.identity_record.v1',kind:'identity-record',keyId:keyFile.keyId,ownerUid:keyFile.owner.uid,receizId:args.receizId,pulse:art.pulse,seedHash:art.seedHash,issuedAt:keyFile.issuedAt,embeddedAt:savedAt,kaiStamp:{schema:'receiz.identity_record.kai_stamp.v1',...stamp,accountHeadKaiUpulse:head.kaiUpulse,savedAt}})},
+    {keyword:'receiz.identity_record.keyfile.v1',text:original},
+   ]);
+   return {bytes,filename:`identity_record_${args.receizId}.png`,mimeType:'image/png'};
+ });
+ input.assertCurrent();
  if(!png(sealed.artifactBytes)||!sealed.filename.endsWith('.png'))throw Error('IDENTITY_RECORD_PNG_REQUIRED');
  const verification=await sdk.verifyReceizArtifact(sealed.artifactBytes);input.assertCurrent();
  if(verification.status!=='verified-artifact')throw Error('IDENTITY_RECORD_SEAL_INVALID');

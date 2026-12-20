@@ -3,6 +3,8 @@ import {expect,it,vi} from 'vitest';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {canonicalizeReceizV122} from '@receiz/sdk';
 import {inspectNativeAssetHolding,verifyNativeAssetPublicSignature,inspectNativeAssetPublicProjection,NATIVE_ASSET_PUBLIC_DOMAIN} from '../src/receiz/native-asset-holding-protocol';
+import {readRetainedHolding,openNativeAssetHoldingFile} from '../src/receiz/native-asset-holding';
+import {NATIVE_ASSET_HOLDING_DOMAIN,verifyNativeAssetHoldingSignature} from '../src/receiz/native-asset-holding-protocol';
 import {openNativeAssetPublic} from '../src/receiz/native-asset-public';
 import {conformanceOfflineFixture} from './helpers/conformance-offline-sealer';
 
@@ -44,6 +46,32 @@ it('opens the exact signed asset-coordinate certificate used by connected curren
  const artifactSha256=await sdk.sha256ReceizBytes(exact);
  await expect(openNativeAssetPublic(exact)).resolves.toEqual({certificate,artifactSha256});
  const ownerReceizId='artist.receiz.id';
+ const owner={keyId:'d'.repeat(64),artifactOwnerReceizId:ownerReceizId};
+ const holding={...payload,schema:'receiz.bank.native-asset-holding.v1',domain:NATIVE_ASSET_HOLDING_DOMAIN,
+  holder:{accountId:'00000000-0000-4000-8000-000000000001',receizId:ownerReceizId,keyId:owner.keyId,authorizationHead:'e'.repeat(64),walletHead:'f'.repeat(64)},
+  asset:{...payload.asset,quantityMicro:'1000000',lockedAskQuantityMicro:'0',currency:{...payload.asset.currency,availableQuantityMicro:'0',liquidityReserveUsdCents:'3',liquidityReservePhiMicro:'3000'}}};
+ const {kid,alg,sig}=await fixture.signFinancial(new TextEncoder().encode(canonicalizeReceizV122(holding)));
+ const rootSignature={kid,alg,sig};
+ const signedHolding={...holding,rootSignature};
+ expect(inspectNativeAssetHolding(signedHolding)).toEqual(signedHolding);
+ expect(await verifyNativeAssetHoldingSignature(signedHolding)).toEqual(signedHolding);
+ const raw=new TextEncoder().encode(canonicalizeReceizV122(signedHolding));
+ const saved=await seal({fileBytes:raw,filename:'holding.json',mime:'application/json',kaiUpulse:issuedAtKaiUPulse,
+  options:{forceBundleEnvelope:true,nativeRecordSeal:{ownerReceizId,recordId:'record:'+await sdk.sha256ReceizBytes(raw)}}});
+ const file=new File([new Uint8Array(saved.artifactBytes)],'holding.receizbundle',{type:'application/vnd.receiz.bundle+json'});
+ const clock=vi.fn(()=>{throw Error('KAI_RECONNECT_REQUIRED');});
+ synthetic.sdk={...sdk,canonicalizeReceizV122,receizKaiNow:clock};
+ try{
+  const opened=await (await import('../src/receiz/proof-capture')).openCanonicalProofFile(file);
+  expect(opened.sealedArtifact.kind).toBe('receiz.native-record-seal');
+  expect(opened.sealedArtifact.continuity).toMatchObject({ownerReceizId,recordId:'record:'+opened.verifiedPayload.sha256});
+  expect(String(opened.verification.bundle?.kaiPulseEternal)).toBe(String(BigInt(issuedAtKaiUPulse)/1000000n));
+  expect((await readRetainedHolding(file,owner)).deposit.nativeAsset?.quantityMicro).toBe('1000000');
+  await expect(readRetainedHolding(file,{...owner,keyId:'b'.repeat(64)})).rejects.toThrow('BANK_ASSET_HOLDING_UNVERIFIED');
+  expect(clock).not.toHaveBeenCalled();
+  await expect(openNativeAssetHoldingFile(file,owner)).rejects.toThrow('KAI_RECONNECT_REQUIRED');
+  expect(clock).toHaveBeenCalledOnce();
+ }finally{synthetic.sdk=sdk;}
  const content=new Blob([JSON.stringify({schema:'receiz.bank.asset-content.v2',ownerReceizId,title:'Spotlight',description:'The existing Original',
   kind:'moment',longForm:'',files:[],nativeAsset:{authoredSource,publicCertificateB64u:sdk.receizBase64UrlEncode(exact),publicCertificateSha256:artifactSha256}})],{type:'application/json'});
  await expect(sdk.readBankAssetContent(content,ownerReceizId)).resolves.toMatchObject({nativeAsset:{id,publicCertificateSha256:artifactSha256,currency:{symbol:'SPT',preset:'currency',priceUsdCentsPerUnit:'3'}}});

@@ -140,8 +140,30 @@ async function defaultImages(signal: AbortSignal): Promise<VaultImagePorts> {
     const [{ createReceizOfflineSealer, createReceizIndexedDbSealStore }, { loadBankProofResources }, { certificateTimeSafeStore, certificateTimeSafeFetch }, { nativeFetch }, sdk] = await Promise.all([import('@receiz/sdk/offline'), import('../proof-resource-continuity'), import('../device-signer-time'), import('../native-transport'), import('@receiz/sdk')]);
     const held: typeof fetch = (input, init) => nativeFetch(input, { ...init, signal: AbortSignal.any([signal, ...(init?.signal ? [init.signal] : [])]) });
     let sealing: Promise<ReturnType<typeof createReceizOfflineSealer>> | undefined;
-    const signer = () => sealing ??= (async () => { const resources = await loadBankProofResources(fetch, undefined, signal); signal.throwIfAborted(); return createReceizOfflineSealer({ store: certificateTimeSafeStore(createReceizIndexedDbSealStore('receiz-bank-vault-device-signer')), resources, fetch: certificateTimeSafeFetch(held) }); })().catch(error => { sealing = undefined; throw error; });
-    return { render: rasterizeVaultArtwork, seal: async (input) => { signal.throwIfAborted(); const sealer = await signer(); await sealer.enroll(); signal.throwIfAborted(); return sealer.seal(input); }, verify: async (bytes) => { signal.throwIfAborted(); const result = await sdk.verifyReceizArtifact(bytes); signal.throwIfAborted(); return result.status === 'verified-artifact'; } };
+    const signer = () => sealing ??= (async () => {
+        const resources = await loadBankProofResources(fetch, undefined, signal);
+        signal.throwIfAborted();
+        const device = createReceizOfflineSealer({store:certificateTimeSafeStore(createReceizIndexedDbSealStore('receiz-bank-vault-device-signer')),resources,fetch:certificateTimeSafeFetch(held)});
+        await device.enroll();
+        return device;
+    })().catch(error => { sealing = undefined; throw error; });
+    return { render: rasterizeVaultArtwork,
+        seal: async input => { signal.throwIfAborted();const device=await signer();signal.throwIfAborted();return device.seal(input); },
+        // Standalone Vault custody has no parent Identity Seal. Use the
+        // SDK's own local device issuer for the artwork only. The ordinary
+        // device seal still selects and checks its actual proof coordinate.
+        sealPrivate: async prepare => {
+            signal.throwIfAborted();
+            const [device,{localSealKai}]=await Promise.all([signer(),import('../../../node_modules/@receiz/sdk/dist/offlineSealKai.js')]);
+            signal.throwIfAborted();
+            const kai=await localSealKai.get(device)?.();
+            if(!kai)throw Error('VAULT_PRIVATE_KAI_REQUIRED');
+            signal.throwIfAborted();
+            const input=await prepare(String(kai.uPulse));
+            signal.throwIfAborted();
+            return device.seal(input);
+        },
+        verify: async (bytes) => { signal.throwIfAborted(); const result = await sdk.verifyReceizArtifact(bytes); signal.throwIfAborted(); return result.status === 'verified-artifact'; } };
 }
 /** Constructing a manager performs no storage, native, presence or network work.
  * Only explicit open/create/import calls create an unlocked lifetime. */
@@ -186,7 +208,7 @@ export function createVaultManager(options: VaultManagerOptions = {}): VaultMana
         const name = () => context.snapshot().name;
         async function review(kind: VaultReview['kind'], intent: unknown, reviewDigest: string) { live(); if (await interaction.review({ kind, vaultId: envelope.header.id, digest: reviewDigest, intent: structuredClone(intent) }) !== true)
             throw Error('VAULT_REVIEW_CANCELLED'); live(); await context.authorize({ kind, digest: reviewDigest }); live(); }
-        const exportPrivate = async () => { live(); const source = context.snapshot(); const image = await exportVaultPrivateImage(envelope, { name: source.name, kaiUPulse: String(sdk.receizKaiNow().uPulse), holdings: ((source.workflows.money as {
+        const exportPrivate = async () => { live(); const source = context.snapshot(), ports=await images(); live(); const image = await exportVaultPrivateImage(envelope, { name: source.name, kaiUPulse: ports.sealPrivate?undefined:String(sdk.receizKaiNow().uPulse), holdings: ((source.workflows.money as {
                 notes?: unknown[];
                 nativeRef?: string;
             } | null)?.notes?.length ?? 0) + ((source.workflows.money as {
@@ -195,7 +217,7 @@ export function createVaultManager(options: VaultManagerOptions = {}): VaultMana
                 holdings?: unknown[];
             } | null)?.holdings?.length ?? 0) + ((source.workflows.market as {
                 lots?: unknown[];
-            } | null)?.lots?.length ?? 0) }, await images()); live(); return image; };
+            } | null)?.lots?.length ?? 0) }, ports); live(); return image; };
         async function backup() { live(); const expected = context.exportPrivate().digest, image = await exportPrivate(); live(); const chosen = await interaction.saveAndReopen({ bytes: new Uint8Array(image.bytes), filename: image.filename, mimeType: image.mimeType, digest: image.digest }); live(); const reopened = await openVaultImage(chosen, (await images()).verify); live(); if (reopened.kind !== 'private' || context.exportPrivate().digest !== expected)
             throw Error('VAULT_EXACT_ORIGINAL_REQUIRED'); await context.reopenPrepared(json(reopened.value)); live(); }
         const actor = async (role: 'owner' | 'vault') => { live(); if (role === 'owner') {

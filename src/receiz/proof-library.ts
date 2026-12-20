@@ -74,7 +74,7 @@ export function createProofLibrary(input: {
     const exact=embedded??bytes;
     return{file:new File([new Uint8Array(exact)],opened.verifiedPayload.filename,{type:opened.verifiedPayload.mimeType}),bytes:exact,canonical:true};
   }
-  async function verify(source: ProofSource, accounts?: VerifiedAccountProof[], knownDigest?: string, heldFile?:File): Promise<ProofSummary> {
+  async function verify(source: ProofSource, accounts?: VerifiedAccountProof[], knownDigest?: string, heldFile?:File,retained=false): Promise<ProofSummary> {
     input.assertOpen();
     validateSource(source);
     const sdk = await loadReceiz(), digest = knownDigest ?? await proofDigest(source.bytes);
@@ -93,8 +93,8 @@ export function createProofLibrary(input: {
       let payload: unknown;
       try { payload = JSON.parse(utf8(opened.verifiedPayload.bytes)); } catch { /* An owned original may have a non-JSON payload. */ }
       if (object(payload) && payload.schema === 'receiz.bank.native-asset-holding.v1') {
-        const { openNativeAssetHolding } = await import('./native-asset-holding');
-        title = (await openNativeAssetHolding(source.bytes, source.filename, binding)).deposit.title;
+        const {openNativeAssetHoldingFile,readRetainedHolding}=await import('./native-asset-holding');
+        title=(await (retained?readRetainedHolding:openNativeAssetHoldingFile)(file,binding)).deposit.title;
       } else title = projectHeldDeposit(opened, source.bytes, source.filename, binding.artifactOwnerReceizId).title;
     } else if(source.kind==='received-original'){
       const opened=await openCanonicalProofFile(file);canonical=true;
@@ -139,7 +139,7 @@ export function createProofLibrary(input: {
     input.assertOpen();verifiedSources.set(source,{canonical,account});
     return Object.freeze({ kind: source.kind, digest, filename: source.filename, title, size: source.bytes.length, ...extra });
   }
-  async function admit(sources: ProofSource[],files?:Map<string,File>) {
+  async function admit(sources: ProofSource[],files?:Map<string,File>,retained=false) {
     const summaries: ProofSummary[] = [], held: ProofSource[] = [], accounts: VerifiedAccountProof[] = [], seen = new Map<string, ProofKind>(); let total = 0;
     for (const raw of sources) {
       const source = copy(raw); validateSource(source);
@@ -148,7 +148,7 @@ export function createProofLibrary(input: {
       if (!prior) {
         total += source.bytes.length;
         if (held.length >= MAX_COUNT || total > MAX_TOTAL) throw Error('PROOF_BACKUP_CAPACITY');
-        const summary = await verify(source, accounts, digest,files?.get(digest)); held.push(source); summaries.push(summary); seen.set(summary.digest, source.kind);
+        const summary = await verify(source, accounts, digest,files?.get(digest),retained); held.push(source); summaries.push(summary); seen.set(summary.digest, source.kind);
       }
     }
     return { held, summaries, accounts, totalBytes: held.reduce((n, value) => n + value.bytes.length, 0) };
@@ -169,7 +169,7 @@ export function createProofLibrary(input: {
     const sources: ProofSource[] = [];
     for (const read of reads) { const result = await read; if ('error' in result) throw result.error; sources.push(...result.value); }
     input.assertOpen();
-    const accepted = await admit(sources), sdk = await loadReceiz();
+    const accepted = await admit(sources,undefined,true), sdk = await loadReceiz();
     const bytes = new TextEncoder().encode(JSON.stringify({ schema: 'bankeiz.proof-backup.v1', applicationId: BANK_APPLICATION_ID,
       keyId: binding.keyId, ownerReceizId: binding.artifactOwnerReceizId,
       sources: accepted.held.map((source, i) => ({ kind: source.kind, filename: source.filename, sha256: accepted.summaries[i].digest, bytesB64u: sdk.receizBase64UrlEncode(source.bytes) })) }));
@@ -255,13 +255,13 @@ export function createProofLibrary(input: {
       input.assertOpen(); return { ...result, accountHistory: restored ? 'restored' as const : 'retained' as const };
     } finally { busy = false; }
   }
-  async function list() { return (await admit(await input.readArchive())).summaries; }
+  async function list() { return (await admit(await input.readArchive(),undefined,true)).summaries; }
   async function exportProof(digest: string) {
     input.assertOpen(); const sources = await input.readArchive();
     const found = await Promise.all(sources.map(async source => ({ source, digest: await proofDigest(source.bytes) })));
     const source = found.find(value => value.digest === digest)?.source;
     if (!source) throw Error('PROOF_SOURCE_NOT_HELD');
-    await verify(source);const verified=verifiedSources.get(source)!;
+    await verify(source,undefined,digest,undefined,true);const verified=verifiedSources.get(source)!;
     if(source.kind==='account-source'){
       const {heldAccountProofOriginal}=await import('./account-proof');
       // A captured image/packet remains the exact enclosing proof. Legacy

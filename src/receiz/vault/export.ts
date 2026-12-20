@@ -7,7 +7,10 @@ import type {VaultPublicRecord} from './public-record';
 const PRIVATE='receiz.bank.vault.private.v1',NOTE_PRIVATE='receiz.bank.note-vault.private.v1',PUBLIC='receiz.bank.vault.public.v1',MAX=48*1024*1024;
 const json=(value:unknown)=>new TextEncoder().encode(vaultCanonical(value));
 type VerifiedPublic={record:VaultPublicRecord;recordSha256:string;vaultId:string;name:string;ownerReceizId:string;holdings:readonly unknown[];sealedAtKaiUPulse:string};
-export type VaultImagePorts={render(svg:string):Promise<Uint8Array>;seal(input:{bytes:Uint8Array;filename:string;mimeType:'image/png'}):Promise<{artifactBytes:Uint8Array}>;verify(bytes:Uint8Array):Promise<boolean>};
+type ImageInput={bytes:Uint8Array;filename:string;mimeType:'image/png'};
+export type VaultImagePorts={
+ sealPrivate?(prepare:(micro:string)=>Promise<ImageInput>):Promise<{artifactBytes:Uint8Array}>;
+ render(svg:string):Promise<Uint8Array>;seal(input:ImageInput):Promise<{artifactBytes:Uint8Array}>;verify(bytes:Uint8Array):Promise<boolean>};
 
 /** This reader admits the standard outer seal and closed carrier only. It
  * deliberately grants no custody: callers must independently admit every
@@ -26,22 +29,33 @@ export function isNoteVaultImage(bytes:Uint8Array):boolean{
  if(!bytes.length||bytes.length>MAX)return false;
  try{const chunks=readPngTextChunks(bytes,{maxCompressedBytes:MAX,maxTextBytes:MAX}).filter(v=>v.keyword===PRIVATE||v.keyword===NOTE_PRIVATE||v.keyword===PUBLIC);return chunks.length===1&&chunks[0].keyword===NOTE_PRIVATE;}catch{return false;}
 }
-async function seal(svg:string,keyword:string,value:unknown,filename:string,ports:VaultImagePorts){
- const captured=vaultCanonical(value),png=await ports.render(svg);
- const carried=insertPngTextChunks(png,[{keyword,text:captured}]);
- if(carried.length>MAX)throw Error('VAULT_IMAGE_CAPACITY');
- const result=await ports.seal({bytes:carried,filename,mimeType:'image/png'}),bytes=new Uint8Array(result.artifactBytes);
+async function seal(art:string|((micro:string)=>string),keyword:string,value:unknown,filename:string,ports:VaultImagePorts){
+ const captured=vaultCanonical(value);
+ let svg='';
+ async function prepare(drawing:string):Promise<ImageInput>{
+  svg=drawing;
+  const png=await ports.render(svg);
+  const bytes=insertPngTextChunks(png,[{keyword,text:captured}]);
+  if(bytes.length>MAX)throw Error('VAULT_IMAGE_CAPACITY');
+  return {bytes,filename,mimeType:'image/png'};
+ }
+ const result=typeof art==='string'?await ports.seal(await prepare(art)):
+   await ports.sealPrivate!(micro=>prepare(art(micro)));
+ const bytes=new Uint8Array(result.artifactBytes);
  const opened=await openVaultImage(bytes,ports.verify);
  if(opened.kind!==(keyword===PRIVATE?'private':keyword===NOTE_PRIVATE?'note-private':'public')||vaultCanonical(opened.value)!==captured)throw Error('VAULT_IMAGE_SOURCE_CHANGED');
  return{bytes,filename,mimeType:'image/png' as const,digest:await vaultDigest(bytes),svg};
 }
-async function exportPrivate(value:VaultCarrier,details:{name:string;kaiUPulse:string;holdings:number},ports:VaultImagePorts,keyword:string){
+type PrivateDetails={name:string;kaiUPulse?:string;holdings:number};
+async function exportPrivate(value:VaultCarrier,details:PrivateDetails,ports:VaultImagePorts,keyword:string){
  const carrier=readVaultCarrier(structuredClone(value)),id=carrier.header.id;
- const svg=drawVaultArtwork({vaultId:id,name:details.name,ownerReceizId:carrier.header.owner.receizId,sourceDigest:await vaultDigest(json(carrier)),kaiUPulse:details.kaiUPulse,kind:'private',protection:carrier.schema==='bank.vault.encrypted.v1'?'passkey':'image',publicUrl:vaultPublicUrl(id),holdings:details.holdings});
- return seal(svg,keyword,carrier,`vault-${id}.private.png`,ports);
+ const sourceDigest=await vaultDigest(json(carrier));
+ const draw=(kaiUPulse:string)=>drawVaultArtwork({vaultId:id,name:details.name,ownerReceizId:carrier.header.owner.receizId,sourceDigest,kaiUPulse,kind:'private',protection:carrier.schema==='bank.vault.encrypted.v1'?'passkey':'image',publicUrl:vaultPublicUrl(id),holdings:details.holdings});
+ if(!ports.sealPrivate&&!details.kaiUPulse)throw Error('VAULT_PRIVATE_KAI_REQUIRED');
+ return seal(ports.sealPrivate?draw:draw(details.kaiUPulse!),keyword,carrier,`vault-${id}.private.png`,ports);
 }
-export const exportVaultPrivateImage=(value:VaultCarrier,details:{name:string;kaiUPulse:string;holdings:number},ports:VaultImagePorts)=>exportPrivate(value,details,ports,PRIVATE);
-export const exportNoteVaultPrivateImage=(value:VaultCarrier,details:{name:string;kaiUPulse:string;holdings:number},ports:VaultImagePorts)=>exportPrivate(value,details,ports,NOTE_PRIVATE);
+export const exportVaultPrivateImage=(value:VaultCarrier,details:PrivateDetails,ports:VaultImagePorts)=>exportPrivate(value,details,ports,PRIVATE);
+export const exportNoteVaultPrivateImage=(value:VaultCarrier,details:PrivateDetails,ports:VaultImagePorts)=>exportPrivate(value,details,ports,NOTE_PRIVATE);
 export async function exportVaultPublicImage(input:unknown,inspect:(value:unknown)=>Promise<VerifiedPublic>,ports:VaultImagePorts){
  const verified=await inspect(structuredClone(input));
  const svg=drawVaultArtwork({vaultId:verified.vaultId,name:verified.name,ownerReceizId:verified.ownerReceizId,sourceDigest:verified.recordSha256,kaiUPulse:verified.sealedAtKaiUPulse,kind:'public',publicUrl:vaultPublicUrl(verified.vaultId,verified.recordSha256),holdings:verified.holdings.length});

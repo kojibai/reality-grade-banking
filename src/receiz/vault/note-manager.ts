@@ -62,7 +62,7 @@ export function createNoteVaultManager(options:NoteVaultManagerOptions={}):NoteV
  function suspend(){visit.abort(Error('VAULT_CLOSED'));visit=new AbortController();for(const session of [...sessions])session.lock();}
  function alive(){lifetime.signal.throwIfAborted();}
  function caller(interaction:VaultInteraction){alive();interaction.signal?.throwIfAborted();return AbortSignal.any([lifetime.signal,visit.signal,...(interaction.signal?[interaction.signal]:[])]);}
- async function coordinate(){return options.kai?options.kai():String((await import('@receiz/sdk')).receizKaiNow().uPulse);}
+ async function coordinate(){if(images.sealPrivate)return;return options.kai?options.kai():String((await import('@receiz/sdk')).receizKaiNow().uPulse);}
  async function approval(interaction:VaultInteraction,signal:AbortSignal,kind:'create',vaultId:string,intent:unknown){signal.throwIfAborted();if(await interaction.review({kind,vaultId,intent,digest:await vaultDigest(new TextEncoder().encode(vaultCanonical(intent)))})!==true)throw Error('VAULT_REVIEW_CANCELLED');signal.throwIfAborted();}
  async function openCarrier(initial:VaultCarrier,interaction:VaultInteraction,initialDigest:string,savedImage?:VaultImage,held?:{source:VaultNoteSource;projection:VaultNoteAdmission;key?:Uint8Array;readOnly?:boolean}):Promise<NoteVaultSession>{
   const signal=caller(interaction);let closed=false,envelope=initial,digest=initialDigest,source:VaultNoteSource,projection:VaultNoteAdmission,image=savedImage,sessionKey=held?.key?.slice(),exporting:{head:string;promise:Promise<VaultImage>}|undefined;

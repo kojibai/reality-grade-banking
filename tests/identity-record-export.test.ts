@@ -18,7 +18,7 @@ const uid='22222222-2222-4222-8222-222222222222';
 const profile={userId:uid,username:'maya',createdAt:'2026-02-02T12:00:00.000Z',creationKaiSource:'legacy-profile-genesis-recovery',authorshipVerified:true,authorshipPbiReceiptHash:'a'.repeat(64),avatarUrl:null as string|null,bannerUrl:null as string|null};
 let f:Awaited<ReturnType<typeof conformanceOfflineFixture>>,key:import('@receiz/sdk').ReceizKeyFile,binding:import('@receiz/sdk').ReceizIdentityPublicBinding,source:{bytes:Uint8Array;filename:string;phrase:string},sealer:ReturnType<typeof f.runtime.offline.createReceizOfflineSealer>;
 beforeAll(async()=>{
- f=await conformanceOfflineFixture({financial:true,account:true});const r=f.runtime;selected.sdk={...r,...r.identityTools};
+ f=await conformanceOfflineFixture({financial:true,account:true});const r=f.runtime;selected.sdk={...r,...r.identityTools,prepareReceizKai:async()=>{throw Error('NO_GLOBAL_PREPARATION');},receizKaiNow:()=>{throw Error('KAI_RECONNECT_REQUIRED');}};
  const admitted=await r.createReceizArtifactAdmissionEngine()(await r.verifyReceizArtifact(f.identity.bytes),{profile:'identity',identityPassphrase:f.identity.phrase});
  const original=await r.identityTools.readReceizIdentityArtifact(f.identity.bytes);
  const portable=await r.identityTools.appendReceizIdentityPortableState({keyFile:original,passphrase:f.identity.phrase,schema:'receiz.account.state.v3',snapshot:{schema:'receiz.account.state.v3',account:{userId:uid},pbiAccountBinding:{sourceB64u:'synthetic-native-history-original',sourceDigest:'b'.repeat(64)},unknownNamespace:{exact:'retained'},pbiAccountRecovery:{sourceMode:'legacy-sql',request:{localUid:original.owner.uid}}}});
@@ -28,7 +28,7 @@ beforeAll(async()=>{
  source={bytes:sealed.artifactBytes,filename:sealed.filename,phrase:''};binding=await r.readReceizIdentityPublicBinding(await r.createReceizArtifactAdmissionEngine()(await r.verifyReceizArtifact(source.bytes),{profile:'identity',identityPassphrase:''}));
 },120000);
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
-function input(){return{source,keyFile:key,binding,accountUid:uid,username:'maya',assertCurrent:vi.fn(),heldProfile:profile,readProfile:vi.fn(async()=>profile),seal:vi.fn((value:Parameters<typeof sealer.seal>[0])=>sealer.seal(value)),rasterize:vi.fn(async(svg:string)=>new Uint8Array(new Resvg(svg).render().asPng()))};}
+function input(){return{source,keyFile:key,binding,accountUid:uid,username:'maya',assertCurrent:vi.fn(),heldProfile:profile,readProfile:vi.fn(async()=>profile),seal:vi.fn((prepare:Parameters<typeof sealer.sealPreparedReplay>[0])=>sealer.sealPreparedReplay(prepare)),rasterize:vi.fn(async(svg:string)=>new Uint8Array(new Resvg(svg).render().asPng()))};}
 it('exports a recovered device as a genuine same-key PNG with its original account header, and cold-opens its exact portable state',async()=>{
  const value=input(),before=f.runtime.identityTools.serializeReceizIdentityArtifact(key),saved=await exportIdentityRecord(value);
  expect(saved.filename).toBe('identity_record_maya.receized.png');expect(saved.phrase).toBe('');expect([...saved.bytes.slice(0,8)]).toEqual([137,80,78,71,13,10,26,10]);expect(value.readProfile).not.toHaveBeenCalled();expect(value.seal).toHaveBeenCalledTimes(1);

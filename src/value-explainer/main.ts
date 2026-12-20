@@ -205,7 +205,7 @@ export function mountValueExplainer(root: HTMLElement) {
 
 function boot() {
   const roots=document.querySelectorAll<HTMLElement>('[data-value-explainer]');
-  if(!roots.length)return;
+  if(!Array.from(roots).some(root=>!mounted.has(root)))return;
   void prepareDisplayKai().then(()=>roots.forEach(root=>{if(root.isConnected)mountValueExplainer(root);}),()=>{
     window.addEventListener('online',boot,{once:true});
   });

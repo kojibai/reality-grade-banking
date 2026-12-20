@@ -12,11 +12,20 @@ export async function openNativeAssetHolding(bytes:Uint8Array,filename:string,ow
 /** The same immutable File may already have its real SDK open retained by the
  * general source reader. Native signature and owner checks still run here. */
 export async function openNativeAssetHoldingFile(file:File,owner:Pick<ReceizIdentityPublicBinding,'keyId'|'artifactOwnerReceizId'>):Promise<VerifiedNativeHolding>{
- const sdk=await loadReceiz(),opened=await openCanonicalProofFile(file),bytes=new Uint8Array(await file.arrayBuffer()),filename=file.name;
+ const result=await readRetainedHolding(file,owner);
+ const sdk=await loadReceiz();
+ if(BigInt(result.certificate.issuedAtKaiUPulse)>BigInt(sdk.receizKaiNow().uPulse))throw Error('BANK_ASSET_HOLDING_UNVERIFIED');
+ return result;
+}
+/** Historical view of a previously retained certificate. Never use this
+ * read for a new delivery, import, offer or execution. The enclosing seal,
+ * pinned signature, pulse, owner and exact record binding still apply. */
+export async function readRetainedHolding(file:File,owner:Pick<ReceizIdentityPublicBinding,'keyId'|'artifactOwnerReceizId'>):Promise<VerifiedNativeHolding>{
+ const sdk=await loadReceiz(),opened=await openCanonicalProofFile(file),filename=file.name;
  const raw=new TextDecoder('utf-8',{fatal:true}).decode(opened.verifiedPayload.bytes),parsed=JSON.parse(raw),certificate=await verifyNativeAssetHoldingSignature(parsed);
- if(!certificate||sdk.canonicalizeReceizV122(certificate)!==raw||opened.sealedArtifact.kind!=='receiz.native-record-seal'||opened.sealedArtifact.continuity.ownerReceizId!==owner.artifactOwnerReceizId||certificate.holder.receizId!==owner.artifactOwnerReceizId||certificate.holder.keyId!==owner.keyId||opened.sealedArtifact.continuity.recordId!==`record:${opened.verifiedPayload.sha256}`||String(opened.verification.bundle?.kaiPulseEternal)!==(BigInt(certificate.issuedAtKaiUPulse)/1000000n).toString()||BigInt(certificate.issuedAtKaiUPulse)>BigInt(sdk.receizKaiNow().uPulse))throw Error('BANK_ASSET_HOLDING_UNVERIFIED');
- const a=certificate.asset;
- return {certificate,deposit:{digest:opened.sealedArtifact.artifactSha256,filename,title:a.definition.name,kind:'proof',status:'held-proof',pulse:(BigInt(certificate.issuedAtKaiUPulse)/1000000n).toString(),bytes:new Uint8Array(bytes),executionDigest:a.headSourceSha256,nativeAsset:{...(certificate.custody?{custody:certificate.custody,walletHead:certificate.holder.walletHead}:{}),assetId:a.id,quantityMicro:a.quantityMicro,lockedQuantityMicro:a.lockedAskQuantityMicro,supplyMicro:a.supplyMicro,symbol:a.definition.symbol,backingRail:a.backingRail,...(Object.hasOwn(a,'backingComponents')?{backingComponents:a.backingComponents}:{}),...(a.currency?{currency:a.currency}:{}),backingUsdCents:a.backingUsdCents,backingPhiMicro:a.backingPhiMicro,status:a.status,sourceKaiUPulse:a.headKaiUPulse,issuedAtKaiUPulse:certificate.issuedAtKaiUPulse}}};
+ if(!certificate||sdk.canonicalizeReceizV122(certificate)!==raw||opened.sealedArtifact.kind!=='receiz.native-record-seal'||opened.sealedArtifact.continuity.ownerReceizId!==owner.artifactOwnerReceizId||certificate.holder.receizId!==owner.artifactOwnerReceizId||certificate.holder.keyId!==owner.keyId||opened.sealedArtifact.continuity.recordId!==`record:${opened.verifiedPayload.sha256}`||String(opened.verification.bundle?.kaiPulseEternal)!==(BigInt(certificate.issuedAtKaiUPulse)/1000000n).toString())throw Error('BANK_ASSET_HOLDING_UNVERIFIED');
+ const a=certificate.asset,bytes=new Uint8Array(await file.arrayBuffer());
+ return {certificate,deposit:{digest:opened.sealedArtifact.artifactSha256,filename,title:a.definition.name,kind:'proof',status:'held-proof',pulse:(BigInt(certificate.issuedAtKaiUPulse)/1000000n).toString(),bytes,executionDigest:a.headSourceSha256,nativeAsset:{...(certificate.custody?{custody:certificate.custody,walletHead:certificate.holder.walletHead}:{}),assetId:a.id,quantityMicro:a.quantityMicro,lockedQuantityMicro:a.lockedAskQuantityMicro,supplyMicro:a.supplyMicro,symbol:a.definition.symbol,backingRail:a.backingRail,...(Object.hasOwn(a,'backingComponents')?{backingComponents:a.backingComponents}:{}),...(a.currency?{currency:a.currency}:{}),backingUsdCents:a.backingUsdCents,backingPhiMicro:a.backingPhiMicro,status:a.status,sourceKaiUPulse:a.headKaiUPulse,issuedAtKaiUPulse:certificate.issuedAtKaiUPulse}}};
 }
 export function selectNativeAssetHoldings(sources:readonly HeldDeposit[]):HeldDeposit[]{
  // Keep quantity changes on the selected view, without retaining old proof
