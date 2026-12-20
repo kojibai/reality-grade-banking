@@ -39,11 +39,11 @@ it('renders a useful empty Feed rather than a sports object when the supplied co
  expect(visible(parsed)).toEqual([]);expect(parsed.body.textContent).toContain('Make room for discovery.');expect(parsed.querySelector('[aria-label="Close feed"]')).not.toBeNull();
 });
 
-it('ordinary Market/Discover feed opening omits sports while explicit collectible inspection retains only the selected collectible',async()=>{
+it('ordinary and restored Market/Discover feed selections both omit sports without losing the next work',async()=>{
  const host=document.createElement('div'),root=createRoot(host),fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
  try{
   await act(()=>root.render(<MarketFeedPopover items={[card,work,otherCard]} active onClose={()=>{}}/>));expect(visible(host)).toEqual([work.id]);
-  await act(()=>root.render(<MarketFeedPopover key="selected" items={[card,work,otherCard]} selectedItemId={card.id} active onClose={()=>{}}/>));expect(visible(host)).toEqual([card.id,work.id]);expect(host.querySelector('[data-feed-item][aria-hidden="false"]')?.getAttribute('data-feed-item')).toBe(card.id);
+  await act(()=>root.render(<MarketFeedPopover key="selected" items={[card,work,otherCard]} selectedItemId={card.id} active onClose={()=>{}}/>));expect(visible(host)).toEqual([work.id]);expect(host.querySelector('[data-feed-item][aria-hidden="false"]')?.getAttribute('data-feed-item')).toBe(work.id);
   expect(host.querySelector('[aria-label="View asset"]')).not.toBeNull();expect(fetcher).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());}
 });

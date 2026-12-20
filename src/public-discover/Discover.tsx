@@ -12,14 +12,14 @@ import {PublicNavigation} from '../components/PublicNavigation';
 import {ProfileAvatar} from '../components/ProfileAvatar';
 import {publicProfileAvatar} from '../receiz/profile-artwork';
 import {PublicOwnerAvatar} from '../public-explorer/PublicOwnerAvatar';
-import {PublicCollectibleArtwork} from '../features/collectibles/PublicCollectibleArtwork';
+import {displayedAssets} from '../receiz/market-categories';
 import {readAccountAppearance,subscribeAccountAppearance} from '../receiz/account-appearance';
 import {observePublicMarketMembership,samePublicMarketMembership,safeReceizArtworkUrl,type PublicMarketCatalog,type PublicMarketItem} from '../receiz/public-market';
 import {profilePagePath,receivedPublicProfileHead,receivedPublicProfileHeads} from '../receiz/public-profile';
 import {appendFeedItems,feedKind,feedText,refreshFeedItems} from '../public-feed/feed-items';
 import {publishDiscoveredPublicCatalog,retainedDiscoveredPublicCatalog,subscribeAssetPublicationAdmissions} from '../receiz/asset-publication-adoption';
 import {preparedBankCatalogState,subscribePreparedBankCatalog} from '../receiz/prepared-bank-catalog';
-import {completeFeedItems,prepareFeedItems,prepareFeedCollectibles,readHeldFeedCatalog} from '../public-feed/feed-source';
+import {completeFeedItems,prepareFeedItems,readHeldFeedCatalog} from '../public-feed/feed-source';
 import {buildDiscoveryIndex,searchDiscovery,discoveryOwnerName,type DiscoveryFilter,type DiscoveryPerson} from './discovery-index';
 import {observePublicProfileDirectory,publicProfileDirectoryIsLive,receivePublicProfileForDiscovery,subscribePublicProfileDirectory} from '../receiz/public-profile-directory';
 import {heldSpotlightPlacements,subscribeSpotlightPlacements} from '../receiz/spotlight-placement-view';
@@ -27,7 +27,7 @@ import {marketUPulseTime} from '../receiz/market-projection/coordinates';
 import type {PublicSpotlightPlacement} from '../receiz/public-ledger-statement';
 import './discover.css';
 const Document=lazy(()=>import('../public-feed/FeedDocument'));
-const categories:[DiscoveryFilter,string][]=[['All','All'],['audio','Music'],['video','Videos'],['book','Books'],['image','Images'],['essay','Essays'],['moment','Moments'],['document','Documents'],['collectible','Collectibles'],['People','People']];
+const categories:[DiscoveryFilter,string][]=[['All','All'],['audio','Music'],['video','Videos'],['book','Books'],['image','Images'],['essay','Essays'],['moment','Moments'],['document','Documents'],['People','People']];
 const icons={image:ImageIcon,audio:Music2,video:Play,book:BookOpen,essay:FileText,moment:FileText,document:FileText,collectible:GalleryVerticalEnd};
 function PersonAvatar({person}:{person:DiscoveryPerson}){
  const avatar=useMemo(()=>person.avatarUrl??(person.avatarProfile?publicProfileAvatar(person.avatarProfile):null),[person.avatarUrl,person.avatarProfile]);
@@ -44,7 +44,7 @@ function Work({item,onOpen,eager,active,measureAudience,spotlightBooking}:{item:
  useEffect(()=>{if(!active||kind!=='document'&&kind!=='video'||!ref.current)return;if(typeof IntersectionObserver==='undefined'){setVisible(true);return;}const observer=new IntersectionObserver(entries=>{const near=entries.some(entry=>entry.isIntersecting);if(kind==='video')setVisible(near);else if(near){setVisible(true);observer.disconnect();}},{rootMargin:'100px'});observer.observe(ref.current);return()=>observer.disconnect();},[kind,active]);
  useEffect(()=>active&&ref.current?observeOriginalImpression(ref.current,publicOriginalEngagement(item),'bankeiz_discover',measureAudience):undefined,[active,item,measureAudience]);
  return <button className="discover-work" data-spotlight-original={spotlightBooking?item.originalDigest:undefined} data-spotlight-booking={spotlightBooking} onClick={()=>{trackPublicEngagement(publicOriginalEngagement(item),'original_open','bankeiz_discover');onOpen();}} aria-label={`Open ${item.title}`}><div ref={ref} aria-hidden="true" className={`discover-cover is-${kind}`}>
- {kind==='collectible'&&image?<PublicCollectibleArtwork item={item} eager={eager}/>:kind==='video'?<DiscoveryVideo item={item} active={active&&visible}/>:kind==='document'&&visible?<Suspense fallback={<span className="discover-cover-title">{item.title}</span>}><Document item={item}/></Suspense>:hasCover?<img onError={()=>setFailed(image??undefined)} src={image??undefined} alt="" loading={eager?'eager':'lazy'} fetchPriority={eager?'high':'low'} decoding="async" referrerPolicy="no-referrer" crossOrigin={image?.includes('/api/proof-material/packages/')?'anonymous':undefined}/>:<div className="discover-text-work"><span>{kind==='moment'?'This happened':kind==='essay'?'Essay':kind==='book'?'Book':'Original'}</span><p>{feedText(item).slice(0,240)}</p></div>}
+ {kind==='video'?<DiscoveryVideo item={item} active={active&&visible}/>:kind==='document'&&visible?<Suspense fallback={<span className="discover-cover-title">{item.title}</span>}><Document item={item}/></Suspense>:hasCover?<img onError={()=>setFailed(image??undefined)} src={image??undefined} alt="" loading={eager?'eager':'lazy'} fetchPriority={eager?'high':'low'} decoding="async" referrerPolicy="no-referrer" crossOrigin={image?.includes('/api/proof-material/packages/')?'anonymous':undefined}/>:<div className="discover-text-work"><span>{kind==='moment'?'This happened':kind==='essay'?'Essay':kind==='book'?'Book':'Original'}</span><p>{feedText(item).slice(0,240)}</p></div>}
  <span className="discover-kind" aria-label={categories.find(([key])=>key===kind)?.[1]??kind}><Icon size={17} strokeWidth={1.6}/></span></div><strong className="discover-work-title">{item.title}</strong><span className="discover-work-owner">{discoveryOwnerName(item)}</span></button>;
 }
 const emptySpotlightPlacements:readonly PublicSpotlightPlacement[]=Object.freeze([]);
@@ -66,7 +66,7 @@ export function Discover({seed,seedHeads,seedSpotlight,spotlightRenderedAt,activ
   };
   tick();return()=>clearTimeout(timer);
  },[windows,active]);
- const [items,setItems]=useState(seed),[query,setQuery]=useState(''),[filter,setFilter]=useState<DiscoveryFilter>('All'),[shown,setShown]=useState(20),[selected,setSelected]=useState<{id?:string}|null>(null),[collecting,setCollecting]=useState(false);
+ const [items,setItems]=useState(()=>displayedAssets(seed)),[query,setQuery]=useState(''),[filter,setFilter]=useState<DiscoveryFilter>('All'),[shown,setShown]=useState(20),[selected,setSelected]=useState<{id?:string}|null>(null);
  const publicationAt=useRef(-Infinity),selectedCatalog=useRef<PublicMarketCatalog|null>(null);
  const scrollTools=useScrollReveal(active,'.discover-search');
  const appearance=useSyncExternalStore(subscribeAccountAppearance,readAccountAppearance,()=>null),index=useMemo(()=>buildDiscoveryIndex(items,catalog?(catalog.publicProfileHeads??[]):seedHeads,catalog?.publicProfileHeadRefusals),[items,catalog?.publicProfileHeads,catalog?.publicProfileHeadRefusals,seedHeads]),results=useMemo(()=>searchDiscovery(index,query,filter),[index,query,filter]),more=useRef<HTMLDivElement>(null);
@@ -144,14 +144,14 @@ export function Discover({seed,seedHeads,seedSpotlight,spotlightRenderedAt,activ
  }),[]);
  useEffect(()=>{setShown(20);},[query,filter]);
  useEffect(()=>{if(!active||shown>=results.items.length||!more.current||typeof IntersectionObserver==='undefined')return;const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))setShown(count=>count+20);},{rootMargin:'500px'});observer.observe(more.current);return()=>observer.disconnect();},[active,shown,results.items.length]);
- const select=(next:DiscoveryFilter)=>{setFilter(next);if(next!=='collectible'||items.some(item=>item.category==='sports')||collecting)return;setCollecting(true);void prepareFeedCollectibles().then(found=>setItems(held=>appendFeedItems(held,found))).catch(()=>{}).finally(()=>setCollecting(false));};
+ const select=setFilter;
  const gallery=(works:PublicMarketItem[],offset=0,bookings?:ReadonlyMap<string,string>|null)=><div className="discover-gallery"><CollectionPages items={works} count={works.length} active={active} selected={selected?.id} grid render={(item,i)=><Work key={item.id} item={item} eager={i+offset<4} active={active} measureAudience={active&&initial&&!selected} spotlightBooking={bookings&&item.originalDigest?bookings.get(item.originalDigest):undefined} onOpen={()=>setSelected({id:item.id})}/>}/></div>;
  return <div className="discovery-page"><div className="discover-shell"><header className="discover-header"><a href="/" aria-label="Bankeiz home"><BankMark/></a><PublicNavigation className="discover-workspaces" current="/discover/"/><div><button className="discover-icon" aria-label="Open feed" title="Open feed" onClick={()=>setSelected({})}><GalleryVerticalEnd size={21} strokeWidth={1.5}/></button><a href={appearance?'/#account/profile':'/'} className="discover-account" aria-label="Open your account"><ProfileAvatar src={appearance?.avatarUrl} name={appearance?.name??'ID'} fallback="ID" eager/></a></div></header>
  <main><h1>Discover</h1><div className={'discover-search-tools'+(scrollTools.away?' is-away':'')} onFocusCapture={scrollTools.reveal}><div className="discover-search"><Search size={19} strokeWidth={1.6}/><input type="search" aria-label="Search people and their work" placeholder="Search people and their work" value={query} onChange={event=>setQuery(event.target.value)} autoComplete="off" spellCheck={false}/>{query&&<button aria-label="Clear search" onClick={()=>setQuery('')}><X size={16}/></button>}</div>
  <nav className="discover-filters" aria-label="Discover categories">{categories.map(([key,label])=><button key={key} onClick={()=>select(key)} aria-pressed={filter===key}>{label}</button>)}</nav></div>
  {initial?<>{spotlight.length>0&&<section aria-label="Spotlight"><div className="discover-section-heading"><h2>Spotlight</h2></div>{gallery(spotlight,0,liveBookings)}</section>}
   {gallery(organicRows.slice(0,4))}{people.length>0&&<People key={filter+':'+query} active={active} people={people} onAll={()=>select('People')}/>} {gallery(organicRows.slice(4),4)}</>:<>{people.length>0&&<People key={filter+':'+query} active={active} expanded={filter==='People'} people={people}/>} {filter!=='People'&&gallery(rows)}</>}
- {!rows.length&&!people.length&&<div className="discover-empty"><h2>{collecting?'Collectibles':'Room for discovery.'}</h2><p>{searched?'Try a name, a title or a different word.':'Explore another category or discover all works.'}</p><button onClick={()=>{setQuery('');select('All');}}>See all works<ArrowRight size={15}/></button></div>}
+ {!rows.length&&!people.length&&<div className="discover-empty"><h2>Room for discovery.</h2><p>{searched?'Try a name, a title or a different word.':'Explore another category or discover all works.'}</p><button onClick={()=>{setQuery('');select('All');}}>See all works<ArrowRight size={15}/></button></div>}
  <div ref={more} className="discover-more">{filter!=='People'&&results.items.length>shown&&<button onClick={()=>setShown(count=>count+20)}>Show more<ArrowRight size={15}/></button>}</div>
  <footer className="discover-footer"><a href="/explore/">Explore the market<ArrowRight size={14}/></a></footer></main></div>
  {selected&&<Viewer musicContinuation={prepareFeedItems} items={index.items} initialFilter={filter==='audio'?'audio':undefined} selectedItemId={selected.id} onDiscover={()=>setSelected(null)} active={active} onClose={()=>setSelected(null)}/>}</div>;

@@ -1,3 +1,4 @@
+import {SHOW_SPORTS_CARDS,displayedAssets} from '../../receiz/market-categories';
 import {InlineOpening} from '../../components/InlineOpening';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, FileCheck2, Package, ShieldCheck } from 'lucide-react';
@@ -40,13 +41,14 @@ const IssueCurrencyNote=lazy(()=>import('../notes/CurrencyNotes').then(module=>(
 
 const ignoreAssetRefresh=()=>{};
 
-export function LiveAssets({ identity, active, revision, showcase = [], showcaseBusy = false, investments, investmentHistory=null,marketItems=[],historyItems=marketItems,pulse=0,onOpen,onRefresh=ignoreAssetRefresh,accountUid=identity.walletReceivingAddress?.()??null,source }: { source?:ReturnType<typeof useHeldAssetSources>; identity: OpenIdentity; active: boolean; revision: number; showcase?: PublicMarketItem[]; showcaseBusy?: boolean; investments?:{data:MarketPortfolio|null;busy:boolean;error:boolean};investmentHistory?:InvestmentHistory|null;marketItems?:PublicMarketItem[];historyItems?:PublicMarketItem[];pulse?:number; accountUid?:string|null; onRefresh?:()=>void; onOpen: (action: UIAction) => void }) {
+export function LiveAssets({ identity, active, revision, showcase:allShowcase = [], showcaseBusy = false, investments, investmentHistory=null,marketItems=[],historyItems=marketItems,pulse=0,onOpen,onRefresh=ignoreAssetRefresh,accountUid=identity.walletReceivingAddress?.()??null,source }: { source?:ReturnType<typeof useHeldAssetSources>; identity: OpenIdentity; active: boolean; revision: number; showcase?: PublicMarketItem[]; showcaseBusy?: boolean; investments?:{data:MarketPortfolio|null;busy:boolean;error:boolean};investmentHistory?:InvestmentHistory|null;marketItems?:PublicMarketItem[];historyItems?:PublicMarketItem[];pulse?:number; accountUid?:string|null; onRefresh?:()=>void; onOpen: (action: UIAction) => void }) {
   const [selectedId,setSelectedId]=useState<string|null>(null),[shown, setShown] = useState(50);
+  const showcase=useMemo(()=>displayedAssets(allShowcase),[allShowcase]);
   const [collectionOpen,setCollectionOpen]=useState(false);
   const heldPieces=useHeldOriginalPieces(identity,active);
   const [selectedPiece,setSelectedPiece]=useState<(typeof heldPieces)[number]|null>(null);
-  const collectionMarket=collectionOpen?marketItems:undefined,collectionUid=identity.knownWallet?.()?.wallet.userId;
-  const collection=useMemo(()=>identity.localHistory&&identity.binding?projectHeldCollectibles(identity.localHistory,identity.binding,collectionMarket,collectionUid):null,[identity,collectionMarket,collectionUid]);
+  const collectionMarket=SHOW_SPORTS_CARDS&&collectionOpen?marketItems:undefined,collectionUid=identity.knownWallet?.()?.wallet.userId;
+  const collection=useMemo(()=>identity.localHistory&&identity.binding?projectHeldCollectibles(identity.localHistory,identity.binding,collectionMarket,collectionUid,SHOW_SPORTS_CARDS):null,[identity,collectionMarket,collectionUid]);
   const selected=selectedId?showcase.find(item=>item.id===selectedId)??null:null,setSelected=(item:PublicMarketItem|null)=>setSelectedId(item?.id??null);
   const sentinel = useRef<HTMLDivElement | null>(null);
   useEffect(() => { if (!active || !sentinel.current || shown >= showcase.length || typeof IntersectionObserver === 'undefined') return; const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) setShown(count => Math.min(showcase.length, count + 50)); }, { rootMargin: '600px 0px' }); observer.observe(sentinel.current); return () => observer.disconnect(); }, [active, shown, showcase.length]);

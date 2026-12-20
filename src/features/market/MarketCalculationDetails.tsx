@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, ArrowUpRight } from 'lucide-react';
+import { SHOW_SPORTS_CARDS } from '../../receiz/market-categories';
 import { formatMoney, formatUnits } from '../../core/money';
 import type { chartChange } from '../../core/chart-history';
 import type { CapitalizationPoint } from '../../receiz/market-projection/history';
@@ -124,8 +125,8 @@ function SportsMath({ value }: { value: SportsQuoteCalculation }) {
   </>;
 }
 function AssetMath({ value }: { value: GlobalMarketContribution }) {
-  const inventory = value.inventory;
-  return <Depth title={<>{value.title}
+  const inventory = value.inventory, accountingOnly = !SHOW_SPORTS_CARDS && value.category === 'sports';
+  return <Depth title={<>{accountingOnly ? 'Collectible contribution' : value.title}
     <strong>{formatMoney(value.usdCents)}
     </strong>
   </>}>{() => <div data-market-contribution-math={value.id}>
@@ -154,8 +155,8 @@ function AssetMath({ value }: { value: GlobalMarketContribution }) {
     </MathLine> : !value.valuation && <p>Recorded aggregate: {formatMoney(value.usdCents)} for {value.copies} copies. Individual copies may have different values, so this aggregate is not multiplied by circulation again.</p>}
     {value.valuation && <Depth title="Unit value and native valuation math">{() => value.valuation!.kind === 'sigil' ? <SigilMath value={value.valuation as SigilQuoteCalculation} /> : <SportsMath value={value.valuation as SportsQuoteCalculation} />}
     </Depth>}
-    <a className="market-math-source" href={'/asset/' + encodeURIComponent(value.id) + '/'}>View asset &amp; original source<ArrowUpRight size={12} />
-    </a>
+    {!accountingOnly && <a className="market-math-source" href={'/asset/' + encodeURIComponent(value.id) + '/'}>View asset &amp; original source<ArrowUpRight size={12} />
+    </a>}
   </div>}
   </Depth>;
 }

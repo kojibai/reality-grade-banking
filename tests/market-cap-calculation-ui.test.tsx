@@ -17,7 +17,7 @@ it('keeps deep math unmounted until opened and shows exact sum, units, integer r
   click(host,'Exact market-cap calculation');expect(inspect).toHaveBeenLastCalledWith(true);expect(host.textContent).toContain('$150.00');expect(host.textContent).toContain('1 asset');
   click(host,'Assets counted once');expect(host.querySelectorAll('[data-market-contribution]')).toHaveLength(2);
   click(host,'An Original');expect(host.textContent).toContain('2,000 × 5,000,000');expect(host.textContent).toContain('500,000');click(host,'Share supply and buying capacity');expect(host.textContent).toContain('2.5');
-  click(host,'Different card values');expect(host.textContent).toContain('Recorded aggregate');expect(host.textContent).not.toContain('$20.00 × 2');
+  expect(host.textContent).not.toContain('Different card values');click(host,'Collectible contribution');expect(host.querySelector('a[href="/asset/card/"]')).toBeNull();expect(host.querySelector('a[href="/asset/one/"]')).not.toBeNull();expect(host.textContent).toContain('Recorded aggregate');expect(host.textContent).not.toContain('$20.00 × 2');
   click(host,'Selected-period change');expect(host.textContent).toContain('15,000 − 10,000');expect(host.textContent).toContain('50.00%');
   click(host,'Exact market-cap calculation');expect(host.querySelector('[data-market-contribution]')).toBeNull();expect(inspect).toHaveBeenLastCalledWith(false);expect(fetcher).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());fetcher.mockRestore();}

@@ -4,7 +4,7 @@ import {ArrowUpRight} from 'lucide-react';
 import {Pager} from './Pager';
 import {formatMoney} from '../core/money';
 import {CurrencyMarketPrice} from '../features/market/CurrencyMarketPrice';
-import {marketContentLabel} from '../receiz/market-categories';
+import {displayAsset,marketContentLabel} from '../receiz/market-categories';
 import {assetPagePath,retainPublicAsset} from '../receiz/public-asset-page';
 import type {PublicRecord} from '../receiz/public-network';
 import {AssetInspection} from './AssetInspection';
@@ -93,10 +93,10 @@ export const NetworkAtlas=memo(function NetworkAtlas({active,throughDay,inventor
     }).sort((a,b)=>compare(a.amount,b.amount))
       .map(({profile,cap})=>({profile,cap}));
   },[rank,rankedByStats,directoryAssets]);
-  const types=useMemo(()=>[...new Set(catalog?.items.map(directoryType))].sort(),[catalog]);
+  const types=useMemo(()=>[...new Set(catalog?.items.filter(displayAsset).map(directoryType))].sort(),[catalog]);
   const assets=useMemo(()=>{
     const search=query.trim().replace(/^@/,'').toLowerCase();
-    const rows=directoryAssets.filter(item=>(filter==='All'||directoryType(item)===filter)&&(!search||[item.title,item.assetId,item.id,item.ownerUsername].some(value=>value?.toLowerCase().includes(search))));
+    const rows=directoryAssets.filter(item=>displayAsset(item)&&(filter==='All'||directoryType(item)===filter)&&(!search||[item.title,item.assetId,item.id,item.ownerUsername].some(value=>value?.toLowerCase().includes(search))));
     return rows.sort((a,b)=>order==='value'?(b.priceUsd??-1)-(a.priceUsd??-1)||a.id.localeCompare(b.id):(assetIssuedAt(b)||0)-(assetIssuedAt(a)||0)||a.id.localeCompare(b.id));
   },[directoryAssets,filter,query,order]);
   const [inspected,setInspected]=useState<string|null>(null);

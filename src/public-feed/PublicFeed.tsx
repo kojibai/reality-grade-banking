@@ -40,7 +40,7 @@ export function PublicFeed({seed,initialFilter='All',selectedItemId,musicContinu
  const requestedMore=useRef<string|null>(null);
  const scroller=useRef<HTMLDivElement>(null),frame=useRef(0),current=useRef(0),noticeTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
  const musicItemId=useSyncExternalStore(subscribeFeedMusic,feedMusicItemId,()=>null);
- const rows=useMemo(()=>{const sequence=feedSequenceItems(items,selectedItemId);return filter==='All'?sequence:sequence.filter(item=>matchesFeedKind(item,filter));},[items,filter,selectedItemId]),start=Math.max(0,index-1),end=Math.min(rows.length,index+2);
+ const rows=useMemo(()=>{const sequence=feedSequenceItems(items);return filter==='All'?sequence:sequence.filter(item=>matchesFeedKind(item,filter));},[items,filter]),start=Math.max(0,index-1),end=Math.min(rows.length,index+2);
  const currentItem=rows[index];
  useEffect(()=>{
   if(active&&visible&&!panel&&!tradeActive)trackPublicEngagement(publicOriginalEngagement(currentItem),'original_impression','bankeiz_feed');

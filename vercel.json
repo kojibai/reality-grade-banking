@@ -21,7 +21,7 @@
     },
     "api/asset.ts": {
       "maxDuration": 30,
-      "includeFiles": "{server/asset-runtime/pages/**,server/profile-runtime/{public-market-render-build.json,*.mjs},public/receiz-public-market.json,public/receiz-public-sports.json,scripts/social/fonts/*.ttf}"
+      "includeFiles": "{server/asset-runtime/pages/**,server/profile-runtime/{public-market-render-build.json,*.mjs},public/receiz-public-market.json,scripts/social/fonts/*.ttf}"
     },
     "api/profile.ts": {
       "maxDuration": 30,
@@ -48,6 +48,9 @@
     }
   },
   "redirects": [
+    {"source":"/explore/collectibles","destination":"/explore/","permanent":false},
+    {"source":"/explore/collectibles/","destination":"/explore/","permanent":false},
+    {"source":"/explore/collectibles/index.html","destination":"/explore/","permanent":false},
     {"source":"/observatory","destination":"/analytics/","permanent":true},
     {"source":"/observatory/","destination":"/analytics/","permanent":true},
     {"source":"/observatory/index.html","destination":"/analytics/","permanent":true},
@@ -141,10 +144,6 @@
     {
       "source": "/explore/moments/index.html",
       "destination": "/__bank_static_entry/explore/moments/index.html"
-    },
-    {
-      "source": "/explore/collectibles/index.html",
-      "destination": "/__bank_static_entry/explore/collectibles/index.html"
     },
     {
       "source": "/explore/documents/index.html",
@@ -249,14 +248,6 @@
     {
       "source": "/explore/moments/",
       "destination": "/__bank_static_entry/explore/moments/index.html"
-    },
-    {
-      "source": "/explore/collectibles",
-      "destination": "/__bank_static_entry/explore/collectibles/index.html"
-    },
-    {
-      "source": "/explore/collectibles/",
-      "destination": "/__bank_static_entry/explore/collectibles/index.html"
     },
     {
       "source": "/explore/documents",

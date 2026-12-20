@@ -3,6 +3,16 @@ import type {PublicMarketItem} from './public-market';
  * internal proof/sports valuation families remain separate from these labels. */
 export const MARKET_CONTENT_FILTERS=['All','Music','Images','Videos','Books','Essays','Moments','Collectibles','Documents','Currencies']as const;
 export type MarketContentFilter=typeof MARKET_CONTENT_FILTERS[number];
+// Presentation only. The Source catalog, pricing models and ownership keep all rows.
+export const SHOW_SPORTS_CARDS=false;
+export const hiddenSportsId=(id:string)=>!SHOW_SPORTS_CARDS&&id.startsWith('sports:');
+export const DISPLAY_CONTENT_FILTERS=MARKET_CONTENT_FILTERS.filter(label=>SHOW_SPORTS_CARDS||label!=='Collectibles');
+export const displayAsset=(item:PublicMarketItem)=>SHOW_SPORTS_CARDS||item.category!=='sports';
+export function displayedAssets(items:PublicMarketItem[]):PublicMarketItem[];
+export function displayedAssets(items:readonly PublicMarketItem[]):readonly PublicMarketItem[];
+export function displayedAssets(items:readonly PublicMarketItem[]){
+ return items.every(displayAsset)?items:items.filter(displayAsset);
+}
 export function marketContentLabel(item:PublicMarketItem):string {
  if(item.nativeAsset?.currency)return `Currency · ${item.nativeAsset.currency.symbol}`;
  if(item.category==='sports')return 'Collectible';

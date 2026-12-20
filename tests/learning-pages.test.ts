@@ -16,7 +16,7 @@ it('publishes distinct complete guides with resolving related destinations',()=>
   const html=learnArticle(page,learningPages,(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;'));
   expect(html).toContain('<h1>');expect(html).toContain('Method, sources and assessment');
  }
- expect(assetCategories.map(category=>category.label)).toContain('Collectibles');
+ expect(assetCategories.map(category=>category.label)).not.toContain('Collectibles');
  expect(assetCategories.map(category=>category.label)).not.toContain('Proofs');
 });
 

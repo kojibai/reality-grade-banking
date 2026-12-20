@@ -16,7 +16,8 @@ it('includes images carrying long-form text in both Images and Essays, including
  expect(searchDiscovery(index,'','essay').people.map(person=>person.username)).toEqual(['writer']);
  expect(searchDiscovery(index,'','image').items.map(item=>item.id)).toEqual(['illustrated-essay','photo']);
  expect(searchDiscovery(index,'illustrated','essay').items).toEqual([illustrated]);
- expect(searchDiscovery(index,'','All').items).toHaveLength(5);
+ expect(searchDiscovery(index,'','All').items).toEqual([illustrated,photo,essay,lyrics]);
+ expect(searchDiscovery(index,'collector','All').items).toEqual([]);
 });
 
 it('indexes a public person from the carried owner header even before their first Original',()=>{

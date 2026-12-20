@@ -1,3 +1,4 @@
+import {displayedAssets} from '../receiz/market-categories';
 import {fetchPublicMarket,parsePublicMarket,refusesPublicMarketSelection,restorePublicMarketResponse,rememberPublicOriginalLocators,type PublicMarketItem,type PublicMarketCatalog} from '../receiz/public-market';
 import {appendFeedItems,orderFeedItems,refreshFeedItems} from './feed-items';
 import {mergeAdmittedPublicAssets,publishDiscoveredPublicCatalog,retainedDiscoveredPublicCatalog,subscribeAssetPublicationAdmissions} from '../receiz/asset-publication-adoption';
@@ -40,7 +41,7 @@ export function reusePreparedFeedCatalog(catalog:PublicMarketCatalog,generation:
  if(admitted!==catalog){replacedPreparedCatalog??=catalog;catalog=admitted;generation=null;}
  if(preparedCatalog===catalog&&preparedGeneration===generation)return preparedCatalog;
  if(generation&&catalog!==replacedPreparedCatalog)replacedPreparedCatalog=null;
- preparedGeneration=generation;preparedCatalog=catalog;revision++;held=orderFeedItems(catalog.items);for(const listener of preparedListeners)listener(catalog);
+ preparedGeneration=generation;preparedCatalog=catalog;revision++;held=orderFeedItems(displayedAssets(catalog.items));for(const listener of preparedListeners)listener(catalog);
  return catalog;
 }
 /** Public membership can be selected after the prepared document was accepted.
@@ -69,7 +70,7 @@ export function readPreparedFeedCatalog(root:Element,path:'feed'|'discover'){
 }
 /** A complete public cohort may withdraw a row; keep the order of survivors. */
 export function completeFeedItems(current:readonly PublicMarketItem[],next:readonly PublicMarketItem[]){
- const ids=new Set(next.map(item=>item.id));return refreshFeedItems(current.filter(item=>item.category==='sports'||ids.has(item.id)),next);
+ return refreshFeedItems(current,next,true);
 }
 async function shippedSource(){
  if(typeof document!=='undefined'&&document.getElementById('public-market-seed')){
@@ -101,7 +102,7 @@ export function prepareFeedItems(signal?:AbortSignal,refresh=false):Promise<Publ
    replacedPreparedCatalog=marker?.publicMarketDocument?.()?.catalog??preparedCatalog;reusePreparedFeedCatalog(catalog,null);return held!;
   }
   if(catalog.complete&&!preparedCatalog){reusePreparedFeedCatalog(catalog,null);return held!;}
-  held=held?(preparedCatalog?completeFeedItems(held,catalog.items):appendFeedItems(held,catalog.items)):orderFeedItems(catalog.items);return held;
+  held=held?(preparedCatalog?completeFeedItems(held,catalog.items):appendFeedItems(held,catalog.items)):orderFeedItems(displayedAssets(catalog.items));return held;
  });pending=work;void work.finally(()=>{if(pending===work)pending=null;}).catch(()=>{});}
  const work=pending;if(!signal)return work;
  return new Promise((resolve,reject)=>{const abort=()=>{signal.removeEventListener('abort',abort);reject(signal.reason);};signal.addEventListener('abort',abort,{once:true});void work.then(value=>{signal.removeEventListener('abort',abort);if(!signal.aborted)resolve(value);},error=>{signal.removeEventListener('abort',abort);if(!signal.aborted)reject(error);});});

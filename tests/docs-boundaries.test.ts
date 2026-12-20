@@ -17,9 +17,12 @@ it('includes the standalone docs project and deployment configuration in corresp
 it('is a dependency-free Vercel project rooted at docs-app',()=>{const config=JSON.parse(readFileSync('docs-app/vercel.json','utf8')),pkg=JSON.parse(readFileSync('docs-app/package.json','utf8'));expect(config).toMatchObject({framework:null,buildCommand:'npm run build',outputDirectory:'dist'});expect(pkg.scripts.build).toBe('node build.mjs');expect(pkg.dependencies??{}).toEqual({});for(const file of ['docs-app/build.mjs','docs-app/renderer.mjs','docs-app/content.mjs'])expect(readFileSync(file,'utf8')).not.toMatch(/from ['"]\.\.\//);});
 
 // The public subdomain is deployed; old docs links keep their article path.
-it('redirects the docs subtree to its canonical host and the three legacy Observatory URLs to Analytics',()=>{
+it('temporarily redirects hidden Collectibles to Explore and preserves the permanent Docs and Observatory redirects',()=>{
  const config=JSON.parse(readFileSync('vercel.json','utf8'));
  expect(config.redirects).toEqual([
+  {source:'/explore/collectibles',destination:'/explore/',permanent:false},
+  {source:'/explore/collectibles/',destination:'/explore/',permanent:false},
+  {source:'/explore/collectibles/index.html',destination:'/explore/',permanent:false},
   {source:'/observatory',destination:'/analytics/',permanent:true},
   {source:'/observatory/',destination:'/analytics/',permanent:true},
   {source:'/observatory/index.html',destination:'/analytics/',permanent:true},

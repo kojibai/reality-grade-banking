@@ -129,7 +129,7 @@ const guidePageStyles = {
   '/learn/earn-from-originals/': `<style data-public-page-style="originals-qualification">${originalsAssets.css}</style>`,
   '/learn/how-value-works/': `<style data-public-page-style="value-explainer">${valueAssets.css}</style>`,
 };
-let bankHtml,verificationFrame,bookingFrame,certificateShell,feedState,discoveryState,bookingExamples,paymentExamples,emailExamples,readingWriter,readingCatalog,readingLedger,readingLinks;
+let bankHtml,verificationFrame,bookingFrame,certificateShell,feedState,discoveryState,bookingExamples,paymentExamples,emailExamples,readingWriter,readingCatalog,visibleCatalog,readingLedger,readingLinks;
 let assetPaths=[];
 const explorerStates=new Map(),ledgerStates=new Map();
 const publicPages = {};
@@ -156,6 +156,8 @@ try {
   const [market,sports,capitalizationInput,historyInput]=operandBytes.map(JSON.parse);
   const {withRegisteredOwners}=await server.ssrLoadModule('/scripts/static-profile-registration.ts');
   readingCatalog=mergePublicSports(parsePublicMarket(market,market.snapshot),sports);
+  const {displayedAssets}=await server.ssrLoadModule('/src/receiz/market-categories.ts');
+  visibleCatalog={...readingCatalog,items:displayedAssets(readingCatalog.items)};
   const profileCatalog=withRegisteredOwners(readingCatalog);
   const [{renderSelectedPublicMarketState,renderSelectedPublicProfileContent,publicMarketPreparedPaths},{parseMarketHistory},{parseMarketCapSource}]=await Promise.all([server.ssrLoadModule('/server/public-market-document.tsx'),server.ssrLoadModule('/src/receiz/market-projection/history.ts'),server.ssrLoadModule('/src/receiz/market-projection/source.ts')]);
   const history=parseMarketHistory(historyInput),capitalization=parseMarketCapSource(capitalizationInput),asOfPulse=Math.max(history.summary.serverPulse,capitalization.serverPulse),hash=createHash('sha256').update('bank.public-market.static.v1');
@@ -182,12 +184,12 @@ try {
   bookingFrame=frames.renderBookingFirstFrame(readingCatalog.items.find(item=>item.category==='proof'&&profilePageUsername(profilePagePath(item.ownerUsername??'')))?.ownerUsername??'bankeiz');
   const assetDirectory='server/asset-runtime/pages';await mkdir(assetDirectory,{recursive:true});
   for(const file of await readdir(assetDirectory))if(/\.json(?:\.gz)?$/.test(file))await unlink(assetDirectory+'/'+file);
-  for(const item of [null,...readingCatalog.items]){
+  for(const item of [null,...visibleCatalog.items]){
     const key=item?createHash('sha256').update(item.id).digest('hex'):'empty';
     await writeFile(assetDirectory+'/'+key+'.json.gz',gzipSync(JSON.stringify({schema:'bank.public-asset.first-frame.v1',item,frame,content:frames.renderAssetFirstFrame(item,frame)}),{level:6}));
   }
   console.log('Prepared actual asset, verification and booking first frames from the existing held inputs.');
-  assetPaths=readingCatalog.items.map(item=>`/asset/${encodeURIComponent(item.id)}/`);
+  assetPaths=visibleCatalog.items.map(item=>`/asset/${encodeURIComponent(item.id)}/`);
   const [reading,ledger,readingMetadata,ledgerBytes]=await Promise.all([server.ssrLoadModule('/scripts/public-reading-pages.mjs'),server.ssrLoadModule('/server/prepared-dependent-documents.tsx'),server.ssrLoadModule('/server/public-reading-links.ts'),readFile('public/receiz-public-ledger.json.gz.bin')]);
   readingWriter=reading.writePublicReadingPages;readingLinks=readingMetadata.publicReadingLinks;
   // Reuse the current accepted membership and the held financial prefix. The
@@ -460,5 +462,5 @@ const readingPages=Object.fromEntries(metadataPages.filter(page=>!page.noindex).
  const existing=publicPages[page.path]??(page.path==='/'?publicPages['/learn/']:null);
  return existing?[[page.path,{title:page.title,description:page.description,content:existing.content}]]:[];
 }));
-const readingResult=await readingWriter({outdir:'dist',pages:readingPages,catalog:readingCatalog,ledger:readingLedger});
+const readingResult=await readingWriter({outdir:'dist',pages:readingPages,catalog:visibleCatalog,ledger:readingLedger});
 console.log(`Wrote ${readingResult.pages} static public reading pages from existing sources; ${readingResult.assets} assets and ${readingResult.publicRecords} public records, no additional source requests.`);

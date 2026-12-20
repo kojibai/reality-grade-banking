@@ -16,14 +16,14 @@ import {PublicObjectRow} from './PublicObjectRow';
 import {AssetsRowArtwork} from '../assets/AssetsRowArtwork';
 import { MarketOverview } from './MarketOverview';
 import { PublicAssetDetail, type CurrencyManagementContext } from './PublicAssetDetail';
-import {MARKET_CONTENT_FILTERS,matchesMarketContent,type MarketContentFilter} from '../../receiz/market-categories';
+import {DISPLAY_CONTENT_FILTERS,hiddenSportsId,displayedAssets,matchesMarketContent,type MarketContentFilter} from '../../receiz/market-categories';
 import {beginPublicAssetTrade} from '../../receiz/public-asset-trade';
 import {PublicAssetTradeHost} from '../../public-explorer/PublicAssetTradeHost';
 import './market.css';
 import {MarketFeedPopover as MarketFeed} from './MarketFeedPopover';
 
 
-function selectedObject(prefix:string): string | null { try { return location.hash.startsWith(prefix) ? decodeURIComponent(location.hash.slice(prefix.length)) : null; } catch { return null; } }
+function selectedObject(prefix:string): string | null { try { const id=location.hash.startsWith(prefix)?decodeURIComponent(location.hash.slice(prefix.length)):null;return id&&hiddenSportsId(id)?null:id; } catch { return null; } }
 const MarketCollectionRow=memo(function MarketCollectionRow({item,firstFrame,active,onOpen}:{item:PublicMarketItem;firstFrame:boolean;active:boolean;onOpen:(item:PublicMarketItem)=>void}){
  return <PublicObjectRow item={item} onOpen={onOpen} trackImpression={active} artwork={<AssetsRowArtwork item={item} initiallyNear={firstFrame}/>}/>;
 });
@@ -40,7 +40,8 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
   const [query, setQuery] = useState(''), [filter, setFilter] = useState<MarketContentFilter>((publicCategory?.label as MarketContentFilter)??'All'), [shown, setShown] = useState(initialVisibleCount??50), [selectedId, setSelectedId] = useState(()=>selectedObject(prefix));
   useEffect(()=>{if(explorer){setFilter((publicCategory?.label as MarketContentFilter)??'All');setQuery('');}},[explorer,publicCategory?.label]);
   const normalizedQuery=query.trim().toLocaleLowerCase();
-  const items=catalog?.items;
+  const heldItems=catalog?.items;
+  const items=useMemo(()=>heldItems&&!overviewOnly?displayedAssets(heldItems):undefined,[heldItems,overviewOnly]);
   const assets = useMemo(() => {
     if(!items)return [];
     if(filter==='All'&&!normalizedQuery)return items;
@@ -88,7 +89,7 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
   const countLabel=assets.length.toLocaleString()+(assets.length===1?' asset':' assets');
   const controls=!overviewOnly&&<>
     <label className="search-field"><Search size={19} /><input placeholder={explorer?'Search objects or @username':'Search assets or @username'} value={query} onChange={event => setQuery(event.target.value)} aria-label={explorer?'Search proof objects':'Search assets or currencies'} /></label>
-    <div className="filters" role="group" aria-label="Asset categories">{MARKET_CONTENT_FILTERS.map(label => explorer?<a key={label} className={filter===label?'active':''} aria-current={filter===label?'page':undefined} href={label==='All'?'/explore/':`/explore/${label.toLowerCase()}/`}>{label}</a>:<button key={label} className={filter === label ? 'active' : ''} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div></>;
+    <div className="filters" role="group" aria-label="Asset categories">{DISPLAY_CONTENT_FILTERS.map(label => explorer?<a key={label} className={filter===label?'active':''} aria-current={filter===label?'page':undefined} href={label==='All'?'/explore/':`/explore/${label.toLowerCase()}/`}>{label}</a>:<button key={label} className={filter === label ? 'active' : ''} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div></>;
   return <section><h1>{overviewOnly?'Global Market Cap':publicCategory?.label??(explorer?'Explore proof objects':'Market')}</h1><p className="page-subtitle">{overviewOnly?'The public valuation universe. Connected to its sources.':publicCategory?.description??(explorer?'Sealed moments. Public value. Connected history.':'Put your value to work.')}</p>
     {!overviewOnly?<div className={'market-explorer-tools'+(scrollTools.away?' is-away':'')} onFocusCapture={scrollTools.reveal}>{controls}</div>:controls}
     <div className="market-source-status"><span role="status">{normalizedQuery&&catalog?countLabel+' · ':''}{sourceLabel}</span><button className="icon-button" onClick={() => void refresh()} aria-label="Refresh public Market"><RefreshCw size={15} /></button></div>
@@ -96,7 +97,7 @@ function MarketView({ initialVisibleCount, initialHistory, mode='market',active 
     <div className={overviewOnly||publicCategory?'market-layout market-single':'market-layout'}><div>{!publicCategory&&(overview??<MarketOverview initialHistory={initialHistory} catalog={catalog} historyCatalog={historyCatalog} active={active} sourceActive={sourceActive} onExplore={() => overviewOnly?document.querySelector<HTMLAnchorElement>('[data-cap-explore]')?.click():collection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />)}
     {!explorer&&<div className="market-actions"><button className="primary-button navy-button" onClick={() => open({ kind: 'currency' })}><Plus size={19} />Create an asset</button></div>}</div>
     {!overviewOnly&&<section id="market-explore" ref={collection}><div className="section-heading"><h2>{explorer?'Public collection':'Explore'}</h2><div className="market-collection-tools"><a className="market-feed-entry" href="/discover/" aria-label="Discover people and their work" title="Discover"><Search size={18} strokeWidth={1.5}/></a><span className="muted result-count">{countLabel}</span>{<button className="market-feed-entry" title="Open feed" aria-label="Open feed" disabled={!catalog} onClick={()=>{feedback('tap');feedMounted.current=true;setFeedOpen(true);}}><GalleryVerticalEnd size={18} strokeWidth={1.5}/></button>}</div></div><div className="market-rows"><CollectionPages items={assets} count={shown} active={active} selected={selectedId??undefined} render={(asset,index)=><MarketCollectionRow key={asset.id} item={asset} firstFrame={index<6} active={active} onOpen={view}/>}/>{!assets.length && <div className="empty-state">{catalog ? 'No matching public assets. Try another search.' : status === 'loading' ? 'Loading public proof objects…' : 'The public collection is temporarily unavailable.'}</div>}</div><div ref={loadMore} className="public-market-sentinel" aria-hidden="true" />{assets.length > shown && !intersectionObserver && <button className="text-button public-market-more" onClick={() => setShown(count => count + 50)}>Show more assets</button>}</section>}</div>
-    {feedMounted.current&&catalog&&<MarketFeed items={catalog.items} active={active&&feedOpen} paused={!!selectedId} onClose={()=>setFeedOpen(false)} onAsset={view} onBuy={item=>{if(explorer)beginPublicAssetTrade({itemId:item.id,side:'buy',title:item.title});else open({kind:'market-trade',marketItemId:item.id,side:'buy'});}} onPay={explorer?undefined:item=>{if(item.ownerUsername){open({kind:'send',paymentRequest:{recipient:item.ownerUsername}});}}}/>}
+    {feedMounted.current&&items&&<MarketFeed items={items} active={active&&feedOpen} paused={!!selectedId} onClose={()=>setFeedOpen(false)} onAsset={view} onBuy={item=>{if(explorer)beginPublicAssetTrade({itemId:item.id,side:'buy',title:item.title});else open({kind:'market-trade',marketItemId:item.id,side:'buy'});}} onPay={explorer?undefined:item=>{if(item.ownerUsername){open({kind:'send',paymentRequest:{recipient:item.ownerUsername}});}}}/>}
     {active && selectedId && <Sheet title="Public asset" onClose={close}>{selected ? <PublicAssetDetail key={selected.id} item={selected} currencyManagement={currencyManagement} onTrade={(side, marketItemId) => {if(explorer)beginPublicAssetTrade({itemId:marketItemId,side,title:selected.title});else open({kind:'market-trade',marketItemId,side});}} /> : <p className="body-copy">{catalog ? 'This object is no longer in the public collection.' : 'Loading the public source…'}</p>}</Sheet>}
     {active&&explorer&&<PublicAssetTradeHost/>}
   </section>;

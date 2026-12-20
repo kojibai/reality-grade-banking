@@ -163,3 +163,11 @@ it.each(['mismatch','refusal'])('clears an expired exact Original when the next 
   expect(await resolve('profile:artist:imported-work')).toBeNull();expect(read).not.toHaveBeenCalled();
  }finally{clock.mockRestore();}
 });
+
+it('omits sports pages, embeds and artwork before any catalog or preview work',async()=>{
+ const id='sports:rsc_0123456789abcdef',path=assetPagePath(id),f=deps();
+ for(const target of [path,path+'og.png',path+'player/','/api/asset?asset='+encodeURIComponent(id)]){
+  expect((await handleAssetPreview(new Request('https://bankeiz.com'+target),f)).status).toBe(404);
+ }
+ expect(f.item).not.toHaveBeenCalled();expect(f.page).not.toHaveBeenCalled();expect(f.image).not.toHaveBeenCalled();
+});

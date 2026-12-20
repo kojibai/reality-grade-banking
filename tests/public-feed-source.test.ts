@@ -20,8 +20,8 @@ it('keeps the prepared complete cohort when an older shipped read finishes later
  expect((await pending).map(item=>item.id)).toEqual(['accepted']);expect((await source.prepareFeedItems()).map(item=>item.id)).toEqual(['accepted']);expect(source.readPreparedFeedCatalog(root('discover'),'discover')).toBe(held);expect(fetcher).toHaveBeenCalledOnce();
 });
 
-it('withdraws missing proof rows while preserving survivor order, same-source details and separately selected collectibles',async()=>{
+it('withdraws missing proof rows while preserving survivor order, same-source details and the underlying collectible outside the visible sequence',async()=>{
  const {completeFeedItems}=await import('../src/public-feed/feed-source'),held={...row('held'),originalDigest:'a'.repeat(64)},withdrawn=row('withdrawn'),card={...row('card'),category:'sports' as const};
  const next={...held,title:'Accepted signed details',hasPbiSignature:true};
- const result=completeFeedItems([held,withdrawn,card],[next,row('added')]);expect(result.map(item=>item.id)).toEqual(['held','card','added']);expect(result[0]).toBe(next);
+ const result=completeFeedItems([held,withdrawn,card],[next,row('added')]);expect(result.map(item=>item.id)).toEqual(['held','added']);expect(card.category).toBe('sports');expect(result[0]).toBe(next);
 });

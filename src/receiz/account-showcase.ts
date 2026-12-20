@@ -1,9 +1,10 @@
 import type { PublicMarketCatalog, PublicMarketItem } from './public-market';
 /** Account display only: a public showcase is not transferable ownership authority. */
-export function projectAccountShowcase(catalog: PublicMarketCatalog | null, username: string | null): PublicMarketItem[] {
+export function projectAccountShowcase(catalog: PublicMarketCatalog | null, username: string | null, include?: (item: PublicMarketItem) => boolean): PublicMarketItem[] {
   if (!username || !/^[a-zA-Z0-9_-]{1,64}$/.test(username)) return [];
   const owner=username.toLowerCase(),items:PublicMarketItem[]=[],seen=new Set<string>();
   for(const item of catalog?.items??[]){
+    if(include&&!include(item))continue;
     if(item.category!=='sports'||!item.sealedCopies?.length){if(item.ownerUsername?.toLowerCase()===owner)items.push(item);continue;}
     for(const copy of item.sealedCopies){
       if(copy.ownerUsername?.toLowerCase()!==owner)continue;

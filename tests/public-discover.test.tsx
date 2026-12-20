@@ -67,3 +67,21 @@ it('expands People into viewport-scrolled batches from the same held collection'
   expect(load).toHaveBeenCalledTimes(1);
  }finally{act(()=>root.unmount());host.remove();vi.unstubAllGlobals();}
 });
+
+it('omits sports from discovery seeds, search, artwork and category controls',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const card={...work('Retained card','image'),category:'sports' as const,artworkUrl:'https://receiz.com/unavailable-card.png'};
+ const seed=[card,work('Visible work','moment')];
+ try{
+  await act(async()=>root.render(<Discover seed={seed} active={false}/>));
+  expect(host.textContent).not.toContain('Collectibles');
+  expect(host.querySelector('[aria-label="Open Retained card"]')).toBeNull();
+  expect(host.querySelector('[aria-label="Open Visible work"]')).not.toBeNull();
+  expect(host.innerHTML).not.toContain('unavailable-card.png');
+  const {buildDiscoveryIndex,searchDiscovery}=await import('../src/public-discover/discovery-index');
+  const index=buildDiscoveryIndex(seed);
+  expect(searchDiscovery(index,'Retained card','All').items).toEqual([]);
+  expect(index.people.flatMap(person=>person.items)).not.toContain(card);
+  expect(seed[0]).toBe(card);
+ }finally{act(()=>root.unmount())}
+});

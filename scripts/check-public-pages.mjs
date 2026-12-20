@@ -34,6 +34,7 @@ assert.match(html, /name="twitter:card" content="summary_large_image"/);
 assert.match(html, /rel="canonical" href="https:\/\/bankeiz\.com\/"/);
 assert.equal(image.readUInt32BE(16), 1730); assert.equal(image.readUInt32BE(20), 909); assert.ok(image.length < 5_000_000);
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+assert.doesNotMatch(sitemap,/\/asset\/sports(?:%3A|:)|\/explore\/collectibles\//i);
 for(const path of standaloneMarketingEntryPaths){
   const page=await readFile(`dist${path}index.html`,'utf8');
   assertDirectMarketingEntry(path,page);
@@ -122,7 +123,7 @@ for(const [url,css] of Object.entries(coldBankCss)){
 assert.ok(!/<script\b[^>]*\bid="(?:public-market-seed|bank-public-market-(?:seed|hint))"/.test(html),'Static Bank entry never carries or waits for an Explorer document seed.');
 assert.ok(Object.values(navigation.pages).every(page=>!/<script\b[^>]*\bid="public-market-seed"/.test(page.content)),'Ordinary navigation never duplicates the complete Explorer seed.');
 const membershipInput=JSON.parse(await readFile('public/receiz-public-market.json','utf8')),capInput=JSON.parse(await readFile('public/receiz-public-capitalization.json','utf8')),historyInput=JSON.parse(await readFile('public/receiz-public-share-chart-history.json','utf8'));
-const categoryMatches={music:item=>item.mediaKind==='audio',images:item=>item.mediaKind==='image',videos:item=>item.mediaKind==='video',books:item=>item.mediaKind==='epub',essays:item=>item.hasLongForm===true&&item.mediaKind!=='epub',moments:item=>item.mediaKind==='moment'&&!item.hasLongForm,collectibles:item=>item.category==='sports',documents:item=>item.mediaKind==='pdf'||item.mediaKind==='file',currencies:item=>!!item.nativeAsset?.currency};
+const categoryMatches={music:item=>item.mediaKind==='audio',images:item=>item.mediaKind==='image',videos:item=>item.mediaKind==='video',books:item=>item.mediaKind==='epub',essays:item=>item.hasLongForm===true&&item.mediaKind!=='epub',moments:item=>item.mediaKind==='moment'&&!item.hasLongForm,documents:item=>item.mediaKind==='pdf'||item.mediaKind==='file',currencies:item=>!!item.nativeAsset?.currency};
 let staticFamily,staticCatalog;
 for(const [path,page]of Object.entries(navigation.pages).filter(([,page])=>page.runtime==='explore')){
  const document=await readFile(`dist${path}index.html`,'utf8'),match=document.match(/<script id="public-market-seed" type="application\/json">([\s\S]*?)<\/script>\s*<script id="receiz-navigation"/);
@@ -136,7 +137,8 @@ for(const [path,page]of Object.entries(navigation.pages).filter(([,page])=>page.
  assert.equal(seed.visibleCount,Math.min(50,catalog.items.length));assert.deepEqual(seed.capitalization,capInput.marketCapProjection);assert.equal(seed.history.summary.serverPulse,historyInput.summary.serverPulse);
  for(const row of membershipInput.transport.publicOriginals)assert.equal(ids.get(row.id)?.assetId,row.receizId,`Cold ${path} retains every selected Original beyond the viewport.`);
  const family=JSON.stringify(catalog);if(staticFamily===undefined){staticFamily=family;staticCatalog=catalog;}else assert.equal(family,staticFamily,'Category documents retain the same underlying complete family.');
- const opening=document.slice(document.indexOf('id="public-explore-root"'),match.index),category=path.split('/')[2],items=category?catalog.items.filter(categoryMatches[category]):catalog.items;
+ const opening=document.slice(document.indexOf('id="public-explore-root"'),match.index),category=path.split('/')[2],items=catalog.items.filter(item=>item.category!=='sports'&&(!category||categoryMatches[category](item)));
+ assert.ok(!opening.includes('/explore/collectibles/')&&!opening.includes('>Collectible</span>'),'Browse pages exclude sports cards while retaining the complete pricing family.');
  assert.ok(!opening.includes('public-entry-placeholder'),`Cold ${path} paints the existing interface before JavaScript.`);
  assert.equal((opening.match(/class="asset-row"/g)??[]).length,path==='/market-cap/'?0:Math.min(50,items.length),`Cold ${path} paints only its first viewport of held rows.`);
  assert.equal(page.preparedRevision,undefined,'Ordinary navigation keeps its existing entry contract without freshness coordinates.');

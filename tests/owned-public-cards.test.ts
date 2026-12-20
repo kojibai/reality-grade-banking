@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest';
+import {displayAsset} from '../src/receiz/market-categories';
 import {projectAccountShowcase} from '../src/receiz/account-showcase';
 import {parsePublicMarket,type PublicMarketItem} from '../src/receiz/public-market';
 import type {MarketValueRow} from '../src/receiz/market-projection/source';
@@ -20,4 +21,12 @@ it('never attributes the representative copy’s value to another copy in the sa
  const cards=projectAccountShowcase({...base,items:[item]},'current');
  expect(cards).toHaveLength(2);expect(cards[1]).toMatchObject({priceUsd:null,changePct:null});expect(cards[1].sportsValuation).toBeUndefined();
  expect(projectAccountShowcase({...base,items:[item]},'missing')).toEqual([]);
+});
+
+it('omits owned sports editions before expanding copies in the Account showcase',()=>{
+ const original={...base.items[0],id:'profile:current:art',ownerUsername:'current'};
+ const held={...base,items:[item,original]};
+ expect(projectAccountShowcase(held,'current',displayAsset)).toEqual([original]);
+ expect(projectAccountShowcase(held,'current')).toHaveLength(3);
+ expect(held.items[0].sealedCopies).toEqual([first,second,foreign]);
 });

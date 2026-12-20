@@ -30,7 +30,8 @@ it('expands restored Discover from the complete selected catalog without fetchin
  Object.assign(marker,{publicMarketDocument:()=>({generation:'a'.repeat(64),catalog:held})});
  const fetcher=vi.fn(async()=>new Response(null,{status:503}));vi.stubGlobal('fetch',fetcher);
  const source=await import('../src/public-feed/feed-source');
- expect((await source.prepareFeedItems()).map(item=>item.id)).toEqual(['held Original','held card']);
+ expect(await source.prepareFeedItems()).toEqual([held.items[0]]);
+ expect(held.items.map(item=>item.id)).toEqual(['held Original','held card']);
  expect((await source.prepareFeedCollectibles()).map(item=>item.id)).toEqual(['held card']);
  expect(fetcher).not.toHaveBeenCalled();
 });

@@ -29,6 +29,7 @@ import { useNativeAccount } from './receiz/useNativeAccount';
 import { projectPersonalHistory } from './receiz/personal-history';
 import { usePrivateHistory } from './receiz/usePrivateHistory';
 import { usePublicMarket } from './receiz/usePublicMarket';
+import { displayAsset } from './receiz/market-categories';
 import { projectAccountShowcase } from './receiz/account-showcase';
 import {useMarketPortfolio} from './receiz/useMarketPortfolio';
 import {useInvestmentHistory} from './receiz/market-projection/useInvestmentHistory';
@@ -121,7 +122,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const showcaseUid = account.wallet?.userId ?? account.identity?.walletReceivingAddress?.();
   const showcase = useMemo(() => {
     const name = identityUsername && identityUsername !== accountName && showcaseUid && publicMarket.catalog?.publicProfileHeads?.some(({profile})=>profile.userId===showcaseUid&&profile.username===identityUsername) ? identityUsername : accountName;
-    return projectAccountShowcase(publicMarket.catalog, name);
+    return projectAccountShowcase(publicMarket.catalog, name, displayAsset);
   }, [publicMarket.catalog, identityUsername, accountName, showcaseUid]);
   const [paymentRequest] = useState(() => { try { return location.search ? parsePaymentRequest(`${BANK_PUBLIC_ORIGIN}/${location.search}`) : null; } catch { return null; } });
   const [cardResumeSessionId,setCardResumeSessionId]=useState(()=>readCardResume(location.search));

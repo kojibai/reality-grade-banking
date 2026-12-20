@@ -9,7 +9,7 @@ it('binds the Analytics document, asset renderer and unlisted generated workers 
  const save=async(path:string,body:string)=>{await mkdir(join(root,path,'..'),{recursive:true});await writeFile(join(root,path),body);};
  try{
   for(const path of ['server/public-market-preparation.ts','server/prepared-public-market-state.ts','server/public-ledger-preparation.ts','server/prepared-public-material.ts','server/public-market.ts','src/receiz/prepared-public-page-path.ts','public/receiz-public-share-chart-history.json','server/profile-runtime/public-market-document.mjs','server/profile-runtime/public-page-preparation.mjs'])await save(path,'fixed renderer operand');
-  for(const path of ['explore','explore/music','explore/images','explore/videos','explore/books','explore/essays','explore/moments','explore/collectibles','explore/documents','market-cap'])await save('dist/'+path+'/index.html','<script src="/assets/explore-Abcdef12.js"></script>');
+  for(const path of ['explore','explore/music','explore/images','explore/videos','explore/books','explore/essays','explore/moments','explore/documents','market-cap'])await save('dist/'+path+'/index.html','<script src="/assets/explore-Abcdef12.js"></script>');
   const observatory='dist/analytics/index.html';
   await save(observatory,'<main>Analytics</main>');
   await save('dist/.vite/manifest.json',JSON.stringify({'explore/index.html':{file:'assets/explore-Abcdef12.js'}}));

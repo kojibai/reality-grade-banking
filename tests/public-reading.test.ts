@@ -42,6 +42,14 @@ it('accepts only agreeing rewrite coordinates and leaves a zero-preference text 
 });
 
 it('uses one curated catalog read for a non-profile asset without attempting account or Original reads',async()=>{
- const card={...item,id:'sports:card1'};const deps={...dependencies(),catalog:vi.fn(async()=>[card])},response=await handlePublicReading(new Request('https://bankeiz.com/read/assets/sports%3Acard1/?format=text'),deps);
- expect(response.status).toBe(200);expect(await response.text()).toContain('Exact public Original');expect(deps.catalog).toHaveBeenCalledExactlyOnceWith('sports');expect(deps.original).not.toHaveBeenCalled();expect(deps.profile).not.toHaveBeenCalled();
+ const original={...item,id:'public:work1'};const deps={...dependencies(),catalog:vi.fn(async()=>[original])},response=await handlePublicReading(new Request('https://bankeiz.com/read/assets/public%3Awork1/?format=text'),deps);
+ expect(response.status).toBe(200);expect(await response.text()).toContain('Exact public Original');expect(deps.catalog).toHaveBeenCalledExactlyOnceWith('membership');expect(deps.original).not.toHaveBeenCalled();expect(deps.profile).not.toHaveBeenCalled();
+});
+
+it('omits sports from direct HTML and plain text readings before any source request',async()=>{
+ const deps=dependencies();
+ for(const path of ['/read/assets/sports%3Acard1/?format=text','/api/read?kind=asset&id=sports%3Acard1']){
+  expect((await handlePublicReading(new Request('https://bankeiz.com'+path),deps)).status).toBe(404);
+ }
+ expect(deps.catalog).not.toHaveBeenCalled();expect(deps.original).not.toHaveBeenCalled();expect(deps.profile).not.toHaveBeenCalled();
 });

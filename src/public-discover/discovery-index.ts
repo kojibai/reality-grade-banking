@@ -1,3 +1,4 @@
+import {displayAsset} from '../receiz/market-categories';
 import {feedKind,type FeedKind} from '../public-feed/feed-items';
 import {curatePublicProfileHead,readPublicProfileHeadRefusals,type PublicProfileHead,type PublicProfileHeadRefusal} from '../receiz/public-profile-header';
 import {profileAvatarUrl} from '../receiz/profile-avatar';
@@ -13,7 +14,7 @@ const kinds:FeedKind[]=['image','book','audio','moment','video','essay','documen
 /** An index of the existing public presentation; never proof or custody admission. */
 export function buildDiscoveryIndex(rows:readonly PublicMarketItem[],heads:readonly DiscoveryProfileHead[]=[],refusals:readonly PublicProfileHeadRefusal[]=readPublicProfileHeadRefusals(heads)){
  const seen=new Set<string>(),items:PublicMarketItem[]=[],people=new Map<string,DiscoveryPerson>(),refused=new Set(refusals.map(head=>head.profile.userId+'\0'+head.profile.username));
- for(const row of rows){if(seen.has(row.id))continue;seen.add(row.id);items.push(row);
+ for(const row of rows){if(!displayAsset(row)||seen.has(row.id))continue;seen.add(row.id);items.push(row);
   const username=profileUsername(row.ownerUsername);if(!username||!profilePageUsername(`/${username}/`)||row.ownerIdentity&&refused.has(row.ownerIdentity.userId+'\0'+username))continue;
   let person=people.get(username);if(!person){person={username,...(row.ownerReceivingUsername?{receivingUsername:row.ownerReceivingUsername}:{}),name:discoveryOwnerName(row),avatarUrl:row.ownerAvatarUrl??null,items:[]};people.set(username,person);}person.items.push(row);
  }

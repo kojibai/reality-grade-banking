@@ -42,8 +42,9 @@ it('keeps existing asset destinations plus personal origination and Digital Matt
  const analytics=footer.querySelector('nav[aria-label="History footer links"] a');
  expect(analytics?.getAttribute('href')).toBe('/analytics/');expect(analytics?.textContent).toBe('Analytics');
  const assets=footer.querySelector('nav[aria-label="Assets footer links"]')!;
- expect(assets.querySelectorAll('a')).toHaveLength(20);expect(assets.querySelector('a[href="/matter/"]')).not.toBeNull();expect(footer.querySelector('a[href="/book/"]')).not.toBeNull();expect(assets.querySelector('a[href="/moments/"]')).not.toBeNull();expect(assets.querySelector('a[href="/proof/"]')).not.toBeNull();
- for(const href of ['/crypto/','/nfts/','/explore/music/','/explore/images/','/explore/videos/','/explore/books/','/explore/essays/','/explore/moments/','/explore/collectibles/','/explore/documents/'])expect(assets.querySelector(`a[href="${href}"]`)).not.toBeNull();
+ expect(assets.querySelectorAll('a')).toHaveLength(19);expect(assets.querySelector('a[href="/matter/"]')).not.toBeNull();expect(footer.querySelector('a[href="/book/"]')).not.toBeNull();expect(assets.querySelector('a[href="/moments/"]')).not.toBeNull();expect(assets.querySelector('a[href="/proof/"]')).not.toBeNull();
+ expect(assets.querySelector('a[href="/explore/collectibles/"]')).toBeNull();
+ for(const href of ['/crypto/','/nfts/','/explore/music/','/explore/images/','/explore/videos/','/explore/books/','/explore/essays/','/explore/moments/','/explore/documents/'])expect(assets.querySelector(`a[href="${href}"]`)).not.toBeNull();
 });
 
 it('omits every current footer destination, including marketing aliases, query strings and index documents',()=>{

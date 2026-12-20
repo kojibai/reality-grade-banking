@@ -1,19 +1,19 @@
 import {readPublicOriginal,readPublicProfile,createPublicProfileReader,PublicProfileError} from './public-profile.js';
 import {readReceizPublicMarketSource} from './public-market.js';
 import {parsePublicMarket,type PublicMarketItem} from '../src/receiz/public-market.js';
-import {mergePublicSports} from '../src/receiz/public-sports.js';
+import {displayAsset,displayedAssets,hiddenSportsId} from '../src/receiz/market-categories.js';
 import {profileUsername} from '../src/receiz/public-profile.js';
 import {publicAssetReading,publicProfileReading,renderReadingDocument} from './public-reading-document.js';
 import {createPublicReadingOriginalReader} from './public-reading-source.js';
 
-type Dependencies={profile:typeof readPublicProfile;original:typeof readPublicOriginal;catalog:(kind:'sports'|'membership')=>Promise<PublicMarketItem[]>};
+type Dependencies={profile:typeof readPublicProfile;original:typeof readPublicOriginal;catalog:(kind:'membership')=>Promise<PublicMarketItem[]>};
 // The same public collection read; this view does not need chart-history
 // decoration, so it never prepares the app's share-history graph.
 const readReadingProfile=createPublicProfileReader(fetch,async profile=>profile);
 const readReadingOriginal=createPublicReadingOriginalReader();
-async function catalog(kind:'sports'|'membership'){
+async function catalog(kind:'membership'){
  const input=await readReceizPublicMarketSource(kind);
- return kind==='membership'?parsePublicMarket(input).items:mergePublicSports({items:[],complete:false,revision:'public-reading',observedAt:null,sourceCount:0},input).items;
+ return parsePublicMarket(input).items;
 }
 function textPreferred(accept:string){
  const types=accept.toLowerCase().split(',').map(part=>{const [mime,...params]=part.trim().split(';'),q=params.find(value=>value.trim().startsWith('q='))?.split('=')[1];return{mime,q:q===undefined?1:Number(q)};});
@@ -35,6 +35,7 @@ export async function handlePublicReading(request:Request,dependencies:Dependenc
  if([...url.searchParams.keys()].some(key=>!allowed.includes(key)||url.searchParams.getAll(key).length!==1)||url.searchParams.has('kind')&&url.searchParams.get('kind')!==kind||['id',kind==='profile'?'username':'asset'].some(key=>url.searchParams.has(key)&&url.searchParams.get(key)!==id))return fail(400);
  const pageInput=url.searchParams.get('page')??'1',formatInput=url.searchParams.get('format');
  if(!/^[1-9][0-9]{0,3}$/.test(pageInput)||formatInput!==null&&!['html','text'].includes(formatInput))return fail(400);
+ if(kind==='asset'&&hiddenSportsId(id))return fail(404);
  const coordinate=kind==='asset'?/^profile:([a-z0-9_]{3,24}):([A-Za-z0-9_-]{1,128})$/.exec(id):null;
  if(kind==='asset'&&id.startsWith('profile:')&&!coordinate)return fail(400);
  const format=formatInput==='text'||formatInput===null&&textPreferred(request.headers.get('accept')??'')?'text':'html';
@@ -43,10 +44,10 @@ export async function handlePublicReading(request:Request,dependencies:Dependenc
  try{
   if(kind==='profile'){
    const profile=await dependencies.profile(id);if(profile.username!==id)throw Error('READING_SOURCE_MISMATCH');
-   return new Response(renderReadingDocument(publicProfileReading(profile,Number(pageInput)),format),{headers});
+   return new Response(renderReadingDocument(publicProfileReading({...profile,items:displayedAssets(profile.items)},Number(pageInput)),format),{headers});
   }
-  const item=coordinate?await dependencies.original(coordinate[1],coordinate[2]):(await dependencies.catalog(id.startsWith('sports:')?'sports':'membership')).find(item=>item.id===id);
-  if(!item)return fail(404);if(item.id!==id||item.authority!=='projection-only'||item.canTrade!==false)throw Error('READING_SOURCE_MISMATCH');
+  const item=coordinate?await dependencies.original(coordinate[1],coordinate[2]):(await dependencies.catalog('membership')).find(item=>item.id===id);
+  if(!item||!displayAsset(item))return fail(404);if(item.id!==id||item.authority!=='projection-only'||item.canTrade!==false)throw Error('READING_SOURCE_MISMATCH');
   return new Response(renderReadingDocument(publicAssetReading(item),format),{headers});
  }catch(error){return fail(error instanceof PublicProfileError&&[403,404].includes(error.status)?error.status:error instanceof Error&&error.message==='READING_PAGE_NOT_FOUND'?404:503);}
 }

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BankContext } from '../src/core/useBank';
 import { createDemoState } from '../src/core/demo';
+import {PublicObjectRow} from '../src/features/market/PublicObjectRow';
 import { Market } from '../src/features/market/Market';
 import { PublicAssetDetail } from '../src/features/market/PublicAssetDetail';
 import { parsePublicMarket } from '../src/receiz/public-market';
@@ -16,6 +17,16 @@ vi.mock('../src/receiz/usePublicMarket', () => ({ usePublicMarket: () => source.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const roots: ReturnType<typeof createRoot>[] = [];
 afterEach(() => { for (const root of roots.splice(0)) act(() => root.unmount());capitalization.value={source:null,points:[],status:'unavailable',historyUpdating:false}; document.body.replaceChildren(); localStorage.clear(); history.replaceState({}, '', '#market'); vi.unstubAllGlobals(); });
+// Preserve the row and provenance contracts in isolation while the live
+// browsing surfaces deliberately exclude this family.
+function inspectHeldCard(){
+ const catalog=source.value.catalog as ReturnType<typeof parsePublicMarket>;
+ const item=catalog.items.find(row=>row.category==='sports')!;
+ const host=document.createElement('div'),root=createRoot(host);
+ roots.push(root);document.body.append(host);
+ act(()=>root.render(<div className="market-rows"><PublicObjectRow item={item} onOpen={()=>root.render(<dialog open><PublicAssetDetail item={item} onTrade={vi.fn()}/></dialog>)}/></div>));
+ return {host};
+}
 function mount(mode:'market'|'explorer'='market') {
   const host = document.createElement('div'); document.body.append(host); const root = createRoot(host); roots.push(root);
   const commit = vi.fn(), open = vi.fn();
@@ -75,14 +86,18 @@ it('keeps the collection rows and only mounts near artwork without replacing vis
  const urls=images.map(image=>image.src);source.value={...source.value,catalog:{...held,items:held.items.map(item=>({...item,priceUsd:7,localValuationPulse:14720001}))}};act(()=>root.render(<Market/>));
  const updated=[...host.querySelectorAll<HTMLImageElement>('.market-rows img')];expect(updated.every((image,index)=>image===images[index])).toBe(true);expect(updated.map(image=>image.src)).toEqual(urls);expect(host.querySelector('.price-stack')?.textContent).toContain('7.00');
 });
-it.each(['market','explorer']as const)('populates %s content filters from the original media metadata and places cards in Collectibles',mode=>{
+it.each(['market','explorer']as const)('populates %s content filters from the original media metadata and keeps cards in valuation only',mode=>{
  const kinds=['audio','epub','image','video','pdf',null,null];
  const held=parsePublicMarket({ok:true,transport:{publicOriginals:kinds.map((kind,i)=>({id:'typed-'+i,receizId:'typed-'+i,title:'Typed object '+i,profileOriginal:{hasPbiSignature:true,media:kind?{kind}:null,hasLongForm:i===5}}))}});
  held.items.push({...held.items[0],id:'collectible',assetId:'rsc_0123456789abcdef',title:'Collectible one',category:'sports'});
  source.value={catalog:held,status:'live',error:null,refresh:vi.fn()};const {host,root}=mount(mode);
  const filters=[...host.querySelectorAll<HTMLButtonElement|HTMLAnchorElement>('.filters button,.filters a')];
+ expect(filters.map(button=>button.textContent)).not.toContain('Collectibles');
+ expect(host.querySelector('.market-rows')?.textContent).not.toContain('Collectible one');
+ expect(host.querySelector('.result-count')?.textContent).toContain('7 assets');
+ expect(capitalization.catalog).toBe(held);expect(held.items).toHaveLength(8);
  expect(filters.map(button=>button.textContent)).not.toContain('Proofs');expect(filters.map(button=>button.textContent)).not.toContain('Cards');
- const expected:{[label:string]:string}={Music:'Typed object 0',Books:'Typed object 1',Images:'Typed object 2',Videos:'Typed object 3',Documents:'Typed object 4',Essays:'Typed object 5',Moments:'Typed object 6',Collectibles:'Collectible one'};
+ const expected:{[label:string]:string}={Music:'Typed object 0',Books:'Typed object 1',Images:'Typed object 2',Videos:'Typed object 3',Documents:'Typed object 4',Essays:'Typed object 5',Moments:'Typed object 6'};
  for(const [label,title]of Object.entries(expected)){
   const control=filters.find(control=>control.textContent===label);expect(control,label+' filter').toBeTruthy();
   if(mode==='explorer'){expect(control!.getAttribute('href')).toBe(`/explore/${label.toLowerCase()}/`);act(()=>root.render(<Market mode="explorer" publicCategory={{label,description:'Original sources'}}/>));}
@@ -169,14 +184,16 @@ it('renders recovered birth-only card owners and seal dates without requiring cu
  const collectibleId='rsc_0123456789abcdef',claimHash='a'.repeat(64),sealedAt='2026-10-01T12:00:00Z';
  const card={collectibleId,claimHash,cardId:'one',athlete:'Recovered card',sport:'baseball',issuedCount:1,vaultCount:1,pricedCount:0,liveValueUsd:null,totalValueUsd:null,sealedBirths:[{collectibleId,claimHash,sealedAt,birthUsdValue:10,ownerUsername:'recovered_holder',ownerDisplayName:'Recovered Holder'}]};
  source.value={catalog:mergePublicSports(catalog(1),{ok:true,schema:'receiz.sports_economy.live_inventory.v1',generatedAt:'2026-10-18T12:00:00Z',sealedBirthsObservedAt:'2026-10-19T12:00:00Z',cards:[card]}),status:'live',error:null,refresh:vi.fn()};
- const {host}=mount(),row=[...host.querySelectorAll('.market-rows .asset-row')].find(row=>row.textContent?.includes('Recovered card'))!;
+ expect(mount().host.textContent).not.toContain('Recovered card');
+ const {host}=inspectHeldCard(),row=[...host.querySelectorAll('.market-rows .asset-row')].find(row=>row.textContent?.includes('Recovered card'))!;
  expect(row.textContent).toContain('@recovered_holder');expect(row.textContent).toContain(new Date(sealedAt).toLocaleString());expect(row.textContent).toContain('Value unavailable');
  act(()=>(row as HTMLButtonElement).click());expect(host.querySelector('dialog')?.textContent).toContain('@recovered_holder');
 });
 it('summarizes actual carried edition owners and seal dates in each row',()=>{
  const collectibleId='rsc_0123456789abcdef',claimHash='a'.repeat(64),first='2026-10-01T12:00:00Z',last='2026-10-02T12:00:00Z',copies=[{collectibleId,claimHash,sealedAt:first,birthUsdValue:10,ownerUsername:'first_holder'},{collectibleId:'rsc_bbbbbbbbbbbbbbbb',claimHash:'b'.repeat(64),sealedAt:last,birthUsdValue:20,ownerUsername:'second_holder'}];
  source.value={catalog:mergePublicSports(catalog(1),{ok:true,schema:'receiz.sports_economy.live_inventory.v1',cards:[{collectibleId,claimHash,athlete:'Edition',sport:'baseball',issuedCount:2,vaultCount:2,pricedCount:0,liveValueUsd:null,totalValueUsd:null,sealedBirths:copies}]}),status:'live',error:null,refresh:vi.fn()};
- const {host}=mount(),row=[...host.querySelectorAll('.market-rows .asset-row')].find(row=>row.textContent?.includes('Edition'))!;
+ expect(mount().host.textContent).not.toContain('Edition');
+ const {host}=inspectHeldCard(),row=[...host.querySelectorAll('.market-rows .asset-row')].find(row=>row.textContent?.includes('Edition'))!;
  expect(row.textContent).toContain('@first_holder +1 owner');expect(row.textContent).toContain(new Date(first).toLocaleDateString());expect(row.textContent).toContain(new Date(last).toLocaleDateString());
  act(()=>(row as HTMLButtonElement).click());expect(host.querySelector('dialog')?.textContent).toContain('@second_holder');
 });
@@ -184,7 +201,7 @@ it('opens exact public card history for its owner and original issue time',async
  const cardId='rsc_0123456789abcdef',claimHash='a'.repeat(64),held=catalog(1),at='2026-10-01T12:00:00Z';
  Object.assign(held.items[0],{assetId:cardId,category:'sports',ownerUsername:null,ownerDisplayName:null,ownerProfileUrl:null,sealedAt:null,sourceUrl:`https://receiz.com/game/sports/card/${cardId}?claimHash=${claimHash}`});
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({ok:true,cardId,claimHash,count:1,provenance:[{collectibleId:cardId,claimHash,eventKind:'issue',appendHash:'b'.repeat(64),occurredAt:at,owner:{username:'actual-owner',displayName:'Actual'}}]})));
- source.value={catalog:held,status:'live',error:null,refresh:vi.fn()};const {host}=mount();await act(async()=>{(host.querySelector('.market-rows button')as HTMLButtonElement).click();});
+ source.value={catalog:held,status:'live',error:null,refresh:vi.fn()};expect(mount().host.querySelector(".market-rows button")).toBeNull();expect(fetch).not.toHaveBeenCalled();const {host}=inspectHeldCard();await act(async()=>{(host.querySelector('.market-rows button')as HTMLButtonElement).click();});
  expect(host.querySelector('dialog')?.textContent).toContain('@actual-owner');expect(host.querySelector('dialog')?.textContent).toContain(new Date(at).toLocaleString());
 });
 it('prefers refreshed carried copy ownership over earlier fetched details at the same source URL',async()=>{
@@ -255,7 +272,7 @@ it('routes a public Market purchase with the exact Market item ID to the connect
  expect(button.disabled).toBe(false);act(()=>button.click());expect(open).toHaveBeenCalledWith({kind:'market-trade',marketItemId:source.value.catalog?(source.value.catalog as ReturnType<typeof catalog>).items[0].id:'',side:'buy'});
 });
 it('does not offer an executable trade for a discovery object without a supported Market listing',()=>{
- const value=catalog(1);value.items[0]={...value.items[0],id:'sports:rsc_0123456789abcdef',category:'sports',sourceUrl:null};source.value={catalog:value,status:'live',error:null,refresh:vi.fn()};const{host,open}=mount();act(()=>(host.querySelector('.market-rows button')as HTMLButtonElement).click());const button=[...host.querySelectorAll('dialog button')].find(b=>b.textContent?.includes('Buy ownership'))as HTMLButtonElement;expect(button.disabled).toBe(true);expect(open).not.toHaveBeenCalled();
+ const value=catalog(1);value.items[0]={...value.items[0],id:'sports:rsc_0123456789abcdef',category:'sports',sourceUrl:null};source.value={catalog:value,status:'live',error:null,refresh:vi.fn()};const{host:market,open}=mount();expect(market.querySelector(".market-rows button")).toBeNull();const {host}=inspectHeldCard();act(()=>(host.querySelector('.market-rows button')as HTMLButtonElement).click());const button=[...host.querySelectorAll('dialog button')].find(b=>b.textContent?.includes('Buy ownership'))as HTMLButtonElement;expect(button.disabled).toBe(true);expect(open).not.toHaveBeenCalled();
 });
 it.each(['market','explorer'] as const)('finds the exact public owner by handle in %s without reloading the collection',mode=>{
  const held=loadedSource(3),fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
@@ -276,4 +293,15 @@ it.each(['market','explorer'] as const)('finds the exact public owner by handle 
  search('');
  expect(host.querySelectorAll('.market-rows .asset-row')).toHaveLength(3);
  expect(fetcher).not.toHaveBeenCalled();expect(held.refresh).not.toHaveBeenCalled();
+});
+
+it.each(['market','explorer'] as const)('ignores old sports links in %s without opening an empty detail sheet',mode=>{
+ const held=loadedSource(2);
+ Object.assign(held.catalog!.items[1],{id:'sports:rsc_0123456789abcdef',category:'sports'});
+ history.replaceState(null,'', (mode==='market'?'#market/public/':'/explore/#object/')+encodeURIComponent(held.catalog!.items[1].id));
+ source.value=held;
+ const {host}=mount(mode);
+ expect(host.querySelectorAll('.market-rows .asset-row')).toHaveLength(1);
+ expect(document.querySelector('dialog,[role="dialog"]')).toBeNull();
+ expect(capitalization.catalog).toBe(held.catalog);
 });

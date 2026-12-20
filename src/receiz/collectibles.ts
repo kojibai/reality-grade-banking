@@ -33,7 +33,7 @@ export interface HeldCollection {
 }
 const EMPTY_ITEMS:PublicMarketItem[]=[],EMPTY_CARDS:readonly HeldCollectible[]=Object.freeze([]),NO_ACTIONS:readonly never[]=Object.freeze([]);
 const unavailable:HeldCollection=Object.freeze({status:'unavailable',accountUserId:null,cards:EMPTY_CARDS});
-const cache=new WeakMap<ReceizIdentityAccountProjection,{binding:string;items:readonly PublicMarketItem[];account:string|undefined;view:HeldCollection}>();
+const cache=new WeakMap<ReceizIdentityAccountProjection,{binding:string;items:readonly PublicMarketItem[];account:string|undefined;includeSports:boolean;view:HeldCollection}>();
 const prepared=new WeakMap<HeldCollection,{items:readonly PublicMarketItem[];view:HeldCollection}>();
 const object=(value:unknown):RecordValue=>value!==null&&typeof value==='object'&&!Array.isArray(value)?value as RecordValue:{};
 const string=(value:unknown,max=256):string=>typeof value==='string'&&value.length<=max?value:'';
@@ -54,8 +54,9 @@ function sameRecord(a:unknown,b:unknown):boolean{
 /** A view of the SDK's admitted account, not another verifier or a source read.
  * Canonical account ID and key owner are distinct. Both bindings must survive.
  * Cache only the latest catalog revision per immutable held projection. */
-export function projectHeldCollectibles(projection:ReceizIdentityAccountProjection,binding:ReceizIdentityPublicBinding,items:readonly PublicMarketItem[]=EMPTY_ITEMS,accountUserId?:string):HeldCollection {
- if(!items.length)items=EMPTY_ITEMS;
+export function projectHeldCollectibles(projection:ReceizIdentityAccountProjection,binding:ReceizIdentityPublicBinding,items:readonly PublicMarketItem[]=EMPTY_ITEMS,accountUserId?:string,includeSports=true):HeldCollection {
+ // Skip sports copies, append indexes and pricing in a signal-only view.
+ if(!includeSports||!items.length)items=EMPTY_ITEMS;
  if(items.length){
   const base=projectHeldCollectibles(projection,binding,EMPTY_ITEMS,accountUserId);if(!base.cards.length)return base;
   const prior=prepared.get(base);if(prior?.items===items)return prior.view;
@@ -71,16 +72,17 @@ export function projectHeldCollectibles(projection:ReceizIdentityAccountProjecti
   }))});prepared.set(base,{items,view});return view;
  }
  const identity=`${binding.keyId}:${binding.identityOwnerReceizId}`,previous=cache.get(projection);
- if(previous?.binding===identity&&previous.items===items&&previous.account===accountUserId)return previous.view;
+ if(previous?.binding===identity&&previous.items===items&&previous.account===accountUserId&&previous.includeSports===includeSports)return previous.view;
  const state=object(projection.verifiedState),account=uuid(object(state.account).userId);
  if(projection.schema!=='receiz.sdk.identity_account_projection.v1'||projection.keyId!==binding.keyId||projection.owner?.uid!==binding.identityOwnerReceizId||projection.authority!=='verified-identity-portable-state'||!projection.portableStateVerified||projection.portableStateStatus!=='verified'||state.schema!=='receiz.account.state.v3'||!account||accountUserId!==undefined&&uuid(accountUserId)!==account)return unavailable;
  const sports=object(state.sports),signal=object(state.signalVault),domains=object(projection.domains);
- const sportsRows=domains.sports===true&&sports.schema==='receiz.sports.account-portable.v1'?rows(sports.vaultCards):[];
+ const sportsRows=includeSports&&domains.sports===true&&sports.schema==='receiz.sports.account-portable.v1'?rows(sports.vaultCards):[];
  const signalRows=domains.signalVault===true&&signal.schema==='receiz.signal-run.account-portable.v1'&&uuid(signal.ownerUserId)===account?rows(signal.cards):[];
  const art=new Map<string,RecordValue>();
  for(const row of rows(signal.arts)){const candidate=object(row.art_json),key=`${string(row.collectible_id)}:${hash(row.claim_hash)}`;art.set(key,candidate);}
  const appendIndex=new Map<string,RecordValue[]>(),purchaseIndex=new Map<string,RecordValue>();
  for(const [family,domain,field]of [['sports',sports,'cardAppends'],['signal',signal,'appends']]as const){
+  if(!includeSports&&family==='sports')continue;
   for(const row of rows(domain[field]))if(uuid(row.owner_user_id)===account){
    const id=string(row.collectible_id).toLowerCase(),digest=hash(row.claim_hash);if(!id||!digest)continue;
    const key=`${family}:${id}:${digest}`,group=appendIndex.get(key);if(group)group.push(row);else appendIndex.set(key,[row]);
@@ -118,7 +120,7 @@ export function projectHeldCollectibles(projection:ReceizIdentityAccountProjecti
  const covered=domains.sports===true&&domains.signalVault===true&&sports.schema==='receiz.sports.account-portable.v1'&&signal.schema==='receiz.signal-run.account-portable.v1'&&uuid(signal.ownerUserId)===account;
  const complete=covered&&projection.completeAtSealedHead&&sports.vaultCardCount===sportsRows.length&&signal.cardCount===signalRows.length&&valid.length===sportsRows.length+signalRows.length&&!conflicts.size;
  const view:HeldCollection=Object.freeze({status:complete?'ready':'partial',accountUserId:account,cards:Object.freeze(valid)});
- cache.set(projection,{binding:identity,items,account:accountUserId,view});return view;
+ cache.set(projection,{binding:identity,items,account:accountUserId,includeSports,view});return view;
 }
 
 /** Arbitrary-depth navigation over the held index. No pricing, reading or verification. */

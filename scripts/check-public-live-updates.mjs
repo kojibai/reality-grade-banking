@@ -213,9 +213,21 @@ try{
   console.log('PASS compiled Profile event '+version);results.push({surface:'Profile',event:version,owner:uid,showcaseCount:expectedOwnerCount(version),bioAndLinkUpdated:true,acceptedPrefixRetained:true,explicitWithdrawals:withdrawn,compatibleInventoryArtworkHistoryRetained:true});
  }
  await page.screenshot({path:resolve(output,'profile-successor.png')});
- await navigate('/explore/');const marketSearch=page.getByRole('textbox',{name:'Search proof objects'});await marketSearch.waitFor();await marketSearch.fill(additions[1].title);await page.locator('.market-rows .asset-row').filter({hasText:additions[1].title}).first().waitFor({timeout:15000});await waitCatalog(page,expectedOwnerCount(2));await health();console.log('PASS compiled Explore/Market successor');results.push({surface:'Explore/Market',successorRendered:true});
- await navigate('/discover/');const search=page.getByRole('searchbox',{name:'Search people and their work'});await search.waitFor();await search.fill(additions[1].title);await page.getByRole('button',{name:'Open '+additions[1].title,exact:true}).waitFor({timeout:15000});await health();console.log('PASS compiled Discover successor');results.push({surface:'Discover',successorRendered:true});
- await navigate('/feed/');await page.locator('.feed-scroll').waitFor();await waitCatalog(page,expectedOwnerCount(2));await page.locator('[data-feed-item=\"'+additions[0].id+'\"][aria-hidden=\"false\"]').waitFor({timeout:15000});await page.screenshot({path:resolve(output,'feed-successor.png')});await health();console.log('PASS compiled Feed successor');results.push({surface:'Feed',successorRendered:true,visibleOriginal:additions[0].id,selectedOwnerCount:expectedOwnerCount(2)});
+ await navigate('/explore/');const marketSearch=page.getByRole('textbox',{name:'Search proof objects'});await marketSearch.waitFor();
+ const heldCard=firstCatalog.items.find(item=>item.category==='sports');
+ assert.ok(heldCard,'Retain sports inventory for market cap');
+ assert.equal(await page.locator('a[href="/explore/collectibles/"]').count(),0);
+ await marketSearch.fill(heldCard.assetId);
+ await page.locator('#market-explore .result-count').filter({hasText:/^0 assets$/}).waitFor();
+ assert.equal(await page.locator('.market-rows .asset-row').count(),0);
+ await marketSearch.fill(additions[1].title);await page.locator('.market-rows .asset-row').filter({hasText:additions[1].title}).first().waitFor({timeout:15000});await waitCatalog(page,expectedOwnerCount(2));await health();console.log('PASS compiled Explore/Market successor');results.push({surface:'Explore/Market',successorRendered:true});
+ await navigate('/discover/');const search=page.getByRole('searchbox',{name:'Search people and their work'});await search.waitFor();
+ assert.equal(await page.getByRole('button',{name:'Collectibles',exact:true}).count(),0);
+ await search.fill(heldCard.title);
+ assert.equal(await page.getByRole('button',{name:'Open '+heldCard.title,exact:true}).count(),0);
+ await search.fill(additions[1].title);await page.getByRole('button',{name:'Open '+additions[1].title,exact:true}).waitFor({timeout:15000});await health();console.log('PASS compiled Discover successor');results.push({surface:'Discover',successorRendered:true});
+ await navigate('/feed/');await page.locator('.feed-scroll').waitFor();await waitCatalog(page,expectedOwnerCount(2));await page.locator('[data-feed-item=\"'+additions[0].id+'\"][aria-hidden=\"false\"]').waitFor({timeout:15000});assert.equal(await page.locator('[data-feed-item^="sports:"]').count(),0);
+ await page.screenshot({path:resolve(output,'feed-successor.png')});await health();console.log('PASS compiled Feed successor');results.push({surface:'Feed',successorRendered:true,visibleOriginal:additions[0].id,selectedOwnerCount:expectedOwnerCount(2)});
  await navigate('/ledger/');await page.getByRole('button',{name:'Proofs',exact:true}).click();const activity=page.getByRole('textbox',{name:'Search public activity'});await activity.waitFor();await activity.fill(additions[1].title);await page.locator('.public-ledger-row').filter({hasText:additions[1].title}).first().waitFor({timeout:15000});await health();console.log('PASS compiled Ledger successor');results.push({surface:'Ledger',successorRendered:true});
  assert.equal(documents.length,1,'Shared public navigation must reuse the held document');await health();await page.screenshot({path:resolve(output,'ledger-successor.png')});
  // Flush the existing durable public CacheStorage selection, then fully close

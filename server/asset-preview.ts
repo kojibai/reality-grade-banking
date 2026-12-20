@@ -6,10 +6,9 @@ import type {AssetFirstFrame} from './prepared-asset-frame';
 import {bankMarkSvg} from '../branding/bank-mark.mjs';
 import type {PublicMarketItem} from '../src/receiz/public-market';
 import {parsePublicMarket,safeReceizArtworkUrl} from '../src/receiz/public-market';
-import {mergePublicSports} from '../src/receiz/public-sports';
 import {assetPageId,assetPagePath,publicAssetUnavailable} from '../src/receiz/public-asset-page';
 import {readReceizPublicMarketSource} from './public-market';
-import {marketContentLabel} from '../src/receiz/market-categories';
+import {hiddenSportsId,marketContentLabel} from '../src/receiz/market-categories';
 import {publicAssetEmbed} from '../src/receiz/public-asset-embed';
 import {handleAssetOembed} from './asset-oembed';
 import {assetEmbedPlayer} from './asset-embed-player';
@@ -24,7 +23,8 @@ const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 import {isShareTrackingKey} from './share-tracking.js';
 let catalog:Promise<Map<string,PublicMarketItem>>|undefined;
 export async function assetPreviewItem(id:string,options:{shippedOnly?:boolean}={}){
- catalog??=(async()=>{const {readFile}=await import('node:fs/promises'),[market,sports]=await Promise.all(['market','sports'].map(name=>readFile(`public/receiz-public-${name}.json`,'utf8').then(JSON.parse))),base=parsePublicMarket(market,market.snapshot);return new Map(mergePublicSports(base,sports).items.map(item=>[item.id,item]));})().catch(error=>{catalog=undefined;throw error;});
+ if(hiddenSportsId(id))return null;
+ catalog??=(async()=>{const {readFile}=await import('node:fs/promises'),market=JSON.parse(await readFile('public/receiz-public-market.json','utf8'));return new Map(parsePublicMarket(market,market.snapshot).items.map(item=>[item.id,item]));})().catch(error=>{catalog=undefined;throw error;});
  return(await catalog).get(id)??(options.shippedOnly?null:await resolveLiveAsset(id));
 }
 /** Cold profile assets read their exact anonymous Original coordinate. Other
@@ -33,15 +33,16 @@ export async function assetPreviewItem(id:string,options:{shippedOnly?:boolean}=
 export function createLiveAssetResolver(read:typeof readReceizPublicMarketSource,readOriginal?:typeof readPublicOriginal){
  const cache=new Map<string,{until:number;value:Map<string,PublicMarketItem>}>(),pending=new Map<string,Promise<Map<string,PublicMarketItem>>>();
  return async(id:string):Promise<PublicMarketItem|null>=>{
+  if(hiddenSportsId(id))return null;
   const coordinate=readOriginal?publicProfileAssetCoordinate(id):null;
-  const kind=coordinate?id:id.startsWith('sports:')?'sports':'membership',previous=cache.get(kind);
+  const kind=coordinate?id:'membership',previous=cache.get(kind);
   if(previous&&previous.until>Date.now())return previous.value.get(id)??null;
   let attempt=pending.get(kind);
   if(!attempt){
    attempt=(async()=>{try{
     let items:PublicMarketItem[];
     if(coordinate){const item=await readOriginal!(coordinate.username,coordinate.originalId);if(item&&item.id!==id)throw Error('PROFILE_ORIGINAL_UNAVAILABLE');items=item?[item]:[];}
-    else{const source=id.startsWith('sports:')?'sports':'membership',input=await read(source);items=source==='membership'?parsePublicMarket(input).items:mergePublicSports({items:[],complete:false,revision:'public-preview',observedAt:null,sourceCount:0},input).items;}
+    else items=parsePublicMarket(await read('membership')).items;
     const value=new Map(items.map(item=>[item.id,item]));cache.set(kind,{until:Date.now()+(coordinate?20_000:60_000),value});while(cache.size>64)cache.delete(cache.keys().next().value!);return value;
    }catch{const value=coordinate?new Map<string,PublicMarketItem>():previous?.value??new Map<string,PublicMarketItem>();cache.set(kind,{until:Date.now()+5_000,value});while(cache.size>64)cache.delete(cache.keys().next().value!);return value;}finally{pending.delete(kind);}})();pending.set(kind,attempt);
   }
@@ -125,6 +126,7 @@ export async function handleAssetPreview(request:Request,dependencies?:Dependenc
  // A platform rewrite can retain its named capture alongside the destination
  // query. Both names may describe this public source, never different sources.
  const conflictingId=['asset','id'].some(key=>url.searchParams.has(key)&&url.searchParams.get(key)!==id);
+ if(id&&hiddenSportsId(id))return new Response(null,{status:404,headers});
  if(!id||id.length>256||/[\x00-\x1f\x7f]/.test(id)||url.hash||conflictingId||image&&player||[...url.searchParams.keys()].some(key=>!isShareTrackingKey(key)&&(!['asset','id','image','player'].includes(key)||url.searchParams.getAll(key).length!==1))||url.searchParams.has('image')&&url.searchParams.get('image')!=='1'||url.searchParams.has('player')&&url.searchParams.get('player')!=='1'){headers.set('Cache-Control','no-store');return new Response('This asset page address could not be read.',{status:400,headers});}
  headers.set('Content-Type',image?'image/png':'text/html; charset=utf-8');
  if(player){headers.set('X-Robots-Tag','noindex, nofollow');headers.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src https://receiz.com; media-src https://receiz.com; frame-ancestors *; base-uri 'none'; form-action 'none'");}

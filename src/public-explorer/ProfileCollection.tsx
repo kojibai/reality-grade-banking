@@ -10,7 +10,7 @@ import {ArrowDownRight,ArrowUpRight,BookOpen,FileText,Grid2X2,GalleryVerticalEnd
 import type {PublicProfile} from '../receiz/public-profile';
 import {formatPublicPrice,publicAssetImagePreviewUrl,type PublicMarketItem} from '../receiz/public-market';
 import {assetPagePath,retainPublicAsset} from '../receiz/public-asset-page';
-import {MARKET_CONTENT_FILTERS,matchesMarketContent,marketContentLabel,type MarketContentFilter} from '../receiz/market-categories';
+import {DISPLAY_CONTENT_FILTERS,displayAsset,matchesMarketContent,marketContentLabel,type MarketContentFilter} from '../receiz/market-categories';
 import {PublicCarriedTextReader,ProofMedia} from '../features/media/ProofMedia';
 import {ProofPdfPreview} from '../features/media/ProofPdfPreview';
 import {publicDocumentReaderUrl} from '../receiz/public-document';
@@ -49,7 +49,7 @@ export function ProfileCollection({profile,items,active,onMore,onCreate,busy=fal
   else setPreview(item);
  }
  const [priceId,setPriceId]=useState<string|null>(null),priceItem=priceId?items.find(item=>item.id===priceId):null;
- const normalized=query.trim().toLocaleLowerCase(),shown=items.filter(item=>matchesMarketContent(item,filter)&&(!normalized||(item.title+' '+item.summary).toLocaleLowerCase().includes(normalized)));
+ const normalized=query.trim().toLocaleLowerCase(),shown=items.filter(item=>displayAsset(item)&&matchesMarketContent(item,filter)&&(!normalized||(item.title+' '+item.summary).toLocaleLowerCase().includes(normalized)));
  const feed=useProfileFeed({length:shown.length,boundary:profile.userId+':'+items.length+':'+profile.nextCursor,hasMore:!!profile.nextCursor,active:active&&!feedOpen,busy,onMore,initialCount:saved?.count,view:filter+':'+normalized});
  useEffect(()=>{
   if(!active||feedOpen||columns!==2||!grid.current||typeof IntersectionObserver==='undefined')return;
@@ -84,7 +84,7 @@ export function ProfileCollection({profile,items,active,onMore,onCreate,busy=fal
  },[active,items,normalized,filter,feed.count,columns]);
  return <section ref={collection} className="profile-collection" aria-label="Public assets"><div className="profile-collection-toolbar"><label className="profile-search"><Search size={15}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search assets" aria-label="Search this collection"/></label><div className="profile-view-switch" role="group" aria-label={onCreate?'Collection controls':'Collection view'}><button type="button" aria-label="Single-column view" aria-pressed={columns===1} onClick={()=>setColumns(1)}><RectangleHorizontal size={18}/></button><button type="button" aria-label="Double-column view" aria-pressed={columns===2} onClick={()=>setColumns(2)}><Grid2X2 size={18}/></button><button type="button" aria-label="Open feed" aria-haspopup="dialog" title="Open feed" onClick={event=>{event.currentTarget.closest('.profile-collection')?.querySelectorAll<HTMLMediaElement>('audio,video').forEach(media=>media.pause());feedback('tap');feedMounted.current=true;setFeedOpen(true);}}><GalleryVerticalEnd size={18} strokeWidth={1.5}/></button>{onCreate&&<button type="button" className="profile-create-asset" aria-label="Create an asset" aria-haspopup="dialog" title="Create an asset" onClick={onCreate}><Plus size={19} strokeWidth={1.6}/></button>}</div></div>
  {feedMounted.current&&<MarketFeedPopover items={items} active={active&&feedOpen} onClose={()=>setFeedOpen(false)} onBuy={item=>{setFeedOpen(false);beginPublicAssetTrade({itemId:item.id,side:'buy',title:item.title});}} onMore={onMore} hasMore={!!profile.nextCursor} continuationKey={profile.nextCursor??undefined} moreBusy={busy}/>}
- <div className="profile-categories" role="group" aria-label="Collection categories">{MARKET_CONTENT_FILTERS.filter(label=>label==='All'||items.some(item=>matchesMarketContent(item,label))).map(label=><button type="button" key={label} aria-pressed={filter===label} onClick={()=>setFilter(label)}>{label}</button>)}</div>
+ <div className="profile-categories" role="group" aria-label="Collection categories">{DISPLAY_CONTENT_FILTERS.filter(label=>label==='All'||items.some(item=>matchesMarketContent(item,label))).map(label=><button type="button" key={label} aria-pressed={filter===label} onClick={()=>setFilter(label)}>{label}</button>)}</div>
  <div ref={grid} className="profile-collection-grid" data-columns={columns}>{shown.slice(0,feed.count).map((item,index)=>{
   const hasSource=!!item.originalUrl&&!!item.originalDigest,mediaOpen=opened===item.id,Icon=item.mediaKind==='audio'?Music2:item.mediaKind==='epub'?BookOpen:item.mediaKind==='video'?Video:item.mediaKind==='image'?Image:FileText;
   return <article key={item.id} className={'profile-asset'+(mediaOpen?' is-experiencing':'')}>
