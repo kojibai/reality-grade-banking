@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import {captureJson,captureText,ledgerTarget} from './helpers/public-captures';
 import {createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -152,11 +153,11 @@ describe('prepared public Ledger',()=>{
   document.body.innerHTML=await renderPreparedDependentDocument(input(true));vi.stubGlobal('DecompressionStream',undefined);expect((await readPublicLedgerDocumentSeed())?.snapshot.records.filter(row=>row.source==='proofs')).toHaveLength(2);
   const element=document.getElementById('public-ledger-document-seed')!,value=JSON.parse(element.textContent!);value.snapshotGzip[0].bytes=1;element.textContent=JSON.stringify(value);expect(await readPublicLedgerDocumentSeed()).toBe(null);expect(document.querySelector('#public-ledger-root')?.textContent).toContain(title);
  });
- it.skipIf(!process.env.BANK_LEDGER_MEMBERSHIP_FIXTURE)('carries the complete selected public Ledger within the existing document capacity',async()=>{
-  const preparedLedger=process.env.BANK_LEDGER_PREPARED_FIXTURE?JSON.parse(readFileSync(process.env.BANK_LEDGER_PREPARED_FIXTURE,'utf8')):null;
-  const material=JSON.stringify({membership:JSON.parse(readFileSync(process.env.BANK_LEDGER_MEMBERSHIP_FIXTURE!,'utf8')),...(preparedLedger?{preparedLedger}:{ledgerCacheGzipB64u:readFileSync('public/receiz-public-ledger.json.gz.bin').toString('base64url')})});
-  const html=await renderPreparedDependentDocument({material,generation:createHash('sha256').update(material).digest('hex'),path:'ledger/proofs',template:readFileSync('dist/ledger/index.html','utf8')});
-  document.body.innerHTML=html.replace(/<script\b[^>]*\bsrc=[^>]*>[\s\S]*?<\/script>/g,'').replace(/<link\b[^>]*>/g,'');const actualSeed=(await readPublicLedgerDocumentSeed())!;const script=html.match(/<script id="public-ledger-document-seed" type="application\/json">([\s\S]*?)<\/script>/)![1],wires=JSON.parse(script).snapshotGzip.map((packet:{gzipB64u:string})=>JSON.parse(gunzipSync(Buffer.from(packet.gzipB64u,'base64url')).toString())),decoded=actualSeed.snapshot,evidence={ledgerHtmlBytes:Buffer.byteLength(html),seedBytes:Buffer.byteLength(script),contexts:wires.reduce((total:number,wire:{detailContexts:unknown[]})=>total+wire.detailContexts.length,0),records:decoded.records.length,proofs:decoded.records.filter(row=>row.source==='proofs').length,target:decoded.records.filter(row=>row.sourceId.includes(process.env.BANK_LEDGER_TARGET_ID??target)).map(row=>({id:row.id,title:row.title,sourceUrl:row.sourceUrl})),inspectionVersion:decoded.inspectionVersion};
+ it('carries the complete selected public Ledger within the existing document capacity',async()=>{
+  const preparedLedger=process.env.BANK_LEDGER_MEMBERSHIP_FIXTURE&&!process.env.BANK_LEDGER_PREPARED_FIXTURE?null:captureJson('BANK_LEDGER_PREPARED_FIXTURE');
+  const material=JSON.stringify({membership:captureJson('BANK_LEDGER_MEMBERSHIP_FIXTURE'),...(preparedLedger?{preparedLedger}:{ledgerCacheGzipB64u:readFileSync('public/receiz-public-ledger.json.gz.bin').toString('base64url')})});
+  const html=await renderPreparedDependentDocument({material,generation:createHash('sha256').update(material).digest('hex'),path:'ledger/proofs',template:captureText('BANK_LEDGER_TEMPLATE')});
+  document.body.innerHTML=html.replace(/<script\b[^>]*\bsrc=[^>]*>[\s\S]*?<\/script>/g,'').replace(/<link\b[^>]*>/g,'');const actualSeed=(await readPublicLedgerDocumentSeed())!;const script=html.match(/<script id="public-ledger-document-seed" type="application\/json">([\s\S]*?)<\/script>/)![1],wires=JSON.parse(script).snapshotGzip.map((packet:{gzipB64u:string})=>JSON.parse(gunzipSync(Buffer.from(packet.gzipB64u,'base64url')).toString())),decoded=actualSeed.snapshot,evidence={ledgerHtmlBytes:Buffer.byteLength(html),seedBytes:Buffer.byteLength(script),contexts:wires.reduce((total:number,wire:{detailContexts:unknown[]})=>total+wire.detailContexts.length,0),records:decoded.records.length,proofs:decoded.records.filter(row=>row.source==='proofs').length,target:decoded.records.filter(row=>row.sourceId.includes(ledgerTarget)).map(row=>({id:row.id,title:row.title,sourceUrl:row.sourceUrl})),inspectionVersion:decoded.inspectionVersion};
   const retained=parsePublicNetworkCache(JSON.parse(gunzipSync(preparedLedger?Buffer.from(preparedLedger.ledgerCacheGzipB64u,'base64url'):readFileSync('public/receiz-public-ledger.json.gz.bin')).toString())),fields=(row:typeof decoded.records[number])=>({id:row.id,kind:row.kind,title:row.title,detail:row.detail,time:row.time,actor:row.actor,amountUsdCents:row.amountUsdCents,kaiUpulse:row.kaiUpulse,pulse:row.pulse,sourceUrl:row.sourceUrl,evidence:row.evidence,valueOperands:row.valueOperands,details:row.details});
   const canonical=(value:unknown)=>JSON.stringify(value,(_key,part)=>part&&typeof part==='object'&&!Array.isArray(part)?Object.fromEntries(Object.entries(part).sort(([a],[b])=>a.localeCompare(b))):part);
   // Avoid sorting, encoding and immediately reparsing both sides of every
@@ -175,8 +176,8 @@ describe('prepared public Ledger',()=>{
   });
   expect(decoded.records.filter(row=>row.source!=='proofs')).toHaveLength(expected.size);
   if(differences.length&&process.env.BANK_LEDGER_CAPACITY_REPORT)writeFileSync(process.env.BANK_LEDGER_CAPACITY_REPORT+'.differences.json',JSON.stringify(differences.slice(0,10)));expect(differences.length).toBe(0);
-  expect(evidence.proofs).toBe(JSON.parse(material).membership.transport.publicOriginals.length);if(process.env.BANK_LEDGER_TARGET_ID)expect(evidence.target).toHaveLength(1);if(process.env.BANK_LEDGER_CAPACITY_REPORT)writeFileSync(process.env.BANK_LEDGER_CAPACITY_REPORT,JSON.stringify(evidence,null,2));
+  expect(evidence.proofs).toBe(JSON.parse(material).membership.transport.publicOriginals.length);expect(evidence.target).toHaveLength(1);if(process.env.BANK_LEDGER_CAPACITY_REPORT)writeFileSync(process.env.BANK_LEDGER_CAPACITY_REPORT,JSON.stringify(evidence,null,2));
   if(preparedLedger)expect(evidence.records).toBe(preparedLedger.diagnostics.recordCount+evidence.proofs);
-  expect(Buffer.byteLength(html)).toBeLessThan(32*1024*1024);if(process.env.BANK_LEDGER_TARGET_ID)expect(html.includes(evidence.target[0].title)).toBe(true);
+  expect(Buffer.byteLength(html)).toBeLessThan(32*1024*1024);expect(html.includes(evidence.target[0].title)).toBe(true);
  },20000);
 });

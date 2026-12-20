@@ -1,5 +1,5 @@
+import {captureJson} from './helpers/public-captures';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import * as readerModule from '../server/public-material-window';
 import {fixture,type Row} from './fixtures/public-material-parts';
@@ -21,8 +21,8 @@ it('binds continuation to the same selected root and retains the previous window
  expect(await reader.window({limit:2})).toBe(first);
 });
 
-it.runIf(!!process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE&&!!process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE)('carries the exact bjklock Original and existing share observation without a profile or history request',async()=>{
- const input=JSON.parse(readFileSync(process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE!,'utf8')),quotes=JSON.parse(readFileSync(process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE!,'utf8'));
+it('carries the exact bjklock Original and existing share observation without a profile or history request',async()=>{
+ const input=captureJson('BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE'),quotes=captureJson('BANKEIZ_PUBLIC_QUOTES_FIXTURE');
  const target=input.transport.publicOriginals.find((row:Row)=>row.receizId==='imported-b69c12eaabfb7e5e2a3875c936a728f2670c007d7ad191471388da23c78e73d4') as Row;expect(target).toBeTruthy();
  const sourceQuote=quotes.data.liveMarkets.find((row:{itemId:string})=>row.itemId===target.id);expect(sourceQuote.shareInventory).toBeTruthy();
  const f=fixture([target,...input.transport.publicOriginals.filter((row:Row)=>row.ownerUserId===target.ownerUserId&&row.id!==target.id).slice(0,2)],new Map([[target.id,sourceQuote]]));

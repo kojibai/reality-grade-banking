@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {captureJson} from './helpers/public-captures';
 import {createHash} from 'node:crypto';
 import {expect,it} from 'vitest';
 import {preparePublicSportsParts} from '../server/public-sports-parts';
@@ -8,8 +8,8 @@ const input={ok:true,schema:'receiz.sports_economy.live_inventory.v1',generatedA
 it('indexes existing Sports content without copying its body or pretending it is an Original',()=>{
  const result=preparePublicSportsParts(input),entry=result.entries[0];expect(entry).toEqual({id:'sports:'+card.collectibleId,assetId:card.collectibleId,cardIndex:0,cardCanonicalSha256:createHash('sha256').update(JSON.stringify(card)).digest('hex'),facets:['All','Collectibles']});expect(JSON.stringify(result)).not.toContain('Existing public card');expect(result.metadata).not.toHaveProperty('cards');
 });
-it.runIf(!!process.env.BANKEIZ_PUBLIC_SPORTS_FIXTURE)('keeps exact captured Sports membership and classifier order without duplicating sealed history',()=>{
- const input=JSON.parse(readFileSync(process.env.BANKEIZ_PUBLIC_SPORTS_FIXTURE!,'utf8')),result=preparePublicSportsParts(input),catalog=mergePublicSports({items:[],complete:false,revision:'fixture',observedAt:null,sourceCount:0},input);
+it('keeps exact captured Sports membership and classifier order without duplicating sealed history',()=>{
+ const input=captureJson('BANKEIZ_PUBLIC_SPORTS_FIXTURE'),result=preparePublicSportsParts(input),catalog=mergePublicSports({items:[],complete:false,revision:'fixture',observedAt:null,sourceCount:0},input);
  expect(result.entries.map(entry=>entry.id)).toEqual(catalog.items.map(item=>item.id));expect(result.entries.length).toBeGreaterThan(500);expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(Buffer.byteLength(JSON.stringify(input))/5);
  for(const entry of result.entries)expect(input.cards[entry.cardIndex].collectibleId.toLowerCase()).toBe(entry.assetId);
 });

@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {relative,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {root,sha} from './conformance-reference.mjs';
+import {captureBytes,ledgerTarget} from '../tests/helpers/public-captures.ts';
 import {baselineInputs} from './conformance-sources.mjs';
 const args=process.argv.slice(2),snapshotFlag=args.indexOf('--sources'),snapshotPath=snapshotFlag>=0?args[snapshotFlag+1]:undefined;
 if(snapshotFlag>=0)args.splice(snapshotFlag,2);
@@ -15,11 +16,11 @@ const published='src/content/conformance-baseline.json';
 const [input,output=published]=args;
 async function fixtureDigests(){
  const captures={};
- for(const key of ['BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE','BANKEIZ_PUBLIC_QUOTES_FIXTURE','BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE','BANKEIZ_PUBLIC_SPORTS_FIXTURE','BANK_LEDGER_MEMBERSHIP_FIXTURE','BANK_LEDGER_PREPARED_FIXTURE']){
-  const path=process.env[key];
-  if(path)captures[key]=sha(await readFile(path));
+ for(const key of ['BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE','BANKEIZ_PUBLIC_QUOTES_FIXTURE','BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE','BANKEIZ_PUBLIC_SPORTS_FIXTURE','BANK_LEDGER_MEMBERSHIP_FIXTURE','BANK_LEDGER_PREPARED_FIXTURE','BANK_LEDGER_TEMPLATE']){
+  if(key==='BANK_LEDGER_PREPARED_FIXTURE'&&process.env.BANK_LEDGER_MEMBERSHIP_FIXTURE&&!process.env[key])continue;
+  captures[key]=sha(captureBytes(key));
  }
- if(process.env.BANK_LEDGER_TARGET_ID)captures.BANK_LEDGER_TARGET_ID=sha(process.env.BANK_LEDGER_TARGET_ID);
+ captures.BANK_LEDGER_TARGET_ID=sha(ledgerTarget);
  return captures;
 }
 if(input==='--snapshot'){

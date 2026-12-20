@@ -32,7 +32,10 @@ jobs:
       - run: npm ci
       # Distribute every test file once; keep assertions and default timeouts.
       # One worker per runner avoids competing heavy history preparations.
-      - run: npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=1
+      - name: Run every test in this shard
+        run: |
+          npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=1 --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/results.json"
+          node scripts/check-vitest-complete.mjs "$RUNNER_TEMP/results.json"
       - name: Public SEO HTTP diagnostics
         if: matrix.shard == 1
         run: node --test tests/public-seo-audit.node-test.mjs
@@ -120,6 +123,10 @@ jobs:
       - name: Interactive Messages examples and edited document downloads
         run: node scripts/check-client-work-demo-browser.mjs
       - run: npm run test:vault-browser
+      - name: Check Ledger capacity against the current production template
+        env:
+          BANK_LEDGER_TEMPLATE: dist/ledger/index.html
+        run: npm test -- tests/prepared-public-ledger.test.tsx --maxWorkers=1
       - name: Retain browser regression evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, Node 24

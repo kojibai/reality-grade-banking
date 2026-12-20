@@ -1,5 +1,5 @@
+import {captureJson} from './helpers/public-captures';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
 import {expect,it,vi} from 'vitest';
 import {preparePublicOriginalParts} from '../server/public-original-parts';
 import {handlePreparedPublicMarket} from '../server/prepared-public-market';
@@ -19,8 +19,8 @@ it('projects changed Original parts through the existing input endpoint without 
  expect(response.status).toBe(200);expect((await response.json()).schema).toBe('bank.public-market.original-parts.v1');expect(project).toHaveBeenCalledTimes(1);expect(untouched).not.toHaveBeenCalled();
 });
 
-it.runIf(!!process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE&&!!process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE)('keeps the real bjklock claim, media, content and existing valid share inventory in the new-row projection',()=>{
- const membership=JSON.parse(readFileSync(process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE!,'utf8')),snapshot=JSON.parse(readFileSync(process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE!,'utf8')),original=membership.transport.publicOriginals.find((row:{receizId:string})=>row.receizId==='imported-b69c12eaabfb7e5e2a3875c936a728f2670c007d7ad191471388da23c78e73d4'),quote=snapshot.data.liveMarkets.find((row:{itemId:string})=>row.itemId===original.id);
+it('keeps the real bjklock claim, media, content and existing valid share inventory in the new-row projection',()=>{
+ const membership=captureJson('BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE'),snapshot=captureJson('BANKEIZ_PUBLIC_QUOTES_FIXTURE'),original=membership.transport.publicOriginals.find((row:{receizId:string})=>row.receizId==='imported-b69c12eaabfb7e5e2a3875c936a728f2670c007d7ad191471388da23c78e73d4'),quote=snapshot.data.liveMarkets.find((row:{itemId:string})=>row.itemId===original.id);
  const part=preparePublicOriginalParts({selectionKey:'a'.repeat(64),projectOriginals:[{row:original,quote}]}).entries[0],projected=parsePublicMarket({ok:true,transport:{publicOriginals:[part.row]}},{ok:true,data:{schema:'receiz.market.public-snapshot.v1',liveMarkets:[part.quote]}}).items[0],expected=parsePublicMarket(membership,snapshot).items.find(item=>item.id===original.id)!;
  expect(expected.originalDigest).toMatch(/^[a-f0-9]{64}$/);expect(expected.carriedText?.text.length).toBeGreaterThan(100);expect(expected.pbiReceiptHash).toBe('8bc2c5c5ea1a72d47317aded45d0645f75b2bdf0489313004c82400464fcbcd5');expect(projected.hasPbiSignature).toBe(true);expect(projected.pbiReceiptHash).toBe(expected.pbiReceiptHash);expect(projected.originalCreator).toEqual(expected.originalCreator);expect(projected.sourceProvenance).toEqual(expected.sourceProvenance);expect(projected.carriedText).toEqual(expected.carriedText);expect((part.row.profileOriginal as Record<string,unknown>).claimHashHex).toBe('33da91a0486a0ef1402787cdfc8128aef6f0b5048fcf50a2c1a29c7254bedad0');expect(projected.originalDigest).toBe(expected.originalDigest);expect(projected.proofManifestSource?.claimHashHex).toBe(expected.proofManifestSource?.claimHashHex);expect(projected.artworkUrl).toBe(expected.artworkUrl);expect(projected.ownerAvatarUrl).toBe(expected.ownerAvatarUrl);expect(projected.book).toEqual(expected.book);expect(projected.shareInventory).toEqual(expected.shareInventory);expect(projected.livePulseSeed).toEqual(expected.livePulseSeed);
 });

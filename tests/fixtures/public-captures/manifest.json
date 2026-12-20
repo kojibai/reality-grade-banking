@@ -1,0 +1,37 @@
+{
+  "BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE": {
+    "file": "membership.json.br",
+    "bytes": 13333791,
+    "sha256": "617998f07a1ced40f7987eed4ebc3f458b222b54d03734a75e5377afd932fb10"
+  },
+  "BANKEIZ_PUBLIC_SPORTS_FIXTURE": {
+    "file": "sports.json.br",
+    "bytes": 4499102,
+    "sha256": "770a1579d81b356786b8c232fafe1e408647e2facc04d50cccde71c9affe1631"
+  },
+  "BANKEIZ_PUBLIC_QUOTES_FIXTURE": {
+    "file": "quotes.json.br",
+    "bytes": 11188934,
+    "sha256": "87f454e5f54792eb215d363b7a4d60410ff31a81b73b658d02b4eb86c90e11c4"
+  },
+  "BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE": {
+    "file": "capitalization.json.br",
+    "bytes": 1342145,
+    "sha256": "8dc559427a6511f61fcf70e5a2b49bf49ba7eed8a8cf076a0fb9ab76a6c0a0e8"
+  },
+  "BANK_LEDGER_MEMBERSHIP_FIXTURE": {
+    "file": "ledger-membership.json.br",
+    "bytes": 3929975,
+    "sha256": "29d89d112fdc3c51847dcc5fc51e0e9de314b9fca9b7509f9431be0c957eea66"
+  },
+  "BANK_LEDGER_PREPARED_FIXTURE": {
+    "file": "ledger-prepared.json.br",
+    "bytes": 7646190,
+    "sha256": "339b22847f370533796708e7e28141a2d788cd034a325ba0a12a470c0f1cd152"
+  },
+  "BANK_LEDGER_TEMPLATE": {
+    "file": "ledger-shell.html.br",
+    "bytes": 2991181,
+    "sha256": "7bb137f041008f03607d15d19db0696200b878c8d6896a71f80bfeee1e55fe0c"
+  }
+}

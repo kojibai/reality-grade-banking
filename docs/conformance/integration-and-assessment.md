@@ -60,17 +60,23 @@ threads are terminated only after awaited checks and stdout flushing finish.
 No account, signing capability, real funding, claim, transfer or host write is
 opened by the reference runner.
 
-For the full captured-data run, build the application first. Export the
-November 5 public capture paths before taking the source snapshot and keep
-them set through the report command. Use `BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE`,
+Every test run includes the November 5 public captures. A clean checkout
+reads the six compressed inputs from `tests/fixtures/public-captures` and
+checks their decoded lengths and SHA-256 digests against the manifest.
+The captured Ledger shell retains the compiled navigation and assets. It
+omits the old seed scripts and Explore frame that the production renderer
+removes before inserting the selected data. CI repeats the capacity test
+with `BANK_LEDGER_TEMPLATE=dist/ledger/index.html` after the production build.
+Each shard fails on any skipped, pending or incomplete test.
+
+For a new qualification capture, set `BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE`,
 `BANKEIZ_PUBLIC_QUOTES_FIXTURE`, `BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE` and
-`BANKEIZ_PUBLIC_SPORTS_FIXTURE` for the matching catalog and market inputs.
-Use `BANK_LEDGER_MEMBERSHIP_FIXTURE` and `BANK_LEDGER_PREPARED_FIXTURE`
-for the paired Ledger capture. The optional `BANK_LEDGER_TARGET_ID` selects
-the Original to check in that Ledger. The record includes SHA-256 digests
-of configured inputs without local paths. The producer checks the digests
-again after the run. Without these captures, keep the local output path
-shown above. The public report refuses failed or skipped tests.
+`BANKEIZ_PUBLIC_SPORTS_FIXTURE` to the matching public JSON files. Set
+`BANK_LEDGER_MEMBERSHIP_FIXTURE`, `BANK_LEDGER_PREPARED_FIXTURE` and
+`BANK_LEDGER_TARGET_ID` together for a new Ledger selection. A membership
+override alone uses the shipped public Ledger history. Keep overrides
+unchanged from source snapshot through reporting. The producer records the
+input digests without local paths and refuses failed or skipped public reports.
 
 The baseline producer consumes a fresh Vitest JSON report. It publishes only
 public test names, outcomes, durations and exact test/source hashes; it excludes

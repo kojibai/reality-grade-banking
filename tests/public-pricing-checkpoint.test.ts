@@ -1,3 +1,4 @@
+import {captureJson} from './helpers/public-captures';
 import {expect,it} from 'vitest';
 import {createPublicPricingCheckpoint,readPublicPricingCheckpoint} from '../server/public-pricing-checkpoint';
 import {fixture,pulse} from './helpers/market-history-original-addition-fixture';
@@ -17,16 +18,14 @@ it('reproduces the exact existing append calculation using retained pricing oper
  expect(actual).toEqual(expected);expect(actual?.series.ALL[0].usdCents).toBe(expected?.series.ALL[0].usdCents);
 });
 
-it.runIf(!!process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE&&!!process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE)('keeps exact pricing checkpoint fields on the real mixed public cohort without carrying text or media',async()=>{
- const [{readFileSync}]=await Promise.all([import('node:fs')]);
- const path=process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE!,quotesPath=process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE!;
- const {parsePublicMarket}=await import('../src/receiz/public-market'),catalog=parsePublicMarket(JSON.parse(readFileSync(path,'utf8')),JSON.parse(readFileSync(quotesPath,'utf8')));
+it('keeps exact pricing checkpoint fields on the real mixed public cohort without carrying text or media',async()=>{
+ const {parsePublicMarket}=await import('../src/receiz/public-market'),catalog=parsePublicMarket(captureJson('BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE'),captureJson('BANKEIZ_PUBLIC_QUOTES_FIXTURE'));
  for(const item of catalog.items){const checkpoint=createPublicPricingCheckpoint(item);expect(readPublicPricingCheckpoint(checkpoint).shareInventory).toEqual(item.shareInventory);expect(checkpoint.item.livePulseSeed).toEqual(item.livePulseSeed);}
  expect(catalog.items.filter(item=>item.ownerUsername==='bjklock')).toHaveLength(612);
 });
-it.runIf(!!process.env.BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE&&!!process.env.BANKEIZ_PUBLIC_QUOTES_FIXTURE&&!!process.env.BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE&&!!process.env.BANKEIZ_PUBLIC_SPORTS_FIXTURE)('preserves exact full-cohort arithmetic with proof pricing checkpoints and the unchanged Sports component',{timeout:120000},async()=>{
- const [{readFileSync,writeFileSync},{parsePublicMarket},{mergePublicSports},{parseMarketCapSource}]=await Promise.all([import('node:fs'),import('../src/receiz/public-market'),import('../src/receiz/public-sports'),import('../src/receiz/market-projection/source')]);
- const load=(name:string)=>JSON.parse(readFileSync(process.env[name]!,'utf8')),catalog=mergePublicSports(parsePublicMarket(load('BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE'),load('BANKEIZ_PUBLIC_QUOTES_FIXTURE')),load('BANKEIZ_PUBLIC_SPORTS_FIXTURE')),source=parseMarketCapSource(load('BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE')),target='imported-b69c12eaabfb7e5e2a3875c936a728f2670c007d7ad191471388da23c78e73d4',priorCatalog={...catalog,items:catalog.items.filter(item=>item.assetId!==target)},pulse=source.serverPulse;
+it('preserves exact full-cohort arithmetic with proof pricing checkpoints and the unchanged Sports component',{timeout:120000},async()=>{
+ const [{writeFileSync},{parsePublicMarket},{mergePublicSports},{parseMarketCapSource}]=await Promise.all([import('node:fs'),import('../src/receiz/public-market'),import('../src/receiz/public-sports'),import('../src/receiz/market-projection/source')]);
+ const catalog=mergePublicSports(parsePublicMarket(captureJson('BANKEIZ_PUBLIC_MEMBERSHIP_FIXTURE'),captureJson('BANKEIZ_PUBLIC_QUOTES_FIXTURE')),captureJson('BANKEIZ_PUBLIC_SPORTS_FIXTURE')),source=parseMarketCapSource(captureJson('BANKEIZ_PUBLIC_CAPITALIZATION_FIXTURE')),target='imported-b69c12eaabfb7e5e2a3875c936a728f2670c007d7ad191471388da23c78e73d4',priorCatalog={...catalog,items:catalog.items.filter(item=>item.assetId!==target)},pulse=source.serverPulse;
  const before=await buildMarketHistory(source,null,()=>true,async()=>{},{catalog:priorCatalog,pulse,capitalization:true});expect(before).toBeTruthy();
  const sourceJSON=JSON.stringify(catalog),models=pickPublicMarketPricingCatalog;let fullCalculation:unknown,pricingCalculation:unknown;
  const expected=await buildMarketHistory(source,before,()=>true,async()=>{},{catalog,pulse,capitalization:true,priorInput:{source,catalog:priorCatalog},onCalculation:value=>{fullCalculation=value;}}),actual=await buildMarketHistory(source,before,()=>true,async()=>{},{catalog:models(catalog),pulse,capitalization:true,priorInput:{source,catalog:models(priorCatalog)},onCalculation:value=>{pricingCalculation=value;}});
