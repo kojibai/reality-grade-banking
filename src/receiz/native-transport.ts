@@ -127,8 +127,12 @@ export function permittedNativePath(path: string, method: string): boolean {
   if (!url.search) return url.pathname !== '/api/connect/payments/session';
   return url.pathname === '/api/connect/payments/session' && [...url.searchParams.keys()].length === 1 && /^cs_[a-zA-Z0-9_]{8,200}$/.test(url.searchParams.get('sessionId') ?? '');
 }
-export function nativeRequestTimeout(input: RequestInfo | URL,method=input instanceof Request ? input.method : 'GET'): number {
+export function currencyDeliveryPath(path:string,headers?:HeadersInit){
+  return path==='/api/connect/bank/assets/portfolio'&&new Headers(headers).get('accept')==='text/event-stream';
+}
+export function nativeRequestTimeout(input: RequestInfo | URL,method=input instanceof Request ? input.method : 'GET',headers?:HeadersInit): number {
   const url = new URL(input instanceof Request ? input.url : String(input), 'https://receiz.com');
+  if(currencyDeliveryPath(url.pathname,headers))return 100_000;
   // Keep the signed publication response inside the deployed 300s relay
   // budget, with time for the relay to return and clean up.
   if(url.pathname==='/api/connect/profile/showcase/publication'&&method.toUpperCase()==='POST')return 280_000;
@@ -138,5 +142,5 @@ export const nativeFetch: typeof fetch = (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input), 'https://receiz.com');
   const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
   if (!permittedNativePath(url.href, method)) throw new Error('Unsupported Receiz bank transport.');
-  return fetch(`/api/bank/native${url.pathname}${url.search}`, { ...init, credentials: 'omit', redirect: 'error', signal: init?.signal ?? AbortSignal.timeout(nativeRequestTimeout(input,method)) });
+  return fetch(`/api/bank/native${url.pathname}${url.search}`, { ...init, credentials: 'omit', redirect: 'error', signal: init?.signal ?? AbortSignal.timeout(nativeRequestTimeout(input,method,init?.headers)) });
 };

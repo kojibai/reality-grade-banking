@@ -100,7 +100,7 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
  };
  const detailPrice=detail&&price(detail);
  const last=owned&&(balance.receipts as CurrencySnapshot).observations?.get(owned.id)?.at(-1);
- const cost=neuron?balance.basis:last&&owned?.row?.balance&&last.kai===owned.row.balance.kai
+ const cost=neuron?balance.basis:owned?.row?.displayBasis!=null?BigInt(owned.row.displayBasis):last&&owned?.row?.balance&&last.kai===owned.row.balance.kai
    &&last.quantity===BigInt(owned.row.balance.quantity)?last.basis:null;
  const unit=owned?.row&&currencyPrice(owned.row);
  const marked=neuron?value?.cents:unit&&owned?.row?.balance?

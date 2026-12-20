@@ -21,3 +21,15 @@ it('accepts a valid empty successor and keeps separate identity lifetimes isolat
  owner='B';const other=createHeldSourceView({assertOpen(){if(owner!=='B')throw Error('IDENTITY_CHANGED');},read:async()=>['other']});
  await expect(first.read()).rejects.toThrow('IDENTITY_CHANGED');expect(first.known()).toBe(removed);expect(await other.read()).toEqual(['other']);expect(other.known()).not.toBe(first.known());
 });
+
+it('advances only a complete held view and never overwrites a pending custody transition',async()=>{
+ let reads=0;
+ const view=createHeldSourceView<number>({assertOpen(){},read:async()=>[++reads]});
+ expect(view.advance(()=>[9])).toBe(false);
+ await view.read();
+ expect(view.advance(held=>[...held,3])).toBe(true);
+ expect(await view.read()).toEqual([1,3]);expect(reads).toBe(1);
+ view.invalidate();expect(view.advance(()=>[9])).toBe(false);
+ const pending=view.read();expect(view.advance(()=>[9])).toBe(false);
+ expect(await pending).toEqual([2]);
+});

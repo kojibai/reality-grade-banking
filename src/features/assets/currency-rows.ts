@@ -15,6 +15,7 @@ export type CurrencyRow = {
   holding?: HeldDeposit;
   receipt?: NativeAssetReceipt;
   listing?: PublicMarketItem;
+  displayBasis?:string|null;
   issued: boolean;
 };
 

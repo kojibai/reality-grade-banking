@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { OpenIdentity } from '../../receiz/native-identity';
 import type { HeldDeposit } from '../../receiz/deposit-source';
 
@@ -13,22 +13,25 @@ export type HeldAssetView = Omit<ReturnType<typeof heldFrame>, 'identity'>;
 
 export function useHeldAssetSources(identity: OpenIdentity | undefined, active = true, revision = 0,
   readSources: OpenIdentity['listDeposits'] | null | undefined = identity?.listDeposits): HeldAssetView {
-  const [view, setView] = useState(() => heldFrame(identity));
+  // A sibling sheet may have advanced the shared reader while this view
+  // was inactive. Use its current frame on the very first returning render.
+  const frame=useMemo(()=>({}),[identity,active]);
+  const [view, setView] = useState(() => ({...heldFrame(identity),frame}));
   useEffect(() => {
     if (!active || !identity) return;
     let alive = true;
     const read = () => {
       if (!readSources) {
-        setView({ ...heldFrame(identity), busy: false });
+        setView({ ...heldFrame(identity), frame, busy: false });
         return;
       }
       void readSources().then(sources => {
-        if (alive) setView(previous => previous.identity === identity && previous.sources === sources && !previous.busy && !previous.error
-          ? previous : { identity, sources, error: '', busy: false });
+        if (alive) setView(previous => previous.frame === frame && previous.sources === sources && !previous.busy && !previous.error
+          ? previous : { identity, frame, sources, error: '', busy: false });
       }).catch(() => {
         if (alive) setView(previous => ({
-          identity,
-          sources: previous.identity === identity ? previous.sources : identity.knownDeposits?.() ?? emptySources,
+          identity,frame,
+          sources: identity.knownDeposits?.() ?? (previous.identity === identity ? previous.sources : emptySources),
           error: 'Your held proof sources could not be opened.',
           busy: false,
         }));
@@ -40,7 +43,9 @@ export function useHeldAssetSources(identity: OpenIdentity | undefined, active =
       alive = false;
       removeEventListener('bankeiz:asset-sources', read);
     };
-  }, [identity, active, revision, readSources]);
+  }, [identity, active, revision, readSources, frame]);
 
-  return view.identity === identity ? view : heldFrame(identity);
+  if(view.frame===frame)return view;
+  const current=heldFrame(identity);
+  return view.identity===identity&&current.busy?view:current;
 }

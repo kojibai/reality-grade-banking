@@ -129,6 +129,9 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const [sourceRevision, setSourceRevision] = useState(0);
   const [currencyActivity,setCurrencyActivity]=useState<CurrencyActivityTarget|null>(null);
   const privateHistory = usePrivateHistory(account.identity, account.wallet?.userId, onBank && Boolean(account.identity));
+  useEffect(()=>{
+    if(onBank&&showcaseUid)return account.identity?.watchCurrencyDelivery?.(showcaseUid,privateHistory.refresh);
+  },[onBank,account.identity,showcaseUid,privateHistory.refresh]);
   const investmentPricing=publicMarket.pricingSource??null;
   const investmentHistory=useInvestmentHistory(investments.data,publicMarket.historyCatalog?.items??EMPTY_MARKET_ITEMS,investmentPricing,publicMarket.pulse,marketActive&&!creatingAsset,panel==='assets');
   const messagesMounted=useRef(false);if(sheet?.kind==='messages')messagesMounted.current=true;

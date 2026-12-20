@@ -31,6 +31,7 @@ import type { ReceizClient, ReceizIdentityPublicBinding, ReceizKeyFile, ReceizId
 import { loadReceiz } from './client';
 import { BANK_APPLICATION_ID, BANK_PREVIOUS_NATIVE_APPLICATION_ID, isBankNativeApplicationId, BANK_CARD_APPLICATION_IDS, BANK_READ_CONSENT, BANK_READ_SCOPES, BANK_CARD_CONSENT, BANK_CARD_SCOPES, BANK_NATIVE_CONSENT, BANK_NATIVE_SCOPES, BANK_RECOVERY_SCOPES, BANK_RECOVERY_CONSENT } from './config';
 import { cancelCardCheckout, parseCardCheckout, parseCardDepositStatus, parseDepositDollars, readCardOperation, type CardCheckout, type CardDepositStatus } from './card-deposit';
+import {observeCurrencyDelivery} from './currency-delivery';
 import { nativeFetch, nativeRequestTimeout } from './native-transport';
 import { loadDeviceIdentity, saveDeviceIdentity, saveProtectedIdentityTransport, loadAccountLedgerState, saveAccountLedgerState, loadWalletObservation, saveWalletObservation, loadDepositSources, saveDepositSource, loadCardOperation, loadCardOperations, loadCardOperationSet, saveCardOperation, loadBankSessionIntent, saveBankSessionIntent, loadProofArchive, loadExportableRecoveries, retainProofBatch } from './identity-vault';
 import { projectHeldDeposit, validateAssetIntake, type AssetIntake, type HeldDeposit } from './deposit-source';
@@ -162,6 +163,7 @@ export interface OpenIdentity {
   startAssetIntake: (asset: AssetIntake, attachment?: File) => Promise<HeldDeposit>; holdProof: (file: File) => Promise<HeldDeposit>;
   listDeposits: () => Promise<readonly HeldDeposit[]>;
   readHeldDeposits?: () => Promise<readonly HeldDeposit[]>;
+  watchCurrencyDelivery?:(owner:string,changed:()=>void)=>()=>void;
   refreshHeldCurrencyPositions?: () => Promise<void>;
   connectedCurrencyReceipts?: Pick<ReturnType<typeof createHeldSourceView<import('./native-asset-protocol').NativeAssetReceipt>>, 'known'|'read'>;
   knownDeposits?:()=>readonly HeldDeposit[]|null;
@@ -289,7 +291,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   const restoringLedger = restoreLedger();
   if (!knownWallet) await restoringLedger;
 
-  const heldFetch: typeof fetch = (input, init) => nativeFetch(input, { ...init, signal: AbortSignal.any([lifetime.signal, ...(init?.signal ? [init.signal] : []), AbortSignal.timeout(nativeRequestTimeout(input,init?.method))]) });
+  const heldFetch: typeof fetch = (input, init) => nativeFetch(input, { ...init, signal: AbortSignal.any([lifetime.signal, ...(init?.signal ? [init.signal] : []), AbortSignal.timeout(nativeRequestTimeout(input,init?.method,init?.headers))]) });
   const unsigned = sdk.createReceizClient({ applicationId: BANK_APPLICATION_ID, baseUrl: 'https://receiz.com', fetchImpl: heldFetch });
   let sealingResources: { wasm: Uint8Array; zkey: Uint8Array } | undefined;
   async function ownedSealer() {
@@ -1856,17 +1858,27 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     store:{read:()=>loadReceivedProofState(binding),write:(next,previous)=>saveReceivedProofState(binding,next,previous)},
     lock:async run=>{if(!navigator.locks)throw Error('PROOF_RECEIVE_DEVICE_LOCK_REQUIRED');return navigator.locks.request(`receiz-bank-received-proof:${binding.artifactSha256}`,{signal:lifetime.signal},run);},
   })).catch(cause=>{receivedProofPromise=undefined;throw cause;});
-  let nativeHoldingsReadAt=0,nativeHoldingsRefresh:Promise<void>|null=null,nativeHoldingsDirty=false;
-  let nativeHoldingsResult:Promise<void>|undefined;
-  async function refreshNativeHoldings(){
+  type Refresh='all'|'currencies';
+  let nativeHoldingsReadAt=-Infinity,nativeHoldingsRefresh:Promise<void>|undefined,queued:Refresh|undefined;
+  let projectedEvent:Event|undefined;
+  let holdingsRevision=0;
+  async function refreshNativeHoldings(mode:Refresh){
     const current=await connectClient(BANK_READ_SCOPES,BANK_READ_CONSENT);if(lifetime.signal.aborted)return;
-    const wire=await current.request(`/api/connect/bank/assets/portfolio?applicationId=${BANK_APPLICATION_ID}`,{method:'POST',body:{connectedCurrencies:true}}) as {schema?:unknown;sources?:unknown};
-    if(!wire||Object.keys(wire).sort().join('|')!=='schema|sources'||wire.schema!=='receiz.bank.native-asset-portfolio.v1'||!Array.isArray(wire.sources)||wire.sources.length>1000)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
+    const body=mode==='currencies'?{connectedCurrenciesOnly:true,knownCurrencyHeads:
+      (heldSourceView.known()??[]).flatMap(({nativeAsset:a})=>a?.custody==='connected-wallet'&&a.walletHead?[a.walletHead]:[]).slice(0,1000)
+    }:{connectedCurrencies:true};
+    const wire=await current.request(`/api/connect/bank/assets/portfolio?applicationId=${BANK_APPLICATION_ID}`,{method:'POST',body}) as {schema?:unknown;sources?:unknown;incomplete?:unknown};
+    const incomplete=mode==='currencies'&&wire?.incomplete===true;
+    if(!wire||Object.keys(wire).sort().join('|')!==(incomplete?'incomplete|schema|sources':'schema|sources')||wire.schema!=='receiz.bank.native-asset-portfolio.v1'||!Array.isArray(wire.sources)||wire.sources.length>1000)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
+    if(!wire.sources.length){
+      if(incomplete)throw Error('BANK_CURRENCY_DELIVERY_INCOMPLETE');
+      return;
+    }
     const verified:HeldDeposit[]=[];let bytesTotal=0;
     // This identity's held reader has already admitted these exact certificates.
     // A claimed digest alone never establishes equality with the delivery.
     const admitted=new Set((heldSourceView.known()??[]).filter(source=>source.nativeAsset).map(source=>source.digest));
-    const {openNativeAssetHolding}=await import('./native-asset-holding');
+    const {openNativeAssetHolding,selectNativeAssetHoldings}=await import('./native-asset-holding');
     for(const value of wire.sources){const p=value as {filename:string;mimeType:string;artifactSha256:string;exactBytesB64u:string};
       if(!p||Object.keys(p).sort().join('|')!=='artifactSha256|exactBytesB64u|filename|mimeType'||p.filename!=='native-asset-holding.receizbundle'||p.mimeType!=='application/vnd.receiz.bundle+json'||typeof p.exactBytesB64u!=='string'||p.exactBytesB64u.length>32*1024*1024)throw Error('BANK_ASSET_PORTFOLIO_INVALID');
       const exact=sdk.receizBase64UrlDecode(p.exactBytesB64u);bytesTotal+=exact.length;if(bytesTotal>32*1024*1024)throw Error('BANK_ASSET_PORTFOLIO_CAPACITY');
@@ -1888,7 +1900,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       return !position||position.executionDigest!==source.executionDigest
         ||position.nativeAsset!.quantityMicro!==asset.quantityMicro||position.nativeAsset!.status!==asset.status;
     });
-    if(!incoming.length)return;
+    if(!incoming.length&&!incomplete)return;
     // Use the vault's bounded digest lookup. Never decrypt or hash unrelated
     // originals to check a portfolio delivery.
     let changed=false;
@@ -1905,18 +1917,60 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
         changed=true;
       }
     }
-    if(changed&&!lifetime.signal.aborted)dispatchEvent(new Event('bankeiz:asset-sources'));
+    if(changed&&!lifetime.signal.aborted){
+      holdingsRevision++;
+      const event=new Event('bankeiz:asset-sources');
+      if(heldSourceView.advance(held=>selectNativeAssetHoldings([...held,...incoming])))projectedEvent=event;
+      try{dispatchEvent(event);}finally{projectedEvent=undefined;}
+    }
+    if(incomplete)throw Error('BANK_CURRENCY_DELIVERY_INCOMPLETE');
   }
-  function scheduleNativeHoldingsRefresh(force=false){
+  function scheduleNativeHoldingsRefresh(force=false,mode:Refresh='all'){
     if(lifetime.signal.aborted)return;
-    if(force){nativeHoldingsReadAt=0;nativeHoldingsDirty=true;}
-    if(nativeHoldingsRefresh||!nativeHoldingsDirty&&Date.now()-nativeHoldingsReadAt<=15000)return nativeHoldingsResult;
-    nativeHoldingsDirty=false;nativeHoldingsReadAt=Date.now();
-    nativeHoldingsResult=refreshNativeHoldings();
-    nativeHoldingsRefresh=nativeHoldingsResult.catch(()=>{}).finally(()=>{nativeHoldingsRefresh=null;if(nativeHoldingsDirty)scheduleNativeHoldingsRefresh();});
-    return nativeHoldingsResult;
+    if(nativeHoldingsRefresh){
+      if(force&&queued!=='all')queued=mode;
+      return nativeHoldingsRefresh;
+    }
+    if(!force&&performance.now()-nativeHoldingsReadAt<15000)return;
+    const run=async()=>{
+      let next:Refresh|undefined=mode;
+      try{
+        while(next&&!lifetime.signal.aborted){
+          queued=undefined;
+          try{
+            await refreshNativeHoldings(next);
+            if(next==='all')nativeHoldingsReadAt=performance.now();
+          }catch(error){if(!queued)throw error;}
+          next=queued;
+        }
+      }finally{nativeHoldingsRefresh=undefined;}
+    };
+    nativeHoldingsRefresh=run();
+    void nativeHoldingsRefresh.catch(()=>{});
+    return nativeHoldingsRefresh;
   }
   async function refreshHeldCurrencyPositions(){noteOpen();await scheduleNativeHoldingsRefresh();noteOpen();}
+  function watchCurrencyDelivery(owner:string,changed:()=>void){
+    return observeCurrencyDelivery({
+      lifetime:lifetime.signal,
+      async open(signal){
+        const current=await connectClient(BANK_READ_SCOPES,BANK_READ_CONSENT);
+        signal.throwIfAborted();noteOpen();
+        const send=clientFetches.get(current),account=clientAccounts.get(current);
+        if(!send||account?.accountUid!==owner||account.applicationId!==BANK_APPLICATION_ID)throw Error('CURRENCY_READER_MISMATCH');
+        return send('/api/connect/bank/assets/portfolio?applicationId='+BANK_APPLICATION_ID,{
+          method:'POST',headers:{accept:'text/event-stream','content-type':'application/json'},
+          body:JSON.stringify({observeCurrencies:true}),signal,cache:'no-store',
+        });
+      },
+      async reconcile(){
+        const before=holdingsRevision;
+        try{await scheduleNativeHoldingsRefresh(true,'currencies');}
+        finally{if(!lifetime.signal.aborted&&holdingsRevision!==before)changed();}
+      },
+      fallback:refreshHeldCurrencyPositions,
+    });
+  }
   const heldSourceView=createHeldSourceView<HeldDeposit>({assertOpen:noteOpen,read:async()=>{
     const sources = await loadDepositSources(binding,{requireComplete:true,originalsOnly:true}), result: HeldDeposit[] = [];
     for (const source of sources) {
@@ -1927,7 +1981,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     }
     return (await import('./native-asset-holding')).selectNativeAssetHoldings(result);
   }});
-  if(typeof addEventListener==='function')addEventListener('bankeiz:asset-sources',()=>heldSourceView.invalidate(),{signal:lifetime.signal});
+  if(typeof addEventListener==='function')addEventListener('bankeiz:asset-sources',event=>{if(event!==projectedEvent)heldSourceView.invalidate();},{signal:lifetime.signal});
   async function listDeposits(){scheduleNativeHoldingsRefresh();return heldSourceView.read();}
   async function startAssetIntake(input: AssetIntake, attachment?: File) {
     if (lifetime.signal.aborted) throw new Error('Open your identity before depositing an asset.');
@@ -3561,7 +3615,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     lifetime.signal.addEventListener('abort',()=>clearTimeout(assetRecoveryRetry),{once:true});
     queueMicrotask(resumeHeldWalletPayments);
   }
-  const openedIdentity:OpenIdentity = { ...(freshAccountCreation?{freshAccount:true as const}:{}), pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, refreshHeldCurrencyPositions, connectedCurrencyReceipts, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, knownReceivingUsername, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, retainTwinHistory, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };
+  const openedIdentity:OpenIdentity = { ...(freshAccountCreation?{freshAccount:true as const}:{}), pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, refreshHeldCurrencyPositions, watchCurrencyDelivery, connectedCurrencyReceipts, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, knownReceivingUsername, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, retainTwinHistory, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };
   return openedIdentity;
 }
 async function createFreshNativeIdentity(consentApproved: boolean): Promise<OpenIdentity> {

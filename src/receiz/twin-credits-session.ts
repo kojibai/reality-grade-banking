@@ -12,13 +12,15 @@ function createSession(identity:OpenIdentity){
  const saved=display?.twinHistory?.neurons;
  const shown=display?.twinHistory?.neuronTotal;
  let lastTotal=uid&&display?.accountUid===uid&&shown?.ownerUid===uid?shown.units:undefined;
- function rememberTotal(units:bigint){
+ let lastWallet=lastTotal===undefined?undefined:shown?.walletUnits;
+ function rememberTotal(units:bigint,walletUnits?:bigint){
    const owner=identity.walletReceivingAddress?.()??uid;
    if(!uid||owner!==uid||state.awaitingBalance||state.readError)return;
    const value=units.toString();
-   if(lastTotal===value)return;
-   lastTotal=value;
-   identity.retainTwinHistory?.(uid,{neuronTotal:{ownerUid:uid,units:value}});
+   const wallet=walletUnits?.toString();
+   if(lastTotal===value&&lastWallet===wallet)return;
+   lastTotal=value;lastWallet=wallet;
+   identity.retainTwinHistory?.(uid,{neuronTotal:{ownerUid:uid,units:value,walletUnits:wallet}});
  }
  if(uid&&display?.accountUid===uid&&saved?.ownerUid===uid&&(saved.grantRemaining==="0"||!!saved.expiresAt&&Date.parse(saved.expiresAt)>Date.now()))state.balance=saved;
  function keepBalance(balance:NonNullable<State['balance']>,expiresAt?:string){
@@ -112,7 +114,7 @@ function createSession(identity:OpenIdentity){
  return{known:()=>state,subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},start,prepare,approve,check,
   newTopUp(){if(!state.settled)return;operation=null;quoteIntent=null;recoveredIntent=false;deposit=false;depositCredited=false;publish({checkout:null,funding:null,reserveEligible:true,fundingStarted:false,settled:false,uncertain:false,previewRate:undefined,amountUsd:null,error:'',notice:''});},
   retry(){if(deposit&&!state.checkout&&quoteIntent){const q=state.funding!.quote;return perform(async()=>{const cents=BigInt(q.cardShortfallUsdCents)<50n?'50':q.cardShortfallUsdCents,checkout=await identity.beginCardDeposit(creditFundingDollars(cents),true);if(checkout.amountUsdCents!==cents)throw Error('CREDIT_FUNDING_MISMATCH');publish({checkout,uncertain:false});},true);}return operation&&!state.checkout?run(operation):check();},
-  reflectBalance,open,select,refreshAfterSettlement,rememberTotal,lastTotal:()=>lastTotal,
+  reflectBalance,open,select,refreshAfterSettlement,rememberTotal,lastTotal:()=>lastTotal,lastWallet:()=>lastWallet,
   prepareAccountBalance(offline:boolean){
     if(!offline&&identity.upgradeTwin&&!state.balance&&!state.awaitingBalance&&!state.readError&&!reading)
       void readBalance(true);

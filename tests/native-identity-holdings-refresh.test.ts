@@ -99,3 +99,34 @@ it('opens a canonical native-holding enclosure once and still refuses unsigned h
  try{await expect(identity.listDeposits()).rejects.toThrow('BANK_ASSET_HOLDING_UNVERIFIED');expect(p.open).toHaveBeenCalledTimes(1);expect(identity.knownDeposits?.()).toBeNull();}
  finally{identity.dispose();}
 },60_000);
+
+it('routes authenticated recipient hints through the existing reader, bypassing the age throttle and rejecting foreign bindings',async()=>{
+ const events=new EventTarget(),doc=Object.assign(new EventTarget(),{hidden:false});
+ vi.stubGlobal('addEventListener',events.addEventListener.bind(events));
+ vi.stubGlobal('removeEventListener',events.removeEventListener.bind(events));
+ vi.stubGlobal('document',doc);
+ let emit!:(value:string)=>void;
+ const cancel=vi.fn(),changed=vi.fn();
+ const fetcher=vi.fn<typeof fetch>(async()=>new Response(new ReadableStream<Uint8Array>({
+   start(c){emit=value=>c.enqueue(new TextEncoder().encode('data: '+value+'\n\n'));emit('{"type":"ready"}');},cancel,
+ }),{headers:{'content-type':'text/event-stream'}}));
+ vi.stubGlobal('fetch',fetcher);
+ const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ try{
+   await identity.refreshHeldCurrencyPositions!();
+   const stop=identity.watchCurrencyDelivery!('fixture-user',changed);
+   await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledOnce());
+   const [path,options]=fetcher.mock.calls[0];
+   expect(path).toBe('/api/bank/native/api/connect/bank/assets/portfolio?applicationId='+BANK_APPLICATION_ID);
+   expect(new Headers(options?.headers).get('authorization')).toBe('Bearer fixture-only');
+   expect(options?.body).toBe('{"observeCurrencies":true}');
+   for(let i=0;i<10;i++)emit(JSON.stringify({type:'changed',revision:'b'.repeat(64)}));
+   await vi.waitFor(()=>expect(p.request).toHaveBeenCalledTimes(2));
+   expect(p.request.mock.calls[1][1].body).toEqual({connectedCurrenciesOnly:true,knownCurrencyHeads:[]});
+   expect(changed).not.toHaveBeenCalled();
+   stop();expect(cancel).toHaveBeenCalledOnce();
+   const foreign=identity.watchCurrencyDelivery!('someone-else',changed);
+   await new Promise(r=>setTimeout(r,10));foreign();
+   expect(fetcher).toHaveBeenCalledOnce();
+ }finally{identity.dispose();}
+});

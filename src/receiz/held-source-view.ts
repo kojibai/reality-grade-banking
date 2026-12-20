@@ -9,5 +9,13 @@ export function createHeldSourceView<T>(input:{assertOpen():void;read():Promise<
   const attempt=(async()=>{for(;;){input.assertOpen();const ticket=revision,next=await input.read();input.assertOpen();if(ticket!==revision)continue;current=next;settled=ticket;return next;}})();
   pending=attempt;void attempt.finally(()=>{if(pending===attempt)pending=null;}).catch(()=>{});return attempt;
  }
- return{known:()=>current,invalidate(){revision++;},read};
+ // A verified, persisted addition can advance a complete frame synchronously.
+ // Never patch a pending, invalidated or incomplete view.
+ function advance(project:(held:readonly T[])=>readonly T[]){
+   input.assertOpen();
+   if(!current||pending||settled!==revision)return false;
+   current=project(current);
+   return true;
+ }
+ return{known:()=>current,invalidate(){revision++;},read,advance};
 }

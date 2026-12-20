@@ -107,3 +107,15 @@ it('permits the existing signed account switch without exposing arbitrary accoun
  for(const method of ['GET','PUT','DELETE'])expect(nativeRequestPath('/api/bank/native'+path,method)).toBeNull();
  expect(nativeRequestPath('/api/bank/native'+path+'?targetUid=foreign','POST')).toBeNull();
 });
+
+it('streams authorized currency hints only on explicit portfolio observation',async()=>{
+ const path='https://bankeiz.com/api/bank/native/api/connect/bank/assets/portfolio?applicationId='+BANK_APPLICATION_ID;
+ const fetcher=vi.fn<typeof fetch>(async()=>new Response('data: {}\n\n',{headers:{'content-type':'text/event-stream'}}));
+ vi.stubGlobal('fetch',fetcher);
+ const post=(accept:string)=>relayNativeAccount(new Request(path,{method:'POST',headers:{authorization:'Bearer example',accept,'content-type':'application/json'},body:'{"observeCurrencies":true}'}));
+ const result=await post('text/event-stream');
+ expect(result.status).toBe(200);
+ expect(new Headers(fetcher.mock.calls[0][1]?.headers).get('accept')).toBe('text/event-stream');
+ expect(await result.text()).toBe('data: {}\n\n');
+ expect((await post('application/json')).status).toBe(503);
+});

@@ -886,3 +886,39 @@ it('shows the standalone Neurons shortcut without holdings and counts each owned
    expect(onOpen).toHaveBeenCalledOnce();
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();connection.mockRestore();}
 });
+
+it('retains Currencies on cold offline reopen until both owner reads settle, without granting a send or sell',async()=>{
+ const {openMessagingRetention}=await import('../src/receiz/messaging-retention');
+ const uid='sample-owner',host=document.createElement('div'),root=createRoot(host);
+ let saved:unknown=null;
+ const save=vi.fn(async(value:unknown)=>{saved=value;});
+ const open=()=>openMessagingRetention({load:async()=>saved,save,isOpen:()=>true});
+ const render=(identity:OpenIdentity,sheet=false)=>act(async()=>root.render(sheet?
+   <CurrencySheet identity={identity} active items={[]} onRefresh={()=>{}} onClose={()=>{}}/>:
+   <NeuronPreview identity={identity} items={[]} onOpen={()=>{}} onCurrencies={()=>{}}/>));
+ const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ vi.stubGlobal('IntersectionObserver',undefined);
+ const first=await open(),field=heldCurrency();
+ const owner={walletReceivingAddress:()=>uid,knownMessagingDisplay:first.known,retainTwinHistory:first.retainTwinHistory};
+ const card=()=>host.querySelector('.account-currencies')?.textContent;
+ try{
+   await render({...owner,knownDeposits:()=>[field],readHeldDeposits:async()=>[field]} as unknown as OpenIdentity);
+   await first.flush();expect(card()).toContain('$0.502 FIELD');
+   expect(save).toHaveBeenCalledOnce();
+   const cold=await open();
+   let finish!:(sources:HeldDeposit[])=>void,complete!:(receipts:NativeAssetReceipt[])=>void;
+   const sources=createHeldSourceView<HeldDeposit>({assertOpen(){},read:()=>new Promise(resolve=>{finish=resolve;})});
+   const receipts=createHeldSourceView<NativeAssetReceipt>({assertOpen(){},read:()=>new Promise(resolve=>{complete=resolve;})});
+   const identity={...owner,knownMessagingDisplay:cold.known,retainTwinHistory:cold.retainTwinHistory,
+     knownDeposits:sources.known,readHeldDeposits:sources.read,connectedCurrencyReceipts:receipts} as unknown as OpenIdentity;
+   await render(identity);expect(card()).toContain('$0.502 FIELD');
+   await render(identity,true);
+   expect(host.textContent).toContain('2 FIELD');
+   for(const label of ['Sell','Send'])expect([...host.querySelectorAll('button')].find(b=>b.textContent===label)?.disabled).toBe(true);
+   await render(identity);
+   await act(async()=>finish([]));expect(card()).toContain('$0.502 FIELD');
+   await act(async()=>complete([]));expect(card()).toBeUndefined();
+   await cold.flush();
+   expect((await open()).known()?.twinHistory?.currencies?.rows).toEqual([]);
+ }finally{await act(async()=>root.unmount());connection.mockRestore();vi.unstubAllGlobals();}
+});

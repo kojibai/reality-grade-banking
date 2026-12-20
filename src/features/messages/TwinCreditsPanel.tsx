@@ -5,9 +5,8 @@ import {LiveOwnership as Trade} from '../assets/LiveOwnership';
 import {assetPagePath,neuronAssetId,neuronListing} from '../../receiz/public-asset-page';
 import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {peekPrivateHistory} from '../../receiz/private-history-restore';
-import {useHeldAssetSources} from '../assets/useHeldAssetSources';
-import {heldNeuronPosition,useHeldCurrencyReceipts} from '../assets/useHeldCurrencyReceipts';
-import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useMemo,useState,useSyncExternalStore} from 'react';
+import {useNeuronBalance} from './useNeuronBalance';
+import {lazy,Suspense,useEffect,useLayoutEffect,useRef,useMemo,useState} from 'react';
 import {NeuronGlyph,touchNeuron} from './NeuronGlyph';
 import {VisitorShare} from './VisitorShare';
 import './neurons.css';
@@ -15,7 +14,6 @@ import {dollars,knownNeuronPoint} from './neuron-pulse';
 import {NeuronPrice,type NeuronPool} from './NeuronPrice';
 import {ArrowRight,ChevronLeft} from 'lucide-react';
 import type {OpenIdentity} from '../../receiz/native-identity';
-import {twinCreditsSession} from '../../receiz/twin-credits-session';
 import {creditFundingCents} from '../../receiz/twin-credit-funding';
 import {formatMoney}from'../../core/money';
 import {ReceizCardCheckout} from '../deposit/ReceizCardCheckout';
@@ -23,7 +21,9 @@ const TwinUpgradePanel=lazy(()=>import('./TwinUpgradePanel').then(m=>({default:m
 
 const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',use:'Use for replies'} as const;
 export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=()=>{},account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onReceive?():void;onFunded?():void;onRefresh?():void}){
- const session=useMemo(()=>twinCreditsSession(identity),[identity]),state=useSyncExternalStore(session.subscribe,session.known,session.known);
+ const [observedPool,setPool]=useState<NeuronPool|undefined>(()=>knownNeuronPoint()?.pool);
+ const pool=identity.operations&&observedPool?.assetId!==neuronAssetId?undefined:observedPool;
+ const {session,state,view,ready,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed}=useNeuronBalance(identity,active,pool?.assetId);
  const offline=useDeviceOffline(active);
  useEffect(()=>{if(active)void session.open(account,offline);},[session,active,account,offline]);
  const [locking,lock]=useState<{rate?:number}>();
@@ -52,17 +52,11 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=(
    onFunded?.();
  },[active,state.settled,onFunded]);
  useEffect(()=>()=>{if(notified.current)session.newTopUp();},[session,active]);
- const [observedPool,setPool]=useState<NeuronPool|undefined>(()=>knownNeuronPoint()?.pool);
- const pool=identity.operations&&observedPool?.assetId!==neuronAssetId?undefined:observedPool;
- const view=useHeldAssetSources(identity,active,0,identity.readHeldDeposits??null);
- const {receipts,ready}=useHeldCurrencyReceipts(identity,active);
  // Share the wallet's coalesced portfolio discovery. Received units arrive
  // through the same verified holding event as other connected currencies.
  useEffect(()=>{
    if(active&&!offline)void identity.refreshHeldCurrencyPositions?.().catch(()=>{ /* Keep the held position. */ });
  },[active,offline,identity]);
- const official=identity.operations?neuronAssetId:undefined;
- const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,official??pool?.assetId),[view.sources,receipts,official,pool?.assetId]);
  const quantity=position?.quantity;
  const available=!!quantity&&quantity!=='0';
  const uid=identity.walletReceivingAddress?.()??identity.knownWallet?.()?.wallet.userId;
@@ -79,25 +73,9 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=(
  // A connected identity can open the same signed market order even before
  // the first live pulse arrives. Never change funding paths on a slow read.
  const marketId=official??pool?.assetId??position?.id;
- const walletUnits=BigInt(quantity??'0')/1000000n;
- const personal=BigInt(session.personalUnits()??'0');
- // During a move the new receipt may precede the refreshed allocation.
- // Never add the pre-move allowance to the post-move Wallet.
- const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
- const total=walletUnits+(showWalletOnly?0n:personal);
- // The previous aggregate is a display only. Send and Sell below always use
- // the currently held position and eligible personal units independently.
- const previous=session.lastTotal();
- const walletReady=!view.busy&&!view.error&&ready&&(!identity.connectedCurrencyReceipts||identity.connectedCurrencyReceipts.known()!=null);
- const settledView=walletReady&&!!state.balance&&!state.awaitingBalance&&!state.readError;
- const usePrevious=previous!==undefined&&!settledView;
- const displayed=usePrevious?BigInt(previous):total;
  const balanceLabel=!usePrevious&&(showWalletOnly||!state.balance)?'NEU in Wallet':
    state.readError||state.awaitingBalance||usePrevious&&(!state.balance||offline||view.error)
      ?'Personal Neurons · last confirmed':'Personal Neurons';
- useEffect(()=>{
-   if(active&&settledView)session.rememberTotal(total);
- },[active,settledView,total,session]);
  type Action=Exclude<keyof typeof actions,'receive'>;
  const [selection,select]=useState<{owner:OpenIdentity;action:Action;id?:string;position?:typeof position;opened:boolean}>();
  const current=selection?.owner===identity?selection:undefined;

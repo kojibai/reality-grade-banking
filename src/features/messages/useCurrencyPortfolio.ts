@@ -7,7 +7,7 @@ import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {readDays,utcDay} from "./neuron-days";
 import {movement,neuronDisplay,useNeuronBalance} from './useNeuronBalance';
-import {currencyRows,currencyPrice} from '../assets/currency-rows';
+import {currencyRows,currencyPrice,type CurrencyRow} from '../assets/currency-rows';
 import {currencyQuoteRevision,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
 import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
 import type {CurrencySnapshot} from '../../receiz/currency-observations';
@@ -30,11 +30,45 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
   const value=neuronDisplay(balance,series,prices,!live.length||unavailable||last?.pulse!==pulse);
   const held=displayed>0n;
   const id=position?.id??official??neuronAssetId;
-  const others=useMemo(()=>{
-    if(!view.sources.some(s=>s.nativeAsset?.currency&&s.nativeAsset.assetId!==id)&&!receipts.some(r=>r.assetAfter.id!==id))return [];
-    const rows=currencyRows(null,items,[],view.sources,receipts);
-    return [...rows.values()].filter(row=>row.id!==id&&row.balance&&BigInt(row.balance.quantity)>0n&&(row.receipt?.assetAfter??row.holding?.nativeAsset)?.status==='active');
-  },[view.sources,receipts,items,id]);
+  const {walletReady,saved,owner,walletUnits}=balance;
+  const others=useMemo<CurrencyRow[]>(()=>{
+    const hasSources=view.sources.some(s=>s.nativeAsset?.currency&&s.nativeAsset.assetId!==id)||receipts.some(r=>r.assetAfter.id!==id);
+    const rows=hasSources?currencyRows(null,items,[],view.sources,receipts):new Map<string,CurrencyRow>();
+    // One local reader may be slow or unavailable. Keep missing rows visible
+    // without hiding a newly admitted successor from the other reader.
+    if(!walletReady&&saved){
+      for(const {id:assetId,title,symbol,quantity,kai,price,basis} of saved.rows){
+        const current=rows.get(assetId)?.balance;
+        if(current&&BigInt(current.kai)>=BigInt(kai))continue;
+        rows.set(assetId,{id:assetId,title,symbol,issued:false,balance:{quantity,kai,price,lastConfirmed:true},displayBasis:basis});
+      }
+    }
+    return [...rows.values()].filter(row=>row.id!==id&&row.balance&&BigInt(row.balance.quantity)>0n&&
+      (row.displayBasis!==undefined||(row.receipt?.assetAfter??row.holding?.nativeAsset)?.status==='active'));
+  },[view.sources,receipts,items,id,walletReady,walletReady?undefined:saved]);
+  // Persist only on custody changes, never on market ticks. Keep the same
+  // encrypted, revision-checked display write as personal Neurons.
+  const mark=value?.mark;
+  useEffect(()=>{
+    if(!watching||!owner||!walletReady||!identity.retainTwinHistory)return;
+    const previous=identity.knownMessagingDisplay?.()?.twinHistory?.currencies;
+    if(!others.length&&!walletUnits&&!held&&!previous)return;
+    const rows=others.map(row=>{
+      const {quantity,kai,price}=row.balance!;
+      const cost=(receipts as CurrencySnapshot).observations?.get(row.id)?.at(-1);
+      const basis=cost?.kai===kai&&cost.quantity===BigInt(quantity)?cost.basis?.toString()??null:null;
+      return {id:row.id,title:row.title,symbol:row.symbol,quantity,kai,price,basis};
+    });
+    const currencies={ownerUid:owner,walletUnits:String(walletUnits),mark:held?mark??previous?.mark:undefined,
+      basis:balance.basis?.toString()??null,rows};
+    if(previous?.ownerUid===owner&&previous.walletUnits===currencies.walletUnits&&previous.mark===currencies.mark
+      &&previous.basis===currencies.basis&&previous.rows.length===rows.length&&rows.every((row,i)=>{
+        const prior=previous.rows[i];
+        return row.id===prior.id&&row.quantity===prior.quantity&&row.kai===prior.kai&&row.price===prior.price
+          &&row.title===prior.title&&row.symbol===prior.symbol&&row.basis===prior.basis;
+      }))return;
+    identity.retainTwinHistory(owner,{currencies});
+  },[identity,owner,watching,walletReady,others,receipts,walletUnits,held,balance.basis,mark!==undefined]);
   const count=others.length+Number(held);
   const hasOthers=others.length>0;
   const revision=useSyncExternalStore(watching&&(market||hasOthers)?subscribeCurrencyPriceHistory:idle,currencyQuoteRevision,currencyQuoteRevision);
@@ -46,7 +80,9 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
       if(!price)return;
       total+=BigInt(shareCapitalizationUsdCents(price,quantity));
       const cost=(receipts as CurrencySnapshot).observations?.get(row.id)?.at(-1);
-      basis=basis!==null&&cost&&cost.kai===row.balance!.kai&&cost.quantity===BigInt(quantity)&&cost.basis!==null?basis+cost.basis:null;
+      const confirmed=row.displayBasis!=null?BigInt(row.displayBasis):
+        cost&&cost.kai===row.balance!.kai&&cost.quantity===BigInt(quantity)?cost.basis:null;
+      basis=basis!==null&&confirmed!==null?basis+confirmed:null;
     }
     return {total,basis};
   },[hasOthers,others,receipts,revision]);

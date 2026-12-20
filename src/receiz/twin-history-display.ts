@@ -1,3 +1,4 @@
+import {readCurrencyDisplay,type CurrencyDisplay} from './currency-display';
 import type {NativeTwinMemory} from './native-twin';
 import {isOwnerTwinThreadKey,type TwinConversation} from './twin-conversations';
 import {projectHeldTwinWork} from './twin-work-display';
@@ -18,7 +19,8 @@ export type HeldTwinTranscript={
 };
 export type TwinHistoryDisplay={
   /** Last displayed combined units. Never a spendable allocation or a receipt. */
-  neuronTotal?:{ownerUid:string;units:string};
+  currencies?:CurrencyDisplay;
+  neuronTotal?:{ownerUid:string;units:string;walletUnits?:string};
   selectedThreadKey?:string;threads:HeldTwinTranscript[];directory:TwinConversation[];neurons?:{ownerUid:string;totalRemaining:string;purchasedRemaining:string;grantRemaining:string;expiresAt?:string};settings?:TwinSettings;work?:TwinWork&{ownerUid:string};
 };
 
@@ -87,11 +89,18 @@ export function projectTwinHistoryDisplay(value:unknown,owner:string,settings?:T
     if(cost<=remaining){result.neurons=neurons;remaining-=cost;}
   }
   const work=projectHeldTwinWork(input.work,owner);
-  if(work&&bytes(work)+8<=Math.min(remaining,128*1024))result.work=work;
+  if(work&&bytes(work)+8<=Math.min(remaining,128*1024)){result.work=work;remaining-=bytes(work)+8;}
   const total=record(input.neuronTotal);
   if(total.ownerUid===owner&&typeof total.units==='string'&&/^(0|[1-9]\d{0,39})$/.test(total.units)){
-    const held={ownerUid:owner,units:total.units};
-    if(bytes(held)+16<=remaining-(result.work?bytes(result.work)+8:0))result.neuronTotal=held;
+    const held={ownerUid:owner,units:total.units,
+      ...(typeof total.walletUnits==='string'&&/^(0|[1-9]\d{0,39})$/.test(total.walletUnits)&&BigInt(total.walletUnits)<=BigInt(total.units)
+        ?{walletUnits:total.walletUnits}:{})};
+    if(bytes(held)+16<=remaining){result.neuronTotal=held;remaining-=bytes(held)+16;}
+  }
+  const currencies=readCurrencyDisplay(input.currencies,owner);
+  if(currencies){
+    const cost=bytes(currencies)+16;
+    if(cost<=remaining){result.currencies=currencies;remaining-=cost;}
   }
   return result;
 }

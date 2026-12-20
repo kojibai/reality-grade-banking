@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { Readable } from 'node:stream';
 import { once } from 'node:events';
-import { permittedNativePath,nativeRequestTimeout } from '../src/receiz/native-transport.js';
+import { permittedNativePath,nativeRequestTimeout,currencyDeliveryPath } from '../src/receiz/native-transport.js';
 import { profileUsernameSelectionError } from '../src/receiz/account-name.js';
 import { isNativeChatStreamPath } from '../src/receiz/native-chat-paths.js';
 import { probeNativeQualification } from './native-qualification-probe.js';
@@ -90,8 +90,8 @@ export async function relayNativeAccount(request: Request): Promise<Response> {
       normalized:username,available:false,isCurrent:false,reason:'invalid',suggestions:[],
     }},{headers:base});
   }
-  const abort = new AbortController(), streamPath = isNativeChatStreamPath(nativeUrl.pathname);
-  const signal = AbortSignal.any([request.signal,abort.signal,AbortSignal.timeout(nativeRequestTimeout(path,request.method))]);
+  const abort = new AbortController(), streamPath = isNativeChatStreamPath(nativeUrl.pathname)||currencyDeliveryPath(nativeUrl.pathname,request.headers);
+  const signal = AbortSignal.any([request.signal,abort.signal,AbortSignal.timeout(nativeRequestTimeout(path,request.method,request.headers))]);
   try {
     const paidDownload=nativeUrl.pathname===ORIGINAL_DOWNLOAD_ROUTE&&isOriginalPurchasePath(nativeUrl,request.method)&&nativeUrl.searchParams.get('bankeiz')==='download';
     const attachmentUpload=path==='/api/receiz/attachments/upload',attachmentDownload=/^\/api\/chat\/messages\/[a-f0-9-]{36}\/attachment(?:\?inline=1)?$/i.test(path);

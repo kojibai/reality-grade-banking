@@ -23,19 +23,30 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,poolId?:st
  const showWalletOnly=state.awaitingBalance||state.readError&&!state.balance;
  const total=walletUnits+(showWalletOnly?0n:personal);
  const previous=session.lastTotal();
+ const owner=identity.walletReceivingAddress?.()??identity.knownWallet?.()?.wallet.userId;
+ const display=identity.knownMessagingDisplay?.();
+ const saved=owner&&display?.accountUid===owner&&display.twinHistory?.currencies?.ownerUid===owner
+   ?display.twinHistory.currencies:undefined;
  const walletReady=!view.busy&&!view.error&&ready&&(!identity.connectedCurrencyReceipts||identity.connectedCurrencyReceipts.known()!=null);
  const settledView=walletReady&&!!state.balance&&!state.awaitingBalance&&!state.readError;
- const usePrevious=previous!==undefined&&!settledView;
- const displayed=usePrevious?BigInt(previous):total;
+ const usePrevious=!settledView&&(previous!==undefined||!walletReady&&!!saved?.walletUnits&&saved.walletUnits!=='0');
+ // A retained wallet component is only presentation while custody opens.
+ // A newly admitted wallet position stays visible even if personal allocation
+ // is unavailable. Never count a cached total as a second position.
+ const retainedWallet=BigInt(saved?.walletUnits??'0');
+ const pairedWallet=session.lastWallet();
+ const displayed=!usePrevious?total:previous===undefined?retainedWallet+personal:
+   walletReady&&!state.awaitingBalance&&pairedWallet!==undefined
+     ?BigInt(previous)-BigInt(pairedWallet)+walletUnits:BigInt(previous);
  useEffect(()=>{
-   if(active&&settledView)session.rememberTotal(total);
- },[active,settledView,total,session]);
+   if(active&&settledView)session.rememberTotal(total,walletUnits);
+ },[active,settledView,total,walletUnits,session]);
  const observations=(receipts as CurrencySnapshot).observations?.get(position?.id??id??neuronAssetId);
  const latest=observations?.at(-1);
  const source=position?.source;
  const kai=source&&('receipt'in source?source.receipt.kaiUPulse:source.nativeAsset.sourceKaiUPulse);
- const basis=!usePrevious&&personal===0n&&latest&&latest.kai===kai&&latest.quantity===displayed*1000000n?latest.basis:null;
- return {session,state,view,receipts,ready,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis};
+ const basis=!walletReady&&saved?.basis!=null&&displayed===retainedWallet?BigInt(saved.basis):!usePrevious&&personal===0n&&latest&&latest.kai===kai&&latest.quantity===displayed*1000000n?latest.basis:null;
+ return {session,state,view,receipts,ready,walletReady,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis};
 }
 
 export type NeuronBalance=ReturnType<typeof useNeuronBalance>;
@@ -56,7 +67,7 @@ export function neuronDisplay(balance:NeuronBalance,series:readonly Point[],pric
  const {displayed,position,official,usePrevious}=balance;
  const last=series.at(-1);
  const receipt=balance.observations?.at(-1);
- const mark=neuronMark(last,official??position?.id)??(!last?receipt?.priceMicros:undefined);
+ const mark=neuronMark(last,official??position?.id)??(!last?receipt?.priceMicros??balance.saved?.mark:undefined);
  if(!mark)return;
  const cents=neuronValue(displayed,mark);
  const prefix=stale||usePrevious||!last?'Last ':!last.messages||last.samplePulse&&!last.pool?'Est. ':'';
