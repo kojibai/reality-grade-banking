@@ -2076,7 +2076,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "5998a5434de150ac49a2aee503879c46d778ba5d74b5df5b81d1c08ee686eb62"
+      "sha256": "9dba1a7a18384b78d796b3b9d8da1900e476e7b1fd924414fe48491862f4e279"
     },
     {
       "path": "public/native/offline-notes.v129.manifest.json",
@@ -2441,20 +2441,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "b1d2d22cfa7af4fedb984f03912a2414b925cf8578d1bc84921ce02a6d612ad6",
-      "bytes": 11809095
+      "sha256": "32d3bdf3911ecc876dcb9659544aeaddf09b8aedc86ca1d925c6432c54c6538c",
+      "bytes": 11809112
     },
     "inspector.js.map": {
-      "sha256": "7f35ebd886dc8bd410384dbee1af54b56a060a41f6f27b84d0b0173a5c7cfd96",
-      "bytes": 31095001
+      "sha256": "87c5b5130de89fb80c2d4368f1772124fdf34c7ae609b179d41226d064d9d0db",
+      "bytes": 31095041
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "284f2712c1cd42a2b5bf5a06542a8c1c6c1dc01935af3c21942ba02ee93dbffe",
-      "bytes": 11813945
+      "sha256": "e02b6b0ec30fc02ce4683ec98f66ab2575442759fc9cdcd37b4ce9d05b9e2e9c",
+      "bytes": 11813962
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",

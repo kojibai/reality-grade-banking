@@ -77,7 +77,7 @@ export function prepareAssetPageTemplate(html:string){
  const shell=html.replace(assetCatalogScript,'').replace(/<title>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name="(?:description|robots|twitter:[^"]+)"|property="og:[^"]+")[^>]*>/gi,'').replace(/<link\b[^>]*(?:rel="canonical"|data-public-reading="(?:html|text)")[^>]*>/gi,'').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'');
  const head=shell.indexOf('</head>');
  const nav=shell.indexOf('<script id="receiz-navigation"');
- const root=/(<div id="public-explore-root"[^>]*>)(?:<main[^>]*>\s*(<style>[\s\S]*?<\/style>))?[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?<script id="receiz-navigation")/.exec(shell);
+ const root=/(<div id="public-explore-root"[^>]*>)(?:<main[^>]*>\s*(<style>[\s\S]*?<\/style>))?[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?(?=<script (?:data-bank-style-tail|id="receiz-navigation")))/.exec(shell);
  if(head<0||nav<head||!root||root.index<head){
   // Minimal development templates may omit the Explorer root or navigation.
   return (meta:string,_attributes:string,_content:string,seed:string)=>shell

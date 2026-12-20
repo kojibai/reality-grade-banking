@@ -93,7 +93,7 @@ export async function renderPreparedDependentDocument({material,generation,path,
   // Keep each exact first frame interactive from its bounded carried seed.
   // A large complete cohort stays outside React and decodes through its existing reader.
   const clean=template.replace(/<script id="public-(?:market-seed|feed-seed|discovery-(?:seed|heads|spotlight))" type="application\/json"(?: data-rendered-at="\d+")?>[\s\S]*?<\/script>/g,'');let replaced=false;
-  let html=clean.replace(new RegExp(`(<div id="public-${path}-root"[^>]*>)[\\s\\S]*?(<\\/div>\\s*(?:<noscript>[\\s\\S]*?<\\/noscript>\\s*)?<script id="receiz-navigation")`),(_all,start,end)=>{replaced=true;return start+content+(path==='feed'&&!compressed.large?script:'')+end;});
+  let html=clean.replace(new RegExp(`(<div id="public-${path}-root"[^>]*>)[\\s\\S]*?(<\\/div>\\s*(?:<noscript>[\\s\\S]*?<\\/noscript>\\s*)?(?=<script (?:data-bank-style-tail|id="receiz-navigation")))`),(_all,start,end)=>{replaced=true;return start+content+(path==='feed'&&!compressed.large?script:'')+end;});
   if(!replaced)throw Error('PUBLIC_DISCOVERY_PREPARED_TEMPLATE_INVALID');
   if(path==='discover'||path==='feed'&&compressed.large)html=html.replace('<script id="receiz-navigation"',()=>legacySeed+script+'<script id="receiz-navigation"');
   return alignPreparedPublicNavigation(html,path,content+legacySeed,generation,renderBuild);
@@ -112,7 +112,7 @@ export async function renderPreparedDependentDocument({material,generation,path,
  const content=renderToString(<div><PublicLedgerApp active={false} initialDirectory={seed.directory} initialSnapshot={snapshot} initialMarketHistory={marketHistory} initialHref={'https://bankeiz.com/'+path+'/'} initialFilter={path==='ledger/proofs'?'proofs':'all'} initialFormat={format}/></div>,{identifierPrefix:'public-ledger-'}),script=publicLedgerDocumentSeedScript(seed,packets);
  let replaced=false;
  const clean=template.replace(/<template id="ledger-explore-frame"[^>]*>[\s\S]*?<\/template>/g,'').replace(/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>/g,'').replace(/<script id="public-ledger-document-seed" type="application\/json">[\s\S]*?<\/script>/g,'');
- const html=clean.replace(/(<div id="public-ledger-root"[^>]*>)[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?<script id="receiz-navigation")/,(_all,start,end)=>{replaced=true;return start+content+end;});
+ const html=clean.replace(/(<div id="public-ledger-root"[^>]*>)[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?(?=<script (?:data-bank-style-tail|id="receiz-navigation")))/,(_all,start,end)=>{replaced=true;return start+content+end;});
  if(!replaced)throw Error('PUBLIC_LEDGER_PREPARED_TEMPLATE_INVALID');
  const aligned=alignPreparedPublicNavigation(html,path==='observatory'?'analytics':path,content,generation,renderBuild);
  return aligned.replace('<script id="receiz-navigation"',()=>script+(market?'<template id="ledger-explore-frame" data-generation="'+market.seed.generation+'">'+market.content+'</template>':'')+'<script id="receiz-navigation"');

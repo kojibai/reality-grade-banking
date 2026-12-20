@@ -1355,7 +1355,7 @@
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src-attr 'unsafe-hashes' 'sha256-DbFnBY3aJlZpmawhg8VJYkN+g9oFsPycWTv3IHnSeO0='; script-src 'self' 'wasm-unsafe-eval' 'sha256-oBQl4n4ReXP6jiX+2hzuxvYbh/PgWGA1Z5cSL1JVnwE=' 'sha256-0OI2uLixd2ENhPFKd6E5nHvpqbf3/ihpkDiOaoK0sas=' https://cdn.jsdelivr.net/npm/livekit-client@2.15.4/dist/livekit-client.umd.min.js; worker-src 'self' blob:"
+          "value": "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src-attr 'unsafe-hashes' 'sha256-DbFnBY3aJlZpmawhg8VJYkN+g9oFsPycWTv3IHnSeO0='; script-src 'self' 'wasm-unsafe-eval' 'sha256-rm6iabZ9oQ/nUiepYU3eQwRAE4RvBbGwt5FNNiHZkOU=' 'sha256-oBQl4n4ReXP6jiX+2hzuxvYbh/PgWGA1Z5cSL1JVnwE=' 'sha256-0OI2uLixd2ENhPFKd6E5nHvpqbf3/ihpkDiOaoK0sas=' https://cdn.jsdelivr.net/npm/livekit-client@2.15.4/dist/livekit-client.umd.min.js; worker-src 'self' blob:"
         }
       ]
     },

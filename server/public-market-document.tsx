@@ -110,7 +110,7 @@ export async function renderPublicMarketDocument({material,generation,template,p
  const state=await prepare(material,generation),{content,seedScript}=renderSelectedPublicMarketState({...state,generation,path,compressCatalog:compressedCatalog(state.catalog).large});
  let replaced=false;
  const withoutSeed=template.replace(/<script id="public-market-seed" type="application\/json">[\s\S]*?<\/script>\s*/g,'');
- const html=withoutSeed.replace(/(<div id="public-explore-root"[^>]*>)[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?<script id="receiz-navigation")/,(_all,start,end)=>{replaced=true;return start+content+end;});
+ const html=withoutSeed.replace(/(<div id="public-explore-root"[^>]*>)[\s\S]*?(<\/div>\s*(?:<noscript>[\s\S]*?<\/noscript>\s*)?(?=<script (?:data-bank-style-tail|id="receiz-navigation")))/,(_all,start,end)=>{replaced=true;return start+content+end;});
  if(!replaced)throw Error('PUBLIC_MARKET_RENDER_TEMPLATE_INVALID');
  const aligned=alignPreparedPublicNavigation(html,path,content,generation,renderBuild);
  return aligned.replace('<script id="receiz-navigation"',()=>seedScript+'<script id="receiz-navigation"');

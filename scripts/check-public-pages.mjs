@@ -232,12 +232,35 @@ function logicalExampleBanks(content,sharedDocument){
   return[name,view];
  })));
 }
+// Compare the emitted CSS with retained navigation byte-for-byte. Independently
+// replay the initial spans and later rules without evaluating any page script.
+function completeFrameStyles(html, path) {
+  const packet=/<script data-bank-style-tail type="application\/json" id="bankeiz-later-rules">([^<]*)<\/script><script>[^<]*<\/script>/;
+  const match=html.match(packet);
+  if(!match)return html;
+  const [name,runs]=JSON.parse(match[1]);
+  assert.match(name,/^[a-z-]+$/);
+  const opening='<style data-public-page-style="'+name+'">';
+  const start=html.indexOf(opening)+opening.length;
+  assert.ok(start>=opening.length&&start<html.indexOf('</head>')&&match.index>html.indexOf('<body'),path);
+  const end=html.indexOf('</style>',start),initial=html.slice(start,end);
+  let offset=0,css='';
+  for(const part of runs){
+    if(typeof part==='string'){css+=part;continue;}
+    assert.ok(Number.isSafeInteger(part)&&part>0);
+    css+=initial.slice(offset,offset+part);
+    offset+=part;
+  }
+  assert.equal(offset,initial.length,path+' uses the entire initial sheet');
+  assert.ok(css.length>initial.length,path+' defers only later rules');
+  return html.slice(0,start)+css+html.slice(end,match.index)+html.slice(match.index+match[0].length);
+}
 for (const [path, entry] of Object.entries(navigation.pages)) {
   // Feed is a dedicated immersive document; its lean navigation and first paint
   // have their own assertions below. Existing guide documents remain identical.
   if(path==='/feed/'||path==='/discover/')continue;
   const routeHtml=await readFile(`dist${path}index.html`,'utf8');
-  const output = await readFile(`dist${path}index.html`, 'utf8');
+  const output = completeFrameStyles(routeHtml,path);
   if(entry.content.includes('class="site-footer"'))assert.ok(entry.content.includes(expectedFooter(path,entry.head)),`Carried footer differs at ${path}`);
   if(agenticFinanceEntrances.includes(path)){
     const retained=expandNavigation(decodeNavigationEnvelope(output.match(navigationPattern)[1]).navigation);
@@ -252,12 +275,12 @@ for (const [path, entry] of Object.entries(navigation.pages)) {
       assert.equal(withoutExampleBanks(local.content),withoutExampleBanks(complete.content));
       assert.deepEqual(logicalExampleBanks(local.content,output),logicalExampleBanks(complete.content,html));
     }
-    assert.ok(Buffer.byteLength(output)<2_000_000,`Direct ${path} stays under the public HTML budget.`);
+    assert.ok(Buffer.byteLength(routeHtml)<2_000_000,`Direct ${path} stays under the public HTML budget.`);
     continue;
   }
   if(directMarketingPaths.has(path)){
     const intelligenceGuide=intelligenceGuides.find(guide=>guide.path===path);
-    directMarketingSizes.push({path,bytes:assertDirectMarketingEntry(path,output)});
+    directMarketingSizes.push({path,bytes:assertDirectMarketingEntry(path,routeHtml)});
     const directHead=output.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<link\b[^>]*\bdata-public-reading="(?:html|text)"[^>]*>/g,'');
     const expectedHead=withAppAppearance(`<head>${entry.head}</head>`).slice(6,-7);
     assert.equal(directHead,expectedHead,`Direct ${path} keeps the selected head and installs appearance before paint.`);

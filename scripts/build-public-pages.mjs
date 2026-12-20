@@ -1,3 +1,4 @@
+import {openingStyles,firstFrameStyles,collectFrameClasses} from './first-frame-styles.mjs';
 import {androidDownloadPage,androidDownloadContent,readPublicAndroidRelease} from './android-download-page.mjs';
 import {observatoryPage} from './observatory-page.mjs';
 import {emailGuidePage,emailGuideContent,renderEmailExamples} from './email-guide.mjs';
@@ -132,6 +133,7 @@ const guidePageStyles = {
 let bankHtml,verificationFrame,bookingFrame,certificateShell,feedState,discoveryState,bookingExamples,paymentExamples,emailExamples,readingWriter,readingCatalog,visibleCatalog,readingLedger,readingLinks;
 let assetPaths=[];
 const explorerStates=new Map(),ledgerStates=new Map();
+const explorerClasses=new Set();
 const publicPages = {};
 const directFilmFallbacks = new Map();
 function withDirectFilmFallbacks(path, content) {
@@ -174,6 +176,7 @@ try {
   for(const username of new Set([...readingCatalog.items.filter(item=>item.category==='proof'&&item.ownerUsername).map(item=>item.ownerUsername),...(readingCatalog.publicProfileHeads??[]).map(head=>head.profile.username)])){
     if(profilePageUsername(profilePagePath(username))!==username||!selectHeldPublicProfile(username,profileCatalog))continue;
     const content=renderSelectedPublicProfileContent({catalog:profileCatalog,history,capitalization,asOfPulse,generation,profileUsername:username});
+    collectFrameClasses(content,explorerClasses);
     const receivingUsername=selectHeldPublicProfile(username,profileCatalog)?.receivingUsername;
     const html='<!-- bank.profile.document.v1 '+generation+' '+username+(receivingUsername?' '+receivingUsername:'')+' -->'+content;
     await writeFile(profileDirectory+'/'+username+'.html',html);profileCount++;profileBytes+=Buffer.byteLength(html);
@@ -186,7 +189,9 @@ try {
   for(const file of await readdir(assetDirectory))if(/\.json(?:\.gz)?$/.test(file))await unlink(assetDirectory+'/'+file);
   for(const item of [null,...visibleCatalog.items]){
     const key=item?createHash('sha256').update(item.id).digest('hex'):'empty';
-    await writeFile(assetDirectory+'/'+key+'.json.gz',gzipSync(JSON.stringify({schema:'bank.public-asset.first-frame.v1',item,frame,content:frames.renderAssetFirstFrame(item,frame)}),{level:6}));
+    const content=frames.renderAssetFirstFrame(item,frame);
+    collectFrameClasses(content,explorerClasses);
+    await writeFile(assetDirectory+'/'+key+'.json.gz',gzipSync(JSON.stringify({schema:'bank.public-asset.first-frame.v1',item,frame,content}),{level:6}));
   }
   console.log('Prepared actual asset, verification and booking first frames from the existing held inputs.');
   assetPaths=visibleCatalog.items.map(item=>`/asset/${encodeURIComponent(item.id)}/`);
@@ -382,7 +387,7 @@ for (const match of [...entryHtml.matchAll(/<link rel="stylesheet"[^>]*href="([^
   entryHtml = entryHtml.replace(match[0], `<style data-bank-stylesheet="${escape(match[1])}">${css}</style>`);
 }
 const withReadingLink=(html,path)=>{const page=publicPage(path);return page&&!page.noindex?html.replace('</head>',()=>readingLinks('page',page.path)+'</head>'):html;};
-await writeFile('dist/index.html', withReadingLink(entryHtml,'/'));
+await writeFile('dist/index.html', withReadingLink(openingStyles(entryHtml),'/'));
 // An unopened destination carries its real visible rows. Its complete display
 // input is fetched only on first interaction if the reader does not hold it.
 const exploreDestination=explorerStates.get('/explore/');
@@ -425,7 +430,7 @@ for (const [path, page] of Object.entries(documents)) {
     ? document.replace('<html ',`<html data-footer-navigation="${footerNavigationUrl}" data-learn-navigation="${footerStaticPaths.join(' ')}" `).replace('</body>',()=>standaloneRouteIndex+'</body>')
     : document;
   if(directMarketing)assertDirectMarketingEntry(canonicalPath,output);
-  await writeFile(`dist${path}index.html`,output);
+  await writeFile(`dist${path}index.html`,firstFrameStyles(output,canonicalPath,explorerClasses));
 }
 // Static hosts without platform redirects also preserve bookmarked Analytics entries.
 await mkdir('dist/observatory',{recursive:true});
@@ -439,7 +444,7 @@ const libraryResult=await writeClientWorkLibrary({outdir:'dist',pages:clientWork
 }});
 console.log(`Built ${libraryResult.pages} complete static client-work resources and ${libraryResult.downloads} usable text downloads, without app startup payloads.`);
 await mkdir('dist/ledger/proofs',{recursive:true});
-await writeFile('dist/ledger/proofs/index.html',runtimeDocumentHtml(runtimeDocuments.get('/ledger/proofs/'),'ledger'));
+await writeFile('dist/ledger/proofs/index.html',firstFrameStyles(runtimeDocumentHtml(runtimeDocuments.get('/ledger/proofs/'),'ledger'),'/ledger/proofs/'));
 const creatorDocument=await readFile('dist/creators/index.html','utf8');
 await mkdir('dist/circle',{recursive:true});
 await Promise.all(['circle','creator-circle'].map(path=>writeFile('dist/'+path+'/index.html',creatorDocument)));
@@ -454,7 +459,7 @@ await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urls
 console.log(`Prerendered the existing entrance and ${pages.length} public guides; generated canonical sitemap.`);
 
 await mkdir('dist/shares',{recursive:true});
-await writeFile('dist/shares/index.html',runtimeDocumentHtml(runtimeDocuments.get('/shares/'),'explore'));
+await writeFile('dist/shares/index.html',firstFrameStyles(runtimeDocumentHtml(runtimeDocuments.get('/shares/'),'explore'),'/shares/'));
 
 // Build-only public reading. Existing app/navigation documents retain their
 // exact content and runtime; inert alternate links are the only HTML addition.
