@@ -46,7 +46,7 @@ it('can discover updates after an offline registration failure without reinstall
  now=122_000;document.dispatchEvent(new Event('visibilitychange'));await new Promise(resolve=>setImmediate(resolve));expect(checks).toBe(1);stop();
 });
 
-function lifecycle(controlled = true) {
+function lifecycle(controlled = true, canRefreshLaunch?: () => boolean) {
   class Worker extends EventTarget {
     state: ServiceWorkerState = 'installing';
     postMessage = vi.fn();
@@ -65,7 +65,7 @@ function lifecycle(controlled = true) {
   const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
   const reload = vi.fn();
   const updates = createBankAppUpdates();
-  const stop = registerBankWorker(container, { page, document, online: () => true, now: () => 0, warn: vi.fn(), reload }, updates);
+  const stop = registerBankWorker(container, { page, document, online: () => true, now: () => 0, warn: vi.fn(), reload }, updates, canRefreshLaunch);
   const start = () => {
     const worker = new Worker();
     registration.installing = worker;
@@ -83,7 +83,7 @@ function lifecycle(controlled = true) {
     container.controller = worker;
     container.dispatchEvent(new Event('controllerchange'));
   };
-  return { container, registration, reload, updates, stop, start, finish, switchController };
+  return { container, registration, document, reload, updates, stop, start, finish, switchController };
 }
 
 it('offers the fully installed successor and reloads once after the requested worker takes control', async () => {
@@ -156,6 +156,66 @@ it('defers a reload if an account action opens while the update is activating', 
     expect(app.updates.getSnapshot()).toBe('ready');
     settled = true;
     app.updates.apply(() => settled);
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  } finally { app.stop(); }
+});
+
+it('checks an existing registration on launch and reconnect without re-registering or overlapping', async () => {
+  const page = new EventTarget();
+  const document = Object.assign(new EventTarget(), {visibilityState:'visible'});
+  const update = vi.fn(async () => {});
+  const register = vi.fn();
+  const getRegistration = vi.fn(async () => ({update}));
+  const stop = registerBankWorker({controller:{}, register, getRegistration},
+    {page, document, online:() => true, now:() => 0, warn:vi.fn()});
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    expect(getRegistration).toHaveBeenCalledExactlyOnceWith('/');
+    expect(register).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(1);
+    page.dispatchEvent(new Event('online'));
+    page.dispatchEvent(new Event('pageshow'));
+    expect(update).toHaveBeenCalledTimes(2);
+    await new Promise(resolve => setImmediate(resolve));
+    page.dispatchEvent(new Event('pageshow'));
+    expect(update).toHaveBeenCalledTimes(2);
+  } finally { stop(); }
+});
+
+it('only hands off an untouched visible launch and checks again when control changes', async () => {
+  let untouched = true;
+  const app = lifecycle(true, () => untouched);
+  try {
+    await Promise.resolve();
+    app.document.visibilityState = 'hidden';
+    app.document.dispatchEvent(new Event('visibilitychange'));
+    const next = app.start();
+    app.finish(next);
+    expect(next.postMessage).not.toHaveBeenCalled();
+    app.document.visibilityState = 'visible';
+    app.document.dispatchEvent(new Event('visibilitychange'));
+    expect(next.postMessage).toHaveBeenCalledExactlyOnceWith({type:'BANK_APPLY_UPDATE',version:1});
+    untouched = false;
+    app.switchController(next);
+    expect(app.reload).not.toHaveBeenCalled();
+    expect(app.updates.getSnapshot()).toBe('ready');
+    app.updates.apply();
+    expect(app.reload).toHaveBeenCalledTimes(1);
+  } finally { app.stop(); }
+});
+
+it('leaves a failed automatic activation for manual retry without a loop', async () => {
+  const app = lifecycle(true, () => true);
+  try {
+    await Promise.resolve();
+    const next = app.start();
+    next.postMessage.mockImplementationOnce(() => { throw Error('terminated'); });
+    app.finish(next);
+    expect(app.updates.getSnapshot()).toBe('retry');
+    expect(next.postMessage).toHaveBeenCalledTimes(1);
+    expect(app.reload).not.toHaveBeenCalled();
+    app.updates.apply();
+    app.switchController(next);
     expect(app.reload).toHaveBeenCalledTimes(1);
   } finally { app.stop(); }
 });

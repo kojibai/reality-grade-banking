@@ -7,6 +7,7 @@ type Registration = Events & {
 };
 type WorkerContainer = Events & {
   readonly controller?: object | null;
+  getRegistration?(path: string): Promise<Registration | undefined>;
   register(path: string, options: {updateViaCache: 'none'}): Promise<Registration>;
 };
 type UpdateEnvironment = {
@@ -45,8 +46,9 @@ const ACTIVATION_DEADLINE = 15_000;
 
 export function registerBankWorker(
   container: WorkerContainer,
-  environment: UpdateEnvironment = {page: window, document, online: () => navigator.onLine, now: Date.now, warn: console.warn, reload: () => location.reload()},
+  environment: UpdateEnvironment = {page: window, document, online: () => navigator.onLine, now: () => performance.now(), warn: console.warn, reload: () => location.reload()},
   updates = bankAppUpdates,
+  canRefreshLaunch?: () => boolean,
 ) {
   let closed = false;
   let registering = false;
@@ -68,7 +70,13 @@ export function registerBankWorker(
     if (reloading) return;
     if (request) { updates.publish('applying'); return; }
     const worker = waiting();
-    updates.publish(hasNewController() || worker ? (worker && worker === failedWorker ? 'retry' : 'ready') : 'idle');
+    if (worker && worker === failedWorker) { updates.publish('retry'); return; }
+    if (!hasNewController() && !worker) { updates.publish('idle'); return; }
+    if (canRefreshLaunch?.() && environment.document.visibilityState === 'visible' && !registration?.installing) {
+      updates.apply(() => canRefreshLaunch() && environment.document.visibilityState === 'visible');
+      return;
+    }
+    updates.publish('ready');
   };
   const clearRequest = () => {
     if (request) clearTimeout(request.timer);
@@ -120,19 +128,27 @@ export function registerBankWorker(
   const register = async () => {
     registering = true;
     try {
-      const value = await container.register('/sw.js', {updateViaCache: 'none'});
+      // A controlled launch already has a registration. Attach to a waiting
+      // successor locally, even offline. Re-registering an unchanged script
+      // URL doesn't guarantee a fresh check in this document.
+      const held = container.controller && container.getRegistration
+        ? await container.getRegistration('/').catch(() => undefined) : undefined;
+      if (closed) return;
+      const value = held ?? await container.register('/sw.js', {updateViaCache: 'none'});
       if (closed) return;
       registration = value;
       registration.addEventListener?.('updatefound', track);
-      controllerChanged();
-      track();
+      registering = false;
+      if (held) check(true);
+      else track();
     } catch (cause) {
       if (!closed && !container.controller) environment.warn('Offline shell registration unavailable:', cause);
     } finally { registering = false; }
   };
   const check = (foreground = false) => {
     if (!closed) track();
-    if (closed || registering || checkInFlight || environment.document.visibilityState !== 'visible' || !environment.online() || (!foreground && environment.now() - lastCheck < CHECK_INTERVAL)) return;
+    if (closed || registering || reloading || request || registration?.installing || checkInFlight) return;
+    if (environment.document.visibilityState !== 'visible' || !environment.online() || (!foreground && environment.now() - lastCheck < CHECK_INTERVAL)) return;
     lastCheck = environment.now();
     if (!registration) { void register(); return; }
     // Discovery failure leaves the current installed build available.
@@ -143,6 +159,7 @@ export function registerBankWorker(
   };
   container.addEventListener?.('controllerchange', controllerChanged);
   void register();
+  const reconnect = () => check(true);
   const scheduledCheck = () => check();
   const fromCache = (event: Event) => check((event as PageTransitionEvent).persisted === true);
   let hidden = environment.document.visibilityState === 'hidden';
@@ -153,7 +170,7 @@ export function registerBankWorker(
   };
   const interval = setInterval(scheduledCheck, CHECK_INTERVAL);
   environment.page.addEventListener('pageshow', fromCache);
-  environment.page.addEventListener('online', scheduledCheck);
+  environment.page.addEventListener('online', reconnect);
   environment.document.addEventListener('visibilitychange', onVisibility);
 
   return () => {
@@ -164,9 +181,27 @@ export function registerBankWorker(
     registration?.removeEventListener?.('updatefound', track);
     container.removeEventListener?.('controllerchange', controllerChanged);
     environment.page.removeEventListener('pageshow', fromCache);
-    environment.page.removeEventListener('online', scheduledCheck);
+    environment.page.removeEventListener('online', reconnect);
     environment.document.removeEventListener('visibilitychange', onVisibility);
     updates.setApply();
     updates.publish('idle');
   };
+}
+
+// Only the Bank entry opts into hands-free activation. Once the user starts
+// interacting, the existing guarded Update app action owns this document.
+export function registerBankEntry(container: ServiceWorkerContainer) {
+  const launch = location.href;
+  if (!container.controller || location.pathname !== '/' || location.search ||
+      !['', '#account', '#account/profile'].includes(location.hash)) return registerBankWorker(container);
+
+  const interaction = new AbortController();
+  const disarm = () => interaction.abort();
+  for (const event of ['pointerdown', 'keydown', 'click', 'input', 'submit', 'wheel', 'popstate', 'hashchange']) {
+    window.addEventListener(event, disarm, {capture:true, passive:true, signal:interaction.signal});
+  }
+  const untouched = () => !interaction.signal.aborted && location.href === launch &&
+    !document.activeElement?.matches('input, textarea, select, [contenteditable]') && !window.scrollY;
+  const stop = registerBankWorker(container, undefined, bankAppUpdates, untouched);
+  return () => { disarm(); stop(); };
 }

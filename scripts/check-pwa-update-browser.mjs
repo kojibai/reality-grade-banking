@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {build} from 'esbuild';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 
 // Compile the real header and worker client, then deliver two independently
 // integrity-checked shells through the production worker template.
@@ -12,7 +12,7 @@ const bundle = await build({
     contents: `import React from 'react';
       import {createRoot} from 'react-dom/client';
       import {ConsoleShell} from './src/components/ConsoleShell';
-      import {registerBankWorker} from './src/pwa/updates';
+      import {registerBankEntry} from './src/pwa/updates';
       import './src/styles/tokens.css';
       import './src/styles/appearance.css';
       import './src/styles/app.css';
@@ -25,7 +25,7 @@ const bundle = await build({
             <div className="money-actions"><button>Send</button><button>Receive</button></div>
           </section></div>
         </ConsoleShell>);
-      registerBankWorker(navigator.serviceWorker);`,
+      registerBankEntry(navigator.serviceWorker);`,
     resolveDir: process.cwd(),
     loader: 'tsx',
   },
@@ -70,10 +70,17 @@ function release(version) {
 const first = release('A'), next = release('B');
 let deployed = first;
 const successorRequests = [];
+let holdIndex;
+let unavailable = false;
 const server = createServer((request,response) => {
   const path = new URL(request.url,'http://localhost').pathname;
   const resolved = path === '/' ? '/index.html' : path;
   if (deployed === next) successorRequests.push(resolved);
+  if (unavailable) { response.writeHead(503).end(); return; }
+  if (holdIndex && resolved === '/index.html') {
+    holdIndex(response);
+    return;
+  }
   const body = deployed[resolved];
   if (!body) { response.writeHead(404).end(); return; }
   const type = resolved.endsWith('.js') ? 'text/javascript' : resolved.endsWith('.css') ? 'text/css' : 'text/html';
@@ -81,9 +88,68 @@ const server = createServer((request,response) => {
 });
 await new Promise((resolve,reject) => {server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 const origin = 'http://127.0.0.1:' + server.address().port;
+async function checkAutomaticLaunch(browser) {
+  deployed = first;
+  const context = await browser.newContext();
+  const active = await context.newPage();
+  await active.goto(origin + '/#account');
+  await active.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await active.reload();
+  await active.getByRole('button',{name:'Send',exact:true}).click();
+  await active.evaluate(() => localStorage.setItem('held-test-record','retained'));
+
+  // Hold the changed document until the old fully installed app is usable.
+  // No visibility event, manual update, or close of the other tab is needed.
+  deployed = release('C');
+  const pending = new Set();
+  const requested = new Promise(resolve => {
+    holdIndex = response => { pending.add(response); resolve(); };
+  });
+  const launch = await context.newPage();
+  const url = origin + '/#account/profile';
+  await launch.goto(url,{timeout:8000});
+  await launch.getByRole('button',{name:'Account settings'}).waitFor({timeout:8000});
+  assert.equal(await launch.title(),'Bank A');
+  await Promise.race([requested,launch.waitForTimeout(8000)]);
+  assert.ok(pending.size, 'controlled launch must discover the deployment immediately');
+  holdIndex = undefined;
+  for (const response of pending) response.writeHead(200,{'content-type':'text/html'}).end(deployed['/index.html']);
+  await launch.waitForFunction(() => document.title === 'Bank C',undefined,{timeout:12000});
+  assert.equal(launch.url(),url);
+  assert.equal(await active.title(),'Bank A','a busy tab keeps its document');
+  assert.equal(await active.evaluate(path => import(path).then(module => module.default),oldDrawer),'held executable');
+  await active.close();
+
+  // A second deployment waits while this tab is in use. The next launch
+  // finds the verified successor locally even with the origin unavailable.
+  await launch.getByRole('button',{name:'Receive',exact:true}).click();
+  deployed = release('D');
+  await launch.evaluate(() => window.dispatchEvent(new Event('online')));
+  await launch.getByRole('button',{name:'Update app',exact:true}).waitFor({timeout:12000});
+  assert.equal(await launch.title(),'Bank C');
+  unavailable = true;
+  const offline = await context.newPage();
+  await offline.goto(url);
+  await offline.waitForFunction(() => document.title === 'Bank D',undefined,{timeout:12000});
+  await offline.getByRole('button',{name:'Account settings'}).waitFor();
+  assert.equal(await launch.title(),'Bank C');
+  await launch.close();
+  await offline.close();
+  const cold = await context.newPage();
+  await cold.goto(origin+'/');
+  await cold.getByRole('button',{name:'Account settings'}).waitFor();
+  assert.equal(await cold.title(),'Bank D');
+  assert.equal(await cold.evaluate(() => localStorage.getItem('held-test-record')),'retained');
+  await context.close();
+  unavailable = false;
+  console.log(browser.browserType().name()+': immediate held launch, automatic upgrade, active tab protection, waiting upgrade and offline reopen passed.');
+}
+
 let browser;
 try {
   browser = await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE ? {executablePath:process.env.BANK_BROWSER_EXECUTABLE} : {})});
+  await checkAutomaticLaunch(browser);
+  deployed = first;
   const context = await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   const page = await context.newPage();
   await page.goto(origin+'/?entry=installed#account');
@@ -95,6 +161,7 @@ try {
   const other = await context.newPage();
   await other.goto(origin+'/#account');
   await other.getByRole('button',{name:'Account settings'}).waitFor();
+  await other.getByRole('button',{name:'Send',exact:true}).click();
 
   await page.bringToFront();
   // Chromium can update the layout viewport one frame before vw units.
@@ -187,6 +254,11 @@ try {
   await reopened.getByRole('button',{name:'Account settings'}).waitFor();
   assert.equal(await reopened.title(),'Bank B','a cold offline reopen uses the activated shell');
   assert.equal(await reopened.evaluate(() => localStorage.getItem('held-test-record')),'retained');
+  if (process.env.BANK_WEBKIT === '1') {
+    await browser.close();
+    browser = await webkit.launch({headless:true});
+    await checkAutomaticLaunch(browser);
+  }
   console.log('PWA update preserved layout, offline reopen, route, stored state, and the other open window.');
 } finally {
   await browser?.close();
