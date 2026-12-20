@@ -42,7 +42,7 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,poolId?:st
    if(active&&settledView)session.rememberTotal(total,walletUnits);
  },[active,settledView,total,walletUnits,session]);
  const history=(receipts as CurrencySnapshot).observations?.get(position?.id??id??neuronAssetId);
- const holding=position?.source&&'nativeAsset'in position.source?position.source:undefined;
+ const holding=position?.historySource;
  const observations=useMemo(()=>positionHistory(history,holding),[history,holding]);
  const latest=observations?.at(-1);
  const source=position?.source;

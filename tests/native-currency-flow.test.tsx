@@ -956,3 +956,58 @@ it('opens in USD with every wallet trade and keeps wallet cost separate from per
    expect(read).toHaveBeenCalledOnce();
  }finally{await act(async()=>root.unmount());offline.mockRestore();}
 });
+
+it.each([0,1,2])('keeps %i earlier connected Wallet positions when a newer receipt supplies the current balance offline',async count=>{
+ const {useNeuronBalance}=await import('../src/features/messages/useNeuronBalance');
+ const {NeuronHoldings}=await import('../src/features/messages/NeuronHoldings');
+ const {selectNativeAssetHoldings}=await import('../src/receiz/native-asset-holding');
+ const {walletPointTime}=await import('../src/receiz/wallet-series');
+ const host=document.createElement('div'),root=createRoot(host);
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ const currency={...heldCurrency().nativeAsset!.currency!,policy:{kind:'fixed-reserve-pool' as const,preset:'currency' as const,
+   issuerControls:true as const,issueOnPurchase:true as const,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+ const positions=Array.from({length:count},(_,i)=>{
+   const held=heldCurrency();
+   held.executionDigest=String(i+1).repeat(64);
+   Object.assign(held.nativeAsset!,{currency,assetId:neuronAssetId,symbol:'NEU',custody:'connected-wallet',
+     sourceKaiUPulse:String((100+20000*i)*1e6),quantityMicro:String((i+1)*1e6)});
+   return held;
+ });
+ const held=selectNativeAssetHoldings(positions.reverse());
+ const receipt={transactionId:'latest',kaiUPulse:'40100000000',
+   review:{request:{kind:'buy-currency',quantityMicro:'1000000'},terms:{debitUsdCents:'1',neuronQuote:{priceMicros:10000}}},
+   assetAfter:{id:neuronAssetId,ownerQuantityMicro:'3000000',status:'active',currency}} as unknown as NativeAssetReceipt;
+ const observations=new Map<string,CurrencyObservation[]>();
+ appendCurrencyObservation(observations,receipt);
+ const receipts=Object.assign([receipt],{observations});
+ const read=vi.fn(async()=>receipts),deposits=vi.fn(async()=>held);
+ const identity={binding:{},operations:{},readHeldDeposits:deposits,knownDeposits:()=>held,
+   connectedCurrencyReceipts:{read,known:()=>receipts}} as unknown as OpenIdentity;
+ function Chart(){
+   const balance=useNeuronBalance(identity,true);
+   return <NeuronHoldings balance={balance} prices={[[100,8000],[20100,9000],[40100,10000]]}/>;
+ }
+ const svg=()=>host.querySelector('svg')!;
+ const tap=(label:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===label)!.click());
+ try{
+   await act(async()=>root.render(<Chart/>));
+   if(!count){
+     expect(svg().getAttribute('aria-label')).toContain('from 0.03 to 0.03');
+     expect(svg().hasAttribute('data-range-start')).toBe(false);
+     return;
+   }
+   expect(svg().getAttribute('aria-label')).toContain('from 0.01 to 0.03');
+   const start=Date.parse(walletPointTime('100000000'));
+   expect(Number(svg().getAttribute('data-range-start'))).toBe(start);
+   await tap('1D');
+   expect(Number(svg().getAttribute('data-range-start'))).toBeGreaterThan(start);
+   await tap('All');await tap('NEU');
+   expect(Number(svg().getAttribute('data-range-start'))).toBe(start);
+   expect(svg().getAttribute('aria-label')).toContain('from 1 to 3');
+   for(const key of ['Home','ArrowRight']){
+     await act(async()=>{svg().dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));});
+   }
+   expect(host.querySelector('[role="status"] strong')?.textContent).toBe(count+' NEU');
+   expect(read).toHaveBeenCalledOnce();expect(deposits).toHaveBeenCalledOnce();
+ }finally{await act(async()=>root.unmount());offline.mockRestore();}
+});

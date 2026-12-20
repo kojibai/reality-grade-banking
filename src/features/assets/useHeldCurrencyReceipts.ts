@@ -93,5 +93,8 @@ export function heldNeuronPosition(sources:readonly HeldDeposit[],receipts:reado
  const policy=current.currency?.policy;
  if(current.status!=='active'||policy?.kind!=='fixed-reserve-pool'||policy.neuronSpreadBps!==50)return;
  const quantity='ownerQuantityMicro'in current?current.ownerQuantityMicro:current.quantityMicro;
- return {id,quantity,supplyMicro:current.supplyMicro,source};
+ // A newer receipt selects the current spendable position. The prior
+ // connected holding still carries this Wallet's earlier quantity changes.
+ const historySource=asset?.custody==='connected-wallet'&&asset.symbol==='NEU'?held:undefined;
+ return {id,quantity,supplyMicro:current.supplyMicro,source,historySource};
 }

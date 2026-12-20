@@ -62,8 +62,15 @@ export function appendCurrencyObservation(histories:Map<string,CurrencyObservati
 // Use the exact quantities between locally executed operations as well.
 export type CurrencyPositionPoint = Readonly<{kai:string;quantity:string;head:string}>;
 export function positionHistory(history:readonly CurrencyObservation[]|undefined,source?:HeldDeposit){
- const changes=source?.currencyPositions;
- if(!changes?.length)return history;
+ let changes=source?.currencyPositions;
+ if(!changes?.length){
+   // The selector omits the redundant list for a single position. Once
+   // a later receipt arrives, the holding itself is a historical point.
+   const asset=source?.nativeAsset,last=history?.at(-1);
+   if(!last||asset?.custody!=='connected-wallet'||!asset.currency||!source?.executionDigest||
+      BigInt(asset.sourceKaiUPulse)>=BigInt(last.kai))return history;
+   changes=[{kai:asset.sourceKaiUPulse,quantity:asset.quantityMicro,head:source.executionDigest}];
+ }
  const result:CurrencyObservation[]=[];
  let i=0;
  for(const point of changes){
