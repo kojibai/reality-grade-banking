@@ -59,7 +59,17 @@ owner approves. [Pricing, context and market evidence](releases/11.0.0.md)
 | **258 rebuilt JavaScript outputs** | The local SDK rebuild reproduces the distributed outputs from the supplied sources. |
 | **One verified receipt across repeated views** | Three simultaneous opens share two signature checks. Twenty more opens add zero checks and zero network requests in the [restart test](../tests/display-kai.test.ts). |
 
-The [verification record](releases/13.0.0-qualification.md) identifies the
+## What survives an interruption in Bankeiz 14
+
+| Interruption | What remains available | Executable check |
+| --- | --- | --- |
+| A payment service stops answering while the phone stays online | An approved instruction retains the recipient, amount and reference. A timed retry targets only interrupted entries. | [Deferred sends](../tests/wallet-send-deferred.test.ts) |
+| A deposit response disappears | The device retains the Original and signed claim. Recovery checks the receipt before resubmission. | [Received Notes](../tests/note-received-deposits.test.ts) |
+| A buyer taps during a receipt lookup | Counter keeps the recovery action through the initial inspection. | [Checkout](../tests/hosted-checkout-ui.test.tsx) |
+| A provider disconnects | The account preserves the available record history and keeps provider balances separate. | [Connections](../tests/connections.test.tsx) |
+| A public page loads through a slow link | The first view receives the styles it uses first. The rest of the document restores the full cascade. | [Shared templates](../tests/first-frame-styles.test.ts) |
+
+The [verification record](releases/14.0.0-qualification.md) identifies the
 precise software and test scope. Production qualification requires separate
 live evidence for the named operator, capability, payment path, hardware
 and build. The current reference assessment reports missing live proof.

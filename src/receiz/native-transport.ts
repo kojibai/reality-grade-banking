@@ -1,4 +1,4 @@
-import {markTransportFailure} from './payment-recovery';
+import {markTransportFailure} from './payment-recovery.js';
 import {COUNTER_PRODUCT_PATH,permittedCounterProductQuery} from './counter/product-links.js';
 import {isOriginalPurchasePath,ORIGINAL_TRANSFER_ROUTE} from './original-checkout-path.js';
 import {governanceCursorKey} from './governance-cursor.js';

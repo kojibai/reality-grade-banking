@@ -1,9 +1,9 @@
 # Release process
 
-[Bankeiz 13.0.0](releases/13.0.0.md) uses the coordinated Receiz 130.1.0
-packages. See [qualification](releases/13.0.0-qualification.md) for the
+[Bankeiz 14.0.0](releases/14.0.0.md) uses the coordinated Receiz 130.2.0
+packages. See [qualification](releases/14.0.0-qualification.md) for the
 evidence, [release history](releases/README.md) for prior versions, and
-[publication copy](releases/13.0.0-briefing.md) for public communication.
+[publication copy](releases/14.0.0-briefing.md) for public communication.
 
 Compare the remote tag with the local tag before building a commit inventory.
 Use the published commit when they differ. Preserve existing local tags.
@@ -54,7 +54,7 @@ Public Ledger releases must also follow [public-ledger-release.md](public-ledger
 
 ## Coordinated SDK, MCP and AI Skills release
 
-The current Bankeiz 13 source uses Receiz 130.2.0. Preserve supported earlier files, verifier paths and pending recovery coordinates during every upgrade.
+The current Bankeiz 14 source uses Receiz 130.2.0. Preserve supported earlier files, verifier paths and pending recovery coordinates during every upgrade.
 
 1. Pin the same exact published version of `@receiz/sdk`, `@receiz/mcp-server` and `@receiz/ai-skills` together; update and review the lockfile. Review the actual package changelogs, schemas, documentation and tool/skill contracts.
 2. Update the matching retained native source distribution and provenance manifest, original source/license notices, generated verifier/note modules and their hashes. Keep previous artifact formats/resources required to reopen existing files. The version-specific native rebuild/resource scripts, receiver profile and financial/account-proof format guards require deliberate compatibility review. Do not change a supported proof's version field to relabel it.

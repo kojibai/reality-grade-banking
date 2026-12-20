@@ -1,0 +1,2069 @@
+{
+  "schema": "bankeiz.release-source-inventory.v1",
+  "scope": "Published v13.0.0 through the Bankeiz 14.0.0 application checkpoint. Release materials and evidence follow this checkpoint.",
+  "baseline": {
+    "tag": "v13.0.0",
+    "commit": "ffc242917044e1838ae1e99fcd6f302de1343c78",
+    "tree": "8836ce7d73a332dd889df1899cd9506fc3d36522"
+  },
+  "head": {
+    "commit": "1bccdf13dac421b3c1b3d4f19cd90b2a6aa1da3e",
+    "tree": "c5af1a149a4f311b3839982a610ce33a124933a1"
+  },
+  "counts": {
+    "reachableCommits": 28,
+    "netChangedFileRecords": 449
+  },
+  "commitsOldestFirst": [
+    {
+      "sha": "7649c2a262c5be327e0541c1e881279534851eb5",
+      "tree": "dd34bec9936add937e82472d64ba52491d986bfe",
+      "parents": [
+        "ffc242917044e1838ae1e99fcd6f302de1343c78"
+      ],
+      "authoredAt": "2026-12-19T16:06:31-05:00",
+      "subject": "Record Bankeiz 13 verification, refresh offline kits and finish enrollment before test teardown"
+    },
+    {
+      "sha": "4911a9bb56d2fb4a0d5ce5e1e6cc060e1c470baf",
+      "tree": "6477d600993e1b0414846d02e693dfc964bdf54c",
+      "parents": [
+        "7649c2a262c5be327e0541c1e881279534851eb5"
+      ],
+      "authoredAt": "2026-12-19T17:05:04-05:00",
+      "subject": "Launch Creator Circle and a fully narrated, chapter-linked Bankeiz walkthrough"
+    },
+    {
+      "sha": "a743a2b6cc92ca78e25126c955c29dbe62e4ddfb",
+      "tree": "0f986269135a4387cac983e1111a1709ae1ea75c",
+      "parents": [
+        "4911a9bb56d2fb4a0d5ce5e1e6cc060e1c470baf"
+      ],
+      "authoredAt": "2026-12-19T17:17:54-05:00",
+      "subject": "Keep the eight audience guides intact and place Creator Circle beside Get paid"
+    },
+    {
+      "sha": "136e0f6c1adc8dcfd01e2e59ea55d8e87b60e29d",
+      "tree": "29968eb78c255bf39b8a43ab762306af594ced8f",
+      "parents": [
+        "a743a2b6cc92ca78e25126c955c29dbe62e4ddfb"
+      ],
+      "authoredAt": "2026-12-19T18:10:16-05:00",
+      "subject": "Place the walkthrough after the foundations, keep film links in the same tab and refine Receiz ID narration"
+    },
+    {
+      "sha": "9dd08f2660bc682856955114816b88c36c794fb4",
+      "tree": "16e7d88f48f1dc12beecea3d253df5e219a45b74",
+      "parents": [
+        "136e0f6c1adc8dcfd01e2e59ea55d8e87b60e29d"
+      ],
+      "authoredAt": "2026-12-19T19:59:39-05:00",
+      "subject": "Connect 45 sealed Bankeiz film Originals to the walkthrough, feed and retained public history"
+    },
+    {
+      "sha": "e5df872695675bf357de70be2035d362f83fcb0b",
+      "tree": "c5a2cbbd2679b658244d3c95b877bd5859af8814",
+      "parents": [
+        "9dd08f2660bc682856955114816b88c36c794fb4"
+      ],
+      "authoredAt": "2026-12-19T20:30:23-05:00",
+      "subject": "Show owned currencies on Account and connect trading, holdings history and expandable activity to Ledger"
+    },
+    {
+      "sha": "a339d42e091d19c2d31ea4ba5ddcbf4cbba55d5d",
+      "tree": "4ee2d2b672a3fccbc0f26a6466fbcdd49ffddc9e",
+      "parents": [
+        "e5df872695675bf357de70be2035d362f83fcb0b"
+      ],
+      "authoredAt": "2026-12-19T21:04:11-05:00",
+      "subject": "Show held currency positions on reopen and apply private transfer notifications through the verified reader"
+    },
+    {
+      "sha": "d1ae407f6972b17b65be0dc72dd44dfa19d88596",
+      "tree": "79b83a85dcd571554bc23163af9622e6d41f23e3",
+      "parents": [
+        "a339d42e091d19c2d31ea4ba5ddcbf4cbba55d5d"
+      ],
+      "authoredAt": "2026-12-19T21:45:20-05:00",
+      "subject": "Bring Creator Circle into Identity with asset creation, first-tap films and retained public navigation"
+    },
+    {
+      "sha": "9cadc3e14b8635a32572bef511b622c022c36c28",
+      "tree": "e59b205905fe9f06f723bf37babff25b5d2bc265",
+      "parents": [
+        "d1ae407f6972b17b65be0dc72dd44dfa19d88596"
+      ],
+      "authoredAt": "2026-12-19T22:48:40-05:00",
+      "subject": "Add private Connections, sealed receipt copies and opt-in merchant payment choices"
+    },
+    {
+      "sha": "11567b09bd124aa936b85f37296c912552227308",
+      "tree": "6604f247b6fdbb27c2cb00dca7b3455f6da7f1b7",
+      "parents": [
+        "9cadc3e14b8635a32572bef511b622c022c36c28"
+      ],
+      "authoredAt": "2026-12-19T23:04:36-05:00",
+      "subject": "Bundle twelve provider marks inside Connections and open each view at the top"
+    },
+    {
+      "sha": "9ac6e7d055a06b173b1b345370181d80f5867043",
+      "tree": "1a62a8d82597c2e3f391bded4d2aa6a4e19e9cad",
+      "parents": [
+        "11567b09bd124aa936b85f37296c912552227308"
+      ],
+      "authoredAt": "2026-12-19T23:33:35-05:00",
+      "subject": "Import ChatGPT and Claude exports for private offline Twin search and reviewed excerpts"
+    },
+    {
+      "sha": "d46ee822e1fa5e38ad5329d86b836d62e45e94a5",
+      "tree": "1010780f2cce05e5e632c8a73286e411262c9ba1",
+      "parents": [
+        "9ac6e7d055a06b173b1b345370181d80f5867043"
+      ],
+      "authoredAt": "2026-12-19T23:57:01-05:00",
+      "subject": "Sync private imported chats and search controls across devices with the same Receiz ID"
+    },
+    {
+      "sha": "16b34f1534b282206036dd47d0546335d9530cd9",
+      "tree": "2de5ad58b44a403e3d066a0fd85dd83b43fbcc86",
+      "parents": [
+        "d46ee822e1fa5e38ad5329d86b836d62e45e94a5"
+      ],
+      "authoredAt": "2026-12-20T00:19:23-05:00",
+      "subject": "Resolve appearance files in DOM tests and bundle exact provider logos in browser fixtures"
+    },
+    {
+      "sha": "be419819eb818443a5975c5557b1692ef797fc1b",
+      "tree": "03c784b9aba3f038bde679a6af7b03d8b8a84b18",
+      "parents": [
+        "16b34f1534b282206036dd47d0546335d9530cd9"
+      ],
+      "authoredAt": "2026-12-20T00:54:16-05:00",
+      "subject": "Require all public capture checks and reject skipped tests in every CI shard"
+    },
+    {
+      "sha": "8c08f1cde9474e76ba4f10cfaff66cc442e29b27",
+      "tree": "bdc09500a728e0289b2fbad0c0db916a1d988d14",
+      "parents": [
+        "be419819eb818443a5975c5557b1692ef797fc1b"
+      ],
+      "authoredAt": "2026-12-20T01:35:22-05:00",
+      "subject": "Omit sports cards from Bankeiz browsing and previews while preserving ownership and market cap"
+    },
+    {
+      "sha": "8218d0ec5d97e001c48e1a139c5aa305919ae522",
+      "tree": "e56ab09379c81c8909d327bd6dcca696183b9efc",
+      "parents": [
+        "8c08f1cde9474e76ba4f10cfaff66cc442e29b27"
+      ],
+      "authoredAt": "2026-12-20T02:47:17-05:00",
+      "subject": "Keep Connections current across devices and pair provider-hosted bookings without delaying account setup"
+    },
+    {
+      "sha": "5fe15c08ca51debe6cecc900b782bb4ce14af663",
+      "tree": "b92e17a0868701f8bd1cff3f440f26c4ad7d59f4",
+      "parents": [
+        "8218d0ec5d97e001c48e1a139c5aa305919ae522"
+      ],
+      "authoredAt": "2026-12-20T04:38:40-05:00",
+      "subject": "Show paused QuickBooks disconnects and retry without losing invoice history"
+    },
+    {
+      "sha": "e5619bbdd4cac66a6c0531bd3301500636c488cd",
+      "tree": "a27f490f3478546b10f32f1502ba0b35db46e727",
+      "parents": [
+        "5fe15c08ca51debe6cecc900b782bb4ce14af663"
+      ],
+      "authoredAt": "2026-12-20T05:03:33-05:00",
+      "subject": "Show Coming soon for pending connections and distinguish failed returns from cancellations"
+    },
+    {
+      "sha": "9e186ae941a98e216c66bc7f44f55d5fa67d7ef8",
+      "tree": "bb4cd5040c21dc75ab1abdb43d65ffb7340b050a",
+      "parents": [
+        "e5619bbdd4cac66a6c0531bd3301500636c488cd"
+      ],
+      "authoredAt": "2026-12-20T05:43:19-05:00",
+      "subject": "Complete provider connections automatically without displaying or copying a code"
+    },
+    {
+      "sha": "22787df229f77b0a7acc2739cca36b7c1e45c276",
+      "tree": "4114de1c50d0f4441e33edc1d8a4b4e102052bdf",
+      "parents": [
+        "9e186ae941a98e216c66bc7f44f55d5fa67d7ef8"
+      ],
+      "authoredAt": "2026-12-20T10:03:57-05:00",
+      "subject": "Refresh untouched Bankeiz launches from verified updates without delaying offline entry"
+    },
+    {
+      "sha": "3c294dbd85ebac7c5fa06e45d2d7864122d4e1d2",
+      "tree": "f2b0bdcf63f17888326b9d382547aa8ee48823ef",
+      "parents": [
+        "22787df229f77b0a7acc2739cca36b7c1e45c276"
+      ],
+      "authoredAt": "2026-12-20T11:51:44-05:00",
+      "subject": "Restore currency history and automatic creator links while trimming repeated session work"
+    },
+    {
+      "sha": "624c8944eb727f7e208544fa94a36d5722f66d71",
+      "tree": "45ab042915ea7eb19b58f4dba5786594af47dfc6",
+      "parents": [
+        "3c294dbd85ebac7c5fa06e45d2d7864122d4e1d2"
+      ],
+      "authoredAt": "2026-12-20T12:11:39-05:00",
+      "subject": "Use the owner-bound Receiz seal for account genesis and PNG when the global Kai reader is unavailable"
+    },
+    {
+      "sha": "fe78d1ee688033a65e92f515b287c1ff1ec431fe",
+      "tree": "d57ffd9a3aa847769b022dca8c9a9260e9867c67",
+      "parents": [
+        "624c8944eb727f7e208544fa94a36d5722f66d71"
+      ],
+      "authoredAt": "2026-12-20T12:41:02-05:00",
+      "subject": "Use verified Kai continuity for held views and owner-bound exports"
+    },
+    {
+      "sha": "a829219f70d1f58110037ff32d6a1630242b2f48",
+      "tree": "87b15721f129a0c9c17d1589b1e38eaf7e6c018d",
+      "parents": [
+        "fe78d1ee688033a65e92f515b287c1ff1ec431fe"
+      ],
+      "authoredAt": "2026-12-20T17:00:21-05:00",
+      "subject": "Align Bankeiz with Receiz 130.2.0 and retain verified Ledger Kai for display"
+    },
+    {
+      "sha": "8621ac137e2d4915ed1836cc3b270768f888d931",
+      "tree": "681164acdb88538909c6333d79a0b886d50876d2",
+      "parents": [
+        "a829219f70d1f58110037ff32d6a1630242b2f48"
+      ],
+      "authoredAt": "2026-12-20T17:31:13-05:00",
+      "subject": "Paint held Bankeiz views before later styles and preserve the exact cascade on navigation"
+    },
+    {
+      "sha": "bc9ea631e20f4d54d89daf484ef6dd7789e8d3e8",
+      "tree": "d2169239c341e6070ba051b615229c79b94e7faa",
+      "parents": [
+        "8621ac137e2d4915ed1836cc3b270768f888d931"
+      ],
+      "authoredAt": "2026-12-20T17:45:02-05:00",
+      "subject": "Preserve fast Counter recovery taps during inspection and load only public status"
+    },
+    {
+      "sha": "e332ad414700172a702e9e6bdd43d9fb1791414a",
+      "tree": "e3c6fa4e086c9fd208b2ce31124e3ead1b48d602",
+      "parents": [
+        "bc9ea631e20f4d54d89daf484ef6dd7789e8d3e8"
+      ],
+      "authoredAt": "2026-12-20T17:49:36-05:00",
+      "subject": "Record 8,429 passing Bankeiz tests for first paint and Counter recovery"
+    },
+    {
+      "sha": "1bccdf13dac421b3c1b3d4f19cd90b2a6aa1da3e",
+      "tree": "c5af1a149a4f311b3839982a610ce33a124933a1",
+      "parents": [
+        "e332ad414700172a702e9e6bdd43d9fb1791414a"
+      ],
+      "authoredAt": "2026-12-20T18:09:56-05:00",
+      "subject": "Recover interrupted Wallet sends and Note deposits through their original approvals"
+    }
+  ],
+  "netChangedFiles": [
+    {
+      "status": "M",
+      "path": ".github/workflows/verify.yml"
+    },
+    {
+      "status": "M",
+      "path": "CHANGELOG.md"
+    },
+    {
+      "status": "M",
+      "path": "CONFORMANCE.md"
+    },
+    {
+      "status": "M",
+      "path": "README.md"
+    },
+    {
+      "status": "M",
+      "path": "THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "status": "M",
+      "path": "branding/site-footer.d.mts"
+    },
+    {
+      "status": "M",
+      "path": "branding/site-footer.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs-app/articles/developers.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs-app/articles/foundations.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs-app/articles/order-payments.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs-app/articles/shared.mjs"
+    },
+    {
+      "status": "M",
+      "path": "docs/README.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/account-entry-frozen-invariants.md"
+    },
+    {
+      "status": "A",
+      "path": "docs/bankeiz-tour.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/conformance/integration-and-assessment.md"
+    },
+    {
+      "status": "A",
+      "path": "docs/creator-circle.md"
+    },
+    {
+      "status": "A",
+      "path": "docs/public-ledger-handoff.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/public-sdk-schemas.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/release-process.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/releases/13.0.0-qualification.md"
+    },
+    {
+      "status": "M",
+      "path": "docs/releases/README.md"
+    },
+    {
+      "status": "A",
+      "path": "docs/verification/2026-12-20-receiver-reference-130.2.0.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/README.md"
+    },
+    {
+      "status": "M",
+      "path": "institution/accept-payments.md"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-independent-assessment.schema.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-independent-assessment.template.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-protocol.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/conformance-report.template.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/digital-payments.md"
+    },
+    {
+      "status": "M",
+      "path": "institution/note-qualification-report.template.json"
+    },
+    {
+      "status": "M",
+      "path": "institution/receiver-profile.json"
+    },
+    {
+      "status": "M",
+      "path": "integrations/payments/README.md"
+    },
+    {
+      "status": "M",
+      "path": "integrations/payments/package.json"
+    },
+    {
+      "status": "M",
+      "path": "native/README.md"
+    },
+    {
+      "status": "M",
+      "path": "native/manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/offline-resources/kai-proof-worker.mjs"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/package.json"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/currentRelease.generated.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/kaiRecovery.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/offlineKaiProof.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/offlineKaiProver.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/offlineSealImplementation.js"
+    },
+    {
+      "status": "A",
+      "path": "native/receiz/packages/receiz-sdk/src/portableLedgerKai.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/publicFunctionInventory.generated.ts"
+    },
+    {
+      "status": "A",
+      "path": "native/receiz/packages/receiz-sdk/src/publicLedgerStatement.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/v124Kai.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/receiz/packages/receiz-sdk/src/v125KaiAuthority.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/sdk-release-baselines/v130/app/lib/kai/liveProofKai.ts"
+    },
+    {
+      "status": "M",
+      "path": "native/vault/packages/receiz-sdk/src/currentRelease.generated.ts"
+    },
+    {
+      "status": "M",
+      "path": "package-lock.json"
+    },
+    {
+      "status": "M",
+      "path": "package.json"
+    },
+    {
+      "status": "A",
+      "path": "public/bankeiz-tour/chapters.json"
+    },
+    {
+      "status": "A",
+      "path": "public/bankeiz-tour/day.en.vtt"
+    },
+    {
+      "status": "A",
+      "path": "public/bankeiz-tour/day.mp4"
+    },
+    {
+      "status": "A",
+      "path": "public/connections-return.html"
+    },
+    {
+      "status": "A",
+      "path": "public/connections-return.js"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/circle.css"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/circle.js"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/creator-circle-v1.png"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/examples.js"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/index.html"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/intro.en.vtt"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/intro.mp4"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/poster.webp"
+    },
+    {
+      "status": "A",
+      "path": "public/creator-circle/watch.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-add-a-store-product.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-agent-story.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-agent-walkthrough.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-ask-your-twin.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-book.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-business-studio.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-check-held-note.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-check-received-payment.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-choose-a-time.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-client-workspace.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-create-an-original.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-earn-from-originals.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-follow-the-next-payment.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-get-paid.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-how-value-works.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-identity-in-hand.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-inspect-a-public-original.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-keep-meeting-record.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-learn.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-let-the-work-open-doors.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-offline-banking.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-open-the-proof.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-payment-confidence.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-payment-record.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-payment-review.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-protect-a-vault.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-public-original.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-public-profile.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-publish-a-store-product.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-receipt-record.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-receive-directly.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-recovery-story.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-recovery-walkthrough.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-replay-a-calculation.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-review-before-sending.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-set-booking-hours.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-set-up-your-twin.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-share-a-checkout-link.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-sign-and-inspect-an-original.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-spot-a-changed-copy.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-vault-story.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/films/bankeiz-vault-walkthrough.mp4"
+    },
+    {
+      "status": "A",
+      "path": "public/integrations/bankeiz-payments-0.3.2.tgz"
+    },
+    {
+      "status": "M",
+      "path": "public/integrations/index.json"
+    },
+    {
+      "status": "A",
+      "path": "public/integrations/receiz.json"
+    },
+    {
+      "status": "A",
+      "path": "public/learn/bank-tour.js"
+    },
+    {
+      "status": "A",
+      "path": "public/learn/film-origin.css"
+    },
+    {
+      "status": "M",
+      "path": "public/learn/learn.js"
+    },
+    {
+      "status": "M",
+      "path": "public/llms.txt"
+    },
+    {
+      "status": "M",
+      "path": "public/native/asset-publication.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/asset-publication.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/business-seal.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/business-seal.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/identity-artwork.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/offline-notes.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/offline-notes.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/receiver-verifier.v129.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/native/receiver-verifier.v129.mjs"
+    },
+    {
+      "status": "M",
+      "path": "public/native/receiver-verifier.v129.mjs.map"
+    },
+    {
+      "status": "M",
+      "path": "public/native/vault.v1.manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/participant-media/participant.mp4"
+    },
+    {
+      "status": "M",
+      "path": "public/receiz-public-chart-history.json"
+    },
+    {
+      "status": "M",
+      "path": "public/receiz-public-market.json"
+    },
+    {
+      "status": "M",
+      "path": "public/receiz-public-share-chart-history.json"
+    },
+    {
+      "status": "M",
+      "path": "public/social/manifest.json"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/THIRD_PARTY_NOTICES.md"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/build.json"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/inspector.js"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/inspector.js.map"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/verify.html"
+    },
+    {
+      "status": "M",
+      "path": "public/vote/qualifications/election.zip"
+    },
+    {
+      "status": "M",
+      "path": "public/vote/qualifications/treasury.zip"
+    },
+    {
+      "status": "M",
+      "path": "scripts/accept-money-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/app-appearance.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/bank-tour.css"
+    },
+    {
+      "status": "A",
+      "path": "scripts/bank-tour.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/bankeiz-tour.txt"
+    },
+    {
+      "status": "M",
+      "path": "scripts/booking-guide-dev.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/browser-fixture-build.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-license-notices.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-offline-shell.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-public-delivery-output.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-public-market-render-build.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-public-pages.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/build-source-archive.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-account-entry-browser.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/check-creator-circle-browser.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/check-currency-session-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-invoice-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-public-live-updates.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-public-pages.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-pwa-update-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-source-archive.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/check-vitest-complete.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/compact-navigation.d.mts"
+    },
+    {
+      "status": "M",
+      "path": "scripts/compact-navigation.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/conformance-baseline.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/cooperative-page.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/creator-narration.txt"
+    },
+    {
+      "status": "A",
+      "path": "scripts/film-feed.css"
+    },
+    {
+      "status": "A",
+      "path": "scripts/film-feed.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/film-originals.json"
+    },
+    {
+      "status": "A",
+      "path": "scripts/film-originals.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/film-routes.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/film-watch-pages.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/first-frame-styles.d.mts"
+    },
+    {
+      "status": "A",
+      "path": "scripts/first-frame-styles.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/identity-continuity-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/independent-bank-page.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/learn-template.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/navigation-envelope.d.mts"
+    },
+    {
+      "status": "M",
+      "path": "scripts/navigation-envelope.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/opening-shell.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/originals-qualification-assets.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/prepare-tour-screens.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/reality-grade-page.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/render-bankeiz-tour.py"
+    },
+    {
+      "status": "A",
+      "path": "scripts/render-creator-circle.mjs"
+    },
+    {
+      "status": "A",
+      "path": "scripts/social/creator-circle.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/source-files.d.mts"
+    },
+    {
+      "status": "M",
+      "path": "scripts/source-files.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/user-guide-page-dev.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/value-explainer-assets.mjs"
+    },
+    {
+      "status": "M",
+      "path": "server/asset-preview.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/native-account.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/prepared-dependent-documents.tsx"
+    },
+    {
+      "status": "M",
+      "path": "server/profile-preview.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/profile-runtime/public-market-render-build.json"
+    },
+    {
+      "status": "M",
+      "path": "server/public-booking-conversation.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/public-market-document.tsx"
+    },
+    {
+      "status": "M",
+      "path": "server/public-market-preparation.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/public-reading.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/twin-upgrade.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/twin-workspace.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/App.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/checkout/HostedCheckout.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/checkout/ProductCheckout.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/components/ActionSheets.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/components/ValueChart.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/conformance/coverage.json"
+    },
+    {
+      "status": "M",
+      "path": "src/conformance/reference.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/content/conformance-baseline.json"
+    },
+    {
+      "status": "M",
+      "path": "src/content/conformance-reference-status.json"
+    },
+    {
+      "status": "A",
+      "path": "src/content/creator-playbook.d.mts"
+    },
+    {
+      "status": "A",
+      "path": "src/content/creator-playbook.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/content/learning-pages.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/content/meeting-ui.generated.json"
+    },
+    {
+      "status": "M",
+      "path": "src/content/product-ui.generated.json"
+    },
+    {
+      "status": "M",
+      "path": "src/content/public-asset-titles.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/core/asset-return.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/core/money.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/core/routes.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/core/useBank.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/core/useScrollReveal.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/ChatHistory.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/ConnectionEntry.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/Connections.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/CreatorCircle.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/FundedWalletPayments.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/IdentityProfile.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/LiveAccount.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/LiveActions.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/LivePayments.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/MerchantCounter.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/WalletSendOperation.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/account/account-investment-value.css"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/connection-return.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/connections.css"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/creator-circle.css"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/creator-session.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/SOURCES.md"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/anthropic.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/calendar.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/gemini.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/gmail.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/hubspot.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/index.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/openai.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/paypal.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/quickbooks.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/salesforce.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/shopify.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/square.svg"
+    },
+    {
+      "status": "A",
+      "path": "src/features/account/provider-marks/stripe.svg"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/CurrencyAssets.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/CurrencySheet.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/LiveAssets.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/currency-rows.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/assets/currency-sheet.css"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/useHeldAssetSources.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/useHeldCurrencyReceipts.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/booking/PublicBookingPage.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/invoices/InvoiceComposer.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/ledger/CurrencyActivity.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/ledger/CurrencyActivityDetail.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/Ledger.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/ledger/currency-records.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/useLedgerValueSource.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/Market.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/MarketCalculationDetails.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/MarketFeedPopover.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/PublicObjectRow.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/messages/NeuronHoldings.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/NeuronPreview.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/TwinCreditsPanel.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/TwinUpgradePanel.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/TwinWorkspacePanel.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/neuron-days.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/proposals/ProposalCard.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/messages/useCurrencyPortfolio.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/features/messages/useNeuronBalance.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/voting/GovernanceDetail.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/invoice/InvoicePage.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/invoice/InvoicePayment.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/main.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/observatory/NetworkAtlas.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/presentation/navigation-envelope.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/public-discover/Discover.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-discover/discovery-index.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/ProfileCollection.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/PublicAssetPage.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/PublicExplorer.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/PublicProfilePage.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-feed/PublicFeed.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-feed/feed-items.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/public-feed/feed-source.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/pwa/sw.template.js"
+    },
+    {
+      "status": "M",
+      "path": "src/pwa/updates.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/account-history-direction.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/account-name.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/account-showcase.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/chat-continuity.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/chat-import.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/collectibles.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/connections.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/conversation-sources.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/counter/product-checkout.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/counter/status.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/counter/transport.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/creator-invite.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/creator-report.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/currency-delivery.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/currency-display.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/currency-ledger-view.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/currency-observations.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/deposit-source.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/generated/chart-valuation.mjs"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/held-source-view.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/identity-creation-stage.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/identity-image.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/identity-record-export.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/identity-vault.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/invoice-sharing.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/market-categories.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/merchant-checkout.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/messaging-retention.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset-holding.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-identity.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-transport.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/new-account-genesis.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/note-received-deposits.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/offline-proof-build.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/organizer-types.ts"
+    },
+    {
+      "status": "A",
+      "path": "src/receiz/payment-recovery.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/prepared-public-page-path.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/proof-library.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-asset-manifest.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-booking-request.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-booking.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-ledger-continuity.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-ledger-statement.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-market.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/receipt-snapshot.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/twin-credits-session.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/twin-history-display.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/twin-upgrade.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/twin-workspace.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/usePrivateHistory.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/usePublicMarket.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/vault/export.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/vault/manager.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/vault/note-manager.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/wallet-nearby-receive.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/wallet-send-deferred.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/wallet-send.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/value-explainer/main.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/accept-money.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/account-entry-freeze.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/account-history-direction-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/account-investments-first-paint.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/asset-preview.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/asset-publication-build.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/audience-pages.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/bankeiz-tour.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/browser-fixture-build.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/browser/merchant-counter.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/build-demo-verifier.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/certificate-live-page.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/chat-import.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/collectibles-assets.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/compact-navigation-styles.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/conformance-contract.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/connections.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/creator-circle.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/currency-delivery.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/discovery-index.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/docs-boundaries.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/docs-manual-build.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/docs-operating-guide.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/feed-without-collectibles.test.tsx"
+    },
+    {
+      "status": "A",
+      "path": "tests/first-frame-styles.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/fixtures/account-entry-frozen.ts.txt"
+    },
+    {
+      "status": "M",
+      "path": "tests/fixtures/asset-publication-freeze.json"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/capitalization.json.br"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/ledger-membership.json.br"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/ledger-prepared.json.br"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/ledger-shell.html.br"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/manifest.json"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/membership.json.br"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/quotes.json.br"
+    },
+    {
+      "status": "A",
+      "path": "tests/fixtures/public-captures/sports.json.br"
+    },
+    {
+      "status": "M",
+      "path": "tests/funded-wallet-payments.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/held-source-view.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/helpers/public-captures.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/hosted-checkout-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/identity-creation-stage.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/identity-record-export.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/learning-pages.test.ts"
+    },
+    {
+      "status": "A",
+      "path": "tests/ledger-display-kai.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/ledger-economy.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/live-market.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/market-cap-calculation-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/market-feed-known-update.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-account-transport.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-asset-holding.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-asset-public.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-currency-flow.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-deposit-owner.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-identity-creation-image.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-identity-holdings-refresh.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-legacy-asset-source.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/navigation-envelope.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/neuron-history.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/note-received-deposits.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/owned-public-cards.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/prepared-public-ledger.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/private-history-hook.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/profile-current-cap.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-asset-manifest.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-booking-page.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-discover.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-feed-return.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-feed-source.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-held-reuse-alignment.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-history-patch.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-ledger-continuity.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-market-hook.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-market-seed-continuity.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-material-window.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-membership-persistence.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-original-parts.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-pricing-checkpoint.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-reading.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-runtime-fingerprint.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-sdk-schemas.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-sports-parts.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-sports-retention.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/pwa-updates.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/receiz-release.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/release-materials.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/scroll-reveal-default.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/site-footer.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/twin-upgrade.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/twin-workspace-relay.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/user-guide.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/valuation-frequency.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/value-explainer-ui.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/vault-note-manager.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/vault-route-entry.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/wallet-nearby-connection.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/wallet-send-deferred.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/wallet-send.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "vercel.json"
+    }
+  ]
+}

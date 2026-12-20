@@ -4,6 +4,20 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
+## 14.0.0 — One identity across a proof-native economy
+
+[Release notes](docs/releases/14.0.0.md) · [Operating evidence](docs/releases/14.0.0-qualification.md) · [Application changes](docs/releases/14.0.0-commit-inventory.json)
+
+Bankeiz brings identity, money, ownership, commerce, communication, intelligence
+and governance together under an open standard for independent verification.
+Receiz 130.2.0 carries verified Ledger history between devices. Wallet resumes
+interrupted work with the original payment reference. Connections brings
+outside receipts into the account and keeps provider funds separate. Currency
+holders see activity as it arrives. Private imports extend Twin search.
+Creator Circle connects all 45 film Originals to a practical demonstration
+of ownership. Shared first-paint templates bring held pages forward, and Counter
+preserves an early recovery tap. CI rejects skipped tests across every shard.
+
 ## 13.0.0 — Verified history survives a timer reset
 
 [Published December 19, 2026](https://github.com/kojibai/reality-grade-banking/releases/tag/v13.0.0) · `ffc24291`

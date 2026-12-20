@@ -2076,7 +2076,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "9dba1a7a18384b78d796b3b9d8da1900e476e7b1fd924414fe48491862f4e279"
+      "sha256": "9a5bc394258bcfa14eb325294d6fd3bdec91294c00658f21d535e40e53e624d5"
     },
     {
       "path": "public/native/offline-notes.v129.manifest.json",
@@ -2248,7 +2248,7 @@
     },
     {
       "path": "src/receiz/native-transport.ts",
-      "sha256": "4646ae2c5522f4e87196d7a2023f485510ef6eedaed305cbec9a7b190702d2e7"
+      "sha256": "6de8a6e9a9e31e36a180ee824090d99c55db9a42fdf366a8161d9e637d04efdd"
     },
     {
       "path": "src/receiz/neuron-funding.ts",
@@ -2317,6 +2317,10 @@
     {
       "path": "src/receiz/payment-qr.ts",
       "sha256": "3d484996da6b5d5a8592e14cc5299541f3df328ca9bdd8dd0d0f157a7055505d"
+    },
+    {
+      "path": "src/receiz/payment-recovery.ts",
+      "sha256": "9f06caf5a3834ddf8d581bd7043216efe442fdee8fc62ea2407402e89fc7b08b"
     },
     {
       "path": "src/receiz/people-search.ts",
@@ -2441,20 +2445,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "32d3bdf3911ecc876dcb9659544aeaddf09b8aedc86ca1d925c6432c54c6538c",
-      "bytes": 11809112
+      "sha256": "7e16d51b950f82586c8ee05d73f451953cf5bbc9d4eacfe05cf309f130ae33d4",
+      "bytes": 11809117
     },
     "inspector.js.map": {
-      "sha256": "87c5b5130de89fb80c2d4368f1772124fdf34c7ae609b179d41226d064d9d0db",
-      "bytes": 31095041
+      "sha256": "489ff7be40fb89857c3e66cf508050d4317e1769dea274805c1a3dd62e5715ef",
+      "bytes": 31097216
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "e02b6b0ec30fc02ce4683ec98f66ab2575442759fc9cdcd37b4ce9d05b9e2e9c",
-      "bytes": 11813962
+      "sha256": "8da92b568d8ef46bb5a148e85b48909d31f40ce3893199f734293d2675122380",
+      "bytes": 11813967
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",

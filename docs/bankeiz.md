@@ -263,14 +263,29 @@ request. Keep each refusal as well as each success.
 | --- | --- | --- |
 | Product and operations | [Operating manual](https://docs.bankeiz.com/) and [capabilities](current-function-boundaries.md) | Which services work with these devices and connections? |
 | Engineering | [SDK](https://docs.bankeiz.com/sdk/), [MCP](https://docs.bankeiz.com/mcp/), [agent skills](https://docs.bankeiz.com/ai-skills/) and [native sources](../native/README.md) | Do we reproduce the reader and preserve its decisions in our own interface? |
-| Public sector and institutional reviewers | [Pilot protocol](releases/13.0.0-briefing.md#design-a-limited-pilot) and [qualification](../institution/qualification.md) | Which operator, device, permission and recovery evidence remains outstanding? |
+| Public sector and institutional reviewers | [Pilot protocol](releases/14.0.0-briefing.md#design-a-limited-pilot) and [qualification](../institution/qualification.md) | Which operator, device, permission and recovery evidence remains outstanding? |
 | Independent evaluators | [Profile](../institution/receiver-profile.json), [coverage](../src/conformance/coverage.json) and [assessment procedure](conformance/independent-assessment-procedure.md) | Does another team reproduce the decisions and replay the same inputs? |
-| Publishers and research teams | [Reading routes](../public/llms.txt) and [versioned evidence](../public/releases/13.0.0.json) | Which exact record supports the claim, when was it observed and what does it leave open? |
+| Publishers and research teams | [Reading routes](../public/llms.txt) and [versioned evidence](../public/releases/14.0.0.json) | Which exact record supports the claim, when was it observed and what does it leave open? |
 
 The [source distribution](../SOURCE.md) gives recipients the corresponding
 implementation. The [license](../LICENSE), [brand policy](../TRADEMARKS.md)
 and [conformance policy](../CONFORMANCE.md) govern different responsibilities.
 A new operator must qualify its actual deployment, custody and execution.
+
+## A working example across the system
+
+Start with [the walkthrough](https://bankeiz.com/learn/#tour). Open a film
+Original, inspect its public history and save the sealed file. Search for
+`@bankeiz` in Explore to see the collection under the same profile. The
+[film inventory](../scripts/film-originals.json) identifies each enclosing
+record and its media. An owner shares a profile through [Creator Circle](creator-circle.md).
+A buyer, a subscriber and a referrer each receive a distinct record.
+
+The same account brings outside services into view through Connections.
+Customers pay through the selected channel. The provider holds its balance.
+Wallet retains its own funding history. A private Twin uses the context the
+owner selects. When a connection breaks, the signed records and saved
+payment references give each participant a starting point for recovery.
 
 ## How the system grew
 
@@ -289,6 +304,7 @@ A new operator must qualify its actual deployment, custody and execution.
 | [11](releases/11.0.0.md) | Measure Twin compute in Neurons, allocate it to visitors and sell products, Originals and appointments through a profile. |
 | [12](releases/12.0.0.md) | Carry verified history across interruptions, deliver changed public records and merge new Ledger activity into the existing order. |
 | [13](releases/13.0.0.md) | Resume local valuations from a signed receipt after a timer reset while keeping execution authority separate. |
+| [14](releases/14.0.0.md) | Recover an interrupted payment, bring existing providers into the account, inspect currency ownership and follow a signed work from publication to sale. |
 
 Each row links to its historical scope. See the [release index](releases/README.md)
 for version-specific publication and qualification records.

@@ -1,12 +1,12 @@
 # Bankeiz Creator Circle
 
-[Creator Circle](/public/creator-circle/index.html) · [Walkthrough production notes](bankeiz-tour.md)
+[Creator Circle](https://bankeiz.com/creators/) · [Walkthrough production notes](bankeiz-tour.md)
 
 A photographer shares a finished portrait. A parent books a session. Another photographer opens the same profile to learn how the booking works and chooses a paid plan. One portfolio connects a sale and an introduction. Each has its own receipt or report.
 
 ## The first post
 
-1. Open **Account → Profile → Creator Circle** and choose **Get my free link**. Receiz issues or retrieves the code. Joining requires no paid plan or audience threshold.
+1. Open **Creator Circle** in Identity. The dashboard loads the profile link, disclosure and QR automatically. Joining requires no paid plan or audience threshold.
 2. Check the public profile in a separate window. Choose one public example and show the part that solved a problem. Keep the private project, customer information and recovery files out of the recording.
 3. Pick a caption, copy the link or download the profile QR. Put the disclosure beside the invitation. Say it aloud and show it in the video. Use the platform's paid promotion tools where applicable. The [FTC disclosure guide](https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers) covers US examples.
 4. Follow the invitation from a second device. The viewer explores the profile, chooses the invitation and reviews the code on their plan. Free browsing starts no checkout.
