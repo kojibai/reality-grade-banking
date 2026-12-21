@@ -1,3 +1,4 @@
+import {registerFeedVideo} from '../features/media/video-handoff';
 import {usePublicObjectArtwork} from '../features/media/usePublicObjectArtwork';
 import {createContext,useContext,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode,type RefObject} from 'react';
 import {feedMediaPositions as positions,saveFeedMediaPosition as save} from './feed-media-positions';
@@ -22,11 +23,19 @@ export function FeedVideo({item,muted,onMute,controls}:{item:PublicMarketItem;mu
    if(video.getAttribute('src')!==source)video.src=source;
    if(permitsFeedAutoplay())void video.play().catch(()=>setPaused(true));
   },()=>setError(true));
-  return()=>{releasePlayback?.();if(video.readyState>=1)save(item.id,video.currentTime);video.pause();video.removeAttribute('src');video.load();releaseSource();};
+  const release=registerFeedVideo(item.id,item.originalDigest,url,video,()=>{
+   video.removeAttribute('src');video.load();releaseSource();
+  });
+  return()=>{
+   releasePlayback?.();
+   if(video.readyState>=1)save(item.id,video.currentTime);
+   video.pause();release();
+  };
  },[item.id,item.originalDigest,url,mime]);
  if(!stream)return null;
  const toggle=()=>{const video=ref.current;if(!video)return;if(video.paused)void video.play().catch(()=>setPaused(true));else video.pause();};
- return <><video ref={ref} className="feed-video" src={initialSource} poster={poster??undefined} playsInline muted={muted} loop preload="metadata" aria-label={item.title} onLoadedMetadata={event=>{const video=event.currentTarget;setDuration(Number.isFinite(video.duration)?video.duration:0);if(positions[item.id]&&positions[item.id]<video.duration)video.currentTime=positions[item.id];}} onTimeUpdate={event=>{setTime(event.currentTarget.currentTime);save(item.id,event.currentTarget.currentTime);}} onPlay={()=>setPaused(false)} onPause={()=>setPaused(true)} onError={()=>setError(true)}/><div className="feed-video-tools" hidden={!controls}><button className="feed-icon" aria-label={muted?'Unmute video':'Mute video'} onClick={onMute}>{muted?<VolumeX/>:<Volume2/>}</button></div><div className="feed-video-transport" hidden={!controls}><button className="feed-icon" aria-label={paused?'Play video':'Pause video'} onClick={toggle}>{paused?<Play/>:<Pause/>}</button>{duration>0&&<input type="range" aria-label="Seek video" min="0" max={duration} step=".1" value={Math.min(time,duration)} onChange={event=>{if(ref.current)ref.current.currentTime=Number(event.target.value);}}/>}{error&&<button className="feed-media-retry" onClick={()=>{setError(false);ref.current?.load();toggle();}}>Play again</button>}</div></>;
+ // The removable host belongs to Feed even after the decoder moves to the asset.
+ return <><span style={{display:'contents'}}><video ref={ref} className="feed-video" src={initialSource} poster={poster??undefined} playsInline muted={muted} loop preload="metadata" aria-label={item.title} onLoadedMetadata={event=>{const video=event.currentTarget;setDuration(Number.isFinite(video.duration)?video.duration:0);if(positions[item.id]&&positions[item.id]<video.duration)video.currentTime=positions[item.id];}} onTimeUpdate={event=>{setTime(event.currentTarget.currentTime);save(item.id,event.currentTarget.currentTime);}} onPlay={()=>setPaused(false)} onPause={()=>setPaused(true)} onError={()=>setError(true)}/></span><div className="feed-video-tools" hidden={!controls}><button className="feed-icon" aria-label={muted?'Unmute video':'Mute video'} onClick={onMute}>{muted?<VolumeX/>:<Volume2/>}</button></div><div className="feed-video-transport" hidden={!controls}><button className="feed-icon" aria-label={paused?'Play video':'Pause video'} onClick={toggle}>{paused?<Play/>:<Pause/>}</button>{duration>0&&<input type="range" aria-label="Seek video" min="0" max={duration} step=".1" value={Math.min(time,duration)} onChange={event=>{if(ref.current)ref.current.currentTime=Number(event.target.value);}}/>}{error&&<button className="feed-media-retry" onClick={()=>{setError(false);ref.current?.load();toggle();}}>Play again</button>}</div></>;
 }
 type AudioPlayback={state:Pick<ReturnType<typeof useProofAudio>['state'],'paused'|'time'|'duration'|'message'>;seek(time:number):void};
 type MusicContext={queue:readonly PublicMarketItem[];continuation?:()=>Promise<readonly PublicMarketItem[]>};

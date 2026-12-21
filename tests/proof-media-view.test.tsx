@@ -397,3 +397,32 @@ it.each(['audio','video'] as const)('reopens held %s offline without starting th
   expect(host.innerHTML).not.toContain(stream.url);
  }finally{await act(async()=>root.unmount());connection.mockRestore();}
 });
+
+it.each(['/asset/film/','/explore/#object/film','/#market/public/film'])('preserves the exact already playing film through %s and repeat renders offline',async path=>{
+ const {passVideo}=await import('../src/features/media/video-handoff');
+ const publicSource={kind:'public' as const,url:'https://receiz.com/api/profile/originals/download?receizId=film&kind=original',digest:source.digest};
+ const stream={assetId:'film',itemId:'film',url:'https://receiz.com/video/clip.mp4',mimeType:'video/mp4'};
+ const host=document.createElement('div'),root=createRoot(host),initial=location.href,previous=history.state;
+ const player=document.createElement('video'),release=vi.fn();
+ player.src=stream.url;player.currentTime=12;
+ const load=vi.spyOn(HTMLMediaElement.prototype,'load').mockImplementation(()=>{});
+ vi.spyOn(HTMLMediaElement.prototype,'pause').mockImplementation(()=>{});
+ vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ try{
+  history.replaceState({publicObjectId:'film'},'',path);
+  expect(passVideo('film',source.digest,stream.url,player,release)).toBe(true);
+  for(const title of ['Film','Updated title']){
+   await act(async()=>root.render(<ProofMedia source={publicSource} title={title} publicVideo={{...stream}} autoOpen={path.startsWith('/asset/')}/>));
+   expect(host.querySelector('video')).toBe(player);
+   expect(player.currentTime).toBe(12);
+   expect(player.getAttribute('aria-label')).toBe(title);
+  }
+  expect(load).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+  expect(release).not.toHaveBeenCalled();
+  await act(async()=>root.render(<ProofMedia source={{...publicSource,digest:'b'.repeat(64)}} title="New edition" publicVideo={stream}/>));
+  expect(host.querySelector('video')).toBeNull();
+  expect(release).toHaveBeenCalledTimes(1);
+ }finally{act(()=>root.unmount());history.replaceState(previous,'',initial);}
+ expect(release).toHaveBeenCalledTimes(1);
+});

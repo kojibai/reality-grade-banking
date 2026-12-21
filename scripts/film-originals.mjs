@@ -66,7 +66,7 @@ export async function filmFeedScript(films,media=Object.keys(originals())){
   const entry=entries.get(key);
   const title=entry?.title??(key==='/bankeiz-tour/day'?'A day with Bankeiz':'Creator Circle');
   const poster=entry?.options?.poster??(entry?key+'.webp':key==='/bankeiz-tour/day'?'/films/bankeiz-learn.webp':'/creator-circle/poster.webp');
-  return {title,poster,media:key,path:filmOriginal(key).path};
+  return {title,poster,media:key,path:filmOriginal(key).path,sourceDigest:filmOriginal(key).sourceDigest};
  });
  const [script,styles]=await Promise.all(['film-feed.mjs','film-feed.css'].map(name=>readFile(join('scripts',name),'utf8')));
  const code=script+'\nexport const showCreatorFilm=installFilmFeed('+JSON.stringify(editions)+','+JSON.stringify(styles)+');\nexport function init(){}\n';

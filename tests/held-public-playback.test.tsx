@@ -65,3 +65,55 @@ it('retains the existing remote playback role when custody is empty and refuses 
   expect(ready).toHaveBeenCalledTimes(1);
  }finally{release();}
 });
+
+it.each(['feed-first','asset-first'])('moves the Feed decoder across roots (%s) and retains its Blob until departure',async order=>{
+ vi.stubGlobal('indexedDB',{});
+ const release=vi.fn();
+ projection.retain.mockReturnValueOnce(release);
+ projection.read.mockResolvedValue({payloadObjectUrl:'blob:held-video',payloadMimeType:'video/mp4',sealedArtifactSha256Hex:digest});
+ vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue();
+ vi.spyOn(HTMLMediaElement.prototype,'pause').mockImplementation(()=>{});
+ const reload=vi.spyOn(HTMLMediaElement.prototype,'load').mockImplementation(()=>{});
+ const {ProofStreamingVideo}=await import('../src/features/media/ProofStreamingVideo');
+ const host=document.createElement('div'),root=createRoot(host),item=media('video');
+ const destination=document.createElement('div'),asset=createRoot(destination);
+ const start=location.href;
+ try{
+  history.replaceState(null,'','/feed/');
+  await act(async()=>root.render(<FeedVideo item={item} controls muted onMute={()=>{}}/>));
+  const video=host.querySelector('video')!;
+  await vi.waitFor(()=>expect(video.getAttribute('src')).toBe('blob:held-video'));
+  video.currentTime=7;
+  history.replaceState(null,'','/asset/video/');
+  if(order==='feed-first')act(()=>root.render(null));
+  await act(async()=>asset.render(<ProofStreamingVideo itemId={item.id} digest={digest} url={playbackUrl} title="Film"/>));
+  if(order==='asset-first')act(()=>root.render(null));
+  expect(destination.querySelector('video')).toBe(video);
+  expect(video.currentTime).toBe(7);
+  expect(video.controls).toBe(true);
+  expect(video.loop).toBe(false);
+  expect(reload).not.toHaveBeenCalled();
+  expect(release).not.toHaveBeenCalled();
+  expect(projection.read).toHaveBeenCalledTimes(1);
+ }finally{act(()=>{root.unmount();asset.unmount();});history.replaceState(null,'',start);}
+ expect(release).toHaveBeenCalledTimes(1);
+});
+
+it('drops mismatched, replaced and abandoned players before any other asset uses them',async()=>{
+ const {passVideo,takeVideo}=await import('../src/features/media/video-handoff');
+ const video=document.createElement('video'),release=vi.fn(),start=location.href;
+ video.src='blob:held-video';
+ try{
+  history.replaceState(null,'','/asset/video/');
+  const offer=()=>passVideo('video',digest,playbackUrl,video,release);
+  expect(passVideo('other',digest,playbackUrl,video,release)).toBe(false);
+  expect(offer()).toBe(true);
+  expect(takeVideo('video','b'.repeat(64),playbackUrl)).toBeUndefined();
+  expect(offer()).toBe(true);
+  expect(takeVideo('video',digest,playbackUrl+'-other')).toBeUndefined();
+  offer();offer();
+  history.replaceState(null,'','/feed/');
+  window.dispatchEvent(new Event('receiz-bank:surface'));
+  expect(release).toHaveBeenCalledTimes(4);
+ }finally{history.replaceState(null,'',start);}
+});
