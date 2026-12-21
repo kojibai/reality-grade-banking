@@ -2104,7 +2104,7 @@
     },
     {
       "path": "src/core/money.ts",
-      "sha256": "54e4313e1f476ef59b5f73149110ed29508a964dd3d3a3f6813bcb58d5b40439"
+      "sha256": "8e8db033af9848c4becef8a053f51d130e3b938a4e126705e8166a7fa426e727"
     },
     {
       "path": "src/receiz/account-proof-png.ts",
@@ -2449,8 +2449,8 @@
       "bytes": 11809117
     },
     "inspector.js.map": {
-      "sha256": "4b19efff442a1248c0d752630b48b026ff2175d73e802245e003166c972c1c4c",
-      "bytes": 31097675
+      "sha256": "dd2b9c2410b63715eb85296de006d8cbe70ce4a538f9002b4bbce573fa73040c",
+      "bytes": 31097739
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",

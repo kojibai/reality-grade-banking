@@ -3,9 +3,11 @@ export const CHART_PERIODS: readonly ChartPeriod[] = ['ALL', '1D', '1W', '1M', '
 const spans: Record<Exclude<ChartPeriod, 'ALL'>, number> = { '1D': 1, '1W': 7, '1M': 31, '3M': 93, '1Y': 366 };
 export interface ChartTimeRange { start: number; end: number; }
 /** Keep each selected window distinct, bounded by the actual source beginning. */
-export function chartPeriodBounds(points: readonly { at: string }[], period: ChartPeriod): ChartTimeRange | undefined {
+export function chartPeriodBounds(points: readonly { at: string|number }[], period: ChartPeriod): ChartTimeRange | undefined {
   if (!points.length) return undefined;
-  const end = Date.parse(points.at(-1)!.at), first = Date.parse(points[0].at);
+  const firstAt=points[0].at,lastAt=points.at(-1)!.at;
+  const first=typeof firstAt==='number'?firstAt:Date.parse(firstAt);
+  const end=typeof lastAt==='number'?lastAt:Date.parse(lastAt);
   const start = period === 'ALL' ? first : Math.max(first, end - spans[period] * 86_400_000);
   return Number.isFinite(start)&&Number.isFinite(end)&&end>=start?{start,end}:undefined;
 }

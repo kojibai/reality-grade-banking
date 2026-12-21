@@ -1077,3 +1077,19 @@ it('retains an earlier signed position before a later total without inventing a 
    [[100,8000],[17000,9000],[20000,9500]],undefined,9500,307n);
  expect(points.map(p=>[p.units,p.price])).toEqual([[300n,8000],[300n,9000],[307n,9500]]);
 });
+
+it('preserves fractional Kai labels in numeric chart windows without parsing ISO strings per point',async()=>{
+ const {walletPointTime}=await import('../src/receiz/wallet-series');
+ const {chartPeriodBounds}=await import('../src/core/chart-history');
+ const coords=['10000123','15000000500001','15000001999999','15000002267193','15030000999999'];
+ const positions=coords.map((kai,i)=>({kai,quantity:BigInt(i+1)*1000000n}));
+ const reference=coords.map(kai=>({at:walletPointTime(kai)}));
+ const parse=vi.spyOn(Date,'parse');
+ try{
+   const rows=holdingSeries(positions,5n,coords.at(-1),[]);
+   const bounds=chartPeriodBounds(rows,'1D');
+   expect(parse).not.toHaveBeenCalled();
+   expect(rows.map(p=>new Date(p.at).toISOString())).toEqual(reference.map(p=>p.at));
+   expect(bounds).toEqual(chartPeriodBounds(reference,'1D'));
+ }finally{parse.mockRestore();}
+});

@@ -43,6 +43,17 @@ it('invalidates cached Ledger calculation inputs when only the carried frequency
  const before=parseMarketCapSource(JSON.parse(readFileSync(new URL('../public/receiz-public-capitalization.json',import.meta.url),'utf8'))),after=structuredClone(before);
  after.valueRows.find(row=>row.marketItem?.livePulseSeed)!.marketItem!.livePulseSeed!.frequencyHz=843.362;
  expect(sameLedgerValueInputs(before,after)).toBe(false);
+ let visits=0;
+ const rows=new Proxy(before.valueRows,{get(target,key,receiver){
+  if(key==='0')visits++;
+  return Reflect.get(target,key,receiver);
+ }});
+ const held={...before,valueRows:rows};
+ for(let i=0;i<100;i++)expect(sameLedgerValueInputs(held,{...held})).toBe(true);
+ expect(visits).toBe(0);
+ sameLedgerValueInputs(held,{...held,serverPulse:held.serverPulse+1});
+ expect(visits).toBeGreaterThan(0);
+ expect(sameLedgerValueInputs(held,after)).toBe(false);
 });
 it.each(['129.0.0','129.5.0','129.1.9','130.0.0','130.1.0','130.2.0'])('retains the carried version %s and frequency as reproducible receipt operands',sdk=>{
  expect(readLedgerValuationTrace({sdk,seed})).toMatchObject({sdk,seed:{frequencyHz:seed.frequencyHz}});

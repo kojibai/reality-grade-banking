@@ -88,6 +88,19 @@ it('uses the same personal currency groups for Activity and the Ledger, includin
    await act(async()=>root.render(<Ledger active={false} currencyActivity={{node:portal,receipts,sources:[]}} onCurrencyLedger={open}
      personalHistory={{records,available:true,completeAtSealedHead:true}}/>));
    expect(portal.querySelectorAll('.asset-row')).toHaveLength(5);
+   // Opening one receipt must not reformat its siblings. A changed
+   // source with the very same ID still updates its visible quantity.
+   const time=vi.spyOn(await import('../src/receiz/ledger-inspection'),'ledgerRecordedTime');
+   try{
+     const toggle=()=>act(async()=>portal.querySelector<HTMLButtonElement>('.asset-row')!.click());
+     await toggle();await toggle();
+     expect(time.mock.calls.filter(([r])=>r.sourceId==='sale'||r.sourceId==='sent')).toHaveLength(0);
+     const changed=records.map(r=>r.sourceId==='sale'?{...r,details:{...r.details,currency:{...currency,quantityMicro:'7000000',tradeUsdCents:'45'}}}:r);
+     await act(async()=>root.render(<Ledger active={false} currencyActivity={{node:portal,receipts,sources:[]}} onCurrencyLedger={open}
+       personalHistory={{records:changed,available:true,completeAtSealedHead:true}}/>));
+     expect(portal.textContent).toContain('7 FIELD');
+     expect(time.mock.calls.some(([r])=>r.sourceId==='sale')).toBe(true);
+   }finally{time.mockRestore();}
    await click('Bought');
    await act(async()=>portal.querySelector<HTMLButtonElement>('.asset-row')!.click());
    const detail=portal.querySelector('.currency-event-detail')!;

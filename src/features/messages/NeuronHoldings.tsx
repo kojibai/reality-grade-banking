@@ -1,5 +1,5 @@
 import {useMemo,useState,useSyncExternalStore} from 'react';
-import {walletPointTime} from '../../receiz/wallet-series';
+import {marketUPulseTime} from '../../receiz/market-projection/coordinates';
 import {epochMsFromPulse} from '../../../native/receiz/app/utils/kai_pulse';
 import {ValueChart,Periods,type ChartPeriod} from '../../components/ValueChart';
 import {chartDateLabel,chartPeriodBounds} from '../../core/chart-history';
@@ -10,8 +10,8 @@ import {neuronValue,type NeuronBalance} from './useNeuronBalance';
 import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
 import type {Point} from './neuron-pulse';
 
-type Reading={at:string;units:bigint;price?:number;current?:boolean};
-const stamp=(pulse:number)=>new Date(Number(epochMsFromPulse(pulse))).toISOString();
+type Reading={at:number;units:bigint;price?:number;current?:boolean};
+const stamp=(pulse:number)=>Number(epochMsFromPulse(pulse));
 const pulseOf=(kai:string)=>Number(BigInt(kai)/1000000n);
 const empty:readonly CurrencyObservation[]=[];
 
@@ -24,7 +24,7 @@ export function holdingSeries(history:readonly Pick<CurrencyObservation,'kai'|'q
  let cursor=0;
  function add(pulse:number,coordinate?:string){
    if(units===undefined)return;
-   const at=coordinate?walletPointTime(coordinate):stamp(pulse);
+   const at=coordinate?marketUPulseTime(coordinate):stamp(pulse);
    if(rows.at(-1)?.at===at)rows.pop();
    rows.push({at,units,price});
  }
@@ -101,7 +101,7 @@ export function NeuronHoldings({balance,prices,head,mark}:{
  const series=useMemo(()=>{
    const first=usd?rows.findIndex(row=>row.price!==undefined):0;
    const points=first<0?[]:first?rows.slice(first):rows;
-   return {points,times:points.map(row=>Date.parse(row.at)),
+   return {points,times:points.map(row=>row.at),
      values:points.map(row=>usd?Number(neuronValue(row.units,row.price!))/100:Number(row.units))};
  },[rows,usd]);
  const {range:shown,points,values,times}=useMemo(()=>{

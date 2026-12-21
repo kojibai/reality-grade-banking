@@ -1,4 +1,5 @@
 import {build} from 'esbuild';
+import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import assert from 'node:assert/strict';
@@ -54,11 +55,27 @@ const app=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
  `},bundle:true,external:['/notes/*'],loader:{'.ttf':'dataurl'},write:false,outfile:'session.js',format:'esm',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'pdf-url',setup(b){
   b.onLoad({filter:/pdf\.worker\.min\.mjs$/},()=>({contents:"export default '/worker.mjs'"}));
 }}]});
+// Serve the packaged resources too. Repeated 404s fill Chrome's error
+// log, disable the held valuation path and distort retained heap readings.
+const worker=await build({entryPoints:['src/receiz/public-network-worker.ts'],bundle:true,write:false,format:'esm'});
+const resources=new Map([
+ ['/neuron.png',['image/png',await readFile('public/neuron.png')]],
+ ['/receiz-public-capitalization.json',['application/json',await readFile('public/receiz-public-capitalization.json')]],
+ ['/public-network-worker.ts',['text/javascript',worker.outputFiles[0].contents]]
+]);
+const reads=new Map(),missing=new Set();
 const server=createServer((req,res)=>{
+ res.setHeader('Content-Security-Policy',"default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'");
+ const resource=resources.get(req.url);
+ if(resource){
+   reads.set(req.url,(reads.get(req.url)??0)+1);
+   return res.writeHead(200,{'Content-Type':resource[0],'Cache-Control':'public, max-age=3600'}).end(resource[1]);
+ }
  const file=app.outputFiles.find(f=>f.path.endsWith(req.url));
  if(req.url==='/')res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/session.css"><div id="root"></div><script type="module" src="/session.js"></script>');
  else if(file)res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript':'text/css'}).end(file.contents);
- else res.writeHead(404).end();
+ else if(req.url==='/favicon.ico')res.writeHead(204).end();
+ else {missing.add(req.url);res.writeHead(404).end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -66,7 +83,8 @@ let browser;
 try{
 browser=await chromium.launch({headless:true,executablePath:process.env.BANK_BROWSER_EXECUTABLE});
 const c=await browser.newContext({viewport:{width:375,height:812},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
-await c.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+// Playwright routing disables HTTP caching. Enforce isolation with the
+// local server's CSP and allow Chrome to use its real resource cache.
 const page=await c.newPage();
 const errors=[];
 page.on('pageerror',e=>{if(!errors.length)console.error(e.message.slice(0,200));errors.push(e.message);});
@@ -79,7 +97,9 @@ await cdp.send('Performance.enable');
 const snapshots=[];
 const times={};
 let warmWrites;
-for(let block=0;block<13;block++){
+const blocks=Number(process.env.BANK_BLOCKS??13);
+assert.ok(Number.isSafeInteger(blocks)&&blocks>=13);
+for(let block=0;block<blocks;block++){
  if(block)await page.clock.fastForward(1800000);
  const measurements=await page.evaluate(async rounds=>{
    const results={};
@@ -126,11 +146,17 @@ for(let block=0;block<13;block++){
 const stats=Object.entries(times).map(([k,t])=>[k,t.sort((a,b)=>a-b)[Math.floor(.95*t.length)],t.length]);
 console.log('p95',stats.sort((a,b)=>b[1]-a[1]).slice(0,7),'taps',stats.reduce((a,b)=>a+b[2],0));
 const counts=await page.evaluate(()=>window.counts);
-console.log(counts);
+console.log(counts,Object.fromEntries(reads));
+assert.deepEqual([...missing],[]);
+assert.equal(reads.get('/neuron.png'),1);
+assert.equal(reads.get('/receiz-public-capitalization.json'),1);
 assert.ok(warmWrites>0,'Expected an owner-scoped display checkpoint');
 assert.deepEqual(counts,{deposit:1,receipts:1,writes:warmWrites});
 assert.equal(errors.length,0);
 const warm=snapshots[6],end=snapshots.at(-1);
+console.log('After warm-up', {heapBytes:end.JSHeapUsedSize-warm.JSHeapUsedSize,
+ lastSixBlocksBytes:end.JSHeapUsedSize-snapshots.at(-7).JSHeapUsedSize,
+ taskMs:Math.round((end.TaskDuration-warm.TaskDuration)*1000)});
 assert.equal(end.Documents,warm.Documents);
 assert.ok(end.Nodes<=warm.Nodes+100,'Retained DOM accumulated across panel visits');
 assert.ok(end.JSEventListeners<=warm.JSEventListeners+16,'Event subscriptions accumulated');

@@ -116,6 +116,8 @@ function sameCopies(a:MarketValueRow['sealedCopies'],b:MarketValueRow['sealedCop
  * Keep the event index and memoized receipts across those existing updates. */
 export function sameLedgerValueInputs(before:MarketCapSource,after:MarketCapSource):boolean{
  if(before.proofObjectHash!==after.proofObjectHash||before.generatedAt!==after.generatedAt||before.valueRows.length!==after.valueRows.length)return false;
+ // A different pulse can activate history or copy valuations even with shared rows.
+ if(before.valueRows===after.valueRows&&before.serverPulse===after.serverPulse)return true;
  return before.valueRows.every((row,i)=>{const next=after.valueRows[i];return sameFields(row,next,pricingFields)&&sameCopies(row.sealedCopies,next.sealedCopies)&&sameList(row.sealedBirths,next.sealedBirths,(a,b)=>sameFields(a,b,copyFields))&&sameFields(row.sportsGroup,next.sportsGroup,groupFields)&&sameFields(row.historyObservation,next.historyObservation,observationFields)&&sameFields(row.historyObservation?.model,next.historyObservation?.model,modelFields)&&sameFields(row.historyObservation?.group,next.historyObservation?.group,groupFields)&&sameFields(row.marketItem,next.marketItem,itemFields)&&sameFields(row.marketItem?.livePulseSeed,next.marketItem?.livePulseSeed,seedFields)&&(!row.historyObservation||(marketPulseAtOrAfterTime(row.historyObservation.at)<=before.serverPulse)===(marketPulseAtOrAfterTime(row.historyObservation.at)<=after.serverPulse))&&(row.sealedCopies??[]).every(copy=>copy.valuationPulse===undefined||(copy.valuationPulse<=before.serverPulse)===(copy.valuationPulse<=after.serverPulse));});
 }
 export function ledgerCardCopyValuation(record:PublicRecord,index:LedgerValueIndex|null,current=false):LedgerCardCopyValuation|null{

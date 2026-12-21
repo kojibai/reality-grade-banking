@@ -6,18 +6,18 @@ import {positionHistory,type CurrencySnapshot} from '../../receiz/currency-obser
 import type {HeldDeposit} from '../../receiz/deposit-source';
 import type {PublicRecord} from '../../receiz/public-network';
 import {unitDollars,type PublicCurrencyActivity} from '../../receiz/currency-ledger-view';
-import {walletPointTime} from '../../receiz/wallet-series';
+import {marketUPulseTime} from '../../receiz/market-projection/coordinates';
 import {ledgerRecordedTime} from '../../receiz/ledger-inspection';
 
 export type CurrencyActivityTarget={node:HTMLDivElement;receipts:CurrencySnapshot;sources:readonly HeldDeposit[]};
-type Point={at:string;quantity:bigint};
+type Point={at:number;quantity:bigint};
 function walletHistory(target:CurrencyActivityTarget,id:string){
  const held=target.sources.find(row=>row.kind==='proof'&&row.nativeAsset?.currency&&row.nativeAsset.assetId===id);
  const source=held?.nativeAsset;
  const history=positionHistory(target.receipts.observations?.get(id),held);
  const points:Point[]=[];
  function add(kai:string,quantity:bigint){
-   try{points.push({at:walletPointTime(kai),quantity});}catch{ /* A coordinate outside the chart remains in Ledger. */ }
+   try{const at=marketUPulseTime(kai);if(Math.abs(at)<=8.64e15)points.push({at,quantity});}catch{ /* A coordinate outside the chart remains in Ledger. */ }
  }
  for(const p of history??[])add(p.kai,p.quantity);
  if(source&&(!history?.length||BigInt(source.sourceKaiUPulse)>BigInt(history.at(-1)!.kai)))
@@ -26,7 +26,7 @@ function walletHistory(target:CurrencyActivityTarget,id:string){
 }
 
 const units=(quantity:bigint)=>formatCurrencyUnits(String(quantity));
-const date=(at:string)=>new Date(at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const date=(at:number)=>new Date(at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
  record:PublicRecord;currency:PublicCurrencyActivity|null;title:string;target:CurrencyActivityTarget;onLedger():void;
 }){
@@ -64,7 +64,7 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
      {match&&match.basis!==null&&<><dt>Cost basis after</dt><dd>{formatMoney(String(match.basis))}</dd></>}
    </dl>
    {last&&<><header><strong>Wallet history</strong><span>{units(last.quantity)} {symbol}</span></header>
-     {chart.length>1?<><ValueChart values={chart.map(p=>Number(p.quantity)/1e6)} times={chart.map(p=>Date.parse(p.at))}
+     {chart.length>1?<><ValueChart values={chart.map(p=>Number(p.quantity)/1e6)} times={chart.map(p=>p.at)}
        interpolation="step" label={symbol+' ownership history'}
        tooltip={i=>({value:units(chart[i].quantity)+' '+symbol,label:new Date(chart[i].at).toLocaleString()})}/>
        <div className="chart-date-range"><span>{date(chart[0].at)}</span><span>{date(last.at)}</span></div></>:

@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {memo,useEffect,useMemo,useRef,useState} from 'react';
 import {CurrencyActivityDetail,type CurrencyActivityTarget} from './CurrencyActivityDetail';
 import {ArrowUpRight,ChevronDown} from 'lucide-react';
 import {formatMoney,formatCurrencyUnits} from '../../core/money';
@@ -44,6 +44,23 @@ export function describeCurrencyGroups(groups:LedgerPaymentGroup[]){
    for(const label of labels.values())counts.set(label,(counts.get(label)??0)+1);
    return {labels,rows,counts};
 }
+// The expander owns selection and the current receipt target. A sibling
+// opening or closing does not change this row's date, units or amount.
+const ActivitySummary=memo(function ActivitySummary({group,row,dates}:{
+ group:LedgerPaymentGroup;row:ReturnType<typeof describe>;dates:Intl.DateTimeFormat;
+}){
+ const {symbol,id,quantity,title,cents}=row;
+ const when=ledgerRecordedTime(group.record);
+ const at=when?Date.parse(when):NaN;
+ return <>
+   {id===neuronAssetId?<span className="asset-mark"><NeuronGlyph/></span>:symbol?<CurrencyMark symbol={symbol}/>:null}
+   <span className="row-copy"><strong>{title}{symbol?' '+symbol:''}</strong>
+     <span>{Number.isFinite(at)?dates.format(at):'Date unavailable'}</span></span>
+   <span className="currency-quote">{quantity&&symbol&&<strong>{formatCurrencyUnits(quantity)} {symbol}</strong>}
+     {cents!=null&&<span>{formatMoney(cents)}</span>}</span><ChevronDown size={15}/>
+ </>;
+});
+
 export function CurrencyActivity({groups,history,onLedger,target,summary}:{
  summary:ReturnType<typeof describeCurrencyGroups>;
  target:CurrencyActivityTarget;
@@ -54,6 +71,7 @@ export function CurrencyActivity({groups,history,onLedger,target,summary}:{
  const [shown,show]=useState(20);
  const [expanded,expand]=useState<string|null>(null);
  const {labels,rows,counts}=summary;
+ const [dates]=useState(()=>new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}));
  const matches=useMemo(()=>!currency&&direction==='All'?groups:groups.filter(group=>{
    const row=rows.get(group)!;
    return (!currency||row.id===currency)&&(direction==='All'||row.title===direction);
@@ -99,18 +117,13 @@ export function CurrencyActivity({groups,history,onLedger,target,summary}:{
    </header>
    <div className="rows-surface"><LedgerPages active groups={matches} shown={shown} expanded={expanded} renderRow={group=>{
      const {record}=group;
-     const {symbol,id,quantity,title,cents,currency:instrument}=rows.get(group)!;
+     const row=rows.get(group)!;
      const selected=record.id===expanded;
-     const when=ledgerRecordedTime(record);
      return <div key={record.id} className="currency-event"><button type="button" className="asset-row" aria-expanded={selected}
        onClick={()=>{feedback(selected?'close':'open');expand(selected?null:record.id);}}>
-       {id===neuronAssetId?<span className="asset-mark"><NeuronGlyph/></span>:symbol?<CurrencyMark symbol={symbol}/>:null}
-       <span className="row-copy"><strong>{title}{symbol?' '+symbol:''}</strong>
-         <span>{when?new Date(when).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable'}</span></span>
-       <span className="currency-quote">{quantity&&symbol&&<strong>{formatCurrencyUnits(quantity)} {symbol}</strong>}
-         {cents!=null&&<span>{formatMoney(cents)}</span>}</span><ChevronDown size={15}/>
+       <ActivitySummary group={group} row={row} dates={dates}/>
      </button>
-     {selected&&<CurrencyActivityDetail target={target} record={record} currency={instrument} title={title} onLedger={()=>open(record.id)}/>}
+     {selected&&<CurrencyActivityDetail target={target} record={record} currency={row.currency} title={row.title} onLedger={()=>open(record.id)}/>}
      </div>;
    }}/></div>
    {!matches.length&&<p className="empty-state">{history?.busy?'Reading your history…':'No matching currency activity in your loaded history.'}</p>}
