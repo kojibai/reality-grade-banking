@@ -182,3 +182,29 @@ it('allows the offline package first, shares a miss across returns and retries o
  await readMarketDisplaySource(live);
  expect(fetch.mock.calls.map(([path])=>path)).toEqual([packaged,live]);
 });
+
+it('shares a failed retry across rapid returns without postponing recovery or reconnect',async()=>{
+ vi.useFakeTimers();
+ publishMarketDisplaySource(parseMarketCapSource(input),'shipped');
+ const fetch=vi.fn(async()=>new Response(null,{status:503}));
+ vi.stubGlobal('fetch',fetch);
+ const host=document.createElement('div');document.body.append(host);root=createRoot(host);
+ const show=async(active:boolean)=>act(async()=>root!.render(<Probe active={active}/>));
+ await show(true);
+ const held=host.querySelector('output')!.getAttribute('data-source');
+ for(let i=0;i<20;i++){
+   await act(async()=>vi.advanceTimersByTimeAsync(25));
+   await show(false);await show(true);
+ }
+ expect(fetch).toHaveBeenCalledTimes(2);
+ expect(host.querySelector('output')!.getAttribute('data-source')).toBe(held);
+ await act(async()=>vi.advanceTimersByTimeAsync(524));expect(fetch).toHaveBeenCalledTimes(2);
+ await act(async()=>vi.advanceTimersByTimeAsync(1));expect(fetch).toHaveBeenCalledTimes(3);
+ await show(false);await show(true);
+ fetch.mockResolvedValueOnce(Response.json(input));
+ await act(async()=>{window.dispatchEvent(new Event('online'));});
+ expect(fetch).toHaveBeenCalledTimes(5);
+ await act(async()=>vi.advanceTimersByTimeAsync(1_000));
+ expect(fetch).toHaveBeenCalledTimes(5);
+ await show(false);await show(true);expect(fetch).toHaveBeenCalledTimes(5);
+});

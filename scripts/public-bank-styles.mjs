@@ -18,10 +18,13 @@ export function bankOwnedStyles(styles, manifest) {
     for (const dependency of chunk.imports ?? []) visit(dependency);
   };
   visit(chunks[0][0]);
-  // The profile portals the existing creator outside the hidden Bank root.
-  // Its canonical frame owns these styles on both surfaces; never suspend
-  // them as private Bank CSS when an already-loaded profile opens the editor.
-  for (const [key, chunk] of Object.entries(manifest)) if (chunk?.name === 'AssetCreationSheet' && typeof chunk.file === 'string' && chunk.file.endsWith('.js')) visit(key);
+  // These lazy components also mount outside the Bank root. Voting can
+  // load the price sheet first. Vite reuses that link on View currency,
+  // so suspending it here would leave the cached asset page unstyled.
+  const publicComponents = new Set(['AssetCreationSheet', 'VotingBoard', 'NeuronPrice']);
+  for (const [key, chunk] of Object.entries(manifest)) {
+    if (publicComponents.has(chunk?.name) && typeof chunk.file === 'string' && chunk.file.endsWith('.js')) visit(key);
+  }
   // This CSS-only chunk stays with the already mounted dock on public routes.
   return styles.filter(url => !shared.has(url)&&!/^\/assets\/bank-dock-[\w-]+\.css$/.test(url));
 }

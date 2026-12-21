@@ -46,14 +46,16 @@ const Page=memo(function Page({groups,start,end,expanded,renderRow,watch,windowe
  </div>;
 });
 
-export function LedgerPages({active,groups,shown,expanded,renderRow}:Props&{active:boolean;shown:number}){
+export function LedgerPages({active,groups,shown,expanded,renderRow,windowFirstBatch=false}:Props&{active:boolean;shown:number;windowFirstBatch?:boolean}){
  const [pages]=useState(pageObserver);
  const count=Math.min(shown,groups.length);
- const windowed=count>50;
+ // My history has tall receipt rows. Keep its first screen mounted and
+ // park only measured, distant pages using the existing focus/inspection rules.
+ const windowed=count>50||(windowFirstBatch&&count>pageSize);
  useLayoutEffect(()=>{if(active&&windowed)return pages.start();},[active,pages,windowed]);
  const rows=[];
  for(let start=0;start<count;start+=pageSize){
-  rows.push(<Page key={start} windowed={windowed} start={start} end={Math.min(start+pageSize,count)} groups={groups}
+  rows.push(<Page key={start} windowed={windowed&&(start>0||count>50)} start={start} end={Math.min(start+pageSize,count)} groups={groups}
     expanded={expanded} renderRow={renderRow} watch={pages.watch}/>);
  }
  return rows;

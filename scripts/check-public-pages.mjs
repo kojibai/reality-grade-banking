@@ -110,6 +110,10 @@ for (const [path, name] of [["/learn/earn-from-originals/", "originals-qualifica
  assert.ok(!html.includes(css), `The Bank entrance does not inline the ${name} guide stylesheet.`);
 }
 const {css:coldBankCss,...bankRuntime}=navigation.bank;
+// A retained lazy import reuses its stylesheet after public voting → currency.
+for(const url of bankRuntime.styles){
+ assert.ok(!coldBankCss[url]?.includes('.bank-neuron-graph'), 'Public navigation must keep the Neuron rate and supply layout enabled');
+}
 const learnCss=await readFile('dist/learn/learn.css','utf8');
 assert.deepEqual(bankNavigation,{...navigation,bank:bankRuntime,learnCss},'The Bank entry carries every exact public destination and the exact scoped Learn stylesheet.');
 assert.ok(!html.includes(learnCss),'The Bank entrance leaves its carried Learn stylesheet inside the navigation envelope.');

@@ -61,3 +61,11 @@ it('still injects every required Bank stylesheet on the first return from a cold
  const f=await setup(true);expect(f.document.querySelector('style[data-bank-stylesheet="/assets/host.css"]')).toBeNull();f.api.navigate('/');await Promise.resolve();
  const host=f.document.querySelector<TestStyleElement>('style[data-bank-stylesheet="/assets/host.css"]');expect(host?.textContent).toBe(css['/assets/host.css']);expect(host?.media).not.toBe('not all');f.api.navigate('/feed/');await Promise.resolve();expect(host?.media).not.toBe('not all');expect(f.document.querySelector<TestStyleElement>('style[data-bank-stylesheet="/assets/bank.css"]')?.media).toBe('not all');expect(f.fetcher).not.toHaveBeenCalled();
 });
+
+it('keeps the public voting and price styles across a cached currency handoff without keeping private lazy styles',()=>{
+ const shared={file:'assets/price.js',css:['assets/rates.css']};
+ const voting={name:'VotingBoard',file:'assets/voting.js',css:['assets/voting.css'],imports:['shared'],dynamicImports:['privateLazy']};
+ const price={name:'NeuronPrice',file:'assets/neu.js',css:['assets/neu.css'],imports:['shared']};
+ const styles=[...allStyles,'/assets/rates.css','/assets/neu.css','/assets/voting.css','/assets/private.css'];
+ expect(bankOwnedStyles(styles,{...manifest,shared,voting,price})).toEqual(['/assets/bank.css','/assets/private.css']);
+});

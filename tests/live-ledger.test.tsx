@@ -138,3 +138,29 @@ it('releases distant controls and restores the same receipts while keeping inspe
  expect(first.style.height).toBe('');
  expect(network.state.loadMore).not.toHaveBeenCalled();
 });
+
+it('parks only distant measured pages in the first batch of My history and restores the exact receipt',()=>{
+ const watched=new Map<Element,(entry:Partial<IntersectionObserverEntry>)=>void>();
+ vi.stubGlobal('IntersectionObserver',class{
+  constructor(private read:(entries:Partial<IntersectionObserverEntry>[])=>void){}
+  observe(node:Element){watched.set(node,entry=>this.read([{target:node,...entry}]));}
+  unobserve(node:Element){watched.delete(node);}
+  disconnect(){}
+ });
+ network.state=feed(0);
+ const host=mount({available:true,completeAtSealedHead:true,records:feed(50).records});
+ act(()=>[...host.querySelectorAll('button')].find(button=>button.textContent==='My history')!.click());
+ const pages=[...host.querySelectorAll<HTMLElement>('[data-ledger-page]')];
+ expect(host.querySelectorAll('.ledger-event')).toHaveLength(50);
+ const receipt=pages[1].querySelector('a')!.href;
+ const first=pages[0].querySelector('.asset-row');
+ const far={isIntersecting:false,boundingClientRect:new DOMRect(0,4000,390,3100)};
+ act(()=>{for(const page of pages)watched.get(page)?.(far);});
+ expect(host.querySelectorAll('.ledger-event')).toHaveLength(20);
+ expect(pages[0].querySelector('.asset-row')).toBe(first);
+ expect(pages[1].style.height).toBe('3100px');
+ act(()=>watched.get(pages[1])!({isIntersecting:true}));
+ expect(pages[1].querySelector('a')!.href).toBe(receipt);
+ expect(pages[1].style.height).toBe('');
+ expect(network.state.loadMore).not.toHaveBeenCalled();
+});
