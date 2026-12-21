@@ -64,3 +64,36 @@ it('continues the standalone public Ledger through held batches without reading 
   expect(state.loadMore).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();}
 });
+
+it('keeps full public totals live behind a filtered search and clears only the query',async()=>{
+ const actions=parsePublicNetworkPage('actions',{ok:true,actions:Array.from({length:65},(_,i)=>({id:'held-'+i,actionKind:'contacts.import',summary:'Contact '+i}))}).records;
+ const proof={...actions[0],source:'proofs' as const,id:'proofs:original',sourceId:'original',kind:'proof recorded',valueOperands:{marketItemId:'original'}};
+ const graph={...actions[0],source:'graph' as const,id:'graph:market-asset-original',sourceId:'market-asset-original',kind:'market-asset'};
+ state.records=[...actions,proof,graph];
+ state.refresh.mockClear();state.loadMore.mockClear();
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ const render=()=>act(async()=>root.render(<PublicLedgerApp active={false}/>));
+ const totals=()=>[...host.querySelectorAll('.public-ledger-summary strong')].slice(0,2).map(node=>node.textContent);
+ const clear=()=>host.querySelector<HTMLButtonElement>('.public-ledger-search [aria-label="Clear search"]');
+ try{
+  await render();
+  expect(totals()).toEqual(['66','0']);
+  expect(host.querySelectorAll('.public-ledger-row')).toHaveLength(60);
+  expect(clear()).toBeNull();
+  const filter=[...host.querySelectorAll<HTMLButtonElement>('[aria-label="Activity type"] button')].find(button=>button.textContent==='Actions')!;
+  await act(async()=>filter.click());
+  await type(host,'Search public activity','no matches');
+  expect(host.querySelectorAll('.public-ledger-row')).toHaveLength(0);
+  const incoming=parsePublicNetworkPage('actions',{ok:true,actions:[{id:'next',actionKind:'chat_transfer',amountUsdCents:'2500'}]}).records;
+  state.records=[...incoming,...state.records];
+  await render();
+  expect(totals()).toEqual(['67','1']);
+  const field=host.querySelector<HTMLInputElement>('[aria-label="Search public activity"]')!;
+  await act(async()=>clear()!.click());
+  expect(clear()).toBeNull();expect(field.value).toBe('');expect(document.activeElement).toBe(field);
+  expect(filter.getAttribute('aria-pressed')).toBe('true');
+  expect(host.querySelector('.public-ledger-search span')?.textContent).toBe('65 records');
+  expect(totals()).toEqual(['67','1']);
+  expect(state.refresh).not.toHaveBeenCalled();expect(state.loadMore).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());host.remove();}
+});

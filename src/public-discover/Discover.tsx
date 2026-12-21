@@ -1,10 +1,11 @@
+import {ClearableSearch} from '../components/ClearableSearch';
 import {CollectionPages} from '../components/CollectionPages';
 import {observeOriginalImpression,publicOriginalEngagement,trackPublicEngagement} from '../receiz/public-engagement';
 import {usePublicObjectArtwork} from '../features/media/usePublicObjectArtwork';
 import {profileUsernameLabel} from '../receiz/account-name';
 import {useScrollReveal} from '../core/useScrollReveal';
 import {lazy,Suspense,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {ArrowRight,BookOpen,FileText,GalleryVerticalEnd,Image as ImageIcon,Music2,Play,Search,X} from 'lucide-react';
+import {ArrowRight,BookOpen,FileText,GalleryVerticalEnd,Image as ImageIcon,Music2,Play,Search} from 'lucide-react';
 import {MarketFeedPopover as Viewer} from '../features/market/MarketFeedPopover';
 import {DiscoveryVideo} from './DiscoveryVideo';
 import {BankMark} from '../components/BankMark';
@@ -147,7 +148,7 @@ export function Discover({seed,seedHeads,seedSpotlight,spotlightRenderedAt,activ
  const select=setFilter;
  const gallery=(works:PublicMarketItem[],offset=0,bookings?:ReadonlyMap<string,string>|null)=><div className="discover-gallery"><CollectionPages items={works} count={works.length} active={active} selected={selected?.id} grid render={(item,i)=><Work key={item.id} item={item} eager={i+offset<4} active={active} measureAudience={active&&initial&&!selected} spotlightBooking={bookings&&item.originalDigest?bookings.get(item.originalDigest):undefined} onOpen={()=>setSelected({id:item.id})}/>}/></div>;
  return <div className="discovery-page"><div className="discover-shell"><header className="discover-header"><a href="/" aria-label="Bankeiz home"><BankMark/></a><PublicNavigation className="discover-workspaces" current="/discover/"/><div><button className="discover-icon" aria-label="Open feed" title="Open feed" onClick={()=>setSelected({})}><GalleryVerticalEnd size={21} strokeWidth={1.5}/></button><a href={appearance?'/#account/profile':'/'} className="discover-account" aria-label="Open your account"><ProfileAvatar src={appearance?.avatarUrl} name={appearance?.name??'ID'} fallback="ID" eager/></a></div></header>
- <main><h1>Discover</h1><div className={'discover-search-tools'+(scrollTools.away?' is-away':'')} onFocusCapture={scrollTools.reveal}><div className="discover-search"><Search size={19} strokeWidth={1.6}/><input type="search" aria-label="Search people and their work" placeholder="Search people and their work" value={query} onChange={event=>setQuery(event.target.value)} autoComplete="off" spellCheck={false}/>{query&&<button aria-label="Clear search" onClick={()=>setQuery('')}><X size={16}/></button>}</div>
+ <main><h1>Discover</h1><div className={'discover-search-tools'+(scrollTools.away?' is-away':'')} onFocusCapture={scrollTools.reveal}><div className="discover-search"><Search size={19} strokeWidth={1.6}/><ClearableSearch type="search" aria-label="Search people and their work" placeholder="Search people and their work" value={query} onChange={setQuery} autoComplete="off" spellCheck={false}/></div>
  <nav className="discover-filters" aria-label="Discover categories">{categories.map(([key,label])=><button key={key} onClick={()=>select(key)} aria-pressed={filter===key}>{label}</button>)}</nav></div>
  {initial?<>{spotlight.length>0&&<section aria-label="Spotlight"><div className="discover-section-heading"><h2>Spotlight</h2></div>{gallery(spotlight,0,liveBookings)}</section>}
   {gallery(organicRows.slice(0,4))}{people.length>0&&<People key={filter+':'+query} active={active} people={people} onAll={()=>select('People')}/>} {gallery(organicRows.slice(4),4)}</>:<>{people.length>0&&<People key={filter+':'+query} active={active} expanded={filter==='People'} people={people}/>} {filter!=='People'&&gallery(rows)}</>}

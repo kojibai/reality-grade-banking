@@ -1,0 +1,54 @@
+.public-ledger-page,.discovery-page {
+  min-height:100dvh;
+  background:var(--bank-page,#fcfbf8);
+  color:var(--bank-text,#172b45);
+  --browse-link:var(--bank-link,#244dcb);
+}
+.public-ledger-tools,.discover-search-tools {
+  position:sticky;
+  top:max(10px,env(safe-area-inset-top));
+  z-index:6;
+  isolation:isolate;
+  transform:translateY(0);
+  transition:transform .2s ease;
+}
+.public-ledger-tools:before,.discover-search-tools:before {
+  content:'';
+  position:absolute;
+  inset:-12px 0 0;
+  background:inherit;
+  z-index:-1;
+}
+.public-ledger-tools.is-away,.discover-search-tools.is-away {
+  transform:translateY(calc(-100% - 20px - env(safe-area-inset-top)));
+}
+@media(prefers-reduced-motion:reduce){
+  .public-ledger-tools,.discover-search-tools{transition:none}
+}
+.public-ledger-toolbar nav button[aria-pressed=true],.discover-filters button[aria-pressed=true] {
+  color:var(--browse-link);
+}
+.public-ledger-toolbar nav button[aria-pressed=true]:after,.discover-filters button[aria-pressed=true]:after {
+  position:absolute;
+  content:'';
+  height:2px;
+  background:var(--bank-action,#244dcb);
+  left:0;
+  right:0;
+}
+.public-ledger-search button,.discover-search button {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:40px;
+  height:40px;
+  margin:-11px -9px;
+  border:0;
+  padding:0;
+  background:transparent;
+  color:var(--bank-text-muted,#64758b);
+  border-radius:50%;
+}
+.public-ledger-search button:is(:hover,:focus-visible),.discover-search button:is(:hover,:focus-visible) {
+  color:var(--browse-link);
+}
