@@ -923,7 +923,7 @@ it('retains Currencies on cold offline reopen until both owner reads settle, wit
  }finally{await act(async()=>root.unmount());connection.mockRestore();vi.unstubAllGlobals();}
 });
 
-it('opens in USD with every wallet trade and keeps wallet cost separate from personal units offline',async()=>{
+it('shows one NEU balance in every period and retains only recorded acquisition costs offline',async()=>{
  const host=document.createElement('div'),root=createRoot(host);
  const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
  const observations=new Map<string,CurrencyObservation[]>(),field=heldCurrency();
@@ -944,13 +944,17 @@ it('opens in USD with every wallet trade and keeps wallet cost separate from per
  try{
    await act(async()=>root.render(<CurrencySheet identity={identity} items={[]} active onClose={()=>{}} onRefresh={()=>{}}/>));
    expect(host.textContent).toContain('307 NEU');
-   expect(host.textContent).toContain('Wallet cost basis$3.00');
+   expect(host.textContent).toContain('Recorded cost basis$3.00');
    expect(host.textContent).not.toContain('unrealized');
    const svg=()=>host.querySelector('.neuron-holdings svg')!;
-   expect(svg().getAttribute('aria-label')).toContain('Wallet holdings in dollars, from 0.8 to 2.85');
-   expect(svg().querySelector('path[fill="none"]')?.getAttribute('d')?.match(/ V/g)).toHaveLength(2);
+   expect(svg().getAttribute('aria-label')).toContain('Holdings in dollars, from 0.8 to 2.92');
+   expect(svg().querySelector('path[fill="none"]')?.getAttribute('d')?.match(/ V/g)).toHaveLength(3);
    const click=(label:string)=>act(async()=>[...host.querySelectorAll<HTMLButtonElement>('.neuron-holdings button')].find(b=>b.textContent===label)!.click());
-   await click('NEU');expect(svg().getAttribute('aria-label')).toContain('from 100 to 300');
+   await click('NEU');expect(svg().getAttribute('aria-label')).toContain('from 100 to 307');
+   for(const period of ['1D','1W','1M','3M','1Y','All']){
+     await click(period);
+     expect(svg().getAttribute('aria-label')).toContain('to 307');
+   }
    await click('USD');
    for(const period of ['1D','1W','1M','3M','1Y','All'])await click(period);
    expect(read).toHaveBeenCalledOnce();
@@ -1010,4 +1014,66 @@ it.each([0,1,2])('keeps %i earlier connected Wallet positions when a newer recei
    expect(host.querySelector('[role="status"] strong')?.textContent).toBe(count+' NEU');
    expect(read).toHaveBeenCalledOnce();expect(deposits).toHaveBeenCalledOnce();
  }finally{await act(async()=>root.unmount());offline.mockRestore();}
+});
+
+it('paints the same retained NEU and USD endpoint on a cold offline open with both readers stalled',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ const uid='example-owner';
+ const pending=vi.fn(()=>new Promise(()=>{}));
+ const display={accountUid:uid,twinHistory:{
+   neuronTotal:{ownerUid:uid,units:'10051822',walletUnits:'10049400'},
+   currencies:{ownerUid:uid,walletUnits:'10049400',basis:'10194858',mark:9925,rows:[],
+     plot:[['100000000','100',8000],['200000000','10049400',9000],['300000000','10051822',9925,true]]}
+ }};
+ const identity={walletReceivingAddress:()=>uid,knownMessagingDisplay:()=>display,
+   knownDeposits:()=>undefined,readHeldDeposits:pending,
+   connectedCurrencyReceipts:{known:()=>null,read:pending}} as unknown as OpenIdentity;
+ const svg=()=>host.querySelector('.neuron-holdings svg')!;
+ const tap=(label:string)=>act(async()=>[...host.querySelectorAll<HTMLButtonElement>('.neuron-holdings button')].find(b=>b.textContent===label)!.click());
+ try{
+   await act(async()=>root.render(<CurrencySheet identity={identity} items={[]} active onClose={()=>{}} onRefresh={()=>{}}/>));
+   expect(host.textContent).toContain('10,051,822 NEU');
+   expect(host.textContent).toContain('$99,764.33');
+   expect(svg().getAttribute('aria-label')).toContain('from 0.8 to 99764.33');
+   const reads=pending.mock.calls.length;
+   await tap('NEU');
+   for(const period of ['1D','1W','1M','3M','1Y','All']){
+     await tap(period);
+     expect(svg().getAttribute('aria-label')).toContain('from 100 to 10051822');
+   }
+   for(const key of ['End','ArrowLeft','End']){
+     await act(async()=>{svg().dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));});
+     expect(host.querySelector('[role=status] strong')?.textContent).toBe(key==='End'?'10,051,822 NEU':'10,049,400 NEU');
+   }
+   expect(pending).toHaveBeenCalledTimes(reads);
+   for(const label of ['Sell','Send'])expect([...host.querySelectorAll('button')].find(b=>b.textContent===label)?.disabled).toBe(true);
+ }finally{await act(async()=>root.unmount());offline.mockRestore();}
+});
+
+it('bounds the cold NEU preview without sampling the active position history or writing on price ticks',async()=>{
+ const {balancePreview,chartPositions,readCurrencyDisplay}=await import('../src/receiz/currency-display');
+ const history=Array.from({length:1000},(_,i)=>({kai:String((i+1)*1e6),quantity:BigInt(i+1)*1000000n,priceMicros:8000}));
+ const now=vi.fn(()=>1100000000n);
+ const plot=balancePreview(history,history.at(-1)!.kai,1000n,undefined,1007n,9100,now)!;
+ expect(plot.length).toBeLessThanOrEqual(128);
+ expect(plot[0]).toEqual(['1000000','1',8000]);
+ expect(plot.at(-1)).toEqual(['1100000000','1007',9100,true]);
+ const stored={ownerUid:'owner',walletUnits:'1000',mark:9100,basis:null,rows:[],plot};
+ expect(readCurrencyDisplay(stored,'other')).toBeUndefined();
+ expect(readCurrencyDisplay({...stored,plot:[...plot].reverse()},'owner')?.plot).toBeUndefined();
+ const cold=readCurrencyDisplay(JSON.parse(JSON.stringify(stored)),'owner')!.plot!;
+ expect(chartPositions([],cold,false).at(-1)?.quantity).toBe(1007000000n);
+ const full=chartPositions(history,cold,true);
+ expect(full).toHaveLength(1001);
+ expect(full[999].quantity).toBe(1000000000n);
+ expect(full.at(-1)?.quantity).toBe(1007000000n);
+ expect(balancePreview(history,history.at(-1)!.kai,1000n,cold,1007n,9200,now)).toBe(cold);
+ expect(now).toHaveBeenCalledOnce();
+});
+
+it('retains an earlier signed position before a later total without inventing a trade at midnight',()=>{
+ const points=holdingSeries([{kai:'20000000000',quantity:307000000n}],300n,'100000000',
+   [[100,8000],[17000,9000],[20000,9500]],undefined,9500,307n);
+ expect(points.map(p=>[p.units,p.price])).toEqual([[300n,8000],[300n,9000],[307n,9500]]);
 });

@@ -5,6 +5,8 @@ export type { ChartPeriod } from '../core/chart-history';
 const plot = (value:number) => Math.round(value * 1000) / 1000;
 type ChartPoint={index:number;x:number;y:number};
 function nearestPoint(points:readonly ChartPoint[],target:number,axis:'x'|'index'):ChartPoint{
+  // An undated current balance can share the last recorded x coordinate.
+  if(target>=points[points.length-1][axis])return points[points.length-1];
   let lo=0,hi=points.length-1;
   while(lo<hi){const mid=(lo+hi)>>>1;if(points[mid][axis]<target)lo=mid+1;else hi=mid;}
   return points[lo>0&&target-points[lo-1][axis]<=points[lo][axis]-target?lo-1:lo];

@@ -1,4 +1,5 @@
 // Public, completed UTC days and sampled historical prices. One bounded display copy, never wallet data.
+import {sampleChartIndices} from '../../core/chart-history';
 export type Day={day:string;cost:string;units:string;messages:number;attempts:number;incomplete:number};
 export type Price=[pulse:number,price:number];
 type History={day:string;rows:Day[];prices?:Price[]};
@@ -90,8 +91,16 @@ export function readDays(day:string,includePrices=false,automatic=false){
     failure=undefined;
     refreshed=Date.now();
     const prior=held?.prices;
-    if(prior?.length&&(!next.prices?.length||prior[0][0]<next.prices[0][0]||
-      prior[prior.length-1][0]>next.prices[next.prices.length-1][0]))next.prices=prior;
+    // A rolling day or a sparse refresh can overlap only part of the
+    // retained series. Keep both ends and replace only matching pulses.
+    if(prior?.length){
+      if(!next.prices?.length)next.prices=prior;
+      else {
+        const joined=priceTimeline(prior,next.prices.map(([pulse,price])=>({pulse,price})));
+        next.prices=joined.length<=481?joined:sampleChartIndices(
+          joined.map(p=>p[1]),481,joined.map(p=>p[0])).map(i=>joined[i]);
+      }
+    }
     held=next;
     try{localStorage.setItem(key,JSON.stringify(next.prices?{...next,refreshed}:next));}catch{/* Keep the in-memory display. */}
     for(const notify of listeners)notify();

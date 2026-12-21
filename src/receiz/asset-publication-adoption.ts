@@ -5,7 +5,7 @@ import {retainedPublicProfile,retainPublicProfile,type PublicProfile} from './pu
 import {safeImportedSourceUrl} from './imported-source-url.js';
 import {readAccountAppearance} from './account-appearance.js';
 import {mergeShareInventory,compatibleShareInventory} from './market-share-inventory.js';
-import {isAssetSourcePublicationPending,projectAssetPublicationReceipt,subscribeAssetPublicationDeliveries,type AssetPublicationReceipt} from './asset-publication.js';
+import {activeAssetPublicationReceipt,isAssetSourcePublicationPending,projectAssetPublicationReceipt,subscribeAssetPublicationDeliveries,type AssetPublicationReceipt} from './asset-publication.js';
 import type {ConnectedAssetLocalAdmission} from './asset-publication-runtime';
 import {jcsCanonicalize} from '../../native/receiz/app/utils/jcs.js';
 type Owner=Readonly<{identityDigest:string;accountUid:string;isCurrent?():boolean;artwork?:Blob}>;
@@ -52,15 +52,32 @@ function retainObservedShares(item:PublicMarketItem,entry:Addition,observed:Publ
 export function admittedAssetPublicationItem(sourceDigest:string,username:string,accountUid?:string):PublicMarketItem|null{restore();const entry=additions.get(sourceDigest);return entry?.username===username&&!(entry.marketSeen&&entry.profileSeen)&&(accountUid===undefined||entry.owner.accountUid===accountUid)?displayItem(entry):null;}
 /** Keep a completed delivery attempt in the existing display retention until
  * its exact Market listing is seen. The publication checkpoint stays unchanged. */
-subscribeAssetPublicationDeliveries(({active,sourceDigest,publication})=>{
- if(active||!publication)return;
+subscribeAssetPublicationDeliveries(({active,ownerReceizId,sourceDigest,publication})=>{
+ if(active){
+  // Public acknowledgment precedes catalog refresh and the checkpoint write.
+  // Observe that existing transition only for the life of this exact flight.
+  const flight=activeAssetPublicationReceipt(ownerReceizId,sourceDigest);
+  if(!flight)return;
+  // A synchronous publisher can acknowledge before the attempt notification.
+  const prepare=()=>{
+   const entry=additions.get(sourceDigest);
+   if(!entry?.sourceReceipt)return;
+   const {item}=entry;
+   queueMicrotask(()=>{
+    if(additions.get(sourceDigest)?.sourceReceipt!==entry.sourceReceipt)return;
+    try{warmPublishedCard(item);}catch{/* Optional presentation only. */}
+   });
+   return true;
+  };
+  if(prepare())return;
+  const stop=subscribeAssetPublicationAdmissions(()=>{if(prepare())stop();});
+  void flight.then(stop,stop);
+  return;
+ }
+ if(!publication)return;
  restore();
  const entry=additions.get(sourceDigest);
- if(!entry)return;
- if(publication.status==='published'&&entry.sourceReceipt&&entry.sourceReceipt.artifactDigest===publication.showcaseArtifactDigest){
-  try{warmPublishedCard(entry.item);}catch{/* A display hint never controls delivery. */}
- }
- if(entry.marketSourceSeen)return;
+ if(!entry||entry.marketSourceSeen)return;
  const waiting=publication.status!=='rejected';
  if((entry.launchPending===true)===waiting)return;
  entry.launchPending=waiting;

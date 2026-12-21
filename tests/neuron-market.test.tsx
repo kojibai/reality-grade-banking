@@ -129,6 +129,10 @@ it('uses one pricing feed and the same native NEU review across Market and Add, 
    sealedAt:null,priceUsd:.01,changePct:null,chart:[],sourceUrl:null,verifyUrl:null,artworkUrl:null,
    nativeAsset:{id:neuronAssetId,headSourceSha256:assetId,currency:{symbol:'NEU',supplyMicro:'0',
    priceUsdCentsPerUnit:'1',preset:'currency',issuerControls:true,issueOnPurchase:true}}} as unknown as PublicMarketItem;
+ // This assertion spans several mounts within ONE quote pulse. Fix the
+ // display coordinate so host scheduling cannot introduce the next pulse.
+ const clock=vi.spyOn(await import('../src/receiz/display-kai'),'observedKaiMicro').mockReturnValue(100000000n);
+ const elapsed=vi.spyOn(performance,'now').mockReturnValue(0);
  const feed=vi.fn(async(url:string)=>String(url).endsWith('/usage/neurons')?Response.json([{
   pulse:100,price:8000,cost:'16000',units:'10',attempts:2,messages:2,
   pool:{assetId:neuronAssetId,poolCents:'125',units:'100',allocated:'600',paused:false,topUpUnits:'250',topUpCents:'250',settlementCents:'250',planUnits:'350'}
@@ -181,7 +185,7 @@ it('uses one pricing feed and the same native NEU review across Market and Add, 
    expect(review.input?.()).toEqual({...order,kind:'buy-currency'});
    expect(operations).not.toHaveBeenCalled();
    expect(feed.mock.calls.filter(([url])=>String(url).endsWith('/usage/neurons'))).toHaveLength(1);
- }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+ }finally{await act(async()=>root.unmount());elapsed.mockRestore();clock.mockRestore();vi.unstubAllGlobals();}
 });
 
 it('distinguishes the NEU charter reference from its live market even without a catalog',async()=>{

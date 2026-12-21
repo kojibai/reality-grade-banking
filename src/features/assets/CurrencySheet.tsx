@@ -134,7 +134,7 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
         </div></>}
       {detailPrice&&<small>{neuron&&value?.prefix}{detailPrice} per {detail.symbol}{neuron&&owned?' · Estimated value':''}</small>}
       {owned&&<div className="currency-cost">
-        <span>{cost!=null?'Cost basis':walletCost!=null?'Wallet cost basis':lastCost!=null?'Last recorded cost basis':'Cost basis'}</span>
+        <span>{cost!=null?'Cost basis':walletCost!=null?'Recorded cost basis':lastCost!=null?'Last recorded cost basis':'Cost basis'}</span>
         <strong>{confirmedCost!=null||lastCost!=null?formatMoney(String(confirmedCost??lastCost)):'No purchase cost recorded'}</strong>
       </div>}
       <div className="currency-actions">
@@ -142,7 +142,7 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
        {owned&&<><button type="button" className="secondary-button" disabled={!canMove} onClick={()=>start('sell')}><Minus size={16}/>Sell</button>
         <button type="button" className="secondary-button" disabled={!canMove} onClick={()=>start('send')}><ArrowUpRight size={16}/>Send</button></>}
       </div>
-      {neuron&&owned&&walletUnits>0n&&<NeuronHoldings balance={balance} prices={portfolio.prices} head={portfolio.series.at(-1)} mark={value?.mark}/>}
+      {neuron&&owned&&<NeuronHoldings balance={balance} prices={portfolio.prices} head={portfolio.series.at(-1)} mark={value?.mark}/>}
 
     </section>:<>
      {(market||entries.size>6)&&<input className="currency-search" type="search" aria-label="Search currencies" placeholder="Search currencies" value={query} onChange={e=>search(e.target.value)}/>}

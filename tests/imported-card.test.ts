@@ -76,7 +76,8 @@ it('bounds large image dimensions and never caches refused, wrong or private res
  expect(await sharp(await response.arrayBuffer()).metadata()).toMatchObject({width:768,height:384,format:'webp'});
 });
 
-it('starts one card on acknowledged Showcase delivery and keeps the same projection on cold reopen',async()=>{
+it.each([true,false])('starts one card on acknowledged Showcase delivery and retains it on cold reopen (delayed %s)',async delayed=>{
+ vi.resetModules();
  const {createAssetPublication}=await import('../src/receiz/asset-publication');
  const adoption=await import('../src/receiz/asset-publication-adoption');
  const requests:string[]=[],saved=new Map<string,string>();
@@ -93,9 +94,17 @@ it('starts one card on acknowledged Showcase delivery and keeps the same project
  let state:unknown=null;
  const intent={name:'New work'};
  const publisher=createAssetPublication({ownerReceizId:'artist.receiz.id',assertOpen(){},lock:async run=>run(),read:async()=>state,
-  write:async next=>{state=next;},seal:async()=>file,retain:async()=>digest,restore:async()=>file,readIntent:async()=>intent,
-  publish:async()=>{adoption.acknowledgeAssetPublication(digest,receipt);return receipt;}});
+  write:async next=>{
+   // The public card must already be in flight when the local receipt save starts.
+   if(next.status==='published')expect(requests).toEqual([url]);
+   state=next;
+  },seal:async()=>file,retain:async()=>digest,restore:async()=>file,readIntent:async()=>intent,
+  publish:async()=>{if(delayed)await Promise.resolve();adoption.acknowledgeAssetPublication(digest,receipt);return receipt;}});
  expect((await publisher.create(intent)).publication.status).toBe('published');
+ expect(state).toMatchObject({status:'published'});
+ expect(requests).toEqual([url]);
+ adoption.acknowledgeAssetPublication(digest,receipt);
+ await Promise.resolve();
  expect(requests).toEqual([url]);
  vi.resetModules();
  const cold=await import('../src/receiz/asset-publication-adoption');

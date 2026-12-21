@@ -40,8 +40,16 @@ type Rule={source:string;headers:{key:string;value:string}[]};
 function deliveryRules(){
  const rules:Rule[]=JSON.parse(readFileSync('vercel.json','utf8')).headers;
  const security=rules.filter(rule=>rule.source.startsWith('/('));
- return {security,reading:rules.filter(rule=>rule.source!=='/app/android-launch'&&!security.includes(rule))};
+ const previews=rules.filter(rule=>rule.source==='/card-previews/:file');
+ // Any unrecognized policy still fails the exact reading-route assertions.
+ return {security,previews,reading:rules.filter(rule=>rule.source!=='/app/android-launch'&&!security.includes(rule)&&!previews.includes(rule))};
 }
+
+it('scopes immutable card caching to one preview file without changing document policy',()=>{
+ expect(deliveryRules().previews).toEqual([{source:'/card-previews/:file',headers:[
+  {key:'Cache-Control',value:'public, max-age=31536000, immutable'},
+ ]}]);
+});
 
 it('keeps each delivery policy scoped to its own documents and preserves public embeds',()=>{
  const {security,reading}=deliveryRules();

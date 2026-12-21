@@ -284,3 +284,18 @@ it('retains every archived price between sparse live readings after reconnect',a
  expect(priceTimeline([[1,8000],[3,9100],[5,9900],[7,7500]],[{pulse:3,price:9300},{pulse:6,price:9999}]))
   .toEqual([[1,8000],[3,9300],[5,9900],[6,9999],[7,7500]]);
 });
+
+it('keeps both ends and interior prices across a sparse UTC rollover and a cold offline reopen',async()=>{
+  vi.useFakeTimers();
+  const tomorrow='2026-12-15';
+  vi.setSystemTime(new Date(tomorrow));
+  localStorage.setItem(key,JSON.stringify({day,rows:[row],prices:[[1,8100],[2,8200],[3,8300],[5,8500]]}));
+  const network=vi.fn().mockResolvedValueOnce(Response.json({day:tomorrow,rows:[row],prices:[[2,8250],[4,8400],[6,8600]]}));
+  vi.stubGlobal('fetch',network);
+  const store=await import('../src/features/messages/neuron-days');
+  const expected=[[1,8100],[2,8250],[3,8300],[4,8400],[5,8500],[6,8600]];
+  expect((await store.readDays(tomorrow,true)).prices).toEqual(expected);
+  vi.resetModules();
+  expect((await import('../src/features/messages/neuron-days')).knownDays()?.prices).toEqual(expected);
+  expect(network).toHaveBeenCalledOnce();
+});

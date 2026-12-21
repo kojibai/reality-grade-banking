@@ -1,9 +1,11 @@
 import {safeImportedSourceUrl} from '../src/receiz/imported-source-url';
-import {renderCard} from './render-card';
 
 const limit=32*1024*1024;
 const pending=new Map<string,Promise<Buffer>>();
 async function prepare(source:string,digest:string){
+ // Overlap cold renderer startup with the single public media read.
+ const renderer=import('./render-card');
+ void renderer.catch(()=>{});
  const response=await fetch(source,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)});
  const headers=response.headers,policy=headers.get('cache-control')??'';
  const mime=headers.get('content-type')?.split(';')[0],size=Number(headers.get('content-length'));
@@ -23,7 +25,7 @@ async function prepare(source:string,digest:string){
   bytes.set(value,offset);offset+=value.length;
  }
  if(offset!==size)throw Error('Incomplete card');
- const image=await renderCard(bytes,mime==='application/pdf');
+ const image=await (await renderer).renderCard(bytes,mime==='application/pdf');
  if(!image||image.length>1024*1024)throw Error('Use existing display role');
  return image;
 }

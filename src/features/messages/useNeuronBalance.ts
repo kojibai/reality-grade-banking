@@ -52,7 +52,7 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,poolId?:st
  const walletBasis=!walletReady&&saved?.basis!=null?BigInt(saved.basis):
    latest&&latest.kai===kai&&latest.quantity===walletUnits*1000000n?latest.basis:null;
  const basis=displayed===(walletReady?walletUnits:retainedWallet)?walletBasis:null;
- return {session,state,view,receipts,ready,walletReady,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis,walletBasis};
+ return {session,state,view,receipts,ready,walletReady,settledView,walletKai:kai,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis,walletBasis};
 }
 
 export type NeuronBalance=ReturnType<typeof useNeuronBalance>;
@@ -73,13 +73,20 @@ export function neuronDisplay(balance:NeuronBalance,series:readonly Point[],pric
  const {displayed,position,official,usePrevious}=balance;
  const last=series.at(-1);
  const receipt=balance.observations?.at(-1);
- const mark=neuronMark(last,official??position?.id)??(!last?receipt?.priceMicros??balance.saved?.mark:undefined);
+ // A restored public plot sometimes ends before the owner's latest
+ // priced observation. A stale quote must not roll its display back.
+ const retained=balance.saved?.plot?.at(-1);
+ const recent=receipt?.priceMicros?{kai:receipt.kai,price:receipt.priceMicros}:undefined;
+ const priced=retained?.[2]&&(!recent||BigInt(retained[0])>BigInt(recent.kai))
+   ?{kai:retained[0],price:retained[2]}:recent;
+ const newer=priced&&(!last||BigInt(priced.kai)/1000000n>BigInt(last.pulse));
+ const mark=newer?priced.price:neuronMark(last,official??position?.id)??(!last?balance.saved?.mark:undefined);
  if(!mark)return;
  const cents=neuronValue(displayed,mark);
- const prefix=stale||usePrevious||!last?'Last ':!last.messages||last.samplePulse&&!last.pool?'Est. ':'';
+ const prefix=stale||usePrevious||newer||!last?'Last ':!last.messages||last.samplePulse&&!last.pool?'Est. ':'';
 
  // Show price movement separately when there is no complete acquisition cost.
  const opening=prices.length>1?prices[0][1]:series.length>1?series[0].price:undefined;
- const priceMove=opening&&last&&opening!==last.price?movement(BigInt(opening),BigInt(last.price)):null;
+ const priceMove=opening&&last&&opening!==mark?movement(BigInt(opening),BigInt(mark)):null;
  return {mark,cents,prefix,unitPrice:dollars(mark),priceMove};
 }

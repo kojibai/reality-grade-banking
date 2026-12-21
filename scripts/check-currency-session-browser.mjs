@@ -22,7 +22,9 @@ const app=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
  import './src/styles/features.css';
  const noop=()=>{},empty=[],observations=new Map();
  const currency={policy:{kind:'fixed-reserve-pool',neuronSpreadBps:50,priceUsdCentsPerUnit:'1',issueOnPurchase:true}};
- const data={deposit:0,receipts:0};
+ const data={deposit:0,receipts:0,writes:0};
+ import {openMessagingRetention} from './src/receiz/messaging-retention';
+ const display=await openMessagingRetention({isOpen:()=>true,load:async()=>null,save:async()=>{data.writes++;}});
  let receipt;
  for(let i=1;i<=500;i++){
    receipt={transactionId:'transaction-'+i,kaiUPulse:String((15000000+i*100)*1e6),
@@ -37,7 +39,7 @@ const app=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
  const personalHistory={available:true,records,completeAtSealedHead:true};
  const deposits=createHeldSourceView({assertOpen:noop,read:async()=>{data.deposit++;return empty;}});
  const receipts=createHeldSourceView({assertOpen:noop,read:async()=>{data.receipts++;return snapshots;}});
- const identity={operations:{},binding:{artifactSha256:'f'.repeat(64)},walletReceivingAddress:()=>'owner',knownDeposits:deposits.known,readHeldDeposits:deposits.read,connectedCurrencyReceipts:receipts};
+ const identity={knownMessagingDisplay:display.known,retainTwinHistory:display.retainTwinHistory,operations:{},binding:{artifactSha256:'f'.repeat(64)},walletReceivingAddress:()=>'owner',knownDeposits:deposits.known,readHeldDeposits:deposits.read,connectedCurrencyReceipts:receipts};
  twinCreditsSession(identity).reflectBalance({personal:'3',purchased:'3',visitors:'0',totalRemaining:'3',grantRemaining:'0'});
  function App(){
    const [open,setOpen]=useState(false),[activity,setActivity]=useState(null),[panel,navigate]=useState('account');
@@ -76,6 +78,7 @@ const cdp=await c.newCDPSession(page);
 await cdp.send('Performance.enable');
 const snapshots=[];
 const times={};
+let warmWrites;
 for(let block=0;block<13;block++){
  if(block)await page.clock.fastForward(1800000);
  const measurements=await page.evaluate(async rounds=>{
@@ -93,7 +96,10 @@ for(let block=0;block<13;block++){
    const yieldTask=()=>new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=()=>{channel.port1.close();channel.port2.close();resolve();};channel.port2.postMessage(1);});
    for(let i=0;i<rounds;i++){
      await tap('.account-currencies');
+     const endpoint=()=>document.querySelector('.neuron-holdings svg')?.getAttribute('aria-label');
+     if(!endpoint()?.endsWith(' to 500.38'))throw Error('USD endpoint differs from the combined balance');
      await tap('.neuron-holdings button',0);
+     if(!endpoint()?.endsWith(' to 50003'))throw Error('NEU endpoint differs from the combined balance');
      for(let j=0;j<6;j++)await tap('.neuron-holdings .periods button',j);
      await tap('.neuron-holdings button',1);
      await tap('.currency-tabs button',1);
@@ -115,12 +121,14 @@ for(let block=0;block<13;block++){
  const snapshot=Object.fromEntries(metrics.filter(m=>['JSHeapUsedSize','Nodes','JSEventListeners','Documents','TaskDuration'].includes(m.name)).map(m=>[m.name,m.value]));
  console.log(block,snapshot.JSHeapUsedSize,snapshot.Nodes,snapshot.JSEventListeners,snapshot.Documents,snapshot.TaskDuration.toFixed(2));
  snapshots.push(snapshot);
+ if(!block)warmWrites=await page.evaluate(()=>window.counts.writes);
 }
 const stats=Object.entries(times).map(([k,t])=>[k,t.sort((a,b)=>a-b)[Math.floor(.95*t.length)],t.length]);
 console.log('p95',stats.sort((a,b)=>b[1]-a[1]).slice(0,7),'taps',stats.reduce((a,b)=>a+b[2],0));
 const counts=await page.evaluate(()=>window.counts);
 console.log(counts);
-assert.deepEqual(counts,{deposit:1,receipts:1});
+assert.ok(warmWrites>0,'Expected an owner-scoped display checkpoint');
+assert.deepEqual(counts,{deposit:1,receipts:1,writes:warmWrites});
 assert.equal(errors.length,0);
 const warm=snapshots[6],end=snapshots.at(-1);
 assert.equal(end.Documents,warm.Documents);

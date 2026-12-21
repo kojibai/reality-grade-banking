@@ -11,6 +11,8 @@ import {currencyRows,currencyPrice,type CurrencyRow} from '../assets/currency-ro
 import {currencyQuoteRevision,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
 import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
 import type {CurrencySnapshot} from '../../receiz/currency-observations';
+import {balancePreview} from '../../receiz/currency-display';
+import {observedKaiMicro} from '../../receiz/display-kai';
 
 const idle=()=>()=>{};
 export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly PublicMarketItem[],active:boolean,watching:boolean,pricing=watching,market=false){
@@ -49,6 +51,7 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
   // Persist only on custody changes, never on market ticks. Keep the same
   // encrypted, revision-checked display write as personal Neurons.
   const mark=value?.mark;
+  const {observations,walletKai,settledView}=balance;
   useEffect(()=>{
     if(!watching||!owner||!walletReady||!identity.retainTwinHistory)return;
     const previous=identity.knownMessagingDisplay?.()?.twinHistory?.currencies;
@@ -59,16 +62,18 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
       const basis=cost?.kai===kai&&cost.quantity===BigInt(quantity)?cost.basis?.toString()??null:null;
       return {id:row.id,title:row.title,symbol:row.symbol,quantity,kai,price,basis};
     });
-    const currencies={ownerUid:owner,walletUnits:String(walletUnits),mark:held?mark??previous?.mark:undefined,
+    const plot=balancePreview(observations,walletKai,walletUnits,previous?.ownerUid===owner?previous.plot:undefined,
+      settledView?displayed:undefined,mark,observedKaiMicro);
+    const currencies={ownerUid:owner,plot,walletUnits:String(walletUnits),mark:held?mark??previous?.mark:undefined,
       basis:balance.walletBasis?.toString()??null,rows};
-    if(previous?.ownerUid===owner&&previous.walletUnits===currencies.walletUnits&&previous.mark===currencies.mark
+    if(previous?.ownerUid===owner&&previous.plot===plot&&previous.walletUnits===currencies.walletUnits&&(previous.mark!==undefined)===(currencies.mark!==undefined)
       &&previous.basis===currencies.basis&&previous.rows.length===rows.length&&rows.every((row,i)=>{
         const prior=previous.rows[i];
         return row.id===prior.id&&row.quantity===prior.quantity&&row.kai===prior.kai&&row.price===prior.price
           &&row.title===prior.title&&row.symbol===prior.symbol&&row.basis===prior.basis;
       }))return;
     identity.retainTwinHistory(owner,{currencies});
-  },[identity,owner,watching,walletReady,others,receipts,walletUnits,held,balance.walletBasis,mark!==undefined]);
+  },[identity,owner,watching,walletReady,others,receipts,walletUnits,held,balance.walletBasis,mark!==undefined,observations,walletKai,settledView,displayed]);
   const count=others.length+Number(held);
   const hasOthers=others.length>0;
   const revision=useSyncExternalStore(watching&&(market||hasOthers)?subscribeCurrencyPriceHistory:idle,currencyQuoteRevision,currencyQuoteRevision);
