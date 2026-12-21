@@ -21,7 +21,7 @@
     },
     "api/asset.ts": {
       "maxDuration": 30,
-      "includeFiles": "{server/asset-runtime/pages/**,server/profile-runtime/{public-market-render-build.json,*.mjs},public/receiz-public-market.json,scripts/social/fonts/*.ttf}"
+      "includeFiles": "{server/asset-runtime/pages/**,server/profile-runtime/{public-market-render-build.json,*.mjs},public/receiz-public-market.json,scripts/social/fonts/*.ttf,public/pdf-runtime/**,node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs}"
     },
     "api/profile.ts": {
       "maxDuration": 30,
@@ -1349,6 +1349,12 @@
     }
   ],
   "headers": [
+    {
+      "source": "/card-previews/:file",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
     {
       "source": "/((?:index[.]html|__bank_static_entry/bank/index[.]html|app/android-launch|auth/receiz/callback|receive|(?:vault|pay|meet)/.*)?/?)",
       "headers": [

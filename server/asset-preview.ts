@@ -119,6 +119,7 @@ export async function handleAssetPreview(request:Request,dependencies?:Dependenc
  const headers=new Headers({'Cache-Control':'public, max-age=60, s-maxage=300','Content-Type':'text/html; charset=utf-8','Content-Disposition':'inline','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'});
  if(!['GET','HEAD'].includes(request.method)){headers.set('Allow','GET, HEAD');return new Response(null,{status:405,headers});}
  const url=new URL(request.url),image=url.pathname.endsWith('/og.png')||url.searchParams.get('image')==='1',playerPath=/^\/asset\/[^/]+\/player\/?$/.test(url.pathname),player=playerPath||url.searchParams.get('player')==='1';
+ if(url.pathname==='/api/asset'&&url.searchParams.has('card'))return (await import('./card-preview')).serveCard(url,request.method==='HEAD');
  if(url.pathname.replace(/\/$/,'')==='/oembed'||url.pathname.replace(/\/$/,'')==='/api/asset'&&url.searchParams.get('oembed')==='1')return handleAssetOembed(request,dependencies?.item??assetPreviewItem);
  // Production rewrites may preserve a trailing slash on the function path.
  // The page URL and its image preview must resolve the same opaque source ID.

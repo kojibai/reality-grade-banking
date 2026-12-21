@@ -437,6 +437,12 @@ const ARTWORK_CACHE = 'bankeiz-visited-artwork-v1';
 const pendingPortraits = new Map(), artworkReads = new Map();
 let artworkCache, artworkWrites = Promise.resolve();
 function artworkKind(url) {
+  if (url.origin === self.location.origin && url.pathname === '/api/asset' && url.search.startsWith('?card=1&')
+      && !url.hash && !url.username && !url.password && url.href.length <= 8192 && url.searchParams.size === 3
+      && url.searchParams.has('reference') && (url.searchParams.get('payload') === '1'
+      || /^[A-Za-z0-9_-]{1,100}$/.test(url.searchParams.get('file') || '') || /^[0-7]$/.test(url.searchParams.get('assetFile') || ''))) return 'card';
+  if (url.origin === self.location.origin && !url.search && !url.hash && !url.username && !url.password
+      && /^\/card-previews\/[a-f0-9]{64}\.webp$/.test(url.pathname)) return 'card';
   if (url.origin !== 'https://receiz.com' || url.username || url.password || url.hash) return null;
   const q = url.searchParams;
   if (url.pathname === '/api/storage/object' && q.size === 2 && q.get('bucket') === 'receiz-profile-media'
@@ -483,10 +489,10 @@ function reuseVisitedArtwork(event, url, kind) {
     const policy = response.headers.get('cache-control') || '';
     const size = Number(response.headers.get('content-length'));
     if (response.status !== 200 || response.redirected || response.url !== url.href
-      || !/\bpublic\b/i.test(policy) || /\b(?:private|no-store)\b/i.test(policy) || kind === 'immutable' && !/\bimmutable\b/i.test(policy)
+      || !/\bpublic\b/i.test(policy) || /\b(?:private|no-store)\b/i.test(policy) || (kind === 'immutable' || kind === 'card') && !/\bimmutable\b/i.test(policy)
       || !/^image\/(?:png|jpe?g|gif|webp|avif)$/i.test(response.headers.get('content-type') || '')
       || !Number.isSafeInteger(size) || size <= 0 || size > 1024 * 1024) return {response};
-    if (url.pathname === '/api/profile/showcase/imported-source') {
+    if (url.pathname === '/api/profile/showcase/imported-source' || kind === 'card' && url.pathname === '/api/asset') {
       try {
         const {artifactSha256} = JSON.parse(url.searchParams.get('reference'));
         if (!publicDigest(artifactSha256) || response.headers.get('x-receiz-source-sha256') !== artifactSha256) return {response};

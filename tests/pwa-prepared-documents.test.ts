@@ -11,7 +11,7 @@ function platform(){
  let api:(request:Request)=>Promise<Response>=async()=>new Response(null,{status:503});
  const href=(input:Request|string)=>new URL(typeof input==='string'?input:input.url,origin).href;
  const caches={open:async(name:string)=>{if(!stores.has(name))stores.set(name,new Map());const store=stores.get(name)!;return {match:async(key:Request|string)=>store.get(href(key))?.clone(),put:async(key:Request|string,response:Response)=>{store.set(href(key),response.clone());},delete:async(key:Request|string)=>store.delete(href(key)),keys:async()=>[...store.keys()].map(key=>new Request(key))};},keys:async()=>[...stores.keys()],delete:async(name:string)=>stores.delete(name)};
- const fetch=async(input:Request|string)=>{const request=typeof input==='string'?new Request(href(input)):input;requests.push(request);let response:Response;if(new URL(request.url).pathname==='/api/explore'||new URL(request.url).origin==='https://receiz.com')response=await api(request);else{const value=network.get(request.url);if(value===undefined)throw Error('OFFLINE');response=new Response(value,{headers:{'content-type':'text/html'}});}if(!response.url)Object.defineProperty(response,'url',{value:request.url});return response;};
+ const fetch=async(input:Request|string)=>{const request=typeof input==='string'?new Request(href(input)):input;requests.push(request);let response:Response;if(new URL(request.url).pathname==='/api/explore'||new URL(request.url).pathname==='/api/asset'||new URL(request.url).origin==='https://receiz.com'||new URL(request.url).pathname.startsWith('/card-previews/'))response=await api(request);else{const value=network.get(request.url);if(value===undefined)throw Error('OFFLINE');response=new Response(value,{headers:{'content-type':'text/html'}});}if(!response.url)Object.defineProperty(response,'url',{value:request.url});return response;};
  function worker(version='A',render=renderA,crypto=webcrypto){
   const values={'/index.html':`<html>Bank ${version}</html>`,'/explore/index.html':`<html>Explore ${version}</html>`,'/ledger/index.html':`<html>Ledger ${version}</html>`,'/feed/index.html':`<html>Feed ${version}</html>`,'/discover/index.html':`<html>Discover ${version}</html>`,'/assets/app.js':`app ${version}`,'/native/offline-notes.v129.mjs':`native ${version}`};
   for(const [path,body]of Object.entries(values))network.set(href(path),body);
@@ -221,4 +221,35 @@ it('serves an ordinary failed or private artwork response without retaining it f
  expect((await worker.image(target))?.status).toBe(503);
  expect(await(await worker.image(target))!.text()).toBe('avatar');
  expect(env.stores.get('bankeiz-visited-artwork-v1')?.size).toBe(0);
+});
+
+it('reopens visited public card previews offline without caching other local images or queries',async()=>{
+ const {env,worker}=await installed(),url=origin+'/card-previews/'+generation+'.webp';
+ env.api(async request=>{
+  expect(request.credentials).toBe('omit');
+  return new Response('preview',{headers:{'content-type':'image/webp','content-length':'7','cache-control':'public, max-age=31536000, immutable'}});
+ });
+ expect(await (await worker.image(url))!.text()).toBe('preview');
+ const requests=env.requests.length;env.api(async()=>{throw Error('OFFLINE');});
+ const cold=env.worker();await cold.activate();
+ expect(await (await cold.image(url))!.text()).toBe('preview');
+ expect(await cold.image(url+'?other=1')).toBeUndefined();
+ expect(await cold.image(origin+'/card-previews/other.webp')).toBeUndefined();
+ expect(env.requests).toHaveLength(requests);
+});
+
+it('retains a new rendition across cold reopen only when the source digest matches',async()=>{
+ const {env,worker}=await installed();
+ const url=origin+'/api/asset?card=1&'+new URLSearchParams({reference:JSON.stringify({artifactSha256:generation}),payload:'1'});
+ let digest=renderA;
+ env.api(async()=>new Response('new',{headers:{'content-type':'image/webp','content-length':'3','cache-control':'public, immutable','x-receiz-source-sha256':digest}}));
+ await worker.image(url);
+ expect(env.stores.get('bankeiz-visited-artwork-v1')?.size).toBe(0);
+ digest=generation;
+ await worker.image(url);
+ const requests=env.requests.length;env.api(async()=>{throw Error('OFFLINE');});
+ const cold=env.worker();await cold.activate();
+ expect(await (await cold.image(url))!.text()).toBe('new');
+ expect(await cold.image(url+'&debug=1')).toBeUndefined();
+ expect(env.requests).toHaveLength(requests);
 });

@@ -1,3 +1,4 @@
+import {warmPublishedCard} from './imported-card.js';
 import {retainPublicMomentManifest} from './public-asset-manifest.js';
 import {parsePublicMarket,refusesPublicMarketSelection,retainPublicMarketSports,retainPublicArtwork,retainPublicMarket,retainPublicProfileHeaders,mergePublicQuotes,reusePublicMarketResponse,type PublicMarketCatalog,type PublicMarketItem} from './public-market.js';
 import {retainedPublicProfile,retainPublicProfile,type PublicProfile} from './public-profile.js';
@@ -55,7 +56,11 @@ subscribeAssetPublicationDeliveries(({active,sourceDigest,publication})=>{
  if(active||!publication)return;
  restore();
  const entry=additions.get(sourceDigest);
- if(!entry||entry.marketSourceSeen)return;
+ if(!entry)return;
+ if(publication.status==='published'&&entry.sourceReceipt&&entry.sourceReceipt.artifactDigest===publication.showcaseArtifactDigest){
+  try{warmPublishedCard(entry.item);}catch{/* A display hint never controls delivery. */}
+ }
+ if(entry.marketSourceSeen)return;
  const waiting=publication.status!=='rejected';
  if((entry.launchPending===true)===waiting)return;
  entry.launchPending=waiting;

@@ -1,4 +1,4 @@
-import {memo,useContext,useEffect,useRef,useState,type ReactNode,type Ref} from 'react';
+import {memo,useContext,useEffect,useRef,type ReactNode,type Ref} from 'react';
 import {PublicDocumentFormatContext} from '../../core/public-document-format';
 import {ArrowDownRight,ArrowUpRight} from 'lucide-react';
 import {AssetMark} from '../../components/AssetMark';
@@ -10,17 +10,17 @@ import {CurrencyMarketPrice} from './CurrencyMarketPrice';
 import {formatPublicPrice,type PublicMarketItem} from '../../receiz/public-market';
 import {marketContentLabel} from '../../receiz/market-categories';
 import {observeOriginalImpression,publicOriginalEngagement} from '../../receiz/public-engagement';
-import {usePublicObjectArtwork} from '../media/usePublicObjectArtwork';
+import {cardPreview,useCardArtwork} from '../media/CardPreview';
 import './market.css';
 const percent=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
-export function PublicObjectArtwork({artworkUrl,item,eager=true,children,imageRef}:{artworkUrl:PublicMarketItem['artworkUrl'];item?:PublicMarketItem;eager?:boolean;imageRef?:Ref<HTMLImageElement>;children?:(url:string|null|undefined)=>ReactNode}){
- const [failedArtwork,setFailedArtwork]=useState<string|null>(null),safeArtwork=usePublicObjectArtwork(artworkUrl,item),artwork=safeArtwork!==failedArtwork?safeArtwork:null;
- if(children)return children(artwork);
+export function PublicObjectArtwork({artworkUrl,item,eager=true,children,imageRef,thumbnail=!children}:{artworkUrl:PublicMarketItem['artworkUrl'];item?:PublicMarketItem;eager?:boolean;imageRef?:Ref<HTMLImageElement>;thumbnail?:boolean;children?:(url:string|null|undefined,onError:()=>void,check?:Ref<HTMLImageElement>)=>ReactNode}){
+ const {image:artwork,onError,check}=useCardArtwork(artworkUrl,item,thumbnail);
+ if(children)return children(artwork,onError,check);
  const currency=item?.nativeAsset?.currency;
- if(currency)return <CurrencyMark symbol={currency.symbol} artwork={artwork} eager={eager} imageRef={imageRef} onArtworkError={()=>setFailedArtwork(artwork??null)}/>;
- const document=item?.mediaKind==='pdf'&&item.documentUrl&&(!artwork||new URL(artwork).pathname==='/api/receiz/download')?publicDocumentReaderUrl(item.documentUrl,item.assetId):null;
- if(document&&item)return <span className="asset-mark market-object-document"><ProofPdfPreview key={document+':'+item.originalDigest} url={document} title={item.title} cacheKey={'market:'+item.id+':'+(item.originalDigest??document)}/></span>;
- return artwork||artwork===undefined&&!!artworkUrl?<span className="asset-mark market-object-artwork"><img src={artwork??undefined} alt="" loading={eager?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer" crossOrigin={artwork?.includes('/api/proof-material/packages/')?'anonymous':undefined} onError={()=>setFailedArtwork(artwork??null)}/></span>:item?.mediaKind==='moment'?<span className="asset-mark market-object-moment"><MomentCard item={item} thumbnail/></span>:<AssetMark kind="proof"/>;
+ if(currency)return <CurrencyMark symbol={currency.symbol} artwork={artwork} eager={eager} imageRef={imageRef} onArtworkError={onError}/>;
+ const document=item?.mediaKind==='pdf'&&item.documentUrl&&(!artwork||artwork.startsWith('https://receiz.com/api/receiz/download?'))?publicDocumentReaderUrl(item.documentUrl,item.assetId):null;
+ if(document&&item)return <span className="asset-mark market-object-document"><ProofPdfPreview key={document+':'+item.originalDigest} url={document} title={item.title} prepared={cardPreview(item,item.documentUrl)} eager={eager} cacheKey={'market:'+item.id+':'+(item.originalDigest??document)}/></span>;
+ return artwork||artwork===undefined&&!!artworkUrl?<span className="asset-mark market-object-artwork"><img ref={check} src={artwork??undefined} alt="" loading={eager?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer" crossOrigin={artwork?.includes('/api/proof-material/packages/')?'anonymous':undefined} onError={onError}/></span>:item?.mediaKind==='moment'?<span className="asset-mark market-object-moment"><MomentCard item={item} thumbnail/></span>:<AssetMark kind="proof"/>;
 }
 const PublicObjectProvenance=memo(function PublicObjectProvenance({item}:{item:PublicMarketItem}){
  const format=useContext(PublicDocumentFormatContext),locale=format?.locale,options=format?{timeZone:format.timeZone}:undefined;
