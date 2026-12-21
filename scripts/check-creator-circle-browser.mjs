@@ -153,10 +153,13 @@ try{
    const assetVideo=page.locator('.public-asset-page .proof-streaming-video video');
    await assetVideo.waitFor();
    assert.ok(await assetVideo.evaluate((v,previous)=>v===previous&&v.currentTime>=4&&v.readyState>0&&v.controls,decoder));
-   await decoder.dispose();
+   const assetTime=await assetVideo.evaluate(v=>{v.currentTime=9;return v.currentTime;});
    await page.goBack();
    await feed.waitFor();
-   await page.waitForFunction(t=>{const v=document.querySelector('.bank-film-reel video');return v&&v.currentTime>=t&&v.currentTime<t+4;},feedTime);
+   await page.waitForFunction(t=>{const v=document.querySelector('.bank-film-reel video');return v&&v.currentTime>=t&&v.currentTime<t+4;},assetTime);
+   assert.ok(await feed.locator('video').evaluate((v,previous)=>v===previous&&v.querySelectorAll('track').length===1,decoder));
+   assert.ok(assetTime>feedTime);
+   await decoder.dispose();
    assert.equal(await feed.locator('a').getAttribute('href'),originals['/films/bankeiz-learn'].path);
    // The asset's own return control must preserve the entry that opened it.
    const assetBack=page.locator('.public-asset-top a').first();

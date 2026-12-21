@@ -5,6 +5,7 @@ export function installFilmFeed(editions,styles){
  const openIcon=icon('M6 2h12M6 22h12M4 6h16v12H4zM10 9.5l4 2.5-4 2.5z');
  const byPath=new Map(editions.map((e,i)=>[e.path,i]));
  const circle='/creator-circle/intro',playback='/creator-circle/watch.mp4';
+ let returningReel;
  // Only the clicked edition lends its native player. The destination still
  // admits playback itself. Neither a URL nor a history flag grants access.
  function offerFilm(link,video,reel=false){
@@ -25,11 +26,17 @@ export function installFilmFeed(editions,styles){
    detach();
    const marker=reel?null:document.createComment('film');
    const controls=video.controls;
+   if(reel)returningReel={film,video};
    if(marker)video.replaceWith(marker);
    return {video,release(){
-    video.pause();
-    if(marker?.isConnected){video.controls=controls;marker.replaceWith(video);}
-    else if(reel){video.removeAttribute('src');video.load();}
+    if(reel){
+     // Back can restore the reel before this surface finishes unmounting.
+     if(returningReel?.video!==video)return;
+     const entry=history.state?.filmReturn;
+     if(entry?.feed&&entry.from===location.pathname&&entry.asset===film.path)return;
+     returningReel=undefined;
+     video.removeAttribute('src');video.load();
+    }else if(marker?.isConnected){video.pause();video.controls=controls;marker.replaceWith(video);}
    }};
   }};
   window.addEventListener('receiz-bank:surface',()=>{if(location.pathname!==film.path)discard();},options);
@@ -86,11 +93,18 @@ export function installFilmFeed(editions,styles){
   const retry=document.createElement('button');
   retry.type='button';retry.textContent='Play film';retry.className='reel-retry';retry.hidden=true;
   track.after(retry);
-  const video=editions[first].media===circle&&prepared&&!prepared.error?prepared:document.createElement('video');
+  const returned=resume&&returningReel?.film===editions[first]&&!returningReel.video.error?returningReel.video:null;
+  if(returned){position=returned.currentTime;returningReel=undefined;}
+  else if(returningReel){
+   const stale=returningReel.video;
+   returningReel=undefined;
+   stale.removeAttribute('src');stale.load();
+  }
+  const video=returned??(editions[first].media===circle&&prepared&&!prepared.error?prepared:document.createElement('video'));
   if(video===prepared)prepared=undefined;else release();
   video.controls=true;video.playsInline=true;video.preload='auto';
-  const captions=document.createElement('track');
-  captions.kind='captions';captions.srclang='en';captions.label='English';video.append(captions);
+  const captions=video.querySelector('track')??document.createElement('track');
+  if(!captions.parentNode){captions.kind='captions';captions.srclang='en';captions.label='English';video.append(captions);}
   const life=new AbortController(),options={signal:life.signal};
   let current=-1;
   const rememberPosition=()=>{
@@ -119,19 +133,20 @@ export function installFilmFeed(editions,styles){
     rememberPosition();
     for(const n of [current-1,current,current+1])if(slots[n])slots[n].style.backgroundImage='';
    }
+   const resuming=current<0&&!!returned;
    current=i;
    for(const n of [i-1,i+1])if(slots[n])slots[n].style.backgroundImage='url("'+editions[n].poster+'")';
    dialog.querySelector('output').textContent=(i+1)+' / '+slots.length;
    dialog.querySelector('h2').textContent=film.title;
    link.href=film.path;prev.disabled=i===0;next.disabled=i===slots.length-1;
    slots[i].append(video);
-   video.setAttribute('aria-label',film.title);video.poster=film.poster;
-   captions.src=film.media+'.en.vtt';
+   video.setAttribute('aria-label',film.title);
+   if(!resuming){video.poster=film.poster;captions.src=film.media+'.en.vtt';}
    if(film.media===circle)link.after(save);else save.remove();
    retry.textContent='Play film';
    const src=film.media===circle?playback:film.media+'.mp4';
-   if(video.getAttribute('src')!==src)video.src=src;
-   if(i===first&&position)video.currentTime=position;
+   if(!resuming&&video.getAttribute('src')!==src)video.src=src;
+   if(!resuming&&i===first&&position)video.currentTime=position;
    // Keep play in the initiating gesture and leave native playback available
    // when the browser declines autoplay on a later swipe.
    play();

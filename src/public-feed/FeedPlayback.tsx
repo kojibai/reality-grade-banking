@@ -1,6 +1,6 @@
-import {registerFeedVideo} from '../features/media/video-handoff';
+import {registerFeedVideo,resumeFeedVideo} from '../features/media/video-handoff';
 import {usePublicObjectArtwork} from '../features/media/usePublicObjectArtwork';
-import {createContext,useContext,useEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode,type RefObject} from 'react';
+import {createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore,type ReactNode,type RefObject} from 'react';
 import {feedMediaPositions as positions,saveFeedMediaPosition as save} from './feed-media-positions';
 import {feedMusicSnapshot,subscribeFeedMusic,toggleFeedMusic,seekFeedMusic,extendFeedMusic} from './feed-music-owner';
 import {Pause,Play,Volume2,VolumeX} from 'lucide-react';
@@ -13,29 +13,65 @@ import {safeImportedSourceUrl} from '../receiz/imported-source-url';
 const clock=(time:number)=>`${Math.floor(time/60)}:${String(Math.floor(time%60)).padStart(2,'0')}`;
 export function permitsFeedAutoplay(){return !(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)&&!(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData;}
 export function FeedVideo({item,muted,onMute,controls}:{item:PublicMarketItem;muted:boolean;onMute():void;controls:boolean}){
- const poster=usePublicObjectArtwork(item.artworkUrl,item),stream=useMemo(()=>publicAssetEmbed(item),[item]),ref=useRef<HTMLVideoElement>(null),[paused,setPaused]=useState(true),[duration,setDuration]=useState(0),[time,setTime]=useState(positions[item.id]??0),[error,setError]=useState(false);
+ const poster=usePublicObjectArtwork(item.artworkUrl,item),stream=useMemo(()=>publicAssetEmbed(item),[item]),host=useRef<HTMLSpanElement>(null),ref=useRef<HTMLVideoElement|null>(null),[paused,setPaused]=useState(true),[duration,setDuration]=useState(0),[time,setTime]=useState(positions[item.id]??0),[error,setError]=useState(false);
  const url=stream?.stream.url,mime=stream?.stream.mimeType??null;
- const initialSource=useMemo(()=>url&&!safeImportedSourceUrl(url,'media')?url:undefined,[url]);
- useEffect(()=>{
-  const video=ref.current;if(!video||!url)return;
+ useLayoutEffect(()=>{
+  if(!host.current||!url)return;
+  const parent=host.current;
+  const returned=resumeFeedVideo(item.id,item.originalDigest,url);
+  const video=ref.current=returned?.video??document.createElement('video');
+  video.className='feed-video';
+  video.controls=false;
+  video.playsInline=true;
+  video.loop=true;
+  video.muted=muted;
+  video.preload='metadata';
+  parent.append(video);
+  const updateTime=()=>{setTime(video.currentTime);save(item.id,video.currentTime);};
+  const metadata=()=>{
+   setDuration(Number.isFinite(video.duration)?video.duration:0);
+   if(!returned&&positions[item.id]&&positions[item.id]<video.duration)video.currentTime=positions[item.id];
+  };
+  const life=new AbortController(),options={signal:life.signal};
+  video.addEventListener('loadedmetadata',metadata,options);
+  video.addEventListener('timeupdate',updateTime,options);
+  video.addEventListener('play',()=>setPaused(false),options);
+  video.addEventListener('pause',()=>setPaused(true),options);
+  video.addEventListener('error',()=>setError(true),options);
   const releasePlayback=observePublicPlayback(video,publicOriginalEngagement(item),'bankeiz_feed_video');
-  const releaseSource=mountPublicPlayback({url,mimeType:mime},'video',item.originalDigest,source=>{
-   if(video.getAttribute('src')!==source)video.src=source;
-   if(permitsFeedAutoplay())void video.play().catch(()=>setPaused(true));
-  },()=>setError(true));
-  const release=registerFeedVideo(item.id,item.originalDigest,url,video,()=>{
-   video.removeAttribute('src');video.load();releaseSource();
-  });
+  const play=()=>{if(permitsFeedAutoplay())void video.play().catch(()=>{if(!life.signal.aborted)setPaused(true);});};
+  let release:()=>void;
+  if(returned){
+   if(video.readyState>=1){metadata();updateTime();}
+   release=returned.release;
+   if(!video.paused)setPaused(false);
+   else if(returned.resume)play();
+  }else{
+   const releaseSource=mountPublicPlayback({url,mimeType:mime},'video',item.originalDigest,source=>{
+    video.src=source;
+    play();
+   },()=>setError(true));
+   release=()=>{video.removeAttribute('src');video.load();releaseSource();};
+  }
+  const leave=registerFeedVideo(item.id,item.originalDigest,url,video,release);
   return()=>{
-   releasePlayback?.();
+   life.abort();releasePlayback?.();
    if(video.readyState>=1)save(item.id,video.currentTime);
-   video.pause();release();
+   ref.current=null;
+   leave();
+   if(video.parentElement===parent)video.remove();
   };
  },[item.id,item.originalDigest,url,mime]);
+ useLayoutEffect(()=>{
+  const video=ref.current;
+  if(!video)return;
+  video.setAttribute('aria-label',item.title);
+  video.muted=muted;
+  if(poster&&video.getAttribute('poster')!==poster)video.poster=poster;
+ },[item.title,poster,muted,item.id,item.originalDigest,url,mime]);
  if(!stream)return null;
  const toggle=()=>{const video=ref.current;if(!video)return;if(video.paused)void video.play().catch(()=>setPaused(true));else video.pause();};
- // The removable host belongs to Feed even after the decoder moves to the asset.
- return <><span style={{display:'contents'}}><video ref={ref} className="feed-video" src={initialSource} poster={poster??undefined} playsInline muted={muted} loop preload="metadata" aria-label={item.title} onLoadedMetadata={event=>{const video=event.currentTarget;setDuration(Number.isFinite(video.duration)?video.duration:0);if(positions[item.id]&&positions[item.id]<video.duration)video.currentTime=positions[item.id];}} onTimeUpdate={event=>{setTime(event.currentTarget.currentTime);save(item.id,event.currentTarget.currentTime);}} onPlay={()=>setPaused(false)} onPause={()=>setPaused(true)} onError={()=>setError(true)}/></span><div className="feed-video-tools" hidden={!controls}><button className="feed-icon" aria-label={muted?'Unmute video':'Mute video'} onClick={onMute}>{muted?<VolumeX/>:<Volume2/>}</button></div><div className="feed-video-transport" hidden={!controls}><button className="feed-icon" aria-label={paused?'Play video':'Pause video'} onClick={toggle}>{paused?<Play/>:<Pause/>}</button>{duration>0&&<input type="range" aria-label="Seek video" min="0" max={duration} step=".1" value={Math.min(time,duration)} onChange={event=>{if(ref.current)ref.current.currentTime=Number(event.target.value);}}/>}{error&&<button className="feed-media-retry" onClick={()=>{setError(false);ref.current?.load();toggle();}}>Play again</button>}</div></>;
+ return <><span ref={host} style={{display:'contents'}}/><div className="feed-video-tools" hidden={!controls}><button className="feed-icon" aria-label={muted?'Unmute video':'Mute video'} onClick={onMute}>{muted?<VolumeX/>:<Volume2/>}</button></div><div className="feed-video-transport" hidden={!controls}><button className="feed-icon" aria-label={paused?'Play video':'Pause video'} onClick={toggle}>{paused?<Play/>:<Pause/>}</button>{duration>0&&<input type="range" aria-label="Seek video" min="0" max={duration} step=".1" value={Math.min(time,duration)} onChange={event=>{if(ref.current)ref.current.currentTime=Number(event.target.value);}}/>}{error&&<button className="feed-media-retry" onClick={()=>{setError(false);ref.current?.load();toggle();}}>Play again</button>}</div></>;
 }
 type AudioPlayback={state:Pick<ReturnType<typeof useProofAudio>['state'],'paused'|'time'|'duration'|'message'>;seek(time:number):void};
 type MusicContext={queue:readonly PublicMarketItem[];continuation?:()=>Promise<readonly PublicMarketItem[]>};

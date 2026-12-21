@@ -32,8 +32,7 @@ export function ProofStreamingVideo({itemId,digest,url,title,poster,playOnOpen=f
   return()=>{
    video.current=null;
    element.removeEventListener('error',fail);
-   element.pause();
-   element.remove();
+   if(element.parentNode===parent){element.pause();element.remove();}
    if(carried){carried.release();return;}
    const release=()=>element.removeAttribute('src');
    if(destination||!passVideo(itemId,digest,url,element,release))release();

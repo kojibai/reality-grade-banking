@@ -95,6 +95,29 @@ it.each(['feed-first','asset-first'])('moves the Feed decoder across roots (%s) 
   expect(reload).not.toHaveBeenCalled();
   expect(release).not.toHaveBeenCalled();
   expect(projection.read).toHaveBeenCalledTimes(1);
+  for(let index=0;index<10;index++){
+   video.currentTime=12+index;
+   history.replaceState(null,'','/feed/');
+   if(order==='asset-first')act(()=>asset.render(null));
+   await act(async()=>root.render(<FeedVideo item={item} controls muted onMute={()=>{}}/>));
+   if(order==='feed-first')act(()=>asset.render(null));
+   expect(host.querySelector('video')).toBe(video);
+   expect(video.currentTime).toBe(12+index);
+   expect(video.controls).toBe(false);
+   expect(video.muted).toBe(true);
+   expect(video.loop).toBe(true);
+   expect(video.getAttribute('src')).toBe('blob:held-video');
+   history.replaceState(null,'','/asset/video/');
+   if(order==='feed-first')act(()=>root.render(null));
+   act(()=>asset.render(<ProofStreamingVideo itemId={item.id} digest={digest} url={playbackUrl} title="Film"/>));
+   if(order==='asset-first')act(()=>root.render(null));
+   expect(destination.querySelector('video')).toBe(video);
+   expect(video.currentTime).toBe(12+index);
+  }
+  expect(projection.read).toHaveBeenCalledTimes(1);
+  expect(projection.retain).toHaveBeenCalledTimes(1);
+  expect(reload).not.toHaveBeenCalled();
+  expect(release).not.toHaveBeenCalled();
  }finally{act(()=>{root.unmount();asset.unmount();});history.replaceState(null,'',start);}
  expect(release).toHaveBeenCalledTimes(1);
 });
@@ -116,4 +139,29 @@ it('drops mismatched, replaced and abandoned players before any other asset uses
   window.dispatchEvent(new Event('receiz-bank:surface'));
   expect(release).toHaveBeenCalledTimes(4);
  }finally{history.replaceState(null,'',start);}
+});
+
+it('drops an unclaimed return on a changed source or abandoned Feed',async()=>{
+ const {registerFeedVideo,resumeFeedVideo,takeVideo}=await import('../src/features/media/video-handoff');
+ const previous=location.href;
+ const release=vi.fn();
+ try{
+  for(const mismatch of ['digest','url','id','route']){
+   history.replaceState(null,'','/feed/');
+   const video=document.createElement('video');
+   video.src='blob:held-video';
+   const leave=registerFeedVideo('video',digest,playbackUrl,video,release);
+   history.replaceState(null,'','/asset/video/');
+   leave();
+   const player=takeVideo('video',digest,playbackUrl)!;
+   history.replaceState(null,'','/feed/');
+   player.release();
+   if(mismatch==='route'){
+    history.replaceState(null,'','/ledger/');
+    window.dispatchEvent(new Event('receiz-bank:surface'));
+   }
+   expect(resumeFeedVideo(mismatch==='id'?'other':'video',mismatch==='digest'?'c'.repeat(64):digest,mismatch==='url'?'different':playbackUrl)).toBeUndefined();
+  }
+  expect(release).toHaveBeenCalledTimes(4);
+ }finally{history.replaceState(null,'',previous);}
 });
