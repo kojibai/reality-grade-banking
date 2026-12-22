@@ -49,6 +49,7 @@ export function registerBankWorker(
   environment: UpdateEnvironment = {page: window, document, online: () => navigator.onLine, now: () => performance.now(), warn: console.warn, reload: () => location.reload()},
   updates = bankAppUpdates,
   canRefreshLaunch?: () => boolean,
+  finishLaunch?: () => void,
 ) {
   let closed = false;
   let registering = false;
@@ -100,6 +101,7 @@ export function registerBankWorker(
     }
     sync();
   };
+  let checkedLaunch = false;
   const track = () => {
     const current = registration?.installing ?? registration?.waiting;
     if (current !== trackedWorker) {
@@ -108,6 +110,9 @@ export function registerBankWorker(
       trackedWorker?.addEventListener('statechange', track);
     }
     sync();
+    // Only a successor discovered during the initial check belongs to launch.
+    // Once settled, reconnects and periodic checks only offer Update app.
+    if (checkedLaunch && !registration?.installing && !request) finishLaunch?.();
   };
   updates.setApply(canReload => {
     if (closed || reloading || request || !canReload()) return;
@@ -142,6 +147,7 @@ export function registerBankWorker(
       if (held) check(true);
       else track();
     } catch (cause) {
+      finishLaunch?.();
       if (!closed && !container.controller) environment.warn('Offline shell registration unavailable:', cause);
     } finally { registering = false; }
   };
@@ -154,8 +160,12 @@ export function registerBankWorker(
     // Discovery failure leaves the current installed build available.
     try {
       checkInFlight = registration.update();
-      void checkInFlight.finally(() => { checkInFlight = undefined; if (!closed) track(); }).catch(() => {});
-    } catch { /* The registration may no longer be attached. */ }
+      void checkInFlight.finally(() => {
+        checkInFlight = undefined;
+        checkedLaunch = true;
+        if (!closed) track();
+      }).catch(() => {});
+    } catch { finishLaunch?.(); }
   };
   container.addEventListener?.('controllerchange', controllerChanged);
   void register();
@@ -196,12 +206,14 @@ export function registerBankEntry(container: ServiceWorkerContainer) {
       !['', '#account', '#account/profile'].includes(location.hash)) return registerBankWorker(container);
 
   const interaction = new AbortController();
-  const disarm = () => interaction.abort();
-  for (const event of ['pointerdown', 'keydown', 'click', 'input', 'submit', 'wheel', 'popstate', 'hashchange']) {
+  const disarm = () => { if (!interaction.signal.aborted) interaction.abort(); };
+  for (const event of ['pointerdown', 'keydown', 'click', 'input', 'submit', 'wheel', 'touchstart', 'popstate', 'hashchange', 'pagehide', 'online', 'offline']) {
     window.addEventListener(event, disarm, {capture:true, passive:true, signal:interaction.signal});
   }
-  const untouched = () => !interaction.signal.aborted && location.href === launch &&
+  document.addEventListener('visibilitychange', disarm, {signal:interaction.signal});
+  // A slow install must not reclaim a document that is already in use.
+  const untouched = () => performance.now() < 5_000 && !interaction.signal.aborted && location.href === launch &&
     !document.activeElement?.matches('input, textarea, select, [contenteditable]') && !window.scrollY;
-  const stop = registerBankWorker(container, undefined, bankAppUpdates, untouched);
+  const stop = registerBankWorker(container, undefined, bankAppUpdates, untouched, disarm);
   return () => { disarm(); stop(); };
 }

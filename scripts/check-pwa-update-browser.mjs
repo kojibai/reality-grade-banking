@@ -145,10 +145,64 @@ async function checkAutomaticLaunch(browser) {
   console.log(browser.browserType().name()+': immediate held launch, automatic upgrade, active tab protection, waiting upgrade and offline reopen passed.');
 }
 
+async function checkSettledDocument(browser) {
+  deployed = first;
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const url = origin + '/#account';
+    await page.addInitScript(() => {
+      window.checked = 0;
+      const update = ServiceWorkerRegistration.prototype.update;
+      ServiceWorkerRegistration.prototype.update = function() {
+        return update.call(this).finally(() => { window.checked++; });
+      };
+    });
+    await page.goto(url);
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.reload();
+    await page.waitForFunction(() => window.checked > 0);
+    await page.getByRole('button', {name:'Account settings'}).waitFor();
+    await page.evaluate(() => {window.idleMarker = 'retained';});
+    let navigations = 0;
+    page.on('framenavigated', frame => {if (frame === page.mainFrame()) navigations++;});
+    // Check the registration directly so no tap or online listener masks an
+    // automatic reload on an otherwise untouched, already settled document.
+    const check = () => page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      await registration.update();
+    });
+    for (let i=0;i<3;i++) await check();
+    assert.equal(navigations,0,'same-build checks keep the document');
+    deployed = release('E');
+    await check();
+    await page.waitForFunction(() => document.title !== 'Bank A' ||
+      document.querySelector('.bank-app-update:not(:disabled)'),undefined,{timeout:15000});
+    assert.equal(await page.title(),'Bank A','an idle Account stays on its current document');
+    await page.getByRole('button',{name:'Update app',exact:true}).waitFor({timeout:5000});
+    assert.equal(await page.evaluate(() => window.idleMarker),'retained');
+    assert.equal(navigations,0);
+    assert.equal(page.url(),url);
+    for (let i=0;i<3;i++) {
+      await page.getByRole('button',{name:i%2?'Send':'Receive',exact:true}).click();
+      const count = await page.evaluate(() => {
+        const previous = window.checked;
+        window.dispatchEvent(new Event('online'));
+        return previous;
+      });
+      await page.waitForFunction(previous => window.checked > previous,count);
+    }
+    assert.equal(navigations,0,'reconnecting in use keeps the document');
+    assert.equal(await page.evaluate(() => window.idleMarker),'retained');
+    console.log(browser.browserType().name()+': settled idle and active documents survived checks, reconnects and a new release.');
+  } finally { await context.close(); }
+}
+
 let browser;
 try {
   browser = await chromium.launch({headless:true,...(process.env.BANK_BROWSER_EXECUTABLE ? {executablePath:process.env.BANK_BROWSER_EXECUTABLE} : {})});
   await checkAutomaticLaunch(browser);
+  await checkSettledDocument(browser);
   deployed = first;
   const context = await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
   const page = await context.newPage();
@@ -258,6 +312,7 @@ try {
     await browser.close();
     browser = await webkit.launch({headless:true});
     await checkAutomaticLaunch(browser);
+    await checkSettledDocument(browser);
   }
   console.log('PWA update preserved layout, offline reopen, route, stored state, and the other open window.');
 } finally {
