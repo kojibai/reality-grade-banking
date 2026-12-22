@@ -1093,3 +1093,43 @@ it('preserves fractional Kai labels in numeric chart windows without parsing ISO
    expect(bounds).toEqual(chartPeriodBounds(reference,'1D'));
  }finally{parse.mockRestore();}
 });
+
+it('reuses exact Kai labels on repeat view, preserving a new mark and replacing changed history',async()=>{
+ const coordinates=await import('../src/receiz/market-projection/coordinates');
+ const history=Array.from({length:2048},(_,i)=>({kai:String(10000000123+i*1000001),quantity:BigInt(i+1)*1000000n,priceMicros:12345}));
+ const read=vi.spyOn(coordinates,'marketUPulseTime');
+ try{
+   const first=holdingSeries(history,2048n,history.at(-1)!.kai,[]);
+   expect(read).toHaveBeenCalledTimes(history.length);
+   read.mockClear();
+   const repeat=holdingSeries(history,2048n,history.at(-1)!.kai,[],undefined,12346,2051n);
+   expect(repeat.slice(0,-1)).toEqual(first);
+   expect(repeat.at(-1)).toMatchObject({units:2051n,price:12346,current:true});
+   expect(read).not.toHaveBeenCalled();
+   const other=history.slice();
+   other[20]={...history[20],kai:String(BigInt(history[20].kai)+500000n)};
+   const changed=holdingSeries(other,2048n,other.at(-1)!.kai,[]);
+   expect(read).toHaveBeenCalledTimes(other.length);
+   expect(changed[20].at).not.toBe(first[20].at);
+   expect(changed[20].at).toBe(coordinates.marketUPulseTime(other[20].kai));
+ }finally{read.mockRestore();}
+});
+
+it('selects the preview once per snapshot while a different owner or an append gets its own selection',async()=>{
+ const {balancePreview}=await import('../src/receiz/currency-display');
+ const chart=await import('../src/core/chart-history');
+ const rows=Array.from({length:512},(_,i)=>({kai:String((i+1)*1e6),quantity:BigInt(i+1)*1000000n}));
+ const sample=vi.spyOn(chart,'sampleChartIndices');
+ const preview=(history:typeof rows)=>balancePreview(history,undefined,0n,undefined,undefined,undefined,()=>undefined);
+ try{
+   const first=preview(rows);
+   expect(preview(rows)).toEqual(first);
+   expect(sample).toHaveBeenCalledTimes(1);
+   const other=rows.map(p=>({...p,quantity:p.quantity*3n}));
+   expect(preview(other)?.at(-1)?.[1]).toBe('1536');
+   expect(sample).toHaveBeenCalledTimes(2);
+   rows.push({kai:'513000000',quantity:900000000n});
+   expect(preview(rows)?.at(-1)?.[1]).toBe('900');
+   expect(sample).toHaveBeenCalledTimes(3);
+ }finally{sample.mockRestore();}
+});

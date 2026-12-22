@@ -93,7 +93,12 @@ const errors=[];
 let documents=0;
 page.on('framenavigated',frame=>{if(frame===page.mainFrame())documents++;});
 page.on('pageerror',e=>{if(!errors.length)console.error(e.message.slice(0,200));errors.push(e.message);});
-await page.clock.install();
+// Advance the simulation explicitly. The clock's real-time bridge otherwise
+// leaves native timers behind on repeated jumps. Measure taps on the real clock.
+await c.addInitScript(()=>{window.measureNow=performance.now.bind(performance);});
+const startTime=Date.now();
+await page.clock.install({time:startTime});
+await page.clock.pauseAt(startTime+2000);
 await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{get:()=>false}));
 await page.goto(origin);
 await page.locator('.account-currencies').waitFor({timeout:8000});
@@ -126,11 +131,11 @@ for(let block=0;block<blocks;block++){
      const node=document.querySelectorAll(selector)[index];
      if(!node)throw Error('Missing '+selector+' #'+index+' '+document.body.innerText.slice(0,260));
      const label=node.textContent.slice(0,16)||node.ariaLabel;
-     const start=performance.now();
+     const start=window.measureNow();
      node.click();
      await Promise.resolve();
      void document.body.offsetHeight;
-     (results[label]??=[]).push(performance.now()-start);
+     (results[label]??=[]).push(window.measureNow()-start);
    };
    const yieldTask=()=>new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=()=>{channel.port1.close();channel.port2.close();resolve();};channel.port2.postMessage(1);});
    for(let i=0;i<rounds;i++){
@@ -154,7 +159,7 @@ for(let block=0;block<blocks;block++){
    return results;
  },Number(process.env.BANK_ROUNDS??12));
  for(const [k,v] of Object.entries(measurements))(times[k]??=[]).push(...v);
- await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ await page.clock.runFor(40);
  if(!block)warmWrites=await page.evaluate(()=>window.counts.writes);
  if(!cdp){
    const Nodes=await page.evaluate(()=>document.getElementsByTagName('*').length);
@@ -170,6 +175,7 @@ for(let block=0;block<blocks;block++){
 }
 const stats=Object.entries(times).map(([k,t])=>[k,t.sort((a,b)=>a-b)[Math.floor(.95*t.length)],t.length]);
 console.log('p95',stats.sort((a,b)=>b[1]-a[1]).slice(0,7),'taps',stats.reduce((a,b)=>a+b[2],0));
+assert.ok(Object.values(times).some(values=>values.some(ms=>ms>0)),'Real tap clock did not advance');
 const counts=await page.evaluate(()=>window.counts);
 console.log(counts,Object.fromEntries(reads));
 assert.deepEqual([...missing],[]);

@@ -15,45 +15,63 @@ const stamp=(pulse:number)=>Number(epochMsFromPulse(pulse));
 const pulseOf=(kai:string)=>Number(BigInt(kai)/1000000n);
 const empty:readonly CurrencyObservation[]=[];
 
+// One packed timestamp per immutable snapshot row. Only the display labels
+// survive remounts, never a second balance, price history or SVG tree.
+type History = readonly Pick<CurrencyObservation,'kai'|'quantity'|'priceMicros'>[];
+const labels=new WeakMap<History,Float64Array>();
+function historyLabels(history:History){
+ const held=labels.get(history);
+ if(held?.length===history.length)return held;
+ const times=new Float64Array(history.length);
+ for(let i=0;i<history.length;i++)times[i]=marketUPulseTime(history[i].kai);
+ labels.set(history,times);
+ return times;
+}
+
 // Use actual post-operation quantities. Never multiply historical prices
 // by today's balance, or backdate a prepaid allocation to a Wallet receipt.
-export function holdingSeries(history:readonly Pick<CurrencyObservation,'kai'|'quantity'|'priceMicros'>[],wallet:bigint,kai:string|undefined,
+export function holdingSeries(history:History,wallet:bigint,kai:string|undefined,
  prices:readonly [number,number][],head?:Point,mark?:number,displayed=wallet){
  const rows:Reading[]=[];
  let units:bigint|undefined,price:number|undefined;
  let cursor=0;
- function add(pulse:number,coordinate?:string){
+ function add(at:number){
    if(units===undefined)return;
-   const at=coordinate?marketUPulseTime(coordinate):stamp(pulse);
-   if(rows.at(-1)?.at===at)rows.pop();
+   if(rows.length&&rows[rows.length-1].at===at)rows.pop();
    rows.push({at,units,price});
  }
  function through(pulse:number){
    while(cursor<prices.length&&prices[cursor][0]<=pulse){
      const [p,v]=prices[cursor++];
      price=v;
-     if(units!==undefined)add(p);
+     if(units!==undefined)add(stamp(p));
    }
  }
- function position(at:string,quantity:bigint,execution?:number){
-   const pulse=pulseOf(at);
-   through(pulse);
+ function position(kai:string,at:number,quantity:bigint,execution?:number){
+   if(cursor<prices.length)through(pulseOf(kai));
    units=quantity;
    if(execution)price=execution;
-   add(pulse,at);
+   add(at);
  }
  // A single held position may have no receipt row. It still precedes a
  // later observed total, even when that total is already on the device.
- let pending=kai;
- for(const point of history){
-   if(pending===point.kai)pending=undefined;
-   else if(pending&&BigInt(pending)<BigInt(point.kai)){
-     position(pending,wallet);
-     pending=undefined;
+ // The signed wallet position normally coincides with the last observation.
+ // Resolve that case once, without reparsing every earlier Kai coordinate.
+ let pending=kai===history.at(-1)?.kai?undefined:kai;
+ const pendingPulse=pending?BigInt(pending):undefined;
+ const times=historyLabels(history);
+ for(let i=0;i<history.length;i++){
+   const point=history[i];
+   if(pending){
+     if(pending===point.kai)pending=undefined;
+     else if(pendingPulse!==undefined&&pendingPulse<BigInt(point.kai)){
+       position(pending,marketUPulseTime(pending),wallet);
+       pending=undefined;
+     }
    }
-   position(point.kai,point.quantity/1000000n,point.priceMicros);
+   position(point.kai,times[i],point.quantity/1000000n,point.priceMicros);
  }
- if(pending)position(pending,wallet);
+ if(pending)position(pending,marketUPulseTime(pending),wallet);
  through(Infinity);
  // The terminal value uses the same total and mark as the headline.
  // Keep the last dated source point intact when no later Kai is available.

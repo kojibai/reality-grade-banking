@@ -25,11 +25,23 @@ export function chartPositions(history:readonly Position[],saved:readonly Balanc
   return result;
 }
 
+// The same read-only snapshot is projected by Account and Currencies.
+// Keep just the bounded selection, never another copy of the history.
+const samples=new WeakMap<readonly Position[],{length:number;indices:number[]}>();
+function previewIndices(rows:readonly Position[]){
+ if(rows.length<=limit)return;
+ const held=samples.get(rows);
+ if(held?.length===rows.length)return held.indices;
+ const indices=sampleChartIndices(rows.map(p=>Number(p.quantity)),limit);
+ samples.set(rows,{length:rows.length,indices});
+ return indices;
+}
+
 export function balancePreview(history:readonly Position[]|undefined,kai:string|undefined,wallet:bigint,
   previous:BalanceDot[]|undefined,confirmed:bigint|undefined,mark:number|undefined,now:()=>bigint|undefined){
   const dots:BalanceDot[]=[];
   const rows=history??[];
-  const indices=rows.length>limit?sampleChartIndices(rows.map(p=>Number(p.quantity)),limit):undefined;
+  const indices=previewIndices(rows);
   for(let i=0;i<(indices?.length??rows.length);i++){
     const p=rows[indices?.[i]??i];
     if(dots.at(-1)?.[0]===p.kai)dots.pop();
