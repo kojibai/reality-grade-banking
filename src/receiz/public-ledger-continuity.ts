@@ -28,7 +28,9 @@ export function readHeldPublicLedger(){
 }
 async function retainDisplay(review:PublicLedgerFileReview|null){
  if(!review?.snapshot)return review;
- const {loadPublicNetworkCache,savePublicLedgerDisplayCache}=await import('./public-network-cache'),cache=await loadPublicNetworkCache();
+ const {loadPublicNetworkCache,savePublicLedgerDisplayCache}=await import('./public-network-cache');
+ const cache=currencyPricesAlreadySelected(review.artifactSha256)?await loadPublicNetworkCache(review):await loadPublicNetworkCache();
+ if(cache==='unchanged')return review;
  const records=await publicLedgerDisplayRows(review,cache?.records??[]);
  let capturedAt=cache?.capturedAt??null;
  let capturedMs=capturedAt?Date.parse(capturedAt):-Infinity;

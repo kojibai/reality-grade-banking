@@ -10,7 +10,14 @@ export type PublicLedgerImageSeal=Readonly<{status:'verified';version:'v3'|'v4';
 export type PublicLedgerFileReview=Readonly<{kind:'ledger'|'proof'|'archive';format:'original'|'crystal';artifactSha256:string;filename:string;byteLength:number;ownerReceizId:string|null;kaiPulse:string;sourceMimeType:string;financialAdmission:false;snapshot?:PublicLedgerSnapshot;archive?:LocalLedgerArchive;imageSeal?:PublicLedgerImageSeal}>;
 type Held=Readonly<{bytes:Uint8Array;filename:string;mimeType:string;source?:PublicLedgerSource}>;
 const held=new WeakMap<PublicLedgerFileReview,Held>();
-export function heldPublicLedgerFile(review:PublicLedgerFileReview):Held{const source=held.get(review);if(!source)throw Error('PUBLIC_LEDGER_FILE_CUSTODY_REQUIRED');return{...source,bytes:source.bytes.slice()};}
+export function heldPublicLedgerFile(review:PublicLedgerFileReview):Held{
+ const source=held.get(review);
+ if(!source)throw Error('PUBLIC_LEDGER_FILE_CUSTODY_REQUIRED');
+ // Metadata and custody checks need no copy of the whole Original. Each
+ // file consumer still receives its own isolated bytes on first access.
+ let copy:Uint8Array|undefined;
+ return {...source,get bytes(){return copy??=source.bytes.slice();}};
+}
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 function imageCarrier(bytes:Uint8Array){
  const embedded=readPublicLedgerPng(bytes);if(!embedded)return null;
@@ -95,8 +102,6 @@ export async function openPublicLedgerSource(source:PublicLedgerSource){
  if(!source||typeof source.exactBytesB64u!=='string'||source.exactBytesB64u.length>Math.ceil(PUBLIC_LEDGER_MAX_BYTES*4/3))throw Error('PUBLIC_LEDGER_SOURCE_UNVERIFIED');
  const result=await inspectPublicLedgerFile({bytes:receizBase64UrlDecode(source.exactBytesB64u),filename:source.filename});
  const heldSource=heldPublicLedgerFile(result).source;
- if(!heldSource||JSON.stringify(heldSource)!==JSON.stringify({...source})){
-  if(!heldSource||Object.keys(source).length!==6||Object.entries(heldSource).some(([key,value])=>source[key as keyof PublicLedgerSource]!==value))throw Error('PUBLIC_LEDGER_SOURCE_UNVERIFIED');
- }
+ if(!heldSource||Object.keys(source).length!==6||Object.entries(heldSource).some(([key,value])=>source[key as keyof PublicLedgerSource]!==value))throw Error('PUBLIC_LEDGER_SOURCE_UNVERIFIED');
  return result;
 }

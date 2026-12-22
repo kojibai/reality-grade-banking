@@ -4,7 +4,10 @@ import { savePrivateHistoryCache, type PrivateHistoryCache } from './identity-va
 import { mergePublicRecords } from './public-network';
 import { privateHistoryFailureCode, appendPrivateLedgerPage } from './private-history';
 import { peekPrivateHistory, preloadPrivateHistory, updatePrivateHistory } from './private-history-restore';
-export function usePrivateHistory(identity: OpenIdentity | null, accountUid: string | undefined, active: boolean) {
+export function usePrivateHistory(identity: OpenIdentity | null, walletUid: string | undefined, active: boolean, viewingHistory=false) {
+  // The same bound UID used for currency delivery survives a cold wallet render.
+  // Reuse its local projection when Wallet arrives, including while offline.
+  const accountUid=walletUid??identity?.walletReceivingAddress?.()??undefined;
   const [frame, setCache] = useState<{ identity: OpenIdentity; accountUid: string; value: PrivateHistoryCache } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const [failureCode, setFailureCode] = useState<string | null>(null);
   const refreshQueued=useRef(false);
@@ -22,6 +25,15 @@ export function usePrivateHistory(identity: OpenIdentity | null, accountUid: str
     }).catch(() => {}) : Promise.resolve();
     return () => { generation.current++; };
   }, [identity, accountUid]);
+  useEffect(()=>{
+    if(!viewingHistory||!identity||!accountUid||held.current)return;
+    const ticket=generation.current;
+    restoring.current=preloadPrivateHistory(identity,accountUid,true).then(value=>{
+      if(ticket!==generation.current||held.current||value?.accountUid!==accountUid)return;
+      held.current=value;
+      setCache({identity,accountUid,value});
+    });
+  },[identity,accountUid,viewingHistory]);
   useEffect(()=>{
     if(!identity?.readNoteHistory||!accountUid)return;
     let alive=true,revision=0;

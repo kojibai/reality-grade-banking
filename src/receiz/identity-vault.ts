@@ -1107,13 +1107,14 @@ export async function loadExportableRecoveries(binding: { artifactSha256: string
   const assets=await loadNativeAssetState(binding) as import('./native-asset').NativeAssetState|null;
   if(assets){
     if(assets.schema!=='bank.native-assets.v1'||!Array.isArray(assets.history)||assets.history.length>1000||!assets.current)throw Error('BANK_ASSET_CHECKPOINT_INVALID');
-    const {verifyNativeAssetSource}=await import('./native-asset'),{inspectNativeAssetReview}=await import('./native-asset-protocol');
+    const {readRetainedAssetReceipt}=await import('./native-asset'),{inspectNativeAssetReview}=await import('./native-asset-protocol');
     for(const checkpoint of [...assets.history,assets.current]){
       if(!checkpoint||!['unknown','committed','zero-write'].includes(checkpoint.state))throw Error('BANK_ASSET_CHECKPOINT_INVALID');
       if(checkpoint.state==='unknown')continue;
       const p=checkpoint.prepared,review=inspectNativeAssetReview({schema:p?.schema,request:p?.request,keyId:p?.keyId,planDigest:p?.planDigest,terms:p?.terms});
-      const {packet}=await verifyNativeAssetSource(checkpoint.source,review);
-      if(packet.status!==checkpoint.state)throw Error('BANK_ASSET_CHECKPOINT_INVALID');
+      const packet=checkpoint.source;
+      await readRetainedAssetReceipt(packet,review);
+      if(packet?.status!==checkpoint.state)throw Error('BANK_ASSET_CHECKPOINT_INVALID');
       result.push({kind:'asset-receipt',filename:`asset-${review.planDigest}.receiz-asset.json`,bytes:new TextEncoder().encode(JSON.stringify(packet))});
     }
   }

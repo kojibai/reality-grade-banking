@@ -131,7 +131,8 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const consumeCardResume=()=>{setCardResumeSessionId(null);const url=new URL(location.href);url.searchParams.delete('resumeCardSession');history.replaceState(history.state,'',url.pathname+url.search+url.hash);};
   const [sourceRevision, setSourceRevision] = useState(0);
   const [currencyActivity,setCurrencyActivity]=useState<CurrencyActivityTarget|null>(null);
-  const privateHistory = usePrivateHistory(account.identity, account.wallet?.userId, onBank && Boolean(account.identity));
+  const privateHistory = usePrivateHistory(account.identity, account.wallet?.userId, onBank && Boolean(account.identity),
+    onBank && (panel==='ledger'||Boolean(currencyActivity)));
   useEffect(()=>{
     if(onBank&&showcaseUid)return account.identity?.watchCurrencyDelivery?.(showcaseUid,privateHistory.refresh);
   },[onBank,account.identity,showcaseUid,privateHistory.refresh]);

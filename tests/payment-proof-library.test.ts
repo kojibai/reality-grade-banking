@@ -3,7 +3,10 @@
 import {expect,it,vi} from 'vitest';
 import {createProofLibrary,type ProofSource} from '../src/receiz/proof-library';
 const boundary=vi.hoisted(()=>({owner:'sender.receiz.id',keyId:'a'.repeat(64)}));
-vi.mock('../src/receiz/native-payment',()=>({verifyNativePaymentSource:async(packet:unknown)=>{if((packet as {status?:unknown})?.status!=='committed')throw Error('UNVERIFIED');return{receipt:{schema:'receiz.bank.native-payment-receipt.v1',review:{request:{actorReceizId:boundary.owner,requestId:'payment-test-0001'},keyId:boundary.keyId}}};}}));
+vi.mock('../src/receiz/native-payment',()=>{
+ const verifyNativePaymentSource=async(packet:unknown)=>{if((packet as {status?:unknown})?.status!=='committed')throw Error('UNVERIFIED');return{receipt:{schema:'receiz.bank.native-payment-receipt.v1',review:{request:{actorReceizId:boundary.owner,requestId:'payment-test-0001'},keyId:boundary.keyId}}};};
+ return {verifyNativePaymentSource,readRetainedPaymentReceipt:async(packet:unknown)=>(await verifyNativePaymentSource(packet)).receipt};
+});
 it('exports, reviews, imports and reopens a payment receipt through the existing proof library',async()=>{
  const selected=new File(['sdk-selected-capture'],'payment.receized.bin',{type:'application/octet-stream'}),sealRecordExport=vi.fn(async()=>selected);
  let archive:ProofSource[]=[];const binding={artifactOwnerReceizId:'sender.receiz.id',keyId:'a'.repeat(64)};

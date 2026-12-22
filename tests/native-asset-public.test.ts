@@ -77,3 +77,117 @@ it('opens the exact signed asset-coordinate certificate used by connected curren
  await expect(sdk.readBankAssetContent(content,ownerReceizId)).resolves.toMatchObject({nativeAsset:{id,publicCertificateSha256:artifactSha256,currency:{symbol:'SPT',preset:'currency',priceUsdCentsPerUnit:'3'}}});
  await expect(openNativeAssetPublic(await sealFor('d'.repeat(64)))).rejects.toThrow('BANK_NATIVE_ASSET_PUBLIC_UNVERIFIED');
 },60000);
+
+it('reopens the same sealed currency history and Activity offline without using current Kai as a history gate',async()=>{
+ const {createNativeAssets,verifyNativeAssetSource}=await import('../src/receiz/native-asset');
+ const {nativeAssetChallenge}=await import('../src/receiz/native-asset-protocol');
+ const {BANK_APPLICATION_ID}=await import('../src/receiz/config');
+ const {includeCurrencyReceipts}=await import('../src/features/ledger/currency-records');
+ const {createHeldSourceView}=await import('../src/receiz/held-source-view');
+ const fixture=await conformanceOfflineFixture({account:true,composer:true}),sdk=fixture.runtime;
+ synthetic.roots=new Map(fixture.roots.map(root=>[root.kid,root]));
+ const seal=await sdk.createBankNativeNoteSealer({enrollment:await fixture.store.load(),resources:fixture.resources});
+ const keyId='d'.repeat(64),ownerReceizId='artist.receiz.id',assetId='c'.repeat(64),base=BigInt(sdk.receizKaiNow().uPulse);
+ const checkpoint=async(n:number)=>{
+  const transactionId=crypto.randomUUID(),kai=String(base+BigInt(n)*1000000n),digest=String(n).repeat(64);
+  const review={schema:'receiz.bank.native-asset-review.v1',keyId,planDigest:'e'.repeat(64),
+   request:{schema:'bankeiz.operation-request.v1',applicationId:BANK_APPLICATION_ID,requestId:crypto.randomUUID(),actorReceizId:ownerReceizId,
+     kind:'buy-currency',assetId,quantityMicro:'1000000'},
+   terms:{assetDigest:'a'.repeat(64),recipient:null,expiresAtKaiUPulse:Number(base)+100000000,quantityMicro:'1000000',
+     debitUsdCents:'1',debitPhiMicro:'1000',creditUsdCents:'0',creditPhiMicro:'0',feeUsdCents:'0',
+     fundingComponents:[{rail:'reserve',amountUsdCents:'1',amountPhiMicro:'1000'}]}} as const;
+  const challengeB64Url=nativeAssetChallenge(review);
+  const payload={schema:'receiz.bank.native-asset-receipt.v1',domain:'receiz.bank.native-asset.root-signature.v1',issuerRootKid:fixture.roots[0].kid,
+   review,transactionId,kaiUPulse:kai,issuedAtKaiUPulse:kai,nativeAssetSourceSha256:digest,
+   actorAfter:{balancePhiMicro:'0',reserveUsdCents:'0',reserveBackingPhiMicro:'0'},
+   assetAfter:{id:assetId,sourceSha256:digest,status:'active',ownerQuantityMicro:String(n*1e6),supplyMicro:String(n*1e6),
+    backingRail:'reserve',backingUsdCents:'0',backingPhiMicro:'0',currency:{policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'1',
+     preset:'currency',issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50},
+     issuerAccountId:'00000000-0000-4000-8000-000000000001',salesPaused:false,availableQuantityMicro:'0',
+     liquidityReserveUsdCents:String(n),liquidityReservePhiMicro:String(n*1000),liquiditySettlementPhiMicro:'0'}}};
+  const bytes=(value:unknown)=>new TextEncoder().encode(canonicalizeReceizV122(value));
+  const {kid,alg,sig}=await fixture.signFinancial(bytes(payload));
+  const {artifactBytes}=await seal({fileBytes:bytes({...payload,rootSignature:{kid,alg,sig}}),filename:'native-asset.json',mime:'application/json',kaiUpulse:kai,
+   options:{forceBundleEnvelope:true,nativeRecordSeal:{ownerReceizId,recordId:transactionId}}});
+  const source={schema:'receiz.bank.native-asset-result.v1',status:'committed',source:{filename:'native-asset.receizbundle',
+   mimeType:'application/vnd.receiz.bundle+json',exactBytesB64u:sdk.receizBase64UrlEncode(artifactBytes),artifactSha256:await sdk.sha256ReceizBytes(artifactBytes)}};
+  return {state:'committed',prepared:{...review,ticket:'cc1.test',challengeB64Url},consentProof:{keyId,challengeB64Url},source};
+ };
+ const first=await checkpoint(1),second=await checkpoint(2);
+ const clock=vi.fn(()=>{throw Error('KAI_RECONNECT_REQUIRED');});
+ const clients=vi.fn(sdk.createReceizClient);
+ synthetic.sdk={...sdk,canonicalizeReceizV122,createReceizClient:clients,receizKaiNow:clock};
+ const read=vi.fn(async()=>structuredClone({schema:'bank.native-assets.v1',history:[first],current:second}));
+ const reject=async()=>{throw Error('unexpected external read or write');};
+ const open=()=>{
+  const api=createNativeAssets({ownerReceizId,keyId,assertOpen(){},store:{read,write:reject},lock:run=>run(),request:reject,sign:reject});
+  return createHeldSourceView({assertOpen(){},read:api.readConnectedCurrencyReceipts});
+ };
+ try{
+  const view=open();
+  const receipts=await view.read() as import('../src/receiz/currency-observations').CurrencySnapshot;
+  expect(await view.read()).toBe(receipts);
+  expect(read).toHaveBeenCalledOnce();
+  expect(clients).toHaveBeenCalledTimes(2);
+  expect(receipts.observations?.get(assetId)?.map(row=>row.quantity)).toEqual([1000000n,2000000n]);
+  const activity=includeCurrencyReceipts([],receipts,[]);
+  expect(activity).toMatchObject([{details:{currency:{symbol:'NEU'}}},{details:{currency:{symbol:'NEU'}}}]);
+  expect(await open().read()).toEqual(receipts);
+  expect(clients).toHaveBeenCalledTimes(4);
+  expect(clock).not.toHaveBeenCalled();
+  read.mockResolvedValueOnce({schema:'bank.native-assets.v1',history:[second],current:first});
+  const restored=await open().read() as typeof receipts;
+  expect(restored.observations?.get(assetId)).toEqual(receipts.observations?.get(assetId));
+  expect(restored[0].assetAfter.ownerQuantityMicro).toBe('2000000');
+  expect(includeCurrencyReceipts(activity.slice(0,1),restored,[])).toEqual(activity);
+  expect(clients).toHaveBeenCalledTimes(6);
+  const recovery=createNativeAssets({ownerReceizId,keyId,assertOpen(){},store:{read,write:reject},lock:run=>run(),request:reject,sign:reject}).recovery;
+  expect(await recovery.status()).toMatchObject({state:'committed'});
+  expect(await recovery.resolve()).toMatchObject({status:'committed',nativeAssetSource:second.source});
+  expect(clock).not.toHaveBeenCalled();
+  await expect(verifyNativeAssetSource(second.source)).rejects.toThrow('KAI_RECONNECT_REQUIRED');
+  expect(clock).toHaveBeenCalledOnce();
+  const altered=structuredClone(first);
+  altered.source.source.artifactSha256='0'.repeat(64);
+  read.mockResolvedValueOnce({schema:'bank.native-assets.v1',history:[altered],current:second});
+  await expect(open().read()).rejects.toThrow('BANK_ASSET_SOURCE_INVALID');
+ }finally{synthetic.sdk=sdk;}
+},60000);
+
+it('reopens signed payment outcomes locally and still checks current Kai on admission',async()=>{
+ const {createNativePayments,verifyNativePaymentSource}=await import('../src/receiz/native-payment');
+ const {PAYMENT_DOMAIN,nativePaymentChallenge}=await import('../src/receiz/native-payment-protocol');
+ const {BANK_APPLICATION_ID}=await import('../src/receiz/config');
+ const fixture=await conformanceOfflineFixture({account:true,composer:true}),sdk=fixture.runtime;
+ synthetic.roots=new Map(fixture.roots.map(root=>[root.kid,root]));
+ const seal=await sdk.createBankNativeNoteSealer({enrollment:await fixture.store.load(),resources:fixture.resources});
+ const keyId='d'.repeat(64),ownerReceizId='sender.receiz.id',transactionId=crypto.randomUUID(),kai=String(sdk.receizKaiNow().uPulse);
+ const review={schema:'receiz.bank.native-payment-review.v1',keyId,planDigest:'b'.repeat(64),
+  request:{schema:'bankeiz.operation-request.v1',applicationId:BANK_APPLICATION_ID,requestId:crypto.randomUUID(),actorReceizId:ownerReceizId,
+   kind:'send-value',rail:'reserve',amountUsdCents:'400',recipient:'receiver.receiz.id'},
+  terms:{debitUsdCents:'400',debitPhiMicro:'2000000',creditUsdCents:'0',creditPhiMicro:'0',feeUsdCents:'0',
+   quantityMicro:'0',assetDigest:null,recipient:'receiver.receiz.id',expiresAtKaiUPulse:Number(kai)+100000000}} as const;
+ const payload={schema:'receiz.bank.native-payment-receipt.v1',domain:PAYMENT_DOMAIN,issuerRootKid:fixture.roots[0].kid,review,transactionId,
+  kaiUPulse:kai,issuedAtKaiUPulse:kai,nativeTransferSourceSha256:'c'.repeat(64),senderAfter:{balancePhiMicro:'3000000',reserveUsdCents:'600',reserveBackingPhiMicro:'3000000'}};
+ const bytes=(value:unknown)=>new TextEncoder().encode(canonicalizeReceizV122(value));
+ const {kid,alg,sig}=await fixture.signFinancial(bytes(payload));
+ const {artifactBytes}=await seal({fileBytes:bytes({...payload,rootSignature:{kid,alg,sig}}),filename:'native-payment.json',mime:'application/json',
+  kaiUpulse:kai,options:{forceBundleEnvelope:true,nativeRecordSeal:{ownerReceizId,recordId:transactionId}}});
+ const source={schema:'receiz.bank.native-payment-result.v1',status:'committed',source:{filename:'native-payment.receizbundle',
+  mimeType:'application/vnd.receiz.bundle+json',exactBytesB64u:sdk.receizBase64UrlEncode(artifactBytes),artifactSha256:await sdk.sha256ReceizBytes(artifactBytes)}};
+ const challengeB64Url=nativePaymentChallenge(review);
+ const current={state:'committed',prepared:{...review,ticket:'test',challengeB64Url},consentProof:{keyId,challengeB64Url},source};
+ const clock=vi.fn(()=>{throw Error('KAI_RECONNECT_REQUIRED');});
+ synthetic.sdk={...sdk,canonicalizeReceizV122,receizKaiNow:clock};
+ const reject=async()=>{throw Error('unexpected external read or write');};
+ const read=async()=>structuredClone({schema:'bank.native-payments.v1',history:[],current});
+ const {recovery}=createNativePayments({ownerReceizId,keyId,assertOpen(){},store:{read,write:reject},lock:run=>run(),request:reject,sign:reject});
+ try{
+  expect(await recovery.status()).toMatchObject({state:'committed'});
+  expect(await recovery.resolve()).toMatchObject({nativePaymentSource:source});
+  expect(JSON.parse(new TextDecoder().decode((await recovery.exportRecovery()).bytes))).toEqual(source);
+  expect(clock).not.toHaveBeenCalled();
+  await expect(verifyNativePaymentSource(source)).rejects.toThrow('KAI_RECONNECT_REQUIRED');
+  expect(clock).toHaveBeenCalledOnce();
+ }finally{synthetic.sdk=sdk;}
+},60000);

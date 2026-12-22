@@ -110,3 +110,19 @@ it('projects only accepted buys and sells and keeps every trade at a shared quot
  ]);
  expect(heldCurrencyPriceHistory(assetId,'CASH').at(-1)).toMatchObject({usdCents:'250',kaiUPulse:'1000003'});
 });
+
+it('reuses only the current successful display and repairs a lost projection on the next read',async()=>{
+ const next=review('same-projection');
+ Object.assign(next.value.snapshot,{ledgerId:'trade-projection',sourceHistory:['held','next']});
+ f.held=next.value;
+ vi.stubGlobal('fetch',vi.fn(async()=>new Response(null,{status:503})));
+ await synchronizePublicLedger();
+ expect(f.save).toHaveBeenCalledOnce();
+ f.load.mockResolvedValueOnce('unchanged');
+ expect(await synchronizePublicLedger()).toBe(next.value);
+ expect(f.load).toHaveBeenLastCalledWith(next.value);
+ expect(f.save).toHaveBeenCalledOnce();
+ f.load.mockResolvedValueOnce(null);
+ await synchronizePublicLedger();
+ expect(f.save).toHaveBeenCalledTimes(2);
+});

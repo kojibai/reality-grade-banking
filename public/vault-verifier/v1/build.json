@@ -2124,7 +2124,7 @@
     },
     {
       "path": "src/receiz/account-proof.ts",
-      "sha256": "37ede33e6426cf924305ca199281a81bc9b9d6f8a3fcb50cc63d4edda0e045e2"
+      "sha256": "cf104eeca583be4262a3ff6648be422bce162ca68b9e808c6b471227fe251ce6"
     },
     {
       "path": "src/receiz/asset-composer.ts",
@@ -2220,7 +2220,7 @@
     },
     {
       "path": "src/receiz/native-asset.ts",
-      "sha256": "e15fcc53d7475f0304b6721c8ffdb339ba282faed45a058dca3fba5cdcff44df"
+      "sha256": "bef7ebf56cbfb0c1abdcef74a7aca7a9b1de475dd135495864e9683eaf86a3d7"
     },
     {
       "path": "src/receiz/native-chat-paths.ts",
@@ -2240,7 +2240,7 @@
     },
     {
       "path": "src/receiz/native-payment.ts",
-      "sha256": "73e0fbc3aed4bb3f4a0922ac6dd8d0448771d6669cae1590e294bf61f2457298"
+      "sha256": "ec7de73420bc88ab1d415f9058daae2becc6cbc86dc17980b79c624d008d7aba"
     },
     {
       "path": "src/receiz/native-service-placement.ts",
@@ -2340,7 +2340,7 @@
     },
     {
       "path": "src/receiz/proof-library.ts",
-      "sha256": "ac9d1f99d8bd41c9d5477153ea6961093fab419558eff346edd21abc7a35e0a7"
+      "sha256": "55a77353f52964fe2e79acad157149d8a8be4add55762b294b86845540dc76cb"
     },
     {
       "path": "src/receiz/public-ledger-png.ts",
@@ -2445,20 +2445,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "7e16d51b950f82586c8ee05d73f451953cf5bbc9d4eacfe05cf309f130ae33d4",
-      "bytes": 11809117
+      "sha256": "aa55b2e7acfae26505baa664e040c4caf5f2cf6de83195c322b6df3ebb9abb58",
+      "bytes": 11810328
     },
     "inspector.js.map": {
-      "sha256": "dd2b9c2410b63715eb85296de006d8cbe70ce4a538f9002b4bbce573fa73040c",
-      "bytes": 31097739
+      "sha256": "11cc108711e17abcb2cb1f886ccf137baa6d9fe5fb477e188f01dc338850a3d2",
+      "bytes": 31101898
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "8da92b568d8ef46bb5a148e85b48909d31f40ce3893199f734293d2675122380",
-      "bytes": 11813967
+      "sha256": "fb6767b867013e717adef4c6cbcd1529b369017303f0ade39460a03b206f9d0b",
+      "bytes": 11815178
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",

@@ -17,7 +17,7 @@ vi.mock('../src/receiz/note-proof-portability',async importOriginal=>{
 });
 // Capture routing only. Other tests below exercise the actual native Note
 // verifier with its recorded synthetic root policy, without changing roots.
-vi.mock('../src/receiz/native-payment',()=>({verifyNativePaymentSource:async(value:unknown)=>ports.native(value)}));
+vi.mock('../src/receiz/native-payment',()=>({verifyNativePaymentSource:async(value:unknown)=>ports.native(value),readRetainedPaymentReceipt:async(value:unknown)=>(await ports.native(value)).receipt}));
 let f:Awaited<ReturnType<typeof conformanceOfflineFixture>>,sealer:ReturnType<typeof f.runtime.offline.createReceizOfflineSealer>,binding:{keyId:string;artifactOwnerReceizId:string};
 let opens=0,seals=0;
 beforeAll(async()=>{

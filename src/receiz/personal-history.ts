@@ -44,7 +44,23 @@ export function projectPersonalHistory(projection: ReceizIdentityAccountProjecti
   // The native wallet ledger route derives wallet_ledger:<row.id> from legacy rows.
   // Prefer that exact current event ID without collapsing other public/source witnesses.
   const representedLedgerIds = new Set(activityRows.filter(row => row.kind === 'wallet_ledger_entry' && typeof row.id === 'string' && row.id.startsWith('wallet_ledger:')).map(row => String(row.id).slice('wallet_ledger:'.length)));
-  const legacyRows = walletRows.filter(row => !representedLedgerIds.has(String(row.id)));
+  const legacyRows:Record<string,unknown>[]=[];
+  for(const row of walletRows){
+    if(representedLedgerIds.has(String(row.id)))continue;
+    // Match Receiz walletLedgerActivityKindFromRow and its event ID. Normalize
+    // only the local display copy, never manufacture a quote or credit count.
+    if(typeof row.id==='string'&&row.id&&row.user_id===account.userId&&row.direction==='debit'&&
+       (row.ledgerEntryKind==null||row.ledgerEntryKind==='ai_credit_purchase')){
+      const source=object(row.metadata).source;
+      if(row.kind==='ai_credit_purchase'||row.kind==='admin_adjustment'&&
+         (source==='ai_usage_credit_reserve_purchase'||source==='ai_usage_credit_balance_purchase')){
+        row.id='wallet_ledger:'+row.id;
+        row.kind='wallet_ledger_entry';
+        row.ledgerEntryKind='ai_credit_purchase';
+      }
+    }
+    legacyRows.push(row);
+  }
   const byTransfer=new Map(Array.isArray(ledgerEntries)?ledgerEntries.flatMap(raw=>{const row=object(raw),attribution=attributions.get(String(row.id));return row.direction==='debit'&&typeof row.chat_transfer_id==='string'&&attribution?[[row.chat_transfer_id,attribution]as const]:[];}):[]);
   return { records: mergePublicRecords(projectAccountHistoryRecords('actions',actionRows,String(account.userId)), mergePublicRecords(projectAccountHistoryRecords('wallet',[...legacyRows, ...transferRows],String(account.userId)), projectAccountHistoryRecords('wallet',activityRows,String(account.userId)))).map(record=>{const attribution=record.source==='wallet'?(attributions.get(record.sourceId.replace(/^wallet_ledger:/,''))??byTransfer.get(record.evidence.transferId??record.sourceId.replace(/^transfer:/,''))):undefined;
    const bound=attribution&&walletAttributionFitsRecord(attribution,record,byTransfer.has(record.evidence.transferId??''));

@@ -84,7 +84,7 @@ export function createProofLibrary(input: {
     if (source.kind === 'account-source') {
       const { verifyAccountProof } = await import('./account-proof');
       const native=await nativeInput(source,file,digest);canonical=native.canonical;
-      const proof = await verifyAccountProof(native.file, binding);account=proof;
+      const proof = await verifyAccountProof(native.file, binding,retained?'retained':'admission');account=proof;
       accounts?.push(proof);
       title = 'Verified account history';
     } else if (source.kind === 'owned-source') {
@@ -107,12 +107,14 @@ export function createProofLibrary(input: {
       extra={operationId:delivery.head.command.operationId};
     } else if(source.kind==='payment-receipt'){
       const native=await nativeInput(source,file,digest);canonical=native.canonical;
-      const {verifyNativePaymentSource}=await import('./native-payment');const {receipt}=await verifyNativePaymentSource(JSON.parse(utf8(native.bytes)));
+      const reader=await import('./native-payment'),packet=JSON.parse(utf8(native.bytes));
+      const receipt=retained?await reader.readRetainedPaymentReceipt(packet):(await reader.verifyNativePaymentSource(packet)).receipt;
       if(receipt.review.keyId!==binding.keyId||receipt.review.request.actorReceizId!==binding.artifactOwnerReceizId)throw Error('PROOF_BACKUP_IDENTITY_MISMATCH');
       title=receipt.schema==='receiz.bank.native-payment-receipt.v1'?'Payment receipt':'Payment expiry proof';extra={operationId:receipt.review.request.requestId};
     } else if(source.kind==='asset-receipt'){
       const native=await nativeInput(source,file,digest);canonical=native.canonical;
-      const {verifyNativeAssetSource}=await import('./native-asset');const {receipt}=await verifyNativeAssetSource(JSON.parse(utf8(native.bytes)));
+      const reader=await import('./native-asset'),packet=JSON.parse(utf8(native.bytes));
+      const receipt=retained?await reader.readRetainedAssetReceipt(packet):(await reader.verifyNativeAssetSource(packet)).receipt;
       if(receipt.review.keyId!==binding.keyId||receipt.review.request.actorReceizId!==binding.artifactOwnerReceizId)throw Error('PROOF_BACKUP_IDENTITY_MISMATCH');
       title=receipt.schema==='receiz.bank.native-asset-receipt.v1'?'Asset receipt':'Asset expiry proof';extra={operationId:receipt.review.request.requestId};
     } else if (source.kind === 'execution-recovery') {

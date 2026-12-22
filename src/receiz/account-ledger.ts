@@ -93,7 +93,7 @@ export function createLocalAccountLedger(input: { owner: Owner; read(): Promise<
     const s = value as State;
     if (!s || typeof s !== 'object' || Object.keys(s).sort().join(',') !== 'accountUid,observedAt,schema,sourceJson' || s.schema !== 'bank.account-ledger.v1' || typeof s.sourceJson !== 'string' || typeof s.accountUid !== 'string' || typeof s.observedAt !== 'string') throw Error('ACCOUNT_LEDGER_SOURCE_REQUIRED');
     const proof = knownSource?.sourceJson === s.sourceJson ? knownOriginal()!
-      : await verifyAccountProof(new File([s.sourceJson], 'account-ledger.json', { type: 'application/json' }), input.owner);
+      : await verifyAccountProof(new File([s.sourceJson], 'account-ledger.json', { type: 'application/json' }), input.owner,'retained');
     input.assertOpen();
     knownSource = {accountUid:s.accountUid,sourceJson:s.sourceJson,proof};
     return { proof, state: s };

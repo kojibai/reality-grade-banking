@@ -108,3 +108,21 @@ it('uses only canonical public-device document sealing, reusing enrollment and r
  expect(enroll).toHaveBeenCalledOnce();expect(seal).toHaveBeenCalledTimes(2);
  expect(Object.keys(seal.mock.calls[0][0]).sort()).toEqual(['bytes','filename','mimeType']);
 });
+
+it('copies the held Original only for a byte consumer and isolates each file',async()=>{
+ const review=await original(),slice=vi.spyOn(Uint8Array.prototype,'slice');
+ try{
+  const first=heldPublicLedgerFile(review),second=heldPublicLedgerFile(review);
+  const source=first.source;
+  const before=slice.mock.calls.length;
+  const bytes=first.bytes,again=first.bytes;
+  bytes[0]^=1;
+  const other=second.bytes;
+  const copies=slice.mock.calls.length;
+  expect(source).toBe(second.source);
+  expect(before).toBe(0);
+  expect(copies).toBe(2);
+  expect(again).toBe(bytes);
+  expect(other).toEqual(inner);
+ }finally{slice.mockRestore();}
+});

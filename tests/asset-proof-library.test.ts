@@ -4,11 +4,14 @@ import {beforeEach,expect,it,vi} from 'vitest';
 import {createProofLibrary,type ProofSource} from '../src/receiz/proof-library';
 
 const boundary=vi.hoisted(()=>({owner:'sender.receiz.id',keyId:'a'.repeat(64)}));
-vi.mock('../src/receiz/native-asset',()=>({verifyNativeAssetSource:async(packet:unknown)=>{
+vi.mock('../src/receiz/native-asset',()=>{
+ const verifyNativeAssetSource=async(packet:unknown)=>{
  const value=packet as {status?:unknown;forged?:unknown};
  if(!['committed','zero-write'].includes(String(value.status))||value.forged)throw Error('BANK_ASSET_FINANCIAL_SOURCE_INVALID');
  return{receipt:{schema:value.status==='committed'?'receiz.bank.native-asset-receipt.v1':'receiz.bank.native-asset-refusal.v1',review:{request:{actorReceizId:boundary.owner,requestId:'asset-test-0001'},keyId:boundary.keyId}}};
-}}));
+};
+ return {verifyNativeAssetSource,readRetainedAssetReceipt:async(packet:unknown)=>(await verifyNativeAssetSource(packet)).receipt};
+});
 beforeEach(()=>{boundary.owner='sender.receiz.id';boundary.keyId='a'.repeat(64);});
 const binding={artifactOwnerReceizId:'sender.receiz.id',keyId:'a'.repeat(64)};
 const bytes=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value));

@@ -154,3 +154,45 @@ it('keeps the oldest reached cursor on repeated authenticated heads without rewr
    expect(vault.save).toHaveBeenCalledTimes(3);
  });
 });
+
+it('restores the bound currency history before the Wallet view and reuses it when Wallet arrives',async()=>{
+ const read=vi.fn(),identity={binding:{artifactSha256:'a'.repeat(64)},walletReceivingAddress:()=>'A',readPrivateHistory:read} as unknown as OpenIdentity;
+ const records=parsePrivateHistoryPage({ok:true,accountUserId:'A',nextCursor:null,events:[
+   {id:'credits',kind:'wallet_ledger_entry',ledgerEntryKind:'ai_credit_purchase',amountUsdCents:'100'}
+ ]},'A').records;
+ const retained={schema:'bank.private-history-cache.v1',accountUid:'A',observedAt:'2026-10-14T10:00:00Z',records,nextCursor:null};
+ vault.load.mockResolvedValueOnce(retained).mockResolvedValueOnce(null);
+ const root=createRoot(document.createElement('div'));
+ let state!:ReturnType<typeof usePrivateHistory>;
+ function Probe({uid}:{uid?:string}){state=usePrivateHistory(identity,uid,false);return null;}
+ try{
+   await act(async()=>root.render(<Probe/>));
+   expect(state.cache?.records).toBe(records);
+   await act(async()=>root.render(<Probe uid="A"/>));
+   expect(vault.load).toHaveBeenCalledOnce();
+   expect(state.cache?.records).toBe(records);
+   await act(async()=>root.render(<Probe uid="B"/>));
+   expect(state.cache).toBeNull();
+   expect(read).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());}
+});
+
+it('recovers an interrupted local read on Activity open without polling or reloading on each tap',async()=>{
+ const id={binding:{artifactSha256:'c'.repeat(64)}} as OpenIdentity;
+ const retained={schema:'bank.private-history-cache.v1',accountUid:'A',records:page('A',['held']).records,nextCursor:null};
+ vault.load.mockRejectedValueOnce(Error('interrupted')).mockResolvedValueOnce(retained);
+ const root=createRoot(document.createElement('div'));
+ let state!:ReturnType<typeof usePrivateHistory>;
+ function Probe({open}:{open:boolean}){state=usePrivateHistory(id,'A',false,open);return null;}
+ const render=(open:boolean)=>act(async()=>root.render(<Probe open={open}/>));
+ try{
+   await render(false);
+   expect(state.cache).toBeNull();
+   expect(vault.load).toHaveBeenCalledOnce();
+   await render(true);
+   expect(state.cache).toBe(retained);
+   await render(false);await render(true);
+   expect(vault.load).toHaveBeenCalledTimes(2);
+   expect(vault.save).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());}
+});

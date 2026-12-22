@@ -5,7 +5,9 @@ const verified: {source:Source;review:Promise<PublicLedgerFileReview>}[]=[];
 async function inspectRetained(source:Source){
  const hit=verified.find(item=>item.source.filename===source.filename&&item.source.bytes.length===source.bytes.length&&item.source.bytes.every((v,i)=>v===source.bytes[i]));
  if(hit)return hit.review;
- const item={source:{filename:source.filename,bytes:source.bytes.slice()},review:inspectPublicLedgerFile(source)};
+ // IndexedDB supplied a private structured clone. Keep that exact input
+ // for equality checks; inspectPublicLedgerFile owns its separate copy.
+ const item={source,review:inspectPublicLedgerFile(source)};
  verified.push(item);if(verified.length>2)verified.shift();
  try{return await item.review;}catch(error){const index=verified.indexOf(item);if(index>=0)verified.splice(index,1);throw error;}
 }
@@ -31,5 +33,5 @@ export async function retainPublicLedgerReview(review:PublicLedgerFileReview){
   };
   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(changed?Error('PUBLIC_LEDGER_LOCAL_SOURCE_CHANGED'):unavailable());tx.onerror=()=>reject(unavailable());
  });}catch(error){if(error instanceof Error&&error.message==='PUBLIC_LEDGER_LOCAL_SOURCE_CHANGED')throw error;throw unavailable();}finally{db.close();}
- verified.push({source:{bytes:source.bytes.slice(),filename:source.filename},review:Promise.resolve(review)});if(verified.length>2)verified.shift();return review;
+ verified.push({source:{bytes:source.bytes,filename:source.filename},review:Promise.resolve(review)});if(verified.length>2)verified.shift();return review;
 }

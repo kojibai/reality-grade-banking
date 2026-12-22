@@ -37,7 +37,7 @@ function parseWire(bytes: Uint8Array) {
 }
 /** Actual v129 canonical native opening. No custom verifier, trust roots, owner,
  * cached balance, or verified:true field can be supplied by the source. */
-export async function verifyAccountProof(file: File, expected?: Pick<ReceizIdentityPublicBinding, 'keyId' | 'artifactOwnerReceizId'>): Promise<VerifiedAccountProof> {
+export async function verifyAccountProof(file: File, expected?: Pick<ReceizIdentityPublicBinding, 'keyId' | 'artifactOwnerReceizId'>, purpose:'admission'|'retained'='admission'): Promise<VerifiedAccountProof> {
   if (!file.size || file.size > ACCOUNT_PROOF_MAX_BYTES) fail('CAPACITY');
   const bytes = new Uint8Array(await file.arrayBuffer()), sdk = await loadReceiz();
   let wrapper=false;
@@ -68,8 +68,11 @@ export async function verifyAccountProof(file: File, expected?: Pick<ReceizIdent
   if (await sdk.digestReceizCanonicalV122(statement.account) !== statement.checkpoint.identityBindingDigest) fail('IDENTITY_BINDING_MISMATCH');
   if (expected && (statement.account.keyId !== expected.keyId || statement.account.receizId !== expected.artifactOwnerReceizId)) fail('OWNER_MISMATCH');
   if (await sdk.digestReceizCanonicalV122(statement.transactions) !== statement.checkpoint.historyDigest) fail('HISTORY_DIGEST_MISMATCH');
-  const now = BigInt(sdk.receizKaiNow().uPulse);
-  if (BigInt(statement.checkpoint.kaiUPulse) > now) fail('FUTURE_SOURCE');
+  // Only the owner's already admitted archive uses the carried coordinate.
+  // Unbound reads, new imports and time-limited exports retain their checks.
+  if (purpose!=='retained'||!expected) {
+    if (BigInt(statement.checkpoint.kaiUPulse) > BigInt(sdk.receizKaiNow().uPulse)) fail('FUTURE_SOURCE');
+  }
   const verified = Object.freeze({ statement, sourceDigest: source.artifactSha256, writer });
   held.set(verified, new Uint8Array(wire));originals.set(verified,{bytes:new Uint8Array(exact),filename:source.filename,mimeType:source.mimeType});return verified;
 }

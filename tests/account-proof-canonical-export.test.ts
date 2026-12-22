@@ -135,3 +135,23 @@ it('seals the private backup with its exact account Original, verifies offline a
   expect(network).not.toHaveBeenCalled();
  }finally{network.mockRestore();}
 });
+
+it('uses the signed owner history after a cold restart without a current execution head',async()=>{
+ const {createLocalAccountLedger}=await import('../src/receiz/account-ledger');
+ const sourceJson=await wire.text(),sdk=ports.sdk;
+ const clock=vi.fn(()=>{throw Error('KAI_RECONNECT_REQUIRED');});
+ const read=vi.fn(async()=>({schema:'bank.account-ledger.v1',accountUid:'local',sourceJson,observedAt:'2026-12-20T12:00:00Z'}));
+ const ledger=createLocalAccountLedger({owner,read,write:async()=>{throw Error('unexpected write');},assertOpen(){}});
+ ports.sdk={...sdk as object,receizKaiNow:clock};
+ try{
+  const before=nativeOpens;
+  const proof=await ledger.original('local');
+  expect(proof?.statement.transactions).toHaveLength(61);
+  expect(await ledger.original('local')).toBe(proof);
+  expect(nativeOpens-before).toBe(1);
+  expect(clock).not.toHaveBeenCalled();
+  await expect(ledger.original('other')).rejects.toThrow('ACCOUNT_LEDGER_ACCOUNT_MISMATCH');
+  await expect(account.verifyAccountProof(wire,owner)).rejects.toThrow('KAI_RECONNECT_REQUIRED');
+  await expect(account.exportAccountProof(proof!)).rejects.toThrow('KAI_RECONNECT_REQUIRED');
+ }finally{ports.sdk=sdk;}
+});

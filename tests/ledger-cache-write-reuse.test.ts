@@ -41,3 +41,28 @@ it('shares immutable recorded rows instead of cloning or allowing history to cha
  const record=(await loadPublicNetworkCache())?.records.find(r=>r.sourceId==='retained');
  expect(record?.title).not.toBe('Changed after durable retention');expect(record?.details).not.toHaveProperty('privateKey');
 });
+
+it('skips only the same verified projection after its own durable write and detects replacement or loss',async()=>{
+ const db=storage();
+ const custody=vi.spyOn(await import('../src/receiz/public-ledger-proof'),'heldPublicLedgerFile')
+  .mockReturnValue({bytes:new Uint8Array(),filename:'fixture',mimeType:'application/json'});
+ try{
+  const {savePublicLedgerDisplayCache}=await import('../src/receiz/public-network-cache');
+  const review={snapshot:{records:[]}} as unknown as import('../src/receiz/public-ledger-proof').PublicLedgerFileReview;
+  const empty={records:[],capturedAt:null,coverage:[]};
+  db.fail(true);
+  expect(await savePublicLedgerDisplayCache(review,empty)).toBe(false);
+  expect(await loadPublicNetworkCache(review)).toBeNull();
+  db.fail(false);
+  expect(await savePublicLedgerDisplayCache(review,empty)).toBe(true);
+  expect(await loadPublicNetworkCache(review)).toBe('unchanged');
+  const normalized=await loadPublicNetworkCache();
+  expect(normalized?.records).toEqual([]);
+  expect(normalized?.coverage.length).toBeGreaterThan(0);
+  expect(await loadPublicNetworkCache({...review})).toEqual(normalized);
+  db.foreign({...db.read() as object,writeGeneration:'peer'});
+  expect(await loadPublicNetworkCache(review)).toEqual(normalized);
+  db.foreign(undefined);
+  expect(await loadPublicNetworkCache(review)).toBeNull();
+ }finally{custody.mockRestore();}
+});

@@ -20,3 +20,23 @@ it('refuses wrong-account memory updates and keeps same-UID identity instances i
  expect(peekPrivateHistory(first,'A')).toBe(value);expect(peekPrivateHistory(first,'B')).toBeNull();expect(peekPrivateHistory(second,'A')).toBeNull();
  await preloadPrivateHistory(second,'A');expect(vault.load).toHaveBeenCalledOnce();expect(peekPrivateHistory(second,'A')).toBeNull();
 });
+
+it('retries a failed local preload once on reopening history without losing an intervening page',async()=>{
+ const held=identity(),value=cache('A');
+ vault.load.mockRejectedValueOnce(Error('interrupted')).mockResolvedValueOnce(value);
+ expect(await preloadPrivateHistory(held,'A')).toBeNull();
+ expect(await preloadPrivateHistory(held,'A')).toBeNull();
+ expect(vault.load).toHaveBeenCalledOnce();
+ const retry=preloadPrivateHistory(held,'A',true);
+ expect(preloadPrivateHistory(held,'A')).toBe(retry);
+ expect(await retry).toBe(value);
+ expect(await preloadPrivateHistory(held,'A')).toBe(value);
+ expect(vault.load).toHaveBeenCalledTimes(2);
+ const other=identity();
+ vault.load.mockRejectedValueOnce(Error('late failure'));
+ const pending=preloadPrivateHistory(other,'A');
+ updatePrivateHistory(other,'A',value);
+ expect(await pending).toBe(value);
+ expect(await preloadPrivateHistory(other,'A')).toBe(value);
+ expect(vault.load).toHaveBeenCalledTimes(3);
+});

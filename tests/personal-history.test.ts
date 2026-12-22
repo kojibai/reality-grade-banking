@@ -62,3 +62,26 @@ it('retains the exact delegated-action foreign key from the carried payload for 
  const history=projectPersonalHistory(projection({account:{userId:'owner'},ledger:{entries:[{id:'action',actionKind:'wallet.transfer.connect',payload:{summary:'Delegated wallet transfer',transferId:'one',amountUsdCents:'100',conversationId:'private-chat'}}]},wallet:{activityEvents:[{id:'movement',kind:'chat_transfer',transferId:'one',amountUsdCents:'100'}]}}));
  expect(history.records).toHaveLength(2);expect(groupLedgerPaymentRecords(history.records)).toHaveLength(1);expect(JSON.stringify(history.records)).not.toContain('private-chat');
 });
+
+it('keeps owner Neuron debits in Currencies before and after account delivery without inferring any credits',async()=>{
+ const {activityCategory}=await import('../src/receiz/ledger-receipts');
+ const {mergePublicRecords}=await import('../src/receiz/public-network');
+ const {parsePrivateHistoryPage}=await import('../src/receiz/private-history');
+ const debit={user_id:'owner',direction:'debit',entry_kind:'admin_adjustment',amount_usd_cents:'100',metadata:{source:'ai_usage_credit_balance_purchase'}};
+ const entries=[{...debit,id:'one'},{...debit,id:'two',metadata:{source:'ai_usage_credit_reserve_purchase'}},
+   {...debit,id:'three',entry_kind:'ai_credit_purchase',metadata:{}},
+   {...debit,id:'other',metadata:{source:'unrelated'}},{...debit,id:'credit',direction:'credit'},
+   {...debit,id:'foreign',user_id:'someone_else'}];
+ const current={id:'wallet_ledger:one',kind:'wallet_ledger_entry',ledgerEntryKind:'ai_credit_purchase',direction:'debit',amountUsdCents:'100',
+   neuronPurchase:{credits:'100',amountUsdCents:'100',neuronPriceMicros:10000}};
+ const carried=(activityEvents:unknown[])=>projectPersonalHistory(projection({account:{userId:'owner'},wallet:{ledgerEntries:entries,activityEvents}})).records;
+ const purchases=(records:ReturnType<typeof carried>)=>records.filter(r=>activityCategory(r)==='currencies');
+ const local=carried([]);
+ expect(purchases(local).map(r=>r.sourceId).sort()).toEqual(['wallet_ledger:one','wallet_ledger:three','wallet_ledger:two']);
+ expect(purchases(local).every(r=>r.accountFlow==='out'&&!r.details?.neuronPurchase)).toBe(true);
+ const delivered=parsePrivateHistoryPage({ok:true,accountUserId:'owner',events:[current],nextCursor:null},'owner').records;
+ for(const rows of [carried([current]),mergePublicRecords(local,delivered),mergePublicRecords(delivered,local)]){
+  expect(purchases(rows)).toHaveLength(3);
+  expect(rows.find(r=>r.sourceId===current.id)?.details?.neuronPurchase).toMatchObject({credits:'100'});
+ }
+});

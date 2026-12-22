@@ -33,8 +33,16 @@ async function database(): Promise<IDBDatabase> { return new Promise((resolve, r
   const request = indexedDB.open('receiz-bank-public-projections', 1);
   request.onupgradeneeded = () => request.result.createObjectStore('public'); request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result);
 }); }
-export async function loadPublicNetworkCache(): Promise<PublicNetworkCache | null> {
-  try { const db = await database(); try { const input = await new Promise<unknown>((resolve, reject) => { const request = db.transaction('public').objectStore('public').get('network'); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); if (!input) return null; const cache = parsePublicNetworkCache(input);
+export function loadPublicNetworkCache(review:PublicLedgerFileReview):Promise<PublicNetworkCache|null|'unchanged'>;
+export function loadPublicNetworkCache():Promise<PublicNetworkCache|null>;
+export async function loadPublicNetworkCache(review?:PublicLedgerFileReview):Promise<PublicNetworkCache|null|'unchanged'> {
+  try { const db = await database(); try { const input = await new Promise<unknown>((resolve, reject) => { const request = db.transaction('public').objectStore('public').get('network'); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); if (!input) return null;
+    // Only skip a projection for the very same admitted handle and the
+    // exact successful display transaction. A peer write or eviction falls
+    // through to the ordinary cold read and repair.
+    if(review&&committedWrite?.review?.deref()===review&&
+       (input as {writeGeneration?:unknown}).writeGeneration===committedWrite.generation)return 'unchanged';
+    const cache = parsePublicNetworkCache(input);
     const applied=(input as {appliedSeed?:unknown}).appliedSeed;
     if(typeof applied==='string'&&/^[0-9a-f]{64}$/.test(applied))cache.appliedSeed=applied;
     // Older caches did not distinguish complete anchors from interrupted additions.
@@ -86,7 +94,7 @@ function mergeCaches(previous:PublicNetworkCache|null,cache:PublicNetworkCache):
 // Reuse only this module's completed write, beneath the same durable generation.
 // Disk readers still validate every restored cache; foreign/legacy writers force
 // the existing validation/merge path. This marker admits no proof or funds.
-let committedWrite:{generation:string;cache:PublicNetworkCache}|null=null;
+let committedWrite:{generation:string;cache:PublicNetworkCache;review?:WeakRef<PublicLedgerFileReview>}|null=null;
 const immutableSnapshots=new WeakSet<object>();
 /** Ledger projections append by replacement. Protect those already-held rows
  * once, then share them with the saved snapshot instead of cloning the history. */
@@ -100,14 +108,15 @@ function retainImmutableSnapshot<T extends object>(value:T):T{
   }
   return value;
 }
-async function writePublicNetworkCache(cache: PublicNetworkCache, canonicalActionIds?:ReadonlySet<string>): Promise<boolean> {
+async function writePublicNetworkCache(cache: PublicNetworkCache, canonicalActionIds?:ReadonlySet<string>,review?:PublicLedgerFileReview): Promise<boolean> {
   try { const db = await database(); try { await new Promise<void>((resolve, reject) => {
     const tx = db.transaction('public', 'readwrite'), store = tx.objectStore('public'), read = store.get('network');
     let accepted:typeof committedWrite=null;
     read.onsuccess = () => { try { let previous: PublicNetworkCache | null = null; try { if(read.result)previous=committedWrite&&read.result.writeGeneration===committedWrite.generation?committedWrite.cache:parsePublicNetworkCache(read.result); } catch { /* Reject invalid projection cache. */ }
       if(previous&&canonicalActionIds?.size)previous={...previous,records:previous.records.filter(record=>!canonicalActionIds.has(record.id))};
       const next=mergeCaches(previous,cache),generation=crypto.randomUUID();
-      accepted={generation,cache:retainImmutableSnapshot(next)};
+      accepted={generation,cache:retainImmutableSnapshot(next),
+        review:review&&typeof WeakRef!=='undefined'?new WeakRef(review):undefined};
       store.put({ ...next, schema: 'receiz.bank.public-ledger-cache.v1', authority: 'public-source-projection',writeGeneration:generation }, 'network');
     } catch(error) { try { tx.abort(); } catch { /* It may already be aborted. */ } reject(error); } };
     tx.oncomplete = () => {if(accepted)committedWrite=accepted;resolve();}; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
@@ -124,7 +133,7 @@ export async function savePublicLedgerDisplayCache(review:PublicLedgerFileReview
   if(record.id!==`actions:${source.id}`||record.kind!==source.kind||record.amountUsdCents!==source.amountUsdCents||record.kaiUpulse!==source.kaiUpulse||record.pulse!==(BigInt(source.kaiUpulse)/1_000_000n).toString()||record.evidence.entryHash!==source.entryHash||record.evidence.prevHash!==source.previousHash)throw Error('PUBLIC_LEDGER_DISPLAY_SOURCE_MISMATCH');
   canonicalActionIds.add(record.id);
  }
- return writePublicNetworkCache(cache,canonicalActionIds);
+ return writePublicNetworkCache(cache,canonicalActionIds,review);
 }
 let queued:PublicNetworkCache|null=null,writing:Promise<boolean>|null=null;
 /** Coalesce the same task's updates immediately, then retain only the newest
