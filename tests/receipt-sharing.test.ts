@@ -1,7 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {parsePublicNetworkPage} from '../src/receiz/public-network';
 import {receiptLink,readReceiptLink} from '../src/receiz/ledger-receipts';
-import {encodeReceiptPacket,decodeReceiptPacket} from '../src/receiz/receipt-packet';
+import {encodeReceiptBytes,encodeReceiptPacket,decodeReceiptPacket} from '../src/receiz/receipt-packet';
 import {deflateSync} from 'fflate';
 const row=()=>parsePublicNetworkPage('wallet',{ok:true,events:[{id:'transfer-123',kind:'chat_transfer',summary:'Alex paid Sam',pulse:14692714,kaiUpulse:'14692714000000',createdAt:'2026-10-19T20:00:00Z',amountUsdCents:'12500',amountPhiMicro:'5000000',sender:{displayName:'Alex'},recipient:{displayName:'Sam'},entryHash:'a'.repeat(64),privateKey:'DO_NOT_SHARE'}]}).records[0];
 afterEach(()=>vi.unstubAllGlobals());
@@ -42,4 +42,22 @@ it('starts the Safari clipboard write from the original tap while retaining the 
  expect(write).toHaveBeenCalledOnce();
  await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));finish(Response.json({ok:true,sha256:await receiptDigest(new TextEncoder().encode(JSON.stringify(receipt)))}));
  await copying;expect(await(await clipboardValue).text()).toMatch(/^https:\/\/bankeiz.com\/receipt\/[a-f0-9]{64}\/$/);
+});
+
+it('keeps browser and fallback receipt bytes identical for every padding and chunk boundary',()=>{
+ for(const length of [0,1,2,3,8191,8192,8193,23998,23999,24000,524288]){
+  const bytes=Uint8Array.from({length},(_,i)=>(i+254)%256);
+  const expected=Buffer.from(bytes).toString('base64url');
+  Object.defineProperty(bytes,'toBase64',{configurable:true,value:undefined});
+  expect(encodeReceiptBytes(bytes)).toBe(expected);
+  let calls=0;
+  Object.defineProperty(bytes,'toBase64',{value:function(this:Uint8Array,options:unknown){
+   calls++;
+   expect(this).toBe(bytes);
+   expect(options).toEqual({alphabet:'base64url',omitPadding:true});
+   return Buffer.from(this).toString('base64url');
+  }});
+  expect(encodeReceiptBytes(bytes)).toBe(expected);
+  expect(calls).toBe(1);
+ }
 });

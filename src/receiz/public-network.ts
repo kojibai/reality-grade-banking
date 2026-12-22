@@ -82,6 +82,24 @@ function recordedCoordinate(record:PublicRecord):bigint|null {
   const {kaiUpulse,pulse}=record;
   return kaiUpulse?BigInt(kaiUpulse):pulse?BigInt(pulse)*1_000_000n:null;
 }
+// An older cursor follows an already merged account snapshot. When the
+// entire page follows the last coordinate, index just the incoming IDs.
+// Raw snapshots, overlaps and cross-row certificate joins use the full merge.
+export function appendOlderWalletRecords(merged:PublicRecord[],page:PublicRecord[]):PublicRecord[]{
+  const fallback=()=>mergePublicRecords(merged,page);
+  if(merged.length<512||!page.length||compareRecords(merged[merged.length-1],page[0])>0)return fallback();
+  const ids=new Set<string>();
+  for(let i=0;i<page.length;i++){
+    const row=page[i];
+    if(row.source!=='wallet'||row.kind.startsWith('market.share.')||ids.has(row.id)||
+       i>0&&compareRecords(page[i-1],row)>0)return fallback();
+    ids.add(row.id);
+  }
+  // Wallet pages supply no proof models. An existing certificate cannot
+  // gain a new binding from this page. Keep held order on equal pulses.
+  for(const row of merged)if(ids.has(row.id))return fallback();
+  return merged.concat(page);
+}
 export function mergePublicRecords(known: readonly PublicRecord[], incoming: readonly PublicRecord[]): PublicRecord[] {
   let changed=false;
   // Keep the canonical input order when a small head arrives. A map built

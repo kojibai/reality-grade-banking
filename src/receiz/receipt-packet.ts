@@ -5,6 +5,15 @@ import type {LedgerReceipt} from './ledger-receipts';
 // are removed and no private in-app context is added by compacting a link.
 const fields=['id','kind','title','source','authority','detail','amountUsdCents','pulse','kaiUpulse','time','sender','recipient','sourceUrl','evidence','value','details','valueOperands','valuation','contextOmitted'] as const;
 const MAX_BYTES=24000,MAX_EXPANDED_BYTES=512*1024;
+// Use the browser's byte encoder directly for both receipt transports.
+// Older WebViews keep the same unpadded URL alphabet in bounded chunks.
+export function encodeReceiptBytes(bytes:Uint8Array):string{
+ const native=(bytes as Uint8Array & {toBase64?:(options:{alphabet:'base64url';omitPadding:true})=>string}).toBase64;
+ if(typeof native==='function')return native.call(bytes,{alphabet:'base64url',omitPadding:true});
+ let raw='';
+ for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return btoa(raw).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
 function bytesFromBase64(value:string){
  if(!value||value.length>32000||!/^[A-Za-z0-9_-]+$/.test(value))throw Error('RECEIPT_INVALID');
  return Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
@@ -18,8 +27,7 @@ export function encodeReceiptPacket(receipt:LedgerReceipt):string{
  if(version===2){packet[1]=bytes.length>>>16;packet[2]=(bytes.length>>>8)&255;packet[3]=bytes.length&255;}
  else{packet[1]=bytes.length>>>8;packet[2]=bytes.length&255;}
  packet.set(compressed,header);
- let raw='';for(const byte of packet)raw+=String.fromCharCode(byte);
- const encoded=btoa(raw).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const encoded=encodeReceiptBytes(packet);
  if(encoded.length>32000)throw Error('RECEIPT_TOO_LARGE');return encoded;
 }
 export function decodeReceiptPacket(encoded:string):unknown{

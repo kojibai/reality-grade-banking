@@ -7,7 +7,7 @@ import {safeReceizPublicUrl} from './public-market';
 import {BANK_PUBLIC_ORIGIN} from './config';
 import {ledgerValueForRecord,readLedgerValueDisplay,readLedgerValueOperands,type LedgerValueDisplay,type LedgerValueOperands,type LedgerValueIndex} from './ledger-value';
 import {readLedgerDetails,readLedgerValuationTrace,type LedgerFields} from './ledger-inspection';
-import {decodeReceiptPacket,encodeReceiptPacket} from './receipt-packet';
+import {decodeReceiptPacket,encodeReceiptBytes,encodeReceiptPacket} from './receipt-packet';
 import {ledgerAssetTradeSide,ledgerAssetTrade} from './ledger-asset-trade';
 export const ACTIVITY_FILTERS=['all','transactions','transfers','currencies','actions','proofs'] as const;
 export type ActivityCategory=typeof ACTIVITY_FILTERS[number];
@@ -67,8 +67,7 @@ export function receiptLink(record:PublicRecord,value=ledgerValueForRecord(recor
  if(bytes.length>24000){receipt.detail='';receipt.details=tradeDetails;receipt.valuation=null;receipt.contextOmitted=true;bytes=new TextEncoder().encode(JSON.stringify(receipt));}
  if(bytes.length>24000){receipt.sourceUrl=null;bytes=new TextEncoder().encode(JSON.stringify(receipt));}
  if(bytes.length>24000)return null;
- let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);
- return `${BANK_PUBLIC_ORIGIN}/receipt/#r=${btoa(raw).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}`;
+ return `${BANK_PUBLIC_ORIGIN}/receipt/#r=${encodeReceiptBytes(bytes)}`;
 }
 export function readReceiptLink(link:string):LedgerReceipt{
  const compactUrl=new URL(link,BANK_PUBLIC_ORIGIN);

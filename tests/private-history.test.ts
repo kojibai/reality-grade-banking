@@ -1,3 +1,4 @@
+import {appendOlderWalletRecords,mergePublicRecords} from '../src/receiz/public-network';
 import { expect, it, vi } from 'vitest';
 import { parsePrivateHistoryPage, privateHistoryPath, validatePrivateLedgerPages } from '../src/receiz/private-history';
 import { permittedNativePath } from '../src/receiz/native-transport';
@@ -36,4 +37,25 @@ it('projects held source text once without serializing it again and checks chang
   expect(()=>validatePrivateLedgerPages([page],'current')).toThrow('ACCOUNT_MISMATCH');
   const wide=JSON.stringify({ok:true,accountUserId:'current',events:[],nextCursor:null,data:'界'.repeat(2800000)});
   expect(()=>validatePrivateLedgerPages([{cursor:null,json:wide}],'current')).toThrow('CAPACITY_EXCEEDED');
+});
+
+it('appends disjoint older wallet pages without reprojecting held rows and delegates overlaps and late arrivals',()=>{
+ const batch=(top:number)=>parsePrivateHistoryPage({ok:true,accountUserId:'mine',nextCursor:null,
+  events:Array.from({length:100},(_,i)=>({id:'row'+(top-i),kind:'reserve_credit',pulse:String(top-i),amountUsdCents:'500'}))},'mine').records;
+ const known=mergePublicRecords([],Array.from({length:6},(_,i)=>batch(1000-i*100)).flat());
+ const page=batch(400);
+ const expected=mergePublicRecords(known,page);
+ let reads=0;
+ const held=known[0];
+ known[0]=new Proxy(held,{get(target,key,receiver){if(key==='pulse'||key==='kaiUpulse')reads++;return Reflect.get(target,key,receiver);}});
+ const combined=appendOlderWalletRecords(known,page);
+ expect(reads).toBe(0);
+ expect(combined).toEqual(expected);
+ expect(combined[0]).toBe(known[0]);
+ expect(known).toHaveLength(600);
+ known[0]=held;
+ for(const next of [batch(450),batch(1200),page.slice().reverse(),[...page,page[0]],
+   [{...page[0],kind:'market.share.import'}],batch(400).map(r=>({...r,pulse:null}))]){
+  expect(appendOlderWalletRecords(known,next)).toEqual(mergePublicRecords(known,next));
+ }
 });

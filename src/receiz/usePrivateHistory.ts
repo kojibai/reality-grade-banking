@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OpenIdentity } from './native-identity';
 import { savePrivateHistoryCache, type PrivateHistoryCache } from './identity-vault';
-import { mergePublicRecords } from './public-network';
+import { appendOlderWalletRecords, mergePublicRecords } from './public-network';
 import { privateHistoryFailureCode, appendPrivateLedgerPage } from './private-history';
 import { peekPrivateHistory, preloadPrivateHistory, updatePrivateHistory } from './private-history-restore';
 export function usePrivateHistory(identity: OpenIdentity | null, walletUid: string | undefined, active: boolean, viewingHistory=false) {
@@ -81,7 +81,11 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
       if(!older&&committedHead.current===page.sourceJson)return;
       if(!older){committedHead.current=null;seen.current.clear();}
       const previous = held.current?.accountUid === accountUid ? held.current.records : [];
-      const next: PrivateHistoryCache = { schema: 'bank.private-history-cache.v1', accountUid, observedAt: new Date().toISOString(), records: mergePublicRecords(previous, page.records), pages: appendPrivateLedgerPage(held.current?.pages,page,cursor??null), nextCursor: page.nextCursor };
+      // The first page after restore always normalizes the raw snapshot.
+      // A continuation starts from the previous successful merge.
+      const next: PrivateHistoryCache = { schema: 'bank.private-history-cache.v1', accountUid, observedAt: new Date().toISOString(), records:
+        older&&seen.current.size>1?appendOlderWalletRecords(previous,page.records):mergePublicRecords(previous,page.records),
+        pages: appendPrivateLedgerPage(held.current?.pages,page,cursor??null), nextCursor: page.nextCursor };
       updatePrivateHistory(identity, accountUid, next); held.current = next; setCache({ identity, accountUid, value: next });
       try {
         const retained = await savePrivateHistoryCache(identity.binding, next,'display');

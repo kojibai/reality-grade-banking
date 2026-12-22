@@ -67,3 +67,22 @@ it('keeps the inspection marker on a displayed line vertex after long-history sa
   expect(vertices.some(([px,py])=>Math.abs(px-x)<1e-8&&Math.abs(py-y)<1e-8)).toBe(true);
  }finally{act(()=>root.unmount());}
 });
+
+it('keeps dense steps independently inspectable including coincident terminal points',()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const values=Array.from({length:25000},(_,i)=>i+1),times=values.slice();
+ times[times.length-1]=times[times.length-2];
+ let selected=0;
+ try{
+  act(()=>root.render(<ValueChart values={values} times={times} interpolation="step" onInspect={v=>{selected=v}}/>));
+  const svg=host.querySelector('svg')!;
+  expect(svg.querySelector('path[fill="none"]')!.getAttribute('d')!.split(' H')).toHaveLength(values.length);
+  Object.defineProperty(svg,'getBoundingClientRect',{value:()=>({left:0,width:320})});
+  act(()=>{svg.dispatchEvent(new MouseEvent('pointermove',{bubbles:true,clientX:308}));});
+  expect(selected).toBe(25000);
+  for(const [key,value] of [['ArrowLeft',24999],['Home',1],['ArrowRight',2],['End',25000]] as const){
+   act(()=>{svg.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key}));});
+   expect(selected).toBe(value);
+  }
+ }finally{act(()=>root.unmount());}
+});
