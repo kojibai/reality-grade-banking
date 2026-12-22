@@ -1,3 +1,4 @@
+import {marketUPulseTime} from './market-projection/coordinates';
 import {sampleChartIndices} from '../core/chart-history';
 import type {CurrencyObservation} from './currency-observations';
 
@@ -7,6 +8,23 @@ import type {CurrencyObservation} from './currency-observations';
 export type BalanceDot=[kai:string,units:string,micros:number|null,observed?:true];
 const limit=128;
 type Position=Pick<CurrencyObservation,'kai'|'quantity'|'priceMicros'>;
+// One packed timestamp per immutable snapshot row. Only the display labels
+// survive remounts, never a second balance, price history or SVG tree.
+type History = readonly Position[];
+const labels=new WeakMap<History,Float64Array>();
+export function knownHistoryLabels(history:History):Readonly<Float64Array>|undefined{
+ const held=labels.get(history);
+ return held?.length===history.length?held:undefined;
+}
+export function historyLabels(history:History):Readonly<Float64Array>{
+ const held=knownHistoryLabels(history);
+ if(held)return held;
+ const times=new Float64Array(history.length);
+ for(let i=0;i<history.length;i++)times[i]=marketUPulseTime(history[i].kai);
+ labels.set(history,times);
+ return times;
+}
+
 export function chartPositions(history:readonly Position[],saved:readonly BalanceDot[]|undefined,ready:boolean){
   if(!saved?.length)return history;
   const result:Position[]=[];

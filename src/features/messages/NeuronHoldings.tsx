@@ -4,7 +4,7 @@ import {epochMsFromPulse} from '../../../native/receiz/app/utils/kai_pulse';
 import {ValueChart,Periods,type ChartPeriod} from '../../components/ValueChart';
 import {chartDateLabel,chartPeriodBounds} from '../../core/chart-history';
 import {formatMoney} from '../../core/money';
-import {chartPositions} from '../../receiz/currency-display';
+import {chartPositions,historyLabels} from '../../receiz/currency-display';
 import type {CurrencyObservation} from '../../receiz/currency-observations';
 import {neuronValue,type NeuronBalance} from './useNeuronBalance';
 import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
@@ -15,18 +15,7 @@ const stamp=(pulse:number)=>Number(epochMsFromPulse(pulse));
 const pulseOf=(kai:string)=>Number(BigInt(kai)/1000000n);
 const empty:readonly CurrencyObservation[]=[];
 
-// One packed timestamp per immutable snapshot row. Only the display labels
-// survive remounts, never a second balance, price history or SVG tree.
 type History = readonly Pick<CurrencyObservation,'kai'|'quantity'|'priceMicros'>[];
-const labels=new WeakMap<History,Float64Array>();
-function historyLabels(history:History){
- const held=labels.get(history);
- if(held?.length===history.length)return held;
- const times=new Float64Array(history.length);
- for(let i=0;i<history.length;i++)times[i]=marketUPulseTime(history[i].kai);
- labels.set(history,times);
- return times;
-}
 
 // Use actual post-operation quantities. Never multiply historical prices
 // by today's balance, or backdate a prepaid allocation to a Wallet receipt.

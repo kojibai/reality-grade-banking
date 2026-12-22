@@ -1,3 +1,4 @@
+import {knownHistoryLabels} from '../../receiz/currency-display';
 import {useMemo} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {ValueChart} from '../../components/ValueChart';
@@ -11,15 +12,20 @@ import {ledgerRecordedTime} from '../../receiz/ledger-inspection';
 
 export type CurrencyActivityTarget={node:HTMLDivElement;receipts:CurrencySnapshot;sources:readonly HeldDeposit[]};
 type Point={at:number;quantity:bigint};
-function walletHistory(target:CurrencyActivityTarget,id:string){
+function walletHistory(target:Pick<CurrencyActivityTarget,'sources'|'receipts'>,id:string){
  const held=target.sources.find(row=>row.kind==='proof'&&row.nativeAsset?.currency&&row.nativeAsset.assetId===id);
  const source=held?.nativeAsset;
  const history=positionHistory(target.receipts.observations?.get(id),held);
  const points:Point[]=[];
- function add(kai:string,quantity:bigint){
-   try{const at=marketUPulseTime(kai);if(Math.abs(at)<=8.64e15)points.push({at,quantity});}catch{ /* A coordinate outside the chart remains in Ledger. */ }
+ function add(kai:string,quantity:bigint,label?:number){
+   try{const at=label??marketUPulseTime(kai);if(Math.abs(at)<=8.64e15)points.push({at,quantity});}catch{ /* A coordinate outside the chart remains in Ledger. */ }
  }
- for(const p of history??[])add(p.kai,p.quantity);
+ // Activity alone never retains a second set of timestamps. Reuse only
+ // the exact snapshot already projected by Holdings, including its length.
+ if(history){
+   const labels=knownHistoryLabels(history);
+   for(let i=0;i<history.length;i++)add(history[i].kai,history[i].quantity,labels?.[i]);
+ }
  if(source&&(!history?.length||BigInt(source.sourceKaiUPulse)>BigInt(history.at(-1)!.kai)))
    add(source.sourceKaiUPulse,BigInt(source.quantityMicro));
  return points;
@@ -32,7 +38,11 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
 }){
  const id=currency?.assetId;
  const symbol=currency?.symbol;
- const chart=useMemo(()=>id?walletHistory(target,id):[],[target,id]);
+ const {sources,receipts}=target;
+ const chart=useMemo(()=>{
+   const points=id?walletHistory({sources,receipts},id):[];
+   return {points,values:points.map(p=>Number(p.quantity)/1e6),times:points.map(p=>p.at)};
+ },[sources,receipts,id]);
  const quantity=currency?.quantityMicro?BigInt(currency.quantityMicro):undefined;
  const paid=currency?.tradeUsdCents;
  const trade=title==='Bought'||title==='Sold';
@@ -49,7 +59,7 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
  const match=index>=0?events?.[index]:undefined;
  const prior=index>0?events?.[index-1]:undefined;
  const before=match&&prior&&quantity&&prior.quantity+(side==='buy'?quantity:-quantity)===match.quantity?prior:undefined;
- const last=chart.at(-1);
+ const last=chart.points.at(-1);
  return <section className="currency-event-detail" aria-label="Transaction details">
    <dl>
      {when&&<><dt>Recorded</dt><dd>{new Date(when).toLocaleString()}</dd></>}
@@ -64,10 +74,10 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
      {match&&match.basis!==null&&<><dt>Cost basis after</dt><dd>{formatMoney(String(match.basis))}</dd></>}
    </dl>
    {last&&<><header><strong>Wallet history</strong><span>{units(last.quantity)} {symbol}</span></header>
-     {chart.length>1?<><ValueChart values={chart.map(p=>Number(p.quantity)/1e6)} times={chart.map(p=>p.at)}
+     {chart.points.length>1?<><ValueChart values={chart.values} times={chart.times}
        interpolation="step" label={symbol+' ownership history'}
-       tooltip={i=>({value:units(chart[i].quantity)+' '+symbol,label:new Date(chart[i].at).toLocaleString()})}/>
-       <div className="chart-date-range"><span>{date(chart[0].at)}</span><span>{date(last.at)}</span></div></>:
+       tooltip={i=>({value:units(chart.points[i].quantity)+' '+symbol,label:new Date(chart.points[i].at).toLocaleString()})}/>
+       <div className="chart-date-range"><span>{date(chart.points[0].at)}</span><span>{date(last.at)}</span></div></>:
        <p>One confirmed balance · {date(last.at)}</p>}</>}
    <button type="button" className="subtle-link" onClick={onLedger}>View in Ledger <ArrowUpRight size={13}/></button>
  </section>;

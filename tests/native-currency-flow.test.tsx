@@ -1094,6 +1094,33 @@ it('preserves fractional Kai labels in numeric chart windows without parsing ISO
  }finally{parse.mockRestore();}
 });
 
+it('uses the held chart labels in Activity and isolates another owner snapshot at equal length',async()=>{
+ const {CurrencyActivityDetail}=await import('../src/features/ledger/CurrencyActivityDetail');
+ const coordinates=await import('../src/receiz/market-projection/coordinates');
+ const host=document.createElement('div'),root=createRoot(host);
+ const history=Array.from({length:128},(_,i)=>({kai:String(10000000123+i*1000001),quantity:BigInt(i+1)*1000000n,transactionId:String(i),basis:null}));
+ const read=vi.spyOn(coordinates,'marketUPulseTime');
+ const record={kind:'asset.buy-currency',source:'actions',time:null} as import('../src/receiz/public-network').PublicRecord;
+ const currency={assetId:'neu',symbol:'NEU'} as import('../src/receiz/currency-ledger-view').PublicCurrencyActivity;
+ const show=(rows:typeof history)=>act(async()=>root.render(<CurrencyActivityDetail record={record} currency={currency}
+   target={{node:host,sources:[],receipts:Object.assign([],{observations:new Map([['neu',rows]])})}}
+   title="Bought" onLedger={()=>{}}/>));
+ try{
+   const first=holdingSeries(history,128n,history.at(-1)!.kai,[]);
+   expect(read).toHaveBeenCalledTimes(history.length);
+   read.mockClear();
+   await show(history);
+   await show(history);
+   expect(read).not.toHaveBeenCalled();
+   expect(host.querySelector('svg')?.getAttribute('data-range-start')).toBe(String(first[0].at));
+   const other=history.slice();
+   other[0]={...other[0],kai:'1000000'};
+   await show(other);
+   expect(read).toHaveBeenCalledTimes(other.length);
+   expect(host.querySelector('svg')?.getAttribute('data-range-start')).not.toBe(String(first[0].at));
+ }finally{await act(async()=>root.unmount());read.mockRestore();}
+});
+
 it('reuses exact Kai labels on repeat view, preserving a new mark and replacing changed history',async()=>{
  const coordinates=await import('../src/receiz/market-projection/coordinates');
  const history=Array.from({length:2048},(_,i)=>({kai:String(10000000123+i*1000001),quantity:BigInt(i+1)*1000000n,priceMicros:12345}));
