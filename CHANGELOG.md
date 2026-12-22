@@ -4,6 +4,18 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
+## 15.0.0 — The history behind the balance
+
+[Release](docs/releases/15.0.0.md) · [Evidence](docs/releases/15.0.0-qualification.md) · [Changes](docs/releases/15.0.0-commit-inventory.json)
+
+Bankeiz carries the same verified history across Currencies, Activity and
+Ledger. An owner opens a transaction offline, inspects the quantity held
+at that moment and follows the receipt. Public pages keep their styling
+through navigation. Feed and the asset page share one buffered film and
+playhead. Later worker updates leave an active session in place. The release
+records iPhone timings, long-session memory, historical replay and the
+independent checks behind the open receiving standard.
+
 ## 14.0.0 — One identity across a proof-native economy
 
 [Release notes](docs/releases/14.0.0.md) · [Operating evidence](docs/releases/14.0.0-qualification.md) · [Application changes](docs/releases/14.0.0-commit-inventory.json)

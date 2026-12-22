@@ -1,13 +1,13 @@
 # Current Bankeiz capabilities and operating boundaries
 
-Reviewed for the Bankeiz 14.0.0 release. This map describes what the
+Reviewed for the Bankeiz 15.0.0 release. This map describes what the
 implementation supports. The release record separately tracks local tests,
 production deployment, and device-specific financial assessment.
 
 Bankeiz is the live product built on Receiz. Its open implementation also
 includes receiving requirements, independent inspection, matching native
 source and integration materials. Product release publication follows the
-[versioned qualification record](releases/14.0.0-qualification.md).
+[versioned qualification record](releases/15.0.0-qualification.md).
 
 Proof-native cash is the money held and used through the supported account and
 Note contracts. Its source records preserve the funding, ownership and history.

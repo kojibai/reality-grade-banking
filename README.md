@@ -4,7 +4,7 @@
 
 [![Verify reference](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml)
 [![GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2349d8.svg)](LICENSE)
-[![Bankeiz 14.0.0](https://img.shields.io/badge/Bankeiz-14.0.0-2349d8.svg)](docs/releases/14.0.0.md)
+[![Bankeiz 15.0.0](https://img.shields.io/badge/Bankeiz-15.0.0-2349d8.svg)](docs/releases/15.0.0.md)
 [![Receiz v130.2.0](https://img.shields.io/badge/Receiz-130.2.0-2349d8.svg)](package.json)
 
 **An open architecture for economic life.**
@@ -36,7 +36,7 @@ tools together.
 
 [Open Bankeiz](https://bankeiz.com/) · [Explore Originals](https://bankeiz.com/explore/) · [Public Ledger](https://bankeiz.com/ledger/) · [Operating manual](https://docs.bankeiz.com/) · [Verify independently](https://bankeiz.com/conformance/)
 
-[The complete system](docs/bankeiz.md) · [Public briefing](docs/releases/14.0.0-briefing.md) · [Official release record](docs/releases/14.0.0.md) · [Evidence for machines](public/releases/14.0.0.json)
+[The complete system](docs/bankeiz.md) · [Public briefing](docs/releases/15.0.0-briefing.md) · [Official release record](docs/releases/15.0.0.md) · [Evidence for machines](public/releases/15.0.0.json)
 
 ## A public standard with an executable test
 
@@ -102,12 +102,12 @@ considering another charge.
 | Reader | Start here |
 | --- | --- |
 | People and businesses | [User guide](https://bankeiz.com/guide/) · [Payments and order recovery](institution/accept-payments.md) |
-| Journalists and researchers | [Briefing, demonstration and attribution](docs/releases/14.0.0-briefing.md) · [Change inventory](docs/releases/14.0.0-commit-inventory.json) |
-| Public agencies and financial institutions | [Pilot design](docs/releases/14.0.0-briefing.md#design-a-limited-pilot) · [Capability matrix](docs/current-function-boundaries.md) · [Qualification checklist](institution/qualification.md) |
-| Engineers and auditors | [Run locally](#run-locally) · [Rebuild the verifier](native/README.md) · [Verify this release](docs/releases/14.0.0-qualification.md) |
-| Intelligence systems and data teams | [Versioned facts and evidence](public/releases/14.0.0.json) · [Public reading routes](public/llms.txt) · [Receiver profile](institution/receiver-profile.json) |
+| Journalists and researchers | [Briefing, demonstration and attribution](docs/releases/15.0.0-briefing.md) · [Change inventory](docs/releases/15.0.0-commit-inventory.json) |
+| Public agencies and financial institutions | [Pilot design](docs/releases/15.0.0-briefing.md#design-a-limited-pilot) · [Capability matrix](docs/current-function-boundaries.md) · [Qualification checklist](institution/qualification.md) |
+| Engineers and auditors | [Run locally](#run-locally) · [Rebuild the verifier](native/README.md) · [Verify this release](docs/releases/15.0.0-qualification.md) |
+| Intelligence systems and data teams | [Versioned facts and evidence](public/releases/15.0.0.json) · [Public reading routes](public/llms.txt) · [Receiver profile](institution/receiver-profile.json) |
 
-The [qualification record](docs/releases/14.0.0-qualification.md) distinguishes
+The [qualification record](docs/releases/15.0.0-qualification.md) distinguishes
 software tests from deployed operations. Each operator must establish the
 evidence for its own rails, custody, device and recovery procedures.
 
@@ -306,34 +306,41 @@ See the [origin contract](docs/bankeiz-origin-activation.md),
 
 ## Release evidence
 
-**[Bankeiz 14.0.0 — The proof-native economy is here.](docs/releases/14.0.0.md)**
+**[Bankeiz 15.0.0 — The proof-native economy is here.](docs/releases/15.0.0.md)**
 
-### What changes in 14
+### What changes in 15
 
-**The same record follows the work through a sale, a lost connection and a
-new device.** Open a film in [Learn](https://bankeiz.com/learn/), follow it
-to its signed Original, inspect the creator and ownership history, then
-return to the same chapter. All 45 sealed films put the product itself
-on display. [Creator Circle](https://bankeiz.com/creators/) puts the profile
-link, disclosure, QR and recorded commissions beside the work.
+**A balance is a number. Its history answers the next question.** Open
+Currencies, move across the chart and inspect a change. Activity shows the
+transaction, the quantities and the recorded cost. Ledger opens the evidence.
+The same history stays in reach when the connection drops.
 
-A business connects its existing services, chooses a payment destination for
-each supported channel and keeps the receipts together. Outside balances stay
-with their providers. A person imports private conversations, searches them
-offline and controls which records inform their Twin. Currency owners follow
-units, dollar estimates and activity through to Ledger.
+Follow a film from Feed into its Original. Inspect the work and its ownership,
+then return to the same moment in the same buffered video. A public vote
+opens the currency behind it with the same controls as a direct visit.
+A later app update leaves the open session in place.
 
-When service fails during review, Wallet keeps a known recipient in reach.
-An approved deferred send resumes with the same reference. An interrupted
-Note deposit looks for its receipt before another submission. Only verified
-credit enters the account. A second device opens a carried public Ledger
-Original independently. The account, profile and asset views put held
-content on screen before later styling finishes.
+### What happens after years of activity
 
-[All 28 application commits](docs/releases/14.0.0-commit-inventory.json) ·
-[Independent checks and operating limits](docs/releases/14.0.0-qualification.md)
+The [full test record](src/content/conformance-baseline.json) identifies
+each case, result, duration and source digest. The
+[qualification guide](docs/releases/15.0.0-qualification.md) separates
+these checks from physical phone timings, browser memory and load simulations.
 
-[All fourteen milestones](docs/bankeiz.md#how-the-system-grew) · [Release and qualification archive](docs/releases/README.md) · [Changelog](CHANGELOG.md)
+| Exercise | Evidence |
+| --- | --- |
+| 25,000 observations across 790 days on iPhone Safari | Median scripted click to next frame drops from 98 to 71 ms for Currencies and from 95 to 59 ms for Holdings. |
+| Public Ledger on the same phone | Proofs drops from 216 to 56 ms at the median. Both follow-up passes decode all 307 links. |
+| Six simulated days in Chrome | 21,964 activations. First and last checkpoints each show one document, 2,022 nodes and 492 listeners. |
+| 20,000 synthetic accounts | The private history reader processes 4.89 million events spanning 30 months. Two deep-history shards cut maximum replay time roughly in half. |
+
+These runs isolate specific workloads. The 17 ms target for both dense
+charts and the reported unexpected return to Account remain open.
+
+[Application changes since v14](docs/releases/15.0.0-commit-inventory.json) ·
+[Independent checks and operating limits](docs/releases/15.0.0-qualification.md)
+
+[All fifteen milestones](docs/bankeiz.md#how-the-system-grew) · [Release and qualification archive](docs/releases/README.md) · [Changelog](CHANGELOG.md)
 
 [Current capabilities](docs/current-function-boundaries.md) distinguish
 implemented connections from their deployed assessment. Dated

@@ -24,6 +24,10 @@ it('keeps public release facts, source inventory, manuals and machine entry poin
  for(const name of ['sdk','mcp-server','ai-skills'])expect(pkg.dependencies['@receiz/'+name]).toBe(integration.receiz.receizVersion);
  for(const path of Object.values(facts.repositoryPaths) as string[])expect(statSync(path).isFile(),path).toBe(true);
  for(const path of ['README.md','CHANGELOG.md','docs/README.md','docs/releases/README.md','docs-app/articles/developers.mjs','public/llms.txt','src/content/learning-pages.mjs'])expect(read(path),path).toContain(version);
+ const manual=read('docs-app/articles/developers.mjs');
+ for(const [suffix,label] of [['','release notes'],['-qualification','qualification and limits']]){
+  expect(manual).toContain(`source('docs/releases/${version}${suffix}.md','Bankeiz ${version.split('.')[0]} ${label}')`);
+ }
  const inventory=json(facts.repositoryPaths.inventory);
  expect(inventory.baseline).toEqual(facts.inventory.publishedBaseline);
  expect(inventory.head).toEqual(facts.inventory.applicationCheckpoint);

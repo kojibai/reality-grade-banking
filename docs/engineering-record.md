@@ -59,7 +59,7 @@ owner approves. [Pricing, context and market evidence](releases/11.0.0.md)
 | **258 rebuilt JavaScript outputs** | The local SDK rebuild reproduces the distributed outputs from the supplied sources. |
 | **One verified receipt across repeated views** | Three simultaneous opens share two signature checks. Twenty more opens add zero checks and zero network requests in the [restart test](../tests/display-kai.test.ts). |
 
-## What survives an interruption in Bankeiz 14
+## What survives an interruption in Bankeiz 15
 
 | Interruption | What remains available | Executable check |
 | --- | --- | --- |
@@ -69,12 +69,12 @@ owner approves. [Pricing, context and market evidence](releases/11.0.0.md)
 | A provider disconnects | The account preserves the available record history and keeps provider balances separate. | [Connections](../tests/connections.test.tsx) |
 | A public page loads through a slow link | The first view receives the styles it uses first. The rest of the document restores the full cascade. | [Shared templates](../tests/first-frame-styles.test.ts) |
 
-The [verification record](releases/14.0.0-qualification.md) identifies the
+The [verification record](releases/15.0.0-qualification.md) identifies the
 precise software and test scope. Production qualification requires separate
 live evidence for the named operator, capability, payment path, hardware
 and build. The current reference assessment reports missing live proof.
 
-## Fourteen milestones in the source
+## Fifteen milestones in the source
 
 The links identify files at exact repository revisions. Dates follow the
 author dates in Git. The chronology establishes this project's development
@@ -97,6 +97,7 @@ earlier work.
 | 2026-12-18 | [Offline transfer from verified history](https://github.com/kojibai/reality-grade-banking/blob/b8cb8752068149122de38b4f3ce892de8ea76aa6/tests/note-delivery.test.ts) | Exercises a signed Note handoff without a live Kai reading and recovers the same bytes on retry. |
 | 2026-12-18 | [Incremental public delivery](https://github.com/kojibai/reality-grade-banking/blob/a2ebb101a9816e45f375bb36a658bd08f846e31e/tests/public-membership-wire.test.ts) | Transmits changes against an exact held revision and recovers a complete collection when revisions disagree. |
 | 2026-12-19 | [Ordered Ledger updates](https://github.com/kojibai/reality-grade-banking/blob/c17a626765d912b3d1110c0dd80c16554e7e45a7/scripts/benchmark-ledger-merge.mjs) | Sorts additions and merges them into held history while preserving byte-for-byte output in all four measured cases. |
+| 2026-12-22 | [Currency continuity under sustained use](releases/15.0.0-qualification.md) | Tests retained history, exact inspection, repeated navigation and memory separately on the physical phone and in isolated browsers. |
 
 ## Reproduce a decision
 

@@ -1,0 +1,308 @@
+{
+  "schema": "bankeiz.release-facts.v1",
+  "product": "Bankeiz",
+  "version": "15.0.0",
+  "architecture": "Reality-Grade Banking",
+  "title": "The proof-native economy is here.",
+  "application": "https://bankeiz.com/",
+  "documentation": "https://docs.bankeiz.com/",
+  "repository": "https://github.com/kojibai/reality-grade-banking",
+  "scope": "Versioned software and reference implementation. Publication, deployment and live operation require separate evidence.",
+  "license": "GPL-3.0-only",
+  "receiz": {
+    "receizVersion": "130.2.0",
+    "profileVersion": "1.0.0",
+    "ruleset": "127.0.0",
+    "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
+    "operationMatrixDigest": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0"
+  },
+  "lockSha256": "dc092f9d977d2a500a77b68787d437bdcd290b8f3df16e6592ef10477301024c",
+  "inventory": {
+    "publishedBaseline": {
+      "tag": "v14.0.0",
+      "commit": "869ccf7bca50432219cae98b763400bddb7fea85",
+      "tree": "7071cb8560ea008696a82939f8aaa3a991d373c8"
+    },
+    "applicationCheckpoint": {
+      "commit": "eac05e504cb7fc0685d2f0fbfd30373d893a4081",
+      "tree": "5bb2d4c143c721edaf3e2fc76e0483dc74c48352"
+    },
+    "reachableCommits": 10,
+    "netChangedFileRecords": 81
+  },
+  "assessments": {
+    "adapter": {
+      "scope": "Local synthetic public integration contracts",
+      "passed": 33,
+      "total": 33,
+      "replayed": 33,
+      "financialActions": 0
+    },
+    "liveBaseline": "does-not-pass-required-live-proof-missing",
+    "institutionConformance": "not-assessed"
+  },
+  "capabilityLimits": [
+    "Eligible funded Notes pass offline with signed onward authority. Ordinary deposit requires connected confirmation.",
+    "Fresh offline issuance requires prepared funding and qualified protected custody.",
+    "An observation, a valuation and a payment authorization have distinct meanings.",
+    "Local benchmarks do not measure adoption or production throughput.",
+    "A local Kai projection measures the reopened session. It grants no execution authority and adds no elapsed time for the closed interval.",
+    "An approved deferred send remains pending until the Wallet writer confirms it. A missing reply never grants credit.",
+    "External provider balances stay separate from Wallet. Connector availability depends on configuration and provider approval.",
+    "Receiz records Creator Circle attribution and payout status. A referral or a pending commission does not establish payout."
+  ],
+  "repositoryPaths": {
+    "notes": "docs/releases/15.0.0.md",
+    "briefing": "docs/releases/15.0.0-briefing.md",
+    "qualification": "docs/releases/15.0.0-qualification.md",
+    "inventory": "docs/releases/15.0.0-commit-inventory.json",
+    "standard": "institution/receiving-standard.md",
+    "receiver": "institution/receiver-profile.json",
+    "assessment": "institution/qualification.md",
+    "native": "native/manifest.json",
+    "source": "SOURCE.md",
+    "license": "LICENSE",
+    "notices": "NOTICE",
+    "system": "docs/bankeiz.md",
+    "engineering": "docs/engineering-record.md",
+    "coverage": "src/conformance/coverage.json",
+    "testEvidence": "src/content/conformance-baseline.json"
+  },
+  "domains": [
+    {
+      "name": "Identity and custody",
+      "review": "Keep recovery material private and disclose only the selected evidence.",
+      "manual": [
+        "https://docs.bankeiz.com/identity/",
+        "https://docs.bankeiz.com/backup/",
+        "https://docs.bankeiz.com/security/",
+        "https://docs.bankeiz.com/permissions/",
+        "https://docs.bankeiz.com/vaults/",
+        "https://docs.bankeiz.com/disclosure/"
+      ],
+      "tests": [
+        "tests/identity-record-export.test.ts",
+        "tests/vault-disclose.test.ts"
+      ]
+    },
+    {
+      "name": "Wallet and payment recovery",
+      "review": "Distinguish approval, processor status, confirmed credit and an uncertain response.",
+      "manual": [
+        "https://docs.bankeiz.com/reserve-settlement/",
+        "https://docs.bankeiz.com/funding/",
+        "https://docs.bankeiz.com/payments/",
+        "https://docs.bankeiz.com/receiving/",
+        "https://docs.bankeiz.com/fees/",
+        "https://docs.bankeiz.com/recovery/"
+      ],
+      "tests": [
+        "tests/bank-execution-recovery.test.ts",
+        "tests/wallet-send-card-funding.test.ts",
+        "tests/wallet-send-deferred.test.ts",
+        "tests/wallet-send.test.ts",
+        "tests/hosted-checkout-ui.test.tsx"
+      ]
+    },
+    {
+      "name": "Offline continuity",
+      "review": "Check onward authority, protected custody and the separate deposit result.",
+      "manual": [
+        "https://docs.bankeiz.com/notes/",
+        "https://docs.bankeiz.com/offline/"
+      ],
+      "tests": [
+        "tests/note-receipt-complete-history.test.ts",
+        "tests/offline-notes-flow.test.tsx",
+        "tests/display-kai.test.ts",
+        "tests/browser/restart-valuation.mjs",
+        "tests/wallet-nearby-connection.test.ts",
+        "tests/note-received-deposits.test.ts",
+        "tests/funded-wallet-payments.test.tsx"
+      ]
+    },
+    {
+      "name": "Communication and booking",
+      "review": "Match the participant, invitation, appointment and payment individually.",
+      "manual": [
+        "https://docs.bankeiz.com/messages/",
+        "https://docs.bankeiz.com/contacts/",
+        "https://docs.bankeiz.com/calendar-booking/",
+        "https://docs.bankeiz.com/meetings/"
+      ],
+      "tests": [
+        "tests/booking-payment.test.tsx",
+        "tests/meeting-payments.test.ts"
+      ]
+    },
+    {
+      "name": "Client work and commerce",
+      "review": "Match consent to document version and confirmed credit to the exact order.",
+      "manual": [
+        "https://docs.bankeiz.com/business-setup/",
+        "https://docs.bankeiz.com/merchant-checkout/",
+        "https://docs.bankeiz.com/order-payments/"
+      ],
+      "tests": [
+        "tests/document-consent.test.ts",
+        "tests/invoice-delivery.test.ts",
+        "tests/order-payments.test.ts",
+        "tests/connections.test.tsx"
+      ]
+    },
+    {
+      "name": "Originals and publication",
+      "review": "Preserve the exact signed work and the permitted public version.",
+      "manual": [
+        "https://docs.bankeiz.com/assets/",
+        "https://docs.bankeiz.com/backing/",
+        "https://docs.bankeiz.com/publication/"
+      ],
+      "tests": [
+        "tests/asset-publication-source-custody-media.test.ts",
+        "tests/public-membership-wire.test.ts",
+        "tests/creator-circle.test.tsx",
+        "tests/bankeiz-tour.test.ts"
+      ]
+    },
+    {
+      "name": "Ownership and markets",
+      "review": "Distinguish byte ranges, shares, liquidity and recorded execution.",
+      "manual": [
+        "https://docs.bankeiz.com/ownership/",
+        "https://docs.bankeiz.com/certificates/",
+        "https://docs.bankeiz.com/market-trading/",
+        "https://docs.bankeiz.com/market-records/",
+        "https://docs.bankeiz.com/market-value/"
+      ],
+      "tests": [
+        "tests/original-pieces-ui.test.tsx",
+        "tests/ownership-share-transfer.test.ts",
+        "tests/certificate-owner-actions.test.tsx"
+      ]
+    },
+    {
+      "name": "Currencies and governance",
+      "review": "Check charter authority, electorate, closure and resulting state.",
+      "manual": [
+        "https://docs.bankeiz.com/assets/",
+        "https://docs.bankeiz.com/economy/"
+      ],
+      "tests": [
+        "tests/currency-holder-voting.test.tsx",
+        "tests/governance-execution.test.ts",
+        "tests/currency-delivery.test.ts",
+        "tests/native-currency-flow.test.tsx",
+        "scripts/check-currency-session-browser.mjs"
+      ]
+    },
+    {
+      "name": "Intelligence and Neurons",
+      "review": "Separate owner context, visitor allocation, measured usage and approval.",
+      "manual": [
+        "https://docs.bankeiz.com/agents/",
+        "https://docs.bankeiz.com/agent-continuity/",
+        "https://docs.bankeiz.com/twin-workspace/",
+        "https://docs.bankeiz.com/credits/"
+      ],
+      "tests": [
+        "tests/local-twin-reply.test.ts",
+        "tests/neuron-market.test.tsx",
+        "tests/chat-import.test.ts"
+      ]
+    },
+    {
+      "name": "Ledger and Analytics",
+      "review": "Identify the observation time and which supporting Originals are present.",
+      "manual": [
+        "https://docs.bankeiz.com/records/",
+        "https://docs.bankeiz.com/verification/"
+      ],
+      "tests": [
+        "tests/ledger-receipt-view.test.tsx",
+        "tests/observatory-activity.test.ts",
+        "tests/first-frame-styles.test.ts",
+        "tests/pwa-updates.test.ts"
+      ]
+    },
+    {
+      "name": "Independent receiving",
+      "review": "Qualify the actual operator and operation independently of software checks.",
+      "manual": [
+        "https://docs.bankeiz.com/integrations/",
+        "https://docs.bankeiz.com/sdk/",
+        "https://docs.bankeiz.com/mcp/",
+        "https://docs.bankeiz.com/ai-skills/",
+        "https://docs.bankeiz.com/conformance/",
+        "https://docs.bankeiz.com/compatibility/"
+      ],
+      "tests": [
+        "tests/conformance-contract.test.ts",
+        "tests/conformance-assessment.test.ts"
+      ]
+    },
+    {
+      "name": "Architecture and vocabulary",
+      "review": "Distinguish Bankeiz, the receiving standard and the underlying Receiz contracts.",
+      "manual": [
+        "https://docs.bankeiz.com/getting-started/",
+        "https://docs.bankeiz.com/infrastructure/",
+        "https://docs.bankeiz.com/concepts/",
+        "https://docs.bankeiz.com/trust/",
+        "https://docs.bankeiz.com/glossary/",
+        "https://docs.bankeiz.com/economy/",
+        "https://docs.bankeiz.com/banking/"
+      ],
+      "tests": [
+        "tests/docs-app.test.ts",
+        "tests/docs-operating-guide.test.ts"
+      ]
+    }
+  ],
+  "coverage": {
+    "requirements": 16,
+    "noteLaws": 14,
+    "capabilities": 7,
+    "rails": 3
+  },
+  "changes": [
+    "Held currency history on reopen and through day changes",
+    "One Neurons total with dated points and separate acquisition evidence",
+    "Reuse of chart coordinates in Activity and exact step inspection",
+    "Ledger proof links and disjoint private history pagination",
+    "Same buffered film and playhead across asset navigation",
+    "Public voting and Neuron styling during navigation",
+    "Preview preparation after public acknowledgement",
+    "Session continuity across subsequent worker updates"
+  ],
+  "measurements": {
+    "environment": "Physical iPhone Safari, isolated scripted clicks to next animation frame. Synthetic currency observations. Pre-packaging comparison.",
+    "observations": 25000,
+    "cyclesPerVariant": 72,
+    "from": "13a3021d",
+    "to": "7040503e",
+    "medianMs": {
+      "openCurrencies": [
+        98,
+        71
+      ],
+      "returnToHoldings": [
+        95,
+        59
+      ]
+    },
+    "p95Ms": {
+      "openCurrencies": [
+        121,
+        76
+      ],
+      "returnToHoldings": [
+        119,
+        72
+      ]
+    },
+    "goalMs": 17,
+    "goalMet": false,
+    "productionQualification": false
+  }
+}

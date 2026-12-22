@@ -1,0 +1,435 @@
+{
+  "schema": "bankeiz.release-source-inventory.v1",
+  "scope": "Published v14.0.0 through the 15.0.0 application checkpoint. Release packaging follows this checkpoint.",
+  "baseline": {
+    "tag": "v14.0.0",
+    "commit": "869ccf7bca50432219cae98b763400bddb7fea85",
+    "tree": "7071cb8560ea008696a82939f8aaa3a991d373c8"
+  },
+  "head": {
+    "commit": "eac05e504cb7fc0685d2f0fbfd30373d893a4081",
+    "tree": "5bb2d4c143c721edaf3e2fc76e0483dc74c48352"
+  },
+  "counts": {
+    "reachableCommits": 10,
+    "netChangedFileRecords": 81
+  },
+  "commitsOldestFirst": [
+    {
+      "sha": "3c784a65520a36ea5b0c4de0f79e996ae8cb069a",
+      "tree": "b5354ca579c50fd1b4d18508718b016c7d99b910",
+      "parents": [
+        "869ccf7bca50432219cae98b763400bddb7fea85"
+      ],
+      "authoredAt": "2026-12-20T22:03:49-05:00",
+      "subject": "Unify NEU holdings across cold opens and day changes and prepare cards at public acknowledgement"
+    },
+    {
+      "sha": "8766904f4ba0c1a0ce564a9981877bc865bfcc1c",
+      "tree": "5856e173e07167165aeaddade00bd59420770dbc",
+      "parents": [
+        "3c784a65520a36ea5b0c4de0f79e996ae8cb069a"
+      ],
+      "authoredAt": "2026-12-20T22:30:19-05:00",
+      "subject": "Reuse Ledger inputs and reduce chart and Activity work across long sessions"
+    },
+    {
+      "sha": "8bf536efb4588721c2005124ec478145f076acfe",
+      "tree": "5fbcac4c815d6f81f3b6c74ee8b39be865d55845",
+      "parents": [
+        "8766904f4ba0c1a0ce564a9981877bc865bfcc1c"
+      ],
+      "authoredAt": "2026-12-20T22:59:18-05:00",
+      "subject": "Keep public voting and Neuron styles active and bound repeated Ledger work"
+    },
+    {
+      "sha": "606e4035485b50472914b8f54add5cca307bb0bd",
+      "tree": "506efe810a0e9949e8ffb14ef648ed05eda923e6",
+      "parents": [
+        "8bf536efb4588721c2005124ec478145f076acfe"
+      ],
+      "authoredAt": "2026-12-20T23:16:26-05:00",
+      "subject": "Carry the exact buffered video into its asset across Feed, profiles and film pages"
+    },
+    {
+      "sha": "65daaac37ccc56d6d88141e820463a0433ea9810",
+      "tree": "59f71d720ae81053b7bc8b28b647cbc21e971599",
+      "parents": [
+        "606e4035485b50472914b8f54add5cca307bb0bd"
+      ],
+      "authoredAt": "2026-12-20T23:31:27-05:00",
+      "subject": "Return the same buffered video and playhead from assets to Feed and film reels"
+    },
+    {
+      "sha": "9b95029e877c1a8ae4aa7e77df3fa02f76da2258",
+      "tree": "9ea7674bdb4979e7687c6e4a811b0bb1ab58c789",
+      "parents": [
+        "65daaac37ccc56d6d88141e820463a0433ea9810"
+      ],
+      "authoredAt": "2026-12-22T01:11:02-05:00",
+      "subject": "Restore owner-bound currency activity from signed history without fresh Kai reads"
+    },
+    {
+      "sha": "13a3021db92857b51978c9fd6e9873e61a0535ab",
+      "tree": "44b1efe11929e24dfa2668f6cc6ca397a5980d33",
+      "parents": [
+        "9b95029e877c1a8ae4aa7e77df3fa02f76da2258"
+      ],
+      "authoredAt": "2026-12-22T13:00:48-05:00",
+      "subject": "Speed up Ledger receipt links and ordered private history pagination"
+    },
+    {
+      "sha": "042f43a854ea05977839dec957ce8bab0d4ba59a",
+      "tree": "4ecc27035f6ade3f8b2f31c8ea43bf8113242466",
+      "parents": [
+        "13a3021db92857b51978c9fd6e9873e61a0535ab"
+      ],
+      "authoredAt": "2026-12-22T13:08:28-05:00",
+      "subject": "Keep settled Bankeiz sessions open through later worker updates and reconnects"
+    },
+    {
+      "sha": "7040503e6d515fe37e35dae56f77f1ad2140086e",
+      "tree": "9ef23a1fdc680412ef0155e24f00a2ba51a09102",
+      "parents": [
+        "042f43a854ea05977839dec957ce8bab0d4ba59a"
+      ],
+      "authoredAt": "2026-12-22T13:48:51-05:00",
+      "subject": "Reuse held currency timestamps and preview selection, reduce chart allocations and isolate stress-clock timers"
+    },
+    {
+      "sha": "eac05e504cb7fc0685d2f0fbfd30373d893a4081",
+      "tree": "5bb2d4c143c721edaf3e2fc76e0483dc74c48352",
+      "parents": [
+        "7040503e6d515fe37e35dae56f77f1ad2140086e"
+      ],
+      "authoredAt": "2026-12-22T14:08:33-05:00",
+      "subject": "Reuse exact Holdings timestamps in Currency Activity and keep chart inputs stable"
+    }
+  ],
+  "netChangedFiles": [
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/build.json"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/inspector.js"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/inspector.js.map"
+    },
+    {
+      "status": "M",
+      "path": "public/vault-verifier/v1/verify.html"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-creator-circle-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-currency-session-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-public-pages.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/check-pwa-update-browser.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/film-feed.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/film-originals.mjs"
+    },
+    {
+      "status": "M",
+      "path": "scripts/public-bank-styles.mjs"
+    },
+    {
+      "status": "M",
+      "path": "server/card-preview.ts"
+    },
+    {
+      "status": "M",
+      "path": "server/profile-runtime/public-market-render-build.json"
+    },
+    {
+      "status": "M",
+      "path": "src/App.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/components/ValueChart.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/core/chart-history.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/core/money.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/assets/CurrencySheet.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/CurrencyActivity.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/CurrencyActivityDetail.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/Ledger.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/LedgerPages.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/ledger/useLedgerValueSource.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/market/PublicAssetDetail.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/media/ProofMedia.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/media/ProofStreamingVideo.tsx"
+    },
+    {
+      "status": "A",
+      "path": "src/features/media/video-handoff.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/NeuronHoldings.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/neuron-days.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/useCurrencyPortfolio.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/features/messages/useNeuronBalance.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/public-explorer/ProfileCollection.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-feed/FeedExperience.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/public-feed/FeedPlayback.tsx"
+    },
+    {
+      "status": "M",
+      "path": "src/pwa/updates.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/account-ledger.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/account-proof.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/asset-publication-adoption.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/currency-display.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/identity-vault.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/ledger-receipts.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/ledger-value.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-asset.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/native-payment.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/personal-history.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/private-history-restore.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/proof-library.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-ledger-continuity.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-ledger-proof.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-ledger-retention.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-network-cache.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/public-network.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/receipt-packet.ts"
+    },
+    {
+      "status": "M",
+      "path": "src/receiz/usePrivateHistory.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/account-history-direction-ui.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/account-proof-canonical-export.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/asset-proof-library.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/chart.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/feed-purchase-style-ownership.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/held-public-playback.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/imported-card.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/ledger-cache-write-reuse.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/ledger-value-source.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/live-ledger.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/money.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-asset-public.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/native-currency-flow.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/neuron-history.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/neuron-market.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/payment-proof-library.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/personal-history.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/private-history-hook.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/private-history-restore.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/private-history.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/proof-capture-import.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/proof-media-view.test.tsx"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-ledger-continuity.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-ledger-crystal-seal.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/public-reading-isolation.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/receipt-sharing.test.ts"
+    },
+    {
+      "status": "M",
+      "path": "tests/valuation-frequency.test.ts"
+    }
+  ]
+}
