@@ -112,3 +112,13 @@ it('retains confirmed Business access even when there is no previous inbox displ
  await next.flush();
  expect((await open()).known()).toMatchObject({accountUid:uid,twinAccess:true,pages:[{messages:[{body:message.body}]}]});
 });
+
+it('retains the invitation on cold reopen without retaining a meeting key or granting room access',()=>{
+ const walletTransfer={kind:'bankeiz.meeting.invitation',schema:'bankeiz.meeting.invitation.v1',eventId:id,hostUserId:uid,title:'Planning',
+   startAt:'2027-01-01T15:00:00Z',endAt:'2027-01-01T16:00:00Z',url:'https://bankeiz.com/meet/'+id+'/abcdefghijklmnop/',confirmationKey:'abcdefghijklmnop'};
+ const saved=projectMessagingDisplay({...source,inbox:[{...conversation,kind:'group',previewMessage:{...message,walletTransfer}}]});
+ expect(JSON.stringify(saved)).not.toContain('abcdefghijklmnop');
+ const cold=readMessagingDisplay(JSON.parse(JSON.stringify(saved)),uid);
+ expect(cold?.inbox[0].previewMessage?.walletTransfer).toMatchObject({eventId:id,title:'Planning',displayOnly:true});
+ expect(readMessagingDisplay(saved,'foreign')).toBeNull();
+});

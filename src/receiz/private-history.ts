@@ -1,7 +1,8 @@
 import {applyLedgerFundingContext} from './ledger-funding-context';
+import {readPublicCurrencyActivity,publicCurrencyActionKinds} from './currency-ledger-view';
 import { type PublicRecord } from './public-network';
 import {projectAccountHistoryRecords} from './account-history-direction';
-export interface PrivateHistoryPage { accountUid: string; records: PublicRecord[]; nextCursor: string | null; origin: 'private-account'; sourceJson: string; }
+export interface PrivateHistoryPage { incomplete?:boolean; accountUid: string; records: PublicRecord[]; nextCursor: string | null; origin: 'private-account'; sourceJson: string; }
 export function privateHistoryPath(cursor?: string): string {
   if (cursor !== undefined && !/^[A-Za-z0-9_-]{1,2048}$/.test(cursor)) throw new Error('PRIVATE_HISTORY_CURSOR_INVALID');
   return `/api/wallet/ledger?limit=100&includeReceiz=0${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
@@ -12,7 +13,7 @@ export function parsePrivateHistoryPage(input: unknown, accountUid: string): Pri
   return projectPrivatePage(input,accountUid,true);
 }
 function projectPrivatePage(input:unknown,accountUid:string,includeFunding:boolean,heldJson?:string):PrivateHistoryPage {
-  const value = input as { ok?: unknown; accountUserId?: unknown; events?: unknown; fundingContexts?:unknown; nextCursor?: unknown } | null;
+  const value = input as { ok?: unknown; accountUserId?: unknown; events?: unknown; currencyActions?:unknown; incomplete?:unknown; fundingContexts?:unknown; nextCursor?: unknown } | null;
   if (!accountUid || value?.accountUserId !== accountUid) throw new Error(value?.accountUserId === undefined ? 'PRIVATE_HISTORY_ACCOUNT_MISMATCH_BINDING_MISSING' : 'PRIVATE_HISTORY_ACCOUNT_MISMATCH');
   if (value.ok !== true || !Array.isArray(value.events) || value.events.length > 100) throw new Error('PRIVATE_HISTORY_PAGE_INVALID');
   if (value.nextCursor !== null && (typeof value.nextCursor !== 'string' || !/^[A-Za-z0-9_-]{1,2048}$/.test(value.nextCursor))) throw new Error('PRIVATE_HISTORY_CURSOR_INVALID');
@@ -21,7 +22,20 @@ function projectPrivatePage(input:unknown,accountUid:string,includeFunding:boole
   // measure an exact byte length when the upper bound could exceed capacity.
   const limit = 8 * 1024 * 1024;
   if (sourceJson.length > limit || (sourceJson.length * 3 > limit && new TextEncoder().encode(sourceJson).length > limit)) throw Error('PRIVATE_HISTORY_CAPACITY_EXCEEDED');
-  return { accountUid, sourceJson, records: projectAccountHistoryRecords('wallet',value.events,accountUid).map(record => ({ ...(includeFunding?applyLedgerFundingContext(record,value.fundingContexts):record), origin: 'private-account' as const })), nextCursor: value.nextCursor, origin: 'private-account' };
+  let records:PublicRecord[];
+  if(value.currencyActions!==undefined){
+    const rows=value.currencyActions;
+    if(value.events.length||!Array.isArray(rows)||rows.length>100||rows.some(row=>
+      !row||!publicCurrencyActionKinds.includes(row.actionKind)||!readPublicCurrencyActivity(row.currency)||
+      typeof row.entryHash!=='string'||!/^[a-f0-9]{64}$/.test(row.entryHash)||row.id!==row.entryHash||
+      row.actorUserId!==accountUid&&!(row.actionKind==='asset.send-ownership'&&row.subjectUserId===accountUid)))
+      throw Error('PRIVATE_HISTORY_PAGE_INVALID');
+    records=projectAccountHistoryRecords('actions',rows,accountUid).map(record=>{
+      if(record.accountFlowConflict)throw Error('PRIVATE_HISTORY_ACCOUNT_MISMATCH');
+      return {...record,origin:'private-account'};
+    });
+  }else records=projectAccountHistoryRecords('wallet',value.events,accountUid).map(record => ({ ...(includeFunding?applyLedgerFundingContext(record,value.fundingContexts):record), origin: 'private-account' as const }));
+  return { accountUid, sourceJson,records,...(value.incomplete===true?{incomplete:true}:{}), nextCursor: value.nextCursor, origin: 'private-account' };
 }
 /** Bounded diagnostics only: never expose a private payload, token or account ID. */
 export function privateHistoryFailureCode(cause: unknown): string {

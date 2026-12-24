@@ -178,6 +178,7 @@ export interface OpenIdentity {
   retryAssetPublication?: (sourceDigest?:string) => Promise<HeldDeposit>;
   retryAssetSignatureOnOpen?: (sourceDigest:string,source?:HeldDeposit,originalUrl?:string|null) => void;
   dismissAssetCreation?: (digest:string) => Promise<void>;
+  readCurrencyHistory?: (cursor?: string) => Promise<PrivateHistoryPage>;
   readPrivateHistory: (cursor?: string) => Promise<PrivateHistoryPage>;
   readNoteHistory?: () => Promise<import('./public-network').PublicRecord[]>;
   nativeReadiness: (approveNativeAccess?: boolean) => Promise<BankNativeReadiness>;
@@ -1784,6 +1785,12 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     }
     return qualificationReader.read();
   }
+  async function readCurrencyHistory(cursor?:string){
+    const current=await connectClient(BANK_READ_SCOPES,BANK_READ_CONSENT);
+    const data=await current.request(privateHistoryPath(cursor)+'&currencyActivity=1') as {currencyActions?:unknown};
+    if(!Array.isArray(data?.currencyActions))throw Error('PRIVATE_HISTORY_PAGE_INVALID');
+    return parsePrivateHistoryPage(data,accountUid!);
+  }
   async function readPrivateHistory(cursor?: string,includeAccountProof=true) {
     const path = privateHistoryPath(cursor), current = await connectClient(BANK_READ_SCOPES, BANK_READ_CONSENT);
     const page=parsePrivateHistoryPage(await current.request(path), accountUid!);
@@ -1878,7 +1885,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     lock:async run=>{if(!navigator.locks)throw Error('PROOF_RECEIVE_DEVICE_LOCK_REQUIRED');return navigator.locks.request(`receiz-bank-received-proof:${binding.artifactSha256}`,{signal:lifetime.signal},run);},
   })).catch(cause=>{receivedProofPromise=undefined;throw cause;});
   type Refresh='all'|'currencies';
-  let nativeHoldingsReadAt=-Infinity,nativeHoldingsRefresh:Promise<void>|undefined,queued:Refresh|undefined;
+  let nativeHoldingsReadAt=-Infinity,currencyReadAt=-Infinity,readingMode:Refresh|undefined,nativeHoldingsRefresh:Promise<void>|undefined,queued:Refresh|undefined;
   let projectedEvent:Event|undefined;
   let holdingsRevision=0;
   async function refreshNativeHoldings(mode:Refresh){
@@ -1946,29 +1953,37 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
   }
   function scheduleNativeHoldingsRefresh(force=false,mode:Refresh='all'){
     if(lifetime.signal.aborted)return;
+    const recent=performance.now()-(mode==='currencies'?currencyReadAt:nativeHoldingsReadAt)<15000;
     if(nativeHoldingsRefresh){
-      if(force&&queued!=='all')queued=mode;
+      if((force||mode!==readingMode&&!recent)&&queued!=='all')queued=mode;
       return nativeHoldingsRefresh;
     }
-    if(!force&&performance.now()-nativeHoldingsReadAt<15000)return;
+    if(!force&&recent)return;
     const run=async()=>{
       let next:Refresh|undefined=mode;
       try{
         while(next&&!lifetime.signal.aborted){
-          queued=undefined;
+          queued=undefined;readingMode=next;
           try{
             await refreshNativeHoldings(next);
+            if(next==='currencies')currencyReadAt=performance.now();
             if(next==='all')nativeHoldingsReadAt=performance.now();
           }catch(error){if(!queued)throw error;}
           next=queued;
         }
-      }finally{nativeHoldingsRefresh=undefined;}
+      }finally{nativeHoldingsRefresh=undefined;readingMode=undefined;}
     };
     nativeHoldingsRefresh=run();
     void nativeHoldingsRefresh.catch(()=>{});
     return nativeHoldingsRefresh;
   }
-  async function refreshHeldCurrencyPositions(){noteOpen();await scheduleNativeHoldingsRefresh();noteOpen();}
+  async function refreshHeldCurrencyPositions(){
+    noteOpen();
+    // The combined asset endpoint may return only unrelated assets when
+    // connected delivery fails. Use the existing incomplete-aware reader.
+    await scheduleNativeHoldingsRefresh(false,'currencies');
+    noteOpen();
+  }
   function watchCurrencyDelivery(owner:string,changed:()=>void){
     return observeCurrencyDelivery({
       lifetime:lifetime.signal,
@@ -3644,7 +3659,7 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     lifetime.signal.addEventListener('abort',()=>clearTimeout(assetRecoveryRetry),{once:true});
     queueMicrotask(resumeHeldWalletPayments);
   }
-  const openedIdentity:OpenIdentity = { ...(freshAccountCreation?{freshAccount:true as const}:{}), pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, refreshHeldCurrencyPositions, watchCurrencyDelivery, connectedCurrencyReceipts, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, knownReceivingUsername, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, retainTwinHistory, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };
+  const openedIdentity:OpenIdentity = { ...(freshAccountCreation?{freshAccount:true as const}:{}), pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, refreshHeldCurrencyPositions, watchCurrencyDelivery, connectedCurrencyReceipts, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, knownReceivingUsername, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, retainTwinHistory, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory,readCurrencyHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };
   return openedIdentity;
 }
 async function createFreshNativeIdentity(consentApproved: boolean): Promise<OpenIdentity> {

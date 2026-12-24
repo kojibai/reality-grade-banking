@@ -1,5 +1,5 @@
 import type {CurrencyActivityTarget} from '../ledger/CurrencyActivityDetail';
-import {useCallback,useEffect,useMemo,useState} from 'react';
+import {useCallback,useMemo,useState} from 'react';
 import {ChevronRight,ArrowUpRight,Plus,Minus} from 'lucide-react';
 import {Sheet} from '../../components/Sheet';
 import {CurrencyMark} from '../../components/CurrencyMark';
@@ -37,12 +37,8 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
  const [selected,select]=useState<string>();
  const [review,open]=useState<Review>();
  const portfolio=useCurrencyPortfolio(identity,items,active&&!activity,active,active&&!activity&&!review,market);
- const {balance,others,id,held,value,offline}=portfolio;
+ const {balance,others,id,held,value}=portfolio;
  const {session,view,position,personal,displayed,walletUnits,showWalletOnly}=balance;
- useEffect(()=>{
-   if(!active||offline)return;
-   void identity.refreshHeldCurrencyPositions?.().catch(()=>{ /* Keep settled positions. */ });
- },[identity,active,offline]);
  const attachActivity=useCallback((node:HTMLDivElement|null)=>{
    activityRef?.(node?{node,receipts:balance.receipts,sources:view.sources}:null);
  },[activityRef,balance.receipts,view.sources]);

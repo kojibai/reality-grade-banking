@@ -25,7 +25,10 @@ export function projectPersonalHistory(projection: ReceizIdentityAccountProjecti
       const scheduledFor = values.kind === 'appointment' ? calendarDate(values.start_at ?? values.startAt) : null;
       if (scheduledFor) appointments.set(id, { scheduledFor, createdAt: calendarDate(event.createdAt) });
     }
-    return { ...row, id, actionKind, occurredAt: row.occurredAt ?? row.occurred_at, pulse: row.kaiPulse ?? row.kai_pulse, kaiUpulse: row.kaiUpulse ?? row.kai_upulse, summary: payload.summary ?? payload.title ?? actionKind, amountUsdCents: payload.amountUsdCents };
+    return { ...row, id, actionKind, ...(typeof actionKind==='string'&&actionKind.startsWith('asset.')?{
+      entryHash:row.entryHash??row.entry_hash,nativeAssetSourceSha256:payload.sourceSha256,
+      ...(actionKind==='asset.send-ownership'&&payload.recipientAccountId===account.userId?{subjectUserId:account.userId}:{})
+    }:{}), occurredAt: row.occurredAt ?? row.occurred_at, pulse: row.kaiPulse ?? row.kai_pulse, kaiUpulse: row.kaiUpulse ?? row.kai_upulse, summary: payload.summary ?? payload.title ?? actionKind, amountUsdCents: payload.amountUsdCents };
   }) : [];
   const ledgerEntries = wallet.ledgerEntries ?? state.walletLedgerEntries;
   const attributions=calculateWalletFundingAttributions(ledgerEntries,String(account.userId),projection.completeAtSealedHead&&(!Array.isArray(ledgerEntries)||wallet.ledgerEntryCount===undefined||wallet.ledgerEntryCount===ledgerEntries.length));

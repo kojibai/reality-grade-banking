@@ -79,6 +79,12 @@ export function useNativeAccount(custody = nativeCustody) {
     setOpeningStage('history');
     try {
       const provisionalUid = next.knownWallet?.()?.wallet.userId;
+      // Open the existing local readers alongside restore. Account entry never
+      // waits for a network balance, a market quote or a chat session.
+      if(!next.freshAccount&&(provisionalUid||next.walletReceivingAddress?.())){
+        void next.readHeldDeposits?.().catch(()=>{});
+        void next.connectedCurrencyReceipts?.read().catch(()=>{});
+      }
       const preloading=provisionalUid?preloadPrivateHistory(next,provisionalUid):null;
       // PBI already admitted and prepared this exact account before saving
       // custody. Reuse its complete frame rather than valuing it a second time.

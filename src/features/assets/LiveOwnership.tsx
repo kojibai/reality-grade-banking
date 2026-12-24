@@ -1,10 +1,10 @@
-import {twinCreditsSession} from '../../receiz/twin-credits-session';
-import {heldNeuronPosition,useHeldCurrencyReceipts} from './useHeldCurrencyReceipts';
+import {useNeuronBalance} from '../messages/useNeuronBalance';
+import {useDeviceOffline} from '../../core/useDeviceOffline';
 import {neuronAssetId} from '../../receiz/public-asset-page';
 import {NeuronGlyph} from '../messages/NeuronGlyph';
 import {dollars,useNeuronMarket} from '../messages/neuron-pulse';
 import {neuronTradeQuote,nativeCurrencyPrice,nativeCurrencyQuantityIncrement} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
-import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import type { OpenIdentity } from '../../receiz/native-identity';
 import type { BankOperationInput, BankRail } from '../../receiz/bank-operations';
 import type {PublicCurrencyTerms} from '../../receiz/native-asset-public-binding';
@@ -76,13 +76,11 @@ export function LiveOwnership({ neuronBalance,onPrepaid,twin,heldView,identity, 
 // readers. Only a missing personal balance needs a background observation.
 function MarketNeuronSale(props:OwnershipProps & {mode:'sell'}){
   const {identity}=props;
-  const view=useHeldAssetSources(identity,true,0,identity.readHeldDeposits??null);
-  const {receipts}=useHeldCurrencyReceipts(identity,true);
-  const position=useMemo(()=>heldNeuronPosition(view.sources,receipts,neuronAssetId),[view.sources,receipts]);
-  const session=twinCreditsSession(identity);
-  const personal=useSyncExternalStore(session.subscribe,session.personalUnits,()=>undefined);
-  useEffect(()=>session.ensurePersonal(),[session]);
-  const neuronBalance=personal===undefined&&!position?undefined:{held:BigInt(position?.quantity??'0')/1000000n,personal:BigInt(personal??'0')};
+  const offline=useDeviceOffline(true);
+  const {view,position,session,walletUnits,personal,state,showWalletOnly}=useNeuronBalance(identity,true,offline,neuronAssetId);
+  useEffect(()=>{if(!offline)session.ensurePersonal();},[session,offline]);
+  // The last display is never an operand for selling.
+  const neuronBalance=!state.balance&&!position?undefined:{held:walletUnits,personal:showWalletOnly?0n:personal};
   return <TradeOwnership {...props} heldView={view} neuronBalance={neuronBalance} onPrepaid={session.refreshAfterSettlement}/>;
 }
 

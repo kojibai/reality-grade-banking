@@ -68,6 +68,7 @@ it('admits first history pagination when an acknowledged send arrived before tha
 it('forwards acknowledged messages and real AI typing lifecycle from the existing SSE stream',async()=>{
  const events=[{type:'user_message',message:message('sent')},{type:'ai_start',agent:{id:'agent',name:'Mira’s Twin'}},{type:'ai_delta',agentId:'agent',delta:'Hi'},{type:'ai_done',agentId:'agent',message:{...message('reply','Hi'),senderKind:'ai',senderAiId:'agent'}},{type:'done'}];
  const request=vi.fn(async()=>new Response(events.map(event=>'data: '+JSON.stringify(event)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}}));const api=createNativeMessaging({request,accountUid:userId});const onMessage=vi.fn(),onAiStart=vi.fn(),onAiDone=vi.fn();await api.send(conversationId,'Hi',{stream:true,onMessage,onAiStart,onAiDone});
+ expect(JSON.parse(String((request.mock.calls[0] as unknown as [string,RequestInit])[1].body))).toEqual({body:'Hi',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone});
  expect(onMessage.mock.calls.map(([m])=>m.id)).toEqual(['sent','reply']);expect(onAiStart).toHaveBeenCalledWith({id:'agent',name:'Mira’s Twin'});expect(onAiDone).toHaveBeenCalledWith('agent');expect(request).toHaveBeenCalledTimes(1);
 });
 

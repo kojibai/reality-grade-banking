@@ -1160,3 +1160,30 @@ it('reuses the same admitted inbox on rapid sheet returns but reconciles on a vi
   expect(f.api.conversations).toHaveBeenCalledTimes(3);
  }finally{f.unmount();}
 });
+
+it('connects a pre-existing two-person meeting invitation to the DM without posting or importing the room transcript',async()=>{
+ const f=fixture(),eventId='66666666-6666-4666-8666-666666666666';
+ const me={...peer,userId:uid,displayName:'Owner'};
+ const dm={...conversation,members:[me,peer]};
+ const invite={...message,conversationId:eventId,id:'invite',senderUserId:uid,walletTransfer:{
+   kind:'bankeiz.meeting.invitation',schema:'bankeiz.meeting.invitation.v1',eventId,hostUserId:uid,
+   title:'Review plans',startAt:'2027-01-01T15:00:00Z',endAt:'2027-01-01T16:00:00Z',url:'https://bankeiz.com/meet/'+eventId+'/abcdefghijklmnop/'}};
+ const room={...dm,id:eventId,kind:'group' as const,title:'Planning room',previewMessage:invite};
+ const rows=[room,dm];
+ f.api.knownConversations=()=>rows;
+ f.api.conversations.mockResolvedValue(rows);
+ f.api.knownMessages=(id?:string)=>id===eventId?{...page,conversation:room,messages:[invite]}:{...page,conversation:dm};
+ f.api.messages.mockImplementation(async(id:string)=>f.api.knownMessages(id)!);
+ try{
+  await f.render();await f.click('Messages');await f.click('Open conversation Sam');
+  expect(f.host.textContent).toContain(message.body);
+  expect(f.host.querySelectorAll('[aria-label="Meeting invitation"]')).toHaveLength(1);
+  expect(f.api.messages.mock.calls.some(([id])=>id===eventId)).toBe(false);
+  await f.click('Open meeting room');
+  expect(f.host.textContent).toContain('Planning room');
+  expect(f.api.send).not.toHaveBeenCalled();
+  const {relatedMeetingRooms}=await import('../src/receiz/meeting-invitation');
+  expect(relatedMeetingRooms(dm,[{...room,members:[me,other]}],uid)).toEqual([]);
+  expect(relatedMeetingRooms(dm,[{...room,members:[me,peer,other]}],uid)).toEqual([]);
+ }finally{f.unmount();}
+});

@@ -23,8 +23,8 @@ const actions={buy:'Buy',send:'Send',receive:'Receive',sell:'Sell',use:'Use for 
 export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=()=>{},account=false,active=true}:{account?:boolean;active?:boolean;identity:OpenIdentity;onBack():void;onReceive?():void;onFunded?():void;onRefresh?():void}){
  const [observedPool,setPool]=useState<NeuronPool|undefined>(()=>knownNeuronPoint()?.pool);
  const pool=identity.operations&&observedPool?.assetId!==neuronAssetId?undefined:observedPool;
- const {session,state,view,ready,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed}=useNeuronBalance(identity,active,pool?.assetId);
  const offline=useDeviceOffline(active);
+ const {session,state,view,ready,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed}=useNeuronBalance(identity,active,offline,pool?.assetId);
  useEffect(()=>{if(active)void session.open(account,offline);},[session,active,account,offline]);
  const [locking,lock]=useState<{rate?:number}>();
  const order=useRef<HTMLDivElement>(null);
@@ -52,11 +52,6 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=(
    onFunded?.();
  },[active,state.settled,onFunded]);
  useEffect(()=>()=>{if(notified.current)session.newTopUp();},[session,active]);
- // Share the wallet's coalesced portfolio discovery. Received units arrive
- // through the same verified holding event as other connected currencies.
- useEffect(()=>{
-   if(active&&!offline)void identity.refreshHeldCurrencyPositions?.().catch(()=>{ /* Keep the held position. */ });
- },[active,offline,identity]);
  const quantity=position?.quantity;
  const available=!!quantity&&quantity!=='0';
  const uid=identity.walletReceivingAddress?.()??identity.knownWallet?.()?.wallet.userId;
@@ -65,8 +60,10 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=(
    if(!history)return;
    const recent=[];
    for(const record of history){
-     if(record.details?.ledgerEntryKind==='ai_credit_purchase')recent.push(record);
-     if(recent.length===8)break;
+     const currency=record.details?.currency;
+     if(record.details?.ledgerEntryKind==='ai_credit_purchase'||record.kind==='asset.buy-currency'&&
+       currency&&typeof currency==='object'&&!Array.isArray(currency)&&currency.assetId===neuronAssetId&&currency.neuronEvent!=='plan')
+       recent.push(record);
    }
    return recent;
  },[history]);
@@ -74,7 +71,7 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=(
  // the first live pulse arrives. Never change funding paths on a slow read.
  const marketId=official??pool?.assetId??position?.id;
  const balanceLabel=!usePrevious&&(showWalletOnly||!state.balance)?'NEU in Wallet':
-   state.readError||state.awaitingBalance||usePrevious&&(!state.balance||offline||view.error)
+   state.readError||state.awaitingBalance||usePrevious
      ?'Personal Neurons · last confirmed':'Personal Neurons';
  type Action=Exclude<keyof typeof actions,'receive'>;
  const [selection,select]=useState<{owner:OpenIdentity;action:Action;id?:string;position?:typeof position;opened:boolean}>();
@@ -171,10 +168,14 @@ export function TwinCreditsPanel({identity,onBack,onReceive,onFunded,onRefresh=(
    <NeuronPrice active={active} assetId={official} onPool={setPool} onRate={setRate}/>
    {!!purchases?.length&&<details className="bank-neuron-activity"><summary>Purchase history</summary>
      {purchases.map(row=>{
+       const currency=row.details?.currency;
+       const trade=currency&&typeof currency==='object'&&!Array.isArray(currency)?currency:undefined;
+       const amount=typeof trade?.tradeUsdCents==='string'?trade.tradeUsdCents:row.amountUsdCents;
        const q=row.details?.neuronPurchase;
        const detail=q&&typeof q==='object'&&!Array.isArray(q)?q:undefined;
        return <div key={row.id}>
-         <strong>{detail?BigInt(String(detail.credits)).toLocaleString()+' Neurons':'Neurons'} · {row.amountUsdCents&&formatMoney(row.amountUsdCents)}</strong>
+         <strong>{detail?BigInt(String(detail.credits)).toLocaleString()+' Neurons':
+           typeof trade?.quantityMicro==='string'?(BigInt(trade.quantityMicro)/1000000n).toLocaleString()+' Neurons':'Neurons'}{amount&&' · '+formatMoney(amount)}</strong>
          {detail&&<small>{dollars(Number(detail.neuronPriceMicros))} each{detail.neuronPulse?' · Pulse '+Number(detail.neuronPulse).toLocaleString():''}</small>}
          <small>{row.time&&new Date(row.time).toLocaleString()} · {row.sourceId.slice(-8)}</small>
        </div>;

@@ -20,6 +20,7 @@ export function includeCurrencyReceipts(records:PublicRecord[],receipts:Currency
  const existing=new Map<string,PublicRecord>();
  for(const r of records)if(r.authority==='account-source-projection'&&r.kind.startsWith('asset.')){
    existing.set(r.sourceId,r);
+   if(r.evidence.nativeAssetSourceSha256)existing.set(r.evidence.nativeAssetSourceSha256,r);
    if(r.evidence.entryHash)existing.set(r.evidence.entryHash,r);
  }
  const additions:PublicRecord[]=[];
@@ -34,7 +35,7 @@ export function includeCurrencyReceipts(records:PublicRecord[],receipts:Currency
        ...(event?{neuronEvent:event}:{}),...(moved?{quantityMicro:String(moved)}:{}),
        ...(amount!=null?{tradeUsdCents:amount}:{})});
      if(known&&(known.kind!==kind||known.accountFlowConflict||known.details?.currency||
-       known.kaiUpulse&&known.kaiUpulse!==kai||known.details?.assetId&&known.details.assetId!==assetId))continue;
+       known.kaiUpulse&&known.kaiUpulse!==kai&&(!point.sourceDigest||known.evidence.nativeAssetSourceSha256!==point.sourceDigest)||known.details?.assetId&&known.details.assetId!==assetId))continue;
      const details={...known?.details,assetId,...(instrument?{currency:instrument}:{})};
      if(known){additions.push({...known,details});continue;}
      let time=null;

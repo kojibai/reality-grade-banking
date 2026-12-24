@@ -85,10 +85,20 @@ function retainedTwinSettings(value:unknown,uid:string):TwinSettings|undefined{
 function person(value:ChatPerson):ChatPerson {
   return {...accountCreationPresentation(value as unknown as Record<string,unknown>),kind:value.kind,userId:text(value.userId,200),username:text(value.username,100)||null,displayName:value.kind==='user'?accountPersonName(value):text(value.displayName,200)||null,avatarUrl:profileAvatarUrl(value.avatarUrl),aiAgentId:text(value.aiAgentId,100)||null};
 }
+// Keep the appointment display in the encrypted inbox. Never copy the
+// meeting key, URL or arbitrary metadata into the display record.
+function retainedInvitation(value:Record<string,unknown>,sender:string|null){
+  if(value.kind!=='bankeiz.meeting.invitation'||value.schema!=='bankeiz.meeting.invitation.v1'||
+    !sender||sender!==value.hostUserId||typeof value.eventId!=='string'||!conversationIdPattern.test(value.eventId))return null;
+  const startAt=text(value.startAt,50),endAt=text(value.endAt,50);
+  if(!(Date.parse(startAt)<Date.parse(endAt)))return null;
+  return {kind:value.kind,schema:value.schema,eventId:value.eventId,hostUserId:sender,title:text(value.title,160),
+    startAt,endAt,note:text(value.note,2000),displayOnly:true};
+}
 function message(value:ChatMessage,preview=false):ChatMessage {
   value=emailReplyDisplay(value);
   const payment=object(value.walletTransfer);
-  const walletTransfer=payment.kind==='chat_transfer'?Object.fromEntries(['kind','senderUserId','recipientUserId','amountUsdCents','amountPhiMicro','transferId','note','transactionHref','receiptHref'].filter(key=>typeof payment[key]==='string').map(key=>[key,text(payment[key],key==='note'?280:4096)])):retainedChatAttachment(payment);
+  const walletTransfer=payment.kind==='chat_transfer'?Object.fromEntries(['kind','senderUserId','recipientUserId','amountUsdCents','amountPhiMicro','transferId','note','transactionHref','receiptHref'].filter(key=>typeof payment[key]==='string').map(key=>[key,text(payment[key],key==='note'?280:4096)])):retainedInvitation(payment,value.senderUserId)??retainedChatAttachment(payment);
   if(value.senderKind==='external-email')return{id:text(value.id,200),conversationId:value.conversationId,senderKind:'external-email',senderUserId:null,senderAiId:null,senderDisplay:text(value.senderDisplay,200)||null,body:text(value.body,preview?1024:262144),createdAt:text(value.createdAt,50),receizedAt:text(value.receizedAt,50),receipt:null,sealedOriginalAvailable:false,walletTransfer:null,transport:{fromEmail:text(value.transport.fromEmail,254),recipientAlias:text(value.transport.recipientAlias,254),...(value.transport.subject?{subject:text(value.transport.subject,998)}:{})}};
   return {id:text(value.id,200),conversationId:value.conversationId,senderUserId:text(value.senderUserId,200),senderKind:value.senderKind,senderAiId:text(value.senderAiId,100)||null,senderDisplay:text(value.senderDisplay,200)||null,body:text(value.body,preview?1024:262144),createdAt:text(value.createdAt,50),receizedAt:text(value.receizedAt,50),receipt:null,sealedOriginalAvailable:false,walletTransfer};
 }

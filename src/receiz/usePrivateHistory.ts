@@ -11,12 +11,16 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
   const [frame, setCache] = useState<{ identity: OpenIdentity; accountUid: string; value: PrivateHistoryCache } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const [failureCode, setFailureCode] = useState<string | null>(null);
   const refreshQueued=useRef(false);
+  const [currency,setCurrency]=useState({busy:false,more:false,error:false});
+  const currencyRead=useRef({pending:false,cursor:null as string|null,seen:new Set<string>(),retry:undefined as string|undefined});
   // Keep only the last successfully saved head for exact repeat comparison.
   const committedHead=useRef<string|null>(null);
   const lastHeadRead=useRef<{at:number;failed:boolean}|null>(null);
   const held = useRef<PrivateHistoryCache | null>(null), generation = useRef(0), pending = useRef(false), paused = useRef(false), seen = useRef(new Set<string>()), restoring = useRef(Promise.resolve()), scope = useRef({ identity, accountUid });
   useEffect(() => {
     const ticket = ++generation.current; scope.current = { identity, accountUid };
+    currencyRead.current={pending:false,cursor:null,seen:new Set(),retry:undefined};
+    setCurrency({busy:false,more:false,error:false});
     lastHeadRead.current=null;committedHead.current=null;
     const retained = peekPrivateHistory(identity, accountUid);
     held.current = retained; pending.current = false;refreshQueued.current=false; paused.current = false; seen.current.clear(); setCache(identity && accountUid && retained ? { identity, accountUid, value: retained } : null); setBusy(false); setError(null); setFailureCode(null);
@@ -93,7 +97,7 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
           if(!older)committedHead.current=page.sourceJson;
           // A confirmed local receipt can arrive while this older snapshot is
           // being encrypted. Its already admitted rows remain in this frame.
-          const latest=held.current,value=latest&&latest!==next?{...retained,records:mergePublicRecords(retained.records,latest.records)}:retained;
+          const latest=held.current,value=latest&&latest!==next?{...latest,records:mergePublicRecords(retained.records,latest.records)}:retained;
           if(updatePrivateHistory(identity,accountUid,value)){held.current=value;setCache({identity,accountUid,value});}
         }
       } catch { if (ticket === generation.current) {committedHead.current=null;setError('Activity loaded. This device could not retain it for offline access.');} }
@@ -102,7 +106,56 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
       if (ticket === generation.current) { committedHead.current=null; paused.current = true; setFailureCode(privateHistoryFailureCode(cause)); setError('Your activity could not be loaded. Retained activity stays available. Refresh to try again.'); }
     } finally { if (ticket === generation.current) { pending.current = false; setBusy(false);if(refreshQueued.current){refreshQueued.current=false;void read();} } }
   }, [identity, accountUid]);
-  const refresh = useCallback(() => {if(scope.current.identity!==identity||scope.current.accountUid!==accountUid)return Promise.resolve();if(pending.current){refreshQueued.current=true;return Promise.resolve();}return read();}, [identity,accountUid,read]), loadMore = useCallback(() => read(true), [read]);
+  // Wallet payments and currency actions have independent continuations.
+  // Both merge into the same account-scoped, encrypted Ledger. Neither
+  // reader blocks held history or rewinds the other reader's cursor.
+  const readCurrencies=useCallback(async(older=false)=>{
+    const state=currencyRead.current;
+    if(!viewingHistory||!identity?.readCurrencyHistory||!accountUid||state.pending||
+       scope.current.identity!==identity||scope.current.accountUid!==accountUid)return;
+    const ticket=generation.current;
+    const cursor=older?state.cursor??undefined:state.retry;
+    if(older&&!cursor)return;
+    state.pending=true;
+    setCurrency({busy:true,more:!!state.cursor,error:false});
+    let failed=false;
+    try{
+      await restoring.current;
+      if(ticket!==generation.current)return;
+      const page=await identity.readCurrencyHistory(cursor);
+      if(ticket!==generation.current)return;
+      if(!cursor)state.seen.clear();
+      if(page.accountUid!==accountUid||page.nextCursor&&(page.nextCursor===cursor||state.seen.has(page.nextCursor)))
+        throw Error('PRIVATE_HISTORY_PAGE_INVALID');
+      const prior=held.current;
+      const records=mergePublicRecords(prior?.records??[],page.records);
+      if(records!==prior?.records&&page.records.length){
+        const value:PrivateHistoryCache={schema:'bank.private-history-cache.v1',accountUid,observedAt:new Date().toISOString(),
+          records,nextCursor:prior?.nextCursor??null,pages:appendPrivateLedgerPage(prior?.pages,page,'currency_'+(cursor??'head'))};
+        held.current=value;updatePrivateHistory(identity,accountUid,value);setCache({identity,accountUid,value});
+        const retained=await savePrivateHistoryCache(identity.binding,value,'display');
+        if(ticket!==generation.current)return;
+        if(retained&&held.current===value){
+          held.current=retained;updatePrivateHistory(identity,accountUid,retained);setCache({identity,accountUid,value:retained});
+        }
+      }
+      if(page.incomplete)throw Error('PRIVATE_CURRENCY_HISTORY_INCOMPLETE');
+      if(cursor)state.seen.add(cursor);
+      state.cursor=page.nextCursor;state.retry=undefined;
+    }catch{
+      failed=true;state.retry=cursor;
+    }finally{
+      state.pending=false;
+      if(ticket===generation.current)setCurrency({busy:false,more:!!state.cursor,error:failed});
+    }
+  },[accountUid,identity,viewingHistory]);
+  useEffect(()=>{if(active)void readCurrencies();},[active,readCurrencies]);
+  const refresh = useCallback(async()=>{
+    if(scope.current.identity!==identity||scope.current.accountUid!==accountUid)return;
+    if(pending.current){refreshQueued.current=true;return readCurrencies();}
+    await Promise.all([read(),readCurrencies()]);
+  },[identity,accountUid,read,readCurrencies]);
+  const loadMore=useCallback(()=>viewingHistory&&currencyRead.current.cursor?readCurrencies(true):read(true),[viewingHistory,readCurrencies,read]);
   useEffect(() => {
     let alive = true, queued = false;
     const foreground = () => alive && active && Boolean(identity && accountUid) && document.visibilityState === 'visible' && location.pathname === '/';
@@ -130,5 +183,5 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
   useEffect(()=>{const changed=(event:Event)=>{const detail=(event as CustomEvent).detail;if(identity&&detail?.identityDigest===identity.binding.artifactSha256&&detail?.accountUid===accountUid)void refresh();};addEventListener('bankeiz:wallet-send-recorded',changed);return()=>removeEventListener('bankeiz:wallet-send-recorded',changed);},[identity,accountUid,refresh]);
   const cache = frame?.identity === identity && frame.accountUid === accountUid ? frame.value : peekPrivateHistory(identity, accountUid);
   const current = scope.current.identity === identity && scope.current.accountUid === accountUid;
-  return { cache, busy: current && busy, error: current ? error : null, failureCode: current ? failureCode : null, canLoadMore: Boolean(cache?.nextCursor && (current ? !paused.current : true)), refresh, loadMore };
+  return { cache, busy: current && (busy||viewingHistory&&currency.busy), error: current ? error??(viewingHistory&&currency.error?"Some currency activity could not be read. Retained entries remain available.":null) : null, failureCode: current ? failureCode : null, canLoadMore: Boolean(current&&viewingHistory&&currency.more&&!currency.error||cache?.nextCursor && (current ? !paused.current : true)), refresh, loadMore };
 }

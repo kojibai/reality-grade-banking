@@ -156,3 +156,30 @@ it('shows every held order across currencies once alongside the private activity
    expect(host.querySelectorAll('.ledger-event')).toHaveLength(1);
  }finally{await act(async()=>root.unmount());}
 });
+
+it('keeps connected trades after restore and counts the overlapping local receipt exactly once by its source',async()=>{
+ const {neuronAssetId}=await import('../src/receiz/public-asset-page');
+ const {projectAccountHistoryRecords}=await import('../src/receiz/account-history-direction');
+ const currency={assetId:neuronAssetId,symbol:'NEU',priceUsdCentsPerUnit:'2',quantityMicro:'1000000'};
+ const buy={id:'a'.repeat(64),entryHash:'a'.repeat(64),actorUserId:'me',actionKind:'asset.buy-currency',
+   nativeAssetSourceSha256:'d'.repeat(64),currency,kaiUpulse:'1000002'};
+ const transfer={id:'b'.repeat(64),entryHash:'b'.repeat(64),subjectUserId:'me',actionKind:'asset.send-ownership',
+   nativeAssetSourceSha256:'c'.repeat(64),currency,kaiUpulse:'2000000'};
+ const wire={ok:true,accountUserId:'me',events:[],currencyActions:[buy,transfer],nextCursor:null};
+ const restored=parsePrivateHistoryPage(JSON.parse(parsePrivateHistoryPage(wire,'me').sourceJson),'me');
+ expect(()=>parsePrivateHistoryPage({...wire,currencyActions:[{...buy,actorUserId:'other'}]},'me')).toThrow();
+ const carried=projectAccountHistoryRecords('actions',[{...buy,currency:undefined}],'me');
+ const receipts=Object.assign([],{observations:new Map([[neuronAssetId,[{transactionId:'receipt-id',kind:buy.actionKind,
+   sourceDigest:buy.nativeAssetSourceSha256,unitCents:'2',kai:'1000000',quantity:1000000n,basis:2n,side:'buy' as const,symbol:'NEU'}]]])});
+ const portal=document.createElement('div'),root=createRoot(document.createElement('div'));
+ try{
+   const privateHistory={cache:{records:restored.records}} as never;
+   for(const current of [[],receipts]){
+     await act(async()=>root.render(<Ledger active={false} currencyActivity={{node:portal,receipts:current,sources:[]}}
+       privateHistory={privateHistory} personalHistory={{records:carried,available:true,completeAtSealedHead:false}}/>));
+     expect(portal.querySelectorAll('.asset-row')).toHaveLength(2);
+     expect(portal.textContent).toContain('Bought NEU');
+     expect(portal.textContent).toContain('Received NEU');
+   }
+ }finally{await act(async()=>root.unmount());}
+});

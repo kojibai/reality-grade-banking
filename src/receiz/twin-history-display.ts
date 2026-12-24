@@ -20,7 +20,7 @@ export type HeldTwinTranscript={
 export type TwinHistoryDisplay={
   /** Last displayed combined units. Never a spendable allocation or a receipt. */
   currencies?:CurrencyDisplay;
-  neuronTotal?:{ownerUid:string;units:string;walletUnits?:string};
+  neuronTotal?:{ownerUid:string;units:string;walletUnits?:string;walletKai?:string};
   selectedThreadKey?:string;threads:HeldTwinTranscript[];directory:TwinConversation[];neurons?:{ownerUid:string;totalRemaining:string;purchasedRemaining:string;grantRemaining:string;expiresAt?:string};settings?:TwinSettings;work?:TwinWork&{ownerUid:string};
 };
 
@@ -94,7 +94,8 @@ export function projectTwinHistoryDisplay(value:unknown,owner:string,settings?:T
   if(total.ownerUid===owner&&typeof total.units==='string'&&/^(0|[1-9]\d{0,39})$/.test(total.units)){
     const held={ownerUid:owner,units:total.units,
       ...(typeof total.walletUnits==='string'&&/^(0|[1-9]\d{0,39})$/.test(total.walletUnits)&&BigInt(total.walletUnits)<=BigInt(total.units)
-        ?{walletUnits:total.walletUnits}:{})};
+        ?{walletUnits:total.walletUnits,...(typeof total.walletKai==='string'&&/^[1-9]\d{0,29}$/.test(total.walletKai)
+           ?{walletKai:total.walletKai}:{})}:{})};
     if(bytes(held)+16<=remaining){result.neuronTotal=held;remaining-=bytes(held)+16;}
   }
   const currencies=readCurrencyDisplay(input.currencies,owner);

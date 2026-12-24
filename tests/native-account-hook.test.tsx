@@ -143,3 +143,14 @@ it('preserves the ID and exact recovery when logout follows a submitted payment 
  const identity=held();identity.hostedCheckout=async()=>checkout;identity.walletSend=f.deps.walletSend;custody.restore.mockResolvedValue(identity);custody.forget.mockImplementation(async()=>{if(hasPendingHostedCheckout(f.state!))throw Error('submitted payment pending');});
  await observe(async read=>{await act(async()=>{await expect(read().forget()).rejects.toThrow('submitted payment pending');});expect(read().identity).toBe(identity);expect(identity.dispose).not.toHaveBeenCalled();expect(checkout.snapshot().phase).toBe('confirming');expect(f.transfer).toHaveBeenCalledOnce();});
 });
+
+it('starts both held currency readers once during restore without waiting for unavailable reads',async()=>{
+ const pending=vi.fn(()=>new Promise<never>(()=>{})),receipts=vi.fn(async()=>{throw Error('offline');});
+ const identity={...held(),readHeldDeposits:pending,connectedCurrencyReceipts:{known:()=>null,read:receipts}};
+ custody.restore.mockResolvedValue(identity);
+ await observe(async read=>{
+   expect(read().identity).toBe(identity);
+   expect(read().opening).toBe(false);
+   expect(pending).toHaveBeenCalledOnce();expect(receipts).toHaveBeenCalledOnce();
+ });
+});

@@ -196,3 +196,29 @@ it('recovers an interrupted local read on Activity open without polling or reloa
    expect(vault.save).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());}
 });
+
+it('keeps wallet and connected currency pages across incomplete reads, retries and owner changes',async()=>{
+ const action=(id:string)=>({id:id.repeat(64),entryHash:id.repeat(64),actorUserId:'A',actionKind:'asset.buy-currency',
+   currency:{assetId:'d'.repeat(64),symbol:'NEU',priceUsdCentsPerUnit:'2',quantityMicro:'1000000'}});
+ const actions=(id:string,nextCursor:string|null,incomplete=false)=>parsePrivateHistoryPage({ok:true,accountUserId:'A',events:[],currencyActions:[action(id)],nextCursor,incomplete},'A');
+ const readCurrencyHistory=vi.fn().mockResolvedValueOnce(actions('a','88')).mockResolvedValueOnce(actions('b',null,true)).mockResolvedValueOnce(actions('b',null));
+ const readPrivateHistory=vi.fn(async()=>page('A',['top-up'],'wallet'));
+ const identity={binding:{artifactSha256:'f'.repeat(64)},readCurrencyHistory,readPrivateHistory} as unknown as OpenIdentity;
+ let state!:ReturnType<typeof usePrivateHistory>;
+ const root=createRoot(document.createElement('div'));
+ function Read({uid}:{uid:string}){state=usePrivateHistory(uid==='A'?identity:null,uid,true,true);return null;}
+ try{
+  await act(async()=>root.render(<Read uid="A"/>));
+  await act(async()=>state.loadMore());
+  expect(readCurrencyHistory).toHaveBeenLastCalledWith('88');
+  expect(state.error).toMatch(/currency/);
+  expect(state.cache?.records).toHaveLength(3);
+  await act(async()=>state.refresh());
+  expect(state.error).toBeNull();
+  expect(readCurrencyHistory).toHaveBeenLastCalledWith('88');
+  expect(state.cache?.records).toHaveLength(3);
+  expect(state.cache?.nextCursor).toBe('wallet');
+  await act(async()=>root.render(<Read uid="B"/>));
+  expect(state.cache).toBeNull();
+ }finally{await act(async()=>root.unmount());}
+});

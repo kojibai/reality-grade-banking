@@ -9,7 +9,10 @@ const hex = (value:unknown):value is string => typeof value==='string'&&/^[a-f0-
 /** Preserve the recorded currency fields when the public feed returns a thin
  * projection of the exact same action. A currency quote cannot fill history. */
 export function retainLedgerCurrencyActivity(known:PublicRecord|undefined,incoming:PublicRecord):PublicRecord {
- if(!known||known.source!=='actions'||incoming.source!==known.source||incoming.authority!=='public-source-projection'
+ if(!known||known.source!=='actions'||incoming.source!==known.source||(incoming.authority!=='public-source-projection'&&
+   (incoming.authority!=='account-source-projection'||incoming.accountFlowConflict||known.accountFlowConflict||
+    known.evidence.nativeAssetSourceSha256&&incoming.evidence.nativeAssetSourceSha256&&
+    known.evidence.nativeAssetSourceSha256!==incoming.evidence.nativeAssetSourceSha256))
   ||known.authority!==incoming.authority||incoming.sourceId!==known.sourceId||incoming.kind!==known.kind
   ||!known.details?.currency||incoming.details?.currency!==undefined)return incoming;
  const entryHash=known.evidence.entryHash;

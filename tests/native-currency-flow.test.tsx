@@ -1160,3 +1160,40 @@ it('selects the preview once per snapshot while a different owner or an append g
    expect(sample).toHaveBeenCalledTimes(3);
  }finally{sample.mockRestore();}
 });
+
+it('keeps one owner total through empty local custody, unavailable delivery and an actual signed position change',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),owner='restore-owner';
+ const connection=vi.spyOn(navigator,'onLine','get').mockReturnValue(true);
+ vi.stubGlobal('IntersectionObserver',undefined);
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json([])));
+ const display={accountUid:owner,twinHistory:{neuronTotal:{ownerUid:owner,units:'307',walletUnits:'300',walletKai:'150000000'},
+   neurons:{ownerUid:owner,totalRemaining:'7',purchasedRemaining:'7',grantRemaining:'0'},
+   currencies:{ownerUid:owner,walletUnits:'300',basis:null,mark:9000,rows:[]}}};
+ let rows:HeldDeposit[]=[];
+ const read=vi.fn(async()=>rows),sources=createHeldSourceView({assertOpen(){},read});
+ const refresh=vi.fn(async()=>{throw Error('unavailable');}),retain=vi.fn();
+ const identity={walletReceivingAddress:()=>owner,knownMessagingDisplay:()=>display,retainTwinHistory:retain,operations:{},
+   knownDeposits:sources.known,readHeldDeposits:sources.read,refreshHeldCurrencyPositions:refresh} as unknown as OpenIdentity;
+ const render=()=>act(async()=>root.render(<NeuronPreview identity={identity} items={[]} onOpen={()=>{}} onCurrencies={()=>{}}/>));
+ const card=()=>host.querySelector('.account-currencies')?.textContent;
+ try{
+  await render();await render();
+  expect(card()).toContain('307 NEU');
+  expect(read).toHaveBeenCalledOnce();expect(refresh).toHaveBeenCalledOnce();expect(retain).not.toHaveBeenCalled();
+  const change=async(quantityMicro:string,kai:string)=>{
+   const held=heldCurrency(),asset=held.nativeAsset!;
+   Object.assign(asset,{assetId:neuronAssetId,symbol:'NEU',quantityMicro,custody:'connected-wallet',sourceKaiUPulse:kai});
+   asset.currency={...asset.currency!,policy:{kind:'fixed-reserve-pool',preset:'currency',issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+   rows=[held];sources.invalidate();
+   await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+  };
+  await change('17000000','100000000');
+  expect(card()).toContain('307 NEU');
+  await change('320000000','200000000');
+  expect(card()).toContain('327 NEU');expect(read).toHaveBeenCalledTimes(3);
+  await change('0','300000000');
+  expect(card()).toContain('7 NEU');expect(read).toHaveBeenCalledTimes(4);
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(retain.mock.calls.flatMap(([,change])=>change.neuronTotal?[change.neuronTotal.units]:[])).toEqual(['327','7']);
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();connection.mockRestore();}
+});

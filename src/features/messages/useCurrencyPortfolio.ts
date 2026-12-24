@@ -18,7 +18,7 @@ const idle=()=>()=>{};
 export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly PublicMarketItem[],active:boolean,watching:boolean,pricing=watching,market=false){
   const {series:live,pulse,unavailable,offline}=useNeuronMarket(pricing);
   const series=useDisplayedPulses(live,active,pricing?pulse:null);
-  const balance=useNeuronBalance(identity,watching,live.at(-1)?.pool?.assetId);
+  const balance=useNeuronBalance(identity,watching,offline,live.at(-1)?.pool?.assetId);
   const {session,displayed,position,view,receipts,official}=balance;
   const today=utcDay();
   useEffect(()=>{
