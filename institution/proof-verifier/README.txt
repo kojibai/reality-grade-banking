@@ -5,7 +5,7 @@ This archive is evidence, not permission to move value.
 1. Unzip and open verify.html in a browser with WebCrypto support (Safari,
    Firefox or Chromium). It works from a local file and refuses network access.
    Choose original.receiz, paste the expected SHA-256 from record.json, and
-   select Inspect locally. Compare the digest against an independently held
+   select Verify proof. Compare the digest against an independently held
    original or trusted record. A digest supplied by this same archive cannot
    independently establish which record you intended to inspect.
 
@@ -53,7 +53,7 @@ Document-seal Groth16 uses BN128, receiz.g16.real.v1. Its canonical g16:base64ur
 packet carries pi_a, pi_b, pi_c and publicSignals. The first two public signals
 must equal the decimal value of zkPoseidonHash. groth16ProofDigest is SHA-256
 of the exact serialized g16 string. Other signature/payload/continuity bindings
-are checked by the included unchanged v129 canonical implementation.
+are checked by the included canonical SDK implementation.
 Zero-knowledge private witnesses and signing keys are not required for verification.
 
 Rebuild instructions and exact input hashes are in build.json. The complete

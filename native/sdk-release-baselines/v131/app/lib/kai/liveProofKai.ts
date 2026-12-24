@@ -1,33 +1,24 @@
-import { GENESIS_TS, microPulsesFromElapsedUsV124 } from "../../../packages/receiz-sdk/src/v124KaiBridge.generated";
+import { microPulsesFromElapsedUsV124 } from "../../../packages/receiz-sdk/src/v124KaiBridge.generated";
 import { readRecoveredExecutionKai } from "../../../packages/receiz-sdk/src/v124Kai";
-import { hasSelectedKaiRecovery, recoveredKai } from "../../../packages/receiz-sdk/src/kaiRecovery";
+import { recoveredKai } from "../../../packages/receiz-sdk/src/kaiRecovery";
 import { bindKaiElapsedUs, installedKaiUpulse } from "../../../packages/receiz-sdk/src/v124KaiElapsed";
 
 // Use the SDK projection generated from the frozen Kai-Klok arithmetic.
 // Importing the full UI clock here would start its default epoch reader.
 function createLiveSource() {
-  const elapsedUs = bindKaiElapsedUs();
-  // Preserve the existing Node application bootstrap for unrelated server
-  // jobs. Neither the signed head endpoint nor the browser uses this input.
-  let serverOrigin: { us: bigint; fraction: number } | undefined;
+  // Importing historical valuation must never open a live clock.
+  let elapsedUs: ReturnType<typeof bindKaiElapsedUs> | undefined;
   function nowMicroPulses() {
-    if (installedKaiUpulse !== undefined) return installedKaiUpulse + microPulsesFromElapsedUsV124(elapsedUs());
+    if (installedKaiUpulse !== undefined) {
+      elapsedUs ??= bindKaiElapsedUs();
+      return installedKaiUpulse + microPulsesFromElapsedUsV124(elapsedUs());
+    }
     // The selected, verified Ledger also prepares the server SDK. Do not
     // project a different coordinate for that same custody on the app side.
     const micro = readRecoveredExecutionKai() ?? recoveredKai();
     if (micro !== undefined) return micro;
-    if (hasSelectedKaiRecovery()) throw Error("KAI_RECONNECT_REQUIRED");
-    if (typeof window === "undefined" && typeof process !== "undefined" && process.versions?.node) {
-      if (!serverOrigin) {
-        const origin = performance.timeOrigin;
-        const whole = Math.trunc(origin);
-        serverOrigin = { us: (BigInt(whole) - BigInt(GENESIS_TS)) * 1000n, fraction: origin - whole };
-      }
-      const elapsed = performance.now();
-      const whole = Math.trunc(elapsed);
-      return microPulsesFromElapsedUsV124(serverOrigin.us + BigInt(whole) * 1000n
-        + BigInt(Math.round((serverOrigin.fraction + (elapsed - whole)) * 1000)));
-    }
+    // A predecessor orders a successor only after an execution source exists.
+    // An unbound worker cannot infer the missing interval from its boot epoch.
     throw Error("KAI_RECONNECT_REQUIRED");
   }
   return Object.freeze({ nowMicroPulses, nowPulse: () => Number(nowMicroPulses() / 1_000_000n) });

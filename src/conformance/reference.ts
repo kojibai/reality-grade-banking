@@ -2,7 +2,7 @@ import {inspectOriginalUsing,type NativeVerifier} from './original-inspection';
 export {inspectOriginalUsing,type NativeVerifier,type NoteInspection} from './original-inspection';
 import profile from '../../institution/receiver-profile.json';
 import manifest from 'virtual:receiz-receiver-build';
-import recorded from '../../docs/verification/2026-12-20-receiver-reference-130.2.0.json';
+import recorded from '../../docs/verification/2026-12-24-receiver-reference-131.0.0.json';
 import { planAndInspectBothEdges } from '../../institution/examples/edge-payments';
 import type {SuiteId} from './suites';
 import type {HarnessIdentity} from './provenance';

@@ -32,9 +32,9 @@ it('returns a canonical refusal as adapter output instead of crashing the adapte
  await expect(referenceContractAdapter(test.request)).resolves.toEqual(test.expected);
 });
 
-it('reopens the unchanged sealed v1 public Original under installed 130 and refuses a rehashed release substitution',async()=>{
+it('reopens the unchanged sealed v1 public Original under installed 131 and refuses a rehashed release substitution',async()=>{
  const installed=JSON.parse(readFileSync(new URL('../node_modules/@receiz/sdk/package.json',import.meta.url),'utf8'));
- expect(installed.version).toBe('130.2.0');
+ expect(installed.version).toBe('131.0.0');
  const {openSealedConformanceEvidenceObject}=await import('../src/conformance/receiz-evidence-seal');
  const {contractCases,verifyContractTranscript}=await import('../src/conformance/contract');
  const {caseDigest}=await import('../src/conformance/assessment');
@@ -58,7 +58,8 @@ it('reopens the unchanged sealed v1 public Original under installed 130 and refu
  for(const [version,digest] of [
   ['130.0.0','a249a75b870e6398458623eda6e26879c3c758b122c7003c889a0f4e81905667'],
   ['130.1.0','d78bd0bedd215a7c850fd32c5ce03f91bb540f1ab1cc233169d50b0f78f1687c'],
-  [installed.version,'007c8f5bd5303aaae9ba46d779bd7a242691bb31436fd288f739b4d6d63d20e9'],
+  ['130.2.0','007c8f5bd5303aaae9ba46d779bd7a242691bb31436fd288f739b4d6d63d20e9'],
+  [installed.version,'d49dd3fc97b60fa921346b9e69645cc0f262f3fc7648120cd18692ffb043bca4'],
  ]){
   const substituted=structuredClone(original.object.report),changed=substituted.cases.find(test=>test.id===id)!;
   changed.request.input.release=version;

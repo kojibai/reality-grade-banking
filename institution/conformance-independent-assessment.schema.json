@@ -211,7 +211,7 @@
           "const": "1.0.0"
         },
         "receizVersion": {
-          "const": "130.2.0"
+          "const": "131.0.0"
         },
         "ruleset": {
           "const": "127.0.0"
@@ -220,7 +220,7 @@
           "const": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065"
         },
         "operationMatrixDigest": {
-          "const": "90335baab542a0bcba812f1229effdde8245e0e63db3b69436055b2a794027a0"
+          "const": "d39e89ace12441865135ff4395e5d0e10497b3218b323cf1385cdb7f83f8f56c"
         }
       }
     },

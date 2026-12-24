@@ -5,7 +5,7 @@ import {expect,it} from 'vitest';
 const read=(path:string)=>readFileSync(path,'utf8');
 const json=(path:string)=>JSON.parse(read(path));
 
-it('keeps public release facts, source inventory, manuals and machine entry points aligned',()=>{
+it('keeps public release facts, source inventory, manuals and machine entry points aligned',async()=>{
  const pkg=json('package.json'),lock=json('package-lock.json'),version=pkg.version;
  const facts=json(`public/releases/${version}.json`),profile=json('institution/receiver-profile.json');
  expect(facts.version).toBe(version);
@@ -18,7 +18,8 @@ it('keeps public release facts, source inventory, manuals and machine entry poin
  const integration=json('public/integrations/receiz.json');
  expect(integration.applicationVersion).toBe(version);
  expect(integration.sdkSourceCommit).toBe(json('native/manifest.json').sdkSourceCommit);
- expect(integration.receiz).toEqual({...facts.receiz,receizVersion:profile.receizVersion});
+ const {RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX_DIGEST,RECEIZ_SDK_VERSION}=await import('@receiz/sdk');
+ expect(integration.receiz).toEqual({...facts.receiz,receizVersion:RECEIZ_SDK_VERSION,operationMatrixDigest:RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX_DIGEST});
  expect(integration.lockSha256).toBe(createHash('sha256').update(read('package-lock.json')).digest('hex'));
  expect(profile).toMatchObject(integration.receiz);
  for(const name of ['sdk','mcp-server','ai-skills'])expect(pkg.dependencies['@receiz/'+name]).toBe(integration.receiz.receizVersion);

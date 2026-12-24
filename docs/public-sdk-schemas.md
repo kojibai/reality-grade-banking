@@ -3,11 +3,11 @@
 `writePublicSdkSchemas(directory = 'dist')` in
 [`scripts/build-public-schemas.mjs`](../scripts/build-public-schemas.mjs) copies
 the complete installed `@receiz/sdk` schema tree for the coordinated release to
-its versioned distribution path. For `130.2.0`, it publishes to
-`/schemas/sdk/v130/` without parsing or reserializing the published bytes or
+its versioned distribution path. For `131.0.0`, it publishes to
+`/schemas/sdk/v131/` without parsing or reserializing the published bytes or
 rewriting `$id`, `$schema`, `$ref`, filenames or generation directories. The
 installed package currently retains 47 schemas in v120, v122, v125, v126 and
-v127. SDK package v130 is distinct from those schema generations.
+v127. SDK package v131 is distinct from those schema generations.
 
 The static `/schemas/` page uses the existing Bankeiz branding profile,
 navy/paper palette and font stack. It includes individual schema downloads, a
@@ -44,7 +44,7 @@ files directly. The page has no JavaScript or account runtime dependency.
 
 ## Canonical construction and verification
 
-The page references the installed v130 SDK artifact and offline-sealing guides,
+The page references the installed v131 SDK artifact and offline-sealing guides,
 full MCP documentation and AI Skills `receiz-proof-skill` /
 `receiz-offline-verifier-skill`. Existing SDK `assets.createProofObject` native
 Record → Seal issuance, `artifacts.download`, `artifacts.verifyAndOpen` and
@@ -68,8 +68,8 @@ manifest size/digests, all JSON references and their pointer targets, ZIP
 validity/exact bytes/determinism, the schema-only output inventory and useful
 download/documentation links in the static page.
 
-## Coordinated v130 release
+## Coordinated v131 release
 
-`npm run release:check` and the production build fail on mixed package, lockfile, installed or native source manifest and retained SDK package versions. The page, ZIP filename, manifest, generation root, schema catalogue, package commands and documentation URLs derive from that validated release. Installing the coordinated v130 packages and updating their matching native distribution will generate `/schemas/sdk/v130/` from the actual new SDK bytes. No v130 artifact is published in advance.
+`npm run release:check` and the production build fail on mixed package, lockfile, installed or native source manifest and retained SDK package versions. The page, ZIP filename, manifest, generation root, schema catalogue, package commands and documentation URLs derive from that validated release. The build writes `/schemas/sdk/v131/` from the installed package and verifies every schema against the published SDK bytes.
 
-This automates distribution metadata, not protocol qualification. Review new package API/schema/skill changes and requalify actual construction, original verification, Ledger publication/Crystal continuity, receiver behavior and compatible retained v130 files. Follow [the release process](release-process.md#coordinated-sdk-mcp-and-ai-skills-release); a version match alone does not qualify those functions.
+This automates distribution metadata, not protocol qualification. Review new package API/schema/skill changes and requalify actual construction, original verification, Ledger publication/Crystal continuity, receiver behavior and compatible retained v129 and v130 files. Follow [the release process](release-process.md#coordinated-sdk-mcp-and-ai-skills-release); a version match alone does not qualify those functions.

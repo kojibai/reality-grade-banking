@@ -29,7 +29,7 @@ The final command validates the archive against the exact release sources, extra
 | --- | --- |
 | `public/native/offline-notes.v129.mjs` | Original browser dependency closure, exact retained runtime package snapshots, pinned esbuild recipe and every declared original/composed input hash and module byte |
 | `public/native/receiver-verifier.v129.mjs` and `.map` | Original browser closure and institution entry point; exact declared source inventory, module bytes and normalized source-map bytes |
-| v130 SDK JavaScript | Full matching SDK preferred source, canonical generators/registry projections, TypeScript 5.9.3 and package compaction script; every output hash in the exact included inventory |
+| v131 SDK JavaScript | Full matching SDK preferred source, canonical generators/registry projections, TypeScript 5.9.3 and package compaction script; every output hash in the exact included inventory |
 | SDK sealing core and Kai worker | Canonical unbundled source and exact generated output comparison |
 | Public proof WASM and setup keys | Included circuit/Poseidon source, public Powers of Tau parameters and existing public resources; hash checks plus optional independent circuit verification |
 

@@ -43,7 +43,7 @@ try {
   if (process.argv.includes('--sdk')) {
     const sdk = resolve(source, 'packages/receiz-sdk-release-check');
     await cp(resolve(source, 'packages/receiz-sdk'), sdk, { recursive: true });
-    // The v130 package includes the Android sources in its published inventory.
+    // The v131 package includes the Android sources in its published inventory.
     await verifySdkOutputInventory(resolve(bank, 'node_modules/@receiz/sdk'), manifest.sdkOutputs);
     execFileSync(process.execPath, [resolve(bank, 'node_modules/typescript/bin/tsc'), '-p', resolve(sdk, 'tsconfig.json')], { cwd: sdk, stdio: 'pipe' });
     execFileSync(process.execPath, [resolve(sdk, 'scripts/compact-registry-projections.mjs')], { cwd: sdk, stdio: 'pipe' });
@@ -109,7 +109,7 @@ try {
 
   // Scope upstream generator inputs to the isolated SDK rebuild. Bankeiz's
   // existing browser adaptations above stay in the application composition.
-  await materialize('sdk-release-baselines/v130', source);
+  await materialize('sdk-release-baselines/v131', source);
   const { sdkKaiImports } = await import('../native/receiz/scripts/sdk_kai_imports.mjs');
   const core = await build({ ...common, plugins: [sdkKaiImports], alias: { '@/app/lib/kai/sealKai': './packages/receiz-sdk/src/offlineSealCapture.ts', '@': source }, entryPoints: ['app/lib/documentSeal/offlineSdkSource.ts'], supported: { 'template-literal': false }, external: ['snarkjs', 'hash-wasm', 'fflate', '@noble/hashes/*'], legalComments: 'none' });
   assert.equal('// Generated from the canonical app seal core by scripts/build_offline_sdk_runtime.mjs.\n' + core.outputFiles[0].text, await readFile(resolve(source, 'packages/receiz-sdk/src/offlineSealImplementation.js'), 'utf8'), 'Preferred SDK sealing source differs.');

@@ -8,6 +8,7 @@ beforeAll(async()=>{await import(/* @vite-ignore */ pathToFileURL(resolve('publi
 it('ships complete corresponding sources, pinned suite keys, public trust roots and no runtime dependency imports',()=>{
  const module=readFileSync('public/proof-verifier/v129/verifier.js','utf8'),map=JSON.parse(readFileSync('public/proof-verifier/v129/verifier.js.map','utf8'));
  const html=readFileSync('public/proof-verifier/v129/verify.html','utf8');expect(html).not.toContain('<script src="verifier.js">');expect((html.match(/<script>/g)??[]).length).toBe(2);expect(html).toContain("'wasm-unsafe-eval'");
+ expect(html).toContain(`Receiz SDK ${verifier.materials.sdk} · canonical offline verifier`);
  expect(module).not.toMatch(/\b(?:import|require)\s*\(\s*["'](?!node:)/);
  expect(map.sources.length).toBe(map.sourcesContent.length);expect(map.sourcesContent.every((v:unknown)=>typeof v==='string')).toBe(true);
  // Compare the complete 2.8 MB source map byte-for-byte in native code;

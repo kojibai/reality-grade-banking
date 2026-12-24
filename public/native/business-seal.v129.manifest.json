@@ -2,7 +2,7 @@
   "schema": "bankeiz.native-business-seal.v129",
   "entry": "app/lib/profile/composerPreparation.client.ts",
   "moduleSha256": "239c76c4377fdfbbdbb06704ad40a7ee0769c52594ad808f939203d229f52c02",
-  "sourceTreeSha256": "b7343a70e18330a5fcd8ef1caa589a00af441a12a98eb1f854e37f97a7a0c72c",
+  "sourceTreeSha256": "f7d16578104fb3b5f03908f5a788b60b962dc450c055fd36e56d758cdc81bd47",
   "inputs": 192,
   "bytes": 1809245
 }

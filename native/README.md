@@ -1,6 +1,6 @@
-# Matching native source · Receiz v130
+# Matching native source · Receiz v131
 
-The SDK matches Receiz v130.2.0 package source at `b38a52f5043debd543ad04f3fc266deaf7c917e9`. Bankeiz retains its application-specific composition and stable v129 artifact URLs. The generator inputs under `sdk-release-baselines/v130` reproduce the published SDK sealing core separately from the Bankeiz application patches. Each is checked against the source manifest. The coordinated SDK, MCP Server and AI Skills version is 130.2.0.
+The SDK matches Receiz v131.0.0 package source at `1def2ed314c465aad9550b9374d3ec9fb03f1fdd`. Bankeiz retains its application-specific composition and stable v129 artifact URLs. The generator inputs under `sdk-release-baselines/v131` reproduce the published SDK sealing core separately from the Bankeiz application patches. Each is checked against the source manifest. The coordinated SDK, MCP Server and AI Skills version is 131.0.0.
 
 This directory supplies the preferred source and build materials for the two native browser modules distributed by this reference application, plus the matching published SDK source. It is a deliberately scoped extraction, **not the Receiz host repository**. The exact files, SHA-256 hashes, upstream source archive provenance and original build inputs are recorded in [manifest.json](manifest.json).
 
@@ -15,7 +15,7 @@ npm run native:rebuild
 npm run native:rebuild -- --sdk
 ```
 
-`native:rebuild` assembles an isolated temporary source tree and compares the resulting bytes to the checked-in artifacts. It checks the exact Offline Note module, read-only receiver, normalized receiver source map, generated SDK sealing core, Kai worker and canonical parser/valuation seams. `--sdk` also compiles and compares the complete set of 258 JavaScript files from the included qualified preferred SDK source; omitted or extra outputs refuse. It performs no funding, signing, account access or network calls. `npm ci` obtains public build/runtime dependencies; no Receiz host checkout or private credentials are needed. Optional `--output /path/to/directory` writes verified modules there. `npm run receiver:build` writes the verified modules back to `public/native/` without changing their hashes or manifests.
+`native:rebuild` assembles an isolated temporary source tree and compares the resulting bytes to the checked-in artifacts. It checks the exact Offline Note module, read-only receiver, normalized receiver source map, generated SDK sealing core, Kai worker and canonical parser/valuation seams. `--sdk` also compiles and compares the complete set of 260 JavaScript files from the included qualified preferred SDK source; omitted or extra outputs refuse. It performs no funding, signing, account access or network calls. `npm ci` obtains public build/runtime dependencies; no Receiz host checkout or private credentials are needed. Optional `--output /path/to/directory` writes verified modules there. `npm run receiver:build` writes the verified modules back to `public/native/` without changing their hashes or manifests.
 
 | Material | Purpose |
 | --- | --- |

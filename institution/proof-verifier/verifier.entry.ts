@@ -1,4 +1,4 @@
-// Read-only composition of the unchanged, included v129 canonical verifier.
+// Read-only composition of the included canonical SDK verifier.
 import {isTransferOriginal,inspectTransferOriginal} from '../../src/receiz/transfer-original-proof';
 import {ledgerSourceHistoryFromPayload} from '../../src/receiz/ledger-source-payload';
 import {isOriginalPng,ORIGINAL_PNG_MAX_BYTES,originalReadLimit} from '../../src/receiz/original-capacity';

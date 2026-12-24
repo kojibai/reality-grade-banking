@@ -8,7 +8,7 @@
   "inputs": [
     {
       "path": "institution/proof-verifier/verifier.entry.ts",
-      "sha256": "ca08e4d6efbf8c6539a406b3572b90a1ebb7a992d820783e7ec0b1113dc8c314"
+      "sha256": "626ad980b128a0dd7dd04aec9a8d80680028847635d1015cbc29a148701bc3a1"
     },
     {
       "path": "institution/vault-inspector/entry.ts",
@@ -64,7 +64,7 @@
     },
     {
       "path": "native/receiz/packages/receiz-sdk/package.json",
-      "sha256": "6a9e9f47d7a5b57266a6e0183425873d3f8780e66d59560fb4bb50d6cf5a96ba"
+      "sha256": "7c3e8ac2826ebb65c3ea86cccc1f6aa4eb0daa0d13024e352c16cf7100c8700e"
     },
     {
       "path": "native/receiz/packages/receiz-sdk/src/accountDisplayName.ts",
@@ -72,7 +72,7 @@
     },
     {
       "path": "native/receiz/packages/receiz-sdk/src/accountFinancialMath.generated.js",
-      "sha256": "997e1ea88b8214597c14a04ed87361720f10a30effcb8e4cbea3d9c4c78a6001"
+      "sha256": "7ee366bf707b24ee050efe06a89dd2787406772afacefdffb592f66dcc564a2c"
     },
     {
       "path": "native/receiz/packages/receiz-sdk/src/actionLedgerHashMaterial.ts",
@@ -84,7 +84,7 @@
     },
     {
       "path": "native/receiz/packages/receiz-sdk/src/appContract.ts",
-      "sha256": "94a7dfcba12dc66de5f27611b96265108ff67384f2a50f9da2ce3de7564ec13a"
+      "sha256": "13912a202b0734bb1861fa75d5ebbf499ab616f6b8fe5d6e8f49711de08e19f9"
     },
     {
       "path": "native/receiz/packages/receiz-sdk/src/artifactAdmission.ts",
@@ -168,7 +168,7 @@
     },
     {
       "path": "native/receiz/packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "aa4309130e1e2832cf13761c3ba8fe85e49fce81f32029b6d388f35aa39d1a04"
+      "sha256": "7bb7f7dda60ce1edca2c8c5105a9d8044811a7784b89274c728b893965431710"
     },
     {
       "path": "native/receiz/packages/receiz-sdk/src/economyShowcaseTransport.ts",
@@ -628,7 +628,7 @@
     },
     {
       "path": "node_modules/@receiz/sdk/dist/accountFinancialMath.generated.js",
-      "sha256": "3ec5b619081be97a785277e13c0e13fcb54de456fe30fab2ccfd9456b94a702f"
+      "sha256": "3dc80390498fc45efdff53e8abdd8890e63b676442029a8292896ffa85b60b8d"
     },
     {
       "path": "node_modules/@receiz/sdk/dist/actionLedgerHashMaterial.js",
@@ -648,7 +648,7 @@
     },
     {
       "path": "node_modules/@receiz/sdk/dist/appContract.js",
-      "sha256": "4cabbd8de554785791d225a8b41a77175b9d453bc5a4ea83a403bbacdb78e3bf"
+      "sha256": "bc1211284848092518c9549f7c0e07f2ba625dff11773d919c29be627a46097b"
     },
     {
       "path": "node_modules/@receiz/sdk/dist/artifactAdmission.js",
@@ -780,7 +780,7 @@
     },
     {
       "path": "node_modules/@receiz/sdk/dist/currentRelease.generated.js",
-      "sha256": "51c0853589a7c4e2437dccab147b8a997d58172385d1b7a04ab48c09c1ed87c4"
+      "sha256": "8b83d96617e4f04b8e450e1d1b7d54836f3b293a93cead475f3420b311d1cc04"
     },
     {
       "path": "node_modules/@receiz/sdk/dist/economyShowcaseTransport.js",
@@ -2076,27 +2076,27 @@
     },
     {
       "path": "package.json",
-      "sha256": "71ded860d5b51debbacff223bcf18d65aa384deab6b54ae7da3ee5b26898b8c0"
+      "sha256": "db5e3f214c182657581a7d0e7c9c656ce5e23aaa0c4683629716f56e6211645a"
     },
     {
       "path": "public/native/offline-notes.v129.manifest.json",
-      "sha256": "684035b62c8e77f183bb0bd650745d76194c4c317dc528d00efd4e004aed5e21"
+      "sha256": "882f0b9279121925980ad5a9e34ee29f370165eaca41897f070dcf88c45b0ca6"
     },
     {
       "path": "public/native/offline-notes.v129.mjs",
-      "sha256": "4cb1e68917145408ca9e798b163868f74a1e0737d9d5a287fdf11482d01eaa48"
+      "sha256": "26485d03abc26f9ef714d397270be6d4246726e1df43d765f3af7b75aa51d407"
     },
     {
       "path": "public/native/receiver-verifier.v129.manifest.json",
-      "sha256": "e828a1d9b04e9f0acfabc2e016c0831ca91ba54710128baa9864b44aa451978e"
+      "sha256": "c666d477763d936c440f10e706052dda7f868dbb8a1e34daab1806c57a4968b9"
     },
     {
       "path": "public/native/receiver-verifier.v129.mjs",
-      "sha256": "db6dbc06da5d4b32d6a60aae91c3b6580aa36af8d5add1c9bb768ae655af6304"
+      "sha256": "2c484fb892157d00e5cf3814578fc38979a073e61319e5cfb9e97eb028a7d0c0"
     },
     {
       "path": "public/native/vault.v1.manifest.json",
-      "sha256": "9f948702bab6537a41b1dcb9903363521897af9770e6c786d22cd8b10c5833d3"
+      "sha256": "3a4aff6f4506adece968e1bccf431d5b70f33a37a3a81be86ae502a6d73e3de8"
     },
     {
       "path": "public/native/vault.v1.mjs",
@@ -2248,7 +2248,7 @@
     },
     {
       "path": "src/receiz/native-transport.ts",
-      "sha256": "6de8a6e9a9e31e36a180ee824090d99c55db9a42fdf366a8161d9e637d04efdd"
+      "sha256": "8543aca461c14ee091866f8fc8bc2f330644ee6eb3cf2bec6f06e53a1ae592c3"
     },
     {
       "path": "src/receiz/neuron-funding.ts",
@@ -2445,20 +2445,20 @@
   ],
   "files": {
     "inspector.js": {
-      "sha256": "bb761f347b5db7b9083fb5f8b40aaeb7b15c0098ecae2ce2bfdf9bc5139760f8",
-      "bytes": 11810328
+      "sha256": "0436824e957047143b8fa4d32ee24b97cccee8a3e99a06b77ca9b6662da0adf7",
+      "bytes": 11876340
     },
     "inspector.js.map": {
-      "sha256": "1feedc37c731e60972fb3227b2f402831642eb7877a269371a52111b1f48b842",
-      "bytes": 31101898
+      "sha256": "db1abe8ea346ea5b43d7c5c941ff770980601f28678e9d2de1381201fcbd5bf1",
+      "bytes": 31259511
     },
     "verify.mjs": {
       "sha256": "5919018a1272cd6eebab55988cd22a02a6e7e4397947cd8e51c6cf37e4eefc5e",
       "bytes": 1635
     },
     "verify.html": {
-      "sha256": "d6b59e4e47a50d40d3139276659b0c9a0fe8220e69298ab5c80ab0b45430fc1d",
-      "bytes": 11815178
+      "sha256": "d35f602aa301c9c33be7165890c2227d1042515ff2ff2d6c3613f142289a18f7",
+      "bytes": 11881190
     },
     "README.txt": {
       "sha256": "69230c971b734b723cf1af67da1e32c3f97129f78860af2e951c6f059fb09ffc",
@@ -2525,7 +2525,7 @@
       "bytes": 1176
     },
     "THIRD_PARTY_NOTICES.md": {
-      "sha256": "6513469161bf4edf7ac212bd923440b531a62a3527d000a1b039cd43e8f1bcec",
+      "sha256": "51657e5f2c40a771fb1cea1dd2396fa87cc6122b424d087ce640f70ec6a497fd",
       "bytes": 6458
     }
   }

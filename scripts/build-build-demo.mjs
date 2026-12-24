@@ -15,6 +15,11 @@ export async function buildBuildDemo(directory='public/build-demo/v129'){
   // discard the unused live issuer (including its storage and network
   // dependencies). Fail closed if the pinned SDK initialization changes.
   name:'fixture-read-only-kai',setup(builder){
+   // The v131 SDK re-exports financial math with an embedded live issuer.
+   // The fixture only reads sealed Notes. Drop the unused module in this build.
+   builder.onResolve({filter:/^\.\/accountFinancialMath\.generated\.js$/},({resolveDir,path})=>({
+    path:resolve(resolveDir,path),sideEffects:false,
+   }));
    builder.onLoad({filter:/\/v124Kai\.[jt]s$/},async({path})=>{
     const source=await readFile(path,'utf8');
     const contents=source.replace('const issueLiveKai = sharedIssuer();','const issueLiveKai = /* @__PURE__ */ sharedIssuer();')

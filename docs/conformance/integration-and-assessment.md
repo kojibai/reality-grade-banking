@@ -37,7 +37,7 @@ or claimed conformance fields are never accepted as authority.
 
 Use Node.js 24 or later and the checked-in lockfile. The documented Node
 commands use native TypeScript stripping and the public installed package
-exports. Receiz SDK, MCP and agent skills use the pinned release 130.2.0;
+exports. Receiz SDK, MCP and agent skills use the pinned release 131.0.0;
 registry/ruleset and operation-matrix coordinates are in the receiving profile.
 
 ```sh

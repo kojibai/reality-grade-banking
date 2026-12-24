@@ -5,7 +5,7 @@
 [![Verify reference](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/kojibai/reality-grade-banking/actions/workflows/verify.yml)
 [![GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2349d8.svg)](LICENSE)
 [![Bankeiz 15.0.0](https://img.shields.io/badge/Bankeiz-15.0.0-2349d8.svg)](docs/releases/15.0.0.md)
-[![Receiz v130.2.0](https://img.shields.io/badge/Receiz-130.2.0-2349d8.svg)](package.json)
+[![Receiz v131.0.0](https://img.shields.io/badge/Receiz-131.0.0-2349d8.svg)](package.json)
 
 **An open architecture for economic life.**
 
@@ -195,13 +195,13 @@ qualification by label or weaken antirollback.
 ```mermaid
 flowchart LR
     ID["Device-held Receiz ID"] --> B["Bankeiz"]
-    B --> R["Receiz v130"]
+    B --> R["Receiz v131"]
     R --> O["Original sources and receipts"]
     O --> B
     O --> V["Independent receiving and verification"]
 ```
 
-The SDK, MCP server and agent skills are pinned together at **130.2.0**. The active
+The SDK, MCP server and agent skills are pinned together at **131.0.0**. The active
 [package and lockfile coordinates](public/integrations/receiz.json) accompany the registry bindings in
 [receiver-profile.json](institution/receiver-profile.json).
 

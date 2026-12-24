@@ -37,6 +37,8 @@ import {
   RECEIZ_V125_APPLICATION_OPERATION_MATRIX_DIGEST,
   RECEIZ_V126_APPLICATION_OPERATION_MATRIX,
   RECEIZ_V126_APPLICATION_OPERATION_MATRIX_DIGEST,
+  RECEIZ_V130_APPLICATION_OPERATION_MATRIX,
+  RECEIZ_V130_APPLICATION_OPERATION_MATRIX_DIGEST,
   RECEIZ_V129_APPLICATION_OPERATION_MATRIX,
   RECEIZ_V129_APPLICATION_OPERATION_MATRIX_DIGEST,
   RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX,
@@ -210,7 +212,8 @@ export function compileReceizAppContract(contract: ReceizAppContract, context: R
   const requiredCapabilities = sortedUnique(requiredRails.filter((rail) => rail in RECEIZ_OIDC_SCOPES_BY_RAIL));
   const targetSdkVersion = context.targetSdkVersion ?? RECEIZ_CURRENT_RELEASE_VERSION;
   const historicalV129 = /^129\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(targetSdkVersion);
-  const currentV127Operations = historicalV129 || targetSdkVersion === RECEIZ_CURRENT_RELEASE_VERSION || /^(?:127|130)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(targetSdkVersion);
+  const historicalV130 = /^130\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(targetSdkVersion);
+  const currentV127Operations = historicalV129 || historicalV130 || targetSdkVersion === RECEIZ_CURRENT_RELEASE_VERSION || /^(?:127|131)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(targetSdkVersion);
   const currentV126Operations = /^126\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(targetSdkVersion);
   const currentV125Operations = /^125\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(targetSdkVersion);
   const currentV124Operations = /^124\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(targetSdkVersion);
@@ -227,7 +230,8 @@ export function compileReceizAppContract(contract: ReceizAppContract, context: R
   const currentV113Operations = targetSdkVersion === "113.0.0";
   const currentV112Operations = targetSdkVersion === "112.0.0";
   const currentV111Operations = targetSdkVersion === "111.0.0";
-  const localProofMatrix = historicalV129 ? RECEIZ_V129_APPLICATION_OPERATION_MATRIX : RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX;
+  const localProofMatrix = historicalV129 ? RECEIZ_V129_APPLICATION_OPERATION_MATRIX
+    : historicalV130 ? RECEIZ_V130_APPLICATION_OPERATION_MATRIX : RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX;
   if (currentV127Operations && normalized.operations !== localProofMatrix) {
     throw new Error(historicalV129 ? "V129_APPLICATION_OPERATION_MATRIX_REQUIRED" : "V127_APPLICATION_OPERATION_MATRIX_REQUIRED");
   }
@@ -305,7 +309,8 @@ export function compileReceizAppContract(contract: ReceizAppContract, context: R
     },
     ...(currentV127Operations ? {
       operationAuthorityMatrix: localProofMatrix,
-      operationAuthorityMatrixDigest: historicalV129 ? RECEIZ_V129_APPLICATION_OPERATION_MATRIX_DIGEST : RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX_DIGEST,
+      operationAuthorityMatrixDigest: historicalV129 ? RECEIZ_V129_APPLICATION_OPERATION_MATRIX_DIGEST
+        : historicalV130 ? RECEIZ_V130_APPLICATION_OPERATION_MATRIX_DIGEST : RECEIZ_CURRENT_APPLICATION_OPERATION_MATRIX_DIGEST,
     } : currentV126Operations ? {
       operationAuthorityMatrix: RECEIZ_V126_APPLICATION_OPERATION_MATRIX,
       operationAuthorityMatrixDigest: RECEIZ_V126_APPLICATION_OPERATION_MATRIX_DIGEST,

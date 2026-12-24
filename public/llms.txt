@@ -8,7 +8,7 @@
 
 ## Bankeiz 15.0.0 · The proof-native economy is here.
 
-Reality-Grade Banking defines the open receiving standard. Bankeiz implements it on Receiz 130.2.0.
+Reality-Grade Banking defines the open receiving standard. Bankeiz implements it on Receiz 131.0.0.
 - [Release notes](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/15.0.0.md) — Held currency history, payment evidence, media continuity and independent verification.
 - [Full implementation evidence](https://github.com/kojibai/reality-grade-banking/blob/main/src/content/conformance-baseline.json) — File digests, named cases, results and durations for the recorded run.
 - [Application change inventory](https://github.com/kojibai/reality-grade-banking/blob/main/docs/releases/15.0.0-commit-inventory.json) — The published v14 baseline through the v15 application checkpoint.
