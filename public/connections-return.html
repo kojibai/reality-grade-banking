@@ -7,8 +7,9 @@
 <meta name="robots" content="noindex">
 <title>Return to Bankeiz</title>
 <style>
-:root{color-scheme:light dark;--page:#fcfbf8;--ink:#172b45;--surface:white;--line:#d4dce8}
-:root[data-bank-appearance=dark]{--page:#081527;--ink:#edf3ff;--surface:#1e2d41;--line:#344c6a}
+:root{color-scheme:light;--page:#fcfbf8;--ink:#172b45;--surface:white;--line:#d4dce8}
+@media(prefers-color-scheme:dark){:root:not([data-bank-appearance]){color-scheme:dark;--page:#081527;--ink:#edf3ff;--surface:#1e2d41;--line:#344c6a}}
+:root[data-bank-appearance=dark]{color-scheme:dark;--page:#081527;--ink:#edf3ff;--surface:#1e2d41;--line:#344c6a}
 body{margin:0;min-height:100svh;display:grid;place-items:center;color:var(--ink);background:var(--page);font:16px/1.5 system-ui,sans-serif}
 main{width:min(82vw,400px);padding:24px 0}h1{font-size:26px;letter-spacing:-.04em}
 button{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 18px;cursor:pointer}

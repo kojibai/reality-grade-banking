@@ -46,7 +46,15 @@ it.each(['/your-twin/','/action/'])('publishes %s with both sides, native conver
  }
  expect(doc.querySelector('[data-product-example=messages]')).not.toBeNull();
  const purchase=[...doc.querySelectorAll('a[data-business-checkout]')];
- expect(purchase.length).toBeGreaterThanOrEqual(3);
+ expect(doc.querySelector('.business-mobile-action')).toBeNull();
+ expect(doc.querySelector('.twin-hero')?.textContent).not.toMatch(/\bfree\b|subscribe/i);
+ expect(doc.querySelector('.twin-faq')?.textContent).toContain('No. Your Twin is included in Messages.');
+ for(const section of ['.twin-hero','.twin-close']){
+  expect(doc.querySelector(section+' a[href="/#account/messages/twin"]')?.textContent).toContain('Open your Twin');
+  expect(doc.querySelector(section)?.textContent).not.toContain('$149');
+ }
+ expect(purchase).toEqual([doc.querySelector('#business .business-offer [data-business-checkout]')]);
+ expect(doc.querySelector('#business .business-terms')?.textContent).toContain('Renews monthly until cancelled');
  for(const button of purchase)expect(button.getAttribute('href')).toBe('/#account/messages/business');
  expect(doc.querySelectorAll('[data-coop-twin]')).toHaveLength(1);
  expect(doc.querySelector('.coop-twin-top p')?.textContent).toContain('Twin Intelligence');

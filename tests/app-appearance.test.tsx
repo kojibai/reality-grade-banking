@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import {readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {expect,test} from 'vitest';
@@ -43,4 +45,20 @@ test('Identity appearance follows System, remembers overrides, and clears them w
   localStorage.removeItem(APP_APPEARANCE_KEY);
   window.dispatchEvent(new StorageEvent('storage',{key:APP_APPEARANCE_KEY}));
  }
+});
+
+test('every bank color used by public and app styles resolves in the shared dark theme',()=>{
+ const theme=readFileSync('src/styles/appearance.css','utf8').split('@media print')[0];
+ const defined=new Set(Array.from(theme.matchAll(/(--bank-[\w-]+)\s*:/g),match=>match[1]));
+ const missing=new Set<string>();
+ for(const root of ['src','public']){
+  for(const file of readdirSync(root,{recursive:true,encoding:'utf8'})){
+   if(!file.endsWith('.css'))continue;
+   const css=readFileSync(join(root,file),'utf8');
+   for(const [,name] of css.matchAll(/var\(\s*(--bank-[\w-]+)\s*,\s*(?:#|white\b|black\b|transparent\b|rgba?\(|hsla?\()/gi)){
+    if(!defined.has(name))missing.add(file+' uses '+name);
+   }
+  }
+ }
+ expect([...missing]).toEqual([]);
 });

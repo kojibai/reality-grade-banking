@@ -16,7 +16,7 @@ vi.mock('../src/features/ledger/Ledger', () => ({ Ledger: () => null }));
 // Route/modal tests use a local account fixture. Public discovery has its own
 // tests and must not make localhost requests while exercising navigation.
 vi.mock('../src/receiz/usePublicMarket', () => ({ usePublicMarket: (active:boolean,display:boolean) => {fixture.market(active,display);return { catalog: null, status: 'loading', refresh: async () => {} };} }));
-vi.mock('../src/features/messages/MessagesPanel',()=>({MessagesPanel:({active,initialBusinessRequest,initialRecipient}:{active:boolean;initialBusinessRequest?:{id:string}|null;initialRecipient?:{person:{userId:string}}|null})=><section data-messaging-active={String(active)} data-message-recipient={initialRecipient?.person.userId??''} data-business-entry={initialBusinessRequest?.id??''}><input aria-label="Retained message draft" defaultValue=""/></section>}));
+vi.mock('../src/features/messages/MessagesPanel',()=>({MessagesPanel:({active,initialTwin,initialBusinessRequest,initialRecipient}:{active:boolean;initialTwin?:boolean;initialBusinessRequest?:{id:string}|null;initialRecipient?:{person:{userId:string}}|null})=><section data-messaging-active={String(active)} data-twin-entry={String(initialTwin)} data-message-recipient={initialRecipient?.person.userId??''} data-business-entry={initialBusinessRequest?.id??''}><input aria-label="Retained message draft" defaultValue=""/></section>}));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 it('opens the chosen profile recipient after account admission without dropping the Message intent',async()=>{
  history.replaceState(null,'','/#account');const host=document.createElement('div'),root=createRoot(host);document.body.append(host);const profile=parsePublicProfile(profileFixture(),'alexmorgan');
@@ -157,6 +157,17 @@ it('retains the opened messaging session and unsent draft through close and brow
  history.replaceState(null,'','/#account');const host=document.createElement('div'),root=createRoot(host);document.body.append(host);
  try{await act(async()=>root.render(<App/>));expect(host.querySelector('[data-messaging-active]')).toBeNull();await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="Open your agent and messages"]')!.click());const input=host.querySelector<HTMLInputElement>('[aria-label="Retained message draft"]')!;expect(input).not.toBeNull();input.value='Keep this unsent question';history.replaceState(null,'','/#account');await act(async()=>dispatchEvent(new PopStateEvent('popstate')));expect(host.querySelector('[data-messaging-active]')?.getAttribute('data-messaging-active')).toBe('false');await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="Open your agent and messages"]')!.click());expect(host.querySelector('[aria-label="Retained message draft"]')).toBe(input);expect(input.value).toBe('Keep this unsent question');}
  finally{act(()=>root.unmount());host.remove();history.replaceState(null,'','/');}
+});
+
+it('keeps the personal Twin intent through cold entry without starting a Business review',async()=>{
+ history.replaceState(null,'','/#account/messages/twin');
+ const host=document.createElement('div'),root=createRoot(host);
+ document.body.append(host);
+ try{
+  await act(async()=>root.render(<App/>));
+  expect(location.hash).toBe('#account/messages/twin');
+  expect(host.querySelector('[data-twin-entry=true]')?.getAttribute('data-business-entry')).toBe('');
+ }finally{act(()=>root.unmount());host.remove();history.replaceState(null,'','/');}
 });
 
 it('opens the same native in-Messages Business review from the hero and mobile bar',async()=>{

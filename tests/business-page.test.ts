@@ -10,6 +10,8 @@ import {learningPages} from '../src/content/learning-pages.mjs';
 it('presents an actionable monthly offer and direct existing-account purchase intent without private scripts',()=>{
  const html=businessContent(),doc=new DOMParser().parseFromString(html,'text/html');
  expect(doc.querySelector('h1')?.textContent).toBe('From client brief to payment');
+ expect(doc.querySelectorAll('.business-mobile-action')).toHaveLength(1);
+ expect(doc.querySelector('.business-mobile-action a[data-business-checkout]')?.getAttribute('href')).toBe(businessOffer.checkoutHref);
  expect(doc.querySelector('.business-price')?.textContent).toContain('$149');
  expect(doc.querySelector('a[data-business-checkout]')?.getAttribute('href')).toBe(businessOffer.checkoutHref);
  expect(doc.body.textContent).toContain('7,500');expect(doc.body.textContent).toContain('$1,499/year');

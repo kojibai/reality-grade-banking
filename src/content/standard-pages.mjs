@@ -1312,7 +1312,7 @@ export const standardPages=[
       ],
       [
         "Does Business guarantee better trading access?",
-        "The optional Business subscription adds its stated agent and business tools. It does not independently establish asset rights, trade approval, liquidity or a financial execution result."
+        "Your Twin is included in Messages. The optional Business subscription adds financial tools and automation. It does not independently establish asset rights, trade approval, liquidity or a financial execution result."
       ]
     ],
     "action": "Explore original assets",

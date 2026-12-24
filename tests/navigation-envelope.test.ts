@@ -38,6 +38,16 @@ it('stores the home navigation in fewer HTML-safe characters with the same exact
  expect(()=>decodeNavigationEnvelope({...home,compressedBytes:0})).toThrow('NAVIGATION_ENVELOPE_INVALID');
 });
 
+it('preserves all twelve repeated guide sections and their distinct links in the compact home packet',()=>{
+ const original=fixture();
+ const head=Array.from({length:12},(_,i)=>['<section>','<a href="/#account/messages/twin">Open your Twin</a>',i+'<a href="/#account/messages/business" data-business-checkout>Get Business</a></section>']).flat();
+ const nav={...original,bank:{...original.bank,head}};
+ const before=structuredClone(nav);
+ const compact=encodeNavigationEnvelope(nav,'',{preferSmaller:true,compactText:true});
+ expect(decodeNavigationEnvelope(compact)).toEqual({navigation:before,shared:''});
+ expect(nav).toEqual(before);
+});
+
 it('restores the same exact navigation on browsers without native base64 decoding',()=>{
  const nav=fixture(),encoded=encodeNavigationEnvelope(nav,'');
  const native=Object.getOwnPropertyDescriptor(Uint8Array,'fromBase64');

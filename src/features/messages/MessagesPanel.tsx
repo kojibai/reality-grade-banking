@@ -84,6 +84,7 @@ export interface MessagesPanelProps {
   initialNotification?:NotificationTarget|null;
   initialEmailMessage?:EmailMessageObservation|null;
   initialMeeting?:MeetingEntry|null;
+  initialTwin?:boolean;
   initialBusinessRequest?:{id:string;start?:BusinessStart}|null;
   onBusinessConsumed?:(id:string)=>void;
 }
@@ -133,7 +134,7 @@ const TwinAccessExchange=memo(function TwinAccessExchange({row,onUpgrade,guide,p
     <li><strong>Get the money admin off your evening.</strong> Turn the records you bring into a useful summary, working document or handover you can review.</li>
     <li><strong>Work through the next money move.</strong> Compare an upcoming cost or prepare a supported payment to people or employees. Review the recipient, amount and action before approving it.</li>
     <li><strong>Keep clients moving while you work.</strong> Set up answers to payment questions, your domain and team routes. Keep the supported context connected across conforming apps.</li>
-  </ul><p>Ask here with the background you choose. Set up your agent, client payment answers, domain and team routes in the same account. Keep your ID, messages and history. Core banking remains available; Business is an optional addition for the extra money work.</p><p><strong>Business — $149/month.</strong> Renews monthly until cancelled. Review the plan before paying. Your core proof objects, ownership and supported value stay free.</p></details>{button}</div>;
+  </ul><p>Ask here with the background you choose. Set up your agent, client payment answers, domain and team routes in the same account. Keep your ID, messages and history. Your Twin is included in Messages. Business adds optional financial tools.</p><p><strong>Business — $149/month.</strong> Renews monthly until cancelled. Review the plan before paying. Your core proof objects, ownership and supported value stay free.</p></details>{button}</div>;
   return <div className="bank-twin-exchange"><div className="bank-message-own">{row.question}</div>{reply}{row.answer&&guide}</div>;
 });
 function ConversationAvatar({row,owner}:{row:ChatConversation;owner:string}){
@@ -177,7 +178,7 @@ function pollMessages(refresh:()=>void,remaining:number){
  return ()=>window.clearTimeout(timer);
 }
 type TwinRecords=ReadonlyArray<{id:string;title:string;text:string}>;
-function MessagesSession({identity,active,onClose,onOpen,onVisit,onReceive,onRefresh,onPreparePayment,heldLedger,twinContextRecords=[],initialRecipient,initialNotification,initialEmailMessage,initialMeeting,initialBusinessRequest,onBusinessConsumed}:MessagesPanelProps){
+function MessagesSession({identity,active,onClose,onOpen,onVisit,onReceive,onRefresh,onPreparePayment,heldLedger,twinContextRecords=[],initialRecipient,initialNotification,initialEmailMessage,initialMeeting,initialTwin,initialBusinessRequest,onBusinessConsumed}:MessagesPanelProps){
   const [organizerEntry,setOrganizerEntry]=useState<OrganizerEntry|null>(null),[lastOrganizerEntry,setLastOrganizerEntry]=useState<OrganizerEntry|null>(null);
   const messagesHost=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -209,7 +210,7 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onReceive,onRef
   const heldStart=retainedTwin?.threads.find(row=>row.threadKey===retainedTwin.selectedThreadKey);
   const connectedOwner=useRef(retained?.accountUid??null);
   const [api,setApi]=useState<NativeMessaging|null>(null),[consent,setConsent]=useState<'checking'|'needed'|'ready'|'error'>('checking');
-  const [twinFirst,setTwinFirst]=useState(()=>identity.knownTwinAccess?.()===true),viewChosen=useRef(!!initialBusinessRequest||!!initialMeeting);
+  const [twinFirst,setTwinFirst]=useState(()=>identity.knownTwinAccess?.()===true),viewChosen=useRef(!!initialTwin||!!initialBusinessRequest||!!initialMeeting);
   const businessRequests=useRef(new Set<string>()),businessEntryApproval=useRef(!!initialBusinessRequest);
   if(initialBusinessRequest)businessEntryApproval.current=true;
   const verifiedEmailEntry=!!identity.walletReceivingAddress?.()&&isVerifiedEmailMessageEntry(initialEmailMessage,identity.walletReceivingAddress());
@@ -219,7 +220,7 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onReceive,onRef
   const [businessReviewLanding,setBusinessReviewLanding]=useState<string|undefined>();
   const [businessStart,setBusinessStart]=useState<BusinessStart|null>(()=>initialBusinessRequest?initialBusinessRequest.start??BUSINESS_FIRST_TASK:null);
   const [upgradeOpen,setUpgradeOpen]=useState(false),[upgradeQuestion,setUpgradeQuestion]=useState<string|null>(null),[twinAccessQuestions,setTwinAccessQuestions]=useState<TwinAccessQuestion[]>(()=>retained?.twinAccessQuestions?.filter(row=>!twinFirst||!!row.answer)??[]);
-  const [mode,setMode]=useState<Mode>(()=>initialBusinessRequest||twinFirst||!entryApproved&&!entryNotification&&(!retained?.inbox.length||twinAccessQuestions.length)?'twin':'inbox'),[inbox,setInbox]=useState<ChatConversation[]>(()=>retained?.inbox??[]),[selected,setSelected]=useState<ChatConversation|null>(null),[page,setPage]=useState<ChatPage|null>(null);
+  const [mode,setMode]=useState<Mode>(()=>initialTwin||initialBusinessRequest||twinFirst||!entryApproved&&!entryNotification&&(!retained?.inbox.length||twinAccessQuestions.length)?'twin':'inbox'),[inbox,setInbox]=useState<ChatConversation[]>(()=>retained?.inbox??[]),[selected,setSelected]=useState<ChatConversation|null>(null),[page,setPage]=useState<ChatPage|null>(null);
   const [relationshipWorkspace,setRelationshipWorkspace]=useState<{conversationId:string;threadKey:string}|null>(null),[relationshipTab,setRelationshipTab]=useState<RelationshipWorkspaceTab>('twin');
   const workspaceReturnKey=useRef<string|null>(null),fileContextDirty=useRef(false);
   const [readError,setReadError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[olderBusy,setOlderBusy]=useState(false);
@@ -1072,6 +1073,12 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onReceive,onRef
     }).catch(()=>{});
     return()=>{closed=true;};
   },[active,pageVisible,api,ownHandle,identity,settings,consent,twinWorkspaceOpen]);
+  const selectMessageView=(view:Mode)=>{setOrganizerEntry(null);chooseView();setUpgradeOpen(false);setMode(view);setNotice('');};
+  // The public Twin link selects the same private conversation as the tab.
+  // It never grants access, submits a prompt or opens the Business review.
+  useLayoutEffect(()=>{
+    if(initialTwin&&active){selectMessageView('twin');setTwinWorkspaceOpen(false);}
+  },[initialTwin,active]);
   const openTwinSettings=()=>{chooseView();setTwinWorkspaceTab('settings');setTwinWorkspaceOpen(true);};
   const reviewUpgrade=useCallback((question:string)=>{setUpgradeQuestion(question);setUpgradeOpen(true);},[]);
   const destinations:TwinDirections={
@@ -1124,7 +1131,7 @@ function MessagesSession({identity,active,onClose,onOpen,onVisit,onReceive,onRef
   const messageContact=(person:ChatPerson)=>{setOrganizerEntry(null);if(!api)return;const known=api.knownConversations().find(row=>row.kind==='dm'&&row.members.some(member=>member.kind==='user'&&member.userId===person.userId));if(known)pick(known);else{chooseView();setPicked([person]);setMode('new');void createConversation([person]);}};
   return <div className="bank-messages-host" ref={messagesHost}><Sheet className="bank-messages-sheet" title={twinWorkspaceOpen&&mode==='twin'&&!organizerEntry?'Your Twin':organizerEntry?organizerEntry.view==='calendar'||organizerEntry.view==='appointment'?'Calendar':'Contacts':title} active={active} onClose={onClose}><section className="bank-messaging" aria-label="Your agent and messages">
     {consent==='needed'&&(mode!=='twin'||twinFirst||twinWorkspaceOpen)?<div className="bank-messaging-consent"><BankMark/><h3>Your conversations,<br/>through your ID.</h3><p>Use your existing Receiz messages, groups, calls and agent through this ID. Nothing sent until you send.</p><button className="primary-button" type="button" onClick={()=>void connect(true)}>Enable messages<ArrowUpRight size={17}/></button>{!twinFirst&&<button type="button" onClick={()=>{chooseView();setTwinWorkspaceOpen(false);setMode('twin');}}>Talk to your Twin offline</button>}</div>:<>
-      {(mode!=='call'&&mode!=='new'||organizerEntry)&&<MessageNavigation twinFirst={twinFirst} mode={mode} organizing={!!organizerEntry} organizerView={organizerEntry?.view} hasOrganizer={!!identity.organizer} onWarmOrganizer={()=>{void preloadMessageOrganizer();}} onOrganizer={openOrganizer} onView={view=>{setOrganizerEntry(null);chooseView();setUpgradeOpen(false);setMode(view);setNotice('');}} onNew={()=>{setOrganizerEntry(null);chooseView();setMode('new');setNotice('');}}><NotificationsControl api={api}/></MessageNavigation>}
+      {(mode!=='call'&&mode!=='new'||organizerEntry)&&<MessageNavigation twinFirst={twinFirst} mode={mode} organizing={!!organizerEntry} organizerView={organizerEntry?.view} hasOrganizer={!!identity.organizer} onWarmOrganizer={()=>{void preloadMessageOrganizer();}} onOrganizer={openOrganizer} onView={selectMessageView} onNew={()=>{setOrganizerEntry(null);chooseView();setMode('new');setNotice('');}}><NotificationsControl api={api}/></MessageNavigation>}
       {lastOrganizerEntry&&OrganizerPanel&&<OrganizerPanel identity={identity} entry={lastOrganizerEntry} active={active&&!!organizerEntry} onBack={()=>{organizerIntent.current++;setOrganizerEntry(null);}} onMessage={messageContact} onEmailMessage={messageEmailContact} onOpenConversation={openContactConversation}/> }
       <div className="bank-message-views" hidden={!!organizerEntry}>
       {mode==='twin'&&twinWorkspaceOpen&&(!!ownSettings||consent!=='checking')&&<Suspense fallback={<div className="bank-twin-opening"><button type="button" onClick={()=>setTwinWorkspaceOpen(false)}><ChevronLeft size={15}/>Conversation</button><nav aria-label="Twin controls">{(['settings','mind','work','embed'] as const).map(tab=><button type="button" key={tab} aria-current={twinWorkspaceTab===tab?'page':undefined} onClick={()=>setTwinWorkspaceTab(tab)}>{tab==='embed'?'Add to website':tab[0].toUpperCase()+tab.slice(1)}</button>)}</nav><TwinWorkspaceOpening view={twinWorkspaceTab} active={active&&!organizerEntry}/></div>}><TwinWorkspacePanel key={identity.binding.artifactSha256} workAccess={!!agentEntitled} onWorkUpgraded={()=>{setTwinFirst(true);finishLocalReview();}} identity={identity} accountUid={api?.accountUid??accountUid??''} heldConversations={heldMindConversations} heldLedger={heldLedger} onWorkContact={(email,displayName)=>openOrganizer('person',undefined,{email,displayName})} initialTab={twinWorkspaceTab} active={active&&!organizerEntry} onBack={()=>setTwinWorkspaceOpen(false)}/></Suspense>}

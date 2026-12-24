@@ -101,6 +101,8 @@ const { css: publicCss, js:publicJs, cssUrl, jsUrl } = await learnAssets();
 const chargedArtworkCss=await readFile('src/styles/charged-artwork.css','utf8');
 await writeFile('dist/404.html',await renderNotFoundPage(publicCss,footerAppearanceCss,chargedArtworkCss));
 await writePublicSdkSchemas('dist');
+const constitutionReader='vote/constitution-zero/index.html';
+await writeFile('dist/'+constitutionReader,withAppAppearance(await readFile('public/'+constitutionReader,'utf8')));
 const originalsAssets=await writeOriginalsQualificationAssets('dist');
 const valueAssets = await writeValueExplainerAssets('dist');
 const sceneCss=await readFile('public/learn/scenes.css','utf8');

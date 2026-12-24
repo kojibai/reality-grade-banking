@@ -343,6 +343,7 @@ const sw = await readFile('dist/sw.js', 'utf8'); assert.ok(sw.includes('qr-decod
 const uniqueImages=new Set(),uniqueTitles=new Set(),uniqueDescriptions=new Set();
 for(const page of publicPages){
  const html=await readFile(`dist${page.path}index.html`,'utf8'),head=html.match(/<head>([\s\S]+?)<\/head>/)[1],image=socialImages.images[page.path],bytes=await readFile('dist'+image.url),url=publicOrigin+page.path;
+ assert.equal(html.match(/class="business-mobile-action"/g)?.length??0,page.path==='/business/'?1:0,page.path+' sticky Business offer');
  for(const [link,attributes,label] of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)){
   if(!attributes.includes('data-business-checkout')&&!/^\s*Get Business\b/.test(label))continue;
   assert.ok(attributes.includes('data-business-checkout')&&attributes.includes(`href="${businessOffer.checkoutHref}"`),`Business checkout on ${page.path}: ${link.slice(0,160)}`);

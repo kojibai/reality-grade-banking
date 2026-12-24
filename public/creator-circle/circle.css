@@ -46,7 +46,7 @@ input{accent-color:var(--blue);width:100%;margin:6px 0 10px;height:34px}hr{borde
 output{display:block;font-size:clamp(40px,5.2vw,74px);font-weight:600;letter-spacing:-.062em;color:var(--blue);margin:4px 0}
 #math,#next{font-size:15px}#kit,.faq{border-top:1px solid var(--line)}
 .kit{align-items:start;margin-top:42px}
-.topics{gap:7px;flex-wrap:wrap}.topics button{padding:12px 16px;border:1px solid var(--line);border-radius:32px;font-size:14px}.topics [aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.topics{gap:7px;flex-wrap:wrap}.topics button{padding:12px 16px;border:1px solid var(--line);border-radius:32px;font-size:14px}.topics [aria-pressed=true]{background:var(--bank-action,var(--ink));color:var(--bank-action-text,var(--paper))}
 .kit h3{margin:26px 0 16px}.post{background:var(--bank-surface,#eaf0ff)}.post p{white-space:pre-line;color:var(--ink);margin:20px 0 10px}.post .minor{margin-bottom:0}.post .under{margin:12px 12px 4px 0}.tools{margin-top:46px;justify-content:flex-start;border-color:var(--line)}
 summary{font-size:clamp(18px,2vw,25px);cursor:pointer;letter-spacing:-.035em;padding:23px 0;list-style:none;display:flex;justify-content:space-between;gap:22px}summary::-webkit-details-marker{display:none}summary:after{content:"+"}details[open] summary:after{content:"−"}
 details{border-bottom:1px solid var(--line)}details p{max-width:70ch;margin-bottom:24px;font-size:17px}

@@ -12,6 +12,12 @@ it('preserves the selected chat recipient by stable account ID across a payment 
  expect(parseRoute('#account/send/to/not-an-account/mira').sheet).not.toHaveProperty('recipient');
 });
 
+it('opens the free Twin in Messages without a Business review',()=>{
+ const route=parseRoute('#account/messages/twin');
+ expect(route).toEqual({panel:'account',sheet:{kind:'messages',twin:true}});
+ expect(routeHash(route.panel,route.sheet)).toBe('#account/messages/twin');
+ expect(parseRoute('#account/messages').sheet).toEqual({kind:'messages'});
+});
 it('preserves the explicit assistant Business entry until the opening request is consumed',()=>{const route=parseRoute('#account/messages/business');expect(route).toEqual({panel:'account',sheet:{kind:'messages',business:true}});expect(routeHash(route.panel,route.sheet)).toBe('#account/messages/business');});
 
 it('roundtrips an explicit nested Create Vault entry without changing ordinary identity',()=>{const sheet={kind:'profile' as const,vaults:'create' as const};expect(routeHash('account',sheet)).toBe('#account/profile/vaults/create');expect(parseRoute(routeHash('account',sheet))).toEqual({panel:'account',sheet});expect(parseRoute('#account/profile')).toEqual({panel:'account',sheet:{kind:'profile'}});expect(parseRoute('#account/profile/vaults/unknown').sheet).toEqual({kind:'profile'});});

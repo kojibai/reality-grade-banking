@@ -448,6 +448,48 @@ try{
    results.push({gate:'originals-value-step-theme',colorScheme,width:440});
   }finally{await context.close();}
  }
+ // The subscription bar and embedded product examples paint before scripts run.
+ for(const colorScheme of ['dark','light']){
+  const context=await browser.newContext({viewport:{width:440,height:830},colorScheme,javaScriptEnabled:false,serviceWorkers:'block'});
+  const page=await context.newPage();
+  try{
+   for(const path of ['/your-twin/','/action/','/in-action/','/business/','/fit/','/business/for/developers/']){
+    await page.goto(origin+path);
+    const bar=page.locator('.business-mobile-action');
+    if(path!=='/business/'){
+     assert.equal(await bar.count(),0,path+' leaves the content unobstructed');
+     assert.ok(await page.locator('main a[href="/#account/messages/twin"]:not([data-business-checkout])').count()>0,path+' offers the free Twin');
+    }else{
+     await bar.waitFor();
+     const actual=await bar.evaluate(node=>[
+      getComputedStyle(node).backgroundColor,
+      getComputedStyle(node.querySelector('strong')).color,
+      getComputedStyle(node.querySelector('small')).color,
+     ]);
+     assert.deepEqual(actual,colorScheme==='dark'
+      ?['rgb(16, 32, 57)','rgb(238, 244, 255)','rgb(200, 215, 238)']
+      :['rgba(251, 252, 254, 0.96)','rgb(23, 43, 69)','rgb(102, 115, 134)'],path+' mobile subscription contrast');
+    }
+    if(path==='/your-twin/'&&colorScheme==='dark'){
+     const examples=await page.locator('.agent-workflow-done,.agent-workflow-client>div,.agent-workflow-steps button[aria-pressed=true]').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
+     assert.ok(examples.length>0&&examples.every(color=>['rgb(16, 32, 57)','rgb(21, 40, 67)','rgb(38, 58, 88)'].includes(color)),'Twin examples follow the dark palette');
+    }
+   }
+   if(colorScheme==='dark'){
+    for(const [path,selector,expected] of [
+     ['/creator-circle/','.topics [aria-pressed=true]','rgb(54, 91, 209)'],
+     ['/schemas/','.schema-content pre','rgb(21, 40, 67)'],
+     ['/vote/constitution-zero/','main','rgb(16, 32, 57)'],
+     ['/connections-return.html','body','rgb(8, 21, 39)'],
+    ]){
+     await page.goto(origin+path);
+     const background=await page.locator(selector).first().evaluate(node=>getComputedStyle(node).backgroundColor);
+     assert.equal(background,expected,path+' dark surface');
+    }
+   }
+   results.push({gate:'business-mobile-appearance',colorScheme,width:440});
+  }finally{await context.close();}
+ }
  // A complete Together story and its Twin must fit without lateral scroll.
  for(const width of [320,390,768,900,1200]){
   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block'}),page=await context.newPage();
@@ -480,7 +522,9 @@ try{
    const bounds=await page.evaluate(()=>({top:document.querySelector('#conversation').getBoundingClientRect().top,header:document.querySelector('.learn-header').getBoundingClientRect().bottom}));
    assert.ok(bounds.top>=bounds.header-1&&bounds.top<=bounds.header+35,entry.path+' lands directly at the Twin below the header at '+width);
    if(entry.twinSales){
-    assert.ok(await page.locator('[data-business-checkout]').count()>=3,'Every sales page offers the existing Business path');
+    assert.equal(await page.locator('.twin-hero a[href="/#account/messages/twin"]').count(),1,'Open the free Twin from the introduction');
+    assert.equal(await page.locator('.business-mobile-action').count(),0);
+    assert.equal(await page.locator('[data-business-checkout]').count(),1,'Only the optional Business card opens payment review');
     assert.equal(await page.locator('[data-business-checkout]:not([href="/#account/messages/business"])').count(),0,'Get Business must use the existing reviewed payment destination');
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await invitation.click();
     const repeat=await page.evaluate(()=>({top:document.querySelector('#conversation').getBoundingClientRect().top,header:document.querySelector('.learn-header').getBoundingClientRect().bottom}));

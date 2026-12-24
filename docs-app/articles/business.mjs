@@ -308,7 +308,7 @@ export default [
       "blocks": [
         {
           "type": "paragraph",
-          "text": "Messages, calls, core banking, proof objects, ownership and supported value remain available without Business. Business adds the agent’s extra intelligence, automation and business tools. The current authored offer is $149/month or $1,499/year, with 7,500 monthly intelligence credits. Bankeiz meters usage. Read the exact secure-payment terms before paying. An existing Receiz identity and subscription remain the same throughout this flow."
+          "text": "Your Twin is included in Messages. Calls, core banking, proof objects, ownership and supported value remain available without Business. Business adds the agent’s extra intelligence, automation and business tools. The current authored offer is $149/month or $1,499/year, with 7,500 monthly intelligence credits. Bankeiz meters usage. Read the exact secure-payment terms before paying. An existing Receiz identity and subscription remain the same throughout this flow."
         }
       ]
     },

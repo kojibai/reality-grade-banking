@@ -18,7 +18,7 @@ export default [
       "blocks": [
         {
           "type": "paragraph",
-          "text": "Use Messages when the discussion, person and next action should stay together. Conversations use your existing Receiz ID and its direct/group history. From your account, choose the message icon beside Account settings; its accessible name is Open your agent and messages. If shown, choose Enable messages. Select Messages to open the inbox; Your agent is the separate owner-Twin conversation. Messages and calls are included with the account. Business supplies its own optional agent access."
+          "text": "Your Twin is included in Messages. Ask a question or check a calculation on your device. Use Messages when the discussion, person and next action should stay together. Conversations use your existing Receiz ID and its direct/group history. From your account, choose the message icon beside Account settings; its accessible name is Open your agent and messages. If shown, choose Enable messages. Select Messages to open the inbox; Your agent is the separate owner-Twin conversation. Messages and calls are included with the account. Business supplies its own optional agent access."
         }
       ]
     },
@@ -306,7 +306,7 @@ export default [
 {
   "slug": "calendar-booking",
   "title": "Plan appointments and share a booking link",
-  "summary": "Set availability, choose free or priced appointments, book through Calendar or a Business Twin and inspect the same appointment, payment and record.",
+  "summary": "Set availability, choose free or priced appointments, book through Calendar or conversational booking with Business and inspect the same appointment, payment and record.",
   "group": "People & meetings",
   "related": [
     "contacts",
@@ -622,7 +622,7 @@ export default [
       "blocks": [
         {
           "type": "paragraph",
-          "text": "Use a meeting when the discussion, people, agreement and payment should remain connected. Video, audio, chat, appointments, payments and your meeting record work with your account. Business adds the optional Twin and its actual plan/permissions. Start from Calendar’s Meet now, or include a meeting link in an appointment. The public meeting walkthrough is a labeled example; your own meeting starts through the account or actual invitation."
+          "text": "Use a meeting when the discussion, people, agreement and payment should remain connected. Video, audio, chat, appointments, payments and your meeting record work with your account. Your Twin is included in Messages. In-meeting assistance uses Business access and the permissions you grant. Start from Calendar’s Meet now, or include a meeting link in an appointment. The public meeting walkthrough is a labeled example; your own meeting starts through the account or actual invitation."
         }
       ]
     },

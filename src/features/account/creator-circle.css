@@ -3,7 +3,7 @@
 .creator-panel :is(p,small){color:var(--bank-text-secondary);margin:12px 0}
 .creator-panel .primary-button,.creator-panel .secondary-button{margin:6px 0}
 .creator-panel .text-button{min-height:40px;display:inline-flex;align-items:center;gap:6px}
-.creator-panel details,.creator-panel section{border-top:1px solid var(--bank-border,#8392a55c);padding:17px 0}
+.creator-panel details,.creator-panel section{border-top:1px solid var(--bank-line,#8392a55c);padding:17px 0}
 .creator-panel summary{cursor:pointer;font-weight:600}
 .creator-panel select{font:inherit;border-radius:10px;padding:10px;width:100%;margin-top:12px}
 .creator-panel ul{list-style:none;margin:0;padding:0}

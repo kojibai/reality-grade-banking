@@ -303,7 +303,7 @@ export const clientWorkGuides = [
         bullets: []
       }
     ],
-    bankeiz: "Calendar and booking links keep the appointment details together. Available times are shown in the guest’s displayed timezone, and the guest can inspect it before choosing. Messages can help prepare the invitation wording. With the relevant Business and Twin access, conversational booking uses the configured offers; confirmation and any priced appointment’s payment review remain explicit steps.",
+    bankeiz: "Calendar and booking links keep the appointment details together. Available times are shown in the guest’s displayed timezone, and the guest can inspect it before choosing. Messages can help prepare the invitation wording. With Business booking enabled, your Twin uses the configured offers; confirmation and any priced appointment’s payment review remain explicit steps.",
     related: ["/learn/templates/coaching-session-follow-up/", "/learn/resources/ask-client-for-feedback/", "/book/", "/your-twin/"],
     keywords: ["how to schedule from a client conversation", "client meeting confirmation message", "meeting timezone confirmation"]
   },

@@ -35,7 +35,11 @@ it.each(businessFits)('keeps the complete public journey, offer and first task f
   const outcomes=[...doc.querySelectorAll('.business-offer>ul>li')].map(li=>li.textContent);
   expect(outcomes,fit.slug).toEqual(fit.benefits.map(([outcome])=>outcome));
   const actions=[...doc.querySelectorAll<HTMLAnchorElement>('a')].filter(a=>a.textContent?.trim().startsWith('Get Business'));
-  expect(actions.length,fit.slug).toBe(3);
+  expect(doc.querySelector('.business-mobile-action')).toBeNull();
+  expect(doc.querySelector('.fit-hero a[href="/#account/messages/twin"]')?.textContent).toContain('Open your Twin');
+  expect(doc.querySelector('.fit-hero')?.textContent).not.toMatch(/undefined|\$149|\bfree Twin\b/i);
+  expect(actions).toEqual([doc.querySelector('.fit-close .business-offer [data-business-checkout]')]);
+  expect(doc.querySelector('.fit-close .business-terms')?.textContent).toContain('Renews monthly until cancelled');
   for(const action of actions){
    expect(action.hasAttribute('data-business-checkout'),fit.slug).toBe(true);
    expect(action.getAttribute('href'),fit.slug).toBe(businessOffer.checkoutHref);
@@ -49,6 +53,8 @@ it.each(businessFits)('keeps the complete public journey, offer and first task f
 });
 it('filters locally, clears empty results and reinitializes after retained navigation',async()=>{
  document.body.innerHTML=directoryContent();init();init();
+ expect(document.querySelector('.business-mobile-action,[data-business-checkout]')).toBeNull();
+ expect(document.querySelector('.business-close a[href="/#account/messages/twin"]')).not.toBeNull();
  const input=document.querySelector<HTMLInputElement>('input[type="search"]')!;
  input.value='agency';input.dispatchEvent(new Event('input',{bubbles:true}));
  expect([...document.querySelectorAll<HTMLElement>('[data-fit]')].filter(item=>!item.hidden).length).toBeGreaterThan(0);

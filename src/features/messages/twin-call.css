@@ -1,4 +1,4 @@
-dialog.bank-bj-dialog,.bank-bj-mini {background:var(--bg,var(--bank-bg,#f6f8fc));color:var(--navy,var(--bank-text-primary,#102145));box-shadow:0 14px 50px #06133436;border:1px solid color-mix(in srgb,currentColor 15%,transparent);font:600 14px/1.3 system-ui,sans-serif}
+dialog.bank-bj-dialog,.bank-bj-mini {background:var(--bg,var(--bank-surface,#f6f8fc));color:var(--navy,var(--bank-text,#102145));box-shadow:0 14px 50px #06133436;border:1px solid color-mix(in srgb,currentColor 15%,transparent);font:600 14px/1.3 system-ui,sans-serif}
 dialog.bank-bj-dialog[open] {display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;width:min(100vw,432px);max-width:100vw;height:min(100dvh,748px);max-height:100dvh;overflow:hidden;border-radius:22px}
 dialog.bank-bj-dialog::backdrop {background:#06133480}
 dialog.bank-bj-dialog[open][data-call=true] {width:100%;max-width:none;height:100%;min-height:100dvh;max-height:none;border-radius:0;border:none;background:#08151f;color:#fff}
@@ -16,7 +16,7 @@ dialog.bank-bj-dialog[open][data-call=true] {width:100%;max-width:none;height:10
 
 /* Preserve this single browsing context through the native call handoff.
    The existing slow-connection fallback also releases older text embeds. */
-.bank-bj-dialog[data-call=true]>div {background:radial-gradient(ellipse at 48% 31%,#e4e9ec,#91a3b0 54%,#435565)}
+.bank-bj-dialog[data-call=true]>div {background:radial-gradient(ellipse at 48% 31%,var(--bank-surface-raised,#e4e9ec),var(--bank-surface,#91a3b0) 54%,var(--bank-page,#435565))}
 .bank-bj-dialog[data-call=true]>div>iframe[data-presented=false]:only-child {opacity:0;pointer-events:none}
 
 dialog.bank-bj-dialog>.bank-call-minimize,dialog.bank-bj-dialog>.bank-call-close {
