@@ -30,3 +30,42 @@ it('keeps a same-pulse revised public source visibly retained until its complete
   try { await act(async () => root.render(<Probe />)); expect(state.historyUpdating).toBe(true);expect(state.points.at(-1)?.usdCents).toBe(String(Math.round(state.source!.currentUsd*100))); }
   finally { act(() => root.unmount()); }
 });
+it('prices Analytics from the held Market pulse, advancing once per displayed pulse with external reads unavailable',async()=>{
+  const prepare=vi.fn().mockRejectedValue(Error('offline'));
+  vi.doMock('../node_modules/@receiz/sdk/dist/v124Kai.js',async importOriginal=>({
+    ...await importOriginal<typeof import('../node_modules/@receiz/sdk/dist/v124Kai.js')>(),prepareReceizKai:prepare,
+  }));
+  const {useMarketCapitalization,shippedMarketHistory}=await import('../src/receiz/market-projection/useMarketCapitalization');
+  const {publishMarketDisplaySource}=await import('../src/receiz/market-projection/display-source');
+  const {parseMarketCapSource}=await import('../src/receiz/market-projection/source');
+  const kai=await import('../src/receiz/display-kai');
+  const head=shippedMarketHistory().summary.serverPulse+70000;
+  let elapsed=0,observed:bigint|undefined;
+  vi.useFakeTimers();
+  vi.spyOn(performance,'now').mockImplementation(()=>elapsed);
+  vi.spyOn(kai,'observedKaiMicro').mockImplementation(()=>observed);
+  publishMarketDisplaySource({...parseMarketCapSource(sourceFile),serverPulse:head});
+  const fetch=vi.fn().mockRejectedValue(Error('offline'));vi.stubGlobal('fetch',fetch);
+  vi.stubGlobal('Worker',undefined);
+  const root=createRoot(document.createElement('div')),seen:number[]=[];
+  function Probe({floor,active}:{floor:number;active:boolean}){
+    const {pulse}=useMarketCapitalization('ALL',active,null,active,undefined,floor);
+    if(seen.at(-1)!==pulse)seen.push(pulse);
+    return null;
+  }
+  const render=(floor:number,active=true)=>act(async()=>root.render(<Probe floor={floor} active={active}/>));
+  const tick=(ms:number)=>act(async()=>{elapsed+=ms;await vi.advanceTimersByTimeAsync(ms);});
+  try{
+    await render(head);await render(head);await tick(1000);
+    expect(seen).toEqual([head]);
+    await tick(5000);expect(seen).toEqual([head,head+1]);
+    await render(head+5);expect(seen.at(-1)).toBe(head+5);
+    observed=BigInt(head+20)*1_000_000n;
+    await tick(1000);expect(seen.at(-1)).toBe(head+20);
+    await render(head);await tick(1000);
+    expect(seen).toEqual([head,head+1,head+5,head+20]);
+    expect(prepare).toHaveBeenCalledOnce();expect(fetch).not.toHaveBeenCalled();
+    await render(head,false);await tick(10000);
+    expect(seen.at(-1)).toBe(head+20);
+  }finally{act(()=>root.unmount());vi.restoreAllMocks();vi.doUnmock('../node_modules/@receiz/sdk/dist/v124Kai.js');}
+});

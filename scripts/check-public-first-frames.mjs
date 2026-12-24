@@ -91,6 +91,16 @@ try{
     const path=new URL(request.url()).pathname;
     if(['/learn/learn.css','/receiz-public-market.json','/receiz-public-sports.json','/api/bank/public-market/sports'].includes(path))redundant.push(path);
    });
+   let heldPricingPulse;
+   if(item.name==='analytics'){
+    // Replay a retained market reading newer than the document clock. Keep
+    // every API stalled so the page has to price the held inputs locally.
+    const held=JSON.parse(await readFile('public/receiz-public-capitalization.json','utf8'));
+    const history=JSON.parse(await readFile('public/receiz-public-share-chart-history.json','utf8'));
+    heldPricingPulse=Math.max(held.marketCapProjection.serverPulse,history.summary.serverPulse)+70000;
+    held.marketCapProjection.serverPulse=heldPricingPulse;
+    await interactive.addInitScript(value=>localStorage.setItem('receiz-bank-public-object-value-source-v1',value),JSON.stringify(held));
+   }
    const bookingReads=[];
    if(item.name==='booking')interactive.on('request',request=>{
     const url=new URL(request.url());
@@ -139,6 +149,19 @@ try{
     assert.equal(await tips.count(),1);
     await interactive.mouse.move(1,1);
     assert.equal(await tips.count(),0,'Hover ends on leaving the plot');
+    const asset=interactive.locator('#obs-assets tbody tr').first();
+    await asset.getByRole('button',{name:/^Inspect/}).tap();
+    const details=interactive.locator('#obs-assets .obs-asset-inspection');
+    await details.getByText('Valuation inputs and history',{exact:true}).tap();
+    const quote=details.locator('details[open] pre').first();
+    const first=JSON.parse(await quote.innerText());
+    assert.ok(first.valuationPulse>=heldPricingPulse,'Analytics must use the newer held Market pulse');
+    await interactive.waitForFunction(previous=>{
+     const pre=document.querySelector('#obs-assets .obs-asset-inspection details[open] pre');
+     return pre&&JSON.parse(pre.textContent).valuationPulse>previous;
+    },first.valuationPulse,{timeout:15000});
+    const displayed=await quote.evaluate(pre=>({value:JSON.parse(pre.textContent).quoteUsd,price:pre.closest('tr').previousElementSibling.cells[4].textContent}));
+    assert.equal(displayed.price,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(displayed.value));
     assert.deepEqual(errors,[]);
    }
    results.push({page:item.name,actualHTMLBeforeJavaScript:true,inlineStyles:true,APIsStalled:true,retainedDOM:true,errors});

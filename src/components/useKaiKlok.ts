@@ -1,43 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { observedKaiMicro } from '../receiz/display-kai';
-import { publicHistoryDisplayMicro } from '../receiz/market-projection/market-display-pulse';
-import { microPulsesFromElapsedUsV124 } from '../../node_modules/@receiz/sdk/dist/v124KaiBridge.generated.js';
+import {liveDisplaySource} from '../receiz/market-projection/market-display-pulse';
 import { kaiBoundary, type KaiBoundary } from './kai-klok-face';
 import { kaiPulseMotionFromMicro, KAI_PULSE_MOTION_MS } from './kai-klok-motion';
 
-// The Klok is a projection only. Never install a display value into the SDK.
-// Across a suspended or missing counter, only a newer observation can fill the gap.
-function liveSource(initialPulse?:number) {
-  let start=performance.now();
-  const held=initialPulse!==undefined&&Number.isSafeInteger(initialPulse)&&initialPulse>=0
-    ? BigInt(initialPulse)*1_000_000n : undefined;
-  if(typeof window==='undefined') {
-    const snapshot=held??publicHistoryDisplayMicro();
-    return () => snapshot;
-  }
-  // Currency charts use zero for identical static and hydration frames.
-  // Once active, start them at the shared reading or the shipped history.
-  let anchor=held===undefined||held===0n ? observedKaiMicro()??publicHistoryDisplayMicro() : held;
-  return (carried?:number) => {
-    const now=performance.now();
-    const elapsed=microPulsesFromElapsedUsV124(BigInt(Math.round(Math.max(0,now-start)*1000)));
-    const local=anchor+elapsed, observed=observedKaiMicro();
-    const next=carried!==undefined&&Number.isSafeInteger(carried)&&carried>=0
-      ? BigInt(carried)*1_000_000n : undefined;
-    const latest=next!==undefined&&(observed===undefined||next>observed)?next:observed;
-    if(latest!==undefined&&latest>local){
-      anchor=latest;
-      start=now;
-      return latest;
-    }
-    return local;
-  };
-}
-
 /** Only this small header subtree ticks; one boundary timer, no network. */
 export function useKaiKlok(active = true, initialPulse?: number) {
-  const sourceRef = useRef<ReturnType<typeof liveSource> | null>(null);
-  if (!sourceRef.current) sourceRef.current = liveSource(initialPulse);
+  const sourceRef = useRef<ReturnType<typeof liveDisplaySource> | null>(null);
+  if (!sourceRef.current) sourceRef.current = liveDisplaySource(initialPulse);
   const readPulseMotion = useCallback(() => {
     const before = performance.now(), micro = sourceRef.current!(), after = performance.now();
     return { ...kaiPulseMotionFromMicro(micro), sampledAt: (before + after) / 2 };

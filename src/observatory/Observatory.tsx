@@ -11,7 +11,6 @@ import {ledgerRecordTitle} from '../receiz/ledger-payment-records';
 import {shippedMarketHistory, useMarketCapitalization} from '../receiz/market-projection/useMarketCapitalization';
 import type {MarketHistorySnapshot} from '../receiz/market-projection/history';
 import {usePublicMarket} from '../receiz/usePublicMarket';
-import {useMarketDisplaySource} from '../receiz/market-projection/display-source';
 import {publicCatalogAtPulse} from '../receiz/market-projection/catalog-prices';
 import {activityTime, activityWindow, carriedActivityHistory, indexActivity, ledgerLink, periods, recentActivityRecord, sourceNames, type Period, type TimedRecord} from './activity';
 import type {ChartPeriod} from '../core/chart-history';
@@ -175,8 +174,8 @@ export function Observatory({network:heldNetwork,active,initialDirectory,initial
   const [capPeriod,setCapPeriod]=useState<ChartPeriod>('ALL');
   // Use Market's existing valuation clock and accepted pricing coverage.
   // An independently refreshing collectible feed cannot suspend held pricing.
-  const valuation=useMarketCapitalization(capPeriod,active,liveCatalog,active,initialMarketHistory);
-  const displaySource=useMarketDisplaySource();
+  const valuation=useMarketCapitalization(capPeriod,active,liveCatalog,active,initialMarketHistory,market.pulse);
+  const displaySource=market.pricingSource??null;
   const directoryAssets=useMemo(()=>hydrating?catalog.items:publicCatalogAtPulse(catalog,displaySource,valuation.pulse).items,
     [catalog,displaySource,hydrating,valuation.pulse]);
   const carriedHistory=initialMarketHistory??shippedMarketHistory();

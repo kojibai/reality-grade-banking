@@ -1,6 +1,7 @@
 import {preparedBankCatalogEnabled,preparedBankCatalogState,subscribePreparedBankCatalog} from '../prepared-bank-catalog';
 import { useCallback,useEffect,useLayoutEffect,useSyncExternalStore, useRef, useState } from 'react';
-import {marketDisplayPulse} from './market-display-pulse';
+import {prepareReceizKai} from '../../../node_modules/@receiz/sdk/dist/v124Kai.js';
+import {liveDisplaySource,marketDisplayPulse} from './market-display-pulse';
 import {readPublicMarketDocumentSeed,publicMarketDocumentHistory} from '../public-market-document-seed';
 import type { ChartPeriod } from '../../core/chart-history';
 import type{PublicMarketCatalog}from'../public-market';
@@ -23,10 +24,22 @@ function restore(): MarketHistorySnapshot {
   return fallback;
 }
 type WorkerInput={source:{ok:true;marketCapProjection:MarketCapSource};history:MarketHistorySnapshot;catalog:PublicMarketPricingCatalog|null;pulse:number};
-export function useMarketCapitalization(period: ChartPeriod, active: boolean,catalog:PublicMarketCatalog|null=null,sourceActive=active,initialHistory?:MarketHistorySnapshot) {
+export function useMarketCapitalization(period: ChartPeriod, active: boolean,catalog:PublicMarketCatalog|null=null,sourceActive=active,initialHistory?:MarketHistorySnapshot,directoryPulse?:number) {
   const preparedState=useSyncExternalStore(subscribePreparedBankCatalog,preparedBankCatalogState,preparedBankCatalogState),candidate=preparedState.value??preparedState.carried,cachedConflict=!!candidate?.fromCache&&!!catalog?.complete&&candidate.seed.catalog!==catalog,bank=!cachedConflict&&preparedBankCatalogEnabled()&&(sourceActive||preparedState.phase!=='idle'),packet=bank?preparedState.value:null,carried=bank?preparedState.carried:null,display=packet??carried,family=display??(sourceActive&&!cachedConflict?candidate:null),awaitingPrepared=bank&&preparedState.phase!=='fallback'&&!display;
   const preparedHistory=initialHistory??display?.history??(()=>{const seed=readPublicMarketDocumentSeed(),carried=seed&&publicMarketDocumentHistory(seed);return carried?.historyPolicy===SHARE_MARKET_HISTORY_POLICY?carried:undefined;})();
-  const [history,setHistory]=useState<MarketHistorySnapshot|null>(()=>preparedHistory??restore()),[fallbackSource,setFullSource]=useState<MarketCapSource|null>(retainedMarketDisplaySource),[pulse,setPulse]=useState(()=>marketDisplayPulse()),[status,setStatus]=useState<'cached'|'live'|'unavailable'>('cached');
+  const [history,setHistory]=useState<MarketHistorySnapshot|null>(()=>preparedHistory??restore()),[fallbackSource,setFullSource]=useState<MarketCapSource|null>(retainedMarketDisplaySource),[sample,setPulse]=useState(()=>marketDisplayPulse()),[status,setStatus]=useState<'cached'|'live'|'unavailable'>('cached');
+  // Analytics uses this existing tick for both its directory and the chart.
+  // Bind a newer accepted Market reading immediately, then measure only
+  // the elapsed session from that reading while the SDK is unavailable.
+  const directory=directoryPulse!==undefined;
+  const [readDirectory]=useState(()=>directory?liveDisplaySource():null);
+  const pulse=Math.max(sample,directoryPulse??0);
+  useLayoutEffect(()=>{
+    if(active&&readDirectory&&directoryPulse!==undefined){
+      const next=Number(readDirectory(directoryPulse)/1_000_000n);
+      setPulse(previous=>Math.max(previous,next));
+    }
+  },[active,readDirectory,directoryPulse]);
   const pendingPrepared=awaitingPrepared&&(!history||!catalog);
   // Pending preparation cannot erase a valid historical chart or pricing source.
   // A selected complete family still replaces every display operand together.
@@ -64,10 +77,20 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
   },[family?.seed,pendingPrepared,history,preparedHistory]);
   useEffect(()=>{
     if(!active)return;
-    const update=()=>{if(document.visibilityState==='visible')setPulse(marketDisplayPulse);};update();
+    let disposed=false;
+    const update=()=>{
+      if(disposed||document.visibilityState!=='visible')return;
+      if(!readDirectory){setPulse(marketDisplayPulse);return;}
+      const next=Number(readDirectory()/1_000_000n);
+      setPulse(previous=>Math.max(previous,next));
+    };
+    // SDK preparation reopens the local observation and refreshes an
+    // unmeasured interval. Keep the held quote visible throughout.
+    if(readDirectory)void prepareReceizKai().then(update,()=>{});
+    else update();
     const interval=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('focus',update);window.addEventListener('pageshow',update);
-    return()=>{clearInterval(interval);document.removeEventListener('visibilitychange',update);window.removeEventListener('focus',update);window.removeEventListener('pageshow',update);};
-  },[active]);
+    return()=>{disposed=true;clearInterval(interval);document.removeEventListener('visibilitychange',update);window.removeEventListener('focus',update);window.removeEventListener('pageshow',update);};
+  },[active,readDirectory]);
   useEffect(() => {
     if (!sourceActive) return;
     if(family||preparedState.bootstrapping)return;
