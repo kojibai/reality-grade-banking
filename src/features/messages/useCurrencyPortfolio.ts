@@ -6,7 +6,7 @@ import {usePriceTimeline} from "./NeuronTimeline";
 import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {readDays,utcDay} from "./neuron-days";
-import {movement,neuronDisplay,useNeuronBalance} from './useNeuronBalance';
+import {movement,neuronDisplay,neuronValue,useNeuronBalance} from './useNeuronBalance';
 import {currencyRows,currencyPrice,type CurrencyRow} from '../assets/currency-rows';
 import {currencyQuoteRevision,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
 import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
@@ -79,21 +79,34 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
   const revision=useSyncExternalStore(watching&&(market||hasOthers)?subscribeCurrencyPriceHistory:idle,currencyQuoteRevision,currencyQuoteRevision);
   const otherTotal=useMemo(()=>{
     if(!hasOthers)return;
-    let total=0n,basis:bigint|null=0n;
+    let total=0n,basis=0n,marked=0n,complete=true;
     for(const row of others){
       const price=currencyPrice(row),quantity=row.balance!.quantity;
       if(!price)return;
-      total+=BigInt(shareCapitalizationUsdCents(price,quantity));
+      const cents=BigInt(shareCapitalizationUsdCents(price,quantity));
+      total+=cents;
       const cost=(receipts as CurrencySnapshot).observations?.get(row.id)?.at(-1);
       const confirmed=row.displayBasis!=null?BigInt(row.displayBasis):
         cost&&cost.kai===row.balance!.kai&&cost.quantity===BigInt(quantity)?cost.basis:null;
-      basis=basis!==null&&confirmed!==null?basis+confirmed:null;
+      if(confirmed!==null&&confirmed>0n){
+        basis+=confirmed;
+        marked+=cents;
+      }else complete=false;
     }
-    return {total,basis};
+    return {total,basis,marked,complete};
   },[hasOthers,others,receipts,revision]);
   const total=held&&!value||hasOthers&&!otherTotal?null:(otherTotal?.total??0n)+(held?value!.cents:0n);
-  const basis=!hasOthers?balance.basis:otherTotal?.basis!=null&&(!held||balance.basis!==null)?otherTotal.basis+(held?balance.basis!:0n):null;
-  const combined=total!==null&&basis!==null&&basis>0n?movement(basis,total):null;
+  // Compare only the same units on both sides. Allocations and transfers
+  // without a purchase cost stay in the headline, never in the profit.
+  const {walletBasis,returnUnits}=balance;
+  const combined=useMemo(()=>{
+    if(total===null)return null;
+    const basis=(otherTotal?.basis??0n)+(held&&returnUnits>0n?walletBasis!:0n);
+    if(!basis)return null;
+    const complete=otherTotal?.complete!==false&&(!held||returnUnits===displayed);
+    const marked=complete?total:(otherTotal?.marked??0n)+(held&&returnUnits>0n?neuronValue(returnUnits,mark!):0n);
+    return {...movement(basis,marked),complete};
+  },[total,otherTotal,held,returnUnits,walletBasis,mark,displayed]);
   const single=others[0];
   const detail=count>1?count+' currencies':held?displayed.toLocaleString()+' NEU':
     single?.balance?formatCurrencyUnits(single.balance.quantity)+' '+single.symbol:'';

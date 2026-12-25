@@ -47,8 +47,9 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,offline=na
  // A newly admitted wallet position stays visible even if personal allocation
  // is unavailable. Never count a cached total as a second position.
  const retainedWallet=BigInt(pairedWallet??saved?.walletUnits??'0');
+ const useCurrentWallet=walletReady&&!state.awaitingBalance&&pairedWallet!==undefined;
  const displayed=!usePrevious?total:previous===undefined?retainedWallet+personal:
-   walletReady&&!state.awaitingBalance&&pairedWallet!==undefined
+   useCurrentWallet
      ?BigInt(previous)-BigInt(pairedWallet)+walletUnits:BigInt(previous);
  useEffect(()=>{
    if(active&&settledView)session.rememberTotal(total,walletUnits,kai);
@@ -61,8 +62,15 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,offline=na
  // wallet acquisition cost or become part of its unrealized return.
  const walletBasis=!walletReady&&saved?.basis!=null?BigInt(saved.basis):
    latest&&latest.kai===kai&&latest.quantity===walletUnits*1000000n?latest.basis:null;
- const basis=displayed===(walletReady?walletUnits:retainedWallet)?walletBasis:null;
- return {session,state,view,receipts,ready,walletReady,settledView,walletKai:kai,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis,walletBasis};
+ const shownWallet=walletReady?walletUnits:retainedWallet;
+ const basis=displayed===shownWallet?walletBasis:null;
+ // Only pair the recorded purchase with its own wallet component, even
+ // when the displayed total also includes personal allocations.
+ const paired=walletReady
+   ?!usePrevious||useCurrentWallet||pairedWallet===String(walletUnits)&&priorKai===kai
+   :saved?.basis!=null&&saved.walletUnits===String(retainedWallet);
+ const returnUnits=paired&&walletBasis!==null&&walletBasis>0n&&shownWallet<=displayed?shownWallet:0n;
+ return {session,state,view,receipts,ready,walletReady,settledView,walletKai:kai,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis,walletBasis,returnUnits};
 }
 
 export type NeuronBalance=ReturnType<typeof useNeuronBalance>;

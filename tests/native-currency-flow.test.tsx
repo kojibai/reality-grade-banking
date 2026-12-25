@@ -887,6 +887,61 @@ it('shows the standalone Neurons shortcut without holdings and counts each owned
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();connection.mockRestore();}
 });
 
+it('shows the return on priced purchases across currencies on a cold offline card without counting unpriced units as profit',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ vi.stubGlobal('IntersectionObserver',undefined);
+ const uid='owner',items:PublicMarketItem[]=[];
+ const pending=vi.fn(()=>new Promise(()=>{})),retain=vi.fn();
+ const row={id:'a'.repeat(64),title:'Field credit',symbol:'FIELD',quantity:'2000000',kai:'100000000',price:'25',basis:'40' as string|null};
+ const currencies={ownerUid:uid,walletUnits:'100',basis:'80' as string|null,mark:10000,rows:[row],
+   plot:[['200000000','100',10000]]};
+ const neuronTotal={ownerUid:uid,units:'107',walletUnits:'100'};
+ const display={accountUid:uid,twinHistory:{neuronTotal,currencies}};
+ const identity={walletReceivingAddress:()=>uid,knownMessagingDisplay:()=>display,retainTwinHistory:retain,
+   knownDeposits:()=>undefined,readHeldDeposits:pending,
+   connectedCurrencyReceipts:{known:()=>null,read:pending}} as unknown as OpenIdentity;
+ const render=(owner=identity)=>act(async()=>root.render(<NeuronPreview identity={owner} items={items} onOpen={()=>{}} onCurrencies={()=>{}}/>));
+ const card=()=>host.querySelector('.account-currencies');
+ const result=()=>card()?.querySelector('.settlement-day-change');
+ const changes=vi.spyOn(await import('../src/core/chart-history'),'chartChange');
+ try{
+   await render();
+   expect(card()?.textContent).toContain('$1.572 currencies · Last confirmed');
+   expect(result()?.textContent).toBe('↗ +25%+$0.30 · On purchases');
+   expect(result()?.classList.contains('positive')).toBe(true);
+   const reads=pending.mock.calls.length,initial=changes.mock.calls.length;
+   expect(initial).toBeGreaterThan(0);
+   for(let i=0;i<4;i++)await render();
+   expect(changes).toHaveBeenCalledTimes(initial);
+   display.twinHistory.currencies={...currencies,plot:[...currencies.plot,['300000000','100',4000]]};
+   await render();
+   expect(result()?.textContent).toBe('↘ -25%−$0.30 · On purchases');
+   expect(result()?.classList.contains('negative')).toBe(true);
+   expect(changes).toHaveBeenCalledTimes(initial+1);
+   expect(pending).toHaveBeenCalledTimes(reads);
+   expect(retain).not.toHaveBeenCalled();
+
+   const next=async(units:string,mark:number,basis:string|null,fieldBasis:string|null)=>{
+     display.twinHistory={neuronTotal:{...neuronTotal,units},currencies:{...currencies,mark,basis,rows:[{...row,basis:fieldBasis}]}};
+     await render({...identity} as OpenIdentity);
+   };
+   await next('100',10000,'80','40');
+   expect(result()?.textContent).toBe('↗ +25%+$0.30 · Total return');
+   await next('100',10000,'100','50');
+   expect(result()?.textContent).toBe('→ 0%$0.00 · Total return');
+   expect(result()?.classList.contains('muted')).toBe(true);
+   await next('100',10000,'80',null);
+   expect(result()?.textContent).toBe('↗ +25%+$0.20 · On purchases');
+   await next('100',10000,null,'40');
+   expect(result()?.textContent).toBe('↗ +25%+$0.10 · On purchases');
+   await next('100',10000,null,null);
+   expect(result()).toBeNull();
+   await render({...identity,walletReceivingAddress:()=>'other'} as OpenIdentity);
+   expect(card()).toBeNull();
+ }finally{await act(async()=>root.unmount());changes.mockRestore();offline.mockRestore();vi.unstubAllGlobals();}
+});
+
 it('retains Currencies on cold offline reopen until both owner reads settle, without granting a send or sell',async()=>{
  const {openMessagingRetention}=await import('../src/receiz/messaging-retention');
  const uid='sample-owner',host=document.createElement('div'),root=createRoot(host);

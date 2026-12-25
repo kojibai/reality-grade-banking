@@ -25,6 +25,7 @@ export function NeuronPreview({active=true,identity,items,onOpen,onCurrencies}:{
   const {series,live,pulse,unavailable,timeline:prices,held,value,count,detail,total,combined}=useCurrencyPortfolio(identity,items,active,watching);
   useEffect(()=>{if(watching)warmNeurons();},[watching]);
   const last=series.at(-1);
+  const status=held&&value?.prefix?value.prefix==='Last '?'Last confirmed':'Estimated':'';
   const samples=useMemo(()=>prices.length>1?prices.map(([pulse,value])=>({index:pulse-prices[0][0],value})):series.map(p=>({
     index:series.length===1?1:p.pulse-series[0].pulse,value:forecastMicros(p),
   })),[series,prices]);
@@ -43,9 +44,13 @@ export function NeuronPreview({active=true,identity,items,onOpen,onCurrencies}:{
     {count>0&&<button type="button" className="growth-panel account-investment-total account-currencies" onClick={()=>{feedback('open');onCurrencies();}}>
       <span className="account-investment-total-copy"><span className="muted">Currencies</span>
         <strong>{total===null?'—':formatMoney(String(total))}</strong>
-        <small className="muted">{detail}{held&&value?.prefix==='Last '?' · Last confirmed':held&&value?.prefix?' · Estimated':''}</small>
+        <small className="muted">{detail}{status&&<><span className="currency-divider"> · </span>{status}</>}</small>
       </span>
-      {combined?<span className={'settlement-day-change '+combined.color}><strong>{combined.label}</strong><small>{combined.amount} · Unrealized</small></span>:
+      {combined?<span className={'settlement-day-change '+combined.color}
+        title={combined.complete?'Unrealized return on current currency holdings':'Unrealized return only on units with a recorded purchase cost'}>
+        <strong>{combined.label}</strong>
+        <small>{combined.amount}<span className="currency-divider"> · </span>{combined.complete?'Total return':'On purchases'}</small>
+      </span>:
        held&&count===1&&value?.priceMove&&<span className={'settlement-day-change '+value.priceMove.color}><strong>{value.priceMove.label}</strong><small>Price change</small></span>}
       <ChevronRight size={20}/>
     </button>}
