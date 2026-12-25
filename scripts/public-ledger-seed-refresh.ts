@@ -9,6 +9,16 @@ const financial=['actions','wallet','graph'] as const;
 const documentLimit=32*1024*1024, rawLimit=64*1024*1024, seedLimit=8*1024*1024;
 const digest=/^[a-f0-9]{64}$/;
 
+// Packaging only. The graph can already be ahead of the selected catalog.
+// Compare the actual claim coordinates, not snapshot ages or row counts.
+export function coversSelectedOriginals(bytes:Uint8Array,originals:readonly {id:string;livePulseSeed?:{claimPulse?:number}}[]){
+ const held=parsePublicNetworkCache(JSON.parse(gunzipSync(bytes,{maxOutputLength:rawLimit}).toString('utf8')));
+ const claims=new Map<string,string|null>();
+ for(const row of held.records)if(row.source==='graph'&&row.kind==='market-asset')claims.set(row.sourceId,row.pulse);
+ return originals.every(item=>Number.isSafeInteger(item.livePulseSeed?.claimPulse)&&
+   claims.get('market-asset-'+item.id)===String(item.livePulseSeed?.claimPulse));
+}
+
 async function readDocument(response:Response) {
   const headers=response.headers;
   const revision=headers.get('x-receiz-public-material-revision');

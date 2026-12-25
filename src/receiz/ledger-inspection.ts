@@ -20,14 +20,31 @@ import {marketUPulseTime} from './market-projection/coordinates';
 
 export type LedgerField = string | number | boolean | LedgerFields | LedgerField[];
 export interface LedgerFields { [key:string]:LedgerField; }
+// Display only. These dates never populate event pulses or order causal steps.
+export function graphDisplayTime(record:PublicRecord):number {
+ if(record.source!=='graph')return NaN;
+ if(record.time)return Date.parse(record.time);
+ const coordinate=record.kaiUpulse??(record.pulse&&/^\d{1,10}$/.test(record.pulse)?record.pulse+'000000':null);
+ if(coordinate&&/^\d{1,16}$/.test(coordinate)){
+   const at=marketUPulseTime(coordinate);
+   if(at<=8.64e15)return at;
+ }
+ const at=record.kind==='card-pack'?record.details?.cardIssuedAt:record.kind==='sports-event'?record.details?.scoreObservedAt:null;
+ return typeof at==='number'&&Number.isSafeInteger(at)&&at>=0&&at<=8.64e15?at:NaN;
+}
 /** Calendar scheduling actions can carry a slot in their occurrence field. The
  * displayed recording date follows the admitted action's existing coordinate. */
 export function ledgerRecordedTime(record: PublicRecord): string | null {
- const graphEvent = record.source === 'graph' && ['market-asset','card-transfer'].includes(record.kind);
- if (!graphEvent && (record.source !== 'actions' || !record.kind.startsWith('calendar.event.'))) return record.time;
- if (graphEvent && record.time) return record.time;
+ if(record.source==='graph'){
+   if(record.time)return record.time;
+   // An issuance or snapshot label is never the transaction's recorded time.
+   if(!record.kaiUpulse&&!record.pulse)return null;
+   const at=graphDisplayTime(record);
+   return Number.isFinite(at)?new Date(at).toISOString():null;
+ }
+ if (record.source !== 'actions' || !record.kind.startsWith('calendar.event.')) return record.time;
  const legacyCreation = /^calendar\.event\.(manual|message|embed|system)\.created$/.test(record.kind);
- if (!graphEvent && !legacyCreation && !record.appointment && record.kind !== 'calendar.event.owner.created') return record.time;
+ if (!legacyCreation && !record.appointment && record.kind !== 'calendar.event.owner.created') return record.time;
  const coordinate = record.kaiUpulse ?? (record.pulse && record.pulse !== '0' ? `${record.pulse}000000` : record.pulse);
  if (coordinate && /^(0|[1-9]\d{0,29})$/.test(coordinate)) {
   const time = marketUPulseTime(coordinate);
@@ -50,6 +67,8 @@ function identity(raw:unknown):LedgerFields {
 /** Selected public evidence only. Never retain arbitrary metadata or custody payloads. */
 export function readLedgerDetails(raw:unknown):LedgerFields {
  const source=object(raw),result=select(source,['sourceObservedAt','seq','actionScope','chakraDay','objectId','objectLabel','assetId','marketItemId','collectibleId','receizId','claimHash','noteId','sortKaiPulse','sortOrdinal','transactionLinkKind','fundingTransferId','ledgerEntryKind','reserveCreditKind']);
+ if(typeof source.cardIssuedAt==='number')result.cardIssuedAt=source.cardIssuedAt;
+ if(typeof source.scoreObservedAt==='number')result.scoreObservedAt=source.scoreObservedAt;
  if(result.ledgerEntryKind==='ai_credit_purchase'){
    const q=object(source.neuronPurchase);
    if(typeof q.credits==='string'&&typeof q.amountUsdCents==='string'&&typeof q.neuronPriceMicros==='number'&&

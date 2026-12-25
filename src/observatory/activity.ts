@@ -1,6 +1,6 @@
 import {ledgerAssetTrade,ledgerAssetTradeSide,type LedgerAssetTrade} from '../receiz/ledger-asset-trade';
 import {PUBLIC_SOURCES, type PublicRecord, type PublicSource} from '../receiz/public-network';
-import {marketPulseTime} from '../receiz/market-projection/coordinates';
+import {graphDisplayTime} from '../receiz/ledger-inspection';
 import {readLedgerCausalLineage, type LedgerCausalStep} from '../receiz/ledger-causal-source';
 import {ledgerFundingContextTrace} from '../receiz/ledger-funding-context';
 import {ledgerProofHistorySteps} from '../receiz/ledger-proof-history';
@@ -15,13 +15,7 @@ const windows: Record<Exclude<Period,'All'>, [number, number]> = {'1H':[60,60_00
 export type TimedRecord = {time: number; record: PublicRecord};
 
 export function activityTime(record:PublicRecord){
-  const calendar=Date.parse(record.time??'');
-  if(Number.isFinite(calendar))return calendar;
-  // Only the carried event coordinate dates the asset claim or the transfer.
-  if(record.source==='graph'&&(record.kind==='market-asset'||record.kind==='card-transfer')&&record.pulse&&/^\d{1,10}$/.test(record.pulse)){
-    return marketPulseTime(Number(record.pulse));
-  }
-  return NaN;
+  return record.source==='graph'?graphDisplayTime(record):Date.parse(record.time??'');
 }
 
 export type MarketExecution={record:PublicRecord;time:number;side:'buy'|'sell';trade:LedgerAssetTrade|null};

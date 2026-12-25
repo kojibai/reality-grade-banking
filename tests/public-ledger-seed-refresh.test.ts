@@ -22,6 +22,15 @@ const archive=(capturedAt:string,records:readonly PublicRecord[],sources:readonl
  coverage:sources.map(source=>({source,complete:true,observedAt:Date.parse(capturedAt)})),
 });
 const held=gzipSync(archive(oldCapture,[originalTrade,proof],[...financial,'proofs']));
+it('requires the exact selected Original claims, even when the graph has more rows',()=>{
+ const claim=row('graph','market-asset-film',{kind:'market-asset',pulse:'123'});
+ const packed=gzipSync(archive(nextCapture,[claim,row('graph','extra')]));
+ const selected=[{id:'film',livePulseSeed:{claimPulse:123}}];
+ expect(refresh.coversSelectedOriginals(packed,selected)).toBe(true);
+ expect(refresh.coversSelectedOriginals(held,selected)).toBe(false);
+ expect(refresh.coversSelectedOriginals(packed,[{id:'film',livePulseSeed:{claimPulse:124}}])).toBe(false);
+ expect(refresh.coversSelectedOriginals(packed,[{id:'film'}])).toBe(false);
+});
 const readiness=(body:string,coordinate=generation,exact=true)=>{
  const document='<script id="public-ledger-document-seed" type="application/json">'+JSON.stringify({
   schema:'bank.public-ledger.document.v1',path:'observatory',generation:coordinate,snapshotGzip:[

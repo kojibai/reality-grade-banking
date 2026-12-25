@@ -219,7 +219,7 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
         const cachedGraph=held?.coverage.find(item=>item.source==='graph'),currentGraph=sourceState.current.graph;
         const restoreGraph=retainedMembership.has('graph')&&cachedGraph?.complete&&currentGraph.status!=='live'&&(cachedGraph.observedAt??0)>(currentGraph.observedAt??0);
         if(restoreGraph){retainedMembership.delete('graph');delete completeAnchors.current.graph;}
-        const restoredRows=restorePublicNetworkRows(held,seed);
+        const restoredRows=restorePublicNetworkRows(held,seed,restoreGraph?rows.current:undefined);
         const currentRows=restoreGraph?rows.current.filter(row=>row.source!=='graph'):rows.current;
         // A single validated operand is already canonical. Filtering removed
         // memberships preserves order and cannot introduce duplicate IDs.

@@ -216,6 +216,9 @@ try{
     assert.ok((await dialog.locator('.obs-headline-line').getAttribute('d')).length>4);
     assert.ok(await dialog.locator('h2').evaluate(h=>h.offsetHeight<2*parseFloat(getComputedStyle(h).lineHeight)),'Full metric title fits on one line');
     const bounds=await dialog.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=321);
+    if(name==='Public ledger records'){
+      assert.equal(await dialog.locator('.obs-headline-reading strong').innerText(),await trigger.locator('strong').innerText());
+    }
     if(name==='Assets in circulation'){
       assert.equal(await dialog.getByRole('img').count(),1);
       assert.equal(await dialog.getByRole('button',{name:/^Inventory on/}).count(),0);
@@ -386,10 +389,25 @@ try{
   const countActions=async()=>Number((await page.locator('.obs-breakdown button').first().locator('strong').innerText()).replaceAll(',',''));
   assert.equal(await countActions(),expectedActions+2);
   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
-  await page.waitForFunction(async id=>{
+  // waitForFunction treats the Promise itself as truthy. Check each
+  // resolved IndexedDB read before closing this disposable browser.
+  const committed=await page.evaluate(async ids=>{
     const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('receiz-bank-public-projections');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
-    try{return await new Promise(resolve=>{const r=db.transaction('public').objectStore('public').get('network');r.onsuccess=()=>resolve(r.result?.records.some(item=>item.sourceId===id));r.onerror=()=>resolve(false);});}finally{db.close();}
-  },id,{timeout:45_000,polling:1000});
+    try{
+      const deadline=performance.now()+45_000;
+      do{
+        const found=await new Promise((resolve,reject)=>{
+          const read=db.transaction('public').objectStore('public').get('network');
+          read.onsuccess=()=>resolve(ids.every(id=>read.result?.records.some(row=>row.id==='actions:'+id)));
+          read.onerror=()=>reject(read.error);
+        });
+        if(found)return true;
+        await new Promise(resolve=>setTimeout(resolve,1000));
+      }while(performance.now()<deadline);
+      return false;
+    }finally{db.close();}
+  },[id,futureId]);
+  assert.equal(committed,true,'Both new public records must be stored before testing a cold reopen');
   assert.equal(await countActions(),expectedActions+2);
   assert.ok(actionReads>=1);
   assert.ok(await page.locator('.obs-future summary').isVisible());

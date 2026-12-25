@@ -1,4 +1,10 @@
 import {describe, expect, it} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {mergePublicRecords,parsePublicNetworkPage} from '../src/receiz/public-network';
+import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
+import {restorePublicNetworkRows} from '../src/receiz/public-network-bootstrap';
+import {ledgerRecordedTime} from '../src/receiz/ledger-inspection';
 import type {PublicRecord} from '../src/receiz/public-network';
 import {marketPulseTime} from '../src/receiz/market-projection/coordinates';
 import {activityWindow,carriedActivityHistory,indexActivity,ledgerLink,recentActivityRecord} from '../src/observatory/activity';
@@ -20,6 +26,39 @@ describe('Observatory public activity',()=>{
     expect(data.counts.graph).toBe(2);
     expect(data.streams.graph.map(p=>p.time)).toEqual([marketPulseTime(10786103)]);
   });
+  it('carries public sports display dates through thin refresh and cold reopen without inventing Kai',()=>{
+    const wire=JSON.parse(gunzipSync(readFileSync('public/receiz-public-ledger.json.gz.bin')).toString());
+    wire.records=wire.records.filter((r:PublicRecord)=>r.source==='graph');
+    const graph=parsePublicNetworkCache(wire);
+    const index=indexActivity(graph.records);
+    expect(index.streams.graph).toHaveLength(index.counts.graph);
+    const sports=graph.records.filter(r=>r.kind==='sports-event'||r.kind==='card-pack');
+    expect(sports.length).toBeGreaterThanOrEqual(3924);
+    const thin=sports.map(row=>{
+      const details={...row.details};delete details.cardIssuedAt;delete details.scoreObservedAt;
+      return {...row,details};
+    });
+    expect(mergePublicRecords(sports,thin)).toBe(sports);
+    const restored=restorePublicNetworkRows({...graph,records:thin},null,sports);
+    expect(restored).toEqual(sports);
+    expect(restorePublicNetworkRows({...graph,records:restored},null,sports)).toBe(restored);
+    for(const kind of ['sports-event','card-pack']){
+      const held=sports.find(r=>r.kind===kind)!;
+      expect(ledgerRecordedTime(held)).toBeNull();
+      expect(held.kaiUpulse).toBeNull();expect(held.pulse).toBeNull();
+      const incoming=thin[sports.indexOf(held)];
+      const stronger={...incoming,pulse:'10786103'};
+      expect(mergePublicRecords([stronger],[held])[0].pulse).toBe(stronger.pulse);
+      const different=mergePublicRecords([{...held,evidence:{proofHead:'a'}}],[{...incoming,evidence:{proofHead:'b'}}]);
+      expect(indexActivity(different).streams.graph).toHaveLength(0);
+      const changed=kind==='sports-event'?{...incoming,details:{fundingOrigin:{source:'/game/sports/economy · 000000000000'}}}
+        :{...incoming,valueOperands:{...incoming.valueOperands,claimHash:'0'.repeat(64)}};
+      expect(indexActivity(mergePublicRecords([held],[changed])).streams.graph).toHaveLength(0);
+      const [actual]=parsePublicNetworkPage('graph',{ok:true,ledgerRows:[{id:held.sourceId,ledgerKind:kind,eventKaiPulse:10786103}]}).records;
+      expect(indexActivity(mergePublicRecords([held],[actual])).streams.graph[0].time).toBe(marketPulseTime(10786103));
+      expect(ledgerRecordedTime(actual)).toBe(new Date(marketPulseTime(10786103)).toISOString());
+    }
+  },15000);
   it('preserves exact UTC interval boundaries, density counts and the paused cutoff as observations arrive',()=>{
     const halfHour=1_800_000,start=anchor-48*halfHour;
     const index=indexActivity([row('first',start),row('prior',start-1),row('second',start+halfHour),row('latest',anchor),row('future',anchor+1)]);

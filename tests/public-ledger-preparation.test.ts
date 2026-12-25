@@ -130,3 +130,23 @@ it('repairs known currency entries behind the normal action head using one exact
  expect(open(unavailable).some(row=>row.id==='actions:act-4')).toBe(true);
  expect(open(unavailable).find(row=>row.id===buy.id)?.details?.currency).toBeUndefined();
 });
+
+it('repairs a legacy score once from the same local proof without importing withdrawn graph rows or polling unchanged heads',async()=>{
+ const score={...record('graph','sports-score-1'),kind:'sports-event',pulse:null,details:{fundingOrigin:{source:'/game/sports/economy · c00d99c55456'}}};
+ const packet=(rows:unknown[])=>gzipSync(JSON.stringify({...retained,records:[...retained.records.slice(0,2),...rows]})).toString('base64url');
+ const previous={schema:'bank.public-ledger.preparation.v1' as const,financialOnly:true as const,ledgerCacheGzipB64u:packet([score]),heads,
+   diagnostics:{recordCount:3,counts:{},pages:{},added:{},withdrawnGraphRows:0,historicalRowsRemoved:0 as const,capturedAt:retained.capturedAt}};
+ const at=Date.parse('2026-06-23T20:01:03.454Z');
+ const readActionArchive=vi.fn(async()=>packet([{...score,details:{...score.details,scoreObservedAt:at}},record('graph','withdrawn')]));
+ const read=vi.fn(async()=>{throw Error('no network')});
+ const result=await preparePublicLedgerDisplay({previous,currentHeads:{...heads,graph:undefined},readActionArchive,read});
+ expect(result.diagnostics.capturedAt).toBe(retained.capturedAt);
+ expect(result.heads).toEqual(heads);
+ const snapshot=parsePublicNetworkCache(JSON.parse(gunzipSync(Buffer.from(result.ledgerCacheGzipB64u,'base64url')).toString()));
+ const graph=snapshot.records.filter(row=>row.source==='graph');
+ expect(graph).toHaveLength(1);
+ expect(graph[0]).toMatchObject({sourceId:score.sourceId,details:{scoreObservedAt:at},time:null,pulse:null,kaiUpulse:null});
+ expect(await preparePublicLedgerDisplay({previous:result,currentHeads:heads,readActionArchive,read})).toBe(result);
+ expect(readActionArchive).toHaveBeenCalledOnce();
+ expect(read).not.toHaveBeenCalled();
+});

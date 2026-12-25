@@ -100,6 +100,28 @@ export function appendOlderWalletRecords(merged:PublicRecord[],page:PublicRecord
   for(const row of merged)if(ids.has(row.id))return fallback();
   return merged.concat(page);
 }
+// A graph refresh replaces membership. Keep the display date only for the
+// same carried purchase step or score proof. Score row IDs are list positions.
+export function retainGraphDate(known:PublicRecord|undefined,row:PublicRecord):PublicRecord {
+  if(!known||known===row||row.source!=='graph'||known.source!=='graph'||row.kind!==known.kind||
+    row.authority!=='public-source-projection'||known.authority!==row.authority||known.origin||row.origin||
+    row.sourceId!==known.sourceId||row.time||row.pulse||row.kaiUpulse)return row;
+  const field=row.kind==='card-pack'?'cardIssuedAt':row.kind==='sports-event'?'scoreObservedAt':null;
+  if(!field||known.detail!==row.detail||known.title!==row.title)return row;
+  const event=known.time||known.kaiUpulse||known.pulse;
+  if(!event&&row.details?.[field]!==undefined)return row;
+  for(const key in known.evidence)if(row.evidence[key]&&row.evidence[key]!==known.evidence[key])return row;
+  const before=known.details?.fundingOrigin,after=row.details?.fundingOrigin;
+  if(field==='scoreObservedAt'){
+    if(!before||typeof before!=='object'||Array.isArray(before)||typeof before.source!=='string'||
+       !/^\/game\/sports\/economy · [a-f0-9]{12}$/.test(before.source)||!sameRecordedValue(before,after))return row;
+  }else if(!known.valueOperands?.claimHash||known.valueOperands.claimHash!==row.valueOperands?.claimHash||
+     !known.valueOperands.collectibleId||known.valueOperands.collectibleId!==row.valueOperands.collectibleId||
+     !/^sports-card-pack-rsc_[a-f0-9]{16}-[a-f0-9]{64}:[a-f0-9]{24}$/.test(row.sourceId))return row;
+  if(event)return {...row,time:known.time,kaiUpulse:known.kaiUpulse,pulse:known.pulse};
+  const at=known.details?.[field];
+  return typeof at==='number'?{...row,details:{...row.details,[field]:at}}:row;
+}
 export function mergePublicRecords(known: readonly PublicRecord[], incoming: readonly PublicRecord[]): PublicRecord[] {
   let changed=false;
   // Keep the canonical input order when a small head arrives. A map built
@@ -111,6 +133,7 @@ export function mergePublicRecords(known: readonly PublicRecord[], incoming: rea
   const added:PublicRecord[]=[];
   for (const item of incoming) {
     const previous=records.get(item.id);let merged=retainLedgerAssetTrade(previous,mergeTransferEvidence(previous,item));
+    if(previous&&item.source==='graph')merged=retainGraphDate(previous,merged);
     if(previous?.authority==='account-source-projection'&&item.authority===previous.authority&&item.kind===previous.kind&&item.sourceId===previous.sourceId){
       const conflict=previous.accountFlowConflict||item.accountFlowConflict||previous.accountFlow&&item.accountFlow&&previous.accountFlow!==item.accountFlow;
       const flow=conflict?undefined:item.accountFlow??previous.accountFlow;
