@@ -19,6 +19,7 @@ try{
  const {publicSportsHistorySnapshot}=await load('market-projection/sports-observations');
  const {publicSportsSealedBirths}=await load('market-projection/sealed-copies');
  const {readLedgerCausalLineage}=await load('ledger-causal-source');
+ const {marketUPulseTime}=await load('market-projection/coordinates');
  const {parsePublicNetworkCache}=await load('public-network-cache');
  const inventory=JSON.parse(await readFile('public/receiz-public-sports.json','utf8'));
  const snapshot=publicSportsHistorySnapshot(inventory.historySnapshot);
@@ -58,8 +59,21 @@ try{
    }else if(row.kind==='card-pack'){
      const step=steps.get(row.sourceId);
      if(!step||row.detail!==step.detail||row.details?.claimHash!==step.claimHash||row.details?.collectibleId!==step.collectibleId)continue;
-     key='cardIssuedAt';at=seals.get(step.collectibleId);
-     assert.ok(Number.isSafeInteger(at)&&at<=Date.parse(snapshot.at));
+     // Use only the matching pack step, never a funding, claim or sort pulse.
+     // Thin replays retain the opening already resolved from the original
+     // receipt and action. Only the display date belongs in this projection.
+     const recorded=step.kaiPulse!==undefined?marketUPulseTime(step.kaiPulse+'000000'):
+       step.occurredAt?Date.parse(step.occurredAt):row.details.packRecordedAt;
+     if(recorded!==undefined){
+       key='packRecordedAt';at=recorded;
+       if(row.details.cardIssuedAt!==undefined){
+         delete row.details.cardIssuedAt;
+         if(row.details[key]===at)changed++;
+       }
+     }else{
+       key='cardIssuedAt';at=seals.get(step.collectibleId);
+     }
+     assert.ok(Number.isSafeInteger(at)&&at>0&&at<=Date.parse(snapshot.at));
    }else continue;
    counts[key]=(counts[key]??0)+1;
    if(row.details[key]===at)continue;

@@ -34,8 +34,25 @@ describe('Observatory public activity',()=>{
     expect(index.streams.graph).toHaveLength(index.counts.graph);
     const sports=graph.records.filter(r=>r.kind==='sports-event'||r.kind==='card-pack');
     expect(sports.length).toBeGreaterThanOrEqual(3924);
+    const packs=new Map<string,number>();
+    for(const row of sports){
+      if(row.kind!=='card-pack'||row.details?.packRecordedAt===undefined)continue;
+      const at=Number(row.details.packRecordedAt);
+      expect(row.details.cardIssuedAt).toBeUndefined();
+      expect(row.pulse).toBeNull();expect(row.kaiUpulse).toBeNull();
+      expect(ledgerRecordedTime(row)).toBeNull();
+      expect(packs.get(row.detail)??at).toBe(at);
+      packs.set(row.detail,at);
+    }
+    expect(packs.size).toBeGreaterThanOrEqual(746);
+    const pack=sports.find(r=>r.details?.packRecordedAt)!;
+    const oldDetails={...pack.details,cardIssuedAt:Number(pack.details!.packRecordedAt)+3};
+    delete (oldDetails as Record<string,unknown>).packRecordedAt;
+    const old={...pack,details:oldDetails};
+    expect(mergePublicRecords([pack],[old])).toEqual([pack]);
+    expect(mergePublicRecords([old],[pack])).toEqual([pack]);
     const thin=sports.map(row=>{
-      const details={...row.details};delete details.cardIssuedAt;delete details.scoreObservedAt;
+      const details={...row.details};delete details.cardIssuedAt;delete details.packRecordedAt;delete details.scoreObservedAt;
       return {...row,details};
     });
     expect(mergePublicRecords(sports,thin)).toBe(sports);

@@ -29,7 +29,7 @@ const notes: Record<Headline,string> = {
   cap: 'Public share capitalization at each recorded valuation.',
   assets: 'Includes profile Originals, published Originals, and collectibles from their carried issuance dates.',
   hours: 'Combined viewing and streaming hours reported by public profiles.',
-  ledger: 'Cumulative public records. Where event times are absent, packs show card issuance and scores show their observation time.',
+  ledger: 'Cumulative public records. Pack history uses the recorded pack time or card issuance. Score summaries use the observation time.',
 };
 
 export function HeadlineHistory({metric, detail, points, onClose}: {

@@ -29,7 +29,7 @@ export function graphDisplayTime(record:PublicRecord):number {
    const at=marketUPulseTime(coordinate);
    if(at<=8.64e15)return at;
  }
- const at=record.kind==='card-pack'?record.details?.cardIssuedAt:record.kind==='sports-event'?record.details?.scoreObservedAt:null;
+ const at=record.kind==='card-pack'?record.details?.packRecordedAt??record.details?.cardIssuedAt:record.kind==='sports-event'?record.details?.scoreObservedAt:null;
  return typeof at==='number'&&Number.isSafeInteger(at)&&at>=0&&at<=8.64e15?at:NaN;
 }
 /** Calendar scheduling actions can carry a slot in their occurrence field. The
@@ -67,7 +67,8 @@ function identity(raw:unknown):LedgerFields {
 /** Selected public evidence only. Never retain arbitrary metadata or custody payloads. */
 export function readLedgerDetails(raw:unknown):LedgerFields {
  const source=object(raw),result=select(source,['sourceObservedAt','seq','actionScope','chakraDay','objectId','objectLabel','assetId','marketItemId','collectibleId','receizId','claimHash','noteId','sortKaiPulse','sortOrdinal','transactionLinkKind','fundingTransferId','ledgerEntryKind','reserveCreditKind']);
- if(typeof source.cardIssuedAt==='number')result.cardIssuedAt=source.cardIssuedAt;
+ if(typeof source.packRecordedAt==='number'&&Number.isSafeInteger(source.packRecordedAt)&&source.packRecordedAt>0&&source.packRecordedAt<=8.64e15)result.packRecordedAt=source.packRecordedAt;
+ else if(typeof source.cardIssuedAt==='number')result.cardIssuedAt=source.cardIssuedAt;
  if(typeof source.scoreObservedAt==='number')result.scoreObservedAt=source.scoreObservedAt;
  if(result.ledgerEntryKind==='ai_credit_purchase'){
    const q=object(source.neuronPurchase);

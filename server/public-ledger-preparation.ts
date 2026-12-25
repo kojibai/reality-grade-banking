@@ -13,7 +13,7 @@ export type {PublicLedgerHeads} from './public-ledger-heads.js';
 
 export type PreparedPublicLedgerDisplay=Readonly<{
  schema:'bank.public-ledger.preparation.v1';financialOnly:true;ledgerCacheGzipB64u:string;heads:PublicLedgerHeads;
- diagnostics:Readonly<{graphDisplayDates?:true;recordCount:number;counts:Record<string,number>;pages:Record<string,number>;added:Record<string,number>;withdrawnGraphRows:number;historicalRowsRemoved:0;capturedAt:string|null}>;
+ diagnostics:Readonly<{graphDisplayDates?:true|2;recordCount:number;counts:Record<string,number>;pages:Record<string,number>;added:Record<string,number>;withdrawnGraphRows:number;historicalRowsRemoved:0;capturedAt:string|null}>;
 }>;
 type Input=Readonly<{previous?:PreparedPublicLedgerDisplay;currentHeads?:PublicLedgerHeads;retainedGzipB64u?:string;readActionArchive?:()=>Promise<string>;read?:(source:PublicSource,cursor?:string)=>Promise<unknown>;now?:()=>string}>;
 const MAX_RAW=64*1024*1024,MAX_GZIP=12*1024*1024;
@@ -140,7 +140,7 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
  const sameGraph=!!(current?.graph&&previous?.graph&&current.graph.count===previous.graph.count&&current.graph.revision===previous.graph.revision);
  // Upgrade pre-date packets once during background preparation. Reuse the
  // same local archive as the action bridge, never its membership or counters.
- const legacy=!!(input.previous||input.retainedGzipB64u)&&!input.previous?.diagnostics?.graphDisplayDates;
+ const legacy=!!(input.previous||input.retainedGzipB64u)&&input.previous?.diagnostics?.graphDisplayDates!==2;
  let archive:Promise<PublicNetworkCache>|undefined;
  const readArchive=()=>archive??=(input.readActionArchive??readShippedPublicLedgerArchive)().then(unpack);
  const unchanged=sameActions&&sameWallet&&(!current?.graph||sameGraph);
@@ -209,7 +209,7 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
  let graphBefore=base.filter(row=>row.source==='graph');
  let dated=true;
  if(legacy&&graphBefore.some(row=>!row.time&&!row.kaiUpulse&&!row.pulse&&
-    (row.kind==='card-pack'&&!row.details?.cardIssuedAt||row.kind==='sports-event'&&!row.details?.scoreObservedAt))){
+    (row.kind==='card-pack'&&!row.details?.packRecordedAt||row.kind==='sports-event'&&!row.details?.scoreObservedAt))){
    try{
      graphBefore=restorePublicNetworkRows({...retained,records:graphBefore},null,(await readArchive()).records);
    }catch{dated=false;} // Keep held rows and retry on the next preparation.
@@ -218,7 +218,7 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
  // cutoff, including when the unchanged head omitted a graph revision.
  if(input.previous&&unchanged){
    if(!dated)return input.previous;
-   const diagnostics={...input.previous.diagnostics,graphDisplayDates:true as const};
+   const diagnostics={...input.previous.diagnostics,graphDisplayDates:2 as const};
    if(!archive)return {...input.previous,diagnostics};
    const byId=new Map(graphBefore.map(row=>[row.id,row]));
    const records=base.map(row=>byId.get(row.id)??row);
@@ -238,5 +238,5 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
  if(!actionsHead||!walletRollup)throw Error('PUBLIC_LEDGER_HEAD_REQUIRED');
  const heads:PublicLedgerHeads={actions:actionsHead,wallet:walletRollup,...(current?.graph?{graph:current.graph}:{})};
  const records=mergePublicRecords([], [...actions,...wallet,...graphRows]);if(records.length>100000)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');const capturedAt=now(),snapshot:PublicNetworkCache={records,capturedAt,inspectionVersion:retained.inspectionVersion,coverage:(['actions','wallet','graph'] as const).map(source=>({source,complete:true,observedAt:Date.parse(capturedAt)}))};
- return {schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:pack(snapshot),heads,diagnostics:{...(dated?{graphDisplayDates:true as const}:{}),recordCount:records.length,counts:Object.fromEntries((['actions','wallet','graph'] as const).map(source=>[source,records.filter(row=>row.source===source).length])),pages,added,withdrawnGraphRows,historicalRowsRemoved:0,capturedAt}};
+ return {schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:pack(snapshot),heads,diagnostics:{...(dated?{graphDisplayDates:2 as const}:{}),recordCount:records.length,counts:Object.fromEntries((['actions','wallet','graph'] as const).map(source=>[source,records.filter(row=>row.source===source).length])),pages,added,withdrawnGraphRows,historicalRowsRemoved:0,capturedAt}};
 }

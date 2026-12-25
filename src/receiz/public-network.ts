@@ -106,10 +106,10 @@ export function retainGraphDate(known:PublicRecord|undefined,row:PublicRecord):P
   if(!known||known===row||row.source!=='graph'||known.source!=='graph'||row.kind!==known.kind||
     row.authority!=='public-source-projection'||known.authority!==row.authority||known.origin||row.origin||
     row.sourceId!==known.sourceId||row.time||row.pulse||row.kaiUpulse)return row;
-  const field=row.kind==='card-pack'?'cardIssuedAt':row.kind==='sports-event'?'scoreObservedAt':null;
+  const field=row.kind==='card-pack'?(known.details?.packRecordedAt!==undefined?'packRecordedAt':'cardIssuedAt'):row.kind==='sports-event'?'scoreObservedAt':null;
   if(!field||known.detail!==row.detail||known.title!==row.title)return row;
   const event=known.time||known.kaiUpulse||known.pulse;
-  if(!event&&row.details?.[field]!==undefined)return row;
+  if(!event&&(row.details?.[field]!==undefined||row.kind==='card-pack'&&row.details?.packRecordedAt!==undefined))return row;
   for(const key in known.evidence)if(row.evidence[key]&&row.evidence[key]!==known.evidence[key])return row;
   const before=known.details?.fundingOrigin,after=row.details?.fundingOrigin;
   if(field==='scoreObservedAt'){
@@ -120,7 +120,10 @@ export function retainGraphDate(known:PublicRecord|undefined,row:PublicRecord):P
      !/^sports-card-pack-rsc_[a-f0-9]{16}-[a-f0-9]{64}:[a-f0-9]{24}$/.test(row.sourceId))return row;
   if(event)return {...row,time:known.time,kaiUpulse:known.kaiUpulse,pulse:known.pulse};
   const at=known.details?.[field];
-  return typeof at==='number'?{...row,details:{...row.details,[field]:at}}:row;
+  if(typeof at!=='number')return row;
+  const details={...row.details,[field]:at};
+  if(field==='packRecordedAt')delete details.cardIssuedAt;
+  return {...row,details};
 }
 export function mergePublicRecords(known: readonly PublicRecord[], incoming: readonly PublicRecord[]): PublicRecord[] {
   let changed=false;

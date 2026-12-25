@@ -150,3 +150,22 @@ it('repairs a legacy score once from the same local proof without importing with
  expect(readActionArchive).toHaveBeenCalledOnce();
  expect(read).not.toHaveBeenCalled();
 });
+
+it('upgrades a held slot date to the same pack’s recorded time once without manufacturing a Kai coordinate',async()=>{
+ const at=Date.parse('2026-06-20T20:01:03.454Z');
+ const collectibleId='rsc_'+'a'.repeat(16),claimHash='b'.repeat(64);
+ const pack={...record('graph','sports-card-pack-'+collectibleId+'-'+claimHash+':'+'c'.repeat(24)),kind:'card-pack',pulse:null,valueOperands:{collectibleId,claimHash}};
+ const packet=(details:Record<string,number>)=>gzipSync(JSON.stringify({...retained,records:[...retained.records.slice(0,2),{...pack,details}]})).toString('base64url');
+ const previous={schema:'bank.public-ledger.preparation.v1' as const,financialOnly:true as const,ledgerCacheGzipB64u:packet({cardIssuedAt:at+7}),heads,
+   diagnostics:{graphDisplayDates:true as const,recordCount:3,counts:{},pages:{},added:{},withdrawnGraphRows:0,historicalRowsRemoved:0 as const,capturedAt:retained.capturedAt}};
+ const readActionArchive=vi.fn(async()=>packet({packRecordedAt:at}));
+ const read=vi.fn(async()=>{throw Error('no network')});
+ const result=await preparePublicLedgerDisplay({previous,currentHeads:heads,readActionArchive,read});
+ const snapshot=parsePublicNetworkCache(JSON.parse(gunzipSync(Buffer.from(result.ledgerCacheGzipB64u,'base64url')).toString()));
+ const row=snapshot.records.find(r=>r.id===pack.id);
+ expect(row).toMatchObject({details:{packRecordedAt:at},time:null,pulse:null,kaiUpulse:null});
+ expect(row?.details?.cardIssuedAt).toBeUndefined();
+ expect(await preparePublicLedgerDisplay({previous:result,currentHeads:heads,readActionArchive,read})).toBe(result);
+ expect(readActionArchive).toHaveBeenCalledOnce();
+ expect(read).not.toHaveBeenCalled();
+});
