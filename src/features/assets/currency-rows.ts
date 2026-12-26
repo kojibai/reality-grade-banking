@@ -1,6 +1,7 @@
 import type {CurrencySendSource} from './CurrencySend';
 import {nativeCurrencyPrice} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import {heldCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
+import type {CurrencyObservation} from '../../receiz/currency-observations';
 import type {HeldDeposit} from '../../receiz/deposit-source';
 import type {NativeAssetReceipt} from '../../receiz/native-asset-protocol';
 import type {PublicMarketItem} from '../../receiz/public-market';
@@ -13,17 +14,30 @@ export type CurrencyRow = {
   symbol: string;
   balance?: Balance;
   holding?: HeldDeposit;
+  historySource?: HeldDeposit;
   receipt?: NativeAssetReceipt;
   listing?: PublicMarketItem;
   displayBasis?:string|null;
   issued: boolean;
 };
 
-export function currencyPrice(row:Pick<CurrencyRow,'id'|'symbol'|'balance'|'listing'>){
-  const {balance,id,symbol}=row;
-  const latest=heldCurrencyPriceHistory(id,symbol).at(-1);
+export function currencyPrice(row:Pick<CurrencyRow,'id'|'symbol'|'balance'|'listing'>,quotes=heldCurrencyPriceHistory(row.id,row.symbol)){
+  const {balance}=row;
+  const latest=quotes.at(-1);
   return latest&&(!balance||BigInt(latest.kaiUPulse)>BigInt(balance.kai))
     ?latest.usdCents:balance?.price??row.listing?.nativeAsset?.currency?.priceUsdCentsPerUnit;
+}
+
+// Only compare distinct observations. A lone quote gives a current
+// valuation, never a fabricated zero return.
+export function openingPrice(row:CurrencyRow,receipt?:CurrencyObservation,quotes=heldCurrencyPriceHistory(row.id,row.symbol)){
+  const first=quotes[0],last=quotes.at(-1),balance=row.balance;
+  if(!balance)return;
+  if(receipt?.unitCents&&BigInt(receipt.kai)<BigInt(balance.kai)&&
+    (!first||BigInt(receipt.kai)<=BigInt(first.kaiUPulse)))return receipt.unitCents;
+  if(!first||!last)return;
+  if(BigInt(first.kaiUPulse)<BigInt(balance.kai))return first.usdCents;
+  if(BigInt(last.kaiUPulse)>BigInt(balance.kai))return balance.price;
 }
 
 export function currencyRows(accountUid:string|null,marketItems:readonly PublicMarketItem[],showcase:readonly PublicMarketItem[],
@@ -63,6 +77,7 @@ export function currencyRows(accountUid:string|null,marketItems:readonly PublicM
         continue;
       }
       rows.set(asset.id,{id:asset.id, title:listing?.title ?? previous?.title ?? label.name, symbol, listing,
+        historySource:previous?.holding??previous?.historySource,
         issued:previous?.issued === true || !!definition, receipt,
         balance:{quantity:asset.ownerQuantityMicro, kai:receipt.kaiUPulse, price:nativeCurrencyPrice(asset.currency), lastConfirmed:true}});
     }

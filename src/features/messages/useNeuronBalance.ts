@@ -4,7 +4,7 @@ import {useHeldAssetSources} from '../assets/useHeldAssetSources';
 import {neuronAssetId} from '../../receiz/public-asset-page';
 import {twinCreditsSession} from '../../receiz/twin-credits-session';
 import type {OpenIdentity} from '../../receiz/native-identity';
-import {positionHistory,type CurrencySnapshot} from '../../receiz/currency-observations';
+import {positionBasis,positionHistory,type CurrencySnapshot} from '../../receiz/currency-observations';
 import {chartChange} from '../../core/chart-history';
 import {formatMoney} from '../../core/money';
 import {baseMicros, dollars, type Point} from './neuron-pulse';
@@ -61,7 +61,7 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,offline=na
  // Personal allocations have separate purchase records. They never erase
  // wallet acquisition cost or become part of its unrealized return.
  const walletBasis=!walletReady&&saved?.basis!=null?BigInt(saved.basis):
-   latest&&latest.kai===kai&&latest.quantity===walletUnits*1000000n?latest.basis:null;
+   positionBasis(latest,kai,walletUnits*1000000n,holding);
  const shownWallet=walletReady?walletUnits:retainedWallet;
  const basis=displayed===shownWallet?walletBasis:null;
  // Only pair the recorded purchase with its own wallet component, even
@@ -81,11 +81,16 @@ export function neuronMark(point:Point|undefined,id?:string){
  if(!point||point.pool&&id&&point.pool.assetId!==id)return;
  return Math.round(baseMicros(point));
 }
-export function movement(from:bigint,to:bigint){
- const {deltaCents,percent,trend}=chartChange(String(from),String(to));
+function changeLabel({trend,percent}:ReturnType<typeof chartChange>){
  return {color:trend==='up'?'positive':trend==='down'?'negative':'muted',
-   amount:(trend==='up'?'+':'')+formatMoney(deltaCents),
    label:(trend==='up'?'↗ ':trend==='down'?'↘ ':'→ ')+(percent===null?'—':(percent>0?'+':'')+percent.toLocaleString(undefined,{maximumFractionDigits:percent&&Math.abs(percent)<.01?4:2})+'%')};
+}
+export function priceChange(from:bigint,to:bigint){
+ return changeLabel(chartChange(String(from),String(to)));
+}
+export function movement(from:bigint,to:bigint){
+ const change=chartChange(String(from),String(to));
+ return {...changeLabel(change),amount:(change.trend==='up'?'+':'')+formatMoney(change.deltaCents)};
 }
 export function neuronDisplay(balance:NeuronBalance,series:readonly Point[],prices:readonly [number,number][],stale:boolean){
  const {displayed,position,official,usePrevious}=balance;
@@ -104,7 +109,9 @@ export function neuronDisplay(balance:NeuronBalance,series:readonly Point[],pric
  const prefix=stale||usePrevious||newer||!last?'Last ':!last.messages||last.samplePulse&&!last.pool?'Est. ':'';
 
  // Show price movement separately when there is no complete acquisition cost.
- const opening=prices.length>1?prices[0][1]:series.length>1?series[0].price:undefined;
- const priceMove=opening&&last&&opening!==mark?movement(BigInt(opening),BigInt(mark)):null;
- return {mark,cents,prefix,unitPrice:dollars(mark),priceMove};
+ const first=balance.saved?.plot?.[0],purchase=balance.observations?.[0];
+ const opening=prices.length>1?prices[0][1]:series.length>1?series[0].price:
+   first?.[2]&&retained&&BigInt(first[0])<BigInt(retained[0])?first[2]:
+   purchase?.priceMicros&&recent&&BigInt(purchase.kai)<BigInt(recent.kai)?purchase.priceMicros:undefined;
+ return {mark,cents,prefix,unitPrice:dollars(mark),opening};
 }

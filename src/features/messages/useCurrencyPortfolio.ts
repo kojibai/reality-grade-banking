@@ -6,11 +6,11 @@ import {usePriceTimeline} from "./NeuronTimeline";
 import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {readDays,utcDay} from "./neuron-days";
-import {movement,neuronDisplay,neuronValue,useNeuronBalance} from './useNeuronBalance';
-import {currencyRows,currencyPrice,type CurrencyRow} from '../assets/currency-rows';
-import {currencyQuoteRevision,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
+import {movement,priceChange,neuronDisplay,neuronValue,useNeuronBalance} from './useNeuronBalance';
+import {currencyRows,currencyPrice,openingPrice,type CurrencyRow} from '../assets/currency-rows';
+import {heldCurrencyPriceHistory,currencyQuoteRevision,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
 import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
-import type {CurrencySnapshot} from '../../receiz/currency-observations';
+import {positionBasis,type CurrencySnapshot} from '../../receiz/currency-observations';
 import {balancePreview} from '../../receiz/currency-display';
 import {observedKaiMicro} from '../../receiz/display-kai';
 
@@ -45,8 +45,14 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
         rows.set(assetId,{id:assetId,title,symbol,issued:false,balance:{quantity,kai,price,lastConfirmed:true},displayBasis:basis});
       }
     }
-    return [...rows.values()].filter(row=>row.id!==id&&row.balance&&BigInt(row.balance.quantity)>0n&&
+    const heldRows=[...rows.values()].filter(row=>row.id!==id&&row.balance&&BigInt(row.balance.quantity)>0n&&
       (row.displayBasis!==undefined||(row.receipt?.assetAfter??row.holding?.nativeAsset)?.status==='active'));
+    for(const row of heldRows){
+      if(row.displayBasis!==undefined)continue;
+      const last=(receipts as CurrencySnapshot).observations?.get(row.id)?.at(-1);
+      row.displayBasis=positionBasis(last,row.balance!.kai,BigInt(row.balance!.quantity),row.holding)?.toString()??null;
+    }
+    return heldRows;
   },[view.sources,receipts,items,id,walletReady,walletReady?undefined:saved]);
   // Persist only on custody changes, never on market ticks. Keep the same
   // encrypted, revision-checked display write as personal Neurons.
@@ -58,8 +64,7 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
     if(!others.length&&!walletUnits&&!held&&!previous)return;
     const rows=others.map(row=>{
       const {quantity,kai,price}=row.balance!;
-      const cost=(receipts as CurrencySnapshot).observations?.get(row.id)?.at(-1);
-      const basis=cost?.kai===kai&&cost.quantity===BigInt(quantity)?cost.basis?.toString()??null:null;
+      const basis=row.displayBasis??null;
       return {id:row.id,title:row.title,symbol:row.symbol,quantity,kai,price,basis};
     });
     const plot=balancePreview(observations,walletKai,walletUnits,previous?.ownerUid===owner?previous.plot:undefined,
@@ -73,42 +78,69 @@ export function useCurrencyPortfolio(identity:OpenIdentity,items:readonly Public
           &&row.title===prior.title&&row.symbol===prior.symbol&&row.basis===prior.basis;
       }))return;
     identity.retainTwinHistory(owner,{currencies});
-  },[identity,owner,watching,walletReady,others,receipts,walletUnits,held,balance.walletBasis,mark!==undefined,observations,walletKai,settledView,displayed]);
+  },[identity,owner,watching,walletReady,others,walletUnits,held,balance.walletBasis,mark!==undefined,observations,walletKai,settledView,displayed]);
   const count=others.length+Number(held);
   const hasOthers=others.length>0;
   const revision=useSyncExternalStore(watching&&(market||hasOthers)?subscribeCurrencyPriceHistory:idle,currencyQuoteRevision,currencyQuoteRevision);
+  return {others,id,series,live,pulse,unavailable,offline,prices,timeline,held,balance,value,count,revision};
+}
+
+// Only the Account card needs portfolio totals. A sheet open or period
+// change must not reprice the entire portfolio behind the selected chart.
+export function useCurrencySummary({held,value,others,count,revision,balance}:ReturnType<typeof useCurrencyPortfolio>){
+  const {displayed,walletBasis,returnUnits}=balance;
+  const mark=value?.mark;
+  const histories=(balance.receipts as CurrencySnapshot).observations;
   const otherTotal=useMemo(()=>{
-    if(!hasOthers)return;
-    let total=0n,basis=0n,marked=0n,complete=true;
+    if(!others.length)return;
+    let total=0n,basis=0n,marked=0n,complete=true,priced=true;
+    let opening=0n,current=0n,comparable=0,symbol='';
     for(const row of others){
-      const price=currencyPrice(row),quantity=row.balance!.quantity;
-      if(!price)return;
-      const cents=BigInt(shareCapitalizationUsdCents(price,quantity));
+      const quotes=heldCurrencyPriceHistory(row.id,row.symbol);
+      const price=currencyPrice(row,quotes),balance=row.balance!;
+      if(!price){priced=complete=false;continue;}
+      const cents=BigInt(shareCapitalizationUsdCents(price,balance.quantity));
       total+=cents;
-      const cost=(receipts as CurrencySnapshot).observations?.get(row.id)?.at(-1);
-      const confirmed=row.displayBasis!=null?BigInt(row.displayBasis):
-        cost&&cost.kai===row.balance!.kai&&cost.quantity===BigInt(quantity)?cost.basis:null;
-      if(confirmed!==null&&confirmed>0n){
+      const confirmed=BigInt(row.displayBasis??'0');
+      if(confirmed>0n){
         basis+=confirmed;
         marked+=cents;
       }else complete=false;
+      // Reference prices describe price movement only, never acquisition cost.
+      if(basis)continue;
+      const before=openingPrice(row,histories?.get(row.id)?.[0],quotes);
+      if(!before||BigInt(before)<=0n)continue;
+      opening+=BigInt(before)*BigInt(balance.quantity);
+      current+=BigInt(price)*BigInt(balance.quantity);
+      comparable++;
+      symbol=row.symbol;
     }
-    return {total,basis,marked,complete};
-  },[hasOthers,others,receipts,revision]);
-  const total=held&&!value||hasOthers&&!otherTotal?null:(otherTotal?.total??0n)+(held?value!.cents:0n);
+    return {total,basis,marked,complete,priced,opening,current,comparable,symbol};
+  },[others,revision,histories]);
+  const total=held&&!value||otherTotal?.priced===false?null:(otherTotal?.total??0n)+(held?value!.cents:0n);
   // Compare only the same units on both sides. Allocations and transfers
   // without a purchase cost stay in the headline, never in the profit.
-  const {walletBasis,returnUnits}=balance;
+  const opening=value?.opening;
   const combined=useMemo(()=>{
-    if(total===null)return null;
-    const basis=(otherTotal?.basis??0n)+(held&&returnUnits>0n?walletBasis!:0n);
-    if(!basis)return null;
-    const complete=otherTotal?.complete!==false&&(!held||returnUnits===displayed);
-    const marked=complete?total:(otherTotal?.marked??0n)+(held&&returnUnits>0n?neuronValue(returnUnits,mark!):0n);
-    return {...movement(basis,marked),complete};
-  },[total,otherTotal,held,returnUnits,walletBasis,mark,displayed]);
+    const walletPriced=held&&mark!==undefined&&returnUnits>0n;
+    const basis=(otherTotal?.basis??0n)+(walletPriced?walletBasis!:0n);
+    if(basis){
+      const complete=total!==null&&otherTotal?.complete!==false&&(!held||returnUnits===displayed);
+      const marked=complete?total:(otherTotal?.marked??0n)+(walletPriced?neuronValue(returnUnits,mark):0n);
+      return {...movement(basis,marked),complete};
+    }
+    // Weight price changes by current units in millionths of a cent.
+    // Show exactly which holdings have two observations when coverage is partial.
+    const neu=held&&!!opening&&!!mark;
+    const n=(otherTotal?.comparable??0)+Number(neu);
+    if(!n)return null;
+    const from=(otherTotal?.opening??0n)+(neu?BigInt(opening)*displayed*100n:0n);
+    const to=(otherTotal?.current??0n)+(neu?BigInt(mark)*displayed*100n:0n);
+    const scope=n===count?'':n===1?(neu?'NEU':otherTotal!.symbol)+' ':n+' of '+count+' · ';
+    return {...priceChange(from,to),priceLabel:scope+(scope?'price change':'Price change')};
+  },[total,otherTotal,held,returnUnits,walletBasis,mark,displayed,opening,count]);
   const single=others[0];
   const detail=count>1?count+' currencies':held?displayed.toLocaleString()+' NEU':
     single?.balance?formatCurrencyUnits(single.balance.quantity)+' '+single.symbol:'';
-  return {others,id,series,live,pulse,unavailable,offline,prices,timeline,held,balance,value,count,detail,total,combined};
+  return {detail,total,combined};
 }

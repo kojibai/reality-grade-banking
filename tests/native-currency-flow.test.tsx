@@ -27,7 +27,7 @@ import type { AssetComposerDraft } from '../src/receiz/asset-composer';
 import type { PublicMarketItem } from '../src/receiz/public-market';
 import type { HeldDeposit } from '../src/receiz/deposit-source';
 import { publicNativeAssetBinding } from '../src/receiz/native-asset-public-binding';
-import { neuronAssetId, retainPublicAsset } from '../src/receiz/public-asset-page';
+import { neuronAssetId, retainPublicAsset, spotlightGovernance } from '../src/receiz/public-asset-page';
 import * as governanceDirectory from '../src/receiz/governance-directory';
 import * as currencyGovernance from '../src/receiz/currency-governance';
 import { governanceSchema } from '../src/receiz/governance-documents';
@@ -937,9 +937,83 @@ it('shows the return on priced purchases across currencies on a cold offline car
    expect(result()?.textContent).toBe('↗ +25%+$0.10 · On purchases');
    await next('100',10000,null,null);
    expect(result()).toBeNull();
+   display.twinHistory.currencies.plot=[['100000000','100',8000],['200000000','100',10000]];
+   await render();
+   expect(result()?.textContent).toBe('↗ +25%NEU price change');
    await render({...identity,walletReceivingAddress:()=>'other'} as OpenIdentity);
    expect(card()).toBeNull();
  }finally{await act(async()=>root.unmount());changes.mockRestore();offline.mockRestore();vi.unstubAllGlobals();}
+});
+
+it('keeps Spotlight history and bound purchase returns with multiple currencies across offline reopen and quote changes',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ vi.stubGlobal('IntersectionObserver',undefined);
+ const {retainCurrencyPriceHistory}=await import('../src/receiz/currency-ledger-view');
+ const {marketUPulseTime}=await import('../src/receiz/market-projection/coordinates');
+ const {positionBasis}=await import('../src/receiz/currency-observations');
+ const id=spotlightGovernance.assetId,head='1'.repeat(64),field=heldCurrency();
+ const spotlight:HeldDeposit={...field,title:'Spotlight Credit',nativeAsset:{...field.nativeAsset!,assetId:id,symbol:'SPT',
+   custody:'connected-wallet',sourceKaiUPulse:'400000000'},currencyPositions:[{kai:'300000000',quantity:'2000000',head}]};
+ const sources=[spotlight,field,{...field,nativeAsset:{...field.nativeAsset!,assetId:'e'.repeat(64),symbol:'ALT'}}];
+ const events:CurrencyObservation[]=[
+   {transactionId:'first',kai:'100000000',quantity:500000n,unitCents:'20',basis:10n},
+   {transactionId:'next',kai:'300000000',quantity:2000000n,unitCents:'20',basis:40n,sourceDigest:head}];
+ const read=vi.fn(async()=>sources),receipts=vi.fn(async()=>Object.assign([] as NativeAssetReceipt[],{observations:new Map([[id,events]])}));
+ const held=createHeldSourceView({read,assertOpen(){}});
+ const identity={knownDeposits:held.known,readHeldDeposits:held.read,connectedCurrencyReceipts:createHeldSourceView({read:receipts,assertOpen(){}})} as unknown as OpenIdentity;
+ const items=[{id:spotlightGovernance.listing,title:spotlight.title,nativeAsset:{id,currency:{symbol:'SPT',priceUsdCentsPerUnit:'25'}}}] as PublicMarketItem[];
+ const render=(sheet=false)=>act(async()=>root.render(sheet?<CurrencySheet identity={identity} active items={items} onRefresh={()=>{}} onClose={()=>{}}/>:
+   <NeuronPreview identity={identity} items={items} onOpen={()=>{}} onCurrencies={()=>{}}/>));
+ const tap=(name:string)=>act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent===name||b.matches('.asset-row')&&b.textContent?.includes(name))!.click());
+ const graph=()=>host.querySelector('.neuron-holdings svg')?.getAttribute('aria-label');
+ const quote=(kaiUPulse:string,usdCents:string)=>({kaiUPulse,usdCents,at:new Date(marketUPulseTime(kaiUPulse)).toISOString()});
+ const update=(down:boolean)=>act(async()=>retainCurrencyPriceHistory({id:'holdings',history:down?['a','b']:['a'],artifact:'local'},
+   new Map([[id+':SPT',[quote('200000000','30'),...(down?[quote('500000000','15')]:[])]]])));
+ try{
+   expect(positionBasis({...events[1],sourceDigest:'2'.repeat(64)},'400000000',2000000n,spotlight)).toBeNull();
+   expect(positionBasis(events[1],'400000000',2000000n,{...spotlight,currencyPositions:[]})).toBeNull();
+   await update(false);await render();
+   expect(host.querySelector('.account-currencies')?.textContent).toContain('$1.503 currencies');
+   expect(host.querySelector('.settlement-day-change')?.textContent).toBe('↗ +25%+$0.10 · On purchases');
+   await render(true);await tap('Spotlight');
+   expect(graph()).toContain('Holdings in dollars, from 0.1 to 0.5');
+   expect(host.querySelector('.neuron-holdings svg path[fill="none"]')?.getAttribute('d')?.match(/ V/g)).toHaveLength(3);
+   await tap('SPT');
+   for(const period of ['1D','1W','1M','3M','1Y','All']){
+     await tap(period);expect(graph()).toContain('Holdings in SPT, from 0.5 to 2');
+   }
+   await tap('USD');await update(true);
+   expect(graph()).toContain('from 0.1 to 0.3');
+   expect(host.querySelector('.currency-worth')?.textContent).toContain('↘ -25% · −$0.10 unrealized');
+   await tap('Market');await tap('Spotlight');
+   expect(host.querySelector('.asset-chart svg')?.getAttribute('aria-label')).toContain('SPT purchase price');
+   await tap('Traffic');
+   expect(host.querySelector('.asset-chart svg')?.getAttribute('aria-label')).toContain('Discover card impressions');
+   await render();
+   expect(host.querySelector('.settlement-day-change')?.textContent).toBe('↘ -25%−$0.10 · On purchases');
+   expect(read).toHaveBeenCalledOnce();expect(receipts).toHaveBeenCalledOnce();
+ }finally{await act(async()=>root.unmount());offline.mockRestore();vi.unstubAllGlobals();}
+});
+
+it('weights price performance across the held quantities without turning missing costs into profit',async()=>{
+ const host=document.createElement('div'),root=createRoot(host);
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ vi.stubGlobal('IntersectionObserver',undefined);
+ const field=heldCurrency();
+ const sources=Array.from({length:12},(_,i)=>({...field,nativeAsset:{...field.nativeAsset!,
+   assetId:(i+1).toString(16).padStart(64,'0'),symbol:'C'+i,quantityMicro:i?'1000000':'2000000'}}));
+ const observations=new Map(sources.map(({nativeAsset:a},i)=>[a.assetId,[{kai:'50000000',unitCents:i?'20':'40',
+    transactionId:String(i),quantity:BigInt(a.quantityMicro),basis:null}]]));
+ const snapshot=Object.assign([] as NativeAssetReceipt[],{observations});
+ const identity={knownDeposits:()=>sources,readHeldDeposits:async()=>sources,
+   connectedCurrencyReceipts:{known:()=>snapshot,read:async()=>snapshot}} as unknown as OpenIdentity;
+ try{
+   await act(async()=>root.render(<NeuronPreview identity={identity} items={[]} onOpen={()=>{}} onCurrencies={()=>{}}/>));
+   expect(host.querySelector('.account-currencies')?.textContent).toContain('$3.2512 currencies');
+   // The same quantities at their first prices cost 300 cents, now worth 325.
+   expect(host.querySelector('.settlement-day-change')?.textContent).toBe('↗ +8.33%Price change');
+ }finally{await act(async()=>root.unmount());offline.mockRestore();vi.unstubAllGlobals();}
 });
 
 it('retains Currencies on cold offline reopen until both owner reads settle, without granting a send or sell',async()=>{

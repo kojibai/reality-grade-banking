@@ -5,7 +5,7 @@ import { epochMsFromPulse } from '../../../native/receiz/app/utils/kai_pulse';
 import { chartDateLabel, chartPeriodBounds, chartPeriodPoints } from '../../core/chart-history';
 import { formatMoney, formatUnits } from '../../core/money';
 import { PublicDocumentFormatContext } from '../../core/public-document-format';
-import { unitDollars,emptyCurrencyPriceHistory, emptyCurrencyTrades, heldCurrencyPriceHistory, heldCurrencyTrades, subscribeCurrencyPriceHistory } from '../../receiz/currency-ledger-view';
+import { currencyPricesAlreadySelected, unitDollars,emptyCurrencyPriceHistory, emptyCurrencyTrades, heldCurrencyPriceHistory, heldCurrencyTrades, subscribeCurrencyPriceHistory } from '../../receiz/currency-ledger-view';
 import type { PublicCurrencyActivity } from '../../receiz/currency-ledger-view';
 import { formatPlacementDuration } from '../../receiz/native-service-placement';
 import { spotlightTrafficHistory } from './spotlight-traffic-history';
@@ -43,17 +43,36 @@ function CurrencyPriceTimeline({points, period, setPeriod, symbol}: {
   </>;
 }
 
-export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = false, discoverTraffic = false, hideHeadline = false}: {
+export function useCurrencyLedger(assetId:string,symbol:string,openLedger:boolean|'held'){
+  useEffect(() => {
+    if (!openLedger || heldCurrencyPriceHistory(assetId,symbol).length) return;
+    let active = true;
+    void import('../../receiz/public-ledger-continuity').then(async ledger => {
+      if (!active) return;
+      const held = await ledger.readHeldPublicLedger();
+      if (held && active && !currencyPricesAlreadySelected(held.artifactSha256)) await ledger.publicLedgerDisplayRows(held,[]);
+      if (active && openLedger === true && navigator.onLine !== false && !heldCurrencyPriceHistory(assetId,symbol).length) {
+        const current = await ledger.synchronizePublicLedger();
+        if (current && active && !heldCurrencyPriceHistory(assetId,symbol).length)
+          await ledger.publicLedgerDisplayRows(current,[]);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [assetId,openLedger,symbol]);
+}
+
+export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = false, discoverTraffic = false, hideHeadline = false, chartOnly = false}: {
   assetId: string;
   symbol: string;
   opening?: {priceUsdCentsPerUnit:string; at:string|null};
   openLedger?: boolean | 'held';
   hideHeadline?: boolean;
+  chartOnly?: boolean;
   discoverTraffic?: boolean;
 }) {
   const format = useContext(PublicDocumentFormatContext);
   const [period, setPeriod] = useState<ChartPeriod>('ALL');
-  const [metric, setMetric] = useState<'price'|'volume'|'traffic'>(discoverTraffic?'traffic':'price');
+  const [metric, setMetric] = useState<'price'|'volume'|'traffic'>(discoverTraffic&&!chartOnly?'traffic':'price');
   const recorded = useSyncExternalStore(subscribeCurrencyPriceHistory,
     ()=>heldCurrencyPriceHistory(assetId,symbol),emptyCurrencyPriceHistory);
   const trades = useSyncExternalStore(subscribeCurrencyPriceHistory,
@@ -71,21 +90,7 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
     });
     return {points, range:chartPeriodBounds(chronological,period), bought, sold, tradedValue, completeValue};
   },[trades,period]);
-  useEffect(() => {
-    if (!openLedger || heldCurrencyPriceHistory(assetId,symbol).length) return;
-    let active = true;
-    void import('../../receiz/public-ledger-continuity').then(async ledger => {
-      if (!active) return;
-      const held = await ledger.readHeldPublicLedger();
-      if (held && active) await ledger.publicLedgerDisplayRows(held,[]);
-      if (active && openLedger === true && navigator.onLine !== false && !heldCurrencyPriceHistory(assetId,symbol).length) {
-        const current = await ledger.synchronizePublicLedger();
-        if (current && active && !heldCurrencyPriceHistory(assetId,symbol).length)
-          await ledger.publicLedgerDisplayRows(current,[]);
-      }
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [assetId,openLedger,symbol]);
+  useCurrencyLedger(assetId,symbol,openLedger);
   const [side,setSide] = useState<'all'|'buy'|'sell'>('all');
   const [shown,setShown] = useState(8);
   const activity = side==='all' ? trades : trades.filter(trade=>trade.side===side);
@@ -97,7 +102,7 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
   const pulsesPerUnit = recorded.at(-1)?.pulsesPerUnit;
   if (!latest && !discoverTraffic) return null;
   const showVolume = metric === 'volume' && volume.points.length > 0;
-  const showTraffic = metric === 'traffic' && discoverTraffic;
+  const showTraffic = !showVolume && discoverTraffic && (metric === 'traffic'||chartOnly&&!points.length);
   const showPrice = !showVolume && !showTraffic && points.length > 0;
   const traffic = showTraffic ? chartPeriodPoints(spotlightTrafficHistory,period) : [];
   const displayedRange = showTraffic ? chartPeriodBounds(spotlightTrafficHistory,period) : showVolume ? volume.range : undefined;
@@ -129,12 +134,12 @@ export function CurrencyPriceHistory({assetId, symbol, opening, openLedger = fal
       {displayedRange&&<div className="chart-date-range"><span>{pointDate(new Date(displayedRange.start).toISOString())}</span>
         <span>{pointDate(new Date(displayedRange.end).toISOString())}</span></div>}
     </div>}
-    {volume.points.length>0&&<dl className="currency-market-stats" aria-label={`${symbol} market activity`}>
+    {!chartOnly&&volume.points.length>0&&<dl className="currency-market-stats" aria-label={`${symbol} market activity`}>
       <div><dt>Bought</dt><dd>{formatUnits(volume.bought.toString())} {symbol}</dd></div>
       <div><dt>Sold</dt><dd>{formatUnits(volume.sold.toString())} {symbol}</dd></div>
       {volume.completeValue&&<div><dt>Traded value</dt><dd>{formatMoney(volume.tradedValue.toString())}</dd></div>}
     </dl>}
-    {trades.length>0&&<section className="currency-trade-tape" aria-label={`${symbol} recent trades`}>
+    {!chartOnly&&trades.length>0&&<section className="currency-trade-tape" aria-label={`${symbol} recent trades`}>
       <div className="section-heading"><h2>Recent trades</h2></div>
       <div className="segmented currency-trade-filters" role="group" aria-label="Trade direction">
         {(['all','buy','sell'] as const).map(value=><button type="button" key={value} data-side={value} aria-pressed={side===value}

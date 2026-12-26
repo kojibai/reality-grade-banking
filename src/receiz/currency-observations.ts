@@ -58,6 +58,18 @@ export function appendCurrencyObservation(histories:Map<string,CurrencyObservati
   if(!prior)histories.set(asset.id,rows);
 }
 
+// A newer market head can leave the owner's units unchanged. Only carry
+// cost through the selected holding's last recorded quantity change when
+// that change binds to the purchase source. Equal balances alone do not.
+export function positionBasis(last:CurrencyObservation|undefined,kai:string|undefined,quantity:bigint,holding?:HeldDeposit){
+ if(last?.basis==null||last.quantity!==quantity||!kai)return null;
+ if(last.kai===kai)return last.basis;
+ const asset=holding?.nativeAsset,change=holding?.currencyPositions?.at(-1);
+ return asset?.custody==='connected-wallet'&&asset.sourceKaiUPulse===kai&&BigInt(last.kai)<BigInt(kai)
+   &&change?.kai===last.kai&&change.head===last.sourceDigest&&BigInt(change.quantity)===quantity
+   ?last.basis:null;
+}
+
 // A signed position is an observation, never an inferred trade or receipt.
 // Use the exact quantities between locally executed operations as well.
 export type CurrencyPositionPoint = Readonly<{kai:string;quantity:string;head:string}>;

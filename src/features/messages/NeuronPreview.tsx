@@ -1,4 +1,4 @@
-import {useCurrencyPortfolio} from './useCurrencyPortfolio';
+import {useCurrencyPortfolio,useCurrencySummary} from './useCurrencyPortfolio';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {warmNeurons} from "./TwinNeurons";
@@ -22,7 +22,9 @@ export function NeuronPreview({active=true,identity,items,onOpen,onCurrencies}:{
     return ()=>observer.disconnect();
   },[]);
   const watching=active&&shown;
-  const {series,live,pulse,unavailable,timeline:prices,held,value,count,detail,total,combined}=useCurrencyPortfolio(identity,items,active,watching);
+  const portfolio=useCurrencyPortfolio(identity,items,active,watching);
+  const {series,live,pulse,unavailable,timeline:prices,held,value,count}=portfolio;
+  const {detail,total,combined}=useCurrencySummary(portfolio);
   useEffect(()=>{if(watching)warmNeurons();},[watching]);
   const last=series.at(-1);
   const status=held&&value?.prefix?value.prefix==='Last '?'Last confirmed':'Estimated':'';
@@ -46,12 +48,12 @@ export function NeuronPreview({active=true,identity,items,onOpen,onCurrencies}:{
         <strong>{total===null?'—':formatMoney(String(total))}</strong>
         <small className="muted">{detail}{status&&<><span className="currency-divider"> · </span>{status}</>}</small>
       </span>
-      {combined?<span className={'settlement-day-change '+combined.color}
-        title={combined.complete?'Unrealized return on current currency holdings':'Unrealized return only on units with a recorded purchase cost'}>
+      {combined&&<span className={'settlement-day-change '+combined.color}
+        title={'priceLabel' in combined?'Price change at current quantities since first recorded prices':
+          combined.complete?'Unrealized return on current currency holdings':'Unrealized return only on units with a recorded purchase cost'}>
         <strong>{combined.label}</strong>
-        <small>{combined.amount}<span className="currency-divider"> · </span>{combined.complete?'Total return':'On purchases'}</small>
-      </span>:
-       held&&count===1&&value?.priceMove&&<span className={'settlement-day-change '+value.priceMove.color}><strong>{value.priceMove.label}</strong><small>Price change</small></span>}
+        <small>{'priceLabel' in combined?combined.priceLabel:<>{combined.amount}<span className="currency-divider"> · </span>{combined.complete?'Total return':'On purchases'}</>}</small>
+      </span>}
       <ChevronRight size={20}/>
     </button>}
   </>;

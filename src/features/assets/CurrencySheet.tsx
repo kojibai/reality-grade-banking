@@ -8,12 +8,14 @@ import {formatMoney,formatCurrencyUnits} from '../../core/money';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import type {PublicCurrencyTerms} from '../../receiz/native-asset-public-binding';
-import {currencyActions,currencyPrice,type CurrencyRow} from './currency-rows';
+import {currencyActions,currencyPrice,openingPrice,type CurrencyRow} from './currency-rows';
 import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
 import {AssetsRowArtwork} from './AssetsRowArtwork';
 import {NeuronGlyph} from '../messages/NeuronGlyph';
-import {NeuronHoldings} from '../messages/NeuronHoldings';
-import {movement} from '../messages/useNeuronBalance';
+import {CurrencyPriceHistory} from '../market/CurrencyPriceHistory';
+import {spotlightGovernance} from '../../receiz/public-asset-page';
+import {CurrencyHoldings,NeuronHoldings} from '../messages/NeuronHoldings';
+import {movement,priceChange} from '../messages/useNeuronBalance';
 import type {CurrencySnapshot} from '../../receiz/currency-observations';
 import {useCurrencyPortfolio} from '../messages/useCurrencyPortfolio';
 import {LiveOwnership} from './LiveOwnership';
@@ -95,17 +97,19 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
    return quote&&entry.row?.balance?formatMoney(shareCapitalizationUsdCents(quote,entry.row.balance.quantity)):'—';
  };
  const detailPrice=detail&&price(detail);
- const last=owned&&(balance.receipts as CurrencySnapshot).observations?.get(owned.id)?.at(-1);
- const cost=neuron?balance.basis:owned?.row?.displayBasis!=null?BigInt(owned.row.displayBasis):last&&owned?.row?.balance&&last.kai===owned.row.balance.kai
-   &&last.quantity===BigInt(owned.row.balance.quantity)?last.basis:null;
+ const history=owned?(balance.receipts as CurrencySnapshot).observations?.get(owned.id):undefined;
+ const cost=neuron?balance.basis:owned?.row?.displayBasis!=null?BigInt(owned.row.displayBasis):null;
  const walletCost=neuron?balance.walletBasis:null;
- const recorded=neuron?balance.observations?.at(-1):last;
+ const recorded=neuron?balance.observations?.at(-1):history?.at(-1);
  const confirmedCost=cost??walletCost;
  const lastCost=recorded?.quantity&&recorded.basis!=null?recorded.basis:null;
  const unit=owned?.row&&currencyPrice(owned.row);
  const marked=neuron?value?.cents:unit&&owned?.row?.balance?
    BigInt(shareCapitalizationUsdCents(unit,owned.row.balance.quantity)):undefined;
  const gain=cost&&cost>0n&&marked!==undefined?movement(cost,marked):null;
+ const first=neuron?value?.opening:owned?.row&&openingPrice(owned.row,history?.[0]);
+ const latest=neuron?value?.mark:unit;
+ const priceMove=owned&&!gain&&first&&latest&&BigInt(first)>0n?priceChange(BigInt(first),BigInt(latest)):null;
  const title=review?({buy:'Buy',sell:'Sell',send:'Send'}[review.side]+' '+review.choice.symbol):'Currencies';
 
  return <Sheet active={active} title={title} navigation={review||selected?'back':'close'} onClose={close} className="currency-sheet">
@@ -126,7 +130,7 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
       {owned&&<><strong className="currency-size">{amount(owned)} {detail.symbol}</strong>
         <div className="currency-worth"><strong>{worth(owned)}</strong>
           {gain?<span className={gain.color}>{gain.label} · {gain.amount} unrealized</span>:
-           neuron&&value?.priceMove&&<span className={value.priceMove.color}>{value.priceMove.label} price change</span>}
+           priceMove&&<span className={priceMove.color}>{priceMove.label} price change</span>}
         </div></>}
       {detailPrice&&<small>{neuron&&value?.prefix}{detailPrice} per {detail.symbol}{neuron&&owned?' · Estimated value':''}</small>}
       {owned&&<div className="currency-cost">
@@ -138,7 +142,12 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
        {owned&&<><button type="button" className="secondary-button" disabled={!canMove} onClick={()=>start('sell')}><Minus size={16}/>Sell</button>
         <button type="button" className="secondary-button" disabled={!canMove} onClick={()=>start('send')}><ArrowUpRight size={16}/>Send</button></>}
       </div>
-      {neuron&&owned&&<NeuronHoldings balance={balance} prices={portfolio.prices} head={portfolio.series.at(-1)} mark={value?.mark}/>}
+      {!neuron&&market&&detail.listing?.nativeAsset?.currency?
+        <CurrencyPriceHistory key={detail.id} assetId={detail.id} symbol={detail.symbol} openLedger="held" chartOnly hideHeadline
+          discoverTraffic={detail.id===spotlightGovernance.assetId}
+          opening={{priceUsdCentsPerUnit:detail.listing.nativeAsset.currency.priceUsdCentsPerUnit,at:detail.listing.sealedAt}}/>:
+       owned?.row?<CurrencyHoldings key={owned.id} row={owned.row} observations={history}/>:
+       neuron&&owned&&<NeuronHoldings balance={balance} prices={portfolio.prices} head={portfolio.series.at(-1)} mark={value?.mark}/>}
 
     </section>:<>
      {(market||entries.size>6)&&<input className="currency-search" type="search" aria-label="Search currencies" placeholder="Search currencies" value={query} onChange={e=>search(e.target.value)}/>}
