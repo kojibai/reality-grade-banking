@@ -1,6 +1,7 @@
 import type {CurrencySendSource} from './CurrencySend';
 import {nativeCurrencyPrice} from '../../../native/receiz/app/lib/wallet/bankNotes/nativeAssetCurrency';
 import {heldCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
+import type {PartialPurchase} from '../../receiz/currency-display';
 import type {CurrencyObservation} from '../../receiz/currency-observations';
 import type {HeldDeposit} from '../../receiz/deposit-source';
 import type {NativeAssetReceipt} from '../../receiz/native-asset-protocol';
@@ -18,6 +19,8 @@ export type CurrencyRow = {
   receipt?: NativeAssetReceipt;
   listing?: PublicMarketItem;
   displayBasis?:string|null;
+  partial?:PartialPurchase;
+  history?:readonly CurrencyObservation[];
   issued: boolean;
 };
 

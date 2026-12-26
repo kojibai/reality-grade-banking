@@ -58,24 +58,38 @@ export function useNeuronBalance(identity:OpenIdentity,active:boolean,offline=na
  const holding=position?.historySource;
  const observations=useMemo(()=>positionHistory(history,holding),[history,holding]);
  const latest=observations?.at(-1);
+ // A receive or send carries a quantity, not necessarily a new quote.
+ const lastPriced=useMemo(()=>{
+   if(history)for(let i=history.length-1;i>=0;i--)if(history[i].priceMicros)return history[i];
+ },[history]);
  // Personal allocations have separate purchase records. They never erase
  // wallet acquisition cost or become part of its unrealized return.
- const walletBasis=!walletReady&&saved?.basis!=null?BigInt(saved.basis):
-   positionBasis(latest,kai,walletUnits*1000000n,holding);
+ const walletCost=positionBasis(latest,kai,walletUnits*1000000n,holding);
+ const walletBasis=!walletReady&&saved?(saved.basis!=null?BigInt(saved.basis):null):
+   latest?.partial?null:walletCost;
+ const walletPartial=useMemo(()=>!walletReady&&saved?saved.partial:
+   walletCost!==null&&latest?.partial?{quantity:String(latest.partial.quantity),cost:String(walletCost)}:undefined,
+   [walletReady,saved,latest,walletCost]);
  const shownWallet=walletReady?walletUnits:retainedWallet;
  const basis=displayed===shownWallet?walletBasis:null;
  // Only pair the recorded purchase with its own wallet component, even
  // when the displayed total also includes personal allocations.
  const paired=walletReady
    ?!usePrevious||useCurrentWallet||pairedWallet===String(walletUnits)&&priorKai===kai
-   :saved?.basis!=null&&saved.walletUnits===String(retainedWallet);
- const returnUnits=paired&&walletBasis!==null&&walletBasis>0n&&shownWallet<=displayed?shownWallet:0n;
- return {session,state,view,receipts,ready,walletReady,settledView,walletKai:kai,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,basis,walletBasis,returnUnits};
+   :saved?.walletUnits===String(retainedWallet);
+ const returnBasis=walletPartial?BigInt(walletPartial.cost):walletBasis;
+ const returnMicro=paired&&returnBasis!==null&&returnBasis>0n&&shownWallet<=displayed?
+   walletPartial?BigInt(walletPartial.quantity):shownWallet*1000000n:0n;
+ return {session,state,view,receipts,ready,walletReady,settledView,walletKai:kai,saved,owner,official,position,walletUnits,personal,showWalletOnly,usePrevious,displayed,observations,lastPriced,basis,walletBasis,walletPartial,returnBasis,returnMicro};
 }
 
 export type NeuronBalance=ReturnType<typeof useNeuronBalance>;
 export function neuronValue(units:bigint, priceMicros:number){
  return (units*BigInt(priceMicros)+5000n)/10000n;
+}
+// Proportional sales may leave a fractional share of the paid units.
+export function neuronMicroValue(micro:bigint,priceMicros:number){
+ return (micro*BigInt(priceMicros)+5000000000n)/10000000000n;
 }
 export function neuronMark(point:Point|undefined,id?:string){
  if(!point||point.pool&&id&&point.pool.assetId!==id)return;
@@ -95,7 +109,7 @@ export function movement(from:bigint,to:bigint){
 export function neuronDisplay(balance:NeuronBalance,series:readonly Point[],prices:readonly [number,number][],stale:boolean){
  const {displayed,position,official,usePrevious}=balance;
  const last=series.at(-1);
- const receipt=balance.observations?.at(-1);
+ const receipt=balance.lastPriced;
  // A restored public plot sometimes ends before the owner's latest
  // priced observation. A stale quote must not roll its display back.
  const retained=balance.saved?.plot?.at(-1);

@@ -3,19 +3,19 @@ import {useMemo} from 'react';
 import {ArrowUpRight} from 'lucide-react';
 import {ValueChart} from '../../components/ValueChart';
 import {formatCurrencyUnits,formatMoney} from '../../core/money';
-import {positionHistory,type CurrencySnapshot} from '../../receiz/currency-observations';
+import {positionHistory,type CurrencyObservation,type CurrencySnapshot} from '../../receiz/currency-observations';
 import type {HeldDeposit} from '../../receiz/deposit-source';
 import type {PublicRecord} from '../../receiz/public-network';
 import {unitDollars,type PublicCurrencyActivity} from '../../receiz/currency-ledger-view';
 import {marketUPulseTime} from '../../receiz/market-projection/coordinates';
 import {ledgerRecordedTime} from '../../receiz/ledger-inspection';
 
-export type CurrencyActivityTarget={node:HTMLDivElement;receipts:CurrencySnapshot;sources:readonly HeldDeposit[]};
+export type CurrencyActivityTarget={node:HTMLDivElement;receipts:CurrencySnapshot;sources:readonly HeldDeposit[];historyFor?:(id:string)=>readonly CurrencyObservation[]|undefined};
 type Point={at:number;quantity:bigint};
-function walletHistory(target:Pick<CurrencyActivityTarget,'sources'|'receipts'>,id:string){
+function walletHistory(target:Omit<CurrencyActivityTarget,'node'>,id:string){
  const held=target.sources.find(row=>row.kind==='proof'&&row.nativeAsset?.currency&&row.nativeAsset.assetId===id);
  const source=held?.nativeAsset;
- const history=positionHistory(target.receipts.observations?.get(id),held);
+ const history=target.historyFor?.(id)??positionHistory(target.receipts.observations?.get(id),held);
  const points:Point[]=[];
  function add(kai:string,quantity:bigint,label?:number){
    try{const at=label??marketUPulseTime(kai);if(Math.abs(at)<=8.64e15)points.push({at,quantity});}catch{ /* A coordinate outside the chart remains in Ledger. */ }
@@ -28,7 +28,7 @@ function walletHistory(target:Pick<CurrencyActivityTarget,'sources'|'receipts'>,
  }
  if(source&&(!history?.length||BigInt(source.sourceKaiUPulse)>BigInt(history.at(-1)!.kai)))
    add(source.sourceKaiUPulse,BigInt(source.quantityMicro));
- return points;
+ return {points,history};
 }
 
 const units=(quantity:bigint)=>formatCurrencyUnits(String(quantity));
@@ -38,11 +38,11 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
 }){
  const id=currency?.assetId;
  const symbol=currency?.symbol;
- const {sources,receipts}=target;
+ const {sources,receipts,historyFor}=target;
  const chart=useMemo(()=>{
-   const points=id?walletHistory({sources,receipts},id):[];
-   return {points,values:points.map(p=>Number(p.quantity)/1e6),times:points.map(p=>p.at)};
- },[sources,receipts,id]);
+   const {points,history}=id?walletHistory({sources,receipts,historyFor},id):{points:[],history:undefined};
+   return {points,history,values:points.map(p=>Number(p.quantity)/1e6),times:points.map(p=>p.at)};
+ },[sources,receipts,historyFor,id]);
  const quantity=currency?.quantityMicro?BigInt(currency.quantityMicro):undefined;
  const paid=currency?.tradeUsdCents;
  const trade=title==='Bought'||title==='Sold';
@@ -51,7 +51,7 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
  const topUp=purchase&&typeof purchase==='object'&&!Array.isArray(purchase)?purchase:null;
  const when=ledgerRecordedTime(record);
  const side=title==='Bought'?'buy':title==='Sold'?'sell':title==='Sent'?'send':undefined;
- const events=id?target.receipts.observations?.get(id):undefined;
+ const events=chart.history;
  // Overlapping symbols or time alone never tie a Ledger line to custody.
  const index=side&&quantity&&!record.accountFlowConflict?events?.findIndex(p=>
    p.transactionId===record.sourceId&&p.side===side&&p.moved===quantity&&
@@ -72,6 +72,7 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
      {before&&<><dt>Balance before</dt><dd>{units(before.quantity)} {symbol}</dd></>}
      {match&&<><dt>Balance after</dt><dd>{units(match.quantity)} {symbol}</dd></>}
      {match&&match.basis!==null&&<><dt>Cost basis after</dt><dd>{formatMoney(String(match.basis))}</dd></>}
+     {match?.partial&&<><dt>Recorded cost after</dt><dd>{formatMoney(String(match.partial.cost))} · {units(match.partial.quantity)} {symbol}</dd></>}
    </dl>
    {last&&<><header><strong>Wallet history</strong><span>{units(last.quantity)} {symbol}</span></header>
      {chart.points.length>1?<><ValueChart values={chart.values} times={chart.times}

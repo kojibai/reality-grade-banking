@@ -15,7 +15,7 @@ import {NeuronGlyph} from '../messages/NeuronGlyph';
 import {CurrencyPriceHistory} from '../market/CurrencyPriceHistory';
 import {spotlightGovernance} from '../../receiz/public-asset-page';
 import {CurrencyHoldings,NeuronHoldings} from '../messages/NeuronHoldings';
-import {movement,priceChange} from '../messages/useNeuronBalance';
+import {movement,neuronMicroValue,priceChange} from '../messages/useNeuronBalance';
 import type {CurrencySnapshot} from '../../receiz/currency-observations';
 import {useCurrencyPortfolio} from '../messages/useCurrencyPortfolio';
 import {LiveOwnership} from './LiveOwnership';
@@ -41,15 +41,16 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
  const portfolio=useCurrencyPortfolio(identity,items,active&&!activity,active,active&&!activity&&!review,market);
  const {balance,others,id,held,value}=portfolio;
  const {session,view,position,personal,displayed,walletUnits,showWalletOnly}=balance;
- const attachActivity=useCallback((node:HTMLDivElement|null)=>{
-   activityRef?.(node?{node,receipts:balance.receipts,sources:view.sources}:null);
- },[activityRef,balance.receipts,view.sources]);
  const holdings=useMemo(()=>{
    const entries=new Map<string,Choice>();
    if(held)entries.set(id,{id,title:'Neurons',symbol:'NEU',neuron:true});
    for(const row of others)entries.set(row.id,{id:row.id,title:row.title,symbol:row.symbol,listing:row.listing,row});
    return entries;
  },[held,id,others]);
+ const attachActivity=useCallback((node:HTMLDivElement|null)=>{
+   activityRef?.(node?{node,receipts:balance.receipts,sources:view.sources,
+     historyFor:assetId=>assetId===id?balance.observations:holdings.get(assetId)?.row?.history}:null);
+ },[activityRef,balance.receipts,view.sources,holdings,id,balance.observations]);
  const entries=useMemo(()=>{
    if(!market)return holdings;
    const available=new Map<string,Choice>();
@@ -97,16 +98,18 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
    return quote&&entry.row?.balance?formatMoney(shareCapitalizationUsdCents(quote,entry.row.balance.quantity)):'—';
  };
  const detailPrice=detail&&price(detail);
- const history=owned?(balance.receipts as CurrencySnapshot).observations?.get(owned.id):undefined;
+ const history=owned?.row?.history??(owned?(balance.receipts as CurrencySnapshot).observations?.get(owned.id):undefined);
  const cost=neuron?balance.basis:owned?.row?.displayBasis!=null?BigInt(owned.row.displayBasis):null;
- const walletCost=neuron?balance.walletBasis:null;
+ const partial=owned?.row?.partial;
+ const recordedCost=neuron?balance.returnBasis:partial?BigInt(partial.cost):null;
  const recorded=neuron?balance.observations?.at(-1):history?.at(-1);
- const confirmedCost=cost??walletCost;
+ const confirmedCost=cost??recordedCost;
  const lastCost=recorded?.quantity&&recorded.basis!=null?recorded.basis:null;
  const unit=owned?.row&&currencyPrice(owned.row);
- const marked=neuron?value?.cents:unit&&owned?.row?.balance?
-   BigInt(shareCapitalizationUsdCents(unit,owned.row.balance.quantity)):undefined;
- const gain=cost&&cost>0n&&marked!==undefined?movement(cost,marked):null;
+ const marked=neuron
+   ?value&&balance.returnMicro>0n?neuronMicroValue(balance.returnMicro,value.mark):undefined
+   :unit&&owned?.row?.balance?BigInt(shareCapitalizationUsdCents(unit,partial?.quantity??owned.row.balance.quantity)):undefined;
+ const gain=confirmedCost&&confirmedCost>0n&&marked!==undefined?movement(confirmedCost,marked):null;
  const first=neuron?value?.opening:owned?.row&&openingPrice(owned.row,history?.[0]);
  const latest=neuron?value?.mark:unit;
  const priceMove=owned&&!gain&&first&&latest&&BigInt(first)>0n?priceChange(BigInt(first),BigInt(latest)):null;
@@ -129,12 +132,12 @@ export function CurrencySheet({identity,active,items,onClose,onRefresh,activityR
       <div className="currency-name"><Mark choice={detail}/><strong>{detail.title}</strong><span>{detail.symbol}</span></div>
       {owned&&<><strong className="currency-size">{amount(owned)} {detail.symbol}</strong>
         <div className="currency-worth"><strong>{worth(owned)}</strong>
-          {gain?<span className={gain.color}>{gain.label} · {gain.amount} unrealized</span>:
+          {gain?<span className={gain.color}>{gain.label} · {gain.amount} {cost!=null?'unrealized':'on purchases'}</span>:
            priceMove&&<span className={priceMove.color}>{priceMove.label} price change</span>}
         </div></>}
       {detailPrice&&<small>{neuron&&value?.prefix}{detailPrice} per {detail.symbol}{neuron&&owned?' · Estimated value':''}</small>}
       {owned&&<div className="currency-cost">
-        <span>{cost!=null?'Cost basis':walletCost!=null?'Recorded cost basis':lastCost!=null?'Last recorded cost basis':'Cost basis'}</span>
+        <span>{cost!=null?'Cost basis':recordedCost!=null?'Recorded cost basis':lastCost!=null?'Last recorded cost basis':'Cost basis'}</span>
         <strong>{confirmedCost!=null||lastCost!=null?formatMoney(String(confirmedCost??lastCost)):'No purchase cost recorded'}</strong>
       </div>}
       <div className="currency-actions">

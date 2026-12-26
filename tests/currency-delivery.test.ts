@@ -46,6 +46,11 @@ it('projects only the bounded display for this account and rejects malformed or 
  const display={ownerUid:'owner',walletUnits:'1',basis:null,rows:[row]};
  expect(readCurrencyDisplay({...display,rows:[{...row,executionDigest:'never'}]},'owner')).toEqual(display);
  expect(readCurrencyDisplay(display,'other')).toBeUndefined();
+ const mixed={...display,basis:null,walletUnits:'2',partial:{quantity:'1000000',cost:'83'}};
+ expect(readCurrencyDisplay(mixed,'owner')?.partial).toEqual(mixed.partial);
+ for(const quantity of ['0','-1','2000000','9999999','1.5']){
+   expect(readCurrencyDisplay({...mixed,partial:{quantity,cost:'83'}},'owner')?.partial).toBeUndefined();
+ }
  expect(readCurrencyDisplay({...display,rows:[row,row]},'owner')).toBeUndefined();
  expect(readCurrencyDisplay({...display,rows:[{...row,quantity:'-10'}]},'owner')).toBeUndefined();
 });

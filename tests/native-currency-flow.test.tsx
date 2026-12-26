@@ -859,6 +859,41 @@ it('preserves owner observations, prices only the units held at each pulse and n
  record(520,0,0,0);record(530,50,50,40);expect(rows.at(-1)?.basis).toBe(40n);
 });
 
+it.each([neuronAssetId,spotlightGovernance.assetId])('preserves matched debits through mixed purchases, sales, sends, receipts and exit for %s',id=>{
+ const history=new Map<string,CurrencyObservation[]>();
+ let pulse=0;
+ const record=(kind:string,units:number,held:number,debit=0,prepaid=0)=>{
+   const request={kind,quantityMicro:String(units*1e6),buyer:'currency-pool',prepaidMicro:String(prepaid*1e6)};
+   appendCurrencyObservation(history,{transactionId:String(++pulse),kaiUPulse:String(pulse*1e6),review:{request,
+     terms:{debitUsdCents:String(debit),creditUsdCents:'9900'}},assetAfter:{id,ownerQuantityMicro:String(held*1e6)}} as unknown as NativeAssetReceipt);
+   return history.get(id)!.at(-1)!;
+ };
+ expect(record('buy-currency',100,100,100).basis).toBe(100n);
+ // Receive 20, then buy 50 + 10. No debit exists for the 20 received.
+ expect(record('buy-currency',50,170,65).partial).toEqual({quantity:150000000n,cost:165n});
+ expect(record('buy-currency',10,180,12).partial).toEqual({quantity:160000000n,cost:177n});
+ expect(record('sell-share',90,90).partial).toEqual({quantity:80000000n,cost:89n});
+ expect(record('send-ownership',45,45).partial).toEqual({quantity:40000000n,cost:45n});
+ const prepaid=id===neuronAssetId?5:0;
+ expect(record('send-ownership',9+prepaid,36,0,prepaid).partial).toEqual({quantity:32000000n,cost:36n});
+ expect(record('buy-currency',4,40,8).partial).toEqual({quantity:36000000n,cost:44n});
+ expect(record('sell-share',40,0).basis).toBe(0n);
+ expect(record('buy-currency',25,25,50)).toMatchObject({basis:50n,quantity:25000000n});
+});
+
+it('reconciles a received position before a sale and never revives purchases across a recorded exit',async()=>{
+ const {positionHistory}=await import('../src/receiz/currency-observations');
+ const deposit=heldCurrency();
+ const steps=(quantities:string[])=>({...deposit,currencyPositions:quantities.map((quantity,i)=>({head:'step'+i,kai:String(i+2),quantity}))});
+ const first={transactionId:'paid',kai:'1',quantity:100000000n,basis:80n};
+ const sale:CurrencyObservation={transactionId:'sold',kai:'5',quantity:60000000n,basis:48n,side:'sell',kind:'asset.sell-currency',moved:60000000n};
+ const history=positionHistory([first,sale],steps(['120000000']))!;
+ expect(history[1].partial).toEqual({quantity:100000000n,cost:80n});
+ expect(history[2].partial).toEqual({quantity:50000000n,cost:40n});
+ expect(positionHistory([first,sale],steps(['0','120000000']))?.at(-1)).toMatchObject({basis:null,partial:undefined});
+ expect(sale.basis).toBe(48n);
+});
+
 it('shows the standalone Neurons shortcut without holdings and counts each owned currency once across reopen and owner changes',async()=>{
  const host=document.createElement('div'),root=createRoot(host);
  const field=heldCurrency(),onOpen=vi.fn(),onCurrencies=vi.fn(),items:PublicMarketItem[]=[];
@@ -996,6 +1031,22 @@ it('keeps Spotlight history and bound purchase returns with multiple currencies 
  }finally{await act(async()=>root.unmount());offline.mockRestore();vi.unstubAllGlobals();}
 });
 
+it('keeps signed position history in the sheet offline even without a local trade receipt',async()=>{
+ const host=document.createElement('div'),root=createRoot(host),field=heldCurrency();
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ const sources:HeldDeposit[]=[{...field,nativeAsset:{...field.nativeAsset!,custody:'connected-wallet'},
+   currencyPositions:[{kai:'50000000',quantity:'500000',head:'1'.repeat(64)},
+     {kai:'100000000',quantity:'2000000',head:field.executionDigest!}]}];
+ const identity={knownDeposits:()=>sources,readHeldDeposits:async()=>sources,
+   connectedCurrencyReceipts:createHeldSourceView({read:async()=>[] as NativeAssetReceipt[],assertOpen(){}})} as unknown as OpenIdentity;
+ try{
+   await act(async()=>root.render(<CurrencySheet identity={identity} active items={[]} onClose={()=>{}} onRefresh={()=>{}}/>));
+   await act(async()=>[...host.querySelectorAll<HTMLButtonElement>('.neuron-holdings button')].find(b=>b.textContent==='FIELD')!.click());
+   expect(host.querySelector('.neuron-holdings svg')?.getAttribute('aria-label')).toContain('Holdings in FIELD, from 0.5 to 2');
+   expect(host.textContent).not.toContain('unrealized');
+ }finally{await act(async()=>root.unmount());offline.mockRestore();}
+});
+
 it('weights price performance across the held quantities without turning missing costs into profit',async()=>{
  const host=document.createElement('div'),root=createRoot(host);
  const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
@@ -1013,6 +1064,72 @@ it('weights price performance across the held quantities without turning missing
    expect(host.querySelector('.account-currencies')?.textContent).toContain('$3.2512 currencies');
    // The same quantities at their first prices cost 300 cents, now worth 325.
    expect(host.querySelector('.settlement-day-change')?.textContent).toBe('↗ +8.33%Price change');
+ }finally{await act(async()=>root.unmount());offline.mockRestore();vi.unstubAllGlobals();}
+});
+
+it('keeps the same matched NEU and SPT costs in Account, detail and cold offline display without repeated reads or writes',async()=>{
+ const {openMessagingRetention}=await import('../src/receiz/messaging-retention');
+ const host=document.createElement('div'),root=createRoot(host),uid='purchases-owner';
+ const offline=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+ vi.stubGlobal('IntersectionObserver',undefined);
+ let saved:unknown=null;
+ const save=vi.fn(async(value:unknown)=>{saved=value;});
+ const open=()=>openMessagingRetention({load:async()=>saved,save,isOpen:()=>true});
+ const store=await open(),field=heldCurrency(),spot=spotlightGovernance.assetId;
+ const history=new Map<string,CurrencyObservation[]>(),base=field.nativeAsset!.currency!;
+ const buy=(id:string,kai:string,units:number,held:number,paid:number)=>{
+   const neuron=id===neuronAssetId;
+   const receipt={transactionId:id+kai,kaiUPulse:kai,review:{request:{kind:'buy-currency',quantityMicro:String(units*1e6)},
+     terms:{debitUsdCents:String(paid),...(neuron?{neuronQuote:{priceMicros:10000}}:{})}},
+     assetAfter:{id,status:'active',ownerQuantityMicro:String(held*1e6),currency:neuron?
+       {...base,policy:{kind:'fixed-reserve-pool',priceUsdCentsPerUnit:'1',neuronSpreadBps:50}}:base}} as unknown as NativeAssetReceipt;
+   appendCurrencyObservation(history,receipt);return receipt;
+ };
+ buy(neuronAssetId,'1000000000',100,100,80);
+ const snapshot=Object.assign([buy(neuronAssetId,'2000000000',50,200,40),buy(spot,'1000000000',2,2,40)],{observations:history});
+ const position=(amount:string,kai:string):HeldDeposit=>({...field,title:'Spotlight Credit',
+   nativeAsset:{...field.nativeAsset!,assetId:spot,symbol:'SPT',custody:'connected-wallet',quantityMicro:amount,sourceKaiUPulse:kai}});
+ let deposits=[position('3000000','2000000000')];
+ const read=vi.fn(async()=>deposits),receipts=vi.fn(async()=>snapshot);
+ const held=createHeldSourceView({assertOpen(){},read});
+ const identity={operations:{},walletReceivingAddress:()=>uid,knownDeposits:held.known,readHeldDeposits:held.read,
+   knownMessagingDisplay:store.known,retainTwinHistory:store.retainTwinHistory,
+   connectedCurrencyReceipts:createHeldSourceView({assertOpen(){},read:receipts})} as unknown as OpenIdentity;
+ const items:PublicMarketItem[]=[];
+ const render=(owner=identity,sheet=false)=>act(async()=>root.render(sheet?
+   <CurrencySheet identity={owner} active items={items} onRefresh={()=>{}} onClose={()=>{}}/>:
+   <NeuronPreview identity={owner} items={items} onOpen={()=>{}} onCurrencies={()=>{}}/>));
+ const card=()=>host.querySelector('.account-currencies')?.textContent;
+ const gain=()=>host.querySelector('.settlement-day-change')?.textContent;
+ const choose=(label:string)=>act(async()=>[...host.querySelectorAll<HTMLButtonElement>('.asset-row')].find(b=>b.textContent?.includes(label))!.click());
+ try{
+   await render();await store.flush();
+   expect(card()).toContain('$2.75');
+   expect(gain()).toBe('↗ +25%+$0.40 · On purchases');
+   const initial=save.mock.calls.length;
+   expect(initial).toBeGreaterThan(0);
+   for(const [label,amount] of [['Spotlight','+$0.10'],['Neurons','+$0.30']]){
+     await render(identity,true);await choose(label);
+     expect(host.querySelector('.currency-worth')?.textContent).toContain('+25% · '+amount+' on purchases');
+     await render();
+   }
+   await store.flush();expect(save).toHaveBeenCalledTimes(initial);
+   expect(read).toHaveBeenCalledOnce();expect(receipts).toHaveBeenCalledOnce();
+   deposits=[position('4000000','3000000000')];held.invalidate();
+   await act(async()=>dispatchEvent(new Event('bankeiz:asset-sources')));
+   await store.flush();
+   expect(card()).toContain('$3.00');
+   expect(gain()).toBe('↗ +25%+$0.40 · On purchases');
+   expect(save).toHaveBeenCalledTimes(initial+1);
+   expect(read).toHaveBeenCalledTimes(2);expect(receipts).toHaveBeenCalledOnce();
+   const cold=await open(),pending=vi.fn(()=>new Promise(()=>{}));
+   const restored={operations:{},walletReceivingAddress:()=>uid,knownMessagingDisplay:cold.known,knownDeposits:()=>undefined,
+     readHeldDeposits:pending,connectedCurrencyReceipts:{known:()=>null,read:pending}} as unknown as OpenIdentity;
+   await render(restored);
+   expect(card()).toContain('$3.00');
+   expect(gain()).toBe('↗ +25%+$0.40 · On purchases');
+   await render({...restored,walletReceivingAddress:()=>'another'} as OpenIdentity);
+   expect(card()).toBeUndefined();
  }finally{await act(async()=>root.unmount());offline.mockRestore();vi.unstubAllGlobals();}
 });
 

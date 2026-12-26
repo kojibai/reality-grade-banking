@@ -88,16 +88,24 @@ export function balancePreview(history:readonly Position[]|undefined,kai:string|
   return preview;
 }
 
+// Older readers see a null full basis for a mixed holding. The bounded
+// preview carries just its matched cost and micro-units, never trade rows.
+export type PartialPurchase={quantity:string;cost:string};
 export type CurrencyDisplay={
+  partial?:PartialPurchase;
   ownerUid:string;
   walletUnits:string;
   mark?:number;
   plot?:BalanceDot[];
   basis:string|null;
-  rows:{id:string;title:string;symbol:string;quantity:string;kai:string;price:string;basis:string|null}[];
+  rows:{id:string;title:string;symbol:string;quantity:string;kai:string;price:string;basis:string|null;partial?:PartialPurchase}[];
 };
 const digits=(value:unknown):value is string=>typeof value==='string'&&/^(0|[1-9]\d{0,59})$/.test(value);
 const basis=(value:unknown)=>value===null||digits(value);
+function readPartial(p:PartialPurchase|undefined,quantity:bigint){
+  if(p&&digits(p.cost)&&digits(p.quantity)&&p.quantity!=='0'&&BigInt(p.quantity)<quantity)
+    return {partial:{quantity:p.quantity,cost:p.cost}};
+}
 export function readCurrencyDisplay(input:unknown,owner:string):CurrencyDisplay|undefined{
   const value=input as CurrencyDisplay|undefined;
   if(!value||value.ownerUid!==owner||!digits(value.walletUnits)||!basis(value.basis)
@@ -110,11 +118,12 @@ export function readCurrencyDisplay(input:unknown,owner:string):CurrencyDisplay|
       ||!digits(row.quantity)||row.quantity==='0'||!digits(row.kai)||!digits(row.price)||!basis(row.basis))return;
     seen.add(row.id);
     const {id,title,symbol,quantity,kai,price,basis:cost}=row;
-    rows.push({id,title,symbol,quantity,kai,price,basis:cost});
+    rows.push({id,title,symbol,quantity,kai,price,basis:cost,...(cost===null&&row.partial?readPartial(row.partial,BigInt(quantity)):undefined)});
   }
   const plot=value.plot;
   const valid=Array.isArray(plot)&&plot.length>0&&plot.length<=limit&&plot.every((p,i)=>
     Array.isArray(p)&&(p.length===3||p.length===4&&p[3]===true)&&digits(p[0])&&p[0].length<=17&&
     (!i||BigInt(p[0])>BigInt(plot[i-1][0]))&&digits(p[1])&&(p[2]===null||Number.isSafeInteger(p[2])&&p[2]>0));
-  return {ownerUid:owner,walletUnits:value.walletUnits,mark:value.mark,basis:value.basis,rows,...(valid?{plot}:{})};
+  return {ownerUid:owner,walletUnits:value.walletUnits,mark:value.mark,basis:value.basis,rows,
+    ...(value.basis===null&&value.partial?readPartial(value.partial,BigInt(value.walletUnits)*1000000n):undefined),...(valid?{plot}:{})};
 }

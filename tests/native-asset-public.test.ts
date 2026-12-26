@@ -141,6 +141,16 @@ it('reopens the same sealed currency history and Activity offline without using 
   expect(restored[0].assetAfter.ownerQuantityMicro).toBe('2000000');
   expect(includeCurrencyReceipts(activity.slice(0,1),restored,[])).toEqual(activity);
   expect(clients).toHaveBeenCalledTimes(6);
+  // A receipt from another device need not be present on this device.
+  // Both admitted debits survive the gap without pricing the extra units.
+  const fourth=await checkpoint(4);
+  read.mockResolvedValueOnce({schema:'bank.native-assets.v1',history:[fourth],current:first});
+  const mixed=open(),snapshot=await mixed.read() as typeof receipts;
+  expect(snapshot.observations?.get(assetId)?.at(-1)).toMatchObject({
+    quantity:4000000n,basis:null,partial:{quantity:2000000n,cost:2n}});
+  expect(await mixed.read()).toBe(snapshot);
+  expect(clients).toHaveBeenCalledTimes(8);
+  expect(clock).not.toHaveBeenCalled();
   const recovery=createNativeAssets({ownerReceizId,keyId,assertOpen(){},store:{read,write:reject},lock:run=>run(),request:reject,sign:reject}).recovery;
   expect(await recovery.status()).toMatchObject({state:'committed'});
   expect(await recovery.resolve()).toMatchObject({status:'committed',nativeAssetSource:second.source});

@@ -8,7 +8,7 @@ import {chartPositions,historyLabels} from '../../receiz/currency-display';
 import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
 import {useCurrencyLedger} from '../market/CurrencyPriceHistory';
 import type {CurrencyRow} from '../assets/currency-rows';
-import {positionHistory,type CurrencyObservation} from '../../receiz/currency-observations';
+import type {CurrencyObservation} from '../../receiz/currency-observations';
 import {neuronValue,type NeuronBalance} from './useNeuronBalance';
 import {heldCurrencyPriceHistory,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
 import type {Point} from './neuron-pulse';
@@ -115,8 +115,7 @@ export function CurrencyHoldings({row,observations}:{
  row:CurrencyRow;observations?:readonly CurrencyObservation[];
 }){
  const balance=row.balance!;
- const source=row.holding??row.historySource;
- const history=useMemo(()=>positionHistory(observations,source)??empty,[observations,source]);
+ const history=observations??empty;
  // The portfolio already observes Ledger revisions. Only project the selected
  // currency, preserving micro-units and the exact order of its Kai coordinates.
  useCurrencyLedger(row.id,row.symbol,'held');
