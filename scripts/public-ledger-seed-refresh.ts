@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {ledgerAssetTrade} from '../src/receiz/ledger-asset-trade';
-import {mergePublicRecords} from '../src/receiz/public-network';
+import {mergePublicRecords,recordedCoordinate} from '../src/receiz/public-network';
 import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
 import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire';
 
@@ -110,7 +110,24 @@ export async function refreshPublicLedgerSeed(response:Response,previousBytes:Ui
   }
   const coverage=[...incoming.coverage,...held.coverage.filter(row=>row.source==='proofs')];
   const inspectionVersion=Math.max(held.inspectionVersion??0,incoming.inspectionVersion??0);
-  const raw=JSON.stringify(publicNetworkCacheWire({...incoming,records,coverage,inspectionVersion}));
+  const wire=publicNetworkCacheWire({...incoming,records,coverage,inspectionVersion});
+  // Keep similar rows within gzip's window. The reader already restores
+  // canonical order. Keep each coordinate together, including null and
+  // cross-source ties, so its stable sort preserves the exact held order.
+  const groups=new Map<string,typeof wire.records>();
+  let last:bigint|null|undefined,group:typeof wire.records|undefined;
+  for(let i=0;i<records.length;i++){
+    const row=records[i],at=recordedCoordinate(row);
+    if(!group||last!==at){
+      group=groups.get(row.source);
+      if(!group){group=[];groups.set(row.source,group);}
+      last=at;
+    }
+    group.push(wire.records[i]);
+  }
+  let offset=0;
+  for(const rows of groups.values())for(const row of rows)wire.records[offset++]=row;
+  const raw=JSON.stringify(wire);
   if(Buffer.byteLength(raw)>rawLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');
   const bytes=gzipSync(raw,{level:9});
   if(bytes.length>seedLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');

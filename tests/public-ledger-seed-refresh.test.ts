@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {describe,expect,it} from 'vitest';
 import * as refresh from '../scripts/public-ledger-seed-refresh';
+import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
 import type {PublicRecord,PublicSource} from '../src/receiz/public-network';
 
 const generation='a'.repeat(64);
@@ -50,6 +51,19 @@ describe('background public Ledger seed refresh',()=>{
   const rows=JSON.parse(gunzipSync(result!.bytes).toString()).records;
   expect(rows.map((item:PublicRecord)=>item.id).sort()).toEqual([originalTrade.id,second.id,proof.id].sort());
   expect(rows.find((item:PublicRecord)=>item.id===originalTrade.id).details.assetTrade).toEqual(originalTrade.details?.assetTrade);
+ });
+ it('packs by source without changing display order, mixed precision ties, undated rows or evidence',async()=>{
+  const rows=[
+   row('actions','head',{pulse:'5'}),row('wallet','lead',{pulse:'4'}),
+   row('graph','first-tie',{pulse:'3'}),row('actions','second-tie',{kaiUpulse:'3000000'}),
+   row('actions','earlier',{pulse:'2'}),row('wallet','undated'),row('graph','also-undated'),
+  ];
+  const next=archive(nextCapture,rows);
+  const result=await refresh.refreshPublicLedgerSeed(readiness(next),gzipSync(archive(oldCapture,[])));
+  const wire=JSON.parse(gunzipSync(result!.bytes).toString());
+  expect(wire.records.map((r:PublicRecord)=>r.id)).not.toEqual(rows.map(r=>r.id));
+  expect(parsePublicNetworkCache(wire)).toEqual(parsePublicNetworkCache(JSON.parse(next)));
+  expect(await refresh.refreshPublicLedgerSeed(readiness(next),result!.bytes)).toBeNull();
  });
  it('can advance from an accepted retained snapshot while a newer public document is being prepared',async()=>{
   const response=readiness(archive(nextCapture,[originalTrade,second]));

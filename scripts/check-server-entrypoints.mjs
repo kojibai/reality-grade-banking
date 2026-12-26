@@ -59,7 +59,10 @@ const assetShell=await readFile('server/asset-runtime/pages/shell.html','utf8');
 assert.equal(assetShell===exploreTemplate.replace(/<script id="public-market-seed" type="application\\/json">[\\s\\S]*?<\\/script>\\s*/g,''),true,'The packaged asset template must match Explore with only the catalog removed.');
 let calls=0,certificateCalls=0,materialCalls=0,profileStatus=200,manifestCalls=0,coverCalls=0,manifestStatus=200,foreignManifest=false;
 const membership={ok:true,transport:{publicMembership:{version:1,source:'canonical-complete',scope:'whole-market-visible-showcase',isComplete:true,itemCount:0,revision:'plain-node-display'},publicOriginals:[]}};
-const ledgerHeads={actions:{count:'0',lastSeq:'0'},wallet:{count:'0',lastKaiUpulse:null}},heldMaterial=JSON.stringify({publicDisplayPolicy:'bank.public-market.curated-display.v3',membership,preparedLedger:{schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:'unchanged-display-packet-not-decoded',heads:ledgerHeads}}),materialGeneration=createHash('sha256').update(heldMaterial).digest('hex');
+// Exercise the current prepared packet's no-decode path. Legacy packets
+// require a real gzip body for their one-time graph date upgrade.
+const ledgerDiagnostics={graphDisplayDates:2,recordCount:0,counts:{actions:0,wallet:0,graph:0},pages:{},added:{},withdrawnGraphRows:0,historicalRowsRemoved:0,capturedAt:null};
+const ledgerHeads={actions:{count:'0',lastSeq:'0'},wallet:{count:'0',lastKaiUpulse:null}},heldMaterial=JSON.stringify({publicDisplayPolicy:'bank.public-market.curated-display.v3',membership,preparedLedger:{schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:'unchanged-display-packet-not-decoded',heads:ledgerHeads,diagnostics:ledgerDiagnostics}}),materialGeneration=createHash('sha256').update(heldMaterial).digest('hex');
 globalThis.fetch=async(url,init)=>{
  if(String(url)==='https://receiz.com/api/profile/alexmorgan/manifest'){
   manifestCalls++;assert.equal(init.credentials,'omit');const head=profileFixture().profile;if(foreignManifest)head.profile.username='foreign';

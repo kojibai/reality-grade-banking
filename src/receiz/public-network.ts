@@ -78,7 +78,7 @@ export function sameRecordedValue(left:unknown,right:unknown):boolean {
   const keys=Object.keys(left),other=Object.keys(right);
   return keys.length===other.length&&keys.every(key=>Object.prototype.hasOwnProperty.call(right,key)&&sameRecordedValue((left as Record<string,unknown>)[key],(right as Record<string,unknown>)[key]));
 }
-function recordedCoordinate(record:PublicRecord):bigint|null {
+export function recordedCoordinate(record:PublicRecord):bigint|null {
   const {kaiUpulse,pulse}=record;
   return kaiUpulse?BigInt(kaiUpulse):pulse?BigInt(pulse)*1_000_000n:null;
 }
