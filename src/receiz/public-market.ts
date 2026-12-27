@@ -1,4 +1,4 @@
-import {membershipCoding,expandMembership} from './public-membership-wire.js';
+import {membershipCoding,expandMembership,membershipValidator} from './public-membership-wire.js';
 import {projectPublicOriginalOffer,type PublicOriginalOffer} from './public-original-purchase.js';
 import {readPublicProfileHeads,readPublicProfileHeadRefusals,type PublicProfileHead,type PublicProfileHeadRefusal} from './public-profile-header.js';
 import {preparedPublicCatalogCache} from './prepared-bank-cache.js';
@@ -459,7 +459,7 @@ async function readPublicMembership(signal?:AbortSignal,afterPublication=assetPu
   const input=expanded?.input??await response.json(),catalog=parsePublicMarket(input,input?.snapshot);
   if(!refusesPublicMarketSelection(catalog,selectedPublicMembership?.catalog)){
    rememberPublicOriginalLocators(catalog);acceptDiscoveredPublicAssets(catalog);
-   if(catalog.complete&&(epoch===publicMembershipEpoch||!!catalog.selection))selectedPublicMembership={catalog,etag:response.headers.get('etag'),transport:record(input.transport)};
+   if(catalog.complete&&(epoch===publicMembershipEpoch||!!catalog.selection))selectedPublicMembership={catalog,etag:membershipValidator(response.headers),transport:record(input.transport)};
   }
   rememberPublicMarketResponse(catalog,input,exact);
   return samePublicMarketMembership(catalog,held)?null:catalog;

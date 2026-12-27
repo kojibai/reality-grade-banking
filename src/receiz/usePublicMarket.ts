@@ -161,7 +161,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
   const catalog=useSyncExternalStore(active||displayActive?subscribeCatalog:inactiveCatalog,readPublicCatalog,()=>null),setCatalog=publishPublicCatalog;
   // All public Market/profile consumers share Receiz's existing directory
   // delivery. A held header paints immediately; edits arrive independently.
-  useEffect(()=>{if(!displayActive||!catalog?.complete)return;return subscribePublicProfileDirectory(readPublicCatalog);},[displayActive,!!catalog?.complete]);
+  useEffect(()=>{if(!displayActive||!catalog?.complete)return;return subscribePublicProfileDirectory(readPublicCatalog,()=>setPulse(marketDisplayPulse));},[displayActive,!!catalog?.complete]);
   const [displayLocalSettled,setDisplayLocalSettled]=useState(false);
   const displayLocalPending=prepareProfileDisplay&&!hasCarriedProfileFrame&&!active&&displayActive&&(!catalog||catalog.revision==='local-admission')&&!displayLocalSettled;
   useEffect(()=>{if(!displayLocalPending)return;let alive=true;void prepareCarriedBankCatalog().then(async()=>{const current=readPublicCatalog();if(alive&&(!current||current.revision==='local-admission'))await prepareShippedCatalog();}).catch(()=>{}).finally(()=>{if(alive)setDisplayLocalSettled(true);});return()=>{alive=false;};},[displayLocalPending]);
@@ -333,7 +333,22 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     return () => { alive=false;clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); running.current?.abort(); running.current = null;quoteRead.current?.controller.abort();quoteRead.current=null;sportsRunning.current?.abort();sportsRunning.current=null; };
   }, [active, refresh,refreshSports,prepareMissingHints]);
   const followPulse=displayActive&&(active||prepareProfileDisplay);
-  useEffect(()=>{if(!followPulse)return;const update=()=>{if(document.visibilityState==='visible')setPulse(marketDisplayPulse);};void restoreDisplayKai().then(update,()=>{});const timer=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('pageshow',update);window.addEventListener('focus',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('pageshow',update);window.removeEventListener('focus',update);};},[followPulse]);
+  useEffect(()=>{
+    if(!followPulse)return;
+    let alive=true;
+    const update=()=>{if(alive&&document.visibilityState==='visible')setPulse(marketDisplayPulse);};
+    void restoreDisplayKai().then(update,()=>{});
+    const timer=setInterval(update,1000);
+    document.addEventListener('visibilitychange',update);
+    window.addEventListener('pageshow',update);
+    window.addEventListener('focus',update);
+    return()=>{
+      alive=false;clearInterval(timer);
+      document.removeEventListener('visibilitychange',update);
+      window.removeEventListener('pageshow',update);
+      window.removeEventListener('focus',update);
+    };
+  },[followPulse]);
   // The dock changes which prices we show, not the operands. Keep only this
   // pulse's full projection, and never build it for an account-only read.
   const pricing=active&&displayActive&&pulse>0;

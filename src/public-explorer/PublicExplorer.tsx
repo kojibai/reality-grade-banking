@@ -12,7 +12,7 @@ import {BankMark} from '../components/BankMark';
 import {PublicNavigation} from '../components/PublicNavigation';
 import {KaiKlok} from '../components/KaiKlok';
 import {Market} from '../features/market/Market';
-import {useRef,useSyncExternalStore} from 'react';
+import {useLayoutEffect,useRef,useSyncExternalStore} from 'react';
 import {ProfileAvatar} from '../components/ProfileAvatar';
 import {readAccountAppearance,subscribeAccountAppearance} from '../receiz/account-appearance';
 import {usePublicRuntimePath} from '../core/public-runtime';
@@ -37,9 +37,22 @@ function ExplorerContents({active=true,path,openingProfile,initialSource,initial
  const held=id?(initialAsset?.id===id?selectPublicAsset(initialAsset,retainedPublicAsset(id),false):assetPageSeed(id)):null;
  const standaloneProof=held?.category==='proof'&&!retainMarket.current;
  const readSource=usePublicMarket(active&&!profile,active,id,!!profile,!!openingProfile,standaloneProof),source=initialSource??readSource;
- const refreshed=id?source.catalog?.items.find(item=>item.id===id):null,candidate=selectPublicAsset(held,refreshed,source.status==='live');
+ const refreshed=id?source.catalog?.items.find(item=>item.id===id):null;
+ // A retained Original survives failed or partial reads. Only a later
+ // complete selection that previously included this exact Original can
+ // withdraw its public presentation. Quote status is independent.
+ const selection=source.catalog?.complete?source.catalog.selection:undefined;
+ const displayed=useRef<{id:string;digest:string;provider:string;sequence:string}|null>(null);
+ useLayoutEffect(()=>{
+  if(!selection||refreshed?.category!=='proof'||!refreshed.originalDigest)return;
+  displayed.current={id:refreshed.id,digest:refreshed.originalDigest,...selection};
+ },[selection,refreshed?.id,refreshed?.category,refreshed?.originalDigest]);
+ const prior=displayed.current;
+ const withdrawn=!!(prior&&selection&&!refreshed&&prior.id===id&&(!held||held.originalDigest===prior.digest)
+  &&prior.provider===selection.provider&&prior.sequence<selection.sequence);
+ const candidate=withdrawn?null:selectPublicAsset(held,refreshed,source.status==='live');
  const item=candidate&&displayAsset(candidate)?retainPublicMomentManifest(retainAssetOwnerPortrait(candidate,held),held??undefined):null;
- const unavailable=!!id&&(id===unavailableAssetId||source.status==='live'&&source.catalog?.complete);
+ const unavailable=!!id&&(withdrawn||id===unavailableAssetId||source.status==='live'&&source.catalog?.complete);
  return <div className={"console public-explorer"+(profile?" is-profile":"")}><a className="explorer-skip" href="#explorer-main">Skip to explorer</a>{id&&<div className="bank-status-bar-surface" aria-hidden="true"/>}<header className="app-header"><a className="bank-home-mark" href="/" aria-label="Bankeiz home"><BankMark/></a>{!profile&&<KaiKlok active={active} initialPulse={initialAsOfPulse}/>}<div className="header-tools">{profile&&<a href="/discover/" className="icon-button" aria-label="Discover people and their work" title="Discover"><Search size={20} strokeWidth={1.5}/></a>}<a className="avatar explorer-account" href={appearance?'/#account/profile':'/'} aria-label="Open your account"><ProfileAvatar src={appearance?.avatarUrl} name={appearance?.name??'ID'} fallback="ID" eager/></a></div></header><main className="main-panel" id="explorer-main">{!profile&&<PublicNavigation className="public-market-nav" current={id||cap?undefined:'/explore/'} omitCurrent>{!id&&!cap&&<a href="/market-cap/">Global Market Cap</a>}</PublicNavigation>}{profilePages.current.map(name=><div key={name} hidden={profile!==name}><PublicProfilePage username={name} source={source} active={active&&profile===name} initialProfile={name===openingProfile?.username&&source.status!=='live'?openingProfile:undefined} openingValuationPulse={initialSource?.pulse}/></div>)} {id?(item?<PublicAssetPage key={item.id} item={item} returnPath={returnPath.current}/>:<section className="public-asset-unavailable" aria-labelledby="public-asset-unavailable-title"><h1 id="public-asset-unavailable-title">{unavailable?publicAssetUnavailable.title:'Asset'}</h1>{unavailable&&<p>{publicAssetUnavailable.body}</p>}<a href="/explore/">{publicAssetUnavailable.link}</a></section>):null}{retainMarket.current&&<div hidden={!!id||!!profile}><Market active={active&&!id&&!profile} sourceActive={active&&!profile} source={source} initialVisibleCount={initialVisibleCount} initialHistory={initialHistory} mode="explorer" publicCategory={category} overviewOnly={marketPath.current==='/market-cap/'}/></div>} {cap&&<article className="public-cap-guide"><p className="page-subtitle">{guide.intro}</p>{guide.sections.map(([heading,copy])=><section key={heading}><h2>{heading}</h2><p>{copy}</p></section>)}<a className="source-link" href="/explore/" data-cap-explore><span>Explore the included assets</span><ArrowUpRight size={16} aria-hidden="true"/></a><a className="source-link" href="/learn/how-value-works/"><span>Inspect the exact valuation method</span><ArrowUpRight size={16} aria-hidden="true"/></a></article>}{profile||id?<ProfileFooter/>:<SiteFooter/>}</main></div>;
 }
 

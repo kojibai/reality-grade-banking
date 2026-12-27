@@ -1,6 +1,13 @@
 // HTTP representation only. No membership, proof or history decisions here.
 // A positive response describes the COMPLETE new order, including removals.
 // Numeric entries copy rows from one exact public response. Objects are literals.
+// Compression may weaken the HTTP ETag. Only the producer's exact
+// validator may name a delta base. Never infer one from a weak tag.
+export const membershipValidatorHeader='X-Bankeiz-Membership-ETag';
+export function membershipValidator(headers:Headers){
+ const tag=headers.get('etag'),exact=headers.get(membershipValidatorHeader);
+ return exact&&/^"[a-f0-9]{64}"$/.test(exact)&&tag==='W/'+exact?exact:tag;
+}
 export const membershipCoding='bankeiz-public-rows-v1';
 export const membershipLists=['publicOriginals','publicProfileHeads'] as const;
 export const maxPatchBytes=512*1024;

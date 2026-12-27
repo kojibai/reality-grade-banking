@@ -1,4 +1,4 @@
-import {membershipCoding} from '../src/receiz/public-membership-wire.js';
+import {membershipCoding,membershipValidatorHeader} from '../src/receiz/public-membership-wire.js';
 import {membershipPatch} from './public-membership-wire.js';
 import {createHash} from 'node:crypto';
 import {readPublicSpotlightPlacements} from '../src/receiz/spotlight-placement-view.js';
@@ -230,6 +230,7 @@ export async function publicMarketMiddleware(request: IncomingMessage, response:
    const result=await (publication?readAfterPublication(target,publication):loadPublicResponse(target,query.get('afterTrade')??undefined,selected)); response.setHeader('Content-Type', result.type);
    if(target.pathname.endsWith('/public-membership')&&result.etag){
      response.setHeader('ETag',result.etag);
+     if(/^"[a-f0-9]{64}"$/.test(result.etag))response.setHeader(membershipValidatorHeader,result.etag);
      if(request.headers?.['if-none-match']===result.etag){response.writeHead(304);response.end();return;}
      if(coding&&base&&result.etag.startsWith('"')){
       const patch=membershipPatch(base,previous,result.bytes);

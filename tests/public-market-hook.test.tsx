@@ -8,8 +8,8 @@ import {publicSigilQuoteAtPulse} from '../src/receiz/market-projection/project';
 import {publicSportsValueRow} from '../src/receiz/market-projection/source';
 import {fetchPublicSports} from '../src/receiz/public-sports';
 import {publicAssetManifest} from '../src/receiz/public-asset-manifest';
-const clock=vi.hoisted(()=>({pulse:14710100}));
-vi.mock('../node_modules/@receiz/sdk/dist/v124Kai.js',async original=>({...await original<typeof import('../node_modules/@receiz/sdk/dist/v124Kai.js')>(),readKaiExecutionBound:()=>BigInt(clock.pulse)*1_000_000n,receizKaiNow:()=>({pulse:clock.pulse})}));
+const clock=vi.hoisted(()=>({pulse:14710100,prepare:vi.fn(async()=>{})}));
+vi.mock('../node_modules/@receiz/sdk/dist/v124Kai.js',async original=>({...await original<typeof import('../node_modules/@receiz/sdk/dist/v124Kai.js')>(),prepareReceizKai:clock.prepare,readKaiExecutionBound:()=>BigInt(clock.pulse)*1_000_000n,receizKaiNow:()=>({pulse:clock.pulse})}));
 const network = vi.hoisted(() => ({ membership: vi.fn(), quotes: vi.fn() }));
 vi.mock('../src/receiz/public-market', async original => ({ ...await original<typeof import('../src/receiz/public-market')>(), fetchPublicMarket: network.membership, fetchPublicQuotes: network.quotes }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -346,4 +346,45 @@ it('keeps the repriced collection intact when unchanged membership arrives after
   expect(read().historyCatalog).toBe(priced);
   expect(read().status).toBe('live');
  });
+});
+
+it('keeps the first quote during SDK recovery and reprices without waiting for membership or another tick',async()=>{
+ vi.useFakeTimers();
+ const seed={kind:'sigil',claimPulse:1000000,beat:12,stepIndex:3,creatorVerified:true},input=sourceInput(['a']);
+ Object.assign(input.transport.publicOriginals[0],{pulse:'1000000',livePulseSeed:seed});
+ localStorage.setItem('receiz-bank-public-discovery-v2',JSON.stringify(input));
+ network.membership.mockImplementation(()=>new Promise(()=>{}));network.quotes.mockImplementation(()=>new Promise(()=>{}));
+ let resume!:()=>void;
+ const ready=new Promise<void>(resolve=>{resume=resolve;});
+ clock.prepare.mockClear().mockImplementationOnce(()=>ready);
+ await observe(async read=>{
+  const basis=read().historyCatalog,count=network.membership.mock.calls.length;
+  expect(read().catalog!.items[0].localValuationPulse).toBe(clock.pulse);
+  expect(clock.prepare).toHaveBeenCalledOnce();
+  clock.pulse+=130600;
+  await act(async()=>resume());
+  expect(read().catalog!.items[0].priceUsd).toBe(publicSigilQuoteAtPulse(seed,clock.pulse).priceUsd);
+  expect(read().historyCatalog).toBe(basis);
+  expect(network.membership).toHaveBeenCalledTimes(count);
+  expect(clock.prepare).toHaveBeenCalledOnce();
+ });
+});
+
+it('rejoins pricing when a hidden Market becomes visible and stops on unmount',async()=>{
+ vi.useFakeTimers();
+ localStorage.setItem('receiz-bank-public-discovery-v2',JSON.stringify(sourceInput(['a'])));
+ network.membership.mockImplementation(()=>new Promise(()=>{}));network.quotes.mockImplementation(()=>new Promise(()=>{}));
+ const visibility=vi.spyOn(document,'visibilityState','get').mockReturnValue('hidden');
+ clock.prepare.mockClear();
+ try{
+  await observe(async read=>{
+   expect(clock.prepare).not.toHaveBeenCalled();
+   visibility.mockReturnValue('visible');
+   await act(async()=>{document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('online'));});
+   expect(clock.prepare).toHaveBeenCalledOnce();
+   expect(read().pulse).toBe(clock.pulse);
+  });
+  await act(async()=>{window.dispatchEvent(new Event('online'));});
+  expect(clock.prepare).toHaveBeenCalledOnce();
+ }finally{visibility.mockRestore();}
 });

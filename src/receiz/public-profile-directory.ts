@@ -1,3 +1,5 @@
+import {prepareReceizKai} from '../../node_modules/@receiz/sdk/dist/v124Kai.js';
+import {restoreDisplayKai} from './display-kai';
 import {curatePublicProfileHead,curatePublicProfileHeadRefusal,publicProfileHeaderDisplayBasis,type PublicProfileHead,type PublicProfileHeadRefusal} from './public-profile-header';
 import {PROFILE_DIRECTORY_PAGE_SIZE,publicProfileDescriptor,publicProfileDirectoryUid,publicProfileDirectoryBindings,type PublicProfileDescriptor} from './public-profile-directory-contract';
 import {prepareHeldPublicMarketResponse,retainPublicProfileHeaders,reusePublicMarketResponse,observePublicMarketMembership,samePublicMarketMembership,type PublicMarketCatalog} from './public-market';
@@ -130,13 +132,34 @@ export function createPublicProfileDirectoryObserver(dependencies:{fetch:typeof 
 const selections=new Set<()=>PublicMarketCatalog|null>();
 const observer=createPublicProfileDirectoryObserver({fetch:(input,init)=>fetch(input,init),selected:()=>retainedDiscoveredPublicCatalog()??[...selections].map(read=>read()).find(value=>value?.complete)??null,publish:(next,previous)=>publishDiscoveredPublicCatalog(next,undefined,previous),membership:current=>observePublicMarketMembership(current?.revision??'',current?.publicProfileHeadsRevision)});
 let stream:ReturnType<typeof createPublicProfileDirectoryStream>|undefined;
-export function subscribePublicProfileDirectory(selected:()=>PublicMarketCatalog|null){
+export function subscribePublicProfileDirectory(selected:()=>PublicMarketCatalog|null,onPricingObservation?:()=>void){
  const selection=()=>selected();selections.add(selection);
  const surface=typeof document==='undefined'?undefined:document.body.dataset.bankSurface;
  const stop=observer.subscribe();
+ // Recover a missing interval alongside live discovery, never on static
+ // hydration. The SDK shares the existing observation, policy and flight.
+ let preparing=false;
+ const preparePrices=()=>{
+  if(!onPricingObservation||preparing||navigator.onLine===false||document.visibilityState!=='visible')return;
+  preparing=true;
+  void restoreDisplayKai().then(async()=>{
+   if(!selections.has(selection)||document.visibilityState!=='visible')return;
+   await prepareReceizKai();
+   if(selections.has(selection))onPricingObservation();
+  }).catch(()=>{/* Keep the local projection on a failed observation. */}).finally(()=>{preparing=false;});
+ };
+ if(onPricingObservation){
+  preparePrices();
+  document.addEventListener('visibilitychange',preparePrices);
+  window.addEventListener('online',preparePrices);
+ }
  stream??=createPublicProfileDirectoryStream({fetch:(input,init)=>fetch(input,init),receive:observer.receive,refresh:observer.refresh});
  return()=>{
   if(!selections.delete(selection))return;
+  if(onPricingObservation){
+   document.removeEventListener('visibilitychange',preparePrices);
+   window.removeEventListener('online',preparePrices);
+  }
   // The next retained surface subscribes during the same navigation commit.
   // Release after that handoff so it can reuse the existing reader and stream.
   const release=()=>{stop();if(!selections.size){stream?.close();stream=undefined;}};

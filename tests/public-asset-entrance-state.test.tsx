@@ -204,3 +204,29 @@ it.each(['receipt','existing public observation','public observation before PBI 
   forgetAssetPublicationAdmissions(username);
  }
 });
+
+it('withdraws the open public presentation on a newer complete selection while keeping the owner proof intact',async()=>{
+ const base=parsePublicProfile(profileFixture(),'alexmorgan').items[0];
+ const item={...base,id:'profile:alexmorgan:visibility-cycle',assetId:'visibility-cycle',originalDigest:'a'.repeat(64)};
+ const path='/asset/'+encodeURIComponent(item.id)+'/';
+ const host=document.createElement('div'),root=createRoot(host);
+ history.replaceState(null,'',path);
+ vi.stubGlobal('fetch',vi.fn(()=>new Promise<Response>(()=>{})));
+ const render=async(sequence:number,visible:boolean,complete=true,provider='a'.repeat(64))=>{
+  selected.catalog={items:visible?[item]:[],complete,revision:String(sequence),observedAt:null,sourceCount:visible?1:0,
+   selection:{provider,sequence:String(sequence).padStart(20,'0')}};
+  await act(async()=>root.render(<PublicExplorer active={false} initialAsset={item} initialPath={path}/>));
+  return host.querySelector('.asset-detail-heading')?.textContent;
+ };
+ try{
+  selected.status='stale';
+  expect(await render(4,true)).toContain(item.title);
+  expect(await render(3,false)).toContain(item.title);
+  expect(await render(5,false,false)).toContain(item.title);
+  expect(await render(5,false,true,'b'.repeat(64))).toContain(item.title);
+  expect(await render(5,false)).toBeUndefined();
+  expect(host.textContent).toContain('This asset is not in the available public collection yet.');
+  expect(retainedPublicAsset(item.id)?.originalDigest).toBe(item.originalDigest);
+  expect(await render(6,true)).toContain(item.title);
+ }finally{await act(async()=>root.unmount());}
+});

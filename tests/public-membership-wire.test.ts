@@ -1,8 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import {membershipCoding,expandMembership} from '../src/receiz/public-membership-wire';
-import {publicMarketMiddleware} from '../server/public-market';
-import {fetchPublicMarket,observePublicMarketMembership} from '../src/receiz/public-market';
+
 
 const rev=(i:number)=>String(i).repeat(64);
 const original=(id:string)=>({id,receizId:id,title:'Work '+id,ownerUsername:'alice',summary:'carried content '.repeat(70)});
@@ -13,7 +12,10 @@ function packet(n:number){
  return {ok:true,transport:{publicMembership:{version:1,source:'canonical-complete',scope:'whole-market-visible-showcase',isComplete:true,itemCount:rows.length,revision:rev(n)},publicOriginals:rows}};
 }
 afterEach(()=>vi.unstubAllGlobals());
-it('delivers only changed public rows, handles withdrawal and reordering, and repairs a corrupt response once',async()=>{
+it.each([false,true])('delivers only changes, including withdrawal and reordering, and repairs corruption once (edge weakens ETag=%s)',async edge=>{
+ vi.resetModules();
+ const {publicMarketMiddleware}=await import('../server/public-market');
+ const {fetchPublicMarket,observePublicMarketMembership}=await import('../src/receiz/public-market');
  let n=1,corrupt=false;
  const responses:Array<{status:number;size:number;body:string}>=[];
  const upstream:RequestInit[]=[];
@@ -31,6 +33,7 @@ it('delivers only changed public rows, handles withdrawal and reordering, and re
   const body=new TextDecoder().decode(bytes);
   responses.push({status,size:bytes.length,body});
   if(corrupt&&status===226)headers.set('X-Bankeiz-Content-SHA256',rev(0));
+  if(edge)headers.set('etag','W/'+headers.get('etag'));
   return new Response(bytes,{status,headers});
  });
  const first=await fetchPublicMarket();
