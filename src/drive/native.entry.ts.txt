@@ -1,0 +1,100 @@
+import { prepareNativeProofObjectSeal } from "@/app/lib/documentSeal/prepareNativeProofObjectSeal";
+import { openImportedProofSource } from "@/app/lib/profile/showcase/importedSource";
+import { createImportedProofSourceCustody } from "@/app/lib/profile/showcase/importedSourceCustody.client";
+import type { ImportedProofSourceReference } from "@/app/lib/profile/showcase/importedSourceReference";
+import { rejectImportedSourceRecoveryBytes } from "@/app/lib/profile/showcase/importedSourcePrivacy";
+import {
+  inspectReceizZipBytesCanonical,
+  verifyAndExtractReceizDocumentBytesLocal,
+} from "../../native/receiz/packages/receiz-sdk/src/verifier/canonical";
+import { insertPngTextChunks, readPngTextChunks } from "@/app/utils/pngChunks";
+import type { Opened, Seal } from "./model";
+import { fromBase64, toBase64 } from "./model";
+type Source = Awaited<ReturnType<typeof openImportedProofSource>>;
+import { projectDocument } from "./documentSource.entry.ts.txt";
+export { sealDocument } from "./history.entry.ts.txt";
+async function project(source: Source): Promise<Opened> {
+  const { projection: p, descriptor: d } = source;
+  return {
+    pulse: p.pulse,
+    claim: p.claim,
+    sealedAt: p.createdAtMs,
+    file: new File([source.exactArtifact], d.filename, { type: d.mimeType }),
+    sha: d.artifactSha256,
+    payload: source.payload,
+    ...(await projectDocument(source)),
+    owner: p.ownerReceizId,
+    type: p.payloadMimeType,
+    name: p.payloadFilename,
+    verifyPath: p.verifyPath,
+  };
+}
+export async function admit(file: File, expected?: string) {
+  const source = await openImportedProofSource(file);
+  if (expected && source.descriptor.artifactSha256 !== expected) throw Error("Drive source mismatch.");
+  const ref = await createImportedProofSourceCustody().hold(source);
+  return { opened: await project(source), reference: JSON.stringify(ref) };
+}
+export async function held(ref: string, sha: string) {
+  const value = JSON.parse(ref) as ImportedProofSourceReference;
+  if (value.artifactSha256 !== sha) throw Error("Drive reference mismatch.");
+  const source = await createImportedProofSourceCustody().readHeld(value);
+  return source ? project(source) : null;
+}
+export async function prepare(file: File, owner: string, seal: Seal, proofOnly = false, nativePng = false) {
+  if (proofOnly) return admit(file);
+  const fileBytes = new Uint8Array(await file.arrayBuffer());
+  await rejectImportedSourceRecoveryBytes(fileBytes);
+  // Stop before the append branch. Importing an existing proof never takes ownership.
+  const carry = Symbol();
+  try {
+    const prepared = await prepareNativeProofObjectSeal({
+      fileBytes,
+      filename: file.name,
+      mime: file.type || "application/octet-stream",
+      ownerReceizId: owner,
+      openVerifiedArtifact: async (input) => {
+        const current = await verifyAndExtractReceizDocumentBytesLocal(input);
+        if (current.ok) throw carry;
+        return current;
+      },
+    });
+    const result = (await seal({
+      fileBytes: prepared.fileBytes,
+      filename: prepared.filename,
+      mime: prepared.mime,
+      options: { forceBundleEnvelope: !nativePng, nativeRecordSeal: prepared.nativeRecordSeal },
+    })) as { artifactBytes: Uint8Array; downloadName: string; kind: string };
+    if (nativePng && result.kind !== "png") throw Error("This device could not produce a sealed PNG.");
+    return admit(
+      new File([new Uint8Array(result.artifactBytes)], result.downloadName, {
+        type: nativePng ? "image/png" : "application/vnd.receiz.bundle+json",
+      }),
+    );
+  } catch (reason) {
+    if (reason === carry) return admit(file);
+    throw reason;
+  }
+}
+const keyword = "receiz.drive.archive";
+export function pack(image: Uint8Array, archive: Uint8Array) {
+  return insertPngTextChunks(image, [{ keyword, text: toBase64(new Uint8Array(archive).buffer) }]);
+}
+export function unpack(image: Uint8Array) {
+  const chunks = readPngTextChunks(image).filter((c) => c.keyword === keyword);
+  if (chunks.length !== 1) throw Error("The complete Drive image is required.");
+  return fromBase64(chunks[0].text);
+}
+
+export async function archiveContents(image: Uint8Array) {
+  const result = await inspectReceizZipBytesCanonical({
+    fileBytes: unpack(image),
+    filename: "Drive.zip",
+    mime: "application/zip",
+  });
+  if (!result.inspected) throw Error("This Drive image cannot be read safely.");
+  const contents = new Map(result.entries.map((e) => [e.path, e.bytes]));
+  if (contents.size !== result.entries.length || !contents.has("drive.json"))
+    throw Error("Missing or ambiguous Drive index.");
+  return contents;
+}

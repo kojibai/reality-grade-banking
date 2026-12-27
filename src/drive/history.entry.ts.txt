@@ -1,0 +1,224 @@
+import { createReceizBrowserArtifactTransitionStore } from "@/app/lib/profile/showcase/browserTransitionStore";
+import { pinnedReceizSignatureV4RootPublicKeysForClient } from "@/app/lib/security/receizSignatureV4Pinned";
+import {
+  createReceizCapabilityIssuerResolver,
+  createReceizCapabilityVerifier,
+  readReceizArtifactAppendDerivedEffects,
+  receizArtifactAppendCapabilityContext,
+  signReceizCapability,
+  type ReceizCapabilityPayload,
+  type ReceizKeyFile,
+  type ReceizConstitutionJson,
+  commitArtifactTransition,
+  sealArtifactTransitionCandidate,
+} from "../../native/receiz/packages/receiz-sdk/src/index";
+import {
+  createReceizArtifactAdmissionEngine,
+  verifyReceizArtifactAdmission,
+} from "../../native/receiz/packages/receiz-sdk/src/artifactAdmission";
+import { verifyReceizArtifactWithCanonicalRoots } from "../../native/receiz/packages/receiz-sdk/src/artifactVerification";
+import { createKaiSigilContinuation } from "../../native/receiz/packages/receiz-sdk/src/v125KaiAuthority";
+import { createReceizOfflineKaiProofFactory } from "../../native/receiz/packages/receiz-sdk/src/offlineKaiProof";
+import { RECEIZ_CURRENT_REGISTRY_DIGEST } from "../../native/receiz/packages/receiz-sdk/src/releaseIdentity";
+import { RECEIZ_CURRENT_CONSTITUTION_REGISTRY } from "../../native/receiz/packages/receiz-sdk/src/currentRegistry.generated";
+import { digestReceizAuthority } from "../../native/receiz/packages/receiz-sdk/src/authorityEncoding";
+import {
+  createReceizProofHistoryNode,
+  normalizeReceizProofHistory,
+  readReceizProofHistoryExactKksCoordinate,
+} from "../../native/receiz/packages/receiz-sdk/src/proofHistory";
+import {
+  createReceizPortableAssetDocument,
+  serializeReceizPortableAssetDocument,
+  replaceReceizPortableProofHistoryBytes,
+  parseReceizPortableAssetDocument,
+  deriveReceizPortableOwnershipContinuity,
+} from "../../native/receiz/packages/receiz-sdk/src/portableAsset";
+import {
+  bindReceizCurrentArtifactAppendRegistryAuthority,
+  planReceizExactKksArtifactAppend,
+} from "../../native/receiz/packages/receiz-sdk/src/artifactTransition";
+import { admitDocument, documentMime } from "./documentSource.entry.ts.txt";
+import type { Host, Opened } from "./model";
+import { fromBase64, digest } from "./model";
+import { wasm, zkey } from "./kaiResources";
+let prover: ReturnType<typeof createReceizOfflineKaiProofFactory> | undefined;
+
+async function signer(host: Host) {
+  const ctx = await host.identity?.();
+  if (!ctx) throw Error("Open the identity that signs your documents.");
+  const keyFile = ctx.keyFile as ReceizKeyFile;
+  const roots = pinnedReceizSignatureV4RootPublicKeysForClient();
+  const actor = ctx.bytes
+    ? await createReceizArtifactAdmissionEngine({ canonicalSignatureV4RootPublicKeys: roots })(
+        await verifyReceizArtifactWithCanonicalRoots(ctx.bytes, roots),
+        { profile: "identity", ownerConstraint: host.owner(), identityPassphrase: ctx.unlock() ?? "" },
+      )
+    : await verifyReceizArtifactAdmission(ctx.admission);
+  if (
+    "code" in actor ||
+    actor.profile !== "identity" ||
+    actor.verdict !== "canonical-identity" ||
+    actor.ownerReceizId !== host.owner()
+  )
+    throw Error("Open the signing identity for this account.");
+  return { actor, keyFile, unlock: ctx.unlock };
+}
+export async function sealDocument(input: File, host: Host, id: string, previous?: Opened) {
+  const { actor, keyFile, unlock } = await signer(host);
+  const prior =
+    previous?.historyHead && previous.owner ? await admitDocument(previous.file, previous.owner) : null;
+  if (
+    prior &&
+    (prior.admission.artifactSha256 !== previous?.sha || prior.history.headDigests[0] !== previous.historyHead)
+  )
+    throw Error("Unexpected document predecessor.");
+  const last = prior?.history.nodes.find((n) => n.nodeDigest === prior.history.headDigests[0]);
+  const previousCoordinate = last ? await readReceizProofHistoryExactKksCoordinate(last) : null;
+  if (prior && !previousCoordinate) throw Error("Missing predecessor coordinate.");
+  const prove = await (prover ??= createReceizOfflineKaiProofFactory({
+    wasm: fromBase64(wasm),
+    zkey: fromBase64(zkey),
+  }));
+  const continuation = createKaiSigilContinuation(actor);
+  const coordinate = previousCoordinate
+    ? await continuation.append(previousCoordinate, true, () =>
+        prove({ previousKaiSigilProofHead: previousCoordinate.kaiSigil.proofHead }),
+      )
+    : await prove({ ownerIdentityAdmission: actor });
+  const { kaiUpulse } = coordinate;
+  const owner = prior?.admission.ownerReceizId ?? host.owner();
+  async function seal(fileBytes: Uint8Array) {
+    if (host.owner() !== actor.ownerReceizId) throw Error("Account changed.");
+    const doc = await parseReceizPortableAssetDocument(JSON.parse(new TextDecoder().decode(fileBytes)));
+    const result = (await host.seal({
+      fileBytes,
+      filename: id + ".json",
+      mime: "application/json",
+      kaiUpulse,
+      options: {
+        forceBundleEnvelope: true,
+        nativeRecordSeal: {
+          ownerReceizId: owner,
+          recordId: "record:" + doc.payload.sha256,
+          ownershipContinuity: await deriveReceizPortableOwnershipContinuity(doc),
+        },
+      },
+    })) as { artifactBytes: Uint8Array; downloadName: string };
+    return new File([new Uint8Array(result.artifactBytes)], result.downloadName, {
+      type: "application/vnd.receiz.bundle+json",
+    });
+  }
+  if (!prior) {
+    const portable = await createReceizPortableAssetDocument({
+      assetType: "document",
+      payload: { mimeType: documentMime, bytes: new Uint8Array(await input.arrayBuffer()) },
+      ownership: { ownerReceizId: owner, custody: "current", proofRef: "genesis" },
+      provenance: { root: "drive:" + id, appends: [] },
+      settlement: { state: "none" },
+    });
+    const basis = { artifactId: portable.payload.sha256, registryDigest: RECEIZ_CURRENT_REGISTRY_DIGEST };
+    const node = await createReceizProofHistoryNode({
+      ...basis,
+      parentDigests: [],
+      kaiPulse: coordinate.kaiPulse,
+      receipt: {
+        item: id,
+        actor: actor.actor,
+        identity: actor.artifactSha256,
+      } as unknown as ReceizConstitutionJson,
+      event: { type: "ownership.transition", fromOwnerReceizId: null, toOwnerReceizId: owner },
+      namespaceData: { "receiz.kks-v1": coordinate as unknown as ReceizConstitutionJson },
+    });
+    const history = await normalizeReceizProofHistory({
+      ...basis,
+      nodes: [node],
+      verifyReceipt: async (receipt, expected) =>
+        (await digestReceizAuthority("receipt", "receiz.proof-history-receipt.v111", receipt)) === expected,
+    });
+    return seal(
+      await replaceReceizPortableProofHistoryBytes(serializeReceizPortableAssetDocument(portable), history),
+    );
+  }
+  const { admission, history } = prior;
+  await bindReceizCurrentArtifactAppendRegistryAuthority({
+    admission,
+    registry: RECEIZ_CURRENT_CONSTITUTION_REGISTRY,
+  });
+  const commitDomain = { scheme: "receiz-commit-domain.v1", value: "drive:" + host.uid + ":" + id } as const;
+  const plan = await planReceizExactKksArtifactAppend({
+    admission,
+    verifiedHistory: history,
+    verifiedActorEvidence: actor,
+    commitDomain,
+    expectedHead: { algorithm: "sha-256", binds: "verified-proof-history", value: history.headDigests[0] },
+    namespace: { scheme: "receiz-namespace.v1", value: "provenance" },
+    event: { type: "receiz.drive.edit.v1", value: await input.text() },
+    idempotencyKey: "drive:" + id + ":" + admission.artifactSha256,
+    kksCoordinate: coordinate,
+  });
+  const effects = readReceizArtifactAppendDerivedEffects(plan);
+  const expiresAtKai = (BigInt(kaiUpulse) + 1n).toString();
+  const capabilityPayload: ReceizCapabilityPayload = {
+    schema: "receiz.capability.v112",
+    capabilityId: `cap:${plan.planDigest.value}`,
+    issuerKeyId: keyFile.keyId,
+    actorId: actor.actor.actorId,
+    tenantId: null,
+    audience: "receiz:sdk",
+    authorityProfile: "artifact-local",
+    operations: ["artifact.append"],
+    resourceScopes: [plan.resource],
+    maximumEffects: effects,
+    registryDigest: actor.admissionProof.registryDigest,
+    validFromKai: kaiUpulse,
+    expiresAtKai,
+    nonce: `nonce:${plan.planDigest.value}`,
+    parentDigest: null,
+    delegationDepth: 0,
+    maximumDelegationDepth: 0,
+    offline: true,
+    operationConstraints: receizArtifactAppendCapabilityContext(plan).operationConstraints,
+  };
+  const signed = await signReceizCapability({
+    keyFile: keyFile,
+    passphrase: unlock(),
+    payload: capabilityPayload,
+  });
+  const resolveAdmittedIssuer = await createReceizCapabilityIssuerResolver({
+    identityAdmissions: [actor],
+    revokedIssuerKeyIds: new Set(),
+  });
+  const verifiedCapability = await createReceizCapabilityVerifier({
+    resolveAdmittedIssuer,
+    currentKai: kaiUpulse,
+    audience: "receiz:sdk",
+    revokedCapabilityDigests: new Set(),
+  })(signed, receizArtifactAppendCapabilityContext(plan));
+  if (!verifiedCapability.ok) {
+    throw new TypeError(`DRIVE_APPEND_CAPABILITY_${verifiedCapability.code}`);
+  }
+  const capability = verifiedCapability.capability;
+  const candidate = await sealArtifactTransitionCandidate({
+    plan,
+    capability,
+    sealer: async ({ successorPayloadBytes }) => {
+      const file = await seal(successorPayloadBytes);
+      const artifact = (await admitDocument(file, owner)).admission.openedArtifact.sealedArtifact;
+      if (artifact.kind !== "receiz.native-record-seal") throw Error("A native document seal is required.");
+      return artifact;
+    },
+  });
+  const store = createReceizBrowserArtifactTransitionStore({
+    databaseName: "receiz-drive-transitions-v1",
+    namespace: await digest(new Blob([commitDomain.value, admission.artifactSha256])),
+    commitDomain,
+  });
+  await store.ensureHead(plan.resource, plan.transition.expectedHead);
+  const staged = await store.stageCandidate(candidate);
+  const result = await commitArtifactTransition({ plan, capability, staged, store });
+  if (result.status !== "committed-artifact-transition")
+    throw Error("Reopen the latest revision before saving.");
+  continuation.commit(coordinate, previousCoordinate ?? undefined);
+  return new File([result.artifact.artifact], result.artifact.filename, { type: result.artifact.mimeType });
+}

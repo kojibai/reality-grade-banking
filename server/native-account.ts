@@ -75,6 +75,7 @@ export async function relayNativeAccount(request: Request): Promise<Response> {
   if(new URL(request.url).pathname.startsWith(PREFIX+'/email-payment/'))return(await import('./email-payment-entry.js')).handleEmailPaymentEntry(request);
   if(new URL(request.url).pathname.startsWith(PREFIX+'/email-meeting/'))return(await import('./email-meeting-entry.js')).handleEmailMeetingEntry(request);
   if(new URL(request.url).pathname.startsWith(PREFIX+'/email-message/'))return(await import('./email-message-entry.js')).handleEmailMessageEntry(request);
+  if(new URL(request.url).pathname.startsWith(PREFIX+'/email-drive/'))return(await import('./email-drive-entry.js')).emailDriveEntry(request);
   if(new URL(request.url).pathname.startsWith(PREFIX+'/pbi/'))return(await import('./pbi-account-transport.js')).relayPbiAccount(request);
   if(new URL(request.url).pathname===PREFIX+'/twin-upgrade')return relayTwinUpgrade(request);
   if(new URL(request.url).pathname===PREFIX+'/twin-upgrade-return')return twinUpgradeCheckoutReturn(request);

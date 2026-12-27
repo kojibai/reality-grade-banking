@@ -1,0 +1,75 @@
+import { pinnedReceizSignatureV4RootPublicKeysForClient } from "@/app/lib/security/receizSignatureV4Pinned";
+import type { OpenedImportedProofSource } from "@/app/lib/profile/showcase/importedSource";
+import { createReceizArtifactAdmissionEngine } from "../../native/receiz/packages/receiz-sdk/src/artifactAdmission";
+import { verifyReceizArtifactWithCanonicalRoots } from "../../native/receiz/packages/receiz-sdk/src/artifactVerification";
+import { extractReceizPortableAssetPayload } from "../../native/receiz/packages/receiz-sdk/src/portableAsset";
+
+export const documentMime = "application/vnd.receiz.drive.document+json";
+export async function admitDocument(
+  file: Blob,
+  owner: string,
+  roots = pinnedReceizSignatureV4RootPublicKeysForClient(),
+) {
+  const verified = await verifyReceizArtifactWithCanonicalRoots(file, roots);
+  const admission = await createReceizArtifactAdmissionEngine({ canonicalSignatureV4RootPublicKeys: roots })(
+    verified,
+    { profile: "portable-state", ownerConstraint: owner },
+  );
+  if (admission.verdict === "profile-denied") throw Error("Document admission failed: " + admission.error.code);
+  if (
+    admission.profile !== "portable-state" ||
+    !admission.proofHistory ||
+    admission.proofHistory.headDigests.length !== 1
+  )
+    throw Error("The original document history could not be verified.");
+  return { admission, history: admission.proofHistory };
+}
+export async function projectDocument(
+  source: OpenedImportedProofSource,
+  roots = pinnedReceizSignatureV4RootPublicKeysForClient(),
+) {
+  const c = source.verification.assetContinuity;
+  if (
+    c?.state !== "verified" ||
+    c.carrier !== "portable_asset" ||
+    c.document.assetType !== "document" ||
+    c.document.payload.mimeType !== documentMime
+  )
+    return;
+  const doc = c.document;
+  const { admission, history } = await admitDocument(source.exactArtifact, doc.ownership.ownerReceizId, roots);
+  const events = doc.provenance.appends;
+  if (
+    admission.artifactSha256 !== source.descriptor.artifactSha256 ||
+    history.nodes.length !== events.length + 1
+  )
+    throw Error("Document history mismatch.");
+  let value = new TextDecoder().decode((await extractReceizPortableAssetPayload(doc)).bytes);
+  let previousHead: string | undefined;
+  for (const [i, event] of events.entries()) {
+    const node = history.nodes[i + 1];
+    const state =
+      node.event.type === "state.append"
+        ? (node.event.state as { namespace: string; event: { type: string; value: string } })
+        : null;
+    const provenance = node.namespaceData.provenance as { predecessorArtifactDigest: string };
+    previousHead = history.nodes[i].nodeDigest;
+    if (
+      node.parentDigests.length !== 1 ||
+      node.parentDigests[0] !== previousHead ||
+      state?.namespace !== "provenance" ||
+      state.event?.type !== "receiz.drive.edit.v1" ||
+      JSON.stringify(event) !== JSON.stringify(state.event) ||
+      JSON.parse(state.event.value).predecessor !== provenance?.predecessorArtifactDigest
+    )
+      throw Error("Unbound document revision.");
+    value = state.event.value;
+  }
+  return {
+    payload: new Blob([value], { type: "application/json" }),
+    historyHead: history.headDigests[0],
+    previousHead,
+    artifactId: history.artifactId,
+    documentOwner: doc.ownership.ownerReceizId,
+  };
+}

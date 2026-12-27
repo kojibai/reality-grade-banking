@@ -1128,6 +1128,14 @@
       "destination": "/cooperatives/:page/index.html"
     },
     {
+      "source": "/drive",
+      "destination": "/drive/index.html"
+    },
+    {
+      "source": "/drive/",
+      "destination": "/drive/index.html"
+    },
+    {
       "source": "/vault/:vaultId/",
       "destination": "/vault/index.html"
     },
@@ -1356,7 +1364,7 @@
       ]
     },
     {
-      "source": "/((?:index[.]html|__bank_static_entry/bank/index[.]html|app/android-launch|auth/receiz/callback|receive|(?:vault|pay|meet)/.*)?/?)",
+      "source": "/((?:index[.]html|__bank_static_entry/bank/index[.]html|app/android-launch|auth/receiz/callback|receive|drive|drive/index[.]html|(?:vault|pay|meet)/.*)?/?)",
       "headers": [
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         {
@@ -1366,7 +1374,7 @@
       ]
     },
     {
-      "source": "/((?!(?:index[.]html|__bank_static_entry/bank/index[.]html|app/android-launch|auth/receiz/callback|receive|(?:vault|pay|meet)/.*)?/?$|api/(?!explore/?$)|read/(?:pages|public|catalog|ledger|profiles|assets)(?:/|$)|book/[a-z0-9_]{3,24}/?$|embed/(?:shop/[a-z0-9_]{3,24}|product/[a-f0-9-]{36})/?$|asset/[^/]+/player/?$).*)",
+      "source": "/((?!(?:index[.]html|__bank_static_entry/bank/index[.]html|app/android-launch|auth/receiz/callback|receive|drive|drive/index[.]html|(?:vault|pay|meet)/.*)?/?$|api/(?!explore/?$)|read/(?:pages|public|catalog|ledger|profiles|assets)(?:/|$)|book/[a-z0-9_]{3,24}/?$|embed/(?:shop/[a-z0-9_]{3,24}|product/[a-f0-9-]{36})/?$|asset/[^/]+/player/?$).*)",
       "headers": [
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         {

@@ -10,6 +10,7 @@ import { NATIVE_EXECUTION_POST_PATHS, permittedNativeExecutionRead } from './nat
 import { isNativeChatStreamPath, NATIVE_CHAT_STREAM_TIMEOUT_MS, permittedNativeChatPath } from './native-chat-paths.js';
 
 export const NATIVE_PATHS: Readonly<Record<string, string>> = {
+  '/api/drive': 'POST',
   '/api/signer/v4/receiz/enroll': 'POST',
   '/api/receiz/ownership/bearer-claim': 'POST',
   '/api/document-verify': 'POST',
