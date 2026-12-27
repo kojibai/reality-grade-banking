@@ -61,11 +61,11 @@ it('retains a safely closed refusal so a failed trade does not block the next re
  expect((await createMarketTrade(f.options).status())?.status).toBe('not-sent');
  await expect(api.prepare({marketItemId:'asset:two',side:'buy',amountUsdCents:'1000'})).resolves.toBeDefined();
 });
-it('retains the specific bounded refusal with its closed original, including after reopening, without another request',async()=>{
- const f=fixture();f.submitTrade.mockImplementation(async body=>{throw Object.assign(Error('private service context'),{status:409,payload:{error:'market_quote_exposure_cap',secret:'never retain',outcome:{ok:true,authority:'market-observation',actorUserId:uid,found:false,recorded:false,closed:true,clientNonce:body.clientNonce,reason:'rejected'}}});});
+it.each(['market_quote_exposure_cap','market_share_buying_power_exceeded'])('retains the bounded %s refusal with its closed original, including after reopening, without another request',async code=>{
+ const f=fixture();f.submitTrade.mockImplementation(async body=>{throw Object.assign(Error('private service context'),{status:409,payload:{error:code,secret:'never retain',outcome:{ok:true,authority:'market-observation',actorUserId:uid,found:false,recorded:false,closed:true,clientNonce:body.clientNonce,reason:'rejected'}}});});
  const api=createMarketTrade(f.options),review=await api.prepare({marketItemId:'asset:one',side:'buy',amountUsdCents:'1000'});f.request.mockClear();
  const result=await api.execute(review,review.digest);
- expect(result).toMatchObject({status:'not-sent',reason:'market_trade_rejected',failure:{code:'market_quote_exposure_cap',status:409}});
+ expect(result).toMatchObject({status:'not-sent',reason:'market_trade_rejected',failure:{code,status:409}});
  expect(await createMarketTrade(f.options).status()).toEqual(result);expect(JSON.stringify(f.state)).not.toContain('private service context');expect(JSON.stringify(f.state)).not.toContain('never retain');
  expect(f.request).not.toHaveBeenCalled();expect(f.submitTrade).toHaveBeenCalledOnce();
 });

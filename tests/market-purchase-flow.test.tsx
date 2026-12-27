@@ -39,3 +39,40 @@ it('keeps an asset trade-limit refusal in the trade form without opening or char
 it('does not route a Sell or its insufficient-balance error into card funding',async()=>{
  const f=fixture('0','sell');try{await f.render();expect(f.host.textContent).toContain('Sell ownership.');await enter(f.host,'100');await act(async()=>button(f.host,'Review trade').click());expect(f.host.textContent).not.toContain('Continue to payment');expect(f.identity.beginCardDeposit).not.toHaveBeenCalled();}finally{f.close();}
 });
+
+it('keeps a share funding restriction in Review without starting card funding or repeating the quote', async () => {
+ const f=fixture();
+ f.api.prepare.mockRejectedValue(Object.assign(Error('market_share_buying_power_exceeded'),{status:409,payload:{error:'market_share_buying_power_exceeded',wallet:{availableUsdCents:'0'}}}));
+ try {
+  await f.render(); await enter(f.host,'100'); await act(async()=>button(f.host,'Review trade').click());
+  await f.render();
+  expect(f.host.textContent).toContain('Amount exceeds share buying power');
+  expect(f.host.textContent).toContain('imported Originals');
+  expect(f.host.textContent).toContain('$0.00 was available for shares at review.');
+  expect(f.host.textContent).not.toContain('Continue to payment');
+  expect(f.api.prepare).toHaveBeenCalledTimes(1);
+  expect(f.identity.beginCardDeposit).not.toHaveBeenCalled();
+  expect(f.api.execute).not.toHaveBeenCalled();
+ } finally { f.close(); }
+});
+
+it('shows the received share buying power on review and leaves a missing observation unknown',async()=>{
+ const f=fixture();
+ try {
+  f.credit();
+  const prepare=f.api.prepare.getMockImplementation()!;
+  f.api.prepare.mockImplementationOnce(async value=>{
+   const review=await prepare(value);
+   return {...review,observation:{...review.observation,wallet:{availableUsdCents:'15000'}}};
+  });
+  await f.render(); await enter(f.host,'100'); await act(async()=>button(f.host,'Review trade').click());
+  expect(f.host.textContent).toContain('Share buying power at review');
+  expect(f.host.textContent).toContain('$150.00');
+  await act(async()=>button(f.host,'Edit details').click());
+  await act(async()=>button(f.host,'Review trade').click());
+  expect(f.host.textContent).toContain('Checked at confirmation');
+  expect(f.host.textContent).not.toContain('$150.00');
+  expect(f.api.prepare).toHaveBeenCalledTimes(2);
+  expect(f.api.execute).not.toHaveBeenCalled();
+ } finally { f.close(); }
+});

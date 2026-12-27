@@ -1,5 +1,5 @@
 /** Public diagnostics only. Never retain arbitrary service payloads or text. */
-export const marketFailureCodes=new Set(['BANK_MARKET_DOLLAR_SALE_UNAVAILABLE','market_invalid_amount','market_invalid_item','market_position_lookup_failed','market_original_lookup_failed','market_original_source_invalid','market_original_integer_invalid','market_original_mismatch','market_insufficient_shares','market_trade_price_unavailable','market_trade_live_only','market_quote_buy_side_paused','market_quote_trade_limit','market_quote_exposure_cap','market_amount_too_small','market_trade_closed','wallet_insufficient_balance']);
+export const marketFailureCodes=new Set(['BANK_MARKET_DOLLAR_SALE_UNAVAILABLE','market_invalid_amount','market_invalid_item','market_position_lookup_failed','market_original_lookup_failed','market_original_source_invalid','market_original_integer_invalid','market_original_mismatch','market_insufficient_shares','market_trade_price_unavailable','market_trade_live_only','market_quote_buy_side_paused','market_quote_trade_limit','market_quote_exposure_cap','market_amount_too_small','market_trade_closed','wallet_insufficient_balance','market_share_buying_power_exceeded']);
 export type MarketFailure={code:string;status:number|null};
 export function marketFailureDetails(error:unknown):MarketFailure{
  const value=error as {message?:unknown;status?:unknown;payload?:{error?:unknown}}|null;
@@ -17,6 +17,7 @@ export function marketFailureMessage(code:string):string|undefined{
   case 'market_quote_trade_limit':return 'Each purchase is limited to one-third of this asset’s current soft exposure cap. Enter a smaller amount and review again.';
   case 'market_quote_exposure_cap':return 'The asset has reached its current purchase capacity. Choose a smaller amount or review again later.';
   case 'market_quote_buy_side_paused':return 'Purchases for this asset are paused. Review again when purchases resume.';
+  case 'market_share_buying_power_exceeded':return 'Wallet includes earnings from imported Originals that this share purchase cannot use. Review a smaller amount or check again when buying power changes.';
   case 'wallet_insufficient_balance':return 'Your available balance is below this purchase amount. Choose a smaller amount or add funds.';
   case 'market_insufficient_shares':return 'Your available shares are below this sale quantity. Review your current holding and try again.';
   case 'market_amount_too_small':return 'This amount is below the smallest tradable share quantity. Enter a larger amount and review again.';
@@ -28,6 +29,7 @@ export function marketFailureHeading(code:string):string|undefined{
   case 'market_quote_trade_limit':return 'Amount exceeds trade limit';
   case 'market_quote_exposure_cap':return 'Purchase capacity reached';
   case 'market_quote_buy_side_paused':return 'Purchases paused';
+  case 'market_share_buying_power_exceeded':return 'Amount exceeds share buying power';
   case 'wallet_insufficient_balance':return 'Amount exceeds available balance';
   case 'market_insufficient_shares':return 'Quantity exceeds available shares';
   case 'market_amount_too_small':return 'Amount below minimum';
