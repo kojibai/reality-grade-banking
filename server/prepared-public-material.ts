@@ -3,7 +3,18 @@ import {gunzipSync} from 'node:zlib';
 import {AsyncLocalStorage} from 'node:async_hooks';
 const MAX=32*1024*1024,DIGEST=/^[a-f0-9]{64}$/;
 export type PublicMaterialReadContext=Readonly<{root?:string;selection?:string;role?:'root'|'history-predecessor'|'history-transition'}>;
-const held=new Map<string,string>(),pending=new Map<string,Promise<string>>();
+const held=new Map<string,string>(),pending=new Map<string,Promise<{text:string;parts?:Map<string,string>}>>();
+let active=0;
+const waiting:Array<()=>void>=[];
+// Concurrent publisher slots can request several independent parts. Keep
+// transport bounded without rejecting the fifth legitimate read in a batch.
+async function readSlot<T>(job:()=>Promise<T>):Promise<T>{
+ if(active>=4){
+  if(waiting.length>=64)throw Error('PUBLIC_MATERIAL_BUSY');
+  await new Promise<void>(resume=>waiting.push(resume));
+ }else active++;
+ try{return await job();}finally{const next=waiting.shift();if(next)next();else active--;}
+}
 // The API entry and separately compiled renderer share this request scope.
 // They must not create independent caches across the dynamic module boundary.
 const materialScopeKey=Symbol.for('bankeiz.public-material.read-scope.v1');
@@ -21,14 +32,28 @@ export async function readPreparedPublicMaterial(generation:string,fetchImpl:typ
  const local=scope.getStore(),root=context.root??generation,localKey=scopeKey(root,context),part=local?.get(localKey)?.get(generation);
  if(part!==undefined)return part;
  if(local)parameters.set('packed','1');
- const shared=fetchImpl===fetch,inflight=shared?pending.get(key):undefined;if(inflight)return inflight;
- if(shared&&pending.size>=4)throw Error('PUBLIC_MATERIAL_BUSY');
+ const shared=fetchImpl===fetch,pendingKey=local?'packed:'+key:key;
+ // A joiner owns a separate request scope. Give it the same verified pack,
+ // not just its first part, without ever sharing later access decisions.
+ const adopt=({text,parts}:{text:string;parts?:Map<string,string>})=>{
+  if(local){
+   let target=local.get(localKey);if(!target){target=new Map();local.set(localKey,target);}
+   if(parts)for(const [id,value]of parts)target.set(id,value);
+   target.set(generation,text);
+  }
+  return text;
+ };
+ const inflight=shared?pending.get(pendingKey):undefined;if(inflight)return adopt(await inflight);
+ // Only a bounded publication scope may wait for a read slot. Other
+ // callers retain the original four-job admission limit and fail fast.
+ if(!local&&shared&&active>=4)throw Error('PUBLIC_MATERIAL_BUSY');
  const cached=shared&&!local?held.get(key):undefined;
- const job=(async()=>{
+ const job=readSlot(async()=>{
+  let verified:Map<string,string>|undefined;
   const response=await fetchImpl('https://receiz.com/api/market/prepared-material?'+parameters,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(30000),headers:{accept:'application/gzip',...(cached?{'if-none-match':'"'+generation+'"'}:{})}});
   // Source rechecks current public eligibility before a conditional no-op.
   // A completed local cache never bypasses a later withdrawal.
-  if(response.status===304){if(cached)return cached;throw Error('PUBLIC_MATERIAL_UNAVAILABLE');}
+  if(response.status===304){if(cached)return {text:cached};throw Error('PUBLIC_MATERIAL_UNAVAILABLE');}
   if(!response.ok||response.headers.get('content-encoding')||!/^application\/gzip(?:;|$)/i.test(response.headers.get('content-type')??'')||Number(response.headers.get('content-length'))>MAX){await response.body?.cancel();throw Error('PUBLIC_MATERIAL_UNAVAILABLE');}
   const reader=response.body?.getReader();if(!reader)throw Error('PUBLIC_MATERIAL_UNAVAILABLE');const chunks:Uint8Array[]=[];let size=0;
   try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX)throw Error('PUBLIC_MATERIAL_CAPACITY');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
@@ -37,14 +62,14 @@ export async function readPreparedPublicMaterial(generation:string,fetchImpl:typ
    const pack=JSON.parse(text);if(pack.generation!==generation||pack.root!==root||!pack.parts||typeof pack.parts!=='object'||Array.isArray(pack.parts))throw Error('PUBLIC_MATERIAL_INTEGRITY');
    const parts=new Map<string,string>();for(const [id,value]of Object.entries(pack.parts)){if(!DIGEST.test(id)||typeof value!=='string'||createHash('sha256').update(value).digest('hex')!==id)throw Error('PUBLIC_MATERIAL_INTEGRITY');parts.set(id,value);}
    const selected=parts.get(generation);if(selected===undefined)throw Error('PUBLIC_MATERIAL_INTEGRITY');text=selected;
-   let selectedParts=local.get(localKey);if(!selectedParts){selectedParts=new Map();local.set(localKey,selectedParts);}for(const [id,value]of parts)selectedParts.set(id,value);
+   verified=parts;
   }
   if(createHash('sha256').update(text).digest('hex')!==generation)throw Error('PUBLIC_MATERIAL_INTEGRITY');
-  if(local){let parts=local.get(localKey);if(!parts){parts=new Map();local.set(localKey,parts);}parts.set(generation,text);}
-  if(shared){held.set(key,text);while(held.size>2)held.delete(held.keys().next().value!);}return text;
- })();
- if(shared){pending.set(key,job);void job.finally(()=>{if(pending.get(key)===job)pending.delete(key);}).catch(()=>{});}
- return job;
+  if(shared&&!local){held.set(key,text);while(held.size>2)held.delete(held.keys().next().value!);}
+  return {text,parts:verified};
+ });
+ if(shared){pending.set(pendingKey,job);void job.finally(()=>{if(pending.get(pendingKey)===job)pending.delete(pendingKey);}).catch(()=>{});}
+ return adopt(await job);
 }
 
 const checking=new Map<string,Promise<void>>();

@@ -409,7 +409,8 @@ export default function Drive({ host }: { host: Host }) {
   const [notice, say] = useState(""),
     [busy, working] = useState(""),
     [ready, loaded] = useState(false),
-    [url, copy] = useState("");
+    [url, copy] = useState(""),
+    [unsent, retry] = useState("");
   const [allFolders, expand] = useState(false);
   const file = useRef<HTMLInputElement>(null),
     pick = useRef<"restore" | "upload" | "proof">("upload"),
@@ -514,6 +515,7 @@ export default function Drive({ host }: { host: Host }) {
   };
   function sheet(next: Mode, item?: Entry) {
     configure({});
+    retry("");
     select(item);
     show(next);
     label("");
@@ -1264,6 +1266,7 @@ export default function Drive({ host }: { host: Host }) {
                 </button>
                 {role !== "public" && (
                   <>
+                    <p>Send a link in Messages with the usual notification.</p>
                     <input
                       aria-label="Email or @username"
                       placeholder="Email or @username"
@@ -1305,6 +1308,7 @@ export default function Drive({ host }: { host: Host }) {
                   onClick={() => {
                     copy("");
                     configure({});
+                    retry("");
                     permit("public");
                   }}
                 >
@@ -1368,6 +1372,20 @@ export default function Drive({ host }: { host: Host }) {
                     >
                       Copy link
                     </button>
+                    {unsent && url === shareLink(unsent) && (
+                      <button
+                        disabled={!!busy}
+                        onClick={() =>
+                          run("Sending…", async () => {
+                            await d.retryMessage(unsent);
+                            retry("");
+                            say("Shared in Messages.");
+                          })
+                        }
+                      >
+                        Retry message
+                      </button>
+                    )}
                   </>
                 ) : (
                   <button
@@ -1377,12 +1395,13 @@ export default function Drive({ host }: { host: Host }) {
                       run("Sharing…", async () => {
                         const result = await d.shareWith(e, who, role, options);
                         copy(shareLink(result.grant.id));
+                        retry(role !== "public" && !result.notified ? result.grant.id : "");
                         say(
                           role === "public"
                             ? "Anyone with this link can view."
                             : result.notified
-                              ? "Invitation sent."
-                              : "Shared in Drive. Email delivery was not confirmed.",
+                              ? "Shared in Messages."
+                              : "Shared in Drive. Message delivery was not confirmed. Retry or copy the link.",
                         );
                       })
                     }

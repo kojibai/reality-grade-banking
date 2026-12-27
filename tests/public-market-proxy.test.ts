@@ -241,3 +241,20 @@ it('only reuses an identical body during overlapping reads and preserves each re
  expect(JSON.parse(new TextDecoder().decode(different.body)).transport.publicOriginals[0].title).toBe('changed');
  releases[3](new Response(null,{status:503}));expect((await d).status).toBe(503);
 });
+
+it('rejoins one changed public selection, never a withdrawal, with the same conditional read',async()=>{
+ const refused=(reason:string)=>new Response(null,{status:503,headers:{'x-receiz-public-membership-refusal':reason}});
+ const etag='"'+selectedRevision+'"';
+ const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(refused('selection-changed'))
+   .mockResolvedValueOnce(new Response(null,{status:304,headers:{etag}})).mockResolvedValueOnce(refused('privacy-withdrawn'));
+ vi.stubGlobal('fetch',fetcher);
+ const read=async()=>{
+  let status=0;
+  await publicMarketMiddleware({method:'GET',url:'/api/bank/public-market/membership',headers:{'if-none-match':etag}} as IncomingMessage,
+   {setHeader:vi.fn(),writeHead:(code:number)=>{status=code;},end:vi.fn()} as unknown as ServerResponse,vi.fn());
+  return status;
+ };
+ expect(await read()).toBe(304);
+ expect(fetcher.mock.calls[0]?.[1]).toBe(fetcher.mock.calls[1]?.[1]);
+ expect(await read()).toBe(503);expect(fetcher).toHaveBeenCalledTimes(3);
+});

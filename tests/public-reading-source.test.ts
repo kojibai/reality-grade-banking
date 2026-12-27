@@ -9,6 +9,7 @@ it('retains complete public pricing and material metadata in the same response w
  const regular=await createPublicOriginalReader(fetchImpl)('artist','source'),selected=await createPublicReadingOriginalReader(fetchImpl)('artist','source');expect(selected).not.toBeNull();
  const text=renderReadingDocument(publicAssetReading(selected!),'text');expect(text).toContain('"pricePhi": 2.5');expect(text).toContain('"quoteUsdPerPhi": 49.2');expect(text).toContain('"originalDownloadPriceCents": 500');expect(text).toContain('Public book');expect(text).not.toContain('must-not-project');expect(text).not.toContain('do-not-project@example.com');
  const {readingPricing,readingMedia,...same}=selected!;expect(readingPricing).toBeDefined();expect(readingMedia).toBeDefined();expect(same).toEqual(regular);expect(fetchImpl).toHaveBeenCalledTimes(2);
+ expect(String(vi.mocked(fetchImpl).mock.calls[1]?.[0])).toBe('https://receiz.com/api/profile/artist/originals/source/verified?reading=1');
  expect(vi.mocked(fetchImpl).mock.calls.every(([,init])=>init?.credentials==='omit'&&init.redirect==='error')).toBe(true);
 });
 

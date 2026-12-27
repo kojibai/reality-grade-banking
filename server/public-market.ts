@@ -98,7 +98,16 @@ async function loadPublicResponse(target: URL,afterPublication?:string,ifNoneMat
   const epoch=(epochs.get(key)??0)+1;epochs.set(key,epoch);
   const attempt = (async () => {
     const conditional=ifNoneMatch??previous?.etag;
-    const response = await fetch(target, { signal: AbortSignal.timeout(membership?300_000:90_000), credentials: 'omit', redirect: 'error', ...(afterPublication?{cache:'no-store' as const}:{}),headers: !afterPublication&&conditional ? { 'If-None-Match': conditional } : {} });
+    const options:RequestInit={ signal: AbortSignal.timeout(membership?300_000:90_000), credentials: 'omit', redirect: 'error', ...(afterPublication?{cache:'no-store' as const}:{}),headers: !afterPublication&&conditional ? { 'If-None-Match': conditional } : {} };
+    let response=await fetch(target,options);
+    // A moving selection invalidates only this read. Rejoin the same public
+    // reader once, retaining its validator and original total time budget.
+    // An exact pinned generation or privacy refusal is never retried.
+    if(membership&&!target.searchParams.has('generation')&&response.status===503&&
+       response.headers.get('x-receiz-public-membership-refusal')==='selection-changed'){
+      await response.body?.cancel().catch(()=>{});
+      response=await fetch(target,options);
+    }
     if(response.status===304&&ifNoneMatch&&target.searchParams.get('representation')==='selected'){
       // The edge may omit the duplicate custom header on 304. The strong
       // ETag itself is the selected material digest. Reject every conflict.
@@ -233,7 +242,9 @@ export async function publicMarketMiddleware(request: IncomingMessage, response:
      }
    }
    response.writeHead(200); response.end(result.bytes); }
-  catch (cause) { const purchase=cause instanceof OriginalPurchaseRefusal;response.writeHead(purchase?402:503, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ ok: false, error: purchase?'original_purchase_required':'Receiz public source is temporarily unavailable.' })); }
+  catch (cause) {
+    if(target.pathname.endsWith('/public-membership'))console.warn('membership_not_delivered',cause instanceof PublicMarketSourceUnavailable?cause.reason??cause.status:'transport-or-projection');
+    const purchase=cause instanceof OriginalPurchaseRefusal;response.writeHead(purchase?402:503, { 'Content-Type': 'application/json' }); response.end(JSON.stringify({ ok: false, error: purchase?'original_purchase_required':'Receiz public source is temporarily unavailable.' })); }
 }
 /** Build-time public discovery seed. Report-only projection, never a held account. */
 export async function readReceizPublicMarketSource(kind: 'membership' | 'quotes' | 'sports' | 'capitalization',afterPublication?:string,options?:{fresh?:true;selectionKey?:string;withSelectedSnapshot?:true;heldRevision?:string;onPublicProfileHeads?:(heads:readonly unknown[])=>void}): Promise<unknown> {

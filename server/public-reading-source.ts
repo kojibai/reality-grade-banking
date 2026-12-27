@@ -14,7 +14,9 @@ function project(input:unknown,username:string,id:string):PublicReadingAsset{
  return{...item,readingPricing:scalarFields(row.marketPreview,['quoteUsdPerPhi','priceUsd','pricePhi','intrinsicPhi','changePct','volumeUsd','liquidityUsd','holders','premiumX','momentX']),readingMedia:scalarFields(row.media,['kind','name','mime','size','sha256Hex','originalDownloadMime','originalDownloadName','originalDownloadSize','originalDownloadSha256Hex','originalDownloadPriceCents','originalDownloadLimit','allowOriginalDownload','derivativeDownloadMime','derivativeDownloadName','derivativeDownloadSize','derivativeDownloadSha256Hex','derivativeDownloadPriceCents','derivativeDownloadLimit','allowDerivativeDownload','allowMomentRecordDownload','receiptTzMinutesEast','receiptMs','collectionReleaseAt','collectionReleasePulse'])};
 }
 export function createPublicReadingOriginalReader(fetchImpl:typeof fetch=fetch){
- const read=createPublicOriginalReader(fetchImpl,project),pending=new Map<string,ReturnType<typeof read>>();
+ // Reuse the same closed verified-Original URL and parser. Ask only for
+ // the selected public V1 row, including text and media, on this surface.
+ const read=createPublicOriginalReader((url,init)=>fetchImpl(String(url)+'?reading=1',init),project),pending=new Map<string,ReturnType<typeof read>>();
  return(username:string,id:string)=>{
   const key=username+':'+id,held=pending.get(key);if(held)return held;
   const attempt=read(username,id);pending.set(key,attempt);void attempt.finally(()=>{if(pending.get(key)===attempt)pending.delete(key);}).catch(()=>{});return attempt;

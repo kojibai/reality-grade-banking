@@ -38,3 +38,28 @@ it('refuses an altered packed part without retaining any of that packet',async()
  vi.stubGlobal('fetch',async()=>new Response(gzipSync(JSON.stringify({schema:'receiz.public-display.selected-pack.v1',generation:root,root,parts:{[root]:text,[part]:'altered'}})),{headers:{'content-type':'application/gzip'}}));
  await withPreparedPublicMaterialScope(async()=>{await expect(readPreparedPublicMaterial(root)).rejects.toThrow('PUBLIC_MATERIAL_INTEGRITY');});
 });
+
+it('shares every verified part with simultaneous render requests and rechecks on reopen',async()=>{
+ const root=sha('root'),child=sha('change'),body=gzipSync(JSON.stringify({schema:'receiz.public-display.selected-pack.v1',generation:root,root,parts:{[root]:'root',[child]:'change'}}));
+ const fetcher=vi.fn(async()=>new Response(body,{headers:{'content-type':'application/gzip'}}));
+ vi.stubGlobal('fetch',fetcher);
+ const open=()=>withPreparedPublicMaterialScope(async()=>{
+  await readPreparedPublicMaterial(root);
+  expect(await preparedPublicMaterialSelection({root}).read(child)).toBe('change');
+ });
+ await Promise.all([open(),open(),open()]);expect(fetcher).toHaveBeenCalledTimes(1);
+ fetcher.mockImplementation(async()=>new Response(null,{status:503}));
+ await expect(open()).rejects.toThrow('PUBLIC_MATERIAL_UNAVAILABLE');
+});
+it('bounds distinct reads while allowing concurrent render batches to finish',async()=>{
+ let active=0,peak=0;
+ const fetcher=async(url:string)=>{
+  peak=Math.max(peak,++active);await new Promise(resolve=>setTimeout(resolve,2));active--;
+  const digest=new URL(url).searchParams.get('generation'),value=values.find(v=>sha(v)===digest)!;
+  return new Response(gzipSync(value),{headers:{'content-type':'application/gzip'}});
+ };
+ const values=Array.from({length:16},(_,i)=>'part'+i);
+ vi.stubGlobal('fetch',fetcher);
+ expect(await Promise.all(values.map(v=>withPreparedPublicMaterialScope(()=>readPreparedPublicMaterial(sha(v)))))).toEqual(values);
+ expect(peak).toBe(4);
+});

@@ -44,7 +44,16 @@ async function bounded(request:Request):Promise<string>{
  try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>POST_MAX)throw Error('PUBLIC_MARKET_RENDER_CAPACITY');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
  return Buffer.concat(chunks).toString('utf8');
 }
-async function render(input:RenderInput):Promise<string>{
+const rendering=new Map<string,Promise<string>>();
+function render(input:RenderInput):Promise<string>{
+ // The caller has already selected and hashed the exact public material.
+ // Share only active renders. Each caller still qualifies its own root.
+ const key=JSON.stringify([input.generation,input.path]);
+ const current=rendering.get(key);if(current)return current;
+ const job=renderDocument(input).finally(()=>rendering.delete(key));
+ rendering.set(key,job);return job;
+}
+async function renderDocument(input:RenderInput):Promise<string>{
  if(input.path.startsWith('asset/')){
   const module=await import(/* @vite-ignore */ pathToFileURL(resolve('server/profile-runtime/prepared-asset-document.mjs')).href) as typeof import('./prepared-asset-document');
   return module.renderPreparedAssetFrame(input);
@@ -136,7 +145,11 @@ async function deliverPreparedPublicMarket(request:Request,provided?:Dependencie
    if(Buffer.byteLength(html)>MAX)throw Error('PUBLIC_MARKET_RENDER_CAPACITY');
    if(referenced&&await(provided?.readMaterial??readMaterial)(input.generation)!==input.material)throw Error('PUBLIC_MATERIAL_UNAVAILABLE');
    return new Response(streamedText(html),{headers:{...headers,[materialHeaders[0]]:input.generation,[materialHeaders[1]]:build,[materialHeaders[2]]:createHash('sha256').update(html).digest('hex')}});
-  }catch(error){return new Response(null,{status:error instanceof SyntaxError?400:error instanceof Error&&error.message==='PUBLIC_MARKET_RENDER_CAPACITY'?413:503,headers});}
+   }catch(error){
+   const status=error instanceof SyntaxError?400:error instanceof Error&&error.message==='PUBLIC_MARKET_RENDER_CAPACITY'?413:503;
+   if(status===503&&!provided)console.warn('public_render_unavailable',selectedPath.split('/')[0],error instanceof Error&&/^[A-Z_]{3,100}$/.test(error.message)?error.message:'RENDER_FAILED');
+   return new Response(null,{status,headers});
+  }
  }
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,allow:'GET, HEAD'}});
  if(url.searchParams.has('prepare')||url.pathname!=='/api/explore'&&url.searchParams.has('path'))return new Response(null,{status:404,headers});

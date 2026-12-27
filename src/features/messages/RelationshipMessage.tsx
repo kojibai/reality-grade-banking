@@ -1,3 +1,4 @@
+import {driveMessageLink} from '../../receiz/driveLink';
 import {lazy,Suspense} from 'react';
 import {readWorkspaceFile} from '../../receiz/workspace-file-share';
 import {readChatDocument,isChatDocumentBody,isChatDocumentSignatureBody} from '../../receiz/chat-document';
@@ -10,6 +11,8 @@ const WorkspaceFileCard=lazy(()=>import('./WorkspaceFileCard').then(m=>({default
 const DocumentCard=lazy(()=>import('./documents/DocumentCard').then(m=>({default:m.DocumentCard})));
 const ProposalCard=lazy(()=>import('./proposals/ProposalCard').then(m=>({default:m.ProposalCard})));
 export function RelationshipMessage({identity,api,message,messages,thread,accountUid,onUpdated,isCurrent}:{identity:OpenIdentity;api:NativeMessaging|null;message:ChatMessage;messages:readonly ChatMessage[];thread:ChatConversation|null;accountUid:string;onUpdated():void;isCurrent():boolean}){
+ const link=message.senderKind==='user'?driveMessageLink(message.body):null;
+ if(link)return <p><a href={link} style={{color:'inherit',textDecoration:'underline'}}>Open shared item in Drive →</a></p>;
  if(api&&readWorkspaceFile(message))return <Suspense fallback={<p>Shared document</p>}><WorkspaceFileCard api={api} message={message} isCurrent={isCurrent}/></Suspense>;
  const document=readChatDocument(message);
  if(document&&api)return <Suspense fallback={<p>{document.title}</p>}><DocumentCard identity={identity} api={api} message={message} messages={messages} onUpdated={onUpdated} isCurrent={isCurrent}/></Suspense>;

@@ -3675,8 +3675,11 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
       async seal(args){owner();const operation=await(signer??=assetDocumentSealer());owner();return operation(args);},
       async request(body){
         owner();
-        if(!connected||grantKaiNow()>=expires){connected=await connect();expires=expiresAtKai;}
-        owner();const admitted=clientAccounts.get(connected),send=clientFetches.get(connected);
+        const privateShare=body.op==='notify'||(body.op==='share'&&body.access!=='public');
+        if(!privateShare&&(!connected||grantKaiNow()>=expires)){connected=await connect();expires=expiresAtKai;}
+        const active=privateShare?await connectClient([...scopes,'receiz:chat.write'],'Send this private Drive link in Messages to the selected recipient using my Bankeiz identity.'):connected;
+        if(!active)throw Error('DRIVE_ACCOUNT_REQUIRED');
+        owner();const admitted=clientAccounts.get(active),send=clientFetches.get(active);
         if(!send||admitted?.accountUid!==uid||admitted.applicationId!==BANK_APPLICATION_ID||body.uid!==uid)throw Error('DRIVE_ACCOUNT_CHANGED');
         return send('/api/drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       }};

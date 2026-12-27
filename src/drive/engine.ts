@@ -367,13 +367,28 @@ export function createDrive(host: Host, share: string, update: () => void) {
     if (!text.trim() || text.length > 2000) throw Error("Enter a short note.");
     return add("note", "Note", e.id, text.trim(), undefined, false, await cite(e), room);
   }
+  let attempted: { key: string; id: string } | undefined;
+  async function retryMessage(id: string) {
+    const result = await send({ op: "notify", share: id });
+    if (!result.notified) throw Error("Message delivery could not be confirmed. Your link still works.");
+  }
   async function shareWith(e: Entry, recipient: string, access: Grant["access"], options: Options = {}) {
     await flush(descendants(e.id, entries()));
-    const result = (await send({ op: "share", id: e.id, recipient, access, ...options })) as {
+    const key = JSON.stringify([e.id, recipient.trim().toLowerCase(), access, options]);
+    if (attempted?.key !== key) attempted = { key, id: crypto.randomUUID() };
+    const result = (await send({
+      op: "share",
+      id: e.id,
+      recipient,
+      access,
+      ...options,
+      operationId: attempted.id,
+    })) as {
       grant: Grant;
       notified: boolean;
     };
-    grants = [...grants, result.grant];
+    attempted = undefined;
+    grants = [...grants.filter((g) => g.id !== result.grant.id), result.grant];
     update();
     return result;
   }
@@ -565,6 +580,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     backup,
     restore,
     shareWith,
+    retryMessage,
     revoke,
     close() {
       active = false;

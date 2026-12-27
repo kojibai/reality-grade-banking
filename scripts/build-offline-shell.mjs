@@ -75,6 +75,9 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
   visit('index.html');
   if(manifest['vote/index.html']){visit('vote/index.html');urls.add('/vote/index.html');}
   if(manifest['vote/record.html']){visit('vote/record.html');urls.add('/vote/record.html');}
+  if(manifest['drive/index.html']){visit('drive/index.html');urls.add('/drive/index.html');urls.add('/drive-assets/studio.webp');urls.add('/drive-assets/personal.webp');
+    const native=await readFile(resolve(root,'drive-assets/native.mjs'));
+    urls.add('/drive-assets/native.mjs?v='+hash(native).slice(0,16));}
   if(manifest['vault/index.html']){visit('vault/index.html');urls.add('/vault/index.html');}
   if(manifest['pay/checkout.html']){visit('pay/checkout.html');urls.add('/pay/checkout.html');}
   if(manifest['pay/shop.html']){visit('pay/shop.html');urls.add('/pay/shop.html');}
@@ -105,6 +108,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
   const pages = { '/': '/index.html', '/index.html': '/index.html', '/receipt/':'/index.html' };
   if(manifest['vote/index.html'])for(const path of ['/vote','/vote/','/vote/index.html'])pages[path]='/vote/index.html';
   if(manifest['vote/record.html'])pages['/vote/record.html']='/vote/record.html';
+  if(manifest['drive/index.html'])for(const path of ['/drive','/drive/','/drive/index.html'])pages[path]='/drive/index.html';
   if(manifest['vault/index.html'])pages['/vault/index.html']='/vault/index.html';
   if(manifest['pay/checkout.html'])pages['/pay/checkout.html']='/pay/checkout.html';
   if(manifest['invoice/view.html'])for(const path of ['/invoice/view/','/invoice/view','/invoice/view.html'])pages[path]='/invoice/view.html';

@@ -438,7 +438,7 @@ function checkEntryScripts(document,path){
   }
 }
 checkEntryScripts(html,'/');
-for(const path of ['vault/index.html','pay/index.html','pay/shop.html','meet/index.html','meet/room.html']){
+for(const path of ['drive/index.html','vault/index.html','pay/index.html','pay/shop.html','meet/index.html','meet/room.html']){
   checkEntryScripts(await readFile('dist/'+path,'utf8'),path);
 }
 const sourceArchive=JSON.parse(await readFile('dist/source/index.json','utf8'));

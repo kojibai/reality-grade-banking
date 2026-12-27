@@ -54,3 +54,13 @@ it("requires recipient verification before enabling the PBI transport", async ()
   expect(await response.json()).toEqual({ uid });
   expect(response.headers.getSetCookie().some((c) => c.includes("Path=/api/bank/native/pbi;"))).toBe(true);
 });
+
+import {driveMessageBody,driveMessageLink} from '../src/receiz/driveLink';
+it('opens a canonical share in the reading app without carrying a token or following a substituted domain',()=>{
+ for(const brand of ['Receiz','Bankeiz'] as const){
+  const body=driveMessageBody(brand,share);
+  expect(driveMessageLink(body)).toBe('/drive?share='+share);
+  expect(driveMessageLink(body+'&token=extra')).toBeNull();
+  expect(driveMessageLink(body.replace('.com','.com.example'))).toBeNull();
+ }
+});
