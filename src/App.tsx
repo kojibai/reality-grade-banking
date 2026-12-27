@@ -40,6 +40,11 @@ import { CardDepositReturn, readCardReturn, readCardResume } from './features/de
 import {PublicAssetTradePortal} from './features/market/PublicAssetTradePortal';
 import {PublicProfilePortal} from './features/account/PublicProfilePortal';
 import {consumeProfileAccountAction,readProfileAccountAction,subscribeProfileActions} from './receiz/profile-actions';
+import {BankDrive, GuestDrive} from './drive/BankDrive';
+import {driveRoute} from './drive/navigation';
+import {driveInvitation} from './drive/invitation';
+import {pushRouteEntry} from './core/route-history';
+import {BankMark} from './components/BankMark';
 import {vaultLocation} from './receiz/vault/location';
 import './styles/bank-dock.css';
 const VaultPage=lazy(()=>import('./features/vault/VaultPage').then(module=>({default:module.VaultPage})));
@@ -73,7 +78,17 @@ function RetainedBankNavigation({onBank,panel,navigate,deposit}:{onBank:boolean;
 const EMPTY_MARKET_ITEMS:import('./receiz/public-market').PublicMarketItem[]=[];
 function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObservation|null}) {
   const [onBank, setOnBank] = useState(location.pathname === '/');
-  const account = useNativeAccount();
+  const [drive,setDrive]=useState(driveRoute);
+  const [invitation]=useState(driveInvitation);
+  const account = useNativeAccount(invitation);
+  const leaveDrive=useCallback((next:Panel='account',action:UIAction|null=null)=>{
+    const path='/'+routeHash(next,action);
+    const state={panel:next,sheet:action,overlayEntry:!!action};
+    if(!pushRouteEntry(state,path))history.replaceState(state,'',path);
+    dispatchEvent(new Event('receiz-bank:surface'));
+    scrollTo(0,0);
+  },[]);
+  const driveHome=useCallback(()=>leaveDrive(),[leaveDrive]);
   const businessEntry=useBusinessEntry(account,onBank);
   const meetingEntry=useMeetingEntry(account,onBank);
   useAssetEntry(account,onBank);
@@ -152,6 +167,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   const refreshAccountSources=()=>{setSourceRevision(value=>value+1);void account.refresh();void privateHistory.refresh();};
   const transientParent=useRef<UIAction|null|undefined>(undefined);
   const open = (action: UIAction) => {
+    if(drive!==null)return leaveDrive(panel,action);
     transientParent.current=pushBankRoute(panel,action)?undefined:sheet;
     setSheet(action);
   };
@@ -174,6 +190,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
     }
   };
   const navigate = (next: Panel) => {
+    if(drive!==null)return leaveDrive(next);
     const hash = routeHash(next);
     if (onBank && !sheet && next === panel && location.hash === hash) return;
     positions.current[panel] = scrollY;
@@ -191,6 +208,9 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
       transientParent.current=undefined;
       const active=location.pathname==='/';
       flushSync(()=>{
+        const target=driveRoute();
+        setDrive(target);
+        if(target!==null)setSheet(null);
         setOnBank(active);
         if(active){const route=parseRoute(location.hash);setPanel(route.panel);setSheet(route.sheet);}
       });
@@ -206,7 +226,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
       removeEventListener('hashchange',selectPaymentLink);
     };
   },[]);
-  useEffect(() => { if (account.identity && onBank) { if(notification)clearNotificationUrl();const route = paymentRequest ? { panel: 'account' as const, sheet: { kind: 'send' as const } } : parseRoute(location.hash); setPanel(route.panel); setSheet(route.sheet); history.replaceState(route, '', `${location.search}${routeHash(route.panel, route.sheet)}`); } }, [account.identity, paymentRequest, onBank]);
+  useEffect(() => { if (account.identity && onBank) { if(notification)clearNotificationUrl();const route = paymentRequest ? { panel: 'account' as const, sheet: { kind: 'send' as const } } : parseRoute(location.hash); setPanel(route.panel); setSheet(route.sheet); history.replaceState({...history.state,...route}, '', `${location.search}${routeHash(route.panel, route.sheet)}`); } }, [account.identity, paymentRequest, onBank]);
   useEffect(()=>{
     if(!onBank||!account.identity||!profileAction)return;
     const {profile,id,kind}=profileAction;
@@ -214,16 +234,30 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
     if(kind==='messages')setMessageRecipient({owner:account.identity,id,person:{userId:profile.userId,username:profile.username,displayName:profile.displayName,avatarUrl:profile.avatarUrl}});
     setPanel('account');setSheet(action);history.replaceState({panel:'account',sheet:action},'',routeHash('account',action));consumeProfileAccountAction(id);
   },[onBank,account.identity,profileAction]);
+  if (!account.identity && drive!==null) {
+    return <div className="console">
+      <header className="app-header bank-live-header">
+        <button className="bank-home-mark" aria-label="Bankeiz home" onClick={driveHome}><BankMark/></button>
+        <button className="secondary-button" onClick={driveHome}>Open account</button>
+      </header>
+      <main className="main-panel" id="main-content">
+        {account.opening?<h1>{drive?'Shared with you':'Drive'}</h1>:
+          invitation?<p role="alert">Use the original invitation with the invited account.</p>:
+          drive?<GuestDrive share={drive} onAccount={driveHome}/>:<><h1>Drive</h1><p className="body-copy">Open your account to see your files.</p></>}
+      </main>
+    </div>;
+  }
   if (!account.identity) {
     return <><PublicProfilePortal identity={null} userId={null}/><PublicAssetTradePortal account={account} fallback={<Entrance active={onBank} opening={account.opening} openingStage={account.openingStage} busy={account.busy} error={account.error} onCreate={account.create} onImport={account.importId} onPbi={account.pbi}/>}/></>;
   }
-  const dock=<RetainedBankNavigation onBank={onBank} panel={panel} navigate={navigate} deposit={()=>open({kind:'deposit'})}/>;
-  return <><PublicProfilePortal identity={account.identity} userId={account.wallet?.userId??account.identity.walletReceivingAddress?.()??null} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} onRefresh={refreshAccountSources}/><PublicAssetTradePortal account={account}/><ConsoleShell identityImage={identityImage} active={onBank} panel={panel} onNavigate={navigate} onDeposit={() => open({ kind: 'deposit' })} onProfile={() => open({ kind: 'profile' })} onMessages={()=>open({kind:'messages'})} navigation={dock} appChrome={{updateAllowed:!sheet && !account.busy,heldPulse:account.wallet?.pulse?Number(account.wallet.pulse):undefined}}>
-    <div hidden={panel !== 'account'}><LiveAccount onCurrencies={()=>open({kind:'currencies'})} neuronOwner={account.identity} neuronsActive={onBank&&panel==='account'&&!sheet} onNeurons={()=>open({kind:'neurons'})} portfolio={investments.data} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} receivedNotes={account.receivedNotes} walletHistory={account.walletHistory} historyComplete={account.historyComplete} showcase={showcase} wallet={account.wallet} busy={account.busy} error={account.error} observedAt={account.observedAt} syncPending={account.syncPending} onRefresh={() => void account.refresh()} onSend={() => open({ kind: 'send' })} onReceive={() => open({ kind: 'receive' })} onBalance={() => open({ kind: 'balance' })} onAvailability={() => open({kind:'balance',focus:'settlement'})} onAssets={() => navigate('assets')} onInvestments={() => { positions.current.assets=0; navigate('assets'); }} onLedger={() => navigate('ledger')} /></div>
-    <div hidden={panel !== 'market'}><Market restoringY={positions.current.market} source={publicMarket} active={onBank && panel === 'market' && !creatingAsset} onAction={open}
+  const dock=<RetainedBankNavigation onBank={onBank||drive!==null} panel={panel} navigate={navigate} deposit={()=>open({kind:'deposit'})}/>;
+  return <><PublicProfilePortal identity={account.identity} userId={account.wallet?.userId??account.identity.walletReceivingAddress?.()??null} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} onRefresh={refreshAccountSources}/><PublicAssetTradePortal account={account}/><ConsoleShell identityImage={identityImage} active={onBank||drive!==null} panel={panel} onNavigate={navigate} onDeposit={() => open({ kind: 'deposit' })} onProfile={() => open({ kind: 'profile' })} onMessages={()=>open({kind:'messages'})} navigation={dock} appChrome={{updateAllowed:!sheet && !account.busy,heldPulse:account.wallet?.pulse?Number(account.wallet.pulse):undefined}}>
+    <BankDrive identity={account.identity} route={drive} onAccount={driveHome}/>
+    <div hidden={drive!==null||panel !== 'account'}><LiveAccount onCurrencies={()=>open({kind:'currencies'})} neuronOwner={account.identity} neuronsActive={onBank&&panel==='account'&&!sheet} onNeurons={()=>open({kind:'neurons'})} portfolio={investments.data} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} receivedNotes={account.receivedNotes} walletHistory={account.walletHistory} historyComplete={account.historyComplete} showcase={showcase} wallet={account.wallet} busy={account.busy} error={account.error} observedAt={account.observedAt} syncPending={account.syncPending} onRefresh={() => void account.refresh()} onSend={() => open({ kind: 'send' })} onReceive={() => open({ kind: 'receive' })} onBalance={() => open({ kind: 'balance' })} onAvailability={() => open({kind:'balance',focus:'settlement'})} onAssets={() => navigate('assets')} onInvestments={() => { positions.current.assets=0; navigate('assets'); }} onLedger={() => navigate('ledger')} /></div>
+    <div hidden={drive!==null||panel !== 'market'}><Market restoringY={positions.current.market} source={publicMarket} active={onBank && panel === 'market' && !creatingAsset} onAction={open}
       currencyManagement={{identity:account.identity,accountUid:account.wallet?.userId??account.identity.walletReceivingAddress?.()??null,onRefresh:refreshAccountSources}} /></div>
-    <div hidden={panel !== 'assets'}><LiveAssets identity={account.identity} active={onBank && panel === 'assets'} revision={sourceRevision} investments={investments} investmentHistory={investmentHistory} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} historyItems={publicMarket.historyCatalog?.items??EMPTY_MARKET_ITEMS} pulse={publicMarket.pulse} showcase={showcase} showcaseBusy={publicMarket.status === 'loading'} accountUid={showcaseUid??null} onRefresh={refreshAccountSources} onOpen={open} /></div>
-    <div hidden={panel !== 'ledger'}><Ledger identity={account.identity} currencyActivity={onBank&&sheet?.kind==='currencies'?currencyActivity:null}
+    <div hidden={drive!==null||panel !== 'assets'}><LiveAssets identity={account.identity} active={onBank && panel === 'assets'} revision={sourceRevision} investments={investments} investmentHistory={investmentHistory} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} historyItems={publicMarket.historyCatalog?.items??EMPTY_MARKET_ITEMS} pulse={publicMarket.pulse} showcase={showcase} showcaseBusy={publicMarket.status === 'loading'} accountUid={showcaseUid??null} onRefresh={refreshAccountSources} onOpen={open} /></div>
+    <div hidden={drive!==null||panel !== 'ledger'}><Ledger identity={account.identity} currencyActivity={onBank&&sheet?.kind==='currencies'?currencyActivity:null}
       onCurrencyLedger={()=>{positions.current.ledger=0;navigate('ledger');}} sourceReader={account.identity?.readHeldLedgerOriginal} active={onBank && panel === 'ledger'} personalHistory={personalHistory} privateHistory={privateHistory} /></div>
     {messagesMounted.current&&<MessagesPanel onVisit={destination=>{
       if(destination==='profile'||destination==='neurons')open({kind:destination});

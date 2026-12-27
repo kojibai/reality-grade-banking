@@ -109,3 +109,51 @@ it('reopens the popover with the exact saved owner portrait and chosen username 
   expect(h.host.querySelector('img')).toBeNull();
  }finally{h.close();publishAccountAppearance(previous);}
 });
+
+it("opens Drive through the same account action without leaving the document",()=>{
+ const identity={username:"drive_owner",binding:{identityOwnerReceizId:"drive_owner"},needsPhrase:false} as unknown as OpenIdentity;
+ const panel=profileHarness(identity);
+ const original=location.href;
+ const change=vi.fn();
+ addEventListener("receiz-bank:surface",change);
+ try{
+  const drive=Array.from(panel.host.querySelectorAll("button.identity-vault-entry")).find(row=>row.querySelector("strong")?.textContent==="Drive");
+  expect(drive).toBeDefined();
+  expect(panel.host.querySelector('a[href="/drive"]')).toBeNull();
+  act(()=>{(drive as HTMLButtonElement).click();});
+  expect(location.pathname).toBe("/drive");
+  expect(change).toHaveBeenCalledTimes(1);
+ }finally{removeEventListener("receiz-bank:surface",change);history.replaceState(null,"",original);panel.close();}
+});
+
+it('retains the owner Drive across repeat visits, reads locally once and does no delivery before the tap',async()=>{
+ const {IDBFactory,IDBIndex}=await import('fake-indexeddb');
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ const reads=vi.spyOn(IDBIndex.prototype,'getAll');
+ const {BankDrive}=await import('../src/drive/BankDrive');
+ const host=document.createElement('div'),root=createRoot(host);
+ const request=vi.fn(async()=>Response.json({entries:[],incoming:[],grants:[]}));
+ const make=(uid:string)=>({walletReceivingAddress:()=>uid,drive:vi.fn(async()=>({uid,brand:'Bankeiz',request}))}) as unknown as OpenIdentity;
+ const a=make('owner-a'),b=make('owner-b');
+ const show=async(identity:OpenIdentity,route:string|null)=>{
+  await act(async()=>{root.render(<BankDrive identity={identity} route={route} onAccount={()=>{}}/>);});
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,12));});
+ };
+ try{
+  await show(a,null);
+  const search=host.querySelector('input[type=search]');
+  expect(search).not.toBeNull();
+  expect(reads).toHaveBeenCalledTimes(1);
+  expect(request).not.toHaveBeenCalled();
+  await show(a,'');await show(a,null);await show(a,'');
+  expect(host.querySelector('input[type=search]')).toBe(search);
+  expect(a.drive).toHaveBeenCalledTimes(1);
+  expect(reads).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledTimes(1);
+  await show(b,'');
+  expect(host.querySelector('input[type=search]')).not.toBe(search);
+  expect(b.drive).toHaveBeenCalledTimes(1);
+  expect(reads).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledTimes(2);
+ }finally{act(()=>root.unmount());reads.mockRestore();vi.unstubAllGlobals();}
+});
