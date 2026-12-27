@@ -593,3 +593,33 @@ it('does not turn device-derived carried full-name metadata into canonical mail 
  const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
  try{expect(identity.confirmedAccountUsername?.()).toBeNull();expect(p.continueId).not.toHaveBeenCalled();await identity.prepareReceivingUsername!();expect(identity.confirmedAccountUsername?.()).toBe(legacy);expect(p.request).not.toHaveBeenCalled();expect(identity.username).toBe('owner');}finally{identity.dispose();}
 });
+it('keeps Drive custody on the verified genesis across continuation and pins the admitted delivery account',async()=>{
+ p.scopes=['receiz:subjects.read','receiz:domains.read','receiz:subjects.write','receiz:domains.write'];
+ const projection=carriedProjection();
+ p.projection={...projection,keyId:'fixture-key',verifiedState:{...projection.verifiedState,
+   bankGenesis:{schema:'bank.account-genesis.v1',keyId:'fixture-key',userId:'owner',applicationId:BANK_APPLICATION_ID,createdAt:'2026-10-13T00:00:00Z',kaiUPulse:'1000000'},
+   wallet:{routeSummary:{userId:'owner',balanceUsd:'0.00',balancePhiMicro:'0',valueStates:{settledBalanceUsdCents:'0',ecosystemBalanceUsdCents:'0',livePortfolioValueUsdCents:'0',unrealizedPnlUsdCents:'0',withdrawableNowUsdCents:'0'},sync:{projectionComplete:true},rollup:{lastEntryKaiUpulse:'1000000',lastEntryKaiPulse:'1'}}}}};
+ const upstream=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>new Response('{}'));
+ const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ try{
+  const drive=await identity.drive!();
+  expect(drive.uid).toBe('owner');expect(p.continueId).not.toHaveBeenCalled();
+  await drive.request({op:'index',uid:drive.uid});
+  expect(JSON.parse(String(upstream.mock.calls.at(-1)![1]?.body))).toEqual({op:'index',uid:'bound-user'});
+  expect(drive.owner()).toBe('owner.receiz.id');expect((await identity.drive!()).uid).toBe('owner');
+  upstream.mockClear();
+  await expect(drive.request({op:'index',uid:'other'})).rejects.toThrow('DRIVE_ACCOUNT_CHANGED');
+  p.continueId.mockResolvedValue({ok:true,session:{uid:'other'}});p.scopes.push('receiz:chat.write');
+  await expect(drive.request({op:'notify',uid:drive.uid})).rejects.toThrow('DRIVE_ACCOUNT_CHANGED');
+  expect(upstream).not.toHaveBeenCalled();
+ }finally{identity.dispose();upstream.mockRestore();}
+});
+it('does not rebind an existing Drive wallet to another account',async()=>{
+ p.scopes=['receiz:subjects.read','receiz:domains.read','receiz:subjects.write','receiz:domains.write'];
+ p.known=observation();p.continueId.mockResolvedValue({ok:true,session:{uid:'other'}});
+ const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ try{
+  const drive=await identity.drive!();expect(drive.uid).toBe('bound-user');
+  await expect(drive.request({op:'index',uid:drive.uid})).rejects.toThrow('DRIVE_ACCOUNT_CHANGED');
+ }finally{identity.dispose();}
+});

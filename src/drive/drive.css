@@ -153,6 +153,24 @@
   margin-bottom: 20px;
   border-bottom: 1px solid var(--line);
 }
+.dv-folders.dv-strip {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 14px) / 2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.dv-strip > .dv-folder {
+  scroll-snap-align: start;
+}
+@media (min-width: 680px) {
+  .dv-folders.dv-strip {
+    grid-auto-columns: calc((100% - 28px) / 3);
+  }
+}
 .dv-folders button {
   align-items: stretch;
   flex-direction: column;
@@ -598,3 +616,47 @@
 .dv .dv-discussion p {
   overflow-wrap: anywhere;
 }
+
+.dv[data-shared] .dv-intro { padding: 14px 0 19px; border-top: 1px solid var(--line); }
+.dv .dv-intro > small:first-child { font-size: 13px; font-weight: 560; gap: 7px; }
+.dv .dv-intro small span { border-left: 1px solid var(--line); padding-left: 10px; margin-left: 4px; }
+.dv .dv-intro h1 { font-size: clamp(23px, 6vw, 34px); line-height: 1.17; letter-spacing: -.035em; margin: 12px 0 8px; overflow-wrap: anywhere; text-wrap: balance; }
+.dv .dv-intro p { margin: 0; line-height: 1.6; }
+.dv[data-shared] .dv-list { margin: 19px 0 12px; border-block: 1px solid var(--line); }
+.dv[data-shared] .dv-list article { gap: 6px; }
+.dv[data-shared] .dv-list .dv-row { padding: 14px 0; gap: 12px; }
+.dv[data-shared] .dv-list .dv-row strong { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; white-space: normal; }
+.dv[data-shared] .dv-list small { font-size: 12px; margin: 3px 0 0; }
+.dv[data-shared] .dv-list :is(.dv-mini,.dv-thumb) { width: 42px; height: 46px; border-radius: 10px; color: var(--ink); background: var(--fill); }
+.dv[data-shared] .dv-list button[aria-label^="Download "] { color: var(--faint); border-radius: 50%; }
+.dv[data-shared] .dv-list button[aria-label^="Download "] svg { width: 19px; }
+.dv .dv-grant { flex-wrap: wrap; }
+.dv label.dv-scope { display: flex; align-items: center; gap: 12px; border-radius: 14px; padding: 12px 14px; margin: 8px 0; background: var(--fill); }
+.dv label.dv-scope input[type="checkbox"] { width: 19px; height: 19px; min-height: 19px; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+.dv .dv-primary[data-copied] { background: #087454; color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .dv .dv-primary[data-copied] svg { animation: dv-check .26s ease-out; }
+  @keyframes dv-check { from { opacity: 0; transform: scale(.4); } 65% { transform: scale(1.18); } }
+}
+.dv dialog:has(:is(.dv-html,.dv-picture,.dv-reading,.dv-code,video,.dv-record)) { width: min(100%, 1040px); max-height: 96dvh; overscroll-behavior: contain; }
+.dv dialog:has(.dv-record) header { position: sticky; top: 0; z-index: 2; background: var(--raised); margin: 0; padding-block: 6px; gap: 10px; }
+.dv dialog:has(.dv-record) header h2 { font-size: 16px; overflow-wrap: anywhere; }
+.dv .dv-reading, .dv .dv-code { white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; user-select: text; line-height: 1.7; color: var(--ink); padding: 16px; border-radius: 14px; background: var(--fill); max-height: 60dvh; overflow: auto; }
+.dv .dv-reading { font: inherit; line-height: 1.65; }
+.dv .dv-code { font: 13px/1.6 ui-monospace, monospace; }
+.dv .dv-record { margin-block: 12px; color: var(--faint); font-size: 14px; }
+.dv .dv-html iframe { display: block; width: 100%; height: 72dvh; border: 0; background: #fff; border-radius: 12px; }
+.dv .dv-html button { font-size: 13px; color: var(--faint); }
+.dv dialog .dv-picture, .dv dialog video { max-height: 68dvh; }
+
+
+.dv-share-tools { display:flex; justify-content:flex-end; margin-bottom:10px; }
+#drive-image-action .dv-image-save, .dv .dv-image-save {
+  display:grid; place-items:center; border:0; width:44px; min-width:44px; height:44px; padding:0;
+  border-radius:50%; color:inherit; background:color-mix(in srgb, currentColor 8%, transparent); cursor:pointer;
+}
+.dv-image-save:disabled { opacity:.55; }
+.dv[data-shared] .dv-list [data-format="folder"] svg { fill:#538fe6; stroke:#538fe6; }
+.dv[data-shared] .dv-list [data-format="html"] { background:color-mix(in srgb,#10aa91 17%,var(--paper));color:color-mix(in srgb,#08aa9e 56%,var(--ink)); }
+.dv[data-shared] .dv-list [data-format="fcstd"] { background:color-mix(in srgb,#9560d0 18%,var(--paper));color:color-mix(in srgb,#9663df 55%,var(--ink)); }
+.dv .dv-record summary svg { vertical-align:middle; margin-inline-end:6px; }

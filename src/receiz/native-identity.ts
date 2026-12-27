@@ -3660,28 +3660,49 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     lifetime.signal.addEventListener('abort',()=>clearTimeout(assetRecoveryRetry),{once:true});
     queueMicrotask(resumeHeldWalletPayments);
   }
+  let driveDeliveryUid:string|undefined;
   async function drive():Promise<import('../drive/model').Host>{
     const scopes=['receiz:subjects.read','receiz:domains.read','receiz:subjects.write','receiz:domains.write'];
     const connect=()=>connectClient(scopes,'Open my Receiz Drive in Bankeiz to save, edit and share files and folders using this identity.');
     let connected:ReceizClient|undefined,expires=0;
-    const existing=accountUid??carriedAccountUid??knownWallet?.wallet.userId;
+    // A verified device genesis may precede its first Receiz continuation.
+    // Keep local rows on that same key's owner across reopen, even if the
+    // scoped client has already resolved the delivery account.
+    const genesis=!carriedAccountUid && carriedWallet?.source==='account-genesis'
+      && localHistory.keyId===keyFile.keyId && carriedWallet.wallet.userId===keyFile.owner.uid;
+    const existing=genesis?keyFile.owner.uid:accountUid??carriedAccountUid??knownWallet?.wallet.userId;
     if(!existing){connected=await connect();expires=expiresAtKai;}
     const uid=existing??(connected&&clientAccounts.get(connected)?.accountUid);
     if(!uid)throw Error('DRIVE_ACCOUNT_REQUIRED');
-    const owner=()=>{noteOpen();if((accountUid??carriedAccountUid??knownWallet?.wallet.userId)!==uid)throw Error('DRIVE_ACCOUNT_CHANGED');return binding.artifactOwnerReceizId;};
+    const owner=()=>{
+      noteOpen();
+      const current=accountUid??carriedAccountUid??knownWallet?.wallet.userId;
+      if(genesis){
+        if(keyFile.owner.uid!==uid || (driveDeliveryUid && current!==driveDeliveryUid)
+          || (!accountUid && current!==uid))throw Error('DRIVE_ACCOUNT_CHANGED');
+      }else if(current!==uid)throw Error('DRIVE_ACCOUNT_CHANGED');
+      return binding.artifactOwnerReceizId;
+    };
     let signer:ReturnType<typeof assetDocumentSealer>|undefined;
     return {uid,owner,brand:'Bankeiz',
       async identity(){owner();return {bytes:new Uint8Array(bytes),keyFile,unlock:()=>{owner();return phrase;}};},
       async seal(args){owner();const operation=await(signer??=assetDocumentSealer());owner();return operation(args);},
       async request(body){
         owner();
+        if(body.uid!==uid)throw Error('DRIVE_ACCOUNT_CHANGED');
         const privateShare=body.op==='notify'||(body.op==='share'&&body.access!=='public');
         if(!privateShare&&(!connected||grantKaiNow()>=expires)){connected=await connect();expires=expiresAtKai;}
         const active=privateShare?await connectClient([...scopes,'receiz:chat.write'],'Send this private Drive link in Messages to the selected recipient using my Bankeiz identity.'):connected;
         if(!active)throw Error('DRIVE_ACCOUNT_REQUIRED');
         owner();const admitted=clientAccounts.get(active),send=clientFetches.get(active);
-        if(!send||admitted?.accountUid!==uid||admitted.applicationId!==BANK_APPLICATION_ID||body.uid!==uid)throw Error('DRIVE_ACCOUNT_CHANGED');
-        return send('/api/drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        if(!send||!admitted?.accountUid||admitted.applicationId!==BANK_APPLICATION_ID||
+          admitted.accountUid!==accountUid||(!genesis && admitted.accountUid!==uid))throw Error('DRIVE_ACCOUNT_CHANGED');
+        // connectClient already checked this key, artifact, application and scopes.
+        driveDeliveryUid??=admitted.accountUid;
+        if(driveDeliveryUid!==admitted.accountUid)throw Error('DRIVE_ACCOUNT_CHANGED');
+        const response=await send('/api/drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,uid:driveDeliveryUid})});
+        owner();
+        return response;
       }};
   }
   const openedIdentity:OpenIdentity = { drive, ...(freshAccountCreation?{freshAccount:true as const}:{}), pendingOwnershipShare, ownershipShares, retryAssetSignatureOnOpen, governanceExecution, verifyWalletRecoveryOwner, currencyNotes, currencyGovernance, authorizeGovernanceOriginal, publishGovernanceOriginal, matchesAccountEmail, readHeldLedgerOriginal, sealRecordExport, readRecordExport, signDocumentConsent, knownDeposits:heldSourceView.known, readHeldDeposits:heldSourceView.read, refreshHeldCurrencyPositions, watchCurrencyDelivery, connectedCurrencyReceipts, calendarAccountProof, knownCalendarAccountProof:sourceDigest=>{noteOpen();const uid=accountUid??carriedAccountUid??knownWallet?.wallet.userId;return uid?calendarStatements.file(sourceDigest,uid):null;},meetingArchive,profileInsights, originalsQualification, knownOriginalsQualification:()=>qualificationReader?.known()??null, shareCertificates, organizer,knownOrganizerDisplay,knownOrganizer,receizTools,moneyTools,businessSetup,twinWorkspace,knownTwinWorkspace,vaults,noteVaults, hostedCheckout, originalPurchase:{quote:(id:string,username:string)=>getOriginalPurchase().then(api=>api.quote(id,username)),download:(id:string,sha256?:string)=>getOriginalPurchase().then(api=>api.download(id,sha256))}, paidBooking, merchantCounter, profile, knownProfile:()=>profilePresentation, confirmedAccountUsername:()=>!lifetime.signal.aborted&&accountUid?confirmedUsername:null, knownReceivingUsername, messaging, knownMessagingDisplay, knownTwinAccess, retainTwinAccessQuestions, retainTwinHistory, upgradeTwin, recoverTwinCreditPurchase, knownReceivedNotes:()=>receivedNoteDisplay, prepareAccountView, prepareReceivingUsername, cancelUnsentNotes, refreshLocalValuation, walletReceivingAddress:()=>accountUid??carriedAccountUid??knownWallet?.wallet.userId??null, nearbyWalletReceive, deferredWalletSend,walletSend, fundedWallet, witnessedWallet, marketTrade, marketPortfolio, knownMarketPortfolio, operations, accountProof, retainAccountArtifactSource, accountProofSharing, proofLibrary, originalPieces, executionRecovery: () => executionRecovery, offlineNotes, binding, needsPhrase: identityNeedsPhrase(keyFile), knownWallet: () => knownWallet, username: keyFile.owner.username, accountUsername: () => presentationUsername, localHistory, readWallet, readPrivateHistory,readCurrencyHistory, readNoteHistory, beginCardDeposit, checkCardDeposit, cancelCardDeposit:(checkout:CardCheckout)=>checkCardDeposit(checkout,undefined,true), pendingCardDeposit, pendingCardDeposits, startAssetIntake, holdProof, listDeposits, createAsset, publishAssetToMarket, signPublishedOriginal, backedAssetPublication, createComposedAsset:(definition,draft,onProgress)=>createAsset(definition,undefined,false,draft,onProgress), pendingAssetPublication:async()=>{try{return await createAsset(null,undefined,true);}catch(error){if(error instanceof Error&&error.message==='BANK_ASSET_PUBLICATION_NONE')return null;throw error;}},retryAssetPublication:sourceDigest=>createAsset(null,undefined,false,undefined,undefined,sourceDigest),dismissAssetCreation:async digest=>{const {dismissAssetCreation}=await import('./asset-publication');await dismissAssetCreation(assetCreationState(),digest);}, receivedProof, nativeReadiness, connectNativeAccount, persistDeviceCustody, exportIdentityRecord, dispose: () => { fundedWalletSession?.dispose();vaultManager?.dispose();noteVaultManager?.dispose();for(const paid of paidBookingControllers)paid.dispose();checkoutController?.dispose();merchantController?.dispose();if(!lifetime.signal.aborted){callCleanupUntil=Date.now()+90_000;for(const [path,leave] of callMembershipCleanup)void orderCallMembership(path,leave).catch(()=>{});} lifetime.abort(); publishOpenPortfolio(binding.artifactSha256,null); client = null; }, backup: () => ({ bytes: new Uint8Array(bytes), filename, phrase }) };

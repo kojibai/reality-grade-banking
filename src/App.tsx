@@ -236,14 +236,14 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   },[onBank,account.identity,profileAction]);
   if (!account.identity && drive!==null) {
     return <div className="console">
-      <header className="app-header bank-live-header">
+      <header className="app-header bank-live-header" style={{display:"flex",alignItems:"center",justifyContent:"flex-start",marginBottom:16}}>
         <button className="bank-home-mark" aria-label="Bankeiz home" onClick={driveHome}><BankMark/></button>
-        <button className="secondary-button" onClick={driveHome}>Open account</button>
+        <div id="drive-image-action" style={{marginInlineStart:"auto"}}/>
       </header>
       <main className="main-panel" id="main-content">
         {account.opening?<h1>{drive?'Shared with you':'Drive'}</h1>:
           invitation?<p role="alert">Use the original invitation with the invited account.</p>:
-          drive?<GuestDrive share={drive} onAccount={driveHome}/>:<><h1>Drive</h1><p className="body-copy">Open your account to see your files.</p></>}
+          drive?<GuestDrive share={drive} onAccount={driveHome}/>:<><h1>Drive</h1><button className="secondary-button" onClick={driveHome}>Sign in to Drive</button></>}
       </main>
     </div>;
   }

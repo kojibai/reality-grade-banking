@@ -6,7 +6,7 @@ import { parseReceizKeyFileText, readReceizIdentityRecordKeyTrailer, RECEIZ_IDEN
 import { readPngTextChunks } from "@/app/utils/pngChunks";
 import { decodeReceizBundleEnvelope } from "@/app/lib/documentSeal/bundleContainer";
 import { extractReceizPortableAssetPayload } from "../../../../packages/receiz-sdk/src/portableAsset";
-import { detectReceizRecursiveArchiveFormat, RECEIZ_V113_RUNTIME_MATERIALIZATION_LIMITS } from "../../../../packages/receiz-sdk/src/verificationLimits";
+import { createReceizArchiveVerificationGuard, ReceizProtocolLimitError, detectReceizRecursiveArchiveFormat, RECEIZ_V113_RUNTIME_MATERIALIZATION_LIMITS } from "../../../../packages/receiz-sdk/src/verificationLimits";
 import { ImportedProofSourceUnavailableError } from "./importedSourceErrors";
 import { isBase64DataUrl } from "@/app/utils/dataUrl";
 import { parseReceizTrailer } from "@/app/lib/documentSeal/trailerProof";
@@ -54,6 +54,37 @@ export async function rejectImportedSourceRecoveryBlob(payload: Blob): Promise<v
   }
   if (inspectStructured) await rejectImportedSourceRecoveryBytes(new Uint8Array(await payload.arrayBuffer()));
 }
+// The compressed bytes remain the source. Only inspect a single root stream,
+// using the same SDK limits and recovery checks as an extracted ZIP entry.
+async function inspectGzipEntry(bytes: Uint8Array): Promise<Uint8Array> {
+  try {
+    const guard = createReceizArchiveVerificationGuard();
+    const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(bytes.length - 4, true);
+    guard.beginEntry({ path: "payload", kind: "file", compressedBytes: bytes.length, declaredDecompressedBytes: length });
+    if (length > RECEIZ_V113_RUNTIME_MATERIALIZATION_LIMITS.exactArtifactBytes) throw Error();
+    const output = new Uint8Array(length);
+    const reader = new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+    let offset = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        guard.observeDecompressedChunk(value.length);
+        output.set(value, offset);
+        offset += value.length;
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    if (offset !== length) throw Error();
+    guard.endEntry();
+    return output;
+  } catch (error) {
+    const code = error instanceof ReceizProtocolLimitError ? error.code : "ARCHIVE_PRIVACY_INSPECTION_UNAVAILABLE";
+    throw new ImportedProofSourceUnavailableError(`IMPORTED_SOURCE_PRIVACY_INSPECTION_UNAVAILABLE:gzip:${code}`, code, "not-evaluated");
+  }
+}
+
 /** Selection-scoped inspection only. Never reads device identity, storage,
  * session, recovery files or remote attachments. Parsing is privacy detection,
  * not proof admission. Malformed recognized recovery carriers fail closed. */
@@ -71,7 +102,7 @@ export function createImportedSourcePrivacyInspection(preExtracted?: Readonly<{ 
         const { bytes, archiveDepth } = next;
         const archive = detectReceizRecursiveArchiveFormat(bytes);
         if (archive) {
-          if (archiveDepth > 0 || archive !== "zip") {
+          if (archiveDepth > 0 || (archive !== "zip" && archive !== "gzip")) {
             const code = archiveDepth > 0 ? "ARCHIVE_RECURSION_FORBIDDEN" : "ARCHIVE_PRIVACY_INSPECTION_UNAVAILABLE";
             throw new ImportedProofSourceUnavailableError(`IMPORTED_SOURCE_PRIVACY_INSPECTION_UNAVAILABLE:${archive}:${code}`, code, "not-evaluated");
           }
@@ -79,6 +110,8 @@ export function createImportedSourcePrivacyInspection(preExtracted?: Readonly<{ 
           if (trailer.bundle !== null && trailer.parseError === null) {
             pendingValues.push({ value: trailer.bundle, archiveDepth });
             pendingBytes.push({ bytes: trailer.basisBytes, archiveDepth });
+          } else if (archive === "gzip") {
+            pendingBytes.push({ bytes: await inspectGzipEntry(bytes), archiveDepth: archiveDepth + 1 });
           } else {
             const digest = bytesToHex(sha256(bytes));
             let entries = archives.get(digest);

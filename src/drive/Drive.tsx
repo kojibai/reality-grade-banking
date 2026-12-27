@@ -1,7 +1,13 @@
 "use client";
+import { createPortal } from "react-dom";
 import { lazy, Suspense, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
+  CodeXml,
+  Box,
+  Folder,
+  Video,
+  FileArchive,
   ArrowUpRight,
   AudioLines,
   BadgeCheck,
@@ -47,6 +53,7 @@ import { createDrive, download, format } from "./engine";
 import driveStyles from "./drive.css?inline";
 import {openDrive,followDriveLink} from "./navigation";
 
+import { FilePreview } from "./FilePreview";
 const Editor = lazy(() => import("./Editor"));
 type Engine = ReturnType<typeof createDrive>;
 function useOriginal(d: Engine, e: Entry, visible = true) {
@@ -91,6 +98,11 @@ function Thumb({ d, e }: { d: Engine; e: Entry }) {
   }, [photo, e.size]);
   const { item } = useOriginal(d, e, visible);
   const Icon =
+    /\.html?$/i.test(e.name) ? CodeXml :
+    /\.(fcstd|step|stl|obj|glb)$/i.test(e.name) ? Box :
+    /\.(mp4|webm|mov|m4v)$/i.test(e.name) ? Video :
+    /\.(zip|gz)$/i.test(e.name) ? FileArchive :
+    /\.(txt|md|pdf|docx)$/i.test(e.name) ? FileText :
     e.kind === "link"
       ? Link2
       : e.kind === "document"
@@ -301,7 +313,7 @@ function Viewer({
   return (
     <>
       {e.kind === "document" ||
-      (e.kind === "file" && /\.(docx|xlsx|pdf|txt|csv|md)$/i.test(o.name) && o.payload.size <= 12582912) ? (
+      (e.kind === "file" && (edit || !/\.(txt|md)$/i.test(o.name)) && /\.(docx|xlsx|pdf|txt|csv|md)$/i.test(o.name) && o.payload.size <= 12582912) ? (
         <Suspense fallback={<p>Opening…</p>}>
           <Editor
             canDownload={canDownload}
@@ -325,10 +337,9 @@ function Viewer({
         <audio controls src={url} />
       ) : o.type.startsWith("video/") ? (
         <video controls playsInline src={url} />
-      ) : null}
-      <p className="dv-proof">
-        <BadgeCheck size={17} /> Verified original
-      </p>
+      ) : <FilePreview original={o}/>}
+      <details className="dv-record"><summary><BadgeCheck size={17}/> Verified original</summary>
+
       {o.owner && <p>Owner · {o.owner}</p>}
       <p>
         Sealed · {o.sealedAt ? new Date(o.sealedAt).toLocaleString() : "See original"}
@@ -336,6 +347,7 @@ function Viewer({
         Added · {new Date(e.at).toLocaleString()}
       </p>
       {o.pulse && <small>Kai {o.pulse}</small>}
+      </details>
       {o.historyHead && (
         <details>
           <summary>Verified document history</summary>
@@ -412,6 +424,14 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
     [url, copy] = useState(""),
     [unsent, retry] = useState("");
   const [allFolders, expand] = useState(false);
+  const [privateItem, setPrivate] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  useEffect(() => { setCopied(false); }, [url]);
   const file = useRef<HTMLInputElement>(null),
     pick = useRef<"restore" | "upload" | "proof">("upload"),
     lock = useRef(false);
@@ -434,11 +454,12 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
         ? [root]
         : []
     : filtered;
-  const photo = latest.find((e) => /\.(png|jpe?g|webp|avif)$/i.test(e.name));
+
   const error = (cause: unknown) => {
     const code = cause instanceof Error ? cause.message : "";
     if (code.includes("PRIVATE_RECOVERY_MATERIAL")) return say("This contains private recovery material. Keep it in your identity backup.");
-    if (code.includes("ARCHIVE_RECURSION_FORBIDDEN")) return say("This ZIP contains another archive. Unpack it and select the files separately.");
+    if (code.includes("ARCHIVE_RECURSION_FORBIDDEN")) return say("Drive can’t check an archive inside another archive for private data. Keep the original intact. You can add the inner files separately.");
+    if (code.includes("PRIVACY_INSPECTION_UNAVAILABLE:gzip")) return say("Drive couldn’t safely read this gzip file. Check that it’s complete and within the size limits.");
     if (code.includes("PRIVACY_INSPECTION")) return say("Drive could not check the archive for private data. Select an unencrypted ZIP or its individual files.");
     if (code.includes("predecessor_verification") || code.includes("IMPORTED_SOURCE")) return say("Drive could not verify the original. Select the complete sealed file.");
     if (cause instanceof DOMException && cause.name==="QuotaExceededError") return say("There isn’t enough space on this device. Free some space and retry.");
@@ -484,7 +505,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
     return ()=>{live=false;window.removeEventListener("online",sync);};
   },[active,d,share]);
   const watching = !!(
-    (share && d.grant && (d.grant.discussion || d.grant.access === "edit")) ||
+    (share && d.grant && (d.grant.live || d.grant.discussion || d.grant.access === "edit")) ||
     (!share &&
       d.grants.some(
         (g) =>
@@ -525,7 +546,8 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
     }
   };
   function sheet(next: Mode, item?: Entry) {
-    configure({});
+    configure({live:item?.kind === "folder"});
+    setPrivate(false);
     retry("");
     select(item);
     show(next);
@@ -561,7 +583,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
   }
   const add = (kind: "folder" | "link" | "document") =>
     run("Sealing…", async () => {
-      await d.add(kind, name.trim(), folder, text);
+      await d.add(kind, name.trim(), folder, text, undefined, false, undefined, undefined, privateItem);
       show(null);
       sync();
     });
@@ -576,7 +598,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       try {
         for (const f of files) {
           if (action === "restore") await d.restore(f);
-          else await d.add("file", f.name, folder, f, undefined, action === "proof");
+          else await d.add("file", f.name, folder, f, undefined, action === "proof", undefined, undefined, privateItem);
           saved++;
         }
       } finally {
@@ -591,7 +613,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       if (!downloadable(e)) throw Error("This is view only.");
       d.visit(e, "download");
       if (e.kind === "folder")
-        download(new Blob([new Uint8Array(await d.archive(e))], { type: "application/zip" }), e.name + ".zip");
+        download(new Blob([new Uint8Array(await d.archive(e,false,working))], { type: "application/zip" }), e.name + ".zip");
       else {
         const o = await d.open(e);
         if (share && e.kind === "document") {
@@ -609,7 +631,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       search("");
       layout(true);
       show(null);
-    } else sheet("view", e);
+    } else { void d.open(e).catch(() => {}); sheet("view", e); }
   };
   const back = () => {
     go(current?.parent || "");
@@ -667,7 +689,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       <article key={e.sha}>
         <button className="dv-row" onClick={() => open(e)}>
           {e.kind === "folder" ? (
-            <img className="dv-mini" src="/drive-assets/studio.webp" alt="" />
+            <span className="dv-thumb" data-format="folder"><Folder/></span>
           ) : (
             <Thumb e={e} d={d} />
           )}
@@ -689,7 +711,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                   (e.kind === "document" ||
                     (e.kind === "file" && /\.(docx|pdf|xlsx|csv|txt|md)$/i.test(e.name)))
                   ? "Can edit"
-                  : "View"
+                  : /\.html?$/i.test(e.name) ? "Interactive" : e.kind === "folder" ? heads(all).filter(item=>item.kind!=="note" && item.parent===e.id).length + " items" : e.name.split(".").pop()?.toUpperCase() || "File"
                 : menu(e)}
             </small>
           </span>
@@ -739,12 +761,25 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
     backup: "Drive image",
   };
   const landing = !!share;
+  const imageAction = share && grantImage();
+  function grantImage(){
+    if (!root || !d.grant?.download) return null;
+    return <button className="dv-image-save" disabled={!!busy} aria-label="Save shared Drive image" title="Save shared Drive image"
+      onClick={()=>run("Saving Drive image…",async()=>{
+        d.visit(root,"download");
+        await d.backup(root,working);
+        say("Drive image ready. Restore it in Drive to open this copy.");
+      })}><HardDrive size={22}/></button>;
+  }
   return (
-    <section aria-label="Drive" className="dv" data-brand={host.brand}>
+    <section aria-label="Drive" className="dv" data-brand={host.brand} data-shared={landing || undefined}>
       {/* Keep the sheet with the retained workspace or direct guest view.
           A signed-in share reuses the personal workspace's mounted sheet. */}
       {typeof driveStyles === "string" && (!share || !personal) && <style data-drive-styles="">{driveStyles}</style>}
       <div className="dv-inner">
+        {imageAction && (document.getElementById("drive-image-action")
+          ? createPortal(imageAction,document.getElementById("drive-image-action")!)
+          : <div className="dv-share-tools">{imageAction}</div>)}
         {!mode && note}
         {drafts.size > 0 && (
           <section aria-label="Local revisions">
@@ -779,31 +814,15 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
         {landing ? (
           root ? (
             <>
-              {photo && (
-                <div className="dv-cover">
-                  <Thumb e={photo} d={d} />
-                </div>
-              )}
-              <header>
+              <div className="dv-intro">
+                <small>{d.grant?.access === "public" ? <><Globe/>Public link</> : <><LockKeyhole/>Private link</>}
+                  {d.grant?.live && <span>Live folder</span>}</small>
                 <h1>{current?.name}</h1>
-                <small>
-                  {d.grant?.access === "public" ? (
-                    <>
-                      <Globe />
-                      Public link
-                    </>
-                  ) : (
-                    <>
-                      <LockKeyhole />
-                      Private
-                    </>
-                  )}
-                </small>
-              </header>
-              {d.grant?.access !== "public" && <small>The sender can see opens and download requests.</small>}
-              <p>
-                Shared by {d.grant?.sender} · {visible.length} {visible.length === 1 ? "item" : "items"}
-              </p>
+                <p>{d.grant?.sender && !/^(Bankeiz|Receiz) member$/.test(d.grant.sender) && <>Shared by {d.grant.sender} · </>}
+                  {visible.length} {visible.length === 1 ? "item" : "items"} · {d.grant?.access === "edit" ? "Can edit" : d.grant?.download ? "View and download" : "View only"}
+                </p>
+                {d.grant?.access !== "public" && <small>The sender can see opens and download requests.</small>}
+              </div>
               {folder && (
                 <button className="dv-action" onClick={back}>
                   <ArrowLeft />
@@ -838,7 +857,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
               <div className="dv-list">{visible.map(row)}</div>
               <button className="dv-action" onClick={() => host.uid ? openDrive() : onAccount?.()}>
                 <HardDrive />
-                Open my Drive
+                My Drive
               </button>
             </>
           ) : (
@@ -885,11 +904,12 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 <header>
                   <h2>Folders</h2>
                   {folders.length > 2 && (
-                    <button onClick={() => expand(!allFolders)}>{allFolders ? "Show less" : "See all"}</button>
+                    <button aria-expanded={allFolders} onClick={() => expand(!allFolders)}>{allFolders ? "Show less" : "See all"}</button>
                   )}
                 </header>
-                <div className="dv-folders">
-                  {folders.slice(0, allFolders ? undefined : 2).map((f, i) => (
+                <div className={"dv-folders" + (!allFolders && folders.length > 2 ? " dv-strip" : "")}
+                  role="region" aria-label="Folders">
+                  {folders.map((f, i) => (
                     <div key={f.id} className="dv-folder">
                       <button onClick={() => open(f)}>
                         <img alt="" src={i % 2 ? "/drive-assets/personal.webp" : "/drive-assets/studio.webp"} />
@@ -968,6 +988,11 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
             {note}
             {mode === "new" && (
               <>
+                {folder && <label className="dv-scope">
+                  <input type="checkbox" checked={privateItem} onChange={event=>setPrivate(event.target.checked)}/>
+                  <span>Keep private in this folder<small>{privateItem ? "Excluded from folder links" :
+                    d.grants.filter(g=>g.items.includes(folder)).some(g=>g.live && g.access==="public") ? "New items will be public" : "New items follow live folder links"}</small></span>
+                </label>}
                 <button className="dv-action" onClick={() => choose("upload")}>
                   <Upload />
                   Upload files
@@ -1037,7 +1062,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                   busy={!!busy}
                   save={(title, v) =>
                     run("Sealing…", async () => {
-                      const item = await d.add("document", title, folder, v);
+                      const item = await d.add("document", title, folder, v, undefined, false, undefined, undefined, privateItem);
                       sheet("view", item);
                       sync();
                     })
@@ -1226,14 +1251,27 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
             )}
             {mode === "share" && e && (
               <>
-                <p>
-                  {descendants(e.id, latest).size} selected · Shares these items, their history and future
-                  revisions. New files added to a folder stay private.
-                </p>
+                <p>Links include version history and future revisions. Downloads include a recoverable Drive image.</p>
+                {e.kind === "folder" && !url && <label className="dv-scope">
+                  <input type="checkbox" checked={!!options.live} onChange={ev=>configure({...options,live:ev.target.checked})}/>
+                  <span>Include new files and folders<small>Private items stay excluded.</small></span>
+                </label>}
+                {e.parent && rights(e).some(g=>g.root !== e.id) &&
+                  <button className="dv-action" onClick={()=>run("Updating…",async()=>{
+                    if (!confirm("Exclude this item and its contents from all parent folder links? Direct links will still work.")) return;
+                    await d.exclude(e.id); copy(""); say("Excluded from parent folder links.");
+                  })}><LockKeyhole/>Exclude from folder links</button>}
                 {rights(e).map((g) => (
-                  <div className="dv-pair" key={g.id}>
+                  <div className="dv-pair dv-grant" key={g.id}>
+                    {g.root === e.id && e.kind === "folder" && !g.live && (
+                      <button onClick={()=>run("Updating…", async()=>{
+                        if (!confirm("Share all current and future non-private items through this link?")) return;
+                        await d.followFolder(g.id);
+                        say("Folder updates enabled.");
+                      })}>Enable updates</button>
+                    )}
                     <button onClick={() => copy(shareLink(g.id))}>
-                      {g.recipient || "Anyone with link"} · {g.access}
+                      {g.recipient || "Anyone with link"} · {g.access}{g.live ? " · Live" : ""}
                     </button>
                     {g.root === e.id && (
                       <button
@@ -1302,7 +1340,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                   className="dv-action"
                   onClick={() => {
                     copy("");
-                    configure({});
+                    configure({live:options.live});
                     retry("");
                     permit("public");
                   }}
@@ -1357,15 +1395,13 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                   <>
                     <input aria-label="Share link" readOnly value={url} onFocus={(ev) => ev.target.select()} />
                     <button
-                      className="dv-primary"
-                      onClick={() =>
-                        run("Copying…", async () => {
-                          await navigator.clipboard.writeText(url);
-                          say("Link copied.");
-                        })
-                      }
+                      className="dv-primary" data-copied={copied || undefined} aria-live="polite"
+                      onClick={async () => {
+                        try { await navigator.clipboard.writeText(url); setCopied(true); }
+                        catch { setCopied(false); say("Select the link above and copy it manually."); }
+                      }}
                     >
-                      Copy link
+                      {copied ? <><Check/> Copied</> : "Copy link"}
                     </button>
                     {unsent && url === shareLink(unsent) && (
                       <button

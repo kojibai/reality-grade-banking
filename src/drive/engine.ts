@@ -135,21 +135,27 @@ export function createDrive(host: Host, share: string, update: () => void) {
       remember(
         e,
         (async () => {
-          const native = await import("./native");
+          const native = import("./native");
           const r = rows.get(key(e));
           if (!r) throw Error("Missing item.");
           if (r.ref) {
-            const found = await native.held(r.ref, e.sha);
+            const found = await (await native).held(r.ref, e.sha);
             if (found) return found;
           }
+          // Join verification code and bounded part reads; never publish a partial object.
           const chunks: BlobPart[] = [];
-          for (let part = 0; part * blockSize < e.size; part++)
-            chunks.push(
-              fromBase64((await send({ op: "read", room: e.room, part, sha: e.sha, id: e.id })).data).buffer,
-            );
+          let next = 0;
+          async function readParts() {
+            while (next * blockSize < e.size) {
+              const part = next++;
+              const result = await send({ op: "read", room: e.room, part, sha: e.sha, id: e.id });
+              chunks[part] = fromBase64(result.data).buffer;
+            }
+          }
+          await Promise.all([native, ...Array.from({length: Math.min(4, Math.ceil(e.size / blockSize))}, readParts)]);
           const file = new File(chunks, e.filename, { type: e.mime });
           if (file.size !== e.size) throw Error("Incomplete original.");
-          const result = await native.admit(file, e.sha);
+          const result = await (await native).admit(file, e.sha);
           check();
           r.ref = result.reference;
           if (!share) await write([r]);
@@ -190,7 +196,12 @@ export function createDrive(host: Host, share: string, update: () => void) {
       };
       await persist(done);
       catalog.set(r.key, done);
-      if (catalog === rows) update();
+      if (catalog === rows) {
+        if (!share && !e.previous && e.parent && !e.privateInFolder && !e.readOnly && e.kind !== "note")
+          grants = grants.map(g => g.live && g.items.includes(e.parent) && !g.items.includes(e.id)
+            ? {...g, items:[...g.items, e.id]} : g);
+        update();
+      }
     })().finally(() => sending.delete(r.key));
     sending.set(r.key, task);
     return task;
@@ -212,6 +223,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
   async function changes() {
     const result = await send({ op: "changes", stamp });
     check();
+    if (result.grant) grant = result.grant;
     if (result.entries) await merge(result.entries);
     stamp = result.stamp;
   }
@@ -224,6 +236,15 @@ export function createDrive(host: Host, share: string, update: () => void) {
     await merge(data.entries);
   }
   async function merge(entries: Entry[]) {
+    if (share && grant) {
+      const permitted = new Set(grant.items);
+      for (const [k, r] of rows) {
+        if (!r.pending && !permitted.has(r.entry.kind === "note" ? r.entry.parent : r.entry.id)) {
+          rows.delete(k);
+          opened.delete(r.entry.sha);
+        }
+      }
+    }
     const changed: Row[] = [];
     for (const e of entries) {
       if (!valid(e)) throw Error("Drive could not read a placement.");
@@ -282,6 +303,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     proofOnly = false,
     basis = prior?.basis,
     room?: string,
+    privateInFolder = false,
   ) {
     check();
     if (
@@ -314,7 +336,10 @@ export function createDrive(host: Host, share: string, update: () => void) {
         : await native.prepare(input, host.owner(), host.seal, proofOnly);
     check();
     const existing = entries().find((e) => e.sha === source.sha && e.parent === parent);
-    if (existing) return existing;
+    if (existing) {
+      if (privateInFolder && !existing.privateInFolder) throw Error("This file is already here. Exclude it from folder links in Share.");
+      return existing;
+    }
     const e: Entry = {
       id,
       basis,
@@ -323,6 +348,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
       parent,
       kind,
       name,
+      ...(prior?.privateInFolder || (parent && privateInFolder) ? { privateInFolder: true } : {}),
       historyHead: source.historyHead,
       artifactId: source.artifactId,
       documentOwner: source.documentOwner,
@@ -403,40 +429,67 @@ export function createDrive(host: Host, share: string, update: () => void) {
     update();
     return result;
   }
+  async function followFolder(id: string) {
+    const result = await send({ op: "followFolder", share: id });
+    grants = grants.map(g => g.id === id ? result.grant : g);
+    update();
+  }
+  async function exclude(id: string) {
+    await send({ op: "exclude", id });
+    const branch = descendants(id, entries());
+    grants = grants.map(g => branch.has(g.root) ? g : {...g, items:g.items.filter(item => !branch.has(item))});
+    update();
+  }
   async function revoke(id: string) {
     const r = await host.request({ op: "revoke", uid, share: id });
     if (!r.ok) throw Error("Access could not be removed.");
     grants = grants.filter((g) => g.id !== id);
     update();
   }
-  async function archive(root?: Entry) {
+  async function archive(root?: Entry, portable = false, progress?: (message:string)=>void) {
+    if (share && (!root || !grant?.download || !grant.items.includes(root.id))) throw Error("This is view only.");
     const { default: JSZip } = await import("jszip");
     const all = entries(),
       zip = new JSZip(),
       chosen = root ? descendants(root.id, all) : null;
-    const selected = all.filter((e) => !chosen || (e.kind !== "note" && chosen.has(e.id)));
+    const selected = all.filter((e) => !chosen || (e.kind !== "note" && chosen.has(e.id)
+      && (!share || (grant?.items.includes(e.id) && !rows.get(key(e))?.pending))));
     if (root && selected.some((e) => e.readOnly && !e.download))
       throw Error("This folder contains view-only items.");
-    const files = new Set<string>();
+    const files = new Map<string, Entry>();
     for (const e of selected) {
       lineage(e, selected);
       if (!files.has(e.sha)) {
-        files.add(e.sha);
-        const s = await open(e);
-        zip.file("originals/" + e.sha, s.file);
+        files.set(e.sha, e);
       }
     }
+    const pending = [...files.values()].sort((a,b)=>b.size-a.size).values();
+    let done = 0;
+    async function collect() {
+      for (const item of pending) {
+        zip.file("originals/" + item.sha, (await open(item)).file);
+        progress?.("Verified " + (++done) + " of " + files.size + " originals");
+      }
+    }
+    await Promise.all(Array.from({length:4}, collect));
     zip.file(
       "drive.json",
       JSON.stringify({
         schema: "receiz.drive.export.v1",
-        uid,
-        entries: selected.map((e) => (e.id === root?.id ? { ...e, parent: "" } : e)),
+        uid: portable ? "" : uid,
+        ...(portable ? { sharedRoot: root!.id } : {}),
+        entries: selected.map(e => ({
+          ...e,
+          ...(e.id === root?.id ? {parent:""} : {}),
+          ...(portable ? {readOnly:true, reuse:false, download:true} : {}),
+        })),
       }),
     );
     return zip.generateAsync({ type: "uint8array", compression: "STORE" });
   }
-  async function backup() {
+  async function backup(root?: Entry, progress?: (message:string)=>void) {
+    if (share && (!grant?.download || !root || root.id !== grant.root)) throw Error("This is view only.");
+    if (!share && root) throw Error("Open the shared link first.");
     const native = await import("./native");
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
@@ -455,13 +508,28 @@ export function createDrive(host: Host, share: string, update: () => void) {
     c.fillStyle = "#fff";
     c.textAlign = "center";
     c.font = "80px Georgia";
-    c.fillText(host.brand + " Drive", 540, 780);
+    c.fillText(root?.name || host.brand + " Drive", 540, 780, 960);
     c.font = "32px system-ui";
-    c.fillText(heads(entries()).length + " items · " + entries().length + " proofs", 540, 866);
+    const count = entries().filter(e => !share || (grant?.items.includes(e.id) && !rows.get(key(e))?.pending));
+    c.fillText(heads(count).length + " items · " + count.length + " proofs", 540, 866);
     const art = await new Promise<Blob>((yes, no) =>
       canvas.toBlob((b) => (b ? yes(b) : no(Error("Image export failed.")))),
     );
-    const png = native.pack(new Uint8Array(await art.arrayBuffer()), await archive());
+    const png = native.pack(new Uint8Array(await art.arrayBuffer()), await archive(root, !!share, progress));
+    progress?.("Sealing Drive image…");
+    check();
+    if (root) {
+      // Device-sealed envelope, no identity claim over the sender's originals.
+      const sealed = await host.seal({fileBytes:png,filename:"Drive.png",mime:"image/png",
+        options:{requirePng:true,forceBundleEnvelope:false}}) as {artifactBytes:Uint8Array; kind:string};
+      if (sealed.kind !== "png") throw Error("This device could not seal a Drive image.");
+      const file = new File([new Uint8Array(sealed.artifactBytes)],"Drive.png",{type:"image/png"});
+      const source = await native.admit(file);
+      await inspect(source.opened, false, root.id);
+      check();
+      download(file, root.name + ".png");
+      return;
+    }
     const proof = await native.prepare(
       new File([new Uint8Array(png)], "Drive.png", { type: "image/png" }),
       host.owner(),
@@ -473,18 +541,28 @@ export function createDrive(host: Host, share: string, update: () => void) {
     check();
     download(proof.opened.file, "Drive.png");
   }
-  async function inspect(image: Opened, restore: boolean) {
+  async function inspect(image: Opened, restore: boolean, expectedRoot?: string) {
     const native = await import("./native");
     const zip = await native.archiveContents(new Uint8Array(await image.payload.arrayBuffer()));
     const snapshot = JSON.parse(new TextDecoder().decode(zip.get("drive.json")));
     const all: Entry[] = snapshot.entries;
+    const portable = snapshot.uid === "" && typeof snapshot.sharedRoot === "string";
+    if (!portable && restore && image.owner !== host.owner()) throw Error("Open the identity that created this Drive image.");
     if (
       snapshot.schema !== "receiz.drive.export.v1" ||
-      snapshot.uid !== uid ||
+      (!portable && snapshot.uid !== uid) ||
+      (expectedRoot && (!portable || snapshot.sharedRoot !== expectedRoot)) ||
       !Array.isArray(all) ||
       !all.every(valid)
     )
       throw Error("Use the same account and the original Drive image.");
+    if (portable) {
+      const branch = descendants(snapshot.sharedRoot, all);
+      if (!all.some(e=>e.id===snapshot.sharedRoot && !e.parent) ||
+        all.some(e => e.kind==="note" || !branch.has(e.id) || e.readOnly !== true || e.reuse || !e.download))
+        throw Error("Incomplete shared folder.");
+    }
+    const occupied = new Set(entries().map(e=>e.id));
     const staged: Row[] = [];
     const folders = new Map(all.filter((e) => e.kind === "folder").map((e) => [e.id, e.parent]));
     for (const id of folders.keys()) {
@@ -505,6 +583,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
       const blob = new Blob([new Uint8Array(bytes)]);
       if (blob.size !== e.size || (await digest(blob)) !== e.sha) throw Error("Incomplete image.");
       if (!restore || rows.get(key(e))?.ref) continue;
+      if (portable && occupied.has(e.id)) throw Error("This folder already has a different version in Drive.");
       const s = await native.admit(new File([blob], e.filename, { type: e.mime }), e.sha);
       await content(e, s.opened.payload);
       staged.push({
@@ -513,6 +592,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
         uid,
         ref: s.reference,
         pending: !rows.has(key(e)),
+        ...(portable ? {copy:true} : {}),
       });
     }
     check();
@@ -525,7 +605,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
   async function restore(file: File) {
     const native = await import("./native");
     const source = await native.admit(file);
-    if (source.opened.owner !== host.owner()) throw Error("Open the identity that created this Drive image.");
+    if (!uid || share) throw Error("Restore this image in your Drive.");
     await inspect(source.opened, true);
   }
   async function acceptCopies(saved:Row[]){
@@ -602,6 +682,8 @@ export function createDrive(host: Host, share: string, update: () => void) {
     backup,
     restore,
     shareWith,
+    followFolder,
+    exclude,
     retryMessage,
     revoke,
     close() {

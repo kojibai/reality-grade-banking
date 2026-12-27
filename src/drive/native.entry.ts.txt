@@ -89,12 +89,26 @@ export function unpack(image: Uint8Array) {
 export async function archiveContents(image: Uint8Array) {
   const result = await inspectReceizZipBytesCanonical({
     fileBytes: unpack(image),
+    // Match the established complete-source host capacity. These fixed bounds
+    // never come from the image. All canonical archive guards still apply.
+    packageExecutionCapacity: {maxExactArtifactBytes:64*1024*1024, maxDecompressedArchiveBytes:64*1024*1024},
     filename: "Drive.zip",
     mime: "application/zip",
   });
-  if (!result.inspected) throw Error("This Drive image cannot be read safely.");
+  if (!result.inspected) throw Error(result.error === "VERIFICATION_RESOURCE_UNAVAILABLE"
+    ? "This image exceeds the device archive limit. Save a smaller folder."
+    : "This Drive image cannot be read safely.");
   const contents = new Map(result.entries.map((e) => [e.path, e.bytes]));
   if (contents.size !== result.entries.length || !contents.has("drive.json"))
     throw Error("Missing or ambiguous Drive index.");
   return contents;
+}
+
+export async function previewArchive(blob: Blob) {
+  const result = await inspectReceizZipBytesCanonical({
+    fileBytes: new Uint8Array(await blob.arrayBuffer()), filename: "preview.zip", mime: "application/zip",
+  });
+  if (!result.inspected) throw Error("Archive preview unavailable.");
+  const thumbnail = result.entries.find(e => /^thumbnails?\/thumbnail\.png$/i.test(e.path));
+  return {paths: result.entries.map(e => e.path), thumbnail: thumbnail?.bytes};
 }

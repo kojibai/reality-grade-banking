@@ -14,6 +14,7 @@ export type Entry = {
   reuse?: boolean;
   download?: boolean;
   readOnly?: boolean;
+  privateInFolder?: boolean;
   basis?: Citation;
   room?: string;
   id: string;
@@ -28,7 +29,7 @@ export type Entry = {
   author: string;
   at: number;
 };
-export type Options = { reuse?: boolean; download?: boolean; keep?: boolean; discussion?: boolean };
+export type Options = { live?: boolean; reuse?: boolean; download?: boolean; keep?: boolean; discussion?: boolean };
 export type Grant = Options & {
   id: string;
   root: string;
