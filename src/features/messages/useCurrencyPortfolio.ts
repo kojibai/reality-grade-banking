@@ -6,7 +6,7 @@ import {usePriceTimeline} from "./NeuronTimeline";
 import type {OpenIdentity} from '../../receiz/native-identity';
 import type {PublicMarketItem} from '../../receiz/public-market';
 import {readDays,utcDay} from "./neuron-days";
-import {movement,priceChange,neuronDisplay,neuronMicroValue,useNeuronBalance} from './useNeuronBalance';
+import {movement,neuronDisplay,neuronValue,neuronMicroValue,useNeuronBalance} from './useNeuronBalance';
 import {currencyRows,currencyPrice,openingPrice,type CurrencyRow} from '../assets/currency-rows';
 import {heldCurrencyPriceHistory,currencyQuoteRevision,subscribeCurrencyPriceHistory} from '../../receiz/currency-ledger-view';
 import {shareCapitalizationUsdCents} from '../../receiz/market-share-inventory';
@@ -102,7 +102,7 @@ export function useCurrencySummary({held,value,others,count,revision,balance}:Re
   const otherTotal=useMemo(()=>{
     if(!others.length)return;
     let total=0n,basis=0n,marked=0n,complete=true,priced=true;
-    let opening=0n,current=0n,comparable=0,symbol='';
+    let opening=0n,comparable=0;
     for(const row of others){
       const quotes=heldCurrencyPriceHistory(row.id,row.symbol);
       const price=currencyPrice(row,quotes),balance=row.balance!;
@@ -120,18 +120,17 @@ export function useCurrencySummary({held,value,others,count,revision,balance}:Re
       // Reference prices describe price movement only, never acquisition cost.
       if(basis)continue;
       const before=openingPrice(row,histories?.get(row.id)?.[0],quotes);
-      if(!before||BigInt(before)<=0n)continue;
-      opening+=BigInt(before)*BigInt(balance.quantity);
-      current+=BigInt(price)*BigInt(balance.quantity);
-      comparable++;
-      symbol=row.symbol;
+      if(before&&BigInt(before)>0n){
+        opening+=BigInt(shareCapitalizationUsdCents(before,balance.quantity));
+        comparable++;
+      }else opening+=cents;
     }
-    return {total,basis,marked,complete,priced,opening,current,comparable,symbol};
+    return {total,basis,marked,complete,priced,opening,comparable};
   },[others,revision,histories]);
   const total=held&&!value||otherTotal?.priced===false?null:(otherTotal?.total??0n)+(held?value!.cents:0n);
   // Compare only the same units on both sides. Allocations and transfers
   // without a purchase cost stay in the headline, never in the profit.
-  const opening=value?.opening;
+  const opening=value?.opening,neuronCents=value?.cents;
   const combined=useMemo(()=>{
     const walletPriced=held&&mark!==undefined&&returnMicro>0n;
     const basis=(otherTotal?.basis??0n)+(walletPriced?returnBasis!:0n);
@@ -140,16 +139,15 @@ export function useCurrencySummary({held,value,others,count,revision,balance}:Re
       const marked=complete?total:(otherTotal?.marked??0n)+(walletPriced?neuronMicroValue(returnMicro,mark):0n);
       return {...movement(basis,marked),complete};
     }
-    // Weight price changes by current units in millionths of a cent.
-    // Show exactly which holdings have two observations when coverage is partial.
+    // Reprice the same full balance at the first observed prices, using
+    // the headline's rounding. A lone quote stays unchanged on both sides
+    // and cannot establish a change by itself.
     const neu=held&&!!opening&&!!mark;
     const n=(otherTotal?.comparable??0)+Number(neu);
-    if(!n)return null;
-    const from=(otherTotal?.opening??0n)+(neu?BigInt(opening)*displayed*100n:0n);
-    const to=(otherTotal?.current??0n)+(neu?BigInt(mark)*displayed*100n:0n);
-    const scope=n===count?'':n===1?(neu?'NEU':otherTotal!.symbol)+' ':n+' of '+count+' · ';
-    return {...priceChange(from,to),priceLabel:scope+(scope?'price change':'Price change')};
-  },[total,otherTotal,held,returnMicro,returnBasis,mark,displayed,opening,count]);
+    if(!n||total===null)return null;
+    const from=(otherTotal?.opening??0n)+(neu?neuronValue(displayed,opening):held?neuronCents!:0n);
+    return {...movement(from,total),comparable:n};
+  },[total,otherTotal,held,returnMicro,returnBasis,mark,displayed,opening,neuronCents]);
   const single=others[0];
   const detail=count>1?count+' currencies':held?displayed.toLocaleString()+' NEU':
     single?.balance?formatCurrencyUnits(single.balance.quantity)+' '+single.symbol:'';

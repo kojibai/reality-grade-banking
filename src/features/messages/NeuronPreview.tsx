@@ -49,10 +49,11 @@ export function NeuronPreview({active=true,identity,items,onOpen,onCurrencies}:{
         <small className="muted">{detail}{status&&<><span className="currency-divider"> · </span>{status}</>}</small>
       </span>
       {combined&&<span className={'settlement-day-change '+combined.color}
-        title={'priceLabel' in combined?'Price change at current quantities since first recorded prices':
+        title={'comparable' in combined?
+          `Price effect on current holdings · ${combined.comparable} of ${count} with price history. Single quotes held constant.`:
           combined.complete?'Unrealized return on current currency holdings':'Unrealized return only on units with a recorded purchase cost'}>
         <strong>{combined.label}</strong>
-        <small>{'priceLabel' in combined?combined.priceLabel:<>{combined.amount}<span className="currency-divider"> · </span>{combined.complete?'Total return':'On purchases'}</>}</small>
+        <small>{combined.amount}{'complete' in combined&&<><span className="currency-divider"> · </span>{combined.complete?'Total return':'On purchases'}</>}</small>
       </span>}
       <ChevronRight size={20}/>
     </button>}

@@ -972,9 +972,23 @@ it('shows the return on priced purchases across currencies on a cold offline car
    expect(result()?.textContent).toBe('↗ +25%+$0.10 · On purchases');
    await next('100',10000,null,null);
    expect(result()).toBeNull();
+   const restored={...identity} as OpenIdentity;
    display.twinHistory.currencies.plot=[['100000000','100',8000],['200000000','100',10000]];
-   await render();
-   expect(result()?.textContent).toBe('↗ +25%NEU price change');
+   await render(restored);
+   // Reprice all 100 NEU, holding the single FIELD quote at $0.50 on
+   // both sides. The $0.20 move is 15.38% of $1.30, not 25% of NEU.
+   expect(result()?.textContent).toBe('↗ +15.38%+$0.20');
+   expect(result()?.getAttribute('title')).toContain('1 of 2');
+   const calculated=changes.mock.calls.length,opened=pending.mock.calls.length;
+   for(let i=0;i<4;i++)await render(restored);
+   expect(changes).toHaveBeenCalledTimes(calculated);
+   display.twinHistory.currencies={...display.twinHistory.currencies,plot:[['100000000','100',8000],['300000000','100',6000]]};
+   await render(restored);
+   expect(result()?.textContent).toBe('↘ -15.38%−$0.20');
+   expect(result()?.classList.contains('negative')).toBe(true);
+   expect(changes).toHaveBeenCalledTimes(calculated+1);
+   expect(pending).toHaveBeenCalledTimes(opened);
+   expect(retain).not.toHaveBeenCalled();
    await render({...identity,walletReceivingAddress:()=>'other'} as OpenIdentity);
    expect(card()).toBeNull();
  }finally{await act(async()=>root.unmount());changes.mockRestore();offline.mockRestore();vi.unstubAllGlobals();}
@@ -1063,7 +1077,19 @@ it('weights price performance across the held quantities without turning missing
    await act(async()=>root.render(<NeuronPreview identity={identity} items={[]} onOpen={()=>{}} onCurrencies={()=>{}}/>));
    expect(host.querySelector('.account-currencies')?.textContent).toContain('$3.2512 currencies');
    // The same quantities at their first prices cost 300 cents, now worth 325.
-   expect(host.querySelector('.settlement-day-change')?.textContent).toBe('↗ +8.33%Price change');
+   expect(host.querySelector('.settlement-day-change')?.textContent).toBe('↗ +8.33%+$0.25');
+   // Add two SPT worth $0.50 at both observations. Only the percentage
+   // denominator changes. The other twelve currencies still gained $0.25.
+   const spot={...field,nativeAsset:{...field.nativeAsset!,assetId:spotlightGovernance.assetId,
+     symbol:'SPT',sourceKaiUPulse:'600000000'}};
+   const all=[...sources,spot];
+   const withHistory=Object.assign([] as NativeAssetReceipt[],{observations:new Map(observations)});
+   withHistory.observations.set(spot.nativeAsset.assetId,[{kai:'10000000',unitCents:'25',transactionId:'flat',quantity:2000000n,basis:null}]);
+   const owner={...identity,knownDeposits:()=>all,readHeldDeposits:async()=>all,
+     connectedCurrencyReceipts:{known:()=>withHistory,read:async()=>withHistory}} as unknown as OpenIdentity;
+   await act(async()=>root.render(<NeuronPreview identity={owner} items={[]} onOpen={()=>{}} onCurrencies={()=>{}}/>));
+   expect(host.querySelector('.account-currencies')?.textContent).toContain('$3.7513 currencies');
+   expect(host.querySelector('.settlement-day-change')?.textContent).toBe('↗ +7.14%+$0.25');
  }finally{await act(async()=>root.unmount());offline.mockRestore();vi.unstubAllGlobals();}
 });
 
