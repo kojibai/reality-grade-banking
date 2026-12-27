@@ -2,10 +2,10 @@
   "schema": "bankeiz.native-asset-publication.v129",
   "receizVersion": "131.0.0",
   "entry": "app/lib/profile/showcase/connectedAssetPublication.client.ts",
-  "moduleSha256": "23b1f84dc153187c2497300029852dee5708c4ad9478c99f5e0fefe2d7a74f7b",
-  "sourceTreeSha256": "c02bedfaf39d4edfcbb22c0ecdcbeb1ea117541f1b3bac79cebced86f8dcd176",
+  "moduleSha256": "3f255da96077207d337ff4ba09986b90eea8bcda930be11dcba4d7b5415d7830",
+  "sourceTreeSha256": "e69cc64ea823b90377c0723650d1dcb5215caa02127de4dfa6c683c8b3ebafc1",
   "inputs": 551,
-  "bytes": 3150193,
+  "bytes": 3151020,
   "applicationPatches": [
     {
       "id": "bankeiz-webauthn-realm",
@@ -2842,6 +2842,13 @@
       "baseSha256": "ef1fd1dfd4c6d08965d9cfea5b0fd4085f232c4bb03244ace7a83c865eeaa308",
       "sha256": "a66e33fe6c9fb362248d4a112e4372b6960ab559e6dd4d9834f3e1a33f0e59cf",
       "purpose": "Use the SDK isolated continuation of verified signed funding or the last signed handoff when current Kai is unavailable. No change to recipient authority, settlement or rollback rules."
+    },
+    {
+      "id": "bankeiz-drive-standalone-gzip",
+      "path": "receiz/app/lib/profile/showcase/importedSourcePrivacy.ts",
+      "baseSha256": "1c6e64162deae638f13e9d8dc4ed281494ee2de3de5455b403a58b4ea28d79be",
+      "sha256": "090dff05e49d45af6ed019fd3554ead578505cd1087093d9dc38c17b7a6a4267",
+      "purpose": "Inspect a single gzip stream under the SDK archive limits, preserve its exact source bytes and reject nested archives and private recovery material."
     }
   ],
   "browserDefines": {
