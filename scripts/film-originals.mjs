@@ -41,6 +41,15 @@ export async function bindFilmOriginals(outdir,films){
   media.push(key);
   byChapter.delete(row.id);
  }
+ // New standalone releases have no timestamp in the sealed day film.
+ // Validate their bindings and downloads alongside the original chapters.
+ for(const {file,options} of films){
+  if(!options?.standalone)continue;
+  const id='watch-'+file.replace(/^bankeiz-/,'');
+  if(!byChapter.has(id))throw Error('FILM_STANDALONE_CHAPTER_CONFLICT '+id);
+  media.push(byChapter.get(id));
+  byChapter.delete(id);
+ }
  if(byChapter.size||media.length!==Object.keys(originals()).length)throw Error('FILM_ORIGINAL_COVERAGE');
  const paths=new Set(),sources=new Set();
  for(const key of media){

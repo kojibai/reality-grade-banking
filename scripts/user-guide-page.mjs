@@ -28,6 +28,7 @@ const filmTopics = [
     ['bankeiz-check-held-note','Check a held Note offline'],
   ]},
   { id:'film-work', title:'Work and customers', films:[
+    ['bankeiz-drive','Share a folder with one link',{standalone:true}],
     ['participant','One Object. Unlimited Experiences.',{media:'/participant-media/participant',poster:'/participant-media/participant-poster.webp'}],
     ['bankeiz-business-studio','Room for the next project'],
     ['bankeiz-client-workspace','Draft a proposal from a conversation'],

@@ -1128,6 +1128,40 @@
       "destination": "/cooperatives/:page/index.html"
     },
     {
+      "source": "/drive/preview.png",
+      "destination": "https://receiz.com/api/drive/preview/bankeiz/image"
+    },
+    {
+      "source": "/drive",
+      "has": [
+        {
+          "type": "query",
+          "key": "share"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(?:[Bb]ot|[Cc]rawler|[Ss]pider|[Ss]lurp|facebookexternalhit|[Ww]hats[Aa]pp|Telegram|Discord|Slack|LinkedIn|[Ii][Mm]essage|[Ll]ink[Pp]resentation|[Ff]acebot).*"
+        }
+      ],
+      "destination": "https://receiz.com/api/drive/preview/bankeiz/card"
+    },
+    {
+      "source": "/drive/",
+      "has": [
+        {
+          "type": "query",
+          "key": "share"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(?:[Bb]ot|[Cc]rawler|[Ss]pider|[Ss]lurp|facebookexternalhit|[Ww]hats[Aa]pp|Telegram|Discord|Slack|LinkedIn|[Ii][Mm]essage|[Ll]ink[Pp]resentation|[Ff]acebot).*"
+        }
+      ],
+      "destination": "https://receiz.com/api/drive/preview/bankeiz/card"
+    },
+    {
       "source": "/drive",
       "destination": "/drive/index.html"
     },

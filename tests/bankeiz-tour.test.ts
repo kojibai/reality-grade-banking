@@ -1,5 +1,6 @@
 import {readFileSync,statSync} from 'node:fs';
 import {expect,it} from 'vitest';
+import {guideFilmEntries} from '../scripts/user-guide-page.mjs';
 import index from '../public/bankeiz-tour/chapters.json';
 import {docsArticles} from '../src/content/banking-docs.mjs';
 
@@ -31,7 +32,11 @@ it('illustrates each signup at its own rate, including annual plans and the ceil
 });
 it('keeps a distinct source, download and asset route for every film',()=>{
  const records=Object.values(JSON.parse(readFileSync('scripts/film-originals.json','utf8')) as Record<string,{path:string;sourceDigest:string;sha256:string}>);
- expect(records.length).toBe(index.chapters.filter(c=>c.id.startsWith('watch-')).length+1);
+ const standalone=guideFilmEntries.filter(f=>f.options?.standalone).map(f=>f.file);
+ expect(standalone).toEqual(['bankeiz-drive']);
+ expect(index.chapters.some(c=>c.id==='watch-drive')).toBe(false);
+ expect(records.length).toBe(index.chapters.filter(c=>c.id.startsWith('watch-')).length+1+standalone.length);
+ expect(records).toContainEqual({path:'/asset/profile%3Abankeiz%3Aimported-d0cc5223974f8b0f02398fb224620e8a4119f9472a3c358431cb609bff8b7128/',sourceDigest:'a322f8c2fc921d446e8056670221703c75071601f2049d35c9126e871be16df5',sha256:'ba1fea675403aa5c355d44e58db1481e2511d3b400b704657acc7c904ecfc123'});
  for(const key of ['path','sourceDigest','sha256'] as const)expect(new Set(records.map(row=>row[key])).size).toBe(records.length);
  const circle=readFileSync('public/creator-circle/index.html','utf8');
  expect(circle.match(/data-original href=/g)).toHaveLength(1);

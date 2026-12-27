@@ -223,5 +223,10 @@
     "path": "/asset/profile%3Abankeiz%3Aimported-8094db33520b18eab069e8e869a3cc82ca9511c6f22723da4e07e447e5f9680f/",
     "sourceDigest": "52a04f3b790b52cff96e18639ad4a88fd5395a06ca2d00251485b15875c0c65a",
     "sha256": "cdfaf49deaa61aa3acf37afb41e45049725fb3179a8b62ddabf91b664ba14bc1"
+  },
+  "/films/bankeiz-drive": {
+    "path": "/asset/profile%3Abankeiz%3Aimported-d0cc5223974f8b0f02398fb224620e8a4119f9472a3c358431cb609bff8b7128/",
+    "sourceDigest": "a322f8c2fc921d446e8056670221703c75071601f2049d35c9126e871be16df5",
+    "sha256": "ba1fea675403aa5c355d44e58db1481e2511d3b400b704657acc7c904ecfc123"
   }
 }

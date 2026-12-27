@@ -164,6 +164,7 @@ export function learnArticle(page, pages, escape) {
     <a class="article-back text-action" href="${notice ? '/' : '/learn/guides/'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>${notice ? 'Back to bank' : 'All guides'}</a>
     <div class="article-heading">${notice ? `<div class="article-notice-meta">Account information · Updated ${escape(page.updated)}</div>` : `<div class="learning-eyebrow">${escape(page.group??'Learn')} · The complete picture</div>`}<h1>${escape(page.title)}</h1><p>${escape(page.intro)}</p></div>
     ${page.slug==='creating-an-asset'?`<section id="create-an-original" class="learn-films" aria-label="Create an Original walkthrough">${learnFilm('bankeiz-create-an-original','Create an Original')}</section>`:''}
+    ${page.slug==='drive'?`<section id="share-a-folder" class="learn-films" aria-label="Drive walkthrough">${learnFilm('bankeiz-drive','Share a folder with one link')}<p><a href="/guide/films/drive/">Film page and transcript</a></p></section>`:''}
     ${page.slug==='receiz-id'?`<section class="learn-films" aria-label="Identity Record film">${learnFilm('bankeiz-identity-in-hand','New device. Same way to get paid')}</section>`:''}
     ${page.slug==='offline-banking'?`<section class="learn-films" aria-label="Offline banking films">${learnFilm('bankeiz-offline-banking','The market can keep moving')}${learnFilm('bankeiz-check-held-note','Check a held Note offline')}</section>`:''}
     ${page.visual?learningVisual(page,escape):''}
@@ -177,11 +178,12 @@ export function learnArticle(page, pages, escape) {
       </article>
     </div>
   </main>
-  ${notice ? '' : `<section class="article-cta"><div class="learn-shell"><h2>Your value.<br>More possibilities.</h2><a class="learn-button button-cobalt" href="/">Enter bank ${arrow}</a></div></section>`}
+  ${page.slug==='drive' ? `<section class="article-cta"><div class="learn-shell"><h2>Start your project.</h2><a class="learn-button button-cobalt" href="/drive">Open Drive ${arrow}</a></div></section>` : notice ? '' : `<section class="article-cta"><div class="learn-shell"><h2>Your value.<br>More possibilities.</h2><a class="learn-button button-cobalt" href="/">Enter bank ${arrow}</a></div></section>`}
   ${siteFooterHtml(learningPath(page))}`;
 }
 
 const guideIntents={
+ '/learn/drive/':{terms:'drive files folders upload download project share link private collaboration restore backup png'},
  '/accept/':{terms:'send money email payment receive receiving',target:'/accept/#email-payments'},
  '/learn/earn-from-originals/':{terms:'sign signing fingerprint pbi original originals get paid earning earn'},
  '/learn/proof-objects/':{terms:'proof asset assets'},

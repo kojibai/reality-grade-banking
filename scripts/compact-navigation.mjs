@@ -67,7 +67,7 @@ export function compactNavigation(input, {installedAppearance} = {}) {
 // inside differently wrapped media queries after the initial rule pass.
 // Braces are just split points here. Consumers always join the exact bytes.
 export function shareNestedStyleParts(input){
- return shareStyleParts(input,value=>value.split(/(?<=\})/));
+ return shareDemoParts(shareStyleParts(input,value=>value.split(/(?<=\})/)));
 }
 function shareStyleParts(input,splitNested){
  const split=value=>{
@@ -160,4 +160,31 @@ function inlineSingleUseParts(navigation) {
   }
   navigation.styles = shared.map(index => navigation.styles[index]);
   return navigation;
+}
+
+// Retained demos carry escaped interface markup. Share identical spans in the
+// existing presentation table without parsing or reserializing the demos.
+function shareDemoParts(input) {
+ const counts=new Map(), refs=new Map(),styles=input.styles.slice();
+ const candidates=value=>typeof value==='string' && value.includes('&lt;') && !value.includes('<script');
+ const split=value=>value.split(/(?=&lt;)/g);
+ for(const page of Object.values(input.pages))if(Array.isArray(page.content)){
+  for(const value of page.content)if(candidates(value))for(const part of split(value)){
+   if(part.length>=20)counts.set(part,(counts.get(part)??0)+1);
+  }
+ }
+ function expand(value){
+  if(!candidates(value))return [value];
+  const parts=[];let literal='';
+  for(const part of split(value)){
+   if(!(counts.get(part)>1)){literal+=part;continue;}
+   if(literal){parts.push(literal);literal='';}
+   if(!refs.has(part))refs.set(part,styles.push(part)-1);
+   parts.push(refs.get(part));
+  }
+  if(literal)parts.push(literal);
+  return parts;
+ }
+ const pages=Object.fromEntries(Object.entries(input.pages).map(([key,page])=>[key, Array.isArray(page.content)?{...page,content:page.content.flatMap(expand)}:page]));
+ return {...input,styles,pages};
 }

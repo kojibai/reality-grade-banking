@@ -52,3 +52,10 @@ it('publishes a payment setup guide with an implementation reference and the cur
  expect(developerHtml).toContain('Accept a payment');
  expect(developerHtml).toContain('Go beyond checkout');
 });
+
+it('explains Drive sharing boundaries and opens the existing workspace',()=>{
+ const page=learningPages.find(p=>p.slug==='drive')!;
+ expect(learningPath(page)).toBe('/learn/drive/');
+ const html=learnArticle(page,learningPages,(s:string)=>s);
+ for (const term of ['Keep private in this folder','Specific Receiz IDs','Can edit','Restore from image','original PNG','href="/drive"','data-scene="drive"','data-film-src="/films/bankeiz-drive"','href="/guide/films/drive/"','href="/asset/profile%3Abankeiz%3Aimported-d0cc5223974f8b0f02398fb224620e8a4119f9472a3c358431cb609bff8b7128/"']) expect(html).toContain(term);
+});

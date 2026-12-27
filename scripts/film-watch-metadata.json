@@ -170,5 +170,9 @@
   "bankeiz-receive-directly": {
     "published": "2026-12-12",
     "durationSeconds": 31
+  },
+  "bankeiz-drive": {
+    "published": "2026-12-27",
+    "durationSeconds": 30
   }
 }

@@ -120,3 +120,18 @@ it('shares nested style bytes in the home packet without changing either destina
  }
  expect(output.styles.join('').length).toBeLessThan(shared.length+150);
 });
+
+it('shares repeated escaped demo markup in the home packet without changing the opened pages or their JSON',()=>{
+ const icon='&lt;svg aria-label=&quot;Example&quot;&gt;&lt;path d=&quot;M10 11L20 2&quot;/&gt;&lt;/svg&gt;';
+ const json='<script type="application/json">'+JSON.stringify({icon})+'</script>';
+ const pages=Object.fromEntries(['a','b'].map(key=>[key,{head:'',content:[key+icon+icon,0,json]}]));
+ const input={styles:['Unchanged'],pages,bank:{head:'',content:''}},before=structuredClone(input);
+ const output=shareNestedStyleParts(input);
+ expect(input).toEqual(before);
+ for(const key of Object.keys(pages)){
+  const refs=output.pages[key].content;
+  expect(refs).toContain(json);
+  expect(refs.map((ref:number|string)=>typeof ref==='string'?ref:output.styles[ref]).join('')).toBe(key+icon+icon+'Unchanged'+json);
+ }
+ expect(output.styles.filter((s:string)=>s.includes('aria-label'))).toHaveLength(1);
+});

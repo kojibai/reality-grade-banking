@@ -64,3 +64,19 @@ it('opens a canonical share in the reading app without carrying a token or follo
   expect(driveMessageLink(body.replace('.com','.com.example'))).toBeNull();
  }
 });
+
+it("routes only share crawlers to public metadata and preserves the instant Drive shell", async () => {
+  const {readFileSync} = await import("node:fs");
+  const {rewrites} = JSON.parse(readFileSync("vercel.json","utf8"));
+  for (const path of ["/drive","/drive/"]) {
+    const [card, app] = rewrites.filter((row:{source:string}) => row.source===path);
+    expect(card.has).toContainEqual({type:"query",key:"share"});
+    expect(card.destination).toBe("https://receiz.com/api/drive/preview/bankeiz/card");
+    const crawler = new RegExp(card.has[1].value);
+    for (const ua of ["Twitterbot/1.0","facebookexternalhit","Applebot","iMessage","LinkPresentation"])
+      expect(crawler.test(ua)).toBe(true);
+    expect(crawler.test("Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Safari/604.1")).toBe(false);
+    expect(app).toEqual({source:path,destination:"/drive/index.html"});
+  }
+  expect(rewrites).toContainEqual({source:"/drive/preview.png",destination:"https://receiz.com/api/drive/preview/bankeiz/image"});
+});
