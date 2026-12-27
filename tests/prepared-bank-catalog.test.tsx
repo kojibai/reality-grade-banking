@@ -26,7 +26,16 @@ async function packet(title:string,hash='b'.repeat(64)){
 beforeEach(async()=>{vi.resetModules();globalThis.history.replaceState(null,'','/');});
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();document.body.innerHTML='';localStorage.clear();});
 it('keeps main entry synchronous and serves only the existing compressed display seed from the bank data document',async()=>{
- const main=readFileSync('src/main.tsx','utf8');expect(main).not.toContain('preparePublicMarketDocumentSeed');expect(main).toContain('createRoot(document.getElementById(\'root\')!).render(');
+ const mount=readFileSync('src/mountBank.tsx','utf8');
+ expect(mount).toContain("createRoot(document.getElementById('root')!).render(");
+ expect(mount).toMatch(/export function mountBank\(\)\s*\{\s*createRoot\(/);
+ expect(mount).not.toContain('preparePublicMarketDocumentSeed');
+ for(const [file,path] of [['src/main.tsx','./mountBank'],['src/drive/main.tsx','../mountBank']]){
+  const entry=readFileSync(file,'utf8');
+  expect(entry.replaceAll('"',"'")).toContain("import {mountBank} from '"+path+"'");
+  expect(entry.match(/^mountBank\(\);$/gm)).toHaveLength(1);
+  expect(entry).not.toMatch(/preparePublicMarketDocumentSeed|\bawait\b|\bcreateRoot\b|\bimport\s*\(/);
+ }
  const p=await packet('Prepared B'),doc=new DOMParser().parseFromString(p.html,'text/html'),seed=await preparePublicMarketDocumentSeed(doc);
  expect(seed?.catalog.items[0].title).toBe('Prepared B');expect(seed?.path).toBe('bank');expect(p.html).not.toContain('/assets/bank-held.js');expect(doc.getElementById('root')).toBeNull();expect(p.html).not.toContain('receiz-navigation');expect(p.html).toContain('catalogGzip');
 });
