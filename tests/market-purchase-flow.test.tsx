@@ -47,7 +47,8 @@ it('keeps a share funding restriction in Review without starting card funding or
   await f.render(); await enter(f.host,'100'); await act(async()=>button(f.host,'Review trade').click());
   await f.render();
   expect(f.host.textContent).toContain('Amount exceeds share buying power');
-  expect(f.host.textContent).toContain('imported Originals');
+  expect(f.host.textContent).toContain('could not be verified');
+  expect(f.host.textContent).not.toContain('imported Originals');
   expect(f.host.textContent).toContain('$0.00 was available for shares at review.');
   expect(f.host.textContent).not.toContain('Continue to payment');
   expect(f.api.prepare).toHaveBeenCalledTimes(1);
@@ -75,4 +76,29 @@ it('shows the received share buying power on review and leaves a missing observa
   expect(f.api.prepare).toHaveBeenCalledTimes(2);
   expect(f.api.execute).not.toHaveBeenCalled();
  } finally { f.close(); }
+});
+
+it('reviews a changed Settlement without card funding and accepts the next verified quote once',async()=>{
+ const f=fixture('2500000');
+ try {
+  f.credit();
+  f.api.prepare.mockRejectedValueOnce(Object.assign(Error('wallet_settlement_source_changed'),{status:409,payload:{error:'wallet_settlement_source_changed'}}));
+  await f.render();await enter(f.host,'100');await act(async()=>button(f.host,'Review trade').click());
+  expect(f.host.textContent).toContain('Settlement changed during this trade');
+  expect(f.host.textContent).not.toContain('Continue to payment');
+  expect(f.api.execute).not.toHaveBeenCalled();
+  const prepare=f.api.prepare.getMockImplementation()!;
+  f.api.prepare.mockImplementationOnce(async input=>{
+   const review=await prepare(input);
+   return {...review,observation:{...review.observation,wallet:{availableUsdCents:'2500000'}}};
+  });
+  await act(async()=>button(f.host,'Review trade').click());
+  expect(f.host.textContent).toContain('$25,000.00');
+  await act(async()=>f.host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+  await act(async()=>button(f.host,'Confirm purchase').click());
+  expect(f.host.textContent).toContain('Trade recorded.');
+  expect(f.api.prepare).toHaveBeenCalledTimes(2);
+  expect(f.api.execute).toHaveBeenCalledOnce();
+  expect(f.identity.beginCardDeposit).not.toHaveBeenCalled();
+ } finally {f.close();}
 });
