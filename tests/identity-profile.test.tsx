@@ -141,12 +141,16 @@ it('retains the owner Drive across repeat visits, reads locally once and does no
  };
  try{
   await show(a,null);
+  const sheet=host.querySelector('style[data-drive-styles]');
+  expect(sheet?.textContent).toContain('.dv');
   const search=host.querySelector('input[type=search]');
   expect(search).not.toBeNull();
   expect(reads).toHaveBeenCalledTimes(1);
   expect(request).not.toHaveBeenCalled();
   await show(a,'');await show(a,null);await show(a,'');
   expect(host.querySelector('input[type=search]')).toBe(search);
+  expect(host.querySelector('style[data-drive-styles]')).toBe(sheet);
+  expect(host.querySelectorAll('style[data-drive-styles]')).toHaveLength(1);
   expect(a.drive).toHaveBeenCalledTimes(1);
   expect(reads).toHaveBeenCalledTimes(1);
   expect(request).toHaveBeenCalledTimes(1);

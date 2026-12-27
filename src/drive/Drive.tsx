@@ -44,7 +44,7 @@ import {
   type Opened,
 } from "./model";
 import { createDrive, download, format } from "./engine";
-import "./drive.css";
+import driveStyles from "./drive.css?inline";
 import {openDrive,followDriveLink} from "./navigation";
 
 const Editor = lazy(() => import("./Editor"));
@@ -741,6 +741,9 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
   const landing = !!share;
   return (
     <section aria-label="Drive" className="dv" data-brand={host.brand}>
+      {/* Keep the sheet with the retained workspace or direct guest view.
+          A signed-in share reuses the personal workspace's mounted sheet. */}
+      {typeof driveStyles === "string" && (!share || !personal) && <style data-drive-styles="">{driveStyles}</style>}
       <div className="dv-inner">
         {!mode && note}
         {drafts.size > 0 && (

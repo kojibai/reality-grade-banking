@@ -44,7 +44,7 @@ export default defineConfig({
     __BANK_LEDGER_SEED_ID__:JSON.stringify(createHash('sha256').update(readFileSync('public/receiz-public-ledger.json.gz.bin')).digest('hex')),
     __BANK_HISTORY_PULSE__:JSON.stringify(JSON.parse(readFileSync('public/receiz-public-share-chart-history.json','utf8')).summary.serverPulse)},
   // Real SDK proof and seal suites use the same bounded worker budget in CI and locally.
-  test: { maxWorkers:2, globalSetup:['./tests/setup/server-asset-runtime.mjs'], include: ['tests/**/*.test.{ts,tsx}'], environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } } },
+  test: { css:{include:[/drive[.]css/]}, maxWorkers:2, globalSetup:['./tests/setup/server-asset-runtime.mjs'], include: ['tests/**/*.test.{ts,tsx}'], environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } } },
   plugins: [appAppearancePlugin(),{name:'bankeiz-drive',configureServer(server){server.middlewares.use((req,_res,next)=>{if(req.url?.split('?')[0]==='/drive')req.url=req.url.replace('/drive','/drive/index.html');next()})}},governancePreviewPlugin(),{name:'bankeiz-voting-mark',transformIndexHtml(html){return html.replace('<!-- voting-home-mark -->',bankMarkSvg);}},{name:'bankeiz-observatory-dev-entry',configureServer(server){
     server.middlewares.use((request,_response,next)=>{
       if(/^\/vote\/(?:charters|proposals|ballots|mandates|challenges|ratifications|candidates|closures)\/[a-f0-9]{64}\/?(?:\?|$)/.test(request.url??''))request.url='/vote/record.html';
