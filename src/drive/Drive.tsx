@@ -1,8 +1,11 @@
 "use client";
 import { createPortal } from "react-dom";
-import { lazy, Suspense, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useCallback, useReducer, useRef, useState, type ReactNode, type DragEvent, type TouchEvent as ReactTouchEvent } from "react";
 import {
   ArrowLeft,
+  Trash2,
+  Pencil,
+  RotateCcw,
   CodeXml,
   Box,
   Folder,
@@ -47,42 +50,44 @@ import {
   type Options,
   type Grant,
   type Host,
-  type Opened,
 } from "./model";
 import { createDrive, download, format } from "./engine";
 import driveStyles from "./drive.css?inline";
 import {openDrive,followDriveLink} from "./navigation";
 
+import { touchPickup } from "./touchPickup";
 import { FilePreview } from "./FilePreview";
 const Editor = lazy(() => import("./Editor"));
 type Engine = ReturnType<typeof createDrive>;
 function useOriginal(d: Engine, e: Entry, visible = true) {
-  const [item, set] = useState<{ original: Opened; body: string; url: string } | null>(null);
-  const [error, fail] = useState(false);
+  type View = Awaited<ReturnType<Engine["present"]>>;
+  const [result, set] = useState<{ drive: Engine; entry: Entry; view?: View }>();
+  const current = result?.drive === d && result.entry === e ? result : undefined;
+  const view = visible ? (current?.view ?? d.presented(e)) : undefined;
   useEffect(() => {
     if (!visible) {
-      queueMicrotask(() => set(null));
+      if (current) queueMicrotask(() => set(undefined));
       return;
     }
-    let live = true,
-      url = "";
-    d.open(e)
-      .then(async (original) => {
-        const body = await content(e, original.payload);
-        if (live) {
-          url = URL.createObjectURL(original.payload.slice(0, original.payload.size, original.type));
-          set({ original, body, url });
-        }
-      })
-      .catch(() => {
-        if (live) fail(true);
-      });
-    return () => {
-      live = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [d, e, visible]);
-  return { item: visible ? item : null, error };
+    if (view || current) return;
+    let live = true;
+    void d.present(e).then(
+      value => { if (live) set({ drive: d, entry: e, view: value }); },
+      () => { if (live) set({ drive: d, entry: e }); },
+    );
+    return () => { live = false; };
+  }, [d, e, visible, view, current]);
+  // Keep resource URLs local to the mounted consumer. Warm media should
+  // paint in the first frame without keeping object URLs alive on close.
+  const original = view?.original;
+  const mediaRef = useCallback((element: HTMLImageElement | HTMLMediaElement | null) => {
+    if (!element || !original) return;
+    const payload = original.payload;
+    const url = URL.createObjectURL(payload.slice(0, payload.size, original.type));
+    element.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [original]);
+  return { item: view, mediaRef, error: !!current && !view };
 }
 function Thumb({ d, e }: { d: Engine; e: Entry }) {
   const photo = /\.(png|jpe?g|webp|gif|avif)$/i.test(e.name);
@@ -96,7 +101,7 @@ function Thumb({ d, e }: { d: Engine; e: Entry }) {
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, [photo, e.size]);
-  const { item } = useOriginal(d, e, visible);
+  const { item, mediaRef } = useOriginal(d, e, visible);
   const Icon =
     /\.html?$/i.test(e.name) ? CodeXml :
     /\.(fcstd|step|stl|obj|glb)$/i.test(e.name) ? Box :
@@ -120,7 +125,7 @@ function Thumb({ d, e }: { d: Engine; e: Entry }) {
       data-format={e.name.split(".").pop()?.toLowerCase()}
     >
       {item?.original.type.match(/^image\/(png|jpeg|gif|avif|webp)$/) ? (
-        <img alt="" src={item.url} />
+        <img alt="" ref={mediaRef} />
       ) : (
         <Icon />
       )}
@@ -169,7 +174,74 @@ type Mode =
   | "history"
   | "transfer"
   | "preview"
+  | "trash"
+  | "move"
+  | "rename"
+  | "remove"
+  | "shareDrive"
+  | "image"
   | "backup";
+function ContributorSettings({link, busy, apply}:{link:Grant; busy:boolean; apply:(mode:Grant["addMode"],people:string[])=>void}) {
+  const [mode,choose]=useState(link.addMode ?? "off");
+  const [people,set]=useState((link.people??[]).join(", "));
+  return <details className="dv-settings"><summary>Who can add files · {link.addMode==="anyone"?"Anyone":link.addMode==="selected"?"Selected IDs":"Only me"}</summary>
+    {(["off","selected","anyone"] as const).map(value=><label key={value} className="dv-scope">
+      <input type="radio" name={"access-"+link.id} checked={mode===value} onChange={()=>choose(value)}/>
+      {value==="off"?"Only me":value==="selected"?"Specific Receiz IDs":"Anyone with the link"}
+    </label>)}
+    {mode==="selected" && <input aria-label="Allowed Receiz IDs" placeholder="@name, @name or email" value={people} onChange={ev=>set(ev.target.value)}/>}
+    <p>New files are public. Contributors can’t change or delete existing files.</p>
+    <button className="dv-primary" disabled={busy || (mode==="selected" && !people.trim())}
+      onClick={()=>apply(mode,people.split(",").map(value=>value.trim()).filter(Boolean))}>Save upload access</button>
+  </details>;
+}
+function ImageStage({drive, root}: {drive:Engine; root?:Entry}) {
+  const [ready, setReady] = useState<{file:File; src:string}>();
+  const [status, progress] = useState("Preparing your image…");
+  const [failure, fail] = useState("");
+  const [attempt, retry] = useReducer(n => n + 1, 0);
+  useEffect(() => {
+    let live = true, src = "";
+    void drive.backup(root, text => {if (live) progress(text);}).then(file => {
+      if (!live) return;
+      src = URL.createObjectURL(file);
+      setReady({file,src});
+    }).catch(error => {
+      if (live) fail(error instanceof Error && /^(Drive changed|This image exceeds|This is view only)/.test(error.message)
+        ? error.message : "Couldn’t finish the image. Your originals are safe.");
+    });
+    return () => {live=false; if(src) URL.revokeObjectURL(src);};
+  }, [drive,root,attempt]);
+  const canShare = ready && navigator.canShare?.({files:[ready.file]});
+  return <div className="dv-image-stage">
+    <div className="dv-image-frame" aria-busy={!ready && !failure}>
+      {ready ? <img src={ready.src} alt="Sealed Drive image"/> : <HardDrive size={52}/>}
+    </div>
+    {ready ? <>
+      <strong><BadgeCheck size={18}/> Sealed PNG · {format(ready.file.size)}</strong>
+      {canShare && <button className="dv-primary" onClick={async()=>{
+        try {
+          await navigator.share({files:[ready.file]});
+          if(root) drive.visit(root,"download");
+        } catch (error) {
+          if ((error as Error).name !== "AbortError") fail("Use Download PNG to save the original.");
+        }
+      }}><Share2/>Save to Photos or share</button>}
+      <button className={canShare ? "dv-action" : "dv-primary"} onClick={()=>{
+        download(ready.file,ready.file.name);
+        if(root) drive.visit(root,"download");
+      }}><Download/>Download PNG</button>
+      <p>{canShare && "Choose Save Image if available. "}Keep the original PNG in Files for recovery. Photo apps can remove the embedded files.</p>
+    </> : !failure && <p role="status">{status}</p>}
+    {failure && <p role="alert">{failure}</p>}
+    {failure && !ready && <button className="dv-action" onClick={()=>{fail("");progress("Preparing your image…");retry();}}>Try again</button>}
+  </div>;
+}
+export function Opening() {
+  return <div role="status" className="dv-opening" aria-busy="true">
+    <HardDrive size={22}/><span>Opening Drive…</span>
+  </div>;
+}
 function Activity({ d, e }: { d: Engine; e: Entry }) {
   const [events, set] = useState<Awaited<ReturnType<Engine["activity"]>>>();
   const [failed, error] = useState(false);
@@ -305,11 +377,11 @@ function Viewer({
   save: (body: string) => Promise<void>;
   history: () => void;
 }) {
-  const { item, error } = useOriginal(d, e);
+  const { item, error, mediaRef } = useOriginal(d, e);
 
   if (error) return <p role="alert">Could not verify this original. Reopen it from its source.</p>;
   if (!item) return <p role="status">Checking the original…</p>;
-  const { original: o, url, body } = item;
+  const { original: o, body, html } = item;
   return (
     <>
       {e.kind === "document" ||
@@ -317,7 +389,7 @@ function Viewer({
         <Suspense fallback={<p>Opening…</p>}>
           <Editor
             canDownload={canDownload}
-            name={e.name}
+            name={e.alias ?? e.name}
             original={o}
             body={e.kind === "document" ? body : undefined}
             busy={busy}
@@ -332,12 +404,12 @@ function Viewer({
           <ArrowUpRight />
         </a>
       ) : /^image\/(jpeg|png|gif|webp|avif)$/.test(o.type) ? (
-        <img className="dv-picture" src={url} alt={e.name} />
+        <img className="dv-picture" ref={mediaRef} alt={e.alias ?? e.name} />
       ) : o.type.startsWith("audio/") ? (
-        <audio controls src={url} />
+        <audio controls ref={mediaRef} />
       ) : o.type.startsWith("video/") ? (
-        <video controls playsInline src={url} />
-      ) : <FilePreview original={o}/>}
+        <video controls playsInline ref={mediaRef} />
+      ) : <FilePreview original={o} html={html}/>}
       <details className="dv-record"><summary><BadgeCheck size={17}/> Verified original</summary>
 
       {o.owner && <p>Owner · {o.owner}</p>}
@@ -403,8 +475,8 @@ function Viewer({
     </>
   );
 }
-export default function Drive({host,personal,active=true,share=new URLSearchParams(location.search).get("share")||"",onAccount}:{
-  host:Host; personal?:Engine; active?:boolean; share?:string; onAccount?:()=>void;
+export default function Drive({host,personal,onEnter,arrival,consume,active=true,share=new URLSearchParams(location.search).get("share")||"",onAccount}:{
+  arrival?:Grant; consume?:()=>void; onEnter?:(grant:Grant, stay?:boolean)=>Promise<void>; host:Host; personal?:Engine; active?:boolean; share?:string; onAccount?:()=>void;
 }) {
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   const [d] = useState(() => !share && personal ? personal : createDrive(host, share, redraw));
@@ -433,11 +505,13 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
   }, [copied]);
   useEffect(() => { setCopied(false); }, [url]);
   const file = useRef<HTMLInputElement>(null),
-    pick = useRef<"restore" | "upload" | "proof">("upload"),
+    pick = useRef<"restore" | "upload" | "proof" | "select">("upload"),
     lock = useRef(false);
+  const [choices, chooseFiles] = useState<Awaited<ReturnType<Engine["selectImage"]>>>([]);
+  const [picked, markFiles] = useState<Set<number>>(new Set());
   const [options, configure] = useState<Options>({});
   const drafts = new Set(d.drafts());
-  const all = d.entries(),
+  const { active: all, trash } = d.filing(),
     latest = heads(all.filter((item) => !drafts.has(item)))
       .filter((e) => e.kind !== "note")
       .sort((a, b) => b.at - a.at);
@@ -445,7 +519,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
     current = latest.find((e) => e.id === (folder || root?.id));
   const folders = latest.filter((e) => e.kind === "folder" && e.parent === folder);
   const filtered = latest.filter((e) =>
-    query ? e.name.toLowerCase().includes(query.toLowerCase()) : e.parent === folder && e.kind !== "folder",
+    query ? (e.alias ?? e.name).toLowerCase().includes(query.toLowerCase()) : e.parent === folder && e.kind !== "folder",
   );
   const visible = share
     ? current?.kind === "folder"
@@ -500,10 +574,28 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
         : share ? "This link is private or no longer available."
         : "Showing files on this device. Reconnect to check for changes.");
     });
-    queueMicrotask(()=>{if(live&&!opened.current)sync();});
+    queueMicrotask(()=>{
+      if (!live) return;
+      if (!opened.current) sync();
+
+    });
     window.addEventListener("online",sync);
     return ()=>{live=false;window.removeEventListener("online",sync);};
   },[active,d,share]);
+  const entered = useRef<Grant | undefined>(undefined);
+  useEffect(() => {
+    if (!active || share || !arrival || entered.current === arrival) return;
+    let live = true;
+    queueMicrotask(() => {
+      if (!live) return;
+      entered.current = arrival;
+      go("");
+      search("");
+      consume?.();
+      void d.pin(arrival).catch(() => say("Could not save the shared link. Reopen the original link to retry."));
+    });
+    return () => { live = false; };
+  }, [active, share, arrival, consume, d]);
   const watching = !!(
     (share && d.grant && (d.grant.live || d.grant.discussion || d.grant.access === "edit")) ||
     (!share &&
@@ -514,11 +606,11 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       ))
   );
   useEffect(() => {
-    if (!active || !watching) return;
+    if (!active || (!watching && share)) return;
     let stopped = false,
       running = false;
     async function poll() {
-      if (stopped || running || document.hidden || !navigator.onLine) return;
+      if (stopped || running || document.hidden || !navigator.onLine || (!watching && !opened.current)) return;
       running = true;
       try {
         await d.changes();
@@ -528,7 +620,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
         running = false;
       }
     }
-    const timer = setInterval(poll, 4500);
+    const timer = watching ? setInterval(poll, 4500) : undefined;
     document.addEventListener("visibilitychange", poll);
     return () => {
       stopped = true;
@@ -541,6 +633,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       !lock.current &&
       (!document.querySelector(".dv-office[data-dirty=true]") || confirm("Discard unsaved changes?"))
     ) {
+      chooseFiles([]);
       show(null);
       say("");
     }
@@ -589,23 +682,33 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
     });
   const choose = (kind: typeof pick.current) => {
     pick.current = kind;
-    file.current!.multiple = kind !== "restore";
+    file.current!.multiple = kind === "upload" || kind === "proof";
+    file.current!.accept = kind === "select" || kind === "restore" ? "image/png,.png" : "";
     file.current!.click();
   };
   const upload = (files: File[], action: typeof pick.current) =>
     run(action === "restore" ? "Checking backup…" : "Saving originals…", async () => {
+      if (action === "select") {
+        const list = await d.selectImage(files[0]);
+        markFiles(new Set());
+        chooseFiles(list);
+        if (!list.length) say("No downloadable files in this image.");
+        return;
+      }
       let saved = 0;
       try {
         for (const f of files) {
           if (action === "restore") await d.restore(f);
-          else await d.add("file", f.name, folder, f, undefined, action === "proof", undefined, undefined, privateItem);
+          else await d.add("file", f.name, share ? d.grant!.root : folder, f, undefined, action === "proof", undefined, undefined, !share && privateItem);
           saved++;
         }
       } finally {
         if (saved) sync();
       }
       show(null);
-      say(action === "restore" ? "Drive restored." : "Saved on this device.");
+      if (share) await d.changes();
+      if (action === "restore") {go("");search("");}
+      say(action === "restore" ? "Image added to Drive." : share ? "Added to the folder." : "Saved on this device.");
     });
   const shareLink = (id: string) => location.origin + "/drive?share=" + id;
   const get = (e: Entry) =>
@@ -613,25 +716,26 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       if (!downloadable(e)) throw Error("This is view only.");
       d.visit(e, "download");
       if (e.kind === "folder")
-        download(new Blob([new Uint8Array(await d.archive(e,false,working))], { type: "application/zip" }), e.name + ".zip");
+        download(new Blob([new Uint8Array(await d.archive(e,false,working))], { type: "application/zip" }), (e.alias ?? e.name) + ".zip");
       else {
         const o = await d.open(e);
         if (share && e.kind === "document") {
           const { decode, mime } = await import("./office");
           const { type, bytes } = decode(await content(e, o.payload));
           download(new Blob([new Uint8Array(bytes)], { type: mime[type] }), e.name);
-        } else if (share && e.kind === "file") download(o.payload, o.name);
+        } else if (share && e.kind === "file") download(o.payload, e.alias ?? o.name);
         else download(o.file, o.file.name);
       }
     });
   const open = (e: Entry) => {
     d.visit(e, "open");
     if (e.kind === "folder") {
+      if (d.openingChildren) void d.changes().catch(() => say("Could not open this folder. Try again."));
       go(e.id);
       search("");
       layout(true);
       show(null);
-    } else { void d.open(e).catch(() => {}); sheet("view", e); }
+    } else { void d.present(e).catch(() => {}); sheet("view", e); }
   };
   const back = () => {
     go(current?.parent || "");
@@ -667,6 +771,10 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
         </>
       );
     const list = rights(e);
+    if (!list.length && !e.privateInFolder && d.pendingItem(e) &&
+        d.grants.some(g => g.live && g.access === "public" && g.items.includes(e.parent))) {
+      return <><Globe />{syncFailed ? "Public folder · Retry delivery" : "Sharing in public folder…"}</>;
+    }
     return list.some((g) => g.access === "public") ? (
       <>
         <Globe />
@@ -684,17 +792,83 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
       </>
     );
   };
+  const dragging = useRef<Entry | null>(null);
+  const gesture = useRef<(() => void) | null>(null);
+  useEffect(()=>()=>{gesture.current?.();dragging.current=null;},[active,folder,query,mode,d]);
+  const [hover,highlight] = useState<string | null>(null);
+  const [destination,browse] = useState("");
+  const destinations = mode==="move" && selected ? descendants(selected.id,all) : new Set<string>();
+  const target = latest.find(item=>item.id===destination);
+  function relocate(item:Entry,parent:string) {
+    const dir=latest.find(candidate=>candidate.id===parent);
+    const title=dir?.alias??dir?.name??"My Drive";
+    void run("Moving…",async()=>{
+      if (!await d.relocate(item,parent)) {
+        if (!confirm("Moving to "+title+" will share this item through existing folder links. Continue?")) return;
+        await d.relocate(item,parent,true);
+      }
+      show(null);
+      say("Moved to "+title+".");
+    });
+  }
+  function dropZone(parent:string) {
+    return {
+      "data-folder-target":parent,
+      "data-drop":hover===parent || undefined,
+      onDragOver:(event:DragEvent)=>{
+        const item=dragging.current;
+        if (!item || item.id===parent || item.parent===parent) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect="move";
+        highlight(parent);
+      },
+      onDragLeave:(event:DragEvent)=>{
+        if(!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) highlight(null);
+      },
+      onDrop:(event:DragEvent)=>{
+        const item=dragging.current;
+        if(!item)return;
+        event.preventDefault();
+        highlight(null);
+        dragging.current=null;
+        relocate(item,parent);
+      },
+    };
+  }
+  function draggable(item:Entry){
+    if (share) return {};
+    return {
+      draggable:true,
+      onTouchStart:(event:ReactTouchEvent<HTMLElement>)=>{
+        if (event.touches.length!==1 || lock.current || (event.target as Element).closest("button[aria-label]"))return;
+        gesture.current?.();
+        gesture.current=touchPickup(event.currentTarget,event.touches[0],item,parent=>relocate(item,parent),()=>{gesture.current=null;});
+      },
+      onContextMenu:(event:React.MouseEvent)=>{if(gesture.current)event.preventDefault();},
+      onDragStart:(event:DragEvent)=>{
+        if(gesture.current){event.preventDefault();return;}
+        event.dataTransfer.effectAllowed="move";
+        event.dataTransfer.setData("application/x-receiz-drive",item.id);
+        dragging.current=item;
+      },
+      onDragEnd:()=>{dragging.current=null;highlight(null);},
+      ...(item.kind==="folder" && !item.readOnly ? dropZone(item.id) : {}),
+    };
+  }
   function row(e: Entry) {
     return (
-      <article key={e.sha}>
-        <button className="dv-row" onClick={() => open(e)}>
+      <article key={e.id+e.sha} {...draggable(e)}>
+        <button className="dv-row" onPointerDown={event => {
+          if (event.isPrimary && event.button === 0 && e.kind !== "folder" && e.size <= 512 * 1024)
+            void d.present(e).catch(() => {});
+        }} onClick={() => open(e)}>
           {e.kind === "folder" ? (
             <span className="dv-thumb" data-format="folder"><Folder/></span>
           ) : (
             <Thumb e={e} d={d} />
           )}
           <span>
-            <strong>{e.name}</strong>
+            <strong>{e.alias ?? e.name}</strong>
             <small>
               {e.kind === "link"
                 ? "Link"
@@ -711,14 +885,14 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                   (e.kind === "document" ||
                     (e.kind === "file" && /\.(docx|pdf|xlsx|csv|txt|md)$/i.test(e.name)))
                   ? "Can edit"
-                  : /\.html?$/i.test(e.name) ? "Interactive" : e.kind === "folder" ? heads(all).filter(item=>item.kind!=="note" && item.parent===e.id).length + " items" : e.name.split(".").pop()?.toUpperCase() || "File"
+                  : /\.html?$/i.test(e.name) ? "Interactive" : e.kind === "folder" ? d.openingChildren ? "Folder" : heads(all).filter(item=>item.kind!=="note" && item.parent===e.id).length + " items" : e.name.split(".").pop()?.toUpperCase() || "File"
                 : menu(e)}
             </small>
           </span>
         </button>
         {(!share || downloadable(e)) && (
           <button
-            aria-label={(share ? "Download " : "Options for ") + e.name}
+            aria-label={(share ? "Download " : "Options for ") + (e.alias ?? e.name)}
             onClick={() => (share ? get(e) : sheet("options", e))}
           >
             {share ? <Download /> : <Ellipsis />}
@@ -752,24 +926,26 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
     folder: "New folder",
     link: "Save link",
     document: "New document",
-    options: e?.name || "Options",
-    share: "Share " + (e?.name || ""),
-    view: e?.name || "Original",
+    options: e?.alias || e?.name || "Options",
+    share: "Share " + (e?.alias || e?.name || ""),
+    view: e?.alias || e?.name || "Original",
     history: "Version history",
     transfer: "Transfer ownership",
     preview: "Recipient preview",
+    trash: "Trash",
+    move: "Move to",
+    rename: "Rename",
+    remove: "Move to Trash?",
+    shareDrive: "Drive",
+    image: "Drive image",
     backup: "Drive image",
   };
   const landing = !!share;
   const imageAction = share && grantImage();
   function grantImage(){
-    if (!root || !d.grant?.download) return null;
-    return <button className="dv-image-save" disabled={!!busy} aria-label="Save shared Drive image" title="Save shared Drive image"
-      onClick={()=>run("Saving Drive image…",async()=>{
-        d.visit(root,"download");
-        await d.backup(root,working);
-        say("Drive image ready. Restore it in Drive to open this copy.");
-      })}><HardDrive size={22}/></button>;
+    if (!root || !d.grant) return null;
+    return <button className="dv-image-save" disabled={!!busy} aria-label="Shared Drive options" title="Shared Drive options"
+      onClick={()=>{chooseFiles([]);markFiles(new Set());sheet("shareDrive",root);}}><HardDrive size={22}/></button>;
   }
   return (
     <section aria-label="Drive" className="dv" data-brand={host.brand} data-shared={landing || undefined}>
@@ -795,7 +971,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 onClick={() => run("Opening…", () => d.recover(item))}
               >
                 <Download />
-                Download local copy · {item.name} · {new Date(item.at).toLocaleString()}
+                Download local copy · {item.alias ?? item.name} · {new Date(item.at).toLocaleString()}
               </button>
             ))}
             <button
@@ -817,10 +993,10 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
               <div className="dv-intro">
                 <small>{d.grant?.access === "public" ? <><Globe/>Public link</> : <><LockKeyhole/>Private link</>}
                   {d.grant?.live && <span>Live folder</span>}</small>
-                <h1>{current?.name}</h1>
-                <p>{d.grant?.sender && !/^(Bankeiz|Receiz) member$/.test(d.grant.sender) && <>Shared by {d.grant.sender} · </>}
+                <h1>{current?.alias ?? current?.name}</h1>
+                {folder && d.openingChildren ? <Opening/> : <p>{d.grant?.sender && !/^(Bankeiz|Receiz) member$/.test(d.grant.sender) && <>Shared by {d.grant.sender} · </>}
                   {visible.length} {visible.length === 1 ? "item" : "items"} · {d.grant?.access === "edit" ? "Can edit" : d.grant?.download ? "View and download" : "View only"}
-                </p>
+                </p>}
                 {d.grant?.access !== "public" && <small>The sender can see opens and download requests.</small>}
               </div>
               {folder && (
@@ -855,25 +1031,35 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
               </div>
               {current?.kind === "folder" && comments(current)}
               <div className="dv-list">{visible.map(row)}</div>
-              <button className="dv-action" onClick={() => host.uid ? openDrive() : onAccount?.()}>
-                <HardDrive />
-                My Drive
+              <button className="dv-action" disabled={!!busy} onClick={() => run("Opening Drive…", async () => {
+                if (!d.grant) return;
+                const item = { ...d.grant, title:root.alias ?? root.name };
+                if (onEnter) return onEnter(item);
+                if (!personal) throw Error("Open your account to continue.");
+                await personal.pin(item);
+                openDrive();
+              })}>
+                <HardDrive/>My Drive
               </button>
+              {!host.uid && <small>Use the ID on this device or create one when you continue.</small>}
             </>
           ) : (
-            <h1>{ready ? "Access required" : "Shared with you"}</h1>
+            ready ? <h1>Access required</h1> : <Opening/>
           )
         ) : (
           <>
             {!!folder && (
-              <button onClick={back}>
+              <button onClick={back} {...dropZone(current?.parent??"")} title="Drop here to move up one level">
                 <ArrowLeft size={17} />
                 Back
               </button>
             )}
             <header>
-              <h1>{current?.name || "Drive"}</h1>
+              <h1>{current?.alias || current?.name || "Drive"}</h1>
               <div>
+                {!current && !!trash.length && (
+                  <button aria-label="Trash" title="Trash" onClick={() => sheet("trash")}><Trash2 size={20}/></button>
+                )}
                 {current && !current.readOnly && (
                   <button onClick={() => sheet("share", current)}>
                     <Share2 />
@@ -910,13 +1096,13 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 <div className={"dv-folders" + (!allFolders && folders.length > 2 ? " dv-strip" : "")}
                   role="region" aria-label="Folders">
                   {folders.map((f, i) => (
-                    <div key={f.id} className="dv-folder">
+                    <div key={f.id} className="dv-folder" {...draggable(f)}>
                       <button onClick={() => open(f)}>
-                        <img alt="" src={i % 2 ? "/drive-assets/personal.webp" : "/drive-assets/studio.webp"} />
-                        <strong>{f.name}</strong>
+                        <img draggable={false} alt="" src={i % 2 ? "/drive-assets/personal.webp" : "/drive-assets/studio.webp"} />
+                        <strong>{f.alias ?? f.name}</strong>
                         <small>{menu(f)}</small>
                       </button>
-                      <button aria-label={"Options for " + f.name} onClick={() => sheet("options", f)}>
+                      <button aria-label={"Options for " + (f.alias ?? f.name)} onClick={() => sheet("options", f)}>
                         <Ellipsis size={18} />
                       </button>
                     </div>
@@ -930,7 +1116,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 {d.incoming.map((g) => (
                   <a className="dv-action" key={g.id} href={shareLink(g.id)} onClick={followDriveLink}>
                     <Users />
-                    {g.sender} · {g.access === "edit" ? "Can edit" : "Can view"}
+                    <span>{g.title || g.sender}<small>{g.access === "edit" ? "Can edit" : "Can view"}</small></span>
                     <ChevronRight />
                   </a>
                 ))}
@@ -991,7 +1177,9 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 {folder && <label className="dv-scope">
                   <input type="checkbox" checked={privateItem} onChange={event=>setPrivate(event.target.checked)}/>
                   <span>Keep private in this folder<small>{privateItem ? "Excluded from folder links" :
-                    d.grants.filter(g=>g.items.includes(folder)).some(g=>g.live && g.access==="public") ? "New items will be public" : "New items follow live folder links"}</small></span>
+                    d.grants.some(g=>g.items.includes(folder) && g.live && g.access==="public") ? "New items will be public" :
+                    d.grants.some(g=>g.items.includes(folder) && !g.live && g.access==="public") ? "Fixed links exclude new items. Enable updates in Share." :
+                    "New items follow live folder links"}</small></span>
                 </label>}
                 <button className="dv-action" onClick={() => choose("upload")}>
                   <Upload />
@@ -1016,21 +1204,96 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 <p>New files are sealed. Existing proofs keep their original seal.</p>
               </>
             )}
+            {mode==="move" && selected && !share && <>
+              <p>{selected.alias??selected.name}</p>
+              {destination && <button className="dv-action" onClick={()=>browse(target?.parent??"")}><ArrowLeft/>Up one level</button>}
+              <h3>{target?.alias??target?.name??"My Drive"}</h3>
+              {latest.filter(item=>item.kind==="folder" && item.parent===destination && !item.readOnly && !destinations.has(item.id)).map(item=>
+                <button key={item.id} className="dv-action" onClick={()=>browse(item.id)}><Folder/>{item.alias??item.name}<ChevronRight/></button>)}
+              <button className="dv-primary" disabled={!!busy || destination===selected.parent} onClick={()=>relocate(selected,destination)}>Move here</button>
+            </>}
+            {mode === "rename" && e && !share && (
+              <form onSubmit={event => {
+                event.preventDefault();
+                void run("Renaming…", async () => {
+                  await d.rename(e, name);
+                  show(null);
+                  say("Renamed.");
+                });
+              }}>
+                <input aria-label="Name" autoFocus required maxLength={200} value={name}
+                  onFocus={ev => ev.currentTarget.select()} onChange={ev => label(ev.target.value)}/>
+                <button className="dv-primary" disabled={!!busy || !name.trim()}>Save name</button>
+              </form>
+            )}
+            {mode === "remove" && e && !share && (
+              <>
+                <p><strong>{e.alias ?? e.name}</strong>{e.kind === "folder" ? " and its contents" : ""} will move to Trash on both apps. Shared access ends. Copies already saved stay with their recipients.</p>
+                <p>Restore anytime from Trash. Old links stay closed.</p>
+                <button className="dv-primary" disabled={!!busy} onClick={() => run("Moving to Trash…", async () => {
+                  await d.move(e, false);
+                  if (folder && !d.entries().some(item => item.id === folder)) go("");
+                  show(null);
+                  say("Moved to Trash.");
+                })}><Trash2/>Confirm move to Trash</button>
+                <button className="dv-action" disabled={!!busy} onClick={close}>Cancel</button>
+              </>
+            )}
+            {mode === "trash" && !share && (
+              <>
+                <p>{trash.length ? "Restore to the original folder. Sharing stays off." : "Trash is empty."}</p>
+                {trash.map(item => (
+                  <button key={item.id} className="dv-action" disabled={!!busy} aria-label={"Restore " + (item.alias ?? item.name)}
+                    onClick={() => run("Restoring…", async () => {
+                      await d.move(item, true);
+                      show(null);
+                      say("Restored. Share again to give access.");
+                    })}>
+                    {item.kind === "folder" ? <Folder/> : <FileIcon/>}
+                    <span>{item.alias ?? item.name}<small>Restore</small></span><RotateCcw/>
+                  </button>
+                ))}
+              </>
+            )}
+            {mode === "shareDrive" && root && d.grant && <>
+              {d.grant.download && <button className="dv-action" onClick={()=>sheet("image",root)}><Download/>Save Drive image</button>}
+              {!host.uid && onEnter && (d.grant.addMode === "anyone" || d.grant.addMode === "selected") &&
+                <button className="dv-action" onClick={()=>run("Opening your ID…",()=>onEnter(d.grant!,true))}>
+                  <Upload/>{d.grant.addMode==="anyone" ? "Continue to add files" : "Check upload access with your ID"}
+                </button>}
+              {host.uid && d.grant.canAdd && <>
+                <p>Files you add to <strong>{root.alias ?? root.name}</strong> will be public to anyone with the link.</p>
+                <button className="dv-action" disabled={!!busy} onClick={()=>choose("upload")}><Upload/>Upload files</button>
+                <button className="dv-action" disabled={!!busy} onClick={()=>choose("select")}><Picture/>Add from Drive image</button>
+                {!!choices.length && <>
+                  <p>Choose the originals to share. The image stays on your device.</p>
+                  {choices.map((item,i)=><label className="dv-scope" key={i}>
+                    <input type="checkbox" checked={picked.has(i)} onChange={()=>markFiles(prev=>{
+                      const next=new Set(prev); if(next.has(i))next.delete(i);else next.add(i);return next;
+                    })}/><span>{item.name}<small>{format(item.file.size)}</small></span>
+                  </label>)}
+                  <button className="dv-primary" disabled={!picked.size || !!busy} onClick={()=>run("Adding files…",async()=>{
+                    for(const i of picked){
+                      const item=choices[i];
+                      await d.add("file",item.name,root.id,item.file,undefined,true);
+                    }
+                    await d.changes();
+                    chooseFiles([]);show(null);say("Added to the folder.");
+                  })}>Add selected files</button>
+                </>}
+              </>}
+              {onEnter && <button className="dv-action" onClick={()=>run("Opening Drive…",()=>onEnter({...d.grant!,title:root.alias??root.name}))}><HardDrive/>My Drive</button>}
+            </>}
+            {mode === "image" && <ImageStage drive={d} root={e}/>}
             {mode === "backup" && (
               <>
                 <p>
-                  Includes this device’s Drive index, files and revisions. Check for changes first to include
-                  items added on other devices. Keep the original PNG private. Anyone with the image can extract
-                  its contents. Sharing permissions stay separate.
+                  Includes this device’s Drive index, files, revisions and Trash. Check for changes first to include
+                  items added on other devices. Keep your backup private. Restore your own image or add a shared Drive image here. Existing files stay in place.
                 </p>
                 <button
                   className="dv-action"
-                  onClick={() =>
-                    run("Checking all originals…", async () => {
-                      await d.backup();
-                      show(null);
-                    })
-                  }
+                  onClick={() => sheet("image")}
                 >
                   <Download />
                   Save Drive image
@@ -1051,6 +1314,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 >
                   Check for changes
                 </button>
+                <button className="dv-action" onClick={() => sheet("trash")}><Trash2/>Trash</button>
               </>
             )}
             {mode === "document" && (
@@ -1127,6 +1391,17 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                   <History />
                   Version history
                 </button>
+                {!share && <button className="dv-action" onClick={()=>{browse(e.parent);sheet("move",e);}}><Folder/>Move</button>}
+                {!share && (
+                  <button className="dv-action" onClick={() => {sheet("rename", e); label(e.alias ?? e.name);}}>
+                    <Pencil/>Rename
+                  </button>
+                )}
+                {!share && (
+                  <button className="dv-action" onClick={() => sheet("remove", e)}>
+                    <Trash2/>Move to Trash
+                  </button>
+                )}
                 {!e.readOnly && e.kind === "file" && host.transfer && (
                   <button className="dv-action" onClick={() => sheet("transfer", e)}>
                     <HandCoins />
@@ -1262,7 +1537,8 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                     await d.exclude(e.id); copy(""); say("Excluded from parent folder links.");
                   })}><LockKeyhole/>Exclude from folder links</button>}
                 {rights(e).map((g) => (
-                  <div className="dv-pair dv-grant" key={g.id}>
+                  <div key={g.id}>
+                  <div className="dv-pair dv-grant">
                     {g.root === e.id && e.kind === "folder" && !g.live && (
                       <button onClick={()=>run("Updating…", async()=>{
                         if (!confirm("Share all current and future non-private items through this link?")) return;
@@ -1285,6 +1561,12 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                         Remove
                       </button>
                     )}
+                  </div>
+                  {g.root===e.id && g.live && g.access==="public" &&
+                    <ContributorSettings key={g.addRevision??0} link={g} busy={!!busy} apply={(mode,people)=>run("Updating…",async()=>{
+                      await d.contributors(g,mode,people);
+                      say("Upload access updated.");
+                    })}/>}
                   </div>
                 ))}
                 <button
@@ -1444,7 +1726,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
             )}
             {mode === "preview" && e && (
               <>
-                <h2>{e.name}</h2>
+                <h2>{e.alias ?? e.name}</h2>
                 <p>
                   {role === "public" ? "Anyone with the link" : who || "Invited people"} ·{" "}
                   {role === "edit"
@@ -1456,7 +1738,7 @@ export default function Drive({host,personal,active=true,share=new URLSearchPara
                 {latest
                   .filter((item) => descendants(e.id, latest).has(item.id))
                   .map((row) => (
-                    <p key={row.sha}>{row.name}</p>
+                    <p key={row.sha}>{row.alias ?? row.name}</p>
                   ))}
                 <button onClick={() => show("share")}>Back to sharing</button>
               </>

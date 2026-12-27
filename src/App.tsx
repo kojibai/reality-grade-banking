@@ -41,7 +41,8 @@ import {PublicAssetTradePortal} from './features/market/PublicAssetTradePortal';
 import {PublicProfilePortal} from './features/account/PublicProfilePortal';
 import {consumeProfileAccountAction,readProfileAccountAction,subscribeProfileActions} from './receiz/profile-actions';
 import {BankDrive, GuestDrive} from './drive/BankDrive';
-import {driveRoute} from './drive/navigation';
+import {driveRoute,openDrive} from './drive/navigation';
+import type {Grant as DriveGrant} from './drive/model';
 import {driveInvitation} from './drive/invitation';
 import {pushRouteEntry} from './core/route-history';
 import {BankMark} from './components/BankMark';
@@ -89,6 +90,23 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
     scrollTo(0,0);
   },[]);
   const driveHome=useCallback(()=>leaveDrive(),[leaveDrive]);
+  const [arrival,setArrival]=useState<DriveGrant>();
+  const consume=useCallback(()=>setArrival(undefined),[]);
+  const enterDrive=async(item:DriveGrant,stay=false)=>{
+    if(driveRoute()!==item.id || account.opening || account.busy)return;
+    if(!account.identity){
+      if(account.error || invitation)throw Error("Open the original account to continue.");
+      await account.create(true);
+    }
+    if(stay||driveRoute()!==item.id)return;
+    setArrival(item);
+  };
+  useEffect(()=>{
+    if(!arrival)return;
+    if(!account.identity && !account.busy){consume();return;}
+    if(drive===arrival.id && account.identity)openDrive();
+    else if(drive!=="")consume();
+  },[arrival,account.identity,account.busy,drive,consume]);
   const businessEntry=useBusinessEntry(account,onBank);
   const meetingEntry=useMeetingEntry(account,onBank);
   useAssetEntry(account,onBank);
@@ -241,9 +259,9 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
         <div id="drive-image-action" style={{marginInlineStart:"auto"}}/>
       </header>
       <main className="main-panel" id="main-content">
-        {account.opening?<h1>{drive?'Shared with you':'Drive'}</h1>:
+        {account.opening?<InlineOpening label="Opening Drive"/>:
           invitation?<p role="alert">Use the original invitation with the invited account.</p>:
-          drive?<GuestDrive share={drive} onAccount={driveHome}/>:<><h1>Drive</h1><button className="secondary-button" onClick={driveHome}>Sign in to Drive</button></>}
+          drive?<>{account.error&&<p role="alert">{account.error}</p>}<GuestDrive share={drive} onEnter={enterDrive} onAccount={driveHome}/></>:<><h1>Drive</h1><button className="secondary-button" onClick={driveHome}>Sign in to Drive</button></>}
       </main>
     </div>;
   }
@@ -252,7 +270,7 @@ function BankApp({verifiedEmailMessage}:{verifiedEmailMessage?:EmailMessageObser
   }
   const dock=<RetainedBankNavigation onBank={onBank||drive!==null} panel={panel} navigate={navigate} deposit={()=>open({kind:'deposit'})}/>;
   return <><PublicProfilePortal identity={account.identity} userId={account.wallet?.userId??account.identity.walletReceivingAddress?.()??null} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} onRefresh={refreshAccountSources}/><PublicAssetTradePortal account={account}/><ConsoleShell identityImage={identityImage} active={onBank||drive!==null} panel={panel} onNavigate={navigate} onDeposit={() => open({ kind: 'deposit' })} onProfile={() => open({ kind: 'profile' })} onMessages={()=>open({kind:'messages'})} navigation={dock} appChrome={{updateAllowed:!sheet && !account.busy,heldPulse:account.wallet?.pulse?Number(account.wallet.pulse):undefined}}>
-    <BankDrive identity={account.identity} route={drive} onAccount={driveHome}/>
+    <BankDrive arrival={arrival} consume={consume} onEnter={enterDrive} identity={account.identity} route={drive} onAccount={driveHome}/>
     <div hidden={drive!==null||panel !== 'account'}><LiveAccount onCurrencies={()=>open({kind:'currencies'})} neuronOwner={account.identity} neuronsActive={onBank&&panel==='account'&&!sheet} onNeurons={()=>open({kind:'neurons'})} portfolio={investments.data} marketItems={publicMarket.catalog?.items??EMPTY_MARKET_ITEMS} receivedNotes={account.receivedNotes} walletHistory={account.walletHistory} historyComplete={account.historyComplete} showcase={showcase} wallet={account.wallet} busy={account.busy} error={account.error} observedAt={account.observedAt} syncPending={account.syncPending} onRefresh={() => void account.refresh()} onSend={() => open({ kind: 'send' })} onReceive={() => open({ kind: 'receive' })} onBalance={() => open({ kind: 'balance' })} onAvailability={() => open({kind:'balance',focus:'settlement'})} onAssets={() => navigate('assets')} onInvestments={() => { positions.current.assets=0; navigate('assets'); }} onLedger={() => navigate('ledger')} /></div>
     <div hidden={drive!==null||panel !== 'market'}><Market restoringY={positions.current.market} source={publicMarket} active={onBank && panel === 'market' && !creatingAsset} onAction={open}
       currencyManagement={{identity:account.identity,accountUid:account.wallet?.userId??account.identity.walletReceivingAddress?.()??null,onRefresh:refreshAccountSources}} /></div>

@@ -161,3 +161,36 @@ it('retains the owner Drive across repeat visits, reads locally once and does no
   expect(request).toHaveBeenCalledTimes(2);
  }finally{act(()=>root.unmount());reads.mockRestore();vi.unstubAllGlobals();}
 });
+
+it('keeps a My Drive shortcut when an older index returns and clears it on account change',async()=>{
+ const {IDBFactory}=await import('fake-indexeddb');
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ const {BankDrive}=await import('../src/drive/BankDrive');
+ const host=document.createElement('div'),root=createRoot(host);
+ const share={id:crypto.randomUUID(),title:'Shared studio',sender:'Creator',access:'public' as const,recipient:'',root:crypto.randomUUID(),items:[]};
+ const calls:string[]=[];
+ let finish!:()=>void;
+ const pending=new Promise<void>(resolve=>{finish=resolve;});
+ const make=(uid:string)=>({walletReceivingAddress:()=>uid,drive:async()=>({uid,brand:'Bankeiz',
+  request:async(body:{op:string;uid:string;share:string})=>{
+   calls.push(body.uid+'/'+body.op);
+   if(body.op==='pin'){
+    expect(body.share).toBe(share.id);
+    return Response.json({own:false});
+   }
+   if(uid==='first')await pending;
+   return Response.json({entries:[],incoming:[],grants:[]});
+  }})}) as unknown as OpenIdentity;
+ const owner=make('first');
+ try{
+  await act(async()=>{root.render(<BankDrive identity={owner} route="" arrival={share} onAccount={()=>{}}/>);});
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20));});
+  expect(host.textContent).toContain(share.title);
+  await act(async()=>{finish();await pending;});
+  expect(host.textContent).toContain(share.title);
+  expect(calls.filter(call=>call.endsWith('/pin'))).toEqual(['first/pin']);
+  expect(host.querySelectorAll('a[href*="'+share.id+'"]')).toHaveLength(1);
+  await act(async()=>{root.render(<BankDrive identity={make('second')} route="" onAccount={()=>{}}/>);});
+  expect(host.textContent).not.toContain(share.title);
+ }finally{finish();act(()=>root.unmount());vi.unstubAllGlobals();}
+});

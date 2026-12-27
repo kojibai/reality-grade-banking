@@ -7,7 +7,7 @@ import {
   descendants,
   fromBase64,
   heads,
-  lineage,
+  checkLineages,
   revision,
   toBase64,
   valid,
@@ -20,7 +20,7 @@ import {
   type Kind,
   type Opened,
 } from "./model";
-type Row = { copy?: boolean; key: string; uid: string; entry: Entry; ref?: string; pending?: boolean };
+type Row = { placement?: number; copy?: boolean; key: string; uid: string; entry: Entry; ref?: string; pending?: boolean };
 let db: Promise<IDBDatabase> | undefined;
 async function index() {
   return (db ??= new Promise<IDBDatabase>((yes, no) => {
@@ -69,10 +69,17 @@ export function download(blob: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+type Presentation = { original: Opened; body: string; html?: string };
+type Opening = {
+  work: Promise<Opened>;
+  complete?: boolean;
+  view?: { binding: string; work: Promise<Presentation>; ready?: Presentation };
+};
+
 export function createDrive(host: Host, share: string, update: () => void) {
   const { uid } = host,
     rows = new Map<string, Row>(),
-    opened = new Map<string, Promise<Opened>>(),
+    opened = new Map<string, Opening>(),
     sending = new Map<string, Promise<void>>();
   let incoming: Grant[] = [],
     grants: Grant[] = [],
@@ -107,7 +114,78 @@ export function createDrive(host: Host, share: string, update: () => void) {
       for (const next of children.get(r.entry.id + r.entry.sha) ?? []) separate.add(next);
     return [...separate].map((r) => r.entry);
   }
-  const entries = () => Array.from(rows.values(), (r) => r.entry);
+  const placements = new Map<string, number>();
+  const allEntries = () => Array.from(rows.values(), r => r.entry);
+  function filing() {
+    const all = allEntries();
+    const hidden = new Set<string>();
+    const children = new Map<string, string[]>();
+    for (const [id, version] of placements) if (version % 2) hidden.add(id);
+    if (!hidden.size) return { active: all, trash: [] as Entry[] };
+    for (const e of all) {
+      const group = children.get(e.parent) ?? [];
+      group.push(e.id);
+      children.set(e.parent, group);
+    }
+    for (const id of hidden) for (const child of children.get(id) ?? []) hidden.add(child);
+    return {
+      active: all.filter(e => !hidden.has(e.id)),
+      trash: heads(all.filter(e => hidden.has(e.id) && !hidden.has(e.parent))),
+    };
+  }
+  const entries = () => filing().active;
+  function observe(id: string, version: number) {
+    if (Number.isSafeInteger(version) && version > (placements.get(id) ?? 0)) placements.set(id, version);
+  }
+  async function rename(e: Entry, input: string) {
+    check();
+    if (share || !uid || !rows.has(key(e)) || e.kind === "note") throw Error("Open your own Drive.");
+    let name = input.trim();
+    if (!clean(name)) throw Error("Choose a name without slashes.");
+    const extension = e.kind === "file" || e.kind === "document" ? e.name.match(/\.[^.]+$/)?.[0] : "";
+    if (extension && !name.endsWith(extension)) name += extension;
+    if (!clean(name)) throw Error("Choose a shorter name.");
+    if (name === (e.alias ?? e.name)) return;
+    await flush(new Set([e.id]));
+    const revision = e.nameRevision ?? 0;
+    const result = await send({op:"rename", id:e.id, name, revision});
+    if (result.revision !== revision + 1 || result.name !== name) throw Error("Check for changes in Drive.");
+    await merge(allEntries().filter(item => item.id === e.id).map(item =>
+      ({...item, alias:name, nameRevision:result.revision})));
+  }
+  async function relocate(e:Entry, parent:string, confirmShared=false):Promise<boolean> {
+    check();
+    if (share || !uid || !rows.has(key(e)) || e.kind==="note") throw Error("Open your own Drive.");
+    const branch=descendants(e.id,entries());
+    if (branch.has(parent)) throw Error("Choose a folder outside this one.");
+    if (parent===e.parent) return true;
+    await flush(new Set([e.id,parent]));
+    const result=await send({op:"relocate", id:e.id, parent, revision:e.moveRevision??0, confirmShared});
+    if (result.confirmShared) return false;
+    if (!Number.isSafeInteger(result.revision) || result.parent!==parent) throw Error("Check for changes in Drive.");
+    grants=grants.map(g=>{
+      if(branch.has(g.root)) return g;
+      if(g.items.includes(parent) && g.live && !e.privateInFolder && !e.readOnly) return g;
+      return {...g,items:g.items.filter(id=>!branch.has(id))};
+    });
+    await merge(allEntries().filter(item=>item.id===e.id).map(item=>({...item,parent,moveRevision:result.revision})));
+    // Read back the exact scope, including private exclusions inside a moved folder.
+    void pull().catch(()=>{});
+    return true;
+  }
+  async function move(e: Entry, restore: boolean) {
+    check();
+    if (share || !uid || !rows.has(key(e)) || e.kind === "note") throw Error("Open your own Drive.");
+    const revision = placements.get(e.id) ?? 0;
+    if (Boolean(revision % 2) !== restore) throw Error("Check for changes in Drive.");
+    await flush(new Set([e.id]));
+    const result = await send({ op: restore ? "restore" : "trash", id: e.id, revision });
+    if (result.revision !== revision + 1) throw Error("Check for changes in Drive.");
+    const branch = descendants(e.id, allEntries());
+    grants = grants.filter(g => !branch.has(g.root)).map(g => ({ ...g, items: g.items.filter(id => !branch.has(id)) }));
+    attempted = undefined;
+    await merge([], { [e.id]: result.revision });
+  }
   const send = async (body: Record<string, unknown>) => {
     check();
     const r = await host.request({ share, ...body, uid });
@@ -122,16 +200,36 @@ export function createDrive(host: Host, share: string, update: () => void) {
       );
     return r.json();
   };
+  function completed(slot: Opening) {
+    slot.complete = true;
+    if (opened.size <= 12) return;
+    for (const [sha, entry] of opened) {
+      if (entry.complete && entry !== slot) opened.delete(sha);
+      if (opened.size <= 12) break;
+    }
+  }
   const remember = (e: Entry, work: Promise<Opened>) => {
-    if (opened.size >= 12) opened.delete(opened.keys().next().value!);
-    opened.set(e.sha, work);
-    void work.catch(() => opened.delete(e.sha));
+    const slot: Opening = { work };
+    opened.set(e.sha, slot);
+    // Evict resolved entries only. An active read must always be joinable.
+    void work.then(() => {
+      if (opened.get(e.sha) !== slot) return;
+      completed(slot);
+    }, () => {
+      if (opened.get(e.sha) === slot) opened.delete(e.sha);
+    });
     return work;
   };
   function open(e: Entry) {
     check();
+    if (!rows.has(key(e))) throw Error("Missing item.");
+    const prior = opened.get(e.sha);
+    if (prior) {
+      opened.delete(e.sha);
+      opened.set(e.sha, prior);
+      return prior.work;
+    }
     return (
-      opened.get(e.sha) ??
       remember(
         e,
         (async () => {
@@ -164,6 +262,34 @@ export function createDrive(host: Host, share: string, update: () => void) {
       )
     );
   }
+  // The verified bytes belong to the digest. A decoded revision also
+  // belongs to its exact placement, predecessor, citation and room.
+  const binding = (e: Entry) => e.kind === "file" ? "file" : revision(e, "");
+  function presented(e: Entry) {
+    if (!active || !rows.has(key(e))) return;
+    const view = opened.get(e.sha)?.view;
+    return view?.binding === binding(e) ? view.ready : undefined;
+  }
+  async function present(e: Entry): Promise<Presentation> {
+    const source = open(e);
+    const slot = opened.get(e.sha)!;
+    const coordinate = binding(e);
+    if (slot.view?.binding === coordinate) return slot.view.work;
+    const view: NonNullable<Opening["view"]> = {
+      binding: coordinate,
+      work: source.then(async original => {
+        const body = e.kind === "file" ? "" : await content(e, original.payload);
+        const html = e.kind === "file" && (/\.html?$/i.test(original.name) || /^text\/html\b/.test(original.type))
+          ? await original.payload.text() : undefined;
+        check();
+        if (!rows.has(key(e))) throw Error("Missing item.");
+        return view.ready = { original, body, html };
+      }),
+    };
+    slot.view = view;
+    void view.work.catch(() => { if (slot.view === view) delete slot.view; });
+    return view.work;
+  }
   function publish(r: Row, catalog = rows): Promise<void> {
     if (!r.pending) return Promise.resolve();
     const prior = sending.get(r.key);
@@ -191,7 +317,8 @@ export function createDrive(host: Host, share: string, update: () => void) {
       if (result.entry.sha !== e.sha) throw Error("Source mismatch.");
       const done = {
         ...r,
-        entry: share ? { ...result.entry, parent: e.parent } : result.entry,
+        entry: { ...result.entry, ...(share ? {parent:e.parent} : {}),
+          ...(e.alias ? {alias:e.alias, nameRevision:e.nameRevision} : {}) },
         pending: false,
       };
       await persist(done);
@@ -219,23 +346,58 @@ export function createDrive(host: Host, share: string, update: () => void) {
       }
     if (failed) throw failed;
   }
-  let stamp = "";
-  async function changes() {
-    const result = await send({ op: "changes", stamp });
+  let stamp = "", firstStamp = "";
+  let refreshing: Promise<void> | undefined;
+  function changes() {
+    return refreshing ??= refresh().finally(() => { refreshing = undefined; });
+  }
+  async function refresh() {
+    const result = await send({ op: "changes", stamp, ...(firstStamp ? {firstStamp} : {}) });
     check();
     if (result.grant) grant = result.grant;
-    if (result.entries) await merge(result.entries);
+    if (result.entries) await merge(result.entries, result.placements);
+    if (firstStamp) {
+      firstStamp = "";
+      update();
+    }
     stamp = result.stamp;
   }
-  async function pull() {
-    const data = (await send({ op: "index" })) as Catalog & { grant?: Grant };
+  // A shortcut uses the existing incoming grants. It conveys no copy or
+  // download rights, and opening it still requires current access.
+  let linking: Grant | undefined;
+  async function pin(item: Grant) {
+    check();
+    if (share || !uid) throw Error("Open your own Drive.");
+    if (incoming.some(g => g.id === item.id) || grants.some(g => g.id === item.id)) return;
+    linking = item;
+    update();
+    try {
+      const result = await send({op:"pin", share:item.id});
+      if (!result.own) incoming = [item, ...incoming.filter(g => g.id !== item.id)];
+    } finally {
+      if (linking === item) linking = undefined;
+      if (active) update();
+    }
+  }
+  async function pull(previous = incoming) {
+    const data = (await send({ op: "index", ...(share ? {firstFolder:true} : {}) })) as
+      Catalog & { grant?: Grant; placements?: Record<string, number>; stamp?: string; firstStamp?: string };
     check();
     grant = data.grant;
     grants = data.grants || [];
-    incoming = data.incoming || [];
-    await merge(data.entries);
+    // An older index response must not drop a shortcut saved during the read.
+    const delivered = data.incoming || [];
+    if (previous === incoming) incoming = delivered;
+    else {
+      const known = new Set([...previous, ...delivered].map(item => item.id));
+      incoming = [...incoming.filter(item => !known.has(item.id)), ...delivered];
+    }
+    stamp = data.stamp ?? "";
+    firstStamp = data.firstStamp ?? "";
+    await merge(data.entries, data.placements);
+    if (firstStamp) void changes().catch(() => { /* Retried by live refresh or the next folder action. */ });
   }
-  async function merge(entries: Entry[]) {
+  async function merge(entries: Entry[], revisions?: Record<string, number>) {
     if (share && grant) {
       const permitted = new Set(grant.items);
       for (const [k, r] of rows) {
@@ -250,10 +412,27 @@ export function createDrive(host: Host, share: string, update: () => void) {
       if (!valid(e)) throw Error("Drive could not read a placement.");
       const k = key(e),
         old = rows.get(k);
-      if (!old || old.pending) {
-        const row = { ...old, uid, key: k, entry: e, pending: false };
+      if (!old || old.pending || (e.nameRevision ?? 0) > (old.entry.nameRevision ?? 0) ||
+          (e.moveRevision??0) > (old.entry.moveRevision??0)) {
+        const entry = {...e};
+        if (old && (old.entry.nameRevision??0) > (e.nameRevision??0))
+          Object.assign(entry,{alias:old.entry.alias,nameRevision:old.entry.nameRevision});
+        if (old && (old.entry.moveRevision??0) > (e.moveRevision??0))
+          Object.assign(entry,{parent:old.entry.parent,moveRevision:old.entry.moveRevision});
+        const row = { ...old, uid, key: k, entry, pending: false };
         rows.set(k, row);
         changed.push(row);
+      }
+    }
+    if (!share && revisions) {
+      for (const [id, version] of Object.entries(revisions)) observe(id, version);
+      if (placements.size) for (const r of rows.values()) {
+        const version = placements.get(r.entry.id);
+        if (version && r.placement !== version) {
+          r.placement = version;
+          if (version % 2) opened.delete(r.entry.sha);
+          changed.push(r);
+        }
       }
     }
     update();
@@ -277,7 +456,10 @@ export function createDrive(host: Host, share: string, update: () => void) {
     }
     if (!share && uid) {
       for (const r of await read(uid)) {
-        if (r.uid === uid && valid(r.entry) && key(r.entry) === r.key) rows.set(r.key, r);
+        if (r.uid === uid && valid(r.entry) && key(r.entry) === r.key) {
+          rows.set(r.key, r);
+          if (r.placement) observe(r.entry.id, r.placement);
+        }
       }
       check();
       update();
@@ -288,9 +470,12 @@ export function createDrive(host: Host, share: string, update: () => void) {
     return starting ??= reconcile().finally(()=>{starting=undefined;});
   }
   async function reconcile(){
+    // A tap can save a shortcut while IndexedDB is opening, before the
+    // initial catalog request even starts.
+    const previous = incoming;
     await restoreRows();
     if (uid || share) {
-      await pull();
+      await pull(previous);
       await flush();
     }
   }
@@ -309,7 +494,8 @@ export function createDrive(host: Host, share: string, update: () => void) {
     if (
       !uid ||
       prior?.readOnly ||
-      (share && (kind === "note" ? !grant?.discussion : !prior || grant?.access !== "edit"))
+      (share && (kind === "note" ? !grant?.discussion : prior ? grant?.access !== "edit" :
+        !(grant?.canAdd && kind === "file" && parent === grant.root)))
     )
       throw Error("View only.");
     if (!clean(name)) throw Error("Choose a name without slashes.");
@@ -348,6 +534,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
       parent,
       kind,
       name,
+      ...(prior?.alias ? {alias:prior.alias,nameRevision:prior.nameRevision} : {}),
       ...(prior?.privateInFolder || (parent && privateInFolder) ? { privateInFolder: true } : {}),
       historyHead: source.historyHead,
       artifactId: source.artifactId,
@@ -365,6 +552,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     check();
     rows.set(r.key, r);
     remember(e, Promise.resolve(source));
+    if (e.kind !== "folder" && e.size <= 512 * 1024) void present(e).catch(() => {});
     if (share) {
       update();
       try {
@@ -429,6 +617,11 @@ export function createDrive(host: Host, share: string, update: () => void) {
     update();
     return result;
   }
+  async function contributors(link:Grant, mode:Grant["addMode"], people:string[]) {
+    const result = await send({op:"contributors", share:link.id, mode, people, revision:link.addRevision ?? 0});
+    grants = grants.map(g => g.id === link.id ? result.grant : g);
+    update();
+  }
   async function followFolder(id: string) {
     const result = await send({ op: "followFolder", share: id });
     grants = grants.map(g => g.id === id ? result.grant : g);
@@ -447,18 +640,20 @@ export function createDrive(host: Host, share: string, update: () => void) {
     update();
   }
   async function archive(root?: Entry, portable = false, progress?: (message:string)=>void) {
+    if (firstStamp) await changes();
     if (share && (!root || !grant?.download || !grant.items.includes(root.id))) throw Error("This is view only.");
     const { default: JSZip } = await import("jszip");
-    const all = entries(),
+    const all = root ? entries() : allEntries(),
       zip = new JSZip(),
       chosen = root ? descendants(root.id, all) : null;
     const selected = all.filter((e) => !chosen || (e.kind !== "note" && chosen.has(e.id)
       && (!share || (grant?.items.includes(e.id) && !rows.get(key(e))?.pending))));
     if (root && selected.some((e) => e.readOnly && !e.download))
       throw Error("This folder contains view-only items.");
+    checkLineages(selected);
     const files = new Map<string, Entry>();
     for (const e of selected) {
-      lineage(e, selected);
+
       if (!files.has(e.sha)) {
         files.set(e.sha, e);
       }
@@ -477,7 +672,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
       JSON.stringify({
         schema: "receiz.drive.export.v1",
         uid: portable ? "" : uid,
-        ...(portable ? { sharedRoot: root!.id } : {}),
+        ...(portable ? { sharedRoot: root!.id } : !root && placements.size ? { placements: Object.fromEntries(placements) } : {}),
         entries: selected.map(e => ({
           ...e,
           ...(e.id === root?.id ? {parent:""} : {}),
@@ -488,34 +683,82 @@ export function createDrive(host: Host, share: string, update: () => void) {
     return zip.generateAsync({ type: "uint8array", compression: "STORE" });
   }
   async function backup(root?: Entry, progress?: (message:string)=>void) {
+    if (firstStamp) await changes();
     if (share && (!grant?.download || !root || root.id !== grant.root)) throw Error("This is view only.");
     if (!share && root) throw Error("Open the shared link first.");
-    const native = await import("./native");
+    check();
+    if (!root) await restoreRows();
+    // One fully inspected PNG per mounted Drive. Match the exact signed-in
+    // owner, entries, names, filing revisions and admitted share scope.
+    const snapshot = () => JSON.stringify([root ? share : host.owner(), grant, allEntries(), [...placements],
+      share ? [...rows.values()].filter(r => r.pending).map(r => r.key) : []]);
+    const key = snapshot();
+    if (imageJob?.key === key) return imageJob.work;
+    const work = renderImage(root, progress).then(file => {
+      check();
+      if (key !== snapshot()) throw Error("Drive changed. Open the image again for the latest version.");
+      return file;
+    });
+    imageJob = {key, work};
+    void work.catch(() => { if (imageJob?.work === work) imageJob = undefined; });
+    return work;
+  }
+  let imageJob: {key:string; work:Promise<File>} | undefined;
+  async function renderImage(root?:Entry, progress?:(message:string)=>void) {
+    const nativeModule = import("./native");
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
     canvas.height = 1080;
     const c = canvas.getContext("2d")!;
-    c.fillStyle = "#102139";
+    const sky = c.createRadialGradient(515,310,50,540,480,820);
+    sky.addColorStop(0, "#264976");
+    sky.addColorStop(.6, "#10233f");
+    sky.addColorStop(1, "#061324");
+    c.fillStyle = sky;
     c.fillRect(0, 0, 1080, 1080);
+    c.lineWidth=2;
+    c.strokeStyle="#badbff55";
+    c.beginPath();
+    c.roundRect(32,32,1016,1016,65);
+    c.stroke();
+    c.textAlign="center";
+    c.fillStyle="#b4d8ff";
+    c.font="600 30px system-ui";
+    c.fillText(host.brand.toUpperCase().split("").join(" ") + "   /   D R I V E",540,125);
     const icon = new Image();
     icon.src = "/drive-assets/studio.webp";
-    try {
-      await icon.decode();
-      c.drawImage(icon, 140, 120, 800, 532);
-    } catch {
-      /* Optional cover art cannot gate recovery. */
+    // Fetch the illustration alongside the files. Optional art cannot
+    // hold back recovery when the device is offline.
+    void icon.decode().catch(() => {});
+    const [native, bytes] = await Promise.all([nativeModule, archive(root, !!share, progress)]);
+    if (icon.complete && icon.naturalWidth) c.drawImage(icon, 160, 140, 760, 505);
+    else {
+      c.fillStyle = "#93dcf3";
+      c.font = "bold 84px system-ui";
+      c.textAlign = "center";
+      c.fillText(host.brand, 540, 470);
     }
     c.fillStyle = "#fff";
     c.textAlign = "center";
     c.font = "80px Georgia";
-    c.fillText(root?.name || host.brand + " Drive", 540, 780, 960);
+    const title = root?.alias || root?.name || "My Drive";
+    let size=80;
+    while (size > 46 && c.measureText(title).width > 900) c.font = (--size) + "px Georgia";
+    const chars=Array.from(title);
+    while (chars.length && c.measureText(chars.join("")+"…").width > 900) chars.pop();
+    c.fillText(chars.join("") + (chars.length < Array.from(title).length ? "…" : ""), 540, 737);
+    c.fillStyle="#c5defb";
     c.font = "32px system-ui";
     const count = entries().filter(e => !share || (grant?.items.includes(e.id) && !rows.get(key(e))?.pending));
-    c.fillText(heads(count).length + " items · " + count.length + " proofs", 540, 866);
+    const n = heads(count).length;
+    c.fillText(n + (n===1 ? " item" : " items") + "   ·   " + count.length + (count.length===1 ? " proof" : " proofs"), 540, 815);
+    c.fillStyle="#9cdddb";
+    c.font="600 26px system-ui";
+    c.fillText("S E A L E D    /    P N G",540,965);
     const art = await new Promise<Blob>((yes, no) =>
       canvas.toBlob((b) => (b ? yes(b) : no(Error("Image export failed.")))),
     );
-    const png = native.pack(new Uint8Array(await art.arrayBuffer()), await archive(root, !!share, progress));
+    const png = native.pack(new Uint8Array(await art.arrayBuffer()), bytes);
     progress?.("Sealing Drive image…");
     check();
     if (root) {
@@ -527,8 +770,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
       const source = await native.admit(file);
       await inspect(source.opened, false, root.id);
       check();
-      download(file, root.name + ".png");
-      return;
+      return new File([file], (root.alias ?? root.name) + ".png", {type:"image/png"});
     }
     const proof = await native.prepare(
       new File([new Uint8Array(png)], "Drive.png", { type: "image/png" }),
@@ -539,9 +781,9 @@ export function createDrive(host: Host, share: string, update: () => void) {
     );
     await inspect(proof.opened, false);
     check();
-    download(proof.opened.file, "Drive.png");
+    return new File([proof.opened.file], "Drive.png", {type:"image/png"});
   }
-  async function inspect(image: Opened, restore: boolean, expectedRoot?: string) {
+  async function inspect(image: Opened, restore: boolean | "select", expectedRoot?: string) {
     const native = await import("./native");
     const zip = await native.archiveContents(new Uint8Array(await image.payload.arrayBuffer()));
     const snapshot = JSON.parse(new TextDecoder().decode(zip.get("drive.json")));
@@ -562,7 +804,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
         all.some(e => e.kind==="note" || !branch.has(e.id) || e.readOnly !== true || e.reuse || !e.download))
         throw Error("Incomplete shared folder.");
     }
-    const occupied = new Set(entries().map(e=>e.id));
+    const occupied = new Set(allEntries().map(e=>e.id));
     const staged: Row[] = [];
     const folders = new Map(all.filter((e) => e.kind === "folder").map((e) => [e.id, e.parent]));
     for (const id of folders.keys()) {
@@ -574,15 +816,19 @@ export function createDrive(host: Host, share: string, update: () => void) {
         path = folders.get(path) || "";
       }
     }
+    checkLineages(all);
+    const ids = new Set(all.map(e => e.id));
+    const verified = new Map<string, Blob>();
     for (const e of all) {
-      lineage(e, all);
-      if (e.parent && !all.some((p) => p.id === e.parent && (e.kind === "note" || p.kind === "folder")))
+      if (e.parent && !(e.kind === "note" ? ids : folders).has(e.parent))
         throw Error("Missing folder.");
       const bytes = zip.get("originals/" + e.sha);
       if (!bytes) throw Error("Missing original.");
-      const blob = new Blob([new Uint8Array(bytes)]);
-      if (blob.size !== e.size || (await digest(blob)) !== e.sha) throw Error("Incomplete image.");
-      if (!restore || rows.get(key(e))?.ref) continue;
+      const prior = verified.get(e.sha);
+      const blob = prior ?? new Blob([new Uint8Array(bytes)]);
+      if (blob.size !== e.size || (!prior && (await digest(blob)) !== e.sha)) throw Error("Incomplete image.");
+      verified.set(e.sha, blob);
+      if (restore !== true || rows.get(key(e))?.ref) continue;
       if (portable && occupied.has(e.id)) throw Error("This folder already has a different version in Drive.");
       const s = await native.admit(new File([blob], e.filename, { type: e.mime }), e.sha);
       await content(e, s.opened.payload);
@@ -590,17 +836,40 @@ export function createDrive(host: Host, share: string, update: () => void) {
         key: key(e),
         entry: rows.get(key(e))?.entry || e,
         uid,
+        ...(!portable && !occupied.has(e.id) && Number.isSafeInteger(snapshot.placements?.[e.id])
+          ? { placement: snapshot.placements[e.id] } : {}),
         ref: s.reference,
         pending: !rows.has(key(e)),
         ...(portable ? {copy:true} : {}),
       });
     }
     check();
+    if (restore === "select") {
+      // Only an explicit selection is published. Never upload the backup,
+      // notes, Trash or view-only content to a public folder.
+      const hidden = new Set<string>();
+      if (!portable) for (const [id, value] of Object.entries(snapshot.placements ?? {}))
+        if (Number(value) % 2) for (const child of descendants(id,all)) hidden.add(child);
+      return heads(all).filter(e => !hidden.has(e.id) && (e.kind === "document" || e.kind === "file") &&
+        (!e.readOnly || e.download)).map(e=>({
+          name:e.alias ?? e.name, sha:e.sha,
+          file:new File([verified.get(e.sha)!],e.filename,{type:e.mime}),
+        }));
+    }
     if (restore) {
       await write(staged);
-      for (const r of staged) rows.set(r.key, r);
+      for (const r of staged) {
+        rows.set(r.key, r);
+        if (r.placement) observe(r.entry.id, r.placement);
+      }
       update();
     }
+  }
+  async function selectImage(file: File) {
+    if (!uid || !share || !grant?.canAdd) throw Error("View only.");
+    const native = await import("./native");
+    const source = await native.admit(file);
+    return (await inspect(source.opened, "select")) ?? [];
   }
   async function restore(file: File) {
     const native = await import("./native");
@@ -617,6 +886,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     void flush(new Set(saved.map(row=>row.entry.id))).catch(()=>{if(active)update();});
   }
   async function saveCopy(personalDrive?:{acceptCopies:typeof acceptCopies}) {
+    if (firstStamp) await changes();
     if (!grant?.keep || !uid) throw Error("Open your account first.");
     const saved = await read(uid);
     const staged: Row[] = [];
@@ -655,6 +925,13 @@ export function createDrive(host: Host, share: string, update: () => void) {
   }
   return {
     drafts,
+    pin,
+    get openingChildren() { return Boolean(firstStamp); },
+    filing,
+    rename,
+    relocate,
+    move,
+    pendingItem: (e: Entry) => !!rows.get(key(e))?.pending,
     async recover(e: Entry) {
       if (!drafts().some((x) => x === e)) throw Error("This change is already delivered.");
       const original = await open(e);
@@ -677,24 +954,29 @@ export function createDrive(host: Host, share: string, update: () => void) {
     add,
     entries,
     open,
+    presented,
+    present,
     flush,
     archive,
     backup,
     restore,
+    selectImage,
     shareWith,
     followFolder,
+    contributors,
     exclude,
     retryMessage,
     revoke,
     close() {
       active = false;
       opened.clear();
+      imageJob = undefined;
     },
     get grants() {
       return grants;
     },
     get incoming() {
-      return incoming;
+      return linking ? [linking, ...incoming.filter(g => g.id !== linking?.id)] : incoming;
     },
     get grant() {
       return grant;

@@ -1,19 +1,18 @@
 import { useEffect, useState } from "react";
 import type { Opened } from "./model";
 
-type Preview = { html?: string; text?: string; image?: string; paths?: string[]; binary?: boolean };
+type Preview = { text?: string; image?: string; paths?: string[]; binary?: boolean };
 const plain = /\.(?:txt|md|markdown|jsonl?|ya?ml|xml|svg|toml|log|ini|env|py|rb|sh|m?js|cjs|[jt]sx?|css|sql|rs|c|h|cpp|java|go|tex|diff|patch|license)$/i;
 const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; worker-src blob:; style-src 'unsafe-inline' data:; img-src blob: data:; media-src blob: data:; font-src data:; connect-src blob: data:; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><script>try{void navigator.serviceWorker}catch{delete Navigator.prototype.serviceWorker}</script>`;
 
-export function FilePreview({original}: { original: Opened }) {
+export function FilePreview({original, html}: { original: Opened; html?: string }) {
   const [preview, display] = useState<Preview>();
   const [source, showSource] = useState(false);
   useEffect(() => {
+    if (html !== undefined) return;
     let live = true, image = "";
     async function inspect(): Promise<Preview> {
       const {payload, type, name} = original;
-      const html = /\.html?$/i.test(name) || /^text\/html\b/.test(type);
-      if (html) return {html: await payload.text()};
       const header = new Uint8Array(await payload.slice(0,4).arrayBuffer());
       if (header[0] === 80 && header[1] === 75 && header[2] === 3 && header[3] === 4) {
         const { previewArchive } = await import("./native");
@@ -34,15 +33,15 @@ export function FilePreview({original}: { original: Opened }) {
     }
     void inspect().then(result => { if(live)display(result); }).catch(()=>{if(live)display({});});
     return () => { live = false; if(image) URL.revokeObjectURL(image); };
-  },[original]);
-  if (!preview) return <p role="status">Opening preview…</p>;
-  if (preview.html !== undefined) return <div className="dv-html">
+  },[original, html]);
+  if (html !== undefined) return <div className="dv-html">
     <button type="button" onClick={()=>showSource(!source)}>{source ? "Run page" : "View source"}</button>
-    {source ? <pre className="dv-code">{preview.html.slice(0,512*1024)}</pre> :
+    {source ? <pre className="dv-code">{html.slice(0,512*1024)}</pre> :
       <iframe sandbox="allow-scripts" referrerPolicy="no-referrer" title={original.name}
         allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'"
-        srcDoc={"<!doctype html>"+policy+preview.html}/>}
+        srcDoc={"<!doctype html>"+policy+html}/>}
   </div>;
+  if (!preview) return <p role="status">Opening preview…</p>;
   if (preview.paths) return <>
     {preview.image && <img className="dv-picture" alt="Embedded preview" src={preview.image}/>}
     <details open={!preview.image}><summary>{preview.paths.length} archive entries</summary>

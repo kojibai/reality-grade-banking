@@ -8,6 +8,9 @@ export type Citation = {
 };
 export type Kind = "note" | "folder" | "file" | "link" | "document";
 export type Entry = {
+  alias?: string;
+  nameRevision?: number;
+  moveRevision?: number;
   historyHead?: string;
   artifactId?: string;
   documentOwner?: string;
@@ -31,6 +34,11 @@ export type Entry = {
 };
 export type Options = { live?: boolean; reuse?: boolean; download?: boolean; keep?: boolean; discussion?: boolean };
 export type Grant = Options & {
+  addMode?: "off" | "anyone" | "selected";
+  addRevision?: number;
+  people?: string[];
+  canAdd?: boolean;
+  title?: string;
   id: string;
   root: string;
   access: "view" | "edit" | "public";
@@ -89,6 +97,8 @@ export const clean = (s: string) =>
 export function valid(e: Entry) {
   return (
     !!e &&
+    (e.moveRevision===undefined || (Number.isSafeInteger(e.moveRevision) && e.moveRevision>0)) &&
+    (e.alias === undefined || (clean(e.alias) && Number.isSafeInteger(e.nameRevision) && e.nameRevision! > 0)) &&
     (!e.basis ||
       (uuid.test(e.basis.id) &&
         hash.test(e.basis.sha) &&
@@ -152,6 +162,25 @@ export async function content(e: Entry, payload: Blob) {
   if (typeof data.body !== "string" || revision(e, data.body) !== raw)
     throw Error("This revision does not match its sealed source.");
   return e.kind === "link" ? address(data.body) : (data.body as string);
+}
+// Check each predecessor once for a complete export or restore. Multiple
+// successors of the same predecessor remain separate verified branches.
+export function checkLineages(entries: Entry[]) {
+  const index = new Map(entries.map(e => [e.id + e.sha, e]));
+  const complete = new Set<Entry>();
+  for (const entry of entries) {
+    let cursor = entry;
+    const branch = new Set<Entry>();
+    while (!complete.has(cursor)) {
+      if (branch.has(cursor)) throw Error("Missing earlier proof.");
+      branch.add(cursor);
+      if (!cursor.previous) break;
+      const previous = index.get(cursor.id + cursor.previous);
+      if (!previous) throw Error("Missing earlier proof.");
+      cursor = previous;
+    }
+    for (const e of branch) complete.add(e);
+  }
 }
 export function lineage(row: Entry, all: Entry[]) {
   const byHash = new Map(all.filter((e) => e.id === row.id).map((e) => [e.sha, e]));

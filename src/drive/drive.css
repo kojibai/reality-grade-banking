@@ -660,3 +660,50 @@
 .dv[data-shared] .dv-list [data-format="html"] { background:color-mix(in srgb,#10aa91 17%,var(--paper));color:color-mix(in srgb,#08aa9e 56%,var(--ink)); }
 .dv[data-shared] .dv-list [data-format="fcstd"] { background:color-mix(in srgb,#9560d0 18%,var(--paper));color:color-mix(in srgb,#9663df 55%,var(--ink)); }
 .dv .dv-record summary svg { vertical-align:middle; margin-inline-end:6px; }
+
+.dv .dv-opening {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:80px;
+  font-size:15px;
+  font-weight:550;
+  color:var(--faint);
+}
+.dv .dv-opening svg {color:var(--accent)}
+@media (prefers-reduced-motion:no-preference) {
+  .dv .dv-opening svg { animation:dv-open 1.25s ease-in-out infinite alternate }
+  @keyframes dv-open { from { opacity:.42 } to { opacity:1 } }
+}
+
+.dv .dv-image-stage {text-align:center}
+.dv .dv-image-frame {
+  display:grid; place-items:center; padding:clamp(14px,3.5vh,32px); border-radius:20px;
+  background:radial-gradient(ellipse at 48% 18%,color-mix(in srgb,var(--accent) 13%,var(--fill)),var(--fill));
+  border:1px solid var(--line); color:var(--accent);
+}
+.dv .dv-image-frame img, .dv .dv-image-frame > svg {
+  width:min(100%,34dvh,300px); height:auto; aspect-ratio:1; border-radius:16px;
+}
+.dv .dv-image-frame img {box-shadow:0 12px 26px #06143738; -webkit-touch-callout:default}
+.dv .dv-image-frame > svg {box-sizing:border-box;padding:10dvh;max-height:34dvh}
+.dv .dv-image-stage strong {display:flex;gap:7px;align-items:center;justify-content:center;margin:16px 0 4px;font-size:14px}
+.dv .dv-image-stage strong svg {color:var(--accent)}
+.dv .dv-image-stage p {font-size:14px;line-height:1.5;color:var(--faint);margin:14px auto 0;max-width:36ch}
+.dv .dv-image-stage .dv-action {justify-content:center}
+
+.dv [draggable=true] img {-webkit-user-drag:none}
+.dv [data-drop=true], .dv [data-touch-drop=true] {
+  outline:2px solid var(--accent); outline-offset:-2px;
+  background:color-mix(in srgb,var(--accent) 13%,var(--raised));border-radius:16px;
+}
+.dv .dv-settings label.dv-scope input[type=radio] {width:20px;height:20px;min-height:20px;flex:none;accent-color:var(--accent)}
+
+.dv [draggable=true] {-webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
+.dv [data-lifted=true] {opacity:.42}
+.dv .dv-lift {
+  position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none;box-sizing:border-box;
+  width:186px;padding:14px 16px;border-radius:16px;background:var(--raised);color:var(--ink);
+  border:1px solid var(--accent);box-shadow:0 10px 34px #06163340;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:600;
+}
