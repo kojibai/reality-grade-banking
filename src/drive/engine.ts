@@ -239,7 +239,11 @@ export function createDrive(host: Host, share: string, update: () => void) {
     if (!share && changed.length) await write(changed);
     if (share && uid) for (const r of changed) if (r.ref) await persist(r);
   }
-  async function start() {
+  let restoring: Promise<void> | undefined;
+  function restoreRows(){
+    return restoring ??= readRows().catch(error=>{restoring=undefined;throw error;});
+  }
+  async function readRows() {
     if (share && uid) {
       for (const r of await read(scope)) {
         if (r.uid !== scope || !r.pending || !r.ref || !valid(r.entry) || r.key !== draftKey(key(r.entry)))
@@ -257,6 +261,13 @@ export function createDrive(host: Host, share: string, update: () => void) {
       check();
       update();
     }
+  }
+  let starting: Promise<void> | undefined;
+  function start(){
+    return starting ??= reconcile().finally(()=>{starting=undefined;});
+  }
+  async function reconcile(){
+    await restoreRows();
     if (uid || share) {
       await pull();
       await flush();
@@ -517,7 +528,15 @@ export function createDrive(host: Host, share: string, update: () => void) {
     if (source.opened.owner !== host.owner()) throw Error("Open the identity that created this Drive image.");
     await inspect(source.opened, true);
   }
-  async function saveCopy() {
+  async function acceptCopies(saved:Row[]){
+    if(share||!uid||saved.some(row=>row.uid!==uid||!row.copy||row.key!==key(row.entry)))throw Error("Account changed.");
+    await restoreRows();
+    check();
+    for(const row of saved)if(!rows.has(row.key))rows.set(row.key,row);
+    update();
+    void flush(new Set(saved.map(row=>row.entry.id))).catch(()=>{if(active)update();});
+  }
+  async function saveCopy(personalDrive?:{acceptCopies:typeof acceptCopies}) {
     if (!grant?.keep || !uid) throw Error("Open your account first.");
     const saved = await read(uid);
     const staged: Row[] = [];
@@ -535,6 +554,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     }
     check();
     await write(staged);
+    if(personalDrive)return personalDrive.acceptCopies(staged);
     // A saved copy belongs to the personal catalog. Never replace the active
     // editor's placement or send its writes under the personal copy's scope.
     const personal = new Map([...saved, ...staged].map((r) => [r.key, r]));
@@ -570,7 +590,9 @@ export function createDrive(host: Host, share: string, update: () => void) {
     postNote,
     fork,
     saveCopy,
+    acceptCopies,
     start,
+    restoreRows,
     pull,
     add,
     entries,

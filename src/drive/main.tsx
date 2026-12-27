@@ -1,10 +1,4 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import "../styles/tokens.css";
-import "../styles/appearance.css";
-import BankDrive from "./BankDrive";
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <BankDrive />
-  </StrictMode>,
-);
+import {mountBank} from "../mountBank";
+
+// Give direct links their own offline document, with the same console entry.
+mountBank();

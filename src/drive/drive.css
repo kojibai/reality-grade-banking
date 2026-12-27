@@ -1,46 +1,21 @@
 .dv {
-  --paper: #fcfbf8;
-  --ink: #14243d;
-  --faint: #50617a;
-  --line: #d6dce6;
-  --fill: #edf1f7;
-  --accent: #244dcb;
-  --on: #fff;
-  --raised: #fff;
-  background: var(--paper);
+  --paper: var(--bg);
+  --ink: var(--navy);
+  --faint: var(--bank-text-secondary, #53647a);
+  --line: var(--bank-line, #e2e8ee);
+  --fill: var(--bank-surface-subtle, #f0f3f7);
+  --accent: var(--bank-action, #244dcb);
+  --on: var(--bank-action-text, white);
+  --raised: var(--bank-surface, #fff);
   color: var(--ink);
-  font:
-    16px/1.4 Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  min-height: 100dvh;
+  font: inherit;
+  line-height: 1.4;
   text-align: left;
-  letter-spacing: normal;
-  color-scheme: light;
   overflow-wrap: anywhere;
 }
-html:is([data-receiz-appearance="dark"], [data-bank-appearance="dark"]) .dv {
-  --paper: #0a192b;
-  --ink: #f5f8ff;
-  --faint: #bfcee1;
-  --line: #344d68;
-  --fill: #172c44;
-  --raised: #12243b;
-  --accent: #9debf6;
-  --on: #082034;
-  color-scheme: dark;
-  background: radial-gradient(ellipse at 95% 8%, #113250, transparent 53%), var(--paper);
-}
-.dv * {
-  box-sizing: border-box;
-}
-.dv-inner {
-  max-width: 860px;
-  margin: 0 auto;
-  padding: env(safe-area-inset-top) clamp(16px, 4vw, 40px) calc(108px + env(safe-area-inset-bottom));
-}
+.dv-inner { padding-top: 1px; }
+.dv .dv-backup { color: var(--bank-text-secondary,#53647a); border-radius: 50%; }
+.dv .dv-backup:active { background: var(--fill); }
 .dv :is(a, button) {
   display: inline-flex;
   align-items: center;
@@ -74,7 +49,6 @@ html:is([data-receiz-appearance="dark"], [data-bank-appearance="dark"]) .dv {
   flex: none;
   stroke-width: 1.75;
 }
-.dv .dv-brand,
 .dv header,
 .dv header > div,
 .dv-pair,
@@ -85,31 +59,9 @@ html:is([data-receiz-appearance="dark"], [data-bank-appearance="dark"]) .dv {
   display: flex;
   align-items: center;
 }
-.dv .dv-brand,
 .dv header,
 .dv article {
   justify-content: space-between;
-}
-.dv-brand {
-  border-bottom: 1px solid var(--line);
-  min-height: 64px;
-  margin-bottom: 14px;
-}
-.dv .dv-brand a {
-  font-size: 21px;
-  font-weight: 680;
-  gap: 12px;
-}
-.dv[data-brand="Receiz"] .dv-brand a {
-  font:
-    600 14px Georgia,
-    serif;
-  letter-spacing: 0.23em;
-}
-.dv-brand b {
-  font:
-    30px Georgia,
-    serif;
 }
 .dv header {
   gap: 10px;
@@ -126,22 +78,8 @@ html:is([data-receiz-appearance="dark"], [data-bank-appearance="dark"]) .dv {
   letter-spacing: -0.025em;
   text-shadow: none;
 }
-.dv h1 {
-  font-size: clamp(33px, 6vw, 44px);
-  font-weight: 730;
-}
-.dv h2 {
-  font-size: 22px;
-  font-weight: 650;
-}
-.dv[data-brand="Receiz"] :is(h1, h2) {
-  font-family: "Iowan Old Style", Georgia, serif;
-  font-weight: 500;
-  letter-spacing: -0.018em;
-}
-.dv[data-brand="Receiz"] h1 {
-  font-size: 42px;
-}
+.dv h1 { font-size: 31px; font-weight: 680; letter-spacing: -1px; }
+.dv h2 { font-size: 19px; font-weight: 650; letter-spacing: -.4px; }
 .dv :is(p, small) {
   color: var(--faint);
   font-size: 14px;
@@ -169,10 +107,6 @@ html:is([data-receiz-appearance="dark"], [data-bank-appearance="dark"]) .dv {
 .dv .dv-primary svg,
 .dv .dv-pair svg {
   width: 19px;
-}
-.dv[data-brand="Receiz"] .dv-primary {
-  border-radius: 25px;
-  background: linear-gradient(170deg, var(--accent), color-mix(in srgb, var(--accent), #16899d 30%));
 }
 .dv input:not([hidden]),
 .dv textarea,
@@ -248,7 +182,7 @@ html:is([data-receiz-appearance="dark"], [data-bank-appearance="dark"]) .dv {
 }
 .dv button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 17%, var(--fill));
-  color: var(--accent);
+  color: var(--bank-link,#244dcb);
 }
 .dv article {
   gap: 4px;
@@ -357,7 +291,7 @@ html:is([data-receiz-appearance="dark"], [data-bank-appearance="dark"]) .dv {
   overscroll-behavior: contain;
 }
 .dv dialog::backdrop {
-  background: #010a1d66;
+  background: var(--bank-backdrop, #010a1d66);
 }
 .dv dialog section {
   padding: 8px 22px calc(26px + env(safe-area-inset-bottom));

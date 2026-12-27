@@ -19,7 +19,7 @@ import {
   HardDrive,
   History,
   Image as Picture,
-  Landmark,
+
   LayoutGrid,
   Link2,
   List,
@@ -45,6 +45,7 @@ import {
 } from "./model";
 import { createDrive, download, format } from "./engine";
 import "./drive.css";
+import {openDrive,followDriveLink} from "./navigation";
 
 const Editor = lazy(() => import("./Editor"));
 type Engine = ReturnType<typeof createDrive>;
@@ -390,12 +391,11 @@ function Viewer({
     </>
   );
 }
-export default function Drive({ host }: { host: Host }) {
+export default function Drive({host,personal,active=true,share=new URLSearchParams(location.search).get("share")||"",onAccount}:{
+  host:Host; personal?:Engine; active?:boolean; share?:string; onAccount?:()=>void;
+}) {
   const [, redraw] = useReducer((x: number) => x + 1, 0);
-  const [share] = useState(() =>
-    typeof window === "undefined" ? "" : new URLSearchParams(location.search).get("share") || "",
-  );
-  const [d] = useState(() => createDrive(host, share, redraw));
+  const [d] = useState(() => !share && personal ? personal : createDrive(host, share, redraw));
   const [mode, show] = useState<Mode | null>(null),
     [selected, select] = useState<Entry>();
   const [folder, go] = useState(""),
@@ -435,43 +435,54 @@ export default function Drive({ host }: { host: Host }) {
         : []
     : filtered;
   const photo = latest.find((e) => /\.(png|jpe?g|webp|avif)$/i.test(e.name));
-  const error = (cause: unknown) =>
+  const error = (cause: unknown) => {
+    const code = cause instanceof Error ? cause.message : "";
+    if (code.includes("PRIVATE_RECOVERY_MATERIAL")) return say("This contains private recovery material. Keep it in your identity backup.");
+    if (code.includes("ARCHIVE_RECURSION_FORBIDDEN")) return say("This ZIP contains another archive. Unpack it and select the files separately.");
+    if (code.includes("PRIVACY_INSPECTION")) return say("Drive could not check the archive for private data. Select an unencrypted ZIP or its individual files.");
+    if (code.includes("predecessor_verification") || code.includes("IMPORTED_SOURCE")) return say("Drive could not verify the original. Select the complete sealed file.");
+    if (cause instanceof DOMException && cause.name==="QuotaExceededError") return say("There isn’t enough space on this device. Free some space and retry.");
     say(
       cause instanceof Error && /^[A-Z][a-z].*\.$/.test(cause.message)
         ? cause.message
-        : "Unable to complete this action. Your originals are unchanged.",
+        : "Drive could not finish this action. Your originals are unchanged.",
     );
+  };
+  // The account panel keeps its admitted rows while covered. Only read local
+  // custody before first use. The network never controls the first frame.
+  const opened = useRef(false);
   useEffect(() => {
     let live = true;
-    const sync = () => {
-      d.start()
-        .then(() => {
-          if (live) loaded(true);
-        })
-        .catch(() => {
-          if (live) {
-            loaded(true);
-            say(
-              d.drafts().length
-                ? "Your local changes are safe. Check the shared version before retrying."
-                : share
-                  ? "This link is private or no longer available."
-                  : "Showing files on this device. Reconnect to check for changes.",
-            );
-          }
-        });
-    };
     d.resume();
     queueMicrotask(() => {
-      if (live) sync();
+      if (live && !share) void d.restoreRows().then(() => {
+        if (live) loaded(true);
+      }).catch(() => { if(live) say("Could not open files on this device."); });
     });
-    window.addEventListener("online", sync);
-    return () => {
-      live = false;
-      d.close();
-      window.removeEventListener("online", sync);
-    };
-  }, [d, share]);
+    return () => { live = false; d.close(); };
+  }, [d,share]);
+  useEffect(() => {
+    if(!active)return;
+    let live=true;
+    const sync=()=>void d.start().then(()=>{
+      opened.current=true;
+      if (live && !d.pending) {
+        failed(false);
+        say(previous=>previous.startsWith("Showing files on this device.")||previous.startsWith("Saved on this device. Retry")?"":previous);
+      }
+      if(live)loaded(true);
+    }).catch(()=>{
+      if(!live)return;
+      loaded(true);
+      if(!share&&d.pending)failed(true);
+      say(d.drafts().length ? "Your local changes are safe. Check the shared version before retrying."
+        : share ? "This link is private or no longer available."
+        : "Showing files on this device. Reconnect to check for changes.");
+    });
+    queueMicrotask(()=>{if(live&&!opened.current)sync();});
+    window.addEventListener("online",sync);
+    return ()=>{live=false;window.removeEventListener("online",sync);};
+  },[active,d,share]);
   const watching = !!(
     (share && d.grant && (d.grant.discussion || d.grant.access === "edit")) ||
     (!share &&
@@ -482,7 +493,7 @@ export default function Drive({ host }: { host: Host }) {
       ))
   );
   useEffect(() => {
-    if (!watching) return;
+    if (!active || !watching) return;
     let stopped = false,
       running = false;
     async function poll() {
@@ -503,7 +514,7 @@ export default function Drive({ host }: { host: Host }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [watching, share, d]);
+  }, [active, watching, share, d]);
   const close = () => {
     if (
       !lock.current &&
@@ -561,10 +572,15 @@ export default function Drive({ host }: { host: Host }) {
   };
   const upload = (files: File[], action: typeof pick.current) =>
     run(action === "restore" ? "Checking backup…" : "Saving originals…", async () => {
-      for (const f of files) {
-        if (action === "restore") await d.restore(f);
-        else await d.add("file", f.name, folder, f, undefined, action === "proof");
-        sync();
+      let saved = 0;
+      try {
+        for (const f of files) {
+          if (action === "restore") await d.restore(f);
+          else await d.add("file", f.name, folder, f, undefined, action === "proof");
+          saved++;
+        }
+      } finally {
+        if (saved) sync();
       }
       show(null);
       say(action === "restore" ? "Drive restored." : "Saved on this device.");
@@ -724,27 +740,8 @@ export default function Drive({ host }: { host: Host }) {
   };
   const landing = !!share;
   return (
-    <main className="dv" data-brand={host.brand}>
+    <section aria-label="Drive" className="dv" data-brand={host.brand}>
       <div className="dv-inner">
-        <div className="dv-brand">
-          <a href={host.brand === "Bankeiz" ? "/" : "/account"}>
-            {!share && <ArrowLeft size={20} />}
-            {host.brand === "Bankeiz" ? (
-              <>
-                <Landmark /> Bankeiz
-              </>
-            ) : (
-              <>
-                <b>R</b> RECEIZ
-              </>
-            )}
-          </a>
-          {host.uid && !share && (
-            <button aria-label="Drive image and sync" onClick={() => sheet("backup")}>
-              <HardDrive size={21} />
-            </button>
-          )}
-        </div>
         {!mode && note}
         {drafts.size > 0 && (
           <section aria-label="Local revisions">
@@ -818,21 +815,13 @@ export default function Drive({ host }: { host: Host }) {
                   </button>
                 )}
                 {!host.uid && d.grant?.discussion && (
-                  <a
-                    href={
-                      host.brand === "Bankeiz"
-                        ? "/"
-                        : "/login?next=" + encodeURIComponent(location.pathname + location.search)
-                    }
-                  >
-                    Sign in to leave notes
-                  </a>
+                  <button onClick={onAccount}>Sign in to leave notes</button>
                 )}
                 {host.uid && d.grant?.keep && (
                   <button
                     onClick={() =>
                       run("Saving…", async () => {
-                        await d.saveCopy();
+                        await d.saveCopy(personal);
                         say("Saved to your Drive.");
                       })
                     }
@@ -844,7 +833,7 @@ export default function Drive({ host }: { host: Host }) {
               </div>
               {current?.kind === "folder" && comments(current)}
               <div className="dv-list">{visible.map(row)}</div>
-              <button className="dv-action" onClick={() => location.assign("/drive")}>
+              <button className="dv-action" onClick={() => host.uid ? openDrive() : onAccount?.()}>
                 <HardDrive />
                 Open my Drive
               </button>
@@ -869,6 +858,9 @@ export default function Drive({ host }: { host: Host }) {
                     Share
                   </button>
                 )}
+                <button className="dv-backup" aria-label="Drive image and sync" onClick={() => sheet("backup")}>
+                  <HardDrive size={20} />
+                </button>
                 <button className="dv-primary" onClick={() => sheet("new")} aria-label="New">
                   <Plus />
                   {!current && "New"}
@@ -913,7 +905,7 @@ export default function Drive({ host }: { host: Host }) {
               <>
                 <h2>Shared with me</h2>
                 {d.incoming.map((g) => (
-                  <a className="dv-action" key={g.id} href={shareLink(g.id)}>
+                  <a className="dv-action" key={g.id} href={shareLink(g.id)} onClick={followDriveLink}>
                     <Users />
                     {g.sender} · {g.access === "edit" ? "Can edit" : "Can view"}
                     <ChevronRight />
@@ -954,7 +946,7 @@ export default function Drive({ host }: { host: Host }) {
             {query && !filtered.length && <p>No matching items</p>}
             <div className={grid ? "dv-grid" : "dv-list"}>{visible.map(row)}</div>
             {syncFailed && d.pending && (
-              <button onClick={() => run("Sending…", () => d.flush())}>Saved locally · Retry delivery</button>
+              <button onClick={() => run("Sending…", async () => {await d.flush(); failed(false);say("Saved to Drive.");})}>Saved locally · Retry delivery</button>
             )}
           </>
         )}
@@ -968,7 +960,7 @@ export default function Drive({ host }: { host: Host }) {
             if (files.length) void upload(files, pick.current);
           }}
         />
-        {mode && (
+        {active && mode && (
           <Sheet title={titles[mode]} close={close}>
             {note}
             {mode === "new" && (
@@ -1433,6 +1425,6 @@ export default function Drive({ host }: { host: Host }) {
           </Sheet>
         )}
       </div>
-    </main>
+    </section>
   );
 }

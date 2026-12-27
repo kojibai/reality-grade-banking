@@ -1,102 +1,52 @@
-import { BottomNav } from "../components/BottomNav";
-import { routeHash } from "../core/routes";
-import { useEffect, useState } from "react";
-import { restoreNativeIdentity, type OpenIdentity } from "../receiz/native-identity";
-import { nativeFetch } from "../receiz/native-transport";
-import { type Host, uuid } from "./model";
+import {memo, useEffect, useReducer, useState} from "react";
+import {type OpenIdentity} from "../receiz/native-identity";
+import {nativeFetch} from "../receiz/native-transport";
+import {type Host} from "./model";
 import Drive from "./Drive";
-export default function BankDrive() {
-  const [host, setHost] = useState<Host>(),
-    [message, setMessage] = useState("");
-  useEffect(() => {
-    let live = true,
-      identity: OpenIdentity | null = null;
-    const params = new URLSearchParams(location.search),
-      id = params.get("share") || "";
-    async function start() {
-      if (!live) return;
-      if (params.has("invitation") && uuid.test(id)) {
-        if (document.visibilityState !== "visible") {
-          document.addEventListener("visibilitychange", begin, { once: true });
-          return;
-        }
-        const r = await fetch("/api/bank/native/email-drive/open?share=" + id, {
-          method: "POST",
-          cache: "no-store",
-          redirect: "error",
-        });
-        if (!r.ok) throw Error("Use the original invitation to open this shared item.");
-        const { uid } = await r.json();
-        identity = await (await import("../receiz/pbi-account")).openVerifiedEmailAccount(uid);
-        history.replaceState(null, "", "/drive?share=" + id);
-      } else identity = await restoreNativeIdentity();
-      if (!live) {
-        identity?.dispose();
-        return;
-      }
-      if (identity?.drive) {
-        const host = await identity.drive();
-        if (live) setHost(host);
-        return;
-      }
-      if (!id) throw Error("Open your Bankeiz account to use Drive.");
-      const deny = (): never => {
-        throw Error("Open your account first.");
-      };
-      setHost({
-        uid: "",
-        brand: "Bankeiz",
-        owner: deny,
-        seal: deny,
-        request: (body) =>
-          nativeFetch("https://receiz.com/api/drive", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          }),
-      });
-    }
-    const begin = () => {
-      void start().catch(() => {
-        if (live)
-          setMessage(
-            !id
-              ? "Open your Bankeiz account to use Drive."
-              : "Open the invited account or use the original email.",
-          );
-      });
-    };
-    queueMicrotask(begin);
-    return () => {
-      live = false;
-      document.removeEventListener("visibilitychange", begin);
-      identity?.dispose();
-    };
-  }, []);
-  if (host)
-    return (
-      <>
-        <Drive key={host.uid} host={host} />
-        {host.uid && (
-          <BottomNav
-            panel={null}
-            onNavigate={(panel) => location.assign("/" + routeHash(panel))}
-            onDeposit={() => location.assign("/" + routeHash("account", { kind: "deposit" }))}
-          />
-        )}
-      </>
-    );
-  return (
-    <main className="dv" data-brand="Bankeiz">
-      <div className="dv-inner">
-        <h1>Drive</h1>
-        {message && (
-          <>
-            <p>{message}</p>
-            <a href="/">Open Bankeiz</a>
-          </>
-        )}
-      </div>
-    </main>
-  );
+import {createDrive} from "./engine";
+
+function deny(): never { throw Error("Open your account first."); }
+const guest:Host={
+  uid:"",brand:"Bankeiz",owner:deny,seal:deny,
+  request:body=>nativeFetch("https://receiz.com/api/drive",{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+  })
+};
+
+// This identity belongs to the Bank console. Drive never restores or disposes it.
+export const BankDrive=memo(function BankDrive({identity,route,onAccount}:{
+  identity:OpenIdentity;route:string|null;onAccount:()=>void;
+}){
+  const [binding,setBinding]=useState<{identity:OpenIdentity;host?:Host}>();
+  const local=!!(identity.walletReceivingAddress?.()||identity.knownWallet?.()?.wallet.userId);
+  const shouldBind=local||route!==null;
+  useEffect(()=>{
+    if(!shouldBind||!identity.drive)return;
+    let live=true;
+    queueMicrotask(()=>{
+      if(live)void identity.drive!().then(host=>{if(live)setBinding({identity,host});},
+        ()=>{if(live)setBinding({identity});});
+    });
+    return ()=>{live=false;};
+  },[identity,shouldBind]);
+  const host=binding?.identity===identity?binding.host:undefined;
+  if(!host)return route===null?null:<section><h1>Drive</h1>
+    {(!identity.drive||binding?.identity===identity)&&<button className="secondary-button" onClick={onAccount}>Open account</button>}
+  </section>;
+  return <Workspace key={host.uid} host={host} route={route} onAccount={onAccount}/>;
+});
+
+function Workspace({host,route,onAccount}:{host:Host;route:string|null;onAccount:()=>void}){
+  const [,redraw]=useReducer((revision:number)=>revision+1,0);
+  const [personal]=useState(()=>createDrive(host,"",redraw));
+  return <>
+    <div hidden={route!==""} inert={route!==""}>
+      <Drive key={host.uid} host={host} personal={personal} share="" active={route===""} onAccount={onAccount}/>
+    </div>
+    {route&&<Drive key={host.uid+route} host={host} personal={personal} share={route} onAccount={onAccount}/>}
+  </>;
+}
+
+export function GuestDrive({share,onAccount}:{share:string;onAccount:()=>void}){
+  return <Drive key={share} host={guest} share={share} onAccount={onAccount}/>;
 }

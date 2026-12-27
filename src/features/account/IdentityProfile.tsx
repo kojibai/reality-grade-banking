@@ -3,6 +3,7 @@ import {Sheet} from '../../components/Sheet';
 import {IdentityRecordIcon} from '../../components/IdentityRecordIcon';
 import {InlineOpening} from '../../components/InlineOpening';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {openDrive} from '../../drive/navigation';
 import { ArrowUpRight, HardDrive, BadgeCheck, ChevronRight, Orbit, FileText, Fingerprint, LockKeyhole, Vote } from 'lucide-react';
 import type { OpenIdentity } from '../../receiz/native-identity';
 import {QuickProfileEditor} from './QuickProfileEditor';
@@ -126,7 +127,7 @@ export function IdentityProfile({ marketItems, identity, onForget, onRefresh, ac
     <p className="identity-pbi-hint"><Fingerprint size={12} aria-hidden="true"/>Passkey sign-in &amp; recovery</p>
     {passkeyError&&<p className="error-message" role="alert">{passkeyError}</p>}
     {identity.vaults&&<button type="button" className="identity-vault-entry" onClick={()=>setVaultsOpen({owner:identity,mode:'home'})}><LockKeyhole size={23} strokeWidth={1.3}/><span><strong>Your vaults</strong><small>Your money. Your originals. Their proof.</small></span><ChevronRight size={16}/></button>}
-    <a className="identity-vault-entry" href="/drive"><HardDrive size={23} strokeWidth={1.3}/><span><strong>Drive</strong><small>Files, folders and shared originals</small></span><ChevronRight size={16}/></a>
+    <button type="button" className="identity-vault-entry" onClick={()=>openDrive()}><HardDrive size={23} strokeWidth={1.3}/><span><strong>Drive</strong><small>Files, folders and shared originals</small></span><ChevronRight size={16}/></button>
     <ConnectionEntry identity={identity} active={active&&childSheetActive}/>
     {identity.upgradeTwin&&<button type="button" className="identity-vault-entry" aria-haspopup="dialog" onClick={()=>{setCreatorOpen(identity);void prepareCreatorReport(identity)?.catch(()=>{});}}>
       <Orbit size={23} strokeWidth={1.4} aria-hidden="true"/><span><strong>Creator Circle</strong><small>Dashboard · Invites, earnings &amp; scripts</small></span><ChevronRight size={16} aria-hidden="true"/>
