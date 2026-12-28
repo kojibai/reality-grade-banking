@@ -1,3 +1,4 @@
+import {LatestTransferValue} from './LatestTransferValue';
 import {knownHistoryLabels} from '../../receiz/currency-display';
 import {useMemo} from 'react';
 import {ArrowUpRight} from 'lucide-react';
@@ -67,6 +68,7 @@ export function CurrencyActivityDetail({record,currency,cents,title,target,onLed
      {quantity&&<><dt>Quantity</dt><dd>{units(quantity)} {symbol}</dd></>}
      {transfer&&cents!=null&&<><dt>Transfer value</dt><dd>{formatMoney(cents)}</dd></>}
      {transfer&&currency&&<><dt>Recorded rate</dt><dd>{formatMoney(currency.priceUsdCentsPerUnit)} / {symbol}</dd></>}
+     {transfer&&currency&&!!quantity&&<LatestTransferValue inline currency={currency} kai={record.kaiUpulse}/>}
      {rate&&<><dt>Average price</dt><dd>{rate} / {symbol}</dd></>}
      {paid!=null&&<><dt>{title==='Sold'?'Proceeds':'Amount paid'}</dt><dd>{formatMoney(paid)}</dd></>}
      {typeof topUp?.neuronPriceMicros==='number'&&<><dt>Purchase price</dt><dd>{unitDollars(String(topUp.neuronPriceMicros))} / NEU</dd></>}

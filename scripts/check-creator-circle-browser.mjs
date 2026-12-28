@@ -1,3 +1,4 @@
+import {guideFilmEntries} from './user-guide-page.mjs';
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile,access} from 'node:fs/promises';
@@ -188,7 +189,8 @@ try{
    await page.goto(url+'guide/',{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>document.getElementById('receiz-navigation')?.pages?.['/guide/films/participant/']);
    const cards=page.locator('[data-film-key]');
-   assert.equal(await cards.count(),43);
+   assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(card=>card.dataset.filmKey)),
+     guideFilmEntries.map(film=>film.file),'Every guide film appears once in the published order');
    const links=await cards.evaluateAll(nodes=>nodes.map(n=>[
     n.querySelector('template').content.querySelector('video').dataset.filmSrc,
     n.querySelector('[data-original]').getAttribute('href'),

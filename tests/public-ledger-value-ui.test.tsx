@@ -152,8 +152,12 @@ it('moves currency Originals into Currencies and shows the held artwork, quote a
   expect(row.querySelector('.currency-mark img')?.getAttribute('src')).toBe(artwork);
   expect(row.querySelector('.public-ledger-amount')?.textContent).toBe('$0.27');
   await act(async()=>retainCurrencyPriceHistory({id:'currency-ui',history:['issued','repriced'],artifact:'repriced'},new Map([
-   [assetId+':UNIT',[{at:'2026-11-02T00:00:00.000Z',usdCents:'31',kaiUPulse:'14001000000000'}]],
+   [assetId+':UNIT',[{at:'2026-11-02T00:00:00.000Z',usdCents:'31',kaiUPulse:'14001000000004'}]],
   ])));
+  const transfer=host.querySelector('.ledger-currency-transfer[aria-label="UNIT transfer details"]')!;
+  expect(transfer.textContent).toContain('Transfer value$0.52');
+  expect(transfer.textContent).toContain('Recorded rate$0.26 per UNIT');
+  expect(transfer.textContent).toContain('At latest quote$0.62');
   expect(row.querySelector('.public-ledger-amount')?.textContent).toBe('$0.31');
   await act(async()=>row.querySelector<HTMLButtonElement>('.public-ledger-amount-toggle')!.click());
   expect(row.querySelector('[aria-label="UNIT purchase price"]')?.textContent).toContain('$0.31');
@@ -171,6 +175,8 @@ it('identifies the saved NEU send offline without borrowing a trade quantity and
  seed.records=seed.records.filter((row:{sourceId:string})=>row.sourceId==='06868055-97d8-4e86-b1b9-558643c5f7e1');
  const [event]=parsePublicNetworkCache(seed).records;
  expect(activityCategory(event)).toBe('transfers');
+ expect(event.details?.currency).toMatchObject({symbol:'NEU',quantityMicro:'100000000',priceUsdCentsPerUnit:'1'});
+ expect(ledgerValueForRecord(event)).toMatchObject({amountUsdCents:'100',basis:'source-value'});
  const assetId=event.valueOperands!.assetId!;
  const currency={assetId,symbol:'NEU',priceUsdCentsPerUnit:'2',quantityMicro:'3500000'};
  const full={...event,details:{...event.details,currency}};
@@ -196,10 +202,32 @@ it('identifies the saved NEU send offline without borrowing a trade quantity and
   expect(inspect().textContent).toContain('To1ECYVa');
   expect(inspect().textContent).not.toMatch(/Currency updated|No amount carried|Transfer value/);
   expect(inspect().querySelector('img')?.getAttribute('src')).toBe('/neuron.png');
+  await render(event);
+  expect(inspect().textContent).toContain('Units recorded100 NEU');
+  expect(inspect().textContent).toContain('Transfer value$1.00');
+  expect(inspect().textContent).toContain('Recorded rate$0.01 per NEU');
+  expect(host.querySelector('.public-ledger-amount')?.textContent).toBe('$1.00');
   await render(saved);
   expect(inspect().textContent).toContain('Transfer value$0.07');
   expect(host.querySelector('.public-ledger-amount')?.textContent).toBe('$0.07');
   expect(host.querySelectorAll('.public-ledger-row')).toHaveLength(1);
   expect(fetch).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+});
+
+it('keeps the local NEU logo when a matching public listing supplies a network URL',async()=>{
+ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+ const {LedgerCurrencyArtwork}=await import('../src/features/ledger/LedgerCurrency');
+ const {neuronAssetId:assetId}=await import('../src/receiz/public-asset-page');
+ const host=document.createElement('div'),root=createRoot(host);
+ const item={artworkUrl:'https://receiz.com/field-credit.png',nativeAsset:{id:assetId,currency:{symbol:'NEU'}}} as import('../src/receiz/public-market').PublicMarketItem;
+ try{
+  const mark={assetId,symbol:'NEU'};
+  await act(async()=>root.render(<LedgerCurrencyArtwork currency={mark}/>));
+  const image=host.querySelector('img');
+  expect(image?.getAttribute('src')).toBe('/neuron.png');
+  await act(async()=>root.render(<LedgerCurrencyArtwork currency={mark} item={item}/>));
+  expect(host.querySelector('img')).toBe(image);
+  expect(image?.getAttribute('src')).toBe('/neuron.png');
+ }finally{await act(async()=>root.unmount());}
 });

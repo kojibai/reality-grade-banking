@@ -1,3 +1,4 @@
+import {retainLedgerCurrencyActivity} from '../src/receiz/currency-ledger-view';
 import {createHash} from 'node:crypto';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {ledgerAssetTrade} from '../src/receiz/ledger-asset-trade';
@@ -81,7 +82,7 @@ export async function refreshPublicLedgerSeed(response:Response,previousBytes:Ui
     ||!financial.every(source=>incoming.coverage.some(row=>row.source===source&&row.complete&&row.observedAt!==undefined))) {
     throw Error('PUBLIC_LEDGER_SEED_INCOMPLETE');
   }
-  if(held.capturedAt&&Date.parse(incoming.capturedAt)<=Date.parse(held.capturedAt))return null;
+  if(held.capturedAt&&Date.parse(incoming.capturedAt)<Date.parse(held.capturedAt))return null;
   for(const source of financial){
     const next=incoming.coverage.find(row=>row.source===source)!;
     const before=held.coverage.find(row=>row.source===source);
@@ -89,8 +90,11 @@ export async function refreshPublicLedgerSeed(response:Response,previousBytes:Ui
   }
   const incomingById=new Map(incoming.records.map(row=>[row.id,row]));
   const heldIds=new Set(held.records.map(row=>row.id));
+  const sameCutoff=held.capturedAt&&Date.parse(incoming.capturedAt)===Date.parse(held.capturedAt);
+  const added=incoming.records.filter(row=>!heldIds.has(row.id)).length;
   let withdrawnGraphRows=0;
-  const retain=held.records.filter(row=>{
+  let upgraded:typeof held.records|undefined;
+  const retain=held.records.filter((row,index)=>{
     if(row.source==='proofs')return true;
     const next=incomingById.get(row.id);
     if(!next){
@@ -102,10 +106,19 @@ export async function refreshPublicLedgerSeed(response:Response,previousBytes:Ui
       row.evidence[key]&&next.evidence[key]&&row.evidence[key]!==next.evidence[key])) {
       throw Error('PUBLIC_LEDGER_SEED_HISTORY_CONFLICT');
     }
+    // The same action can gain currency facts at the same observation
+    // boundary. Keep the selected record and all other fields intact.
+    if(!added&&next.details?.currency&&row.source==='actions'){
+      const richer=retainLedgerCurrencyActivity(next,row);
+      if(richer!==row)(upgraded??=held.records.slice())[index]=richer;
+    }
     return true;
   });
-  const added=incoming.records.filter(row=>!heldIds.has(row.id)).length;
-  if(!added&&!withdrawnGraphRows)return null;
+  if(!added&&!withdrawnGraphRows){
+    if(!upgraded)return null;
+    return {bytes:packLedger({...held,records:upgraded}),capturedAt:held.capturedAt,added,withdrawnGraphRows};
+  }
+  if(sameCutoff)return null;
   const records=mergePublicRecords(retain,incoming.records);
   for(const row of records){
     if(row.source!=='actions'||!['market.share.buy','market.share.sell'].includes(row.kind))continue;

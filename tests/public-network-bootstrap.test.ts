@@ -14,3 +14,17 @@ it('does not join context from a different original digest',()=>{
  const cache={records:[{...record,evidence:{artifactDigest:'new'}}],capturedAt:null,coverage:[]};
  expect(restorePublicNetworkRows(cache,seed)[0].details).toEqual({});
 });
+
+it.each(['asset.buy-currency','asset.sell-currency','asset.send-ownership'])('preserves the full %s through offline restore and partial delivery',kind=>{
+ const assetId='d'.repeat(64),entryHash='e'.repeat(64);
+ const terms={assetId,symbol:'JET',priceUsdCentsPerUnit:'40'};
+ const currency={...terms,quantityMicro:'3000000',...(kind==='asset.send-ownership'?{}:{tradeUsdCents:'120'})};
+ const cache=(activity:typeof terms,hash=entryHash)=>({
+   records:parsePublicNetworkPage('actions',{ok:true,actions:[{id:'move',kind,entryHash:hash,assetId,currency:activity}]}).records,
+   capturedAt:null,coverage:[]
+ });
+ const full=cache(currency),thin=cache(terms);
+ expect(restorePublicNetworkRows(thin,full)[0].details?.currency).toEqual(currency);
+ expect(restorePublicNetworkRows(full,thin)[0].details?.currency).toEqual(currency);
+ expect(restorePublicNetworkRows(thin,cache(currency,'c'.repeat(64)))[0].details?.currency).toEqual(terms);
+});

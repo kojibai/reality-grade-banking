@@ -1,3 +1,4 @@
+import {LatestTransferValue} from './LatestTransferValue';
 import {neuronAssetId} from '../../receiz/public-asset-page';
 import {NeuronMarketChart} from '../market/CurrencyMarketDetails';
 import { useMemo,useState,useSyncExternalStore } from 'react';
@@ -12,17 +13,27 @@ import {usePublicObjectArtwork} from '../media/usePublicObjectArtwork';
 import { executedUnitMicros,unitDollars,type PublicCurrencyActivity } from '../../receiz/currency-ledger-view';
 import { CurrencyPriceHistory } from '../market/CurrencyPriceHistory';
 
-export function LedgerCurrencyArtwork({currency,item,relations}:{
+type ArtworkProps={
   currency:CurrencyIdentity;item?:PublicMarketItem;relations?:ReadonlyMap<string,readonly PublicRecord[]>;
-}){
+};
+export function LedgerCurrencyArtwork(props:ArtworkProps){
+  const {currency}=props;
+  // The canonical NEU logo ships with the offline shell. A catalog arrival
+  // must never replace it with a remote media URL.
+  if(currency.assetId===neuronAssetId&&currency.symbol==='NEU')
+    return <CurrencyMark symbol="NEU" artwork="/neuron.png" size={40} eager={false}/>;
+  return <ListedCurrencyArtwork {...props}/>;
+}
+function ListedCurrencyArtwork({currency,item,relations}:ArtworkProps){
   const held=item??ledgerRelatedCurrencyArtwork(currency,relations);
   const catalog = useSyncExternalStore(subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,()=>null);
   const listing = useMemo(()=>held?.artworkUrl ? held :
     catalog?.items.find(entry=>entry.nativeAsset?.id===currency.assetId && entry.nativeAsset.currency?.symbol===currency.symbol)??held,
     [held,catalog,currency.assetId,currency.symbol]);
   const artwork=usePublicObjectArtwork(listing?.artworkUrl,listing);
-  const nativeMark=currency.assetId===neuronAssetId&&currency.symbol==='NEU'?'/neuron.png':undefined;
-  return <CurrencyMark symbol={currency.symbol} artwork={artwork||nativeMark} size={40} eager={false}/>;
+  const [failed,setFailed]=useState<string>();
+  return <CurrencyMark symbol={currency.symbol} artwork={artwork&&artwork!==failed?artwork:undefined}
+    onArtworkError={()=>setFailed(artwork??undefined)} size={40} eager={false}/>;
 }
 
 export function LedgerCurrencyAmount({currency,className,kind}:{currency:PublicCurrencyActivity;className:string;kind:string}){
@@ -68,7 +79,7 @@ export function TransferAmount({transfer,currency,value,className}:TransferProps
     currency?.quantityMicro?formatUnits(currency.quantityMicro)+' '+transfer.symbol:transfer.symbol}</strong>;
 }
 
-export function TransferDetails({transfer,currency,value}:TransferProps){
+export function TransferDetails({transfer,currency,value,compareAt}:TransferProps&{compareAt?:string|null}){
   const {symbol,from,to}=transfer;
   const quantity=currency?.quantityMicro;
   return <section aria-label={symbol+' transfer details'} className="ledger-currency-transfer">
@@ -78,6 +89,7 @@ export function TransferDetails({transfer,currency,value}:TransferProps){
     </div>}
     <dl>
       {currency&&<div><dt>Recorded rate</dt><dd>{formatMoney(currency.priceUsdCentsPerUnit)} per {symbol}</dd></div>}
+      {compareAt&&currency&&quantity&&<LatestTransferValue currency={currency} kai={compareAt}/>}
       {from&&<div><dt>From</dt><dd>{from}</dd></div>}
       {to&&<div><dt>To</dt><dd>{to}</dd></div>}
     </dl>

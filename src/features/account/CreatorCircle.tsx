@@ -13,8 +13,10 @@ import {TwinUpgradePanel} from '../messages/TwinUpgradePanel';
 import {AssetCreationSheet} from '../assets/AssetCreationSheet';
 import {CreateAsset} from '../assets/CreateAsset';
 import type {PublicMarketItem} from '../../receiz/public-market';
-import creatorTools from './creator-tools.webp';
 import './creator-circle.css';
+
+// Public media stays outside the generated-code inventory and is installed offline.
+export const creatorTools='/creator-circle/creator-tools.webp';
 
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const plans={premium:'Premium',business:'Business',pro:'Automation'};

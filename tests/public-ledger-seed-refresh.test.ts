@@ -130,3 +130,20 @@ it('stores identical funding nodes once, reopens every branch and rejects broken
  wire.fundingNodes.pop();
  expect(()=>wallets(wire)).toThrow('Invalid funding node reference');
 });
+
+it('accepts a fuller same-hash currency transfer without requiring new membership or changing the cutoff',async()=>{
+ const assetId='f'.repeat(64),currency={assetId,symbol:'TEST',priceUsdCentsPerUnit:'12',quantityMicro:'1250000'};
+ const thin=row('actions','first',{kind:'asset.send-ownership',details:{assetId,seq:45}});
+ const full={...thin,details:{assetId,seq:45,currency}};
+ const source=gzipSync(archive(oldCapture,[thin,proof],[...financial,'proofs']));
+ const response=()=>readiness(archive(nextCapture,[full]));
+ const same=await refresh.refreshPublicLedgerSeed(readiness(archive(oldCapture,[full])),source);
+ expect(same).toMatchObject({added:0,capturedAt:oldCapture});
+ const result=await refresh.refreshPublicLedgerSeed(response(),source);
+ expect(result).toMatchObject({added:0,withdrawnGraphRows:0,capturedAt:oldCapture});
+ const reopened=parsePublicNetworkCache(JSON.parse(gunzipSync(result!.bytes).toString()));
+ expect(reopened.records.find(r=>r.id===thin.id)?.details?.currency).toEqual(currency);
+ expect(reopened.records).toHaveLength(2);
+ expect(await refresh.refreshPublicLedgerSeed(response(),result!.bytes)).toBeNull();
+ expect(await refresh.refreshPublicLedgerSeed(readiness(archive(nextCapture,[thin])),result!.bytes)).toBeNull();
+});

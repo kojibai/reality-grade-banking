@@ -1469,3 +1469,30 @@ it('keeps one owner total through empty local custody, unavailable delivery and 
   expect(retain.mock.calls.flatMap(([,change])=>change.neuronTotal?[change.neuronTotal.units]:[])).toEqual(['327','7']);
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();connection.mockRestore();}
 });
+
+it('reprices received NEU from the market without changing units or rereading custody',async()=>{
+ const {useNeuronBalance,neuronDisplay}=await import('../src/features/messages/useNeuronBalance');
+ const position=heldCurrency(),asset=position.nativeAsset!;
+ Object.assign(asset,{assetId:neuronAssetId,symbol:'NEU',quantityMicro:'100000000',custody:'connected-wallet',sourceKaiUPulse:'200000000'});
+ asset.currency={...asset.currency!,policy:{kind:'fixed-reserve-pool',preset:'currency',issuerControls:true,issueOnPurchase:true,neuronSpreadBps:50,priceUsdCentsPerUnit:'1'}};
+ const sources=[position],read=vi.fn(async()=>sources);
+ const identity={operations:{},knownDeposits:()=>sources,readHeldDeposits:read} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host);
+ function Balance({pulse,price}:{pulse:number;price:number}){
+  const balance=useNeuronBalance(identity,true,true);
+  const value=neuronDisplay(balance,[{pulse,price,cost:'0',units:'100',messages:1,attempts:1}],[],false);
+  return <span>{String(balance.displayed)} NEU · {String(value?.cents)} cents</span>;
+ }
+ const render=(pulse:number,price:number)=>act(async()=>root.render(<Balance pulse={pulse} price={price}/>));
+ try{
+  await render(200,10000);
+  expect(host.textContent).toBe('100 NEU · 100 cents');
+  const reads=read.mock.calls.length;
+  await render(201,12500);
+  expect(host.textContent).toBe('100 NEU · 125 cents');
+  await render(202,8500);
+  expect(host.textContent).toBe('100 NEU · 85 cents');
+  expect(read).toHaveBeenCalledTimes(reads);
+  expect(asset.quantityMicro).toBe('100000000');
+ }finally{await act(async()=>root.unmount());}
+});

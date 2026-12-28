@@ -169,3 +169,47 @@ it('upgrades a held slot date to the same pack’s recorded time once without ma
  expect(readActionArchive).toHaveBeenCalledOnce();
  expect(read).not.toHaveBeenCalled();
 });
+
+it('restores an exact historical transfer once from the shipped archive with unchanged heads and no calls',async()=>{
+ const assetId=hash(302),currency={assetId,symbol:'FIELD',priceUsdCentsPerUnit:'25',quantityMicro:'2000000'};
+ const send={...preparedAction(1),kind:'asset.send-ownership',details:{seq:1,assetId}};
+ const packet=(rows:unknown[])=>gzipSync(JSON.stringify({...retained,records:rows})).toString('base64url');
+ const previous={schema:'bank.public-ledger.preparation.v1' as const,financialOnly:true as const,heads,
+  ledgerCacheGzipB64u:packet([send]),diagnostics:{graphDisplayDates:2 as const,recordCount:1,counts:{},pages:{},added:{},
+   withdrawnGraphRows:0,historicalRowsRemoved:0 as const,capturedAt:retained.capturedAt}};
+ const read=vi.fn(async()=>{throw Error('offline')});
+ const readActionArchive=vi.fn(async()=>packet([{...send,details:{...send.details,currency}},preparedAction(2)]));
+ const result=await preparePublicLedgerDisplay({previous,currentHeads:heads,readActionArchive,read});
+ const decode=(input:typeof result)=>parsePublicNetworkCache(JSON.parse(gunzipSync(Buffer.from(input.ledgerCacheGzipB64u,'base64url')).toString()));
+ expect(decode(result).records).toMatchObject([{id:send.id,details:{currency},evidence:send.evidence}]);
+ expect(decode(result).capturedAt).toBe(retained.capturedAt);
+ expect(await preparePublicLedgerDisplay({previous:result,currentHeads:heads,readActionArchive,read})).toBe(result);
+ expect(readActionArchive).toHaveBeenCalledOnce();
+ expect(read).not.toHaveBeenCalled();
+ expect(await preparePublicLedgerDisplay({previous,currentHeads:heads,readActionArchive:async()=>{throw Error('offline')},read})).toBe(previous);
+ const mismatch=await preparePublicLedgerDisplay({previous,currentHeads:heads,readActionArchive:async()=>packet([
+   {...send,details:{...send.details,currency},evidence:{entryHash:hash(999)}}]),read});
+ expect(decode(mismatch).records[0].details?.currency).toBeUndefined();
+});
+
+it('keeps new transfer terms through a later partial page and offline reopen with no secondary requests',async()=>{
+ const assetId=hash(304),terms={assetId,symbol:'JET',priceUsdCentsPerUnit:'5'};
+ const currency={...terms,quantityMicro:'3750000'};
+ const send={...action(2),kind:'asset.send-ownership',assetId,currency};
+ const normal=reader();
+ const read=vi.fn(async(source:string,cursor?:string)=>source==='actions'
+  ?{ok:true,actions:[send,action(1)],nextCursor:null,rollup:{count:2,lastSeq:2}}:normal(source,cursor));
+ const retainedGzipB64u=gzipSync(JSON.stringify({...retained,records:[preparedAction(1),record('wallet','wallet-old')]})).toString('base64url');
+ const first=await preparePublicLedgerDisplay({retainedGzipB64u,currentHeads:heads,read});
+ expect(first.diagnostics.pages.actions).toBe(1);
+ const refresh=vi.fn(async()=>({ok:true,actions:[action(3),{...send,currency:terms}],nextCursor:null,rollup:{count:3,lastSeq:3}}));
+ const next=await preparePublicLedgerDisplay({previous:first,currentHeads:{...heads,actions:{count:'3',lastSeq:'3',entryHash:hash(3)}},read:refresh});
+ expect(refresh.mock.calls).toEqual([['actions',undefined]]);
+ const offline=vi.fn(async()=>{throw Error('offline')});
+ const restored=await preparePublicLedgerDisplay({previous:next,currentHeads:next.heads,read:offline,readActionArchive:offline});
+ expect(offline).not.toHaveBeenCalled();
+ for(const packet of [first,restored]){
+  const cache=parsePublicNetworkCache(JSON.parse(gunzipSync(Buffer.from(packet.ledgerCacheGzipB64u,'base64url')).toString()));
+  expect(cache.records.filter(row=>row.sourceId===send.id)).toMatchObject([{details:{currency}}]);
+ }
+});

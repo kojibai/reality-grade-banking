@@ -1,3 +1,4 @@
+import {retainLedgerCurrencyActivity} from './currency-ledger-view';
 import {ledgerAssetTradeSide} from './ledger-asset-trade';
 import {mergePublicRecords,retainGraphDate,type PublicRecord} from './public-network';
 import type {PublicNetworkCache} from './public-network-cache';
@@ -32,7 +33,10 @@ export function restorePublicNetworkRows(cache:PublicNetworkCache|null,seed:Publ
   if(['entryHash','artifactDigest','proofHead'].some(key=>row.evidence[key]&&prior.evidence[key]&&row.evidence[key]!==prior.evidence[key]))return row;
   if(row.source==='graph'&&(row.kind==='sports-event'||row.kind==='card-pack'))return retainGraphDate(prior,row);
   if(ledgerAssetTradeSide(row)||/transfer|send|payment_sent|payment_received/i.test(row.kind))return mergePublicRecords([prior],[row])[0];
-  return {...row,details:readLedgerDetails({...prior.details,...row.details}),valueOperands:readLedgerValueOperands({...prior.valueOperands,...row.valueOperands})};
+  const enriched=retainLedgerCurrencyActivity(prior,row);
+  const details={...prior.details,...enriched.details};
+  if(!enriched.details?.currency)delete details.currency;
+  return {...row,details:readLedgerDetails(details),valueOperands:readLedgerValueOperands({...prior.valueOperands,...row.valueOperands})};
  });
  return mergePublicRecords(allowedSeed,enriched);
 }

@@ -7,7 +7,7 @@ import type {OpenIdentity} from '../../receiz/native-identity';
 import {positionBasis,positionHistory,type CurrencySnapshot} from '../../receiz/currency-observations';
 import {chartChange} from '../../core/chart-history';
 import {formatMoney} from '../../core/money';
-import {baseMicros, dollars, type Point} from './neuron-pulse';
+import {neuronMark, dollars, type Point} from './neuron-pulse';
 
 export function useNeuronBalance(identity:OpenIdentity,active:boolean,offline=navigator.onLine===false,poolId?:string){
  const session=twinCreditsSession(identity);
@@ -87,14 +87,7 @@ export type NeuronBalance=ReturnType<typeof useNeuronBalance>;
 export function neuronValue(units:bigint, priceMicros:number){
  return (units*BigInt(priceMicros)+5000n)/10000n;
 }
-// Proportional sales may leave a fractional share of the paid units.
-export function neuronMicroValue(micro:bigint,priceMicros:number){
- return (micro*BigInt(priceMicros)+5000000000n)/10000000000n;
-}
-export function neuronMark(point:Point|undefined,id?:string){
- if(!point||point.pool&&id&&point.pool.assetId!==id)return;
- return Math.round(baseMicros(point));
-}
+export {neuronMicroValue,neuronMark} from './neuron-pulse';
 function changeLabel({trend,percent}:ReturnType<typeof chartChange>){
  return {color:trend==='up'?'positive':trend==='down'?'negative':'muted',
    label:(trend==='up'?'↗ ':trend==='down'?'↘ ':'→ ')+(percent===null?'—':(percent>0?'+':'')+percent.toLocaleString(undefined,{maximumFractionDigits:percent&&Math.abs(percent)<.01?4:2})+'%')};

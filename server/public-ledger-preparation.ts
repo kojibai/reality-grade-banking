@@ -6,14 +6,14 @@ import {parsePublicNetworkCache,type PublicNetworkCache} from '../src/receiz/pub
 import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire.js';
 import {restorePublicNetworkRows} from '../src/receiz/public-network-bootstrap.js';
 import {readSharedPublicSource} from './public-network.js';
-import {readPublicCurrencyActivity,retainLedgerCurrencyActivity} from '../src/receiz/currency-ledger-view.js';
+import {needsCurrencyUnits,readPublicCurrencyActivity,retainLedgerCurrencyActivity} from '../src/receiz/currency-ledger-view.js';
 
 import {isPublicLedgerHeads,sameActionHead,sameWalletHead,type PublicLedgerHeads} from './public-ledger-heads.js';
 export type {PublicLedgerHeads} from './public-ledger-heads.js';
 
 export type PreparedPublicLedgerDisplay=Readonly<{
  schema:'bank.public-ledger.preparation.v1';financialOnly:true;ledgerCacheGzipB64u:string;heads:PublicLedgerHeads;
- diagnostics:Readonly<{graphDisplayDates?:true|2;recordCount:number;counts:Record<string,number>;pages:Record<string,number>;added:Record<string,number>;withdrawnGraphRows:number;historicalRowsRemoved:0;capturedAt:string|null}>;
+ diagnostics:Readonly<{graphDisplayDates?:true|2;currencyUnits?:true;recordCount:number;counts:Record<string,number>;pages:Record<string,number>;added:Record<string,number>;withdrawnGraphRows:number;historicalRowsRemoved:0;capturedAt:string|null}>;
 }>;
 type Input=Readonly<{previous?:PreparedPublicLedgerDisplay;currentHeads?:PublicLedgerHeads;retainedGzipB64u?:string;readActionArchive?:()=>Promise<string>;read?:(source:PublicSource,cursor?:string)=>Promise<unknown>;now?:()=>string}>;
 const MAX_RAW=64*1024*1024,MAX_GZIP=12*1024*1024;
@@ -94,12 +94,14 @@ async function restoreCurrencyDetails(records:PublicRecord[],read:NonNullable<In
  for(const record of records){
   const held=retainHeldLedgerCurrency(record);
   if(held!==record){recovered.set(record.id,held);continue;}
-  if(!recoverableCurrencyKinds.has(record.kind)||record.details?.currency||typeof record.details?.assetId!=='string'
+  const gap=record.kind==='asset.send-ownership'?needsCurrencyUnits(record):recoverableCurrencyKinds.has(record.kind)&&!record.details?.currency;
+  if(!gap||typeof record.details?.assetId!=='string'
    ||! /^[a-f0-9]{64}$/.test(record.details.assetId)||! /^[a-f0-9]{64}$/.test(record.evidence.entryHash??''))continue;
   const sequence=digits(record.details.seq);
   if(sequence&&sequence!=='0')missing.set(record.id,{record,sequence:BigInt(sequence)});
  }
- const ordered=[...missing.entries()].sort(([,left],[,right])=>left.sequence>right.sequence?-1:left.sequence<right.sequence?1:0);
+ // Sends can share existing repair pages but never schedule another read.
+ const ordered=[...missing.entries()].filter(([,item])=>item.record.kind!=='asset.send-ownership').sort(([,left],[,right])=>left.sequence>right.sequence?-1:left.sequence<right.sequence?1:0);
  for(const [id,{sequence}] of ordered){
   if(!missing.has(id))continue;
   try{
@@ -143,10 +145,30 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
  const legacy=!!(input.previous||input.retainedGzipB64u)&&input.previous?.diagnostics?.graphDisplayDates!==2;
  let archive:Promise<PublicNetworkCache>|undefined;
  const readArchive=()=>archive??=(input.readActionArchive??readShippedPublicLedgerArchive)().then(unpack);
+ // An empty held action prefix cannot contain a legacy transfer. Preserve
+ // its no-decode path even when it predates the currency migration.
+ const legacyUnits=!!(input.previous||input.retainedGzipB64u)&&previous?.actions.count!=='0'&&!input.previous?.diagnostics?.currencyUnits;
  const unchanged=sameActions&&sameWallet&&(!current?.graph||sameGraph);
- if(input.previous&&!legacy&&unchanged)return input.previous;
+ if(input.previous&&!legacy&&!legacyUnits&&unchanged)return input.previous;
  const encoded=input.previous?.ledgerCacheGzipB64u??input.retainedGzipB64u??await readShippedPublicLedgerArchive(),retained=unpack(encoded),base=retained.records.filter(row=>row.source!=='proofs'),read=input.read??((source:PublicSource,cursor?:string)=>readSharedPublicSource(source,cursor,undefined,{fresh:true})),now=input.now??(()=>new Date().toISOString());
  const pages:Record<string,number>={actions:0,wallet:0,graph:0},added:Record<string,number>={actions:0,wallet:0,graph:0};
+ // Older prepared packets skipped transfers behind the head. Recover only
+ // missing fields from the same local archive used by the graph/chain bridge.
+ let checkedUnits=true,unitsChanged=false;
+ if(legacyUnits){
+  const gaps=new Map<string,number>();
+  for(let i=0;i<base.length;i++)if(needsCurrencyUnits(base[i])&&base[i].evidence.entryHash)gaps.set(base[i].id,i);
+  if(gaps.size)try{
+   for(const source of (await readArchive()).records){
+    const index=gaps.get(source.id);
+    if(index===undefined)continue;
+    const held=base[index],next=retainLedgerCurrencyActivity(source,held);
+    if(next!==held){base[index]=next;unitsChanged=true;}
+    gaps.delete(source.id);
+    if(!gaps.size)break;
+   }
+  }catch{checkedUnits=false;}
+ }
  let actionsHead=previous?.actions,walletRollup=previous?.wallet;
  async function extend(source:'actions'|'wallet'){
   const prior=base.filter(row=>row.source===source),coverage=retained.coverage.find(item=>item.source===source);
@@ -207,19 +229,21 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
   throw Error('PUBLIC_LEDGER_PREPARATION_INCOMPLETE');
  }
  let graphBefore=base.filter(row=>row.source==='graph');
- let dated=true;
+ let dated=true,datesChanged=false;
  if(legacy&&graphBefore.some(row=>!row.time&&!row.kaiUpulse&&!row.pulse&&
     (row.kind==='card-pack'&&!row.details?.packRecordedAt||row.kind==='sports-event'&&!row.details?.scoreObservedAt))){
    try{
-     graphBefore=restorePublicNetworkRows({...retained,records:graphBefore},null,(await readArchive()).records);
+     const upgraded=restorePublicNetworkRows({...retained,records:graphBefore},null,(await readArchive()).records);
+     datesChanged=upgraded!==graphBefore;
+     graphBefore=upgraded;
    }catch{dated=false;} // Keep held rows and retry on the next preparation.
  }
  // Filling display fields is not a new observation. Preserve every source
  // cutoff, including when the unchanged head omitted a graph revision.
  if(input.previous&&unchanged){
-   if(!dated)return input.previous;
-   const diagnostics={...input.previous.diagnostics,graphDisplayDates:2 as const};
-   if(!archive)return {...input.previous,diagnostics};
+   if(!datesChanged&&!unitsChanged&&(!dated||!checkedUnits))return input.previous;
+   const diagnostics={...input.previous.diagnostics,...(dated?{graphDisplayDates:2 as const}:{}),...(checkedUnits?{currencyUnits:true as const}:{})};
+   if(!datesChanged&&!unitsChanged)return {...input.previous,diagnostics};
    const byId=new Map(graphBefore.map(row=>[row.id,row]));
    const records=base.map(row=>byId.get(row.id)??row);
    return {...input.previous,diagnostics,ledgerCacheGzipB64u:pack({...retained,records})};
@@ -238,5 +262,5 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
  if(!actionsHead||!walletRollup)throw Error('PUBLIC_LEDGER_HEAD_REQUIRED');
  const heads:PublicLedgerHeads={actions:actionsHead,wallet:walletRollup,...(current?.graph?{graph:current.graph}:{})};
  const records=mergePublicRecords([], [...actions,...wallet,...graphRows]);if(records.length>100000)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');const capturedAt=now(),snapshot:PublicNetworkCache={records,capturedAt,inspectionVersion:retained.inspectionVersion,coverage:(['actions','wallet','graph'] as const).map(source=>({source,complete:true,observedAt:Date.parse(capturedAt)}))};
- return {schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:pack(snapshot),heads,diagnostics:{...(dated?{graphDisplayDates:2 as const}:{}),recordCount:records.length,counts:Object.fromEntries((['actions','wallet','graph'] as const).map(source=>[source,records.filter(row=>row.source===source).length])),pages,added,withdrawnGraphRows,historicalRowsRemoved:0,capturedAt}};
+ return {schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:pack(snapshot),heads,diagnostics:{...(checkedUnits?{currencyUnits:true as const}:{}),...(dated?{graphDisplayDates:2 as const}:{}),recordCount:records.length,counts:Object.fromEntries((['actions','wallet','graph'] as const).map(source=>[source,records.filter(row=>row.source===source).length])),pages,added,withdrawnGraphRows,historicalRowsRemoved:0,capturedAt}};
 }

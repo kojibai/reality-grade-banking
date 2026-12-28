@@ -19,8 +19,7 @@ import {ProfileVotingSheet} from '../voting/ProfileVotingSheet';
 import './identity-governance.css';
 import {restoreCreatorDisplay} from './creator-session';
 import {preload} from 'react-dom';
-import creatorTools from './creator-tools.webp';
-import {CreatorCircle} from './CreatorCircle';
+import {CreatorCircle,creatorTools} from './CreatorCircle';
 const PrivateVaults=lazy(()=>import('../vault/VaultExperience').then(module=>({default:module.VaultExperience})));
 
 export function IdentityProfile({ marketItems, identity, onForget, onRefresh, active=true, accountUid, vaultsEntry, onVaultsEntryConsumed, onUseSendNearby }: { marketItems?:import('../../receiz/public-market').PublicMarketItem[]; identity: OpenIdentity; onForget: () => Promise<void>; onRefresh: () => void; active?:boolean; accountUid?:string|null; vaultsEntry?:'create'; onVaultsEntryConsumed?():void; onUseSendNearby?(amount:string):void }) {

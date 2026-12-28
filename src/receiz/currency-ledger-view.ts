@@ -6,6 +6,12 @@ export const publicCurrencyActionKinds = ['asset.issue-currency','asset.buy-curr
 
 const hex = (value:unknown):value is string => typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 
+export function needsCurrencyUnits(row:PublicRecord){
+ if(row.source!=='actions'||(row.kind!=='asset.send-ownership'&&row.kind!=='asset.buy-currency'&&row.kind!=='asset.sell-currency'))return false;
+ const activity=row.details?.currency;
+ return !activity||typeof activity!=='object'||!('quantityMicro' in activity);
+}
+
 /** Preserve the recorded currency fields when the public feed returns a thin
  * projection of the exact same action. A currency quote cannot fill history. */
 export function retainLedgerCurrencyActivity(known:PublicRecord|undefined,incoming:PublicRecord):PublicRecord {
@@ -14,20 +20,27 @@ export function retainLedgerCurrencyActivity(known:PublicRecord|undefined,incomi
     known.evidence.nativeAssetSourceSha256&&incoming.evidence.nativeAssetSourceSha256&&
     known.evidence.nativeAssetSourceSha256!==incoming.evidence.nativeAssetSourceSha256))
   ||known.authority!==incoming.authority||incoming.sourceId!==known.sourceId||incoming.kind!==known.kind
-  ||!known.details?.currency||incoming.details?.currency!==undefined&&incoming.kind!=='asset.send-ownership')return incoming;
+  ||!known.details?.currency||incoming.details?.currency===known.details.currency)return incoming;
  const entryHash=known.evidence.entryHash;
  if(!hex(entryHash)||incoming.evidence.entryHash!==entryHash)return incoming;
  const conflicts=(before:string|null|undefined,after:string|null|undefined)=>before!=null&&after!=null&&before!==after;
  if(conflicts(known.kaiUpulse,incoming.kaiUpulse)||conflicts(known.pulse,incoming.pulse)
   ||conflicts(known.amountUsdCents,incoming.amountUsdCents)||conflicts(known.evidence.prevHash,incoming.evidence.prevHash))return incoming;
  const currency=readPublicCurrencyActivity(known.details.currency);
- if(!currency||[incoming.valueOperands?.assetId,incoming.details?.assetId].some(id=>id!=null&&id!==currency.assetId))return incoming;
+ if(!currency||[known.valueOperands?.assetId,known.details?.assetId,incoming.valueOperands?.assetId,incoming.details?.assetId].some(id=>id!=null&&id!==currency.assetId))return incoming;
  if(incoming.details?.currency!==undefined){
   const next=readPublicCurrencyActivity(incoming.details.currency);
-  if(!next||next.quantityMicro||!currency.quantityMicro||next.assetId!==currency.assetId||
-    next.symbol!==currency.symbol||next.priceUsdCentsPerUnit!==currency.priceUsdCentsPerUnit||
-    next.neuronEvent!==currency.neuronEvent||next.pulsesPerUnit!==currency.pulsesPerUnit||
-    next.tradeUsdCents!==currency.tradeUsdCents)return incoming;
+  // Only a strict subset of this same accepted event may inherit its
+  // richer activity. Never combine conflicting or complementary fragments.
+  if(!next||next.assetId!==currency.assetId||next.symbol!==currency.symbol||
+    next.priceUsdCentsPerUnit!==currency.priceUsdCentsPerUnit)return incoming;
+  let richer=false;
+  for(const field of ['quantityMicro','tradeUsdCents','neuronEvent','pulsesPerUnit'] as const){
+   if(next[field]===currency[field])continue;
+   if(next[field]!==undefined)return incoming;
+   richer=true;
+  }
+  if(!richer)return incoming;
  }
  return {...incoming,details:{...incoming.details,currency}};
 }

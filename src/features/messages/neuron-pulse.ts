@@ -9,6 +9,14 @@ export function baseMicros(point:Point){
  const pool=point.pool;
  return pool&&pool.units!=='0'?Math.max(point.price,Number(pool.poolCents)*10000/Number(pool.units)):point.price;
 }
+// Proportional sales may leave a fractional share of the paid units.
+export function neuronMicroValue(micro:bigint,priceMicros:number|string){
+ return (micro*BigInt(priceMicros)+5000000000n)/10000000000n;
+}
+export function neuronMark(point:Point|undefined,id?:string){
+ if(!point||point.pool&&id&&point.pool.assetId!==id)return;
+ return Math.round(baseMicros(point));
+}
 export const dollars=(micros:number)=>'$'+(micros/1e6).toFixed(6);
 function priceFor(cost:bigint,units:bigint,savingsMicrosMs?:string){
   let price=units?Math.max(2000,Number((5n*cost+units-1n)/units)):10000;
@@ -101,6 +109,13 @@ export function forecastMicros(p:Point):number {
 }
 
 
+// Passive consumers observe only market readings already accepted by the
+// shared feed. Subscribing never starts a request or a pulse timer.
+const observers=new Set<()=>void>();
+export function subscribeNeuronPoint(listener:()=>void){
+ observers.add(listener);
+ return ()=>{observers.delete(listener);};
+}
 let retained:Point[]=[];
 export const knownNeuronPoint=()=>retained.at(-1);
 // This last plot is display-only. Never restore pool membership or checkout terms.
@@ -170,6 +185,7 @@ function retainPlot(points:Point[]){
   const first=!retained.length;
   retained=points;
   restored=empty;
+  for(const notify of observers)notify();
   if(first&&typeof document!=="undefined"){
     savePlot();
     document.addEventListener("visibilitychange",()=>{if(document.hidden)savePlot();});

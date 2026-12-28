@@ -43,7 +43,7 @@ const fixedResources = [
   '/native/offline-notes.v129.mjs', '/native/receiver-verifier.v129.mjs',
   '/native/offline-notes.v129.manifest.json', '/native/receiver-verifier.v129.manifest.json',
   '/native/identity-artwork.v129.mjs', '/native/identity-artwork.v129.manifest.json',
-  '/notes/banknote-engraving.webp', '/notes/denomination-engraving.png',
+  '/creator-circle/creator-tools.webp', '/notes/banknote-engraving.webp', '/notes/denomination-engraving.png',
   '/notes/reserve-note-masthead.png', '/notes/settlement-note-masthead.png', '/notes/settlement-reserve-note-masthead.png', '/notes/fonts/Cinzel.ttf',
   '/art/meeting-maya.webp', '/learn/meet.js',
   '/art/create-original-frame.webp', '/art/create-original-frame-320.webp', '/art/create-sound-trace.webp',
