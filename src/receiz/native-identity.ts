@@ -180,7 +180,7 @@ export interface OpenIdentity {
   retryAssetSignatureOnOpen?: (sourceDigest:string,source?:HeldDeposit,originalUrl?:string|null) => void;
   dismissAssetCreation?: (digest:string) => Promise<void>;
   readCurrencyHistory?: (cursor?: string) => Promise<PrivateHistoryPage>;
-  readPrivateHistory: (cursor?: string) => Promise<PrivateHistoryPage>;
+  readPrivateHistory: (cursor?: string, proof?: 'poll'|'retry') => Promise<PrivateHistoryPage>;
   readNoteHistory?: () => Promise<import('./public-network').PublicRecord[]>;
   nativeReadiness: (approveNativeAccess?: boolean) => Promise<BankNativeReadiness>;
   connectNativeAccount: (approved: boolean) => Promise<{ subjectId: string; sourceDigest: string; sessionExpiresKaiUPulse: number; readyToTransact: false }>;
@@ -1792,19 +1792,26 @@ async function openIdentity(bytes: Uint8Array, phrase: string, filename: string,
     if(!Array.isArray(data?.currencyActions))throw Error('PRIVATE_HISTORY_PAGE_INVALID');
     return parsePrivateHistoryPage(data,accountUid!);
   }
-  async function readPrivateHistory(cursor?: string,includeAccountProof=true) {
+  async function readPrivateHistory(cursor?: string,proof: 'poll'|'retry'|false='retry') {
     const path = privateHistoryPath(cursor), current = await connectClient(BANK_READ_SCOPES, BANK_READ_CONSENT);
     const page=parsePrivateHistoryPage(await current.request(path), accountUid!);
-    if(!cursor&&includeAccountProof){
-      const basis=accountUid+':'+(page.records[0]?.id??'empty')+':'+(page.records[0]?.kaiUpulse??'');
-      if(ledgerProofBasis!==basis&&!ledgerProofPending){
+    if(!cursor&&proof&&!ledgerProofPending){
+      // This owner already holds the authenticated page bytes. Compare the
+      // entire page and the selected wallet, including same-ID enrichment.
+      // An unavailable optional statement is retried on explicit refresh,
+      // reconnect or changed evidence, never by polling an identical page.
+      const digest=knownWallet?.wallet.balanceSourceSha256;
+      const previous=ledgerProofBasis;
+      if(!previous||previous.source!==page.sourceJson||previous.revision!==walletRevision||
+         previous.digest!==digest||previous.failed&&proof==='retry'){
+        const basis={source:page.sourceJson,revision:walletRevision,digest,failed:false};
         ledgerProofBasis=basis;
-        ledgerProofPending=accountProof().then(()=>{}).catch(()=>{if(ledgerProofBasis===basis)ledgerProofBasis=null;}).finally(()=>{ledgerProofPending=undefined;});
+        ledgerProofPending=accountProof().then(()=>{}).catch(()=>{basis.failed=true;}).finally(()=>{ledgerProofPending=undefined;});
       }
     }
     return page;
   }
-  let ledgerProofBasis:string|null=null,ledgerProofPending:Promise<void>|undefined;
+  let ledgerProofBasis:{source:string;revision:number;digest?:string|null;failed:boolean}|null=null,ledgerProofPending:Promise<void>|undefined;
   async function beginCardDeposit(amount: string, approved: boolean, paymentReference?:string, checkoutContext?:import('./wallet-send').CheckoutContext) {
     if (!approved) throw new Error('Approve this card deposit before continuing.');
     const exact = parseDepositDollars(amount);

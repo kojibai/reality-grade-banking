@@ -1,3 +1,4 @@
+import {openCatalogPacket} from '../src/receiz/public-catalog-segments.ts';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {createServer} from 'node:http';
@@ -56,7 +57,7 @@ const expectedOwnerCount=version=>responses[version].transport.publicOriginals.f
 assert.equal(expectedOwnerCount(2),2,'The final complete Source has exactly its two current Cadence Originals');
 let template=await readFile(resolve(directory,'explore/index.html'),'utf8');
 const seedMatch=template.match(/<script id="public-market-seed"[^>]*>([\s\S]*?)<\/script>/);assert.ok(seedMatch,'The compiled public entry carries its complete family');
-const packet=JSON.parse(seedMatch[1]),catalog=packet.catalog??JSON.parse(gunzipSync(Buffer.from(packet.catalogGzip.gzipB64u,'base64url')).toString());
+const packet=JSON.parse(seedMatch[1]),catalog=packet.catalog??await openCatalogPacket(packet.catalogGzip);
 // Losslessly unpack the existing public portrait wire format for the fixture.
 const heads=new Map((catalog.publicProfileHeads??[]).map(head=>[head.profile.userId,head.profile]));
 for(const row of catalog.items)if(Object.hasOwn(row,'ownerAvatarFromProfile')){assert.equal(row.ownerIdentity?.userId,row.ownerAvatarFromProfile);row.ownerAvatarUrl=heads.get(row.ownerAvatarFromProfile)?.avatarUrl;delete row.ownerAvatarFromProfile;}

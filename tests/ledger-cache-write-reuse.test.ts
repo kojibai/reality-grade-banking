@@ -66,3 +66,39 @@ it('skips only the same verified projection after its own durable write and dete
   expect(await loadPublicNetworkCache(review)).toBeNull();
  }finally{custody.mockRestore();}
 });
+
+it('commits only changed display pages, reopens offline and refuses a corrupt continuation',async()=>{
+ const {IDBFactory,IDBObjectStore}=await import('fake-indexeddb');
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ const fetch=vi.fn(()=>{throw Error('offline');});vi.stubGlobal('fetch',fetch);
+ const put=vi.spyOn(IDBObjectStore.prototype,'put'),get=vi.spyOn(IDBObjectStore.prototype,'get');
+ const rows=(n:number,first=1)=>parsePublicNetworkPage('actions',{ok:true,actions:Array.from({length:n},(_,i)=>({id:String(first+i),seq:first+i,pulse:String(first+i),actionKind:'record'}))}).records;
+ try{
+  const first={records:rows(1024),capturedAt:null,coverage:[]};
+  expect(await savePublicNetworkCache(first)).toBe(true);
+  expect(put).toHaveBeenCalledTimes(3);
+  const prior=put.mock.calls[2][0];
+  expect(prior.pages).toHaveLength(2);
+  put.mockClear();get.mockClear();
+  expect(await savePublicNetworkCache(first)).toBe(true);
+  expect(put).not.toHaveBeenCalled();expect(get.mock.calls).toEqual([['network']]);
+  get.mockClear();
+  expect(await savePublicNetworkCache({...first,records:rows(1,1025)})).toBe(true);
+  expect(get.mock.calls).toEqual([['network']]);expect(put).toHaveBeenCalledTimes(2);
+  const next=put.mock.calls[1][0];
+  expect(next.pages.slice(0,2)).toEqual(prior.pages);expect(next.root).not.toBe(prior.root);
+  expect(JSON.parse(put.mock.calls[0][0]).records).toHaveLength(1);
+  vi.resetModules();
+  const cold=await import('../src/receiz/public-network-cache');
+  const opened=await cold.loadPublicNetworkCache();
+  expect(opened?.records.map(row=>row.sourceId)).toEqual(rows(1025).map(row=>row.sourceId));
+  expect(fetch).not.toHaveBeenCalled();
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+   const request=indexedDB.open('receiz-bank-public-projections');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+  });
+  const tx=db.transaction('public','readwrite');tx.objectStore('public').put('changed','network:'+next.pages[0]);
+  await new Promise<void>((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});db.close();
+  expect(await cold.loadPublicNetworkCache()).toBeNull();
+  expect(await cold.savePublicNetworkCache({...first,records:rows(1,1026)})).toBe(false);
+ }finally{put.mockRestore();get.mockRestore();}
+});

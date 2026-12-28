@@ -1,5 +1,5 @@
 import {parsePublicNetworkCache,type PublicNetworkCache} from './public-network-cache';
-import {publicNetworkCacheWire} from './public-network-cache-wire';
+import {pageLedgerRows,publicNetworkCacheWire} from './public-network-cache-wire';
 import {decodePublicDocumentGzip} from './public-document-gzip';
 import {readPublicProfileHeads,readPublicProfileHeadRefusals} from './public-profile-header';
 import type {PublicMarketCatalog} from './public-market';
@@ -28,7 +28,7 @@ export function readPublicLedgerDocumentSeed(doc:Document|undefined=typeof docum
   let snapshot:PublicNetworkCache;
   if(value.snapshotGzip){
    const packets=Array.isArray(value.snapshotGzip)?value.snapshotGzip:[value.snapshotGzip];if(!packets.length||packets.length>4||packets.some((packet:PublicLedgerCompressedSnapshot)=>!packet||typeof packet!=='object'||!Number.isSafeInteger(packet.bytes)||packet.bytes<1||packet.bytes>MAX_RAW||typeof packet.gzipB64u!=='string')||packets.reduce((total:number,packet:PublicLedgerCompressedSnapshot)=>total+packet.bytes,0)>MAX_RAW||packets.reduce((total:number,packet:PublicLedgerCompressedSnapshot)=>total+packet.gzipB64u.length,0)>Math.ceil(MAX_GZIP*4/3))return null;
-   const caches=await Promise.all(packets.map((packet:Record<string,unknown>)=>gzipSnapshot(packet)));if(caches.reduce((total,cache)=>total+cache.records.length,0)>100000)return null;
+   const caches=await Promise.all(packets.map((packet:Record<string,unknown>)=>gzipSnapshot(packet)));
    // Each decoded packet is already validated, ordered and deduplicated by the cache reader.
    const [base,...additions]=caches;
    const records=additions.reduce((rows,packet)=>mergePublicRecords(rows,packet.records),base.records);
@@ -55,5 +55,5 @@ export function readPublicLedgerDocumentSeed(doc:Document|undefined=typeof docum
 }
 export function publicLedgerDocumentSeedScript(seed:PublicLedgerDocumentSeed,snapshotGzip?:PublicLedgerCompressedSnapshot|readonly PublicLedgerCompressedSnapshot[]):string{
  const {snapshot,marketHistory,...metadata}=seed;
- return '<script id="public-ledger-document-seed" type="application/json">'+JSON.stringify({...metadata,...(marketHistory?{marketHistory:packMarketHistory(marketHistory)}:{}),...(snapshotGzip?{snapshotGzip}:{snapshot:publicNetworkCacheWire(snapshot)})}).replaceAll('<','\\u003c')+'</script>';
+ return '<script id="public-ledger-document-seed" type="application/json">'+JSON.stringify({...metadata,...(marketHistory?{marketHistory:packMarketHistory(marketHistory)}:{}),...(snapshotGzip?{snapshotGzip}:{snapshot:pageLedgerRows(publicNetworkCacheWire(snapshot))})}).replaceAll('<','\\u003c')+'</script>';
 }

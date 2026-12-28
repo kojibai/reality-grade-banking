@@ -34,3 +34,8 @@ it('relays only a matching unchanged current proof without forwarding private he
   expect((await relayPublicLedger(new Request(url))).status).toBe(503);
  }finally{mock.mockRestore();}
 });
+it('keeps page sizes bounded independently of safe discovery positions',()=>{
+ const path='/api/bank/ledger-proof?discovery=1&limit=12&cursor=';
+ expect(resolvePublicLedgerTarget(path+'1000000007')?.searchParams.get('cursor')).toBe('1000000007');
+ for(const cursor of ['01','-1','1.25','1e9','9007199254740992'])expect(resolvePublicLedgerTarget(path+cursor)).toBeNull();
+});

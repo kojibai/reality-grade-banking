@@ -11,7 +11,7 @@ import {parsePublicMarket,retainPublicProfileHeaders} from '../src/receiz/public
 import {combineLedgerSnapshot,publicLedgerProofSnapshot} from '../src/receiz/public-ledger-snapshot';
 import {parsePublicNetworkCache,type PublicNetworkCache} from '../src/receiz/public-network-cache';
 import {publicLedgerDocumentSeedScript,type PublicLedgerDocumentSeed,type ObservatoryDirectory,type PublicLedgerCompressedSnapshot} from '../src/receiz/public-ledger-document-seed';
-import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire';
+import {pageLedgerRows,publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire';
 import {PublicLedgerApp} from '../src/public-ledger/PublicLedgerApp';
 import {alignPreparedPublicNavigation} from './prepared-public-navigation';
 import {PublicFeed} from '../src/public-feed/PublicFeed';
@@ -28,10 +28,10 @@ const discoveryCatalogs=new Map<string,{catalog:ReturnType<typeof parsePublicMar
 async function discoveryCatalog(material:string,generation:string){
  const cached=discoveryCatalogs.get(generation);if(cached)return cached;
  const input=JSON.parse(material);if(input.schema==='bank.public-market.render-material.refs.v1'){const {catalog,asOfPulse,spotlight}=await prepareSelectedPublicReferenceCatalog({material,generation},false);const value={catalog,asOfPulse,spotlight};discoveryCatalogs.set(generation,value);return value;}const catalog=parsePublicMarket(input.membership,input.snapshot),asOfPulse=input.marketPrepared?.asOfPulse;
- if(!catalog.complete||catalog.items.length>10000||input.marketPrepared?.schema!=='bank.public-market.prepared.v1'||!Number.isSafeInteger(asOfPulse)||asOfPulse<0||asOfPulse>1e10)throw Error('PUBLIC_DISCOVERY_COMPLETE_CATALOG_REQUIRED');
+ if(!catalog.complete||input.marketPrepared?.schema!=='bank.public-market.prepared.v1'||!Number.isSafeInteger(asOfPulse)||asOfPulse<0||asOfPulse>1e10)throw Error('PUBLIC_DISCOVERY_COMPLETE_CATALOG_REQUIRED');
  const value={catalog,asOfPulse,spotlight:catalog.spotlight};discoveryCatalogs.set(generation,value);while(discoveryCatalogs.size>2)discoveryCatalogs.delete(discoveryCatalogs.keys().next().value!);return value;
 }
-function packed(snapshot:PublicNetworkCache):PublicLedgerCompressedSnapshot{const wire=Buffer.from(JSON.stringify(publicNetworkCacheWire(snapshot)));if(wire.length>64*1024*1024)throw Error('PUBLIC_LEDGER_DOCUMENT_CAPACITY');const compressed=gzipSync(wire,{level:6});if(compressed.length>12*1024*1024)throw Error('PUBLIC_LEDGER_DOCUMENT_CAPACITY');return {gzipB64u:compressed.toString('base64url'),bytes:wire.length};}
+function packed(snapshot:PublicNetworkCache):PublicLedgerCompressedSnapshot{const wire=Buffer.from(JSON.stringify(pageLedgerRows(publicNetworkCacheWire(snapshot,true))));if(wire.length>64*1024*1024)throw Error('PUBLIC_LEDGER_DOCUMENT_CAPACITY');const compressed=gzipSync(wire,{level:6});if(compressed.length>12*1024*1024)throw Error('PUBLIC_LEDGER_DOCUMENT_CAPACITY');return {gzipB64u:compressed.toString('base64url'),bytes:wire.length};}
 
 /** These are already public display records. Neither this projection nor its
  * digest issues proof, custody, funding or a new financial event. */

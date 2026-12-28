@@ -34,3 +34,11 @@ it('carries the already displayed event and current prices separately without re
  const {carrier}=await packLocalLedger({...input,displayValues}),opened=await openLocalLedgerCarrier(carrier);
  expect(opened.displayValues).toEqual(displayValues);expect(opened.records[0]).toEqual(records[0]);
 });
+it('round trips 100,001 distinct public actions in the existing bounded local carrier without a network read',async()=>{
+ const rows=Array.from({length:100001},(_,i)=>({id:'actions:'+i,sourceId:String(i),source:'actions' as const,authority:'public-source-projection' as const,
+  kind:'recorded',title:'Recorded',detail:'',time:null,pulse:null,kaiUpulse:null,sourceUrl:null,actor:null,amountUsdCents:null,evidence:{}}));
+ const packed=await packLocalLedger({...input,records:rows,displayValues:[]});
+ const opened=await openLocalLedgerCarrier(packed.carrier);
+ expect(opened.records.length).toBe(rows.length);
+ expect(opened.records.every((row,i)=>row.id===rows[i].id)).toBe(true);
+},45000);

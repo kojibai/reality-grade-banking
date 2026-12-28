@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {mergePublicRecords,parsePublicNetworkPage,type PublicRecord,type PublicSource} from '../src/receiz/public-network.js';
 import {parsePublicNetworkCache,type PublicNetworkCache} from '../src/receiz/public-network-cache.js';
-import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire.js';
+import {pageLedgerRows,publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire.js';
 import {restorePublicNetworkRows} from '../src/receiz/public-network-bootstrap.js';
 import {readSharedPublicSource} from './public-network.js';
 import {needsCurrencyUnits,readPublicCurrencyActivity,retainLedgerCurrencyActivity} from '../src/receiz/currency-ledger-view.js';
@@ -42,7 +42,7 @@ function requireWalletExtension(previous:PublicLedgerHeads['wallet'],next:Public
  if(BigInt(next.count)<BigInt(previous.count)||previous.lastKaiUpulse!==null&&(next.lastKaiUpulse===null||BigInt(next.lastKaiUpulse)<BigInt(previous.lastKaiUpulse))||next.count===previous.count&&next.lastKaiUpulse!==previous.lastKaiUpulse)throw Error('PUBLIC_LEDGER_HEAD_PENDING');
 }
 function pack(snapshot:PublicNetworkCache){
- const wire=Buffer.from(JSON.stringify(publicNetworkCacheWire(snapshot)));
+ const wire=Buffer.from(JSON.stringify(pageLedgerRows(publicNetworkCacheWire(snapshot,true))));
  if(wire.length>MAX_RAW)throw Error('PUBLIC_LEDGER_CACHE_CAPACITY');
  const compressed=gzipSync(wire,{level:6});
  if(compressed.length>MAX_GZIP)throw Error('PUBLIC_LEDGER_CACHE_CAPACITY');
@@ -83,7 +83,7 @@ async function archivedActionBridge(readArchive:()=>Promise<PublicNetworkCache>,
   return [];
  };
 }
-function bounded(value:unknown,limit=MAX_RAW):void{if(Buffer.byteLength(JSON.stringify(value))>limit)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');}
+function bounded(value:unknown,limit=MAX_RAW){const bytes=Buffer.byteLength(JSON.stringify(value));if(bytes>limit)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');return bytes;}
 const recoverableCurrencyKinds=new Set(['asset.issue-currency','asset.buy-currency','asset.sell-currency','asset.manage-currency']);
 /** Repair an already selected event from its recorded Action sequence. One
  * page may cover several missing events. A failed read leaves the new head
@@ -173,20 +173,46 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
   const prior=base.filter(row=>row.source===source),coverage=retained.coverage.find(item=>item.source===source);
   if(coverage?.complete&&(source==='actions'?sameActions:sameWallet))return prior;
   const known=new Map(prior.map(row=>[row.id,row])),represented=new Set(known.keys()),visited=new Set<string>(),incoming:PublicRecord[]=[];
-  let cursor:string|undefined,expected:string|undefined;
+  // The selected heads already supply the exact count and both hashes.
+  // Include the last held action in the SDK window so we can check the
+  // boundary without replaying or recounting the prefix. Legacy, incomplete
+  // and unanchored inputs retain the ordinary full discovery path.
+  const lower=previous?.actions,upper=current?.actions;
+  const window=source==='actions'&&!input.read&&coverage?.complete&&lower?.entryHash&&upper?.entryHash&&
+   lower.count===String(known.size)&&BigInt(lower.lastSeq)>1n&&BigInt(upper.lastSeq)>BigInt(lower.lastSeq)&&
+   BigInt(upper.lastSeq)<BigInt(Number.MAX_SAFE_INTEGER)&&
+   prior.some(row=>digits(row.details?.seq)===lower.lastSeq&&row.evidence.entryHash===lower.entryHash)
+    ?{afterSeq:String(BigInt(lower.lastSeq)-1n),beforeSeq:String(BigInt(upper.lastSeq)+1n),head:upper}:null;
+  let cursor:string|undefined=window?.beforeSeq,expected:string|undefined;
+  let boundary=window?.beforeSeq,expectedHash=window?.head.entryHash;
   let bridge:Awaited<ReturnType<typeof archivedActionBridge>>|undefined;
   // A concurrent append can advance the feed beyond the captured coordinate.
   // Meet the requested and retained action hashes in the same public sequence.
+  let receivedBytes=0;
   const anchors=new Map<string,string>();
   for(const head of [previous?.actions,current?.actions])if(source==='actions'&&head?.entryHash)anchors.set(head.lastSeq,head.entryHash);
   for(let count=0;count<512;count++){
-   const raw=await read(source,cursor);bounded(raw);pages[source]++;
+   const raw=window?await readSharedPublicSource('actions',cursor,undefined,{fresh:true,afterSeq:window.afterSeq}):await read(source,cursor);
+   receivedBytes+=bounded(raw);if(receivedBytes>MAX_RAW)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');pages[source]++;
+   if(window){
+    const value=object(raw);
+    if(value.schemaAvailable===false||!Array.isArray(value.actions)||!value.actions.length)throw Error('PUBLIC_LEDGER_HEAD_PENDING');
+    for(const entry of value.actions){
+     // A sequence can have gaps. The carried hash links, including the
+     // one across a page boundary, identify the exact selected history.
+     const row=object(entry),seq=digits(row.seq);
+     if(!seq||BigInt(seq)>=BigInt(boundary!)||BigInt(seq)<=BigInt(window.afterSeq)||
+        row.entryHash!==expectedHash||typeof row.prevHash!=='string')throw Error('PUBLIC_LEDGER_HEAD_PENDING');
+     boundary=seq;expectedHash=row.prevHash;
+    }
+    if(value.nextCursor!=null&&value.nextCursor!==boundary)throw Error('PUBLIC_LEDGER_PREPARATION_CURSOR');
+   }
    const page=parsePublicNetworkPage(source,raw);
    if(count===0){
     if(source==='actions'){
-     actionsHead=actionHead(object(raw));expected=actionsHead.count;
+     actionsHead=window?.head??actionHead(object(raw));expected=actionsHead.count;
      for(const lower of [previous?.actions,current?.actions])if(lower)requireActionExtension(lower,actionsHead);
-     if(actionsHead.entryHash===anchors.get(actionsHead.lastSeq))anchors.delete(actionsHead.lastSeq);
+     if(!window&&actionsHead.entryHash===anchors.get(actionsHead.lastSeq))anchors.delete(actionsHead.lastSeq);
     }else{
      walletRollup=walletHead(object(raw));expected=walletRollup.count;
      for(const lower of [previous?.wallet,current?.wallet])if(lower)requireWalletExtension(lower,walletRollup);
@@ -200,7 +226,7 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
     // count must still be represented before stopping the SDK cursor.
     if(suffix.length&&BigInt(new Set([...represented,...rows.map(row=>row.id),...suffix.map(row=>row.id)]).size)>=BigInt(expected!))rows=[...rows,...suffix];
    }
-   incoming.push(...rows);if(incoming.length>100000)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');
+   for(const row of rows)incoming.push(row);
    const reached=rows.some(row=>known.has(row.id));
    for(const row of rows){
     represented.add(row.id);
@@ -217,7 +243,7 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
    // The global wallet rollup counts underlying entries, not public rows.
    const covered=source==='wallet'&&previous!==undefined||BigInt(represented.size)>=BigInt(expected!);
    if(page.complete||!anchors.size&&reached&&covered&&coverage?.complete){
-    if(anchors.size)throw Error('PUBLIC_LEDGER_HEAD_PENDING');
+    if(anchors.size||window&&(!reached||String(represented.size)!==expected||boundary!==lower?.lastSeq))throw Error('PUBLIC_LEDGER_HEAD_PENDING');
     const records=mergePublicRecords(incoming,prior);
     added[source]=records.length-prior.length;
     return source==='actions'?restoreCurrencyDetails(records,read,()=>{pages.actions++;}):records;
@@ -260,6 +286,6 @@ export async function preparePublicLedgerDisplay(input:Input={}):Promise<Prepare
  const [actions,wallet,graphRows]=await Promise.all([extend('actions'),extend('wallet'),extendGraph()]);
  if(!actionsHead||!walletRollup)throw Error('PUBLIC_LEDGER_HEAD_REQUIRED');
  const heads:PublicLedgerHeads={actions:actionsHead,wallet:walletRollup,...(current?.graph?{graph:current.graph}:{})};
- const records=mergePublicRecords([], [...actions,...wallet,...graphRows]);if(records.length>100000)throw Error('PUBLIC_LEDGER_PREPARATION_CAPACITY');const capturedAt=now(),snapshot:PublicNetworkCache={records,capturedAt,inspectionVersion:retained.inspectionVersion,coverage:(['actions','wallet','graph'] as const).map(source=>({source,complete:true,observedAt:Date.parse(capturedAt)}))};
+ const records=mergePublicRecords([], [...actions,...wallet,...graphRows]);const capturedAt=now(),snapshot:PublicNetworkCache={records,capturedAt,inspectionVersion:retained.inspectionVersion,coverage:(['actions','wallet','graph'] as const).map(source=>({source,complete:true,observedAt:Date.parse(capturedAt)}))};
  return {schema:'bank.public-ledger.preparation.v1',financialOnly:true,ledgerCacheGzipB64u:pack(snapshot),heads,diagnostics:{...(checkedUnits?{currencyUnits:true as const}:{}),...(dated?{graphDisplayDates:2 as const}:{}),recordCount:records.length,counts:Object.fromEntries((['actions','wallet','graph'] as const).map(source=>[source,records.filter(row=>row.source===source).length])),pages,added,withdrawnGraphRows,historicalRowsRemoved:0,capturedAt}};
 }

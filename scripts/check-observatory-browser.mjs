@@ -397,8 +397,20 @@ try{
       const deadline=performance.now()+45_000;
       do{
         const found=await new Promise((resolve,reject)=>{
-          const read=db.transaction('public').objectStore('public').get('network');
-          read.onsuccess=()=>resolve(ids.every(id=>read.result?.records.some(row=>row.id==='actions:'+id)));
+          const store=db.transaction('public').objectStore('public'),read=store.get('network');
+          read.onsuccess=()=>{
+            const header=read.result;
+            if(header?.schema!=='bank.public-ledger.display-pages.v1')return resolve(ids.every(id=>header?.records.some(row=>row.id==='actions:'+id)));
+            const missing=new Set(ids.map(id=>'actions:'+id));
+            let index=header.pages.length;
+            function inspect(){
+              if(!missing.size||!index)return resolve(!missing.size);
+              const page=store.get('network:'+header.pages[--index]);
+              page.onerror=()=>reject(page.error);
+              page.onsuccess=()=>{try{for(const row of JSON.parse(page.result).records)missing.delete(row.id);inspect();}catch(error){reject(error);}};
+            }
+            inspect();
+          };
           read.onerror=()=>reject(read.error);
         });
         if(found)return true;

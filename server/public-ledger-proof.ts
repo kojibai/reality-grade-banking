@@ -5,7 +5,7 @@ export function resolvePublicLedgerTarget(requestUrl:string):URL|null{
  const url=new URL(requestUrl,'http://localhost');if(url.pathname!==PATH||[...url.searchParams.keys()].some(key=>!['source','discovery','cursor','limit'].includes(key)||url.searchParams.getAll(key).length!==1))return null;
  if(url.search){
   if(url.searchParams.has('source')){if(url.searchParams.size!==1||!/^[a-f0-9]{64}$/.test(url.searchParams.get('source')!))return null;}
-  else if(url.searchParams.get('discovery')==='1'){if(url.searchParams.has('cursor')&&!/^(0|[1-9][0-9]{0,6})$/.test(url.searchParams.get('cursor')!))return null;const limit=Number(url.searchParams.get('limit')??50);if(!Number.isInteger(limit)||limit<1||limit>100)return null;}
+  else if(url.searchParams.get('discovery')==='1'){const cursor=url.searchParams.get('cursor');if(cursor!==null&&(!/^(0|[1-9][0-9]{0,15})$/.test(cursor)||!Number.isSafeInteger(Number(cursor))))return null;const limit=Number(url.searchParams.get('limit')??50);if(!Number.isInteger(limit)||limit<1||limit>100)return null;}
   else return null;
  }
  return new URL('/api/ledger/proof'+url.search,'https://receiz.com');

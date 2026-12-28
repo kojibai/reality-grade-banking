@@ -213,3 +213,33 @@ it('keeps new transfer terms through a later partial page and offline reopen wit
   expect(cache.records.filter(row=>row.sourceId===send.id)).toMatchObject([{details:{currency}}]);
  }
 });
+
+it('requests only the selected action window and its exact anchor across a billion-scale sequence boundary',async()=>{
+ const start=1_000_000_000;
+ const normal=reader();
+ const prior=await preparePublicLedgerDisplay({retainedGzipB64u:gzipSync(JSON.stringify({...retained,records:[preparedAction(start),record('wallet','wallet-old')]})).toString('base64url'),
+  currentHeads:{...heads,actions:{count:'1',lastSeq:String(start),entryHash:hash(start)}},
+  read:async(source,cursor)=>source==='actions'?{ok:true,actions:[action(start)],nextCursor:null,rollup:{count:1,lastSeq:start}}:normal(source,cursor)});
+ const currentHeads={...prior.heads,actions:{count:'3',lastSeq:String(start+2),entryHash:hash(start+2)}};
+ const request=vi.fn<typeof fetch>(async()=>Response.json({ok:true,actions:[action(start+2),action(start+1),action(start)],nextCursor:null,rollup:null}));
+ vi.stubGlobal('fetch',request);
+ try{
+  const next=await preparePublicLedgerDisplay({previous:prior,currentHeads});
+  expect(next.diagnostics.added.actions).toBe(2);
+  expect(await preparePublicLedgerDisplay({previous:next,currentHeads})).toBe(next);
+  expect(request).toHaveBeenCalledTimes(1);
+  const url=new URL(String(request.mock.calls[0][0]));
+  expect(url.pathname).toBe('/api/ledger/actions/public');
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({afterSeq:String(start-1),cursor:String(start+3),rollup:'0'});
+  const gap=start+9;
+  request.mockResolvedValueOnce(Response.json({ok:true,actions:[{...action(gap),prevHash:hash(start+1)}],nextCursor:String(gap)}));
+  request.mockResolvedValueOnce(Response.json({ok:true,actions:[action(start+1),action(start)],nextCursor:null}));
+  const linked=await preparePublicLedgerDisplay({previous:prior,currentHeads:{...currentHeads,actions:{count:'3',lastSeq:String(gap),entryHash:hash(gap)}}});
+  expect(linked.diagnostics.pages.actions).toBe(2);
+  expect(request).toHaveBeenCalledTimes(3);
+  for(const actions of [[action(start+2),{...action(start+1),entryHash:hash(13)},action(start)],[action(start+2),action(start)],[{...action(start+2),entryHash:hash(4)},action(start+1),action(start)],[action(start+2),action(start+1),{...action(start),entryHash:hash(9)}]]){
+   request.mockResolvedValueOnce(Response.json({ok:true,actions,nextCursor:null,rollup:null}));
+   await expect(preparePublicLedgerDisplay({previous:prior,currentHeads})).rejects.toThrow('PUBLIC_LEDGER_HEAD_PENDING');
+  }
+ }finally{vi.unstubAllGlobals();}
+});

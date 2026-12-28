@@ -242,6 +242,24 @@ it.each(['proof','retention'])('refuses complete export if a local successor bec
   await expect(pending).rejects.toThrow('ACCOUNT_PROOF_LOCAL_CUSTODY_SOURCE_REQUIRED');expect(identity.knownWallet()?.source).toBe('local-note-head');expect(p.save).not.toHaveBeenCalled();
  }finally{identity.dispose();}
 });
+it('does not refetch a failed optional statement on unchanged polls and retries on recovery or changed evidence',async()=>{
+ let amountUsdCents='40';
+ p.request.mockImplementation(async(path:string)=>path.startsWith('/api/wallet/ledger')?{
+  ok:true,accountUserId:'bound-user',events:[{id:'wallet_ledger:credit',kind:'reserve_credit',createdAt:'2026-11-03T13:00:00Z',amountUsdCents}],nextCursor:null,
+ }:{});
+ p.proof.mockRejectedValue(Object.assign(Error('unavailable'),{status:503}));
+ const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);
+ try{
+  const poll=()=>identity.readPrivateHistory(undefined,'poll');
+  await poll();await vi.waitFor(()=>expect(p.proof).toHaveBeenCalledTimes(1));
+  for(let i=0;i<5;i++)await poll();
+  expect(p.proof).toHaveBeenCalledTimes(1);
+  await identity.readPrivateHistory();await vi.waitFor(()=>expect(p.proof).toHaveBeenCalledTimes(2));
+  amountUsdCents='41';
+  await poll();await vi.waitFor(()=>expect(p.proof).toHaveBeenCalledTimes(3));
+  await poll();expect(p.proof).toHaveBeenCalledTimes(3);
+ }finally{identity.dispose();}
+});
 it('does not hold activity rendering open for an optional full account-source refresh',async()=>{
  p.request.mockImplementation(async(path:string)=>path.startsWith('/api/wallet/ledger')?{ok:true,accountUserId:'bound-user',events:[],nextCursor:null}:{});p.proof.mockImplementation(()=>new Promise(()=>{}));
  const identity=await openCanonicalIdentity(new Uint8Array([1]),'','fixture.receiz',true);

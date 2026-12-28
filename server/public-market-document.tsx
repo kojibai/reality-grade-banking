@@ -1,3 +1,4 @@
+import {packCatalogSegments,type CatalogPacket} from '../src/receiz/public-catalog-segments';
 import {prepareSelectedPublicReferenceState} from './public-reference-state';
 import {packPublicCatalogArtwork} from '../src/receiz/public-catalog-artwork-wire';
 import {alignPreparedPublicNavigation} from './prepared-public-navigation';
@@ -22,21 +23,37 @@ export const publicMarketPreparedPaths=PUBLIC_MARKET_PREPARED_PATHS;
 export type PublicMarketRenderInput={material:string;generation:string;template:string;path?:string;renderBuild?:string};
 export type PublicMarketSelectedState={catalog:PublicMarketDocumentSeed['catalog'];history:ReturnType<typeof parseMarketHistory>;asOfPulse:number;capitalization?:PublicMarketDocumentSeed['capitalization']|null;generation:string;path?:string;compressCatalog?:boolean;profileUsername?:string};
 const prepared=new Map<string,Promise<{catalog:ReturnType<typeof parsePublicMarket>;history:ReturnType<typeof parseMarketHistory>;asOfPulse:number;capitalization:ReturnType<typeof parseMarketCapSource>|null}>>();
-const compressedCatalogs=new WeakMap<PublicMarketDocumentSeed['catalog'],{packet:{gzipB64u:string;bytes:number};large:boolean}>();
-export function compressedCatalog(catalog:PublicMarketDocumentSeed['catalog']){
+const compressedCatalogs=new WeakMap<PublicMarketDocumentSeed['catalog'],{packet:CatalogPacket;large:boolean}>();
+export function compressedCatalog(catalog:PublicMarketDocumentSeed['catalog']):{packet:CatalogPacket;large:boolean}{
  const held=compressedCatalogs.get(catalog);if(held)return held;
- const packed=packPublicCatalogArtwork(catalog),bytes=Buffer.from(JSON.stringify(packed));
+ const packed=packPublicCatalogArtwork(catalog);
+ function compress(input:unknown){
+  const bytes=Buffer.from(JSON.stringify(input));
+  if(bytes.length>32*1024*1024)throw Error('PUBLIC_CATALOG_SEGMENT_CAPACITY');
+  const compressed=gzipSync(bytes,{level:6});
+  if(compressed.length>8*1024*1024)throw Error('PUBLIC_CATALOG_SEGMENT_CAPACITY');
+  return {gzipB64u:compressed.toString('base64url'),bytes:bytes.length};
+ }
+ let packet:CatalogPacket|undefined;
+ if(packed.items.length<=10000)try{packet=compress(packed);}catch(error){
+  if(!(error instanceof Error)||error.message!=='PUBLIC_CATALOG_SEGMENT_CAPACITY')throw error;
+ }
+ if(!packet){
+  const value={packet:packCatalogSegments(packed,compress),large:true};
+  compressedCatalogs.set(catalog,value);return value;
+ }
+
  // Packing can make repeated portraits small; the uncompressed alternative
  // still repeats them. Select the format using that held input size as well.
  const repeated=packed.items.reduce((size,row,index)=>size+(row!==catalog.items[index]?Buffer.byteLength(catalog.items[index]!.ownerAvatarUrl!):0),0);
- const value={packet:{gzipB64u:gzipSync(bytes,{level:6}).toString('base64url'),bytes:bytes.length},large:bytes.length+repeated>1024*1024};
+ const value={packet,large:packet.bytes+repeated>1024*1024};
  compressedCatalogs.set(catalog,value);return value;
 }
 async function prepare(material:string,generation:string){
  const held=prepared.get(generation);if(held)return held;
  const job=(async()=>{
   const input=JSON.parse(material);if(input.schema==='bank.public-market.render-material.refs.v1'){const {catalog,history,capitalization,asOfPulse}=await prepareSelectedPublicReferenceState({material,generation});return{catalog,history,capitalization,asOfPulse};}const base=parsePublicMarket(input.membership,input.snapshot),catalog=input.sports?mergePublicSports(base,input.sports):base;
-  if(!base.complete||catalog.items.length>10000)throw Error('PUBLIC_MARKET_RENDER_COMPLETE_REQUIRED');
+  if(!base.complete)throw Error('PUBLIC_MARKET_RENDER_COMPLETE_REQUIRED');
   const state=input.marketPrepared;
   if(state?.schema!=='bank.public-market.prepared.v1'||!Number.isSafeInteger(state.asOfPulse)||state.asOfPulse<0||state.asOfPulse>1e10)throw Error('PUBLIC_MARKET_RENDER_STATE_REQUIRED');
   const history=parseMarketHistory(input.history);
@@ -53,7 +70,7 @@ async function prepare(material:string,generation:string){
 function selectedPublicMarketPresentation({catalog,history,asOfPulse,generation,path='explore',profileUsername}:PublicMarketSelectedState,openEarly=false){
  if(!/^[a-f0-9]{64}$/.test(generation))throw Error('PUBLIC_MARKET_RENDER_INPUT_INVALID');
  if(!(publicMarketPreparedPaths as readonly string[]).includes(path))throw Error('PUBLIC_MARKET_RENDER_PATH_INVALID');
- if(!catalog.complete||catalog.items.length>10000)throw Error('PUBLIC_MARKET_RENDER_COMPLETE_REQUIRED');
+ if(!catalog.complete)throw Error('PUBLIC_MARKET_RENDER_COMPLETE_REQUIRED');
  const profile=profileUsername?selectHeldPublicProfile(profileUsername,catalog):null;
  if(profileUsername&&(profilePageUsername(profilePagePath(profileUsername))!==profileUsername||!profile))throw Error('PUBLIC_PROFILE_RENDER_COMPLETE_REQUIRED');
  if(!Number.isSafeInteger(asOfPulse)||asOfPulse<history.summary.serverPulse||asOfPulse<0||asOfPulse>1e10)throw Error('PUBLIC_MARKET_RENDER_STATE_REQUIRED');
@@ -89,7 +106,7 @@ export function renderSelectedPublicMarketState(input:PublicMarketSelectedState,
  const {catalog,history,asOfPulse,capitalization,generation,path='explore',compressCatalog=false}=input;
  const {content,format,visibleCount,openingProfile}=selectedPublicMarketPresentation(input,openEarly);
  const seed:PublicMarketDocumentSeed={schema:'bank.public-market.document.v1',generation,path,catalog,visibleCount,asOfPulse,format,history:packMarketHistory(history),...(capitalization?{capitalization}:{})};
- return {content:openingProfile?withProfileOpeningFrame(content,openingProfile,input,format):content,seed,seedScript:publicMarketDocumentSeedScript(seed,compressCatalog?compressedCatalog(catalog).packet:undefined)};
+ return {content:openingProfile?withProfileOpeningFrame(content,openingProfile,input,format):content,seed,seedScript:publicMarketDocumentSeedScript(seed,compressCatalog||catalog.items.length>10000?compressedCatalog(catalog).packet:undefined)};
 }
 type ExploreFrame={seed:Pick<PublicMarketDocumentSeed,'generation'|'catalog'>;content:string;history?:PublicMarketSelectedState['history']};
 const exploreFrames=new WeakMap<object,ExploreFrame>();

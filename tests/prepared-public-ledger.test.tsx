@@ -132,6 +132,22 @@ describe('prepared public Ledger',()=>{
   const normalized=parsePublicNetworkCache({...cache,records:Array.from({length:4},(_,index)=>({...Object.fromEntries(Object.entries(transaction).filter(([key])=>key!=='privateKey')),id:'wallet:existing-'+index,sourceId:'existing-'+index,details:{chakraDay:'Monday',actionScope:'public',sender:{username:'artist'},fundingCohorts:[]}})),coverage:[{source:'wallet',complete:true,anchorIds:['wallet:existing-0']}]}),packed=publicNetworkCacheWire(normalized);
   expect(parsePublicNetworkCache(packed)).toEqual(normalized);expect(packed.detailContexts.length).toBe(1);
  });
+ it('shares identical action labels only for lossless rows, with strict references and unchanged currency evidence',()=>{
+  const rows=Array.from({length:4},(_,i)=>({
+   id:'actions:'+i,source:'actions',sourceId:String(i),kind:'event',title:'Event',detail:'',time:null,
+   evidence:{entryHash:String(i+1).repeat(64),prevHash:String(i).repeat(64)},authority:'public-source-projection',
+   details:{seq:i+1,actionScope:'public'},...(i===2?{amountUsdCents:'500'}:{}),...(i===3?{detail:'Additional evidence'}:{}),
+  }));
+  const snapshot=parsePublicNetworkCache({...cache,records:rows,coverage:[]});
+  const packed=publicNetworkCacheWire(snapshot,true);
+  expect(packed.actionContexts).toHaveLength(1);
+  expect(packed.records.filter(row=>row.action)).toHaveLength(2);
+  expect(parsePublicNetworkCache(JSON.parse(JSON.stringify(packed)))).toEqual(snapshot);
+  expect(()=>parsePublicNetworkCache({...packed,actionContexts:[]})).toThrow('Invalid action context');
+  const mixed=structuredClone(packed);
+  mixed.records.find(row=>row.action)!.origin='private-account';
+  expect(()=>parsePublicNetworkCache(mixed)).toThrow('Invalid compact action');
+ });
  it('keeps shared funding branches compact through renewal, projection and offline reopen',async()=>{
   const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('NO_NETWORK'));
   const wallet=(id:string,credit:string)=>{
@@ -215,3 +231,21 @@ describe('prepared public Ledger',()=>{
   expect(Buffer.byteLength(html)).toBeLessThan(32*1024*1024);expect(html.includes(evidence.target[0].title)).toBe(true);
  },20000);
 });
+
+it('reopens more than 100,000 combined display rows while retaining the per-packet and byte guards',async()=>{
+ const packet=(source:string,count:number)=>{
+  const records=Array.from({length:count},(_,i)=>({id:source+':'+i,sourceId:String(i),source,kind:'recorded',title:'Held',detail:'',authority:'public-source-projection'}));
+  const raw=Buffer.from(JSON.stringify({schema:'receiz.bank.public-ledger-cache.v1',authority:'public-source-projection',records,coverage:[{source,complete:true}]}));
+  return {bytes:raw.length,gzipB64u:gzipSync(raw).toString('base64url')};
+ };
+ const element=document.createElement('script');element.id='public-ledger-document-seed';
+ const seed={schema:'bank.public-ledger.document.v1',path:'ledger',generation:'e'.repeat(64),locale:'en',timeZone:'UTC',snapshotGzip:[packet('actions',75000),packet('proofs',25001)]};
+ element.textContent=JSON.stringify(seed);
+ const doc=document.implementation.createHTMLDocument();doc.body.appendChild(element);
+ const held=await readPublicLedgerDocumentSeed(doc);
+ expect(held?.snapshot.records.length).toBe(100001);
+ expect(await readPublicLedgerDocumentSeed(doc)).toBe(held);
+ seed.snapshotGzip[1].bytes=64*1024*1024;
+ element.textContent=JSON.stringify(seed);
+ expect(await readPublicLedgerDocumentSeed(doc)).toBeNull();
+},30000);

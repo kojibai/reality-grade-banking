@@ -1,3 +1,4 @@
+import {openCatalogPacket} from '../src/receiz/public-catalog-segments.ts';
 import {decodeNavigationEnvelope} from './navigation-envelope.mjs';
 import {withAppAppearance} from './app-appearance.mjs';
 import {profileClaimOnlyNamespaces,publicRouteAliases} from '../src/content/public-routes.mjs';
@@ -135,7 +136,7 @@ for(const [path,page]of Object.entries(navigation.pages).filter(([,page])=>page.
  assert.ok(match,`Cold ${path} carries one existing seed immediately before navigation for exact hydration.`);
  assert.equal((document.match(/id="public-market-seed"/g)??[]).length,1,`Cold ${path} carries the full family once.`);
  const seed=JSON.parse(match[1]);
- if(seed.catalogGzip){assert.equal(seed.catalog,undefined);assert.ok(seed.catalogGzip.bytes<=32*1024*1024);const compressed=Buffer.from(seed.catalogGzip.gzipB64u,'base64url');assert.ok(compressed.length<=8*1024*1024);const bytes=gunzipSync(compressed,{maxOutputLength:32*1024*1024});assert.equal(bytes.length,seed.catalogGzip.bytes);seed.catalog=JSON.parse(bytes.toString('utf8'));}
+ if(seed.catalogGzip){assert.equal(seed.catalog,undefined);assert.ok(seed.catalogGzip.bytes<=32*1024*1024);seed.catalog=await openCatalogPacket(seed.catalogGzip);}
  const catalog=seed.catalog,ids=new Map(catalog.items.map(item=>[item.id,item]));
  assert.equal(seed.schema,'bank.public-market.document.v1');assert.equal(seed.path,path.slice(1,-1));assert.equal(catalog.complete,true);assert.equal(ids.size,catalog.items.length);assert.ok(catalog.items.every(item=>item.authority==='projection-only'&&item.canTrade===false));
  assert.equal(seed.visibleCount,Math.min(50,catalog.items.length));assert.deepEqual(seed.capitalization,capInput.marketCapProjection);assert.equal(seed.history.summary.serverPulse,historyInput.summary.serverPulse);
@@ -156,7 +157,7 @@ for(const path of ['/explore/','/explore/images/']){
  const template=await readFile(`dist${path}index.html`,'utf8'),output=await renderPublicMarketDocument({material:publicationMaterial,generation:publicationGeneration,template,path:path.slice(1,-1)}),scripts=[...output.matchAll(/<script id="public-market-seed" type="application\/json">([\s\S]*?)<\/script>/g)];
  assert.equal(scripts.length,1,`Prepared ${path} replaces the static seed exactly once.`);const seed=JSON.parse(scripts[0][1]);
  assert.equal(seed.generation,publicationGeneration);assert.equal(seed.path,path.slice(1,-1));
- if(seed.catalogGzip){assert.equal(seed.catalog,undefined);assert.ok(seed.catalogGzip.bytes<=32*1024*1024);const compressed=Buffer.from(seed.catalogGzip.gzipB64u,'base64url');assert.ok(compressed.length<=8*1024*1024);const bytes=gunzipSync(compressed,{maxOutputLength:32*1024*1024});assert.equal(bytes.length,seed.catalogGzip.bytes);seed.catalog=JSON.parse(bytes.toString('utf8'));}
+ if(seed.catalogGzip){assert.equal(seed.catalog,undefined);assert.ok(seed.catalogGzip.bytes<=32*1024*1024);seed.catalog=await openCatalogPacket(seed.catalogGzip);}
  assert.equal(JSON.stringify(seed.catalog),staticFamily,'Publication preserves the entire selected public family through the existing seed codec.');
  assert.ok(Buffer.byteLength(output)<=32*1024*1024,`Prepared ${path} retains the existing delivery capacity.`);assert.ok(output.includes(`src="${navigation.pages[path].entry}"`),'Publication preserves the exact compiled runtime facade.');
 }

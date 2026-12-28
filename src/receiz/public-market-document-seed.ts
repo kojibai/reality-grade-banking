@@ -1,4 +1,4 @@
-import {decodePublicDocumentGzip} from './public-document-gzip';
+import {openCatalogPacket,type CatalogPacket} from './public-catalog-segments';
 import {unpackPublicCatalogArtwork} from './public-catalog-artwork-wire';
 import type {MarketCapSource} from './market-projection/source';
 import type {PublicDocumentFormat} from '../core/public-document-format';
@@ -18,7 +18,7 @@ export function publicMarketDocumentHistory(seed:PublicMarketDocumentSeed):Marke
  if(!seed.history)return undefined;const held=readHistories.get(seed);if(held)return held;
  const history=parseMarketHistory(seed.history);readHistories.set(seed,history);return history;
 }
-export function publicMarketDocumentSeedScript(seed:PublicMarketDocumentSeed,catalogGzip?:{gzipB64u:string;bytes:number}):string{
+export function publicMarketDocumentSeedScript(seed:PublicMarketDocumentSeed,catalogGzip?:CatalogPacket):string{
  const {catalog,...metadata}=seed,value=catalogGzip?{...metadata,catalogGzip}:seed;
  return `<script id="public-market-seed" type="application/json">${JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026')}</script>`;
 }
@@ -35,15 +35,19 @@ function inspectSeed(value:unknown):PublicMarketDocumentSeed|null{
 // Overlapping document and saved-view reads can carry the exact same gzip
 // packet. Share only its decode, never a route, generation or selection.
 // Release the string and the promise on settlement, including failures.
-let openingCatalog:{data:string;size:number;result:Promise<PublicMarketCatalog>}|undefined;
+let openingCatalog:{packet:CatalogPacket;result:Promise<PublicMarketCatalog>}|undefined;
+function samePacket(a:CatalogPacket,b:CatalogPacket){
+ return a.bytes===b.bytes&&a.gzipB64u===b.gzipB64u&&a.root===b.root&&a.itemCount===b.itemCount&&
+  (a.segments===b.segments||Array.isArray(a.segments)&&Array.isArray(b.segments)&&a.segments.length===b.segments.length&&
+    a.segments.every((part,i)=>part.bytes===b.segments![i].bytes&&part.gzipB64u===b.segments![i].gzipB64u));
+}
 function openCatalog(packet:unknown){
- const {gzipB64u:data,bytes:size}=packet as {gzipB64u:string;bytes:number};
- const current=openingCatalog;
- if(current&&current.size===size&&current.data===data)return current.result;
- const result=decodePublicDocumentGzip(packet,{raw:32*1024*1024,gzip:8*1024*1024})
-  .then(bytes=>unpackPublicCatalogArtwork(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))))
+ const value=packet as CatalogPacket,current=openingCatalog;
+ if(current&&samePacket(current.packet,value))return current.result;
+ const result=openCatalogPacket(value)
+  .then(unpackPublicCatalogArtwork)
   .finally(()=>{if(openingCatalog?.result===result)openingCatalog=undefined;});
- openingCatalog={data,size,result};
+ openingCatalog={packet:value,result};
  return result;
 }
 /** Same v1 display parser for an inert saved data document. It executes no

@@ -1,7 +1,7 @@
 import {receizBase64UrlDecode,receizBase64UrlEncode,sha256ReceizBytes} from '@receiz/sdk';
 import {PUBLIC_NETWORK_INSPECTION_VERSION,PUBLIC_SOURCES,type PublicRecord,type PublicSource} from './public-network';
 import {parsePublicNetworkCache,type PublicNetworkCache} from './public-network-cache';
-import {publicNetworkCacheWire} from './public-network-cache-wire';
+import {pageLedgerRows,publicNetworkCacheWire} from './public-network-cache-wire';
 import {ledgerValueForRecord,readLedgerValueDisplay,type LedgerValueDisplay,type LedgerValueIndex} from './ledger-value';
 import {ledgerCurrentAssetValue,ledgerValuationContext} from './ledger-economy';
 import {readLedgerValuationTrace,type LedgerFields} from './ledger-inspection';
@@ -22,7 +22,6 @@ async function streamBytes(stream:ReadableStream<Uint8Array>,max:number){
  * native Action Ledger statement or enters account/custody admission. */
 export async function packLocalLedger(input:LocalLedgerInput):Promise<{carrier:LocalLedgerCarrier;archive:LocalLedgerArchive}>{
  if(!input.records.length)throw Error('PUBLIC_LEDGER_ARCHIVE_EMPTY');
- if(input.records.length>100000)throw Error('PUBLIC_LEDGER_ARCHIVE_CAPACITY');
  // Pick public fields explicitly. Never serialize a hook, account source or
  // future private property by spreading caller objects into a public file.
  const rows=input.records.map(row=>{
@@ -32,7 +31,7 @@ export async function packLocalLedger(input:LocalLedgerInput):Promise<{carrier:L
    evidence:row.evidence,valueOperands:row.valueOperands,details:row.details,authority:'public-source-projection'};
  });
  const coverage=PUBLIC_SOURCES.map(source=>({source,complete:input.sources[source]?.complete===true,observedAt:input.sources[source]?.observedAt}));
- const cache=parsePublicNetworkCache({schema:'receiz.bank.public-ledger-cache.v1',authority:'public-source-projection',inspectionVersion:PUBLIC_NETWORK_INSPECTION_VERSION,records:rows,capturedAt:input.capturedAt,coverage});
+ const cache=parsePublicNetworkCache(pageLedgerRows({schema:'receiz.bank.public-ledger-cache.v1',authority:'public-source-projection',inspectionVersion:PUBLIC_NETWORK_INSPECTION_VERSION,records:rows,capturedAt:input.capturedAt,coverage}));
  if(cache.records.length!==rows.length)throw Error('PUBLIC_LEDGER_ARCHIVE_DUPLICATE');
  const displayValues=input.displayValues??input.records.flatMap(record=>{
   // Most Ledger rows are nonfinancial actions. Preserve their bytes without
@@ -48,7 +47,7 @@ export async function packLocalLedger(input:LocalLedgerInput):Promise<{carrier:L
  // Unlike optional display fields, explicitly carried empty counterparties are
  // part of the captured record and must reopen exactly as supplied.
  wire.records.forEach((row,index)=>{const record=cache.records[index];if(record.sender===null)row.sender=null;if(record.recipient===null)row.recipient=null;});
- const bytes=new TextEncoder().encode(JSON.stringify({...wire,displayValues}));
+ const bytes=new TextEncoder().encode(JSON.stringify({...pageLedgerRows(wire),displayValues}));
  if(bytes.length>MAX_RAW)throw Error('PUBLIC_LEDGER_ARCHIVE_CAPACITY');
  const compressed=await streamBytes(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip')),MAX_COMPRESSED),dataSha256=await sha256ReceizBytes(bytes);
  return {carrier:{kind:'bankeiz.public-ledger-archive',version:'v1',codec:'gzip-base64url',dataSha256,dataBytes:bytes.length,recordCount:cache.records.length,data:receizBase64UrlEncode(compressed)},archive:{records:cache.records,capturedAt:cache.capturedAt,coverage:cache.coverage,dataSha256,displayValues}};
@@ -58,7 +57,7 @@ export async function openLocalLedgerCarrier(value:unknown):Promise<LocalLedgerA
  const v=value as LocalLedgerCarrier;
  if(!v||Object.keys(v).sort().join(',')!=='codec,data,dataBytes,dataSha256,kind,recordCount,version'||v.kind!=='bankeiz.public-ledger-archive'||v.version!=='v1'||v.codec!=='gzip-base64url'
   ||typeof v.dataSha256!=='string'||!/^[a-f0-9]{64}$/.test(v.dataSha256)||!Number.isSafeInteger(v.dataBytes)||v.dataBytes<=0||v.dataBytes>MAX_RAW
-  ||!Number.isSafeInteger(v.recordCount)||v.recordCount<=0||v.recordCount>100000||typeof v.data!=='string'||v.data.length>Math.ceil(MAX_COMPRESSED*4/3)||!/^[A-Za-z0-9_-]+$/.test(v.data))fail();
+  ||!Number.isSafeInteger(v.recordCount)||v.recordCount<=0||typeof v.data!=='string'||v.data.length>Math.ceil(MAX_COMPRESSED*4/3)||!/^[A-Za-z0-9_-]+$/.test(v.data))fail();
  const compressed=receizBase64UrlDecode(v.data);if(receizBase64UrlEncode(compressed)!==v.data)fail();
  const bytes=await streamBytes(new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream('gzip')),v.dataBytes);
  if(bytes.length!==v.dataBytes||await sha256ReceizBytes(bytes)!==v.dataSha256)fail();

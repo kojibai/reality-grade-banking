@@ -24,3 +24,18 @@ it('does not skip an addition appended while the first global discovery window i
  const initial=await readPublicLedgerDiscoveries();expect(initial.watchCursor).toBe(25);
  const next=await readPublicLedgerDiscoveries(initial.watchCursor!);expect(next.entries[0].kaiPulse).toBe('26');expect(next.watchCursor).toBe(26);
 });
+it('seeks to a billion-entry discovery tail without replaying intermediate pages',async()=>{
+ const count=1_000_000_007;
+ const fetch=vi.fn(async(input:string)=>{
+  const query=new URL(input,'https://bankeiz.com').searchParams;
+  expect(query.get('limit')).toBe('12');
+  const start=Number(query.get('cursor')??0);
+  return Response.json({count,nextCursor:start===0?12:null,entries:[{kind:'proof',kaiPulse:String(start+1),artifactSha256:(start?'b':'a').repeat(64)}]});
+ });
+ vi.stubGlobal('fetch',fetch);
+ const first=await readPublicLedgerDiscoveries();
+ expect(first.entries).toHaveLength(2);expect(first.watchCursor).toBe(count);expect(first.nextCursor).toBe(12);
+ expect(fetch).toHaveBeenCalledTimes(2);expect(fetch.mock.calls[1][0]).toContain('&cursor='+(count-12));
+ await expect(readPublicLedgerDiscoveries(Number.MAX_SAFE_INTEGER+1)).rejects.toThrow('PUBLIC_LEDGER_QUERY_INVALID');
+ expect(fetch).toHaveBeenCalledTimes(2);
+});

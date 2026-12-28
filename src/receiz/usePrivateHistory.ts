@@ -58,7 +58,7 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
     void readLocal();addEventListener('bankeiz:note-history-recorded',changed);
     return()=>{alive=false;removeEventListener('bankeiz:note-history-recorded',changed);};
   },[identity,accountUid]);
-  const read = useCallback(async (older = false, canStart?: () => boolean):Promise<void> => {
+  const read = useCallback(async (older = false, canStart?: () => boolean, retryProof = false):Promise<void> => {
     if (scope.current.identity !== identity || scope.current.accountUid !== accountUid) return;
     if (!identity?.readPrivateHistory || !accountUid || pending.current || older && paused.current) return;
     const ticket = generation.current; pending.current = true; setBusy(true);
@@ -74,7 +74,9 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
       if (cursor) seen.current.add(cursor);
       setError(null); setFailureCode(null);
       if(!older){attempt={at:Date.now(),failed:false};lastHeadRead.current=attempt;}
-      const page = await identity.readPrivateHistory(cursor);
+      const page = await (canStart&&!retryProof
+        ? identity.readPrivateHistory(cursor,'poll')
+        : identity.readPrivateHistory(cursor));
       if (ticket !== generation.current) return;
       if (page.accountUid !== accountUid) throw new Error('PRIVATE_HISTORY_ACCOUNT_MISMATCH');
       if (older && page.nextCursor && (page.nextCursor === cursor || seen.current.has(page.nextCursor))) throw new Error('Repeated private history cursor.');
@@ -170,7 +172,7 @@ export function usePrivateHistory(identity: OpenIdentity | null, walletUid: stri
       // failure visible until the normal poll, recovery or explicit retry.
       if((event?.type==='popstate'||event?.type==='receiz-bank:surface')&&lastHeadRead.current?.failed&&age()>=0&&age()<60_000)return;
       queued = true;
-      queueMicrotask(() => { queued = false; if (canRead()) void read(false, canRead); });
+      queueMicrotask(() => { queued = false; if (canRead()) void read(false, canRead,event?.type==='online'); });
     };
     if (canRead()) void read(false, canRead);
     const delay=()=>!due()?60_000-age():60_000;
