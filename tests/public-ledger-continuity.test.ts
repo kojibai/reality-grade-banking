@@ -143,3 +143,21 @@ it('only reuses a transfer validator for the exact retained verified review',asy
  expect(new Headers(fetch.mock.calls[2][1]?.headers).has('If-None-Match')).toBe(false);
  expect(f.open).not.toHaveBeenCalled();
 });
+
+it('carries exact transfer units across a thinner statement and a later addition without borrowing a quote',async()=>{
+ const held=review('send');
+ const first={...held.value.snapshot.records[0],kind:'asset.send-ownership',amountUsdCents:null};
+ const terms={assetId:'a'.repeat(64),symbol:'JET',priceUsdCentsPerUnit:'35'};
+ const currency={...terms,quantityMicro:'2500000'};
+ const original={...first,currency:terms};
+ const next={...first,id:'next',entryHash:'b'.repeat(64),kaiUpulse:'2000000',currency:{...terms,quantityMicro:'9000000',priceUsdCentsPerUnit:'51'}};
+ Object.assign(held.value.snapshot,{records:[original,next]});
+ const [rich]=parsePublicNetworkPage('actions',{ok:true,actions:[{...first,prevHash:first.previousHash,currency}]}).records;
+ const rows=await publicLedgerDisplayRows(held.value as never,[rich]);
+ expect(rows.map(row=>row.details?.currency)).toEqual([next.currency,currency]);
+ expect((await publicLedgerDisplayRows(held.value as never,rows)).map(row=>row.details?.currency)).toEqual([next.currency,currency]);
+ original.currency={...terms,priceUsdCentsPerUnit:'52'};
+ expect((await publicLedgerDisplayRows(held.value as never,rows))[1].details?.currency).toEqual(original.currency);
+ expect(f.load).not.toHaveBeenCalled();
+ expect(f.save).not.toHaveBeenCalled();
+});

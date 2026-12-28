@@ -152,3 +152,31 @@ it('corrects weaker cached transfer rows only beneath an admitted original and r
  expect(await savePublicNetworkCache({...cache,records:wrong.map(record=>({...record,kind:'public record'}))})).toBe(false);
  expect((await loadPublicNetworkCache())?.records[0].amountUsdCents).toBe('12');
 });
+
+it('opens a complete pre-enrichment device cache with the shipped transfer terms in its one offline read',async()=>{
+ const seed=JSON.parse(gunzipSync(readFileSync('public/receiz-public-ledger.json.gz.bin')).toString());
+ seed.records=seed.records.filter((row:{sourceId:string})=>row.sourceId==='06868055-97d8-4e86-b1b9-558643c5f7e1');
+ const [event]=parsePublicNetworkCache(seed).records;
+ const details={...event.details};
+ delete details.currency;
+ const old={...event,details};
+ const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+ const open=memoryIndexedDb();
+ const coverage=(['actions','wallet','graph','proofs'] as const).map(source=>({source,complete:true,anchorIds:source==='actions'?[event.id]:[]}));
+ await savePublicNetworkCache({records:[old],coverage,capturedAt:null,inspectionVersion:5});
+ open.mockClear();
+ const restored=(await loadPublicNetworkCache())!;
+ expect(restored.records).toEqual([event]);
+ expect(open).toHaveBeenCalledOnce();
+ await savePublicNetworkCache(restored);
+ await savePublicNetworkCache({...restored,records:[old]});
+ expect((await loadPublicNetworkCache())!.records).toEqual([event]);
+ expect(open).toHaveBeenCalledTimes(4);
+ expect(fetch).not.toHaveBeenCalled();
+ for(const changed of [{evidence:{...old.evidence,entryHash:'a'.repeat(64)}},{kaiUpulse:'1'},
+  {details:{...details,assetId:'c'.repeat(64)}},{kind:'asset.buy-currency'},{sourceId:'other',id:'actions:other'}]){
+  memoryIndexedDb();
+  await savePublicNetworkCache({records:[{...old,...changed}],coverage:[],capturedAt:null});
+  expect((await loadPublicNetworkCache())!.records[0].details?.currency).toBeUndefined();
+ }
+});

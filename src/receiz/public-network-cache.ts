@@ -1,4 +1,5 @@
 import {appendReceizCompositeMerkleLeaf,createEmptyReceizCompositeMerkleState} from '../../node_modules/@receiz/sdk/dist/compositeProofKernel.js';
+import {needsCurrencyUnits,retainLedgerCurrencyActivity,type LedgerCurrencySource} from './currency-ledger-view';
 import {batchSize} from './public-network-transfer';
 import {ledgerPacketRows,publicNetworkCacheWire} from './public-network-cache-wire';
 import {sha256} from '../../native/npm/noble--hashes@2.3.0/sha2.js';
@@ -10,7 +11,8 @@ import {readLedgerValueOperands} from './ledger-value';
 import type {PublicLedgerFileReview} from './public-ledger-proof';
 
 export interface PublicNetworkCache { appliedSeed?:string; records: PublicRecord[]; capturedAt: string | null;inspectionVersion?:number;coverage: { source: PublicSource; complete: boolean; anchorIds?: string[]; observedAt?: number }[]; }
-export function parsePublicNetworkCache(input: unknown): PublicNetworkCache {
+declare const __BANK_LEGACY_TRANSFER_TERMS__:Readonly<Record<string,LedgerCurrencySource>>;
+export function parsePublicNetworkCache(input: unknown,restoreDevice=false): PublicNetworkCache {
   const grouped=input as {recordPages?:unknown;records?:unknown;recordCount?:number};
   if(grouped?.recordPages!==undefined){
     const pages=grouped.recordPages,total=grouped.recordCount;
@@ -74,7 +76,12 @@ export function parsePublicNetworkCache(input: unknown): PublicNetworkCache {
       }
       Object.assign(details,{fundingContext:{...funding,nodes}});
     }
-    return { ...record, actor, time: row.time && Number.isFinite(Date.parse(row.time)) ? row.time : null,kaiUpulse:row.kaiUpulse??null,pulse:row.pulse??null,amountUsdCents:row.amountUsdCents??null,evidence, sourceUrl: safeLedgerSourceUrl(row.sourceUrl),details:readLedgerDetails(details),valueOperands:readLedgerValueOperands(row.valueOperands) };
+    const selected={ ...record, actor, time: row.time && Number.isFinite(Date.parse(row.time)) ? row.time : null,kaiUpulse:row.kaiUpulse??null,pulse:row.pulse??null,amountUsdCents:row.amountUsdCents??null,evidence, sourceUrl: safeLedgerSourceUrl(row.sourceUrl),details:readLedgerDetails(details),valueOperands:readLedgerValueOperands(row.valueOperands) };
+    // Only upgrade old device display rows, never saved archives or proof
+    // bytes. The normal writer will persist the change with its next update.
+    if(restoreDevice&&selected.kind==='asset.send-ownership'&&needsCurrencyUnits(selected)&&typeof __BANK_LEGACY_TRANSFER_TERMS__!=='undefined')
+      return retainLedgerCurrencyActivity(__BANK_LEGACY_TRANSFER_TERMS__[selected.id],selected);
+    return selected;
   });
   return { records: mergePublicRecords([], records),inspectionVersion:Number.isInteger(value.inspectionVersion)&&Number(value.inspectionVersion)>=0&&Number(value.inspectionVersion)<=PUBLIC_NETWORK_INSPECTION_VERSION?Number(value.inspectionVersion):0,capturedAt: typeof value.capturedAt === 'string' && Number.isFinite(Date.parse(value.capturedAt)) ? value.capturedAt : null,
     coverage: value.coverage.filter(item => PUBLIC_SOURCES.includes(item.source)).map(item => ({ source: item.source, complete: item.complete === true, observedAt: Number.isSafeInteger(item.observedAt) && item.observedAt! >= 0 ? item.observedAt : undefined, anchorIds: Array.isArray(item.anchorIds) ? item.anchorIds.filter(id => typeof id === 'string' && id.startsWith(`${item.source}:`) && id.length <= 520) : undefined })) };
@@ -90,7 +97,7 @@ const pageDigest=(text:string)=>bytesToHex(sha256(new TextEncoder().encode(text)
 const pageRoot=(hashes:string[])=>hashes.reduce(appendReceizCompositeMerkleLeaf,createEmptyReceizCompositeMerkleState()).root;
 type Paged={schema:'bank.public-ledger.display-pages.v1';authority:'public-source-projection';pages:string[];root:string;count:number;writeGeneration:string};
 function isPaged(value:unknown):value is Paged{return (value as Paged)?.schema==='bank.public-ledger.display-pages.v1';}
-function restorePages(store:IDBObjectStore,header:Paged,done:(cache:PublicNetworkCache)=>void,fail:()=>void){
+function restorePages(store:IDBObjectStore,header:Paged,done:(cache:PublicNetworkCache)=>void,fail:()=>void,restoreDevice=false){
  const {pages,count}=header;
  if(!Array.isArray(pages)||!Number.isSafeInteger(count)||count<=batchSize||Math.ceil(count/batchSize)!==pages.length||
     new Set(pages).size!==pages.length||pages.some(hash=>typeof hash!=='string'||!/^[0-9a-f]{64}$/.test(hash))||pageRoot(pages)!==header.root)return fail();
@@ -109,7 +116,7 @@ function restorePages(store:IDBObjectStore,header:Paged,done:(cache:PublicNetwor
   request.onsuccess=()=>{try{
    const text=request.result;
    if(typeof text!=='string'||pageDigest(text)!==hash)return fail();
-   const rows=parsePublicNetworkCache(JSON.parse(text)).records;
+   const rows=parsePublicNetworkCache(JSON.parse(text),restoreDevice).records;
    if(rows.length!==Math.min(batchSize,count-index*batchSize))return fail();
    cache.records.push(...rows);read();
   }catch{fail();}};
@@ -158,8 +165,8 @@ export async function loadPublicNetworkCache(review?:PublicLedgerFileReview):Pro
      cache.coverage=cache.coverage.map(item=>({...item,complete:item.complete&&Array.isArray(item.anchorIds)}));
      resolve(cache);
     }
-    if(isPaged(input))restorePages(store,input,finish,()=>resolve(null));
-    else finish(parsePublicNetworkCache(input));
+    if(isPaged(input))restorePages(store,input,finish,()=>resolve(null),true);
+    else finish(parsePublicNetworkCache(input,true));
    }catch(error){reject(error);}};
   });}finally{db.close();}}catch{return null;}
 }

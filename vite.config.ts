@@ -19,6 +19,9 @@ import {handleOriginalsQualification} from './server/originals-qualification';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import {cooperativeConversationPlugin} from './server/cooperative-conversation-plugin';
+import {gunzipSync} from 'node:zlib';
+import type {LedgerCurrencySource} from './src/receiz/currency-ledger-view';
+import type {PublicRecord} from './src/receiz/public-network';
 import {createHash} from 'node:crypto';
 import { readFileSync,readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -39,9 +42,26 @@ import {checkoutPreviewPlugin} from './server/checkout-preview-plugin';
 import {publicReadingPlugin} from './server/public-reading-plugin';
 import {publicRuntimeExportsPlugin} from './scripts/public-runtime-exports.mjs';
 
+const ledgerSeed=readFileSync('public/receiz-public-ledger.json.gz.bin');
+// Complete device caches from before the units repair skip the shipped seed.
+// Carry only the matching public transfer fields through that release's last
+// Action. Keep the migration bounded as new history arrives.
+function legacyTransferTerms(){
+  const {records}:{records:PublicRecord[]}=JSON.parse(gunzipSync(ledgerSeed,{maxOutputLength:64*1024*1024}).toString('utf8'));
+  const terms:Record<string,LedgerCurrencySource>=Object.create(null);
+  for(const row of records){
+    if(row.source!=='actions'||row.kind!=='asset.send-ownership'||row.authority!=='public-source-projection'||
+       typeof row.details?.seq!=='number'||row.details.seq>60109||!row.details.currency||!row.evidence.entryHash)continue;
+    const {sourceId,source,kind,authority,kaiUpulse,pulse,amountUsdCents,evidence}=row;
+    terms[row.id]={sourceId,source,kind,authority,kaiUpulse,pulse,amountUsdCents,evidence,details:{assetId:row.details.assetId,currency:row.details.currency}};
+  }
+  return terms;
+}
+
 export default defineConfig({
   define:{
-    __BANK_LEDGER_SEED_ID__:JSON.stringify(createHash('sha256').update(readFileSync('public/receiz-public-ledger.json.gz.bin')).digest('hex')),
+    __BANK_LEDGER_SEED_ID__:JSON.stringify(createHash('sha256').update(ledgerSeed).digest('hex')),
+    __BANK_LEGACY_TRANSFER_TERMS__:JSON.stringify(legacyTransferTerms()),
     __BANK_HISTORY_PULSE__:JSON.stringify(JSON.parse(readFileSync('public/receiz-public-share-chart-history.json','utf8')).summary.serverPulse)},
   // Real SDK proof and seal suites use the same bounded worker budget in CI and locally.
   test: { css:{include:[/drive[.]css/]}, maxWorkers:2, globalSetup:['./tests/setup/server-asset-runtime.mjs'], include: ['tests/**/*.test.{ts,tsx}'], environmentOptions: { happyDOM: { settings: { disableIframePageLoading: true } } } },

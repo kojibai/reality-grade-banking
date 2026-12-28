@@ -1,6 +1,6 @@
 import {retainLedgerIssuer} from '../../node_modules/@receiz/sdk/dist/heldLedgerKai.js';
 import {observedKaiMicro} from './display-kai';
-import {executedUnitMicros,currencyPricesAlreadySelected,retainCurrencyPriceHistory,type CurrencyPricePoint,type CurrencyTrade} from './currency-ledger-view';
+import {retainLedgerCurrencyActivity,executedUnitMicros,currencyPricesAlreadySelected,retainCurrencyPriceHistory,type CurrencyPricePoint,type CurrencyTrade} from './currency-ledger-view';
 import type {PublicLedgerFileReview} from './public-ledger-proof';
 import type {PublicLedgerSource,PublicSpotlightPlacement} from './public-ledger-statement';
 import {readPublicLedgerBytes} from './public-ledger-transfer';
@@ -114,11 +114,14 @@ export async function publicLedgerDisplayRows(review:PublicLedgerFileReview,know
     trades.set(key,activity);
    }
   }
-  incoming.push({...compatible,id:`actions:${record.id}`,sourceId:record.id,source:'actions',kind:record.kind,
+  // A statement can carry only the recorded rate. Keep any fuller display
+  // terms for the exact action while the Original owns all signed fields.
+  const projected:PublicRecord={...compatible,id:`actions:${record.id}`,sourceId:record.id,source:'actions',kind:record.kind,
    title:compatible?.title??record.kind.replace(/[._]/g,' '),detail:compatible?.detail??'',time:compatible?.time??time,actor:compatible?.actor??null,
    amountUsdCents:record.amountUsdCents,kaiUpulse:record.kaiUpulse,pulse:(BigInt(record.kaiUpulse)/1_000_000n).toString(),sourceUrl:compatible?.sourceUrl??null,
    evidence:{...compatible?.evidence,entryHash:record.entryHash,prevHash:record.previousHash},
-   ...(record.currency?{details:{...compatible?.details,currency:record.currency}}:{}),authority:'public-source-projection'});
+   ...(record.currency?{details:{...compatible?.details,currency:record.currency}}:{}),authority:'public-source-projection'};
+  incoming.push(record.currency&&compatible?.details?.currency?retainLedgerCurrencyActivity(compatible,projected):projected);
  }
  projectSpotlightPlacements(review.snapshot,review.artifactSha256,placements);
  if(prices){

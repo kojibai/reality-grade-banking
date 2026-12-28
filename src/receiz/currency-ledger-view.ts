@@ -12,9 +12,11 @@ export function needsCurrencyUnits(row:PublicRecord){
  return !activity||typeof activity!=='object'||!('quantityMicro' in activity);
 }
 
+export type LedgerCurrencySource=Pick<PublicRecord,'source'|'authority'|'accountFlowConflict'|'sourceId'|'kind'|'evidence'|'kaiUpulse'|'pulse'|'amountUsdCents'|'details'|'valueOperands'>;
+
 /** Preserve the recorded currency fields when the public feed returns a thin
  * projection of the exact same action. A currency quote cannot fill history. */
-export function retainLedgerCurrencyActivity(known:PublicRecord|undefined,incoming:PublicRecord):PublicRecord {
+export function retainLedgerCurrencyActivity(known:LedgerCurrencySource|undefined,incoming:PublicRecord):PublicRecord {
  if(!known||known.source!=='actions'||incoming.source!==known.source||(incoming.authority!=='public-source-projection'&&
    (incoming.authority!=='account-source-projection'||incoming.accountFlowConflict||known.accountFlowConflict||
     known.evidence.nativeAssetSourceSha256&&incoming.evidence.nativeAssetSourceSha256&&
