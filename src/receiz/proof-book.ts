@@ -1,4 +1,4 @@
-import type {ReceizVerifiedPayload} from '@receiz/sdk';
+import type {MediaPayload} from './proof-media';
 import {openBookArchive} from './proof-media-archive';
 import {readDocumentText,type BookBlock,type BookChapter,type MediaFile} from './proof-media';
 
@@ -27,7 +27,7 @@ function chapterBlocks(raw:string,path:string,images:Set<string>):BookBlock[]|un
  };
  walk(body);return blocks.length?blocks:undefined;
 }
-export async function readBook(payload:ReceizVerifiedPayload):Promise<MediaFile[]>{
+export async function readBook(payload:MediaPayload):Promise<MediaFile[]>{
  const files=await openBookArchive(payload.bytes);
  const xml=(path:string)=>{if(!files[path])throw Error('The book is missing part of its original.');const value=decode(files[path]);if(/<!DOCTYPE|<!ENTITY/i.test(value))throw Error('This book requires an external document reader.');const doc=new DOMParser().parseFromString(value,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw Error('The book index could not be opened.');return doc;};
  const elements=(doc:Document,name:string)=>[...doc.getElementsByTagName('*')].filter(element=>element.localName===name);

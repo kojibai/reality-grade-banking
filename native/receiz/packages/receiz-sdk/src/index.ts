@@ -176,7 +176,7 @@ import type {
   ReceizDomainReplayProofObjectExportInputV124,
   ReceizDomainReplayProofObjectRestoreInputV124,
 } from "./v124ReplayProofObject.js";
-import { receizKaiMomentFromSealedPulse, receizKaiNow } from "./v124Kai.js";
+import { observeReceizKai, subscribeReceizKai, kaiRecoveryDiagnostics, receizKaiMomentFromSealedPulse, receizKaiNow } from "./v124Kai.js";
 import { planReceizWorldAccessAppendV122 } from "./v122WorldAccess.js";
 import { planReceizReserveV122, planReceizSettlementV122, quoteReceizDisplayUsdV122, validateReceizDisplayPriceV122, validateReceizValueIntentV122 } from "./v122Value.js";
 import { RECEIZ_RELEASE_VERSION } from "./releaseIdentity.js";
@@ -530,7 +530,7 @@ export type {
   ReceizV124SourcesRemoteV124,
 } from "./v124Sources.js";
 export { receizKaiMomentFromSealedPulse, receizKaiNow };
-export { prepareReceizKai } from "./v124Kai.js";
+export { prepareReceizKai, observeReceizKai, subscribeReceizKai, type ReceizKaiObservation } from "./v124Kai.js";
 export type { ReceizKaiNow, ReceizKaiSealedMoment } from "./v124Kai.js";
 export {
   RECEIZ_KAI_SIGIL_GROTH16_SCHEMA,
@@ -728,7 +728,7 @@ import {
   ReceizArtifactError,
   assertSdkIssuedReadableArtifact,
   canonicalVerifyPath,
-  downloadReceizArtifact,
+  downloadReceizArtifact, downloadReceizPayload, retainOpenedArtifact,
   filenameFromContentDisposition,
   issueCurrentNativeArtifact,
   issueVerifiedLegacyArtifact,
@@ -912,7 +912,10 @@ function arrayBufferCopy(bytes: Uint8Array): ArrayBuffer {
   return copy.buffer;
 }
 
+type LocalDiagnostics = ReturnType<typeof import("./localDiagnostics.js").createReceizLocalDiagnostics>;
 export type ReceizClientOptions = {
+  /** Optional in-process measurements from @receiz/sdk/testing. Use one per custody scope. */
+  diagnostics?: LocalDiagnostics;
   baseUrl?: string;
   accessToken?: string;
   /** Request coordinate for methods whose exact historical input omits applicationId; never an admission authority. */
@@ -1285,6 +1288,11 @@ export type ReceizDoctorIssue = {
 export type ReceizDoctorReport = {
   ok: boolean;
   schema: "receiz.sdk.doctor.v1";
+  local: {
+    continuity: ReturnType<typeof observeReceizKai>["status"];
+    recovery: ReturnType<typeof kaiRecoveryDiagnostics>;
+    interaction: ReturnType<LocalDiagnostics["report"]> | null;
+  };
   baseUrl: string;
   tenantHost?: string;
   capabilities: ReceizCapabilities["capabilities"];
@@ -3243,7 +3251,10 @@ export class ReceizClient {
       this.createProofObject(input, options),
   };
 
+  readonly kai = Object.freeze({ observe: observeReceizKai, subscribe: subscribeReceizKai });
+
   readonly artifacts: Readonly<{
+    downloadPayload: typeof downloadReceizPayload;
     download: (artifact: ReceizSealedArtifact) => Promise<ReceizArtifactDownloadEvidence>;
     verifyAndOpen: (file: Blob) => Promise<ReceizOpenedArtifact>;
     admit: (
@@ -3265,8 +3276,13 @@ export class ReceizClient {
       store: ReceizAdmissionStore,
     ) => Promise<ReceizArtifactRecoveryCommitResult>;
   }> = {
+    downloadPayload: downloadReceizPayload,
     download: (artifact: ReceizSealedArtifact) => downloadReceizArtifact(artifact),
-    verifyAndOpen: (file: Blob) => this.verifyAndOpenArtifact(file),
+    verifyAndOpen: (file: Blob) => {
+      if (!this.diagnostics || !(file instanceof Blob)) return this.verifyAndOpenArtifact(file);
+      const finish = this.diagnostics.beginOpen(file);
+      return this.verifyAndOpenArtifact(file).finally(finish);
+    },
     admit: (verification, options) => this.admitArtifact(verification, options),
     planRecovery: (admission: ReceizArtifactAdmissionResult, knownHistory?: ReceizVerifiedProofHistory) =>
       planReceizArtifactRecovery(admission, knownHistory),
@@ -4172,7 +4188,10 @@ export class ReceizClient {
     claimBearerAsset: (input: ReceizBearerArtifactClaimInput) => this.claimBearerAsset(input),
   };
 
+  private readonly diagnostics: LocalDiagnostics | undefined;
+
   constructor(options: ReceizClientOptions = {}) {
+    this.diagnostics = options.diagnostics;
     this.baseUrl = trimTrailingSlash(options.baseUrl ?? RECEIZ_DEFAULT_BASE_URL);
     const legacyConnectHttp = options.legacyConnectTransport === "http";
     if (legacyConnectHttp) {
@@ -4662,12 +4681,12 @@ export class ReceizClient {
       mimeType: payloadMimeType,
       sha256: payloadSha256,
     });
-    return Object.freeze({
+    return retainOpenedArtifact(Object.freeze({
       sealedArtifact,
       verifiedPayload,
       verification: sealedArtifact.verification as unknown as DocumentVerifyResponse,
       legacyCompatibility,
-    });
+    }));
   }
 
   async publicWalletLedger(query: { limit?: number; cursor?: string; since?: string } = {}): Promise<WalletLedgerFeed> {
@@ -4827,6 +4846,11 @@ export class ReceizClient {
     return {
       ok: missing.length === 0,
       schema: "receiz.sdk.doctor.v1",
+      local: {
+        continuity: observeReceizKai().status,
+        recovery: kaiRecoveryDiagnostics(),
+        interaction: this.diagnostics?.report() ?? null,
+      },
       baseUrl: this.baseUrl,
       ...(capabilities.tenantHost ? { tenantHost: capabilities.tenantHost } : {}),
       capabilities: capabilities.capabilities,
@@ -5614,7 +5638,7 @@ export function createReceizClient(options: ReceizClientOptions = {}): ReceizCli
 }
 
 export const RECEIZ_SDK_CLIENT_CAPABILITY_ROOTS = Object.freeze([
-  "doctor", "execution", "capabilities", "auth", "verification", "admission", "coordination",
+  "kai", "doctor", "execution", "capabilities", "auth", "verification", "admission", "coordination",
   "assets", "artifacts", "publicProof", "appState", "publicStore", "sports", "wallet", "profile",
   "value", "subjects", "subjectMandates", "localSubjects", "world", "bearer", "connect", "twin", "identity", "customers", "merchants",
   "commerce", "payments", "media", "domains", "sources", "events", "proof", "jobs", "permissions",

@@ -3,13 +3,13 @@
   "suiteId": "receiz.bank.institution-browser-reference.2026-10-22.v2",
   "profileVersion": "1.0.0",
   "ruleset": "127.0.0",
-  "receizVersion": "131.0.0",
+  "receizVersion": "132.0.0",
   "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
-  "operationMatrixDigest": "d39e89ace12441865135ff4395e5d0e10497b3218b323cf1385cdb7f83f8f56c",
-  "verifierModuleSha256": "2c484fb892157d00e5cf3814578fc38979a073e61319e5cfb9e97eb028a7d0c0",
-  "suiteSourceSha256": "b3ead1ca95bf36dc3b06bcc55c5b1966cff178dd742fc6ffca38ae6d126eaf22",
-  "startedAt": "2026-12-24T01:26:05.563Z",
-  "completedAt": "2026-12-24T01:26:05.974Z",
+  "operationMatrixDigest": "8549b94cb105dee2f160673755b5efe74f721726a413e26fd4c057add1dc293d",
+  "verifierModuleSha256": "ce9642dc151616df03bd528ceb72a5fc5fe9f475608037c00d4adf03bf87c0c9",
+  "suiteSourceSha256": "684a1a40d4ea98adc843542cb01960072aaa9e33c6f22a50c182f132b8794505",
+  "startedAt": "2026-12-28T16:56:25.861Z",
+  "completedAt": "2026-12-28T16:56:26.311Z",
   "checks": [
     {
       "id": "money",
@@ -21,7 +21,7 @@
       "id": "ownership",
       "passed": true,
       "evidence": null,
-      "durationMs": 30
+      "durationMs": 20
     },
     {
       "id": "atomic",
@@ -33,7 +33,7 @@
       "id": "recovery",
       "passed": true,
       "evidence": null,
-      "durationMs": 1
+      "durationMs": 2
     },
     {
       "id": "assets",
@@ -51,7 +51,7 @@
       "id": "integrity",
       "passed": true,
       "evidence": null,
-      "durationMs": 92
+      "durationMs": 98
     },
     {
       "id": "source",
@@ -75,7 +75,7 @@
       "id": "temporal",
       "passed": true,
       "evidence": null,
-      "durationMs": 232
+      "durationMs": 272
     },
     {
       "id": "edges",

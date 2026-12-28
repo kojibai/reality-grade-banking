@@ -588,7 +588,7 @@ export function createReceizLivingSubjectRuntime(options: ReceizLivingSubjectRun
     return clone(events.slice(start, start + limit));
   };
 
-  const twinMessage = async (subjectId: string, input: ReceizSubjectTwinMessageInput): Promise<ReceizSubjectTwinResultV1> => {
+  const twinAccess = (subjectId: string, input: ReceizSubjectTwinMessageInput) => {
     const record = requireSubject(subjectId);
     const subject = record.artifact.subject;
     if (input.ownerReceizId !== subject.currentOwnerReceizId) fail("RECEIZ_SUBJECT_TWIN_OWNER_FORBIDDEN");
@@ -596,15 +596,29 @@ export function createReceizLivingSubjectRuntime(options: ReceizLivingSubjectRun
     if (input.expectedSubjectDigest !== record.artifact.artifactDigest) fail("RECEIZ_SUBJECT_TWIN_DIGEST_MISMATCH");
     const canReadPriorPrivateMemory = input.ownerReceizId === record.privateMemoryOwnerReceizId
       || record.privateConversationPolicy === "inherited";
+    return { record, subject, canReadPriorPrivateMemory };
+  };
+
+  const prepareTwin = (subjectId: string, input: ReceizSubjectTwinMessageInput) => {
+    const { record, subject, canReadPriorPrivateMemory } = twinAccess(subjectId, input);
     const proofContext = record.brain.context({
       query: input.message,
       atHead: subject.head,
       limit: 96,
       visibility: canReadPriorPrivateMemory ? "all" : "public",
     });
+    return { record, subject, proofContext };
+  };
+
+  const answerTwin = async (
+    subjectId: string,
+    input: ReceizSubjectTwinMessageInput,
+    { record, subject, proofContext }: ReturnType<typeof prepareTwin>,
+    preview?: { onTextDelta: (text: string) => void; signal: AbortSignal },
+  ): Promise<ReceizSubjectTwinResultV1> => {
     let response: Awaited<ReturnType<ReceizLivingSubjectModel>>;
     try {
-      response = await model({ subject: clone(subject), message: clone(input), proofContext: clone(proofContext) });
+      response = await model({ ...preview, subject: clone(subject), message: clone(input), proofContext: clone(proofContext) });
     } catch {
       response = {
         provider: "receiz",
@@ -614,6 +628,7 @@ export function createReceizLivingSubjectRuntime(options: ReceizLivingSubjectRun
         proposedIntents: [],
       };
     }
+    twinAccess(subjectId, input);
     const proposedIntents = Object.freeze((response.proposedIntents ?? []).filter((intent) => (
       typeof intent.kind === "string"
       && Array.isArray(intent.targetIds)
@@ -676,19 +691,81 @@ export function createReceizLivingSubjectRuntime(options: ReceizLivingSubjectRun
     });
   };
 
+  const twinMessage = async (subjectId: string, message: ReceizSubjectTwinMessageInput) => {
+    const input = clone(message);
+    return answerTwin(subjectId, input, prepareTwin(subjectId, input));
+  };
+
   const twinStream = async function* (
     subjectId: string,
-    input: ReceizSubjectTwinMessageInput,
+    message: ReceizSubjectTwinMessageInput,
   ): AsyncGenerator<ReceizSubjectTwinStreamEvent> {
-    const record = requireSubject(subjectId);
-    for await (const event of record.brain.stream({ query: input.message, atHead: input.contextHead, limit: 96, visibility: "all" })) {
-      yield event;
+    const input = clone(message);
+    const prepared = prepareTwin(subjectId, input);
+    const context = prepared.proofContext;
+    const check = () => twinAccess(subjectId, input);
+    // Never expose a mutable reference to the context used for inference.
+    yield { type: "proof_head", head: clone(context.head) };
+    for (const reference of context.references) {
+      check();
+      yield { type: "candidate_reference", reference: clone(reference) };
     }
-    const result = await twinMessage(subjectId, input);
-    const chunks = result.spokenResponse.match(/.{1,48}(?:\s+|$)/g) ?? [result.spokenResponse];
-    for (const chunk of chunks) yield { type: "reply_delta", text: chunk };
-    for (const intent of result.proposedIntent.proposedIntents) yield { type: "intent_proposed", intent };
-    yield { type: "reply_done", result };
+    let index = 0;
+    for (const object of context.primaryObjects) {
+      check();
+      yield { type: "primary_object", object: clone(object) };
+      while (context.passages[index]?.proofObjectId === object.proofObjectId) {
+        check();
+        yield { type: "primary_passage", passage: clone(context.passages[index++]!) };
+      }
+    }
+    check();
+    yield { type: "context_ready", context: clone(context) };
+    check();
+
+    // A slow consumer receives coalesced deltas. One model call, no polling or
+    // synthetic audio. Only reply_done carries the reconciled result.
+    const controller = new AbortController();
+    let wake: (() => void) | undefined;
+    let text = "", sent = 0, settled = false;
+    const pending = answerTwin(subjectId, input, prepared, {
+      signal: controller.signal,
+      onTextDelta(delta) {
+        if (controller.signal.aborted || settled || !delta) return;
+        text += delta;
+        wake?.();
+      },
+    });
+    const finish = () => { settled = true; wake?.(); };
+    void pending.then(finish, finish);
+    try {
+      while (!settled) {
+        if (sent === text.length) await new Promise<void>((resolve) => { wake = resolve; });
+        wake = undefined;
+        if (!settled && sent < text.length) {
+          check();
+          const delta = text.slice(sent);
+          sent = text.length;
+          yield { type: "reply_delta", text: delta };
+        }
+      }
+      const result = await pending;
+      check();
+      if (!result.spokenResponse.startsWith(text.slice(0, sent))) fail("RECEIZ_SUBJECT_TWIN_PREVIEW_MISMATCH");
+      const tail = result.spokenResponse.slice(sent);
+      for (const chunk of tail.match(/.{1,48}(?:\s+|$)|.{1,48}/gsu) ?? []) {
+        check();
+        yield { type: "reply_delta", text: chunk };
+      }
+      for (const intent of result.proposedIntent.proposedIntents) {
+        check();
+        yield { type: "intent_proposed", intent };
+      }
+      check();
+      yield { type: "reply_done", result };
+    } finally {
+      if (!settled) controller.abort();
+    }
   };
 
   const streamPerformance = async function* (
@@ -698,7 +775,7 @@ export function createReceizLivingSubjectRuntime(options: ReceizLivingSubjectRun
     const result = await twinMessage(subjectId, input);
     const contextDigest = digest(result.proofContext);
     const sourceStateDigest = digest(requireSubject(subjectId).artifact.subject.namespaces.selfModel);
-    const chunks = result.spokenResponse.match(/.{1,32}(?:\s+|$)/g) ?? [result.spokenResponse];
+    const chunks = result.spokenResponse.match(/.{1,32}(?:\s+|$)|.{1,32}/gsu) ?? [result.spokenResponse];
     let timingMs = 0;
     const motion = (
       type: "viseme" | "gaze" | "blink" | "breath" | "emotion" | "gesture",

@@ -1,10 +1,10 @@
 {
   "schema": "receiz.bank.native-runtime-build.v1",
-  "version": "131.0.0",
-  "moduleSha256": "26485d03abc26f9ef714d397270be6d4246726e1df43d765f3af7b75aa51d407",
-  "sourceTreeSha256": "9d2677e9d7feda47f27ad112409490a44db6c94408697fe67e936606e3be78fc",
+  "version": "132.0.0",
+  "moduleSha256": "8a5f3344aa7c83eb6cd903fae4ac62a3781f836f3f392758c6e500425aa1a874",
+  "sourceTreeSha256": "9c2daca1696d0b781c87a2d28062cf1e08476e8b68e85c342965d508a01ef1d8",
   "inputs": 340,
-  "bytes": 2685498,
+  "bytes": 2686544,
   "applicationPatches": [
     {
       "id": "bankeiz-webauthn-realm",

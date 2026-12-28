@@ -53,6 +53,26 @@ type VerifiedSource = Readonly<{ ledgerId: string; sourceHead: string }>;
 type Observation = { signed: bigint; read: () => bigint; source?: VerifiedSource };
 let active: Observation | undefined;
 let pending: Promise<void> | undefined;
+const listeners = new Set<() => void>();
+let queued = false;
+let recoveries = 0, joined = 0;
+export function kaiRecoveryStatus() {
+  return { refreshing: !!(pending || reopening), recoveries, joined };
+}
+export function subscribeKaiRecovery(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function changed() {
+  if (!listeners.size || queued) return;
+  queued = true;
+  queueMicrotask(() => {
+    queued = false;
+    for (const listener of [...listeners]) {
+      try { listener(); } catch { /* UI callbacks cannot affect recovery. */ }
+    }
+  });
+}
 // A lost reader can still carry the authenticated predecessor for a local
 // projection. Never use this observation for issuance or execution bounds.
 let local: Observation | undefined;
@@ -109,6 +129,7 @@ function observation(signed: bigint, current: bigint, source?: VerifiedSource): 
 function resume(signed: bigint, current: bigint, source?: VerifiedSource) {
   active = observation(signed, current, source);
   local = undefined;
+  changed();
 }
 
 async function restore(interval: ReturnType<typeof crystalInterval>, floor: bigint, heldIssuer?: (micro: bigint) => void) {
@@ -162,6 +183,7 @@ async function restore(interval: ReturnType<typeof crystalInterval>, floor: bigi
         if (interval.counterRegressed()) local = undefined;
         else if (!local || micro > local.read()) local = observation(micro, micro);
       }
+      changed();
       if (saved.invalidated === true) return higher(floor, micro);
       if (advanced !== undefined) {
         if (!active || active.signed < micro && advanced >= active.read()) resume(micro, advanced);
@@ -186,7 +208,8 @@ export async function restoreOfflineKai() {
     const interval = crystalInterval();
     await interval.prepare(true);
     await restore(interval, 0n);
-  })().finally(() => { reopening = undefined; });
+  })().finally(() => { reopening = undefined; changed(); });
+  changed();
   await reopening;
 }
 
@@ -279,7 +302,12 @@ async function recover(floor: bigint) {
 export async function recoverKaiAfter(floor: bigint) {
   floor = higher(floor, installed);
   if (!active || active.signed <= floor) {
-    pending ??= recover(floor).finally(() => { pending = undefined; });
+    if (pending) joined++;
+    else {
+      recoveries++;
+      pending = recover(floor).finally(() => { pending = undefined; changed(); });
+      changed();
+    }
     try { await pending; } catch (error) {
       throw Error("KAI_RECONNECT_REQUIRED", error === transientTransport ? { cause: transientHead } : undefined);
     }

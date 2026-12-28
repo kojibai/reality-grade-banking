@@ -1,11 +1,11 @@
 {
   "schema": "receiz.bank.receiver-verifier-build.v1",
-  "version": "131.0.0",
+  "version": "132.0.0",
   "sourceCommit": "528e397e1d4821e3591258227b9739e1f9856f52",
-  "moduleSha256": "2c484fb892157d00e5cf3814578fc38979a073e61319e5cfb9e97eb028a7d0c0",
-  "sourceMapSha256": "637b7ffc90d2e0e9fe82424bd5bc049ee60a3e472800b86d45b766f867e9549a",
-  "sourceTreeSha256": "59ec0cd0a9153ce90abfba82acd09c42b80e6c327e038f98a182da50393c425e",
-  "bytes": 2251815,
+  "moduleSha256": "ce9642dc151616df03bd528ceb72a5fc5fe9f475608037c00d4adf03bf87c0c9",
+  "sourceMapSha256": "a11190e140ce26d825bbafbbba5c073bbc2919392c1cb44719a13a73c156e1af",
+  "sourceTreeSha256": "80f011dc6e5279746b2778e6ee5ccb9115f8dbf9e3c120ad1f236adfde31d8fa",
+  "bytes": 2252823,
   "inputs": [
     {
       "path": "receiz/packages/receiz-sdk/src/v124KaiBridge.generated.ts",
@@ -97,7 +97,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "7bb7f7dda60ce1edca2c8c5105a9d8044811a7784b89274c728b893965431710"
+      "sha256": "b3aecfb3f0ee178e5d34b5258c3dc91a87c5afe090f27b6613f12cec97b91a05"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v114Registry.generated.ts",
@@ -161,7 +161,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/artifacts.ts",
-      "sha256": "8db4e2f6e0a51ef2757f2a91d0483fd8168668694a1d3f68884c3a48ad048f39"
+      "sha256": "cd368c13a5b6e4f513b63f7657e173628d61ce307837aafd505bdd6181a677e4"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/sourceJsonDigestBasis.ts",
@@ -249,11 +249,11 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/kaiRecovery.ts",
-      "sha256": "e74f3d68dc7d78ad036f2670c10a76d189c5bef34b0f8b9cedf8cfbc3d00f22d"
+      "sha256": "0b941898f828abfe042e607b7fdca58df3bae99db74328da9442d79fc2968a6e"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v124Kai.ts",
-      "sha256": "c70d0206a2d48da21f02945f0dba1d612f7cb8cb5942c5dc668c0e30fbd06648"
+      "sha256": "1ad248acdabb71254a279eb764e410b1fb342b0d9d91956497f94433941e7c4d"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/kaiSigilVerificationKey.ts",
@@ -281,7 +281,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/verifier/canonical.ts",
-      "sha256": "c3111bd6a9208264dfded1436c6d231d066184399722750a046933f3e717119f"
+      "sha256": "4025a14174cf7a0ec0428365cb7ddb2de6c5f6d7d17de84b0e2dcfe91feb01ed"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/verifier/index.ts",
@@ -401,7 +401,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/livingSubjects.ts",
-      "sha256": "4f5ed579c6781d002607266bf19a745132be02631d47d03a2e38538b2534c3d6"
+      "sha256": "2e4303a6d5c84584c88bbc2525a7d42a8ddfcd54df3b8d93639f46970204525e"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/originalOwner.ts",
@@ -421,7 +421,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/accountFinancialMath.generated.js",
-      "sha256": "7ee366bf707b24ee050efe06a89dd2787406772afacefdffb592f66dcc564a2c"
+      "sha256": "d6a8639d0105fc352d0f3592d293e870123675b8f3634ca81e0336d9e6990838"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v122Value.ts",
@@ -437,7 +437,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/appContract.ts",
-      "sha256": "13912a202b0734bb1861fa75d5ebbf499ab616f6b8fe5d6e8f49711de08e19f9"
+      "sha256": "1867c15261c6bf9de45e8b94d761e7eb1ea5752ca19bc4089b0b6a83ac72261a"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/namespaceReducer.ts",
@@ -533,7 +533,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/index.ts",
-      "sha256": "62fa831b408f0300cca5e8e37316384f46bb071ceaa2ac7ca52077f7a0904745"
+      "sha256": "ca788057706c1f83d2f98dd9ed046668046aaf94ba69431b45f5a17b14b7a14a"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/httpOperationSupport.ts",
@@ -605,7 +605,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/livingSubjectRuntime.ts",
-      "sha256": "f4bfadb3544c62789bee2f59e0b09aab99d69afff064d42394742fcbdfaa310b"
+      "sha256": "eaeec24dc62c11633a0821762d8f492ba1beeff004ad0873761a39363ae64bc9"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v125AttestationAuthority.ts",
@@ -725,7 +725,7 @@
     },
     {
       "path": "receiz/packages/receiz-sdk/src/v1241Capabilities.ts",
-      "sha256": "173847402d01b46a9687ac878cd30dbe11000f938594b14f231093779d19c69f"
+      "sha256": "6287daa236bb89c84ef88d2bcba456c17fbb418ff8e0bf7e6a34da05409141b5"
     },
     {
       "path": "receiz/packages/receiz-sdk/src/offlineNoteDestination.ts",

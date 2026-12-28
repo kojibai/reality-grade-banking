@@ -1,6 +1,6 @@
-# Matching native source · Receiz v131
+# Matching native source · Receiz v132
 
-The SDK matches Receiz v131.0.0 package source at `1def2ed314c465aad9550b9374d3ec9fb03f1fdd`. Bankeiz retains its application-specific composition and stable v129 artifact URLs. The generator inputs under `sdk-release-baselines/v131` reproduce the published SDK sealing core separately from the Bankeiz application patches. Each is checked against the source manifest. The coordinated SDK, MCP Server and AI Skills version is 131.0.0.
+The SDK matches Receiz v132.0.0 package source at `59b0732232814dad1054c98a5d51a97275f37d64`. Bankeiz retains its application-specific composition and stable v129 artifact URLs. The v132 package retains the sealing core generated at `1def2ed314c465aad9550b9374d3ec9fb03f1fdd`. The rebuild uses the original inputs under `sdk-release-baselines/v131-seal` only to reproduce that core and its worker. The Owner Twin browser readers build separately from the v132 sources under `sdk-release-baselines/v132-owner-twin`. Each is checked against the source manifest. The coordinated SDK, MCP Server and AI Skills version is 132.0.0.
 
 This directory supplies the preferred source and build materials for the two native browser modules distributed by this reference application, plus the matching published SDK source. It is a deliberately scoped extraction, **not the Receiz host repository**. The exact files, SHA-256 hashes, upstream source archive provenance and original build inputs are recorded in [manifest.json](manifest.json).
 

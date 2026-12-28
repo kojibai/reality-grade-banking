@@ -1,15 +1,15 @@
 import {expect,it} from 'vitest';
 // @ts-expect-error Release tooling is plain ESM.
 import {readReceizRelease,validateReceizRelease} from '../scripts/receiz-release.mjs';
-function candidate(version='131.0.0'){
+function candidate(version='132.0.0'){
  const names=['@receiz/sdk','@receiz/mcp-server','@receiz/ai-skills'],dependencies=Object.fromEntries(names.map(name=>[name,version]));
  return {application:{dependencies},lock:{packages:{'':{dependencies:{...dependencies}},...Object.fromEntries(names.map(name=>[`node_modules/${name}`,{version}]))}},installed:Object.fromEntries(names.map(name=>[name,{name,version}])),native:{receizVersion:version},nativeSdk:{name:'@receiz/sdk',version}};
 }
 it('keeps current installed packages, lockfile and retained native source in one release',async()=>{
- expect(await readReceizRelease()).toEqual({version:'131.0.0',generation:'v131',basePath:'/schemas/sdk/v131'});
+ expect(await readReceizRelease()).toEqual({version:'132.0.0',generation:'v132',basePath:'/schemas/sdk/v132'});
 });
-it('derives v131 paths only from a fully coordinated v131 candidate',()=>{
- expect(validateReceizRelease(candidate())).toEqual({version:'131.0.0',generation:'v131',basePath:'/schemas/sdk/v131'});
+it('derives v132 paths only from a fully coordinated v132 candidate',()=>{
+ expect(validateReceizRelease(candidate())).toEqual({version:'132.0.0',generation:'v132',basePath:'/schemas/sdk/v132'});
 });
 it('rejects a mixed MCP, Skills, install, lockfile or native source before distribution',()=>{
  for(const change of [
@@ -20,5 +20,5 @@ it('rejects a mixed MCP, Skills, install, lockfile or native source before distr
   (c:ReturnType<typeof candidate>)=>{c.native.receizVersion='130.0.0';},
   (c:ReturnType<typeof candidate>)=>{c.nativeSdk.version='129.0.0';},
  ]){const input=candidate();change(input);expect(()=>validateReceizRelease(input)).toThrow(/RECEIZ_RELEASE_/);}
- const ranged=candidate('^131.0.0');expect(()=>validateReceizRelease(ranged)).toThrow('EXACT_VERSION_REQUIRED');
+ const ranged=candidate('^132.0.0');expect(()=>validateReceizRelease(ranged)).toThrow('EXACT_VERSION_REQUIRED');
 });

@@ -690,7 +690,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/artifacts.ts",
-      "sha256": "8db4e2f6e0a51ef2757f2a91d0483fd8168668694a1d3f68884c3a48ad048f39",
+      "sha256": "cd368c13a5b6e4f513b63f7657e173628d61ce307837aafd505bdd6181a677e4",
       "mode": 420
     },
     {
@@ -730,7 +730,7 @@
     },
     {
       "path": "packages/receiz-sdk/src/currentRelease.generated.ts",
-      "sha256": "7bb7f7dda60ce1edca2c8c5105a9d8044811a7784b89274c728b893965431710",
+      "sha256": "b3aecfb3f0ee178e5d34b5258c3dc91a87c5afe090f27b6613f12cec97b91a05",
       "mode": 420
     },
     {

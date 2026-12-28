@@ -35,7 +35,10 @@ let reviewed: { digest: string; snapshot: PublicLedgerSnapshot } | undefined;
 export async function readPortableLedgerOriginal(bytes: Uint8Array) {
   if (!bytes.length || bytes.length > PUBLIC_LEDGER_MAX_BYTES) throw Error("PUBLIC_LEDGER_FILE_CAPACITY");
   const exact = new Uint8Array(bytes);
-  const digest = await sha256Hex(exact);
+  return readExactLedger(exact, await sha256Hex(exact));
+}
+
+async function readExactLedger(exact: Uint8Array, digest: string) {
   if (reviewed?.digest === digest) return reviewed.snapshot;
   const roots = receizCurrentPinnedSignatureV4Roots();
   const opened = await readVerifiedReceizDocumentBytesCanonical({
@@ -60,9 +63,10 @@ const retain = retainLedgerIssuer();
 let held: { digest: string; snapshot: PublicLedgerSnapshot; issue: ReturnType<typeof retain> } | undefined;
 export async function openPortableLedgerKai(bytes: Uint8Array) {
   if (!bytes.length || bytes.length > PUBLIC_LEDGER_MAX_BYTES) throw Error("PUBLIC_LEDGER_FILE_CAPACITY");
-  const digest = await sha256Hex(bytes);
+  const exact = new Uint8Array(bytes);
+  const digest = await sha256Hex(exact);
   if (held?.digest === digest) return held.issue;
-  const snapshot = await readPortableLedgerOriginal(bytes).catch(() => { throw Error("PUBLIC_LEDGER_INSTALLATION_UNVERIFIED"); });
+  const snapshot = await readExactLedger(exact, digest).catch(() => { throw Error("PUBLIC_LEDGER_INSTALLATION_UNVERIFIED"); });
   if (BigInt(snapshot.kaiUpulse) <= 0n) throw Error("PUBLIC_LEDGER_INSTALLATION_UNVERIFIED");
   // Compare after all awaits, including when two opens complete out of order.
   if (held && publicLedgerContinuation(held.snapshot, snapshot) === "older") throw Error("PUBLIC_LEDGER_INSTALLATION_ROLLBACK");

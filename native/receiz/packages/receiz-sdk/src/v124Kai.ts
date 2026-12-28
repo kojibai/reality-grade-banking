@@ -1,5 +1,6 @@
 import { bindKaiElapsedUs, installedKaiUpulse } from "./v124KaiElapsed.js";
 import {
+  kaiRecoveryStatus, subscribeKaiRecovery,
   prepareReceizKai as prepareLocalKai,
   prepareServerLedgerKai,
   recoveredKai,
@@ -117,7 +118,7 @@ function createLiveKaiHead(held?: bigint) {
   if (held === undefined) resetLocalHeadForTests = () => { lastIssued = null; elapsedUs = undefined; };
   // The process issuer can be loaded first by either ESM or CommonJS.
   // Prepare the verifier-owned recovery closure this very issuer reads.
-  return Object.freeze(Object.assign(issue, { supportsKaiPreparationOptions: true, prepareServerLedgerKai, localKaiProjection, recoveredKai, recoveredServerHead, prepareLocalKai, restoreLocalKai }));
+  return Object.freeze(Object.assign(issue, { supportsKaiPreparationOptions: true, kaiRecoveryStatus, subscribeKaiRecovery, prepareServerLedgerKai, localKaiProjection, recoveredKai, recoveredServerHead, prepareLocalKai, restoreLocalKai }));
 }
 
 /** @internal Isolated causal successor of an admitted KaiSigil. This does
@@ -157,13 +158,63 @@ export async function prepareReceizKai(options?: import("./kaiRecovery.js").Rece
   const exact = await (issueLiveKai.prepareLocalKai ?? prepareLocalKai)(options);
   if (exact) {
     const { openPortableLedgerKai } = await import("./portableLedgerKai.js");
-    portableIssuer = await openPortableLedgerKai(exact);
+    portableOpening++;
+    notifyPortable();
+    try { portableIssuer = await openPortableLedgerKai(exact); }
+    finally { portableOpening--; notifyPortable(); }
   } else if (options?.ledgerOriginal) throw Error("KAI_RUNTIME_UPDATE_REQUIRED");
 }
 
 // Only the public preparation entry loads the full Original reader. The
 // challenge route and proof worker need no artifact parsers or rendering code.
 let portableIssuer: ReturnType<typeof continueAdmittedKaiHead> | undefined;
+let portableOpening = 0;
+const portableListeners = new Set<() => void>();
+function notifyPortable() {
+  for (const listener of [...portableListeners]) queueMicrotask(listener);
+}
+export type ReceizKaiObservation = Readonly<
+  { refreshing: boolean } & (
+    { status: "unavailable"; coordinate: null } |
+    { status: "verified-continuity" | "local-projection"; coordinate: ReceizKaiNow }
+  )
+>;
+
+/** Passive status only. No preparation, tick, persistence or transport. */
+export function observeReceizKai(): ReceizKaiObservation {
+  let refreshing = !!portableOpening;
+  try {
+    refreshing ||= !!issueLiveKai.kaiRecoveryStatus?.().refreshing;
+    const local = installedKaiUpulse === undefined ? issueLiveKai.localKaiProjection?.() : undefined;
+    const micro = installedKaiUpulse !== undefined || issueLiveKai.recoveredKai() !== undefined
+      ? local : portableKai("head") ?? local;
+    if (micro !== undefined) {
+      if (micro <= 0n || micro > BigInt(Number.MAX_SAFE_INTEGER)) throw Error();
+      const coordinate = Object.freeze({ pulse: Number(micro / 1_000_000n), uPulse: Number(micro) });
+      return Object.freeze({ status: "local-projection", coordinate, refreshing });
+    }
+    return Object.freeze({ status: "verified-continuity", coordinate: issueLiveKai("head"), refreshing });
+  } catch {
+    return Object.freeze({ status: "unavailable", coordinate: null, refreshing });
+  }
+}
+
+/** Notify on recovery and availability changes, never on a polling timer. */
+export function subscribeReceizKai(listener: (value: ReceizKaiObservation) => void) {
+  let subscribed = true;
+  const notify = () => {
+    if (!subscribed) return;
+    try { listener(observeReceizKai()); } catch { /* observation is independent of execution */ }
+  };
+  const release = issueLiveKai.subscribeKaiRecovery?.(notify);
+  portableListeners.add(notify);
+  return () => { subscribed = false; portableListeners.delete(notify); release?.(); };
+}
+
+export function kaiRecoveryDiagnostics() {
+  return issueLiveKai.kaiRecoveryStatus?.() ?? null;
+}
+
 function portableKai(mode: "head" | "issue") {
   return portableIssuer?.(mode);
 }

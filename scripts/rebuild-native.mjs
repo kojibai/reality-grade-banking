@@ -43,10 +43,23 @@ try {
   if (process.argv.includes('--sdk')) {
     const sdk = resolve(source, 'packages/receiz-sdk-release-check');
     await cp(resolve(source, 'packages/receiz-sdk'), sdk, { recursive: true });
-    // The v131 package includes the Android sources in its published inventory.
     await verifySdkOutputInventory(resolve(bank, 'node_modules/@receiz/sdk'), manifest.sdkOutputs);
     execFileSync(process.execPath, [resolve(bank, 'node_modules/typescript/bin/tsc'), '-p', resolve(sdk, 'tsconfig.json')], { cwd: sdk, stdio: 'pipe' });
     execFileSync(process.execPath, [resolve(sdk, 'scripts/compact-registry-projections.mjs')], { cwd: sdk, stdio: 'pipe' });
+    // Owner Twin is bundled separately from the upstream browser readers.
+    // Keep these inputs isolated from the Bankeiz browser composition below.
+    const twin = resolve(workspace, 'owner-twin');
+    await materialize('sdk-release-baselines/v132', twin);
+    await materialize('sdk-release-baselines/v132-owner-twin', twin);
+    await link(resolve(bank, 'node_modules'), resolve(twin, 'node_modules'));
+    await link(sdk, resolve(twin, 'packages/receiz-sdk'));
+    await copyFile(resolve(source, 'tsconfig.json'), resolve(twin, 'tsconfig.json'));
+    const builder = resolve(twin, 'scripts/build_owner_twin.mjs');
+    // Receiz resolves esbuild via tsx. Use the same pinned compiler directly.
+    const original = await readFile(builder, 'utf8');
+    assert.ok(original.includes('createRequire(import.meta.resolve("tsx"))'));
+    await writeFile(builder, original.replace('createRequire(import.meta.resolve("tsx"))', 'createRequire(import.meta.url)'));
+    execFileSync(process.execPath, [builder], { cwd: twin, stdio: 'inherit' });
     await verifySdkOutputInventory(sdk,manifest.sdkOutputs);
     console.log(`SDK preferred source reproduces all ${manifest.sdkOutputs.length} qualified JavaScript files.`);
   }
@@ -109,12 +122,16 @@ try {
 
   // Scope upstream generator inputs to the isolated SDK rebuild. Bankeiz's
   // existing browser adaptations above stay in the application composition.
-  await materialize('sdk-release-baselines/v131', source);
+  await materialize('sdk-release-baselines/v132', source);
+  // v132 distributes the unchanged sealing core generated at the v131 revision.
+  // Replay only its original inputs after the current SDK and app builds.
+  await materialize('sdk-release-baselines/v131-seal', source);
   const { sdkKaiImports } = await import('../native/receiz/scripts/sdk_kai_imports.mjs');
   const core = await build({ ...common, plugins: [sdkKaiImports], alias: { '@/app/lib/kai/sealKai': './packages/receiz-sdk/src/offlineSealCapture.ts', '@': source }, entryPoints: ['app/lib/documentSeal/offlineSdkSource.ts'], supported: { 'template-literal': false }, external: ['snarkjs', 'hash-wasm', 'fflate', '@noble/hashes/*'], legalComments: 'none' });
   assert.equal('// Generated from the canonical app seal core by scripts/build_offline_sdk_runtime.mjs.\n' + core.outputFiles[0].text, await readFile(resolve(source, 'packages/receiz-sdk/src/offlineSealImplementation.js'), 'utf8'), 'Preferred SDK sealing source differs.');
   const worker = await build({ ...common, entryPoints: ['packages/receiz-sdk/src/offlineKaiProofNodeWorker.ts'], platform: 'node', external: ['snarkjs', 'hash-wasm', '@noble/hashes/*'], legalComments: 'none' });
   assert.equal('// Generated from the SDK live KaiSigil proof composition by scripts/build_offline_sdk_runtime.mjs.\n' + worker.outputFiles[0].text, await readFile(resolve(source, 'packages/receiz-sdk/offline-resources/kai-proof-worker.mjs'), 'utf8'), 'Preferred Kai worker source differs.');
+  await materialize('receiz/packages/receiz-sdk/src', resolve(source, 'packages/receiz-sdk/src'));
   for (const name of ['sync_canonical_anchor_parser.mjs', 'sync_canonical_resource_parsers.mjs', 'sync_sigil_valuation_core.mjs', 'sync_account_financial_math.mjs']) execFileSync(process.execPath, [resolve(source, 'scripts', name), '--check', ...(name==='sync_account_financial_math.mjs'?['--esbuild-from',bank]:[])], { cwd: source, stdio: 'pipe' });
   execFileSync(process.execPath,[resolve(source,'scripts/sync_canonical_resource_parsers.mjs'),'--check','--output',resolve(bank,'native/vault/packages/receiz-sdk/src/verifier/canonicalImplementation.js')],{cwd:source,stdio:'pipe'});
 

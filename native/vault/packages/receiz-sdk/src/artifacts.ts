@@ -90,6 +90,7 @@ export type ReceizVerifiedLegacyArtifact = Readonly<{
 }>;
 
 export type ReceizVerifiedPayload = Readonly<{
+  blob: Blob;
   bytes: Uint8Array;
   filename: string;
   mimeType: string;
@@ -347,9 +348,11 @@ export function issueVerifiedPayload(args: {
   if (!snapshot.byteLength || !filename || !mimeType || !SHA256_RE.test(sha256)) {
     throw new ReceizArtifactError("artifact_extraction_failed");
   }
+  let blob: Blob | undefined;
   const payload = Object.defineProperties(
     { filename, mimeType, sha256 },
     {
+      blob: { enumerable: false, get: () => blob ??= new Blob([snapshot], { type: mimeType }) },
       bytes: {
         configurable: false,
         enumerable: true,
@@ -471,6 +474,27 @@ export async function downloadReceizArtifact(
     throw new ReceizArtifactError("artifact_download_digest_mismatch");
   }
 
+  saveBlob(value.artifact, value.filename);
+  return Object.freeze({
+    ok: true, filename: value.filename, mimeType: value.mimeType,
+    size: value.artifact.size, artifactSha256: value.artifactSha256,
+  });
+}
+
+const openedHere = new WeakSet<ReceizOpenedArtifact>();
+export function retainOpenedArtifact(opened: ReceizOpenedArtifact) {
+  openedHere.add(opened);
+  return opened;
+}
+
+export async function downloadReceizPayload(opened: ReceizOpenedArtifact) {
+  if (!openedHere.has(opened)) throw new ReceizArtifactError("artifact_extraction_failed");
+  const { blob, filename, mimeType, sha256 } = opened.verifiedPayload;
+  saveBlob(blob, filename);
+  return Object.freeze({ ok: true as const, filename, mimeType, size: blob.size, payloadSha256: sha256 });
+}
+
+function saveBlob(blob: Blob, filename: string) {
   const browserDocument = globalThis.document;
   if (
     !browserDocument
@@ -483,10 +507,10 @@ export async function downloadReceizArtifact(
   let objectUrl = "";
   let anchor: HTMLAnchorElement | null = null;
   try {
-    objectUrl = URL.createObjectURL(value.artifact);
+    objectUrl = URL.createObjectURL(blob);
     anchor = browserDocument.createElement("a");
     anchor.href = objectUrl;
-    anchor.download = value.filename;
+    anchor.download = filename;
     anchor.click();
   } catch {
     throw new ReceizArtifactError("artifact_download_unavailable");
@@ -504,11 +528,5 @@ export async function downloadReceizArtifact(
       }
     }
   }
-  return Object.freeze({
-    ok: true,
-    filename: value.filename,
-    mimeType: value.mimeType,
-    size: value.artifact.size,
-    artifactSha256: value.artifactSha256,
-  });
+
 }

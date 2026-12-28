@@ -52,10 +52,17 @@ export function inspectPublicLedgerStatement(input:unknown):PublicLedgerSnapshot
   ||v.schema!=='receiz.public-action-ledger.v1'||v.domain!==PUBLIC_LEDGER_DOMAIN||v.scope!=='public-action-history'||v.financialAdmission!==false
   ||!['native','observed'].includes(String(v.baseline))||typeof v.issuerRootKid!=='string'||!/^[a-zA-Z0-9._:-]{3,64}$/.test(v.issuerRootKid)
   ||!hex(v.ledgerId)||!hex(v.sourceBaseline)||!hex(v.sourceHead)||!hex(v.recordsRoot)||!uint(v.kaiUpulse)
-  ||!Array.isArray(v.sourceHistory)||!v.sourceHistory.length||v.sourceHistory.length>100_000||!v.sourceHistory.every(hex)
-  ||new Set(v.sourceHistory).size!==v.sourceHistory.length||v.sourceHistory[0]!==v.sourceBaseline||v.sourceHistory.at(-1)!==v.sourceHead
-  ||!Array.isArray(v.records)||v.records.length>100_000||!object(v.rootSignature)||!exact(v.rootSignature,['kid','alg','sig'])
+  ||!Array.isArray(v.sourceHistory)||!v.sourceHistory.length
+  ||v.sourceHistory[0]!==v.sourceBaseline||v.sourceHistory.at(-1)!==v.sourceHead
+  ||!Array.isArray(v.records)||!object(v.rootSignature)||!exact(v.rootSignature,['kid','alg','sig'])
   ||v.rootSignature.kid!==v.issuerRootKid||v.rootSignature.alg!=='Ed25519'||typeof v.rootSignature.sig!=='string'||!/^[A-Za-z0-9_-]{86}$/.test(v.rootSignature.sig))fail();
+ // v1 signs both complete vectors. File and decompression budgets belong to
+ // the enclosing Original reader. Never truncate a signed vector to a page.
+ const sources=new Set<string>();
+ for(const digest of v.sourceHistory){
+  if(!hex(digest)||sources.has(digest))fail();
+  sources.add(digest);
+ }
  const ids=new Set<string>(),hashes=new Set<string>();let seq=0;
  for(const row of v.records){
   if(!object(row)||!exact(row,['id','sequence','kind','kaiUpulse','entryHash','previousHash','amountUsdCents',...(Object.hasOwn(row,'currency')?['currency']:[]),...(Object.hasOwn(row,'placement')?['placement']:[])])

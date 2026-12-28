@@ -13,6 +13,9 @@ import {safeReceizPublicUrl} from './public-market';
 import {readExactByteBlocks} from '../../native/receiz/packages/receiz-sdk/src/exactByteBlocks';
 import {ORIGINAL_PNG_MAX_BYTES,originalReadLimit} from './original-capacity';
 
+// Embedded media and held files already supply the exact payload bytes.
+// Decoding needs no download Blob or SDK-issued artifact handle.
+export type MediaPayload=Pick<ReceizVerifiedPayload,'bytes'|'filename'|'mimeType'|'sha256'>;
 export type MediaKind='image'|'audio'|'video'|'pdf'|'text'|'book'|'file';
 export type BookBlock={kind:'paragraph'|'heading'|'quote'|'image';text:string;path?:string};
 export type BookChapter={title:string;text:string;blocks?:BookBlock[]};
@@ -37,12 +40,12 @@ export function readDocumentText(html:string){
   .replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 function isSelfContainedMedia(bytes:Uint8Array){const start=String.fromCharCode(...bytes.subarray(0,12));return start.startsWith('ID3')||start.startsWith('OggS')||start.startsWith('fLaC')||start.startsWith('RIFF')&&start.slice(8,12)==='WAVE'||start.slice(4,8)==='ftyp'||bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3||bytes[0]===255&&(bytes[1]&0xe0)===0xe0;}
-function readMediaJson(payload:ReceizVerifiedPayload){
+function readMediaJson(payload:MediaPayload){
  if(payload.mimeType.split(';')[0].trim().toLowerCase()!=='application/json')return undefined;
  if(!payload.bytes.length||payload.bytes.length>MAX)throw Error('This media exceeds the supported reader capacity.');
  const text=decode(payload.bytes);try{return {text,value:JSON.parse(text),valid:true};}catch{return {text,value:undefined,valid:false};}
 }
-async function readBasicMediaPayload(payload:ReceizVerifiedPayload,json?:ReturnType<typeof readMediaJson>,maximum=MAX):Promise<MediaFile[]>{
+async function readBasicMediaPayload(payload:MediaPayload,json?:ReturnType<typeof readMediaJson>,maximum=MAX):Promise<MediaFile[]>{
  if(!payload.bytes.length||payload.bytes.length>originalReadLimit(payload.bytes,maximum,payload.mimeType))throw Error('This media exceeds the supported reader capacity.');
  const mime=payload.mimeType.split(';')[0].trim().toLowerCase(),file:MediaFile={kind:'file',filename:cleanName(payload.filename),mimeType:mime,bytes:payload.bytes,payloadDigest:payload.sha256};
  if(mime==='application/epub+zip'||['application/octet-stream','application/zip','application/x-zip-compressed'].includes(mime)&&isEpubArchive(payload.bytes))return (await import('./proof-book')).readBook(payload);
@@ -59,7 +62,7 @@ async function readVerifiedComposerFile(file:ComposerAssetFile,composer:Composer
  if(bytes.length!==file.size||await sha256ReceizBytes(bytes)!==file.sha256)throw Error('The original file does not match its sealed source.');
  return bytes;
 }
-async function readPayload(payload:ReceizVerifiedPayload,json:ReturnType<typeof readMediaJson>,composer?:ComposerMediaContext,authored?:ComposerAssetContent):Promise<MediaFile[]>{
+async function readPayload(payload:MediaPayload,json:ReturnType<typeof readMediaJson>,composer?:ComposerMediaContext,authored?:ComposerAssetContent):Promise<MediaFile[]>{
  if(!payload.bytes.length||payload.bytes.length>originalReadLimit(payload.bytes,MAX,payload.mimeType))throw Error('This media exceeds the supported reader capacity.');
  if(json){
   const value=json.value;
@@ -80,7 +83,7 @@ async function readPayload(payload:ReceizVerifiedPayload,json:ReturnType<typeof 
  }
  return readBasicMediaPayload(payload,json);
 }
-export function readMediaPayload(payload:ReceizVerifiedPayload,composer?:ComposerMediaContext):Promise<MediaFile[]>{
+export function readMediaPayload(payload:MediaPayload,composer?:ComposerMediaContext):Promise<MediaFile[]>{
  return readPayload(payload,readMediaJson(payload),composer);
 }
 /** The unchanged native canonical read is the only payload entry. Rendering
@@ -141,7 +144,7 @@ async function openOriginalMedia(source:ProofMediaSource,signal?:AbortSignal):Pr
  };
  // Observe code failure independently; the exact source keeps its original
  // refusal/receiving result even when verifier preparation fails first.
- let opened:{report:{artifactSha256:string;verification:unknown};payload:ReceizVerifiedPayload},inspection:Parameters<typeof retainProofInspection>|undefined;
+ let opened:{report:{artifactSha256:string;verification:unknown};payload:MediaPayload},inspection:Parameters<typeof retainProofInspection>|undefined;
  if(held){
   const payload=held.projection.bankAsset?held.sourcePayload:held.payload,bytes=new Uint8Array(await payload.arrayBuffer());
   const sha256=held.projection.bankAsset?[...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(byte=>byte.toString(16).padStart(2,'0')).join(''):held.projection.payloadSha256;

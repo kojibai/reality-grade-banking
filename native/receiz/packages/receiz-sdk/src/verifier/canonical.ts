@@ -169,21 +169,27 @@ export const readVerifiedReceizFolderPackageBytesCanonical = implementation.read
   input: Omit<ReceizCanonicalVerifierInput, "purpose">,
 ) => Promise<ReceizVerifiedFolderPackageReadResult>;
 
-export async function readAuthoredNativeFile(input:ReceizCanonicalVerifierInput):Promise<ReceizVerifiedDocumentReadResult|null>{
- let carried;
- try{carried=readCarriedFileAuthorship(input.fileBytes);}
- catch(error){return failedAuthoredNativeFile(error);}
- if(!carried)return null;
- try{
-  // Each operation reads its exact sealed components once. The Source reader
-  // uses the same host-pinned roots and cannot follow a remote reference.
-  const {source,authorship:carriedAuthorship}=await verifyCarriedFileAuthorship({carried,
-   readSource:args=>implementation.readVerifiedReceizDocumentBytes({...input,...args}) as Promise<ReceizLocalArtifactOpenResult>});
-  // The enclosing Source remains this Original's authority. Its sealed payload,
-  // ownership and full carried history stay intact; the native presentation is
-  // linked by the Source's exact file commitment, including older raw inputs.
-  return {...source,access:'read-only',artifactBytes:new Uint8Array(input.fileBytes),verification:{...source.verification,carriedAuthorship}};
- }catch(error){return failedAuthoredNativeFile(error);}
+// Probe synchronously so an ordinary Original reaches the canonical reader's
+// byte snapshot in this call stack, before its caller can reuse the buffer.
+function beginAuthoredNativeFile(input: ReceizCanonicalVerifierInput): Promise<ReceizVerifiedDocumentReadResult> | null {
+  let carried;
+  try { carried = readCarriedFileAuthorship(input.fileBytes); }
+  catch (error) { return Promise.resolve(failedAuthoredNativeFile(error)); }
+  if (!carried) return null;
+
+  // Retain the exact enclosing bytes at admission, including Node Buffers.
+  const artifactBytes = new Uint8Array(input.fileBytes);
+  return verifyCarriedFileAuthorship({
+    carried,
+    readSource: args => implementation.readVerifiedReceizDocumentBytes({ ...input, ...args }) as Promise<ReceizLocalArtifactOpenResult>,
+  }).then(({ source, authorship: carriedAuthorship }) => ({
+    ...source, access: 'read-only' as const, artifactBytes,
+    verification: { ...source.verification, carriedAuthorship },
+  }), failedAuthoredNativeFile);
+}
+
+export async function readAuthoredNativeFile(input: ReceizCanonicalVerifierInput): Promise<ReceizVerifiedDocumentReadResult | null> {
+  return beginAuthoredNativeFile(input);
 }
 function failedAuthoredNativeFile(error:unknown):Extract<ReceizVerifiedDocumentReadResult,{ok:false}>{
  const message=error instanceof Error?error.message:'FILE_AUTHORSHIP_INVALID';
@@ -191,15 +197,16 @@ function failedAuthoredNativeFile(error:unknown):Extract<ReceizVerifiedDocumentR
  return {ok:false,error:message,verification:{ok:false,integrity:{ok:false,errors:[message]},kind:'unknown',errors:[message],warnings:[],bundle:null,anchor:null,package:null}};
 }
 export async function readVerifiedReceizDocumentBytesCanonical(input:Omit<ReceizCanonicalVerifierInput,'purpose'>):Promise<ReceizVerifiedDocumentReadResult>{
- return await readAuthoredNativeFile(input)??implementation.readVerifiedReceizDocumentBytes(input) as Promise<ReceizVerifiedDocumentReadResult>;
+ return beginAuthoredNativeFile(input) ?? implementation.readVerifiedReceizDocumentBytes(input) as Promise<ReceizVerifiedDocumentReadResult>;
 }
 export const verifyReceizDocumentBytesCanonical:CanonicalVerify=async input=>{
  const authored=await readAuthoredNativeFile(input);
  return authored?authored.verification:implementation.verifyReceizDocumentBytes(input) as Promise<ReceizArtifactVerificationResult>;
 };
 export const verifyAndExtractReceizDocumentBytesCanonical:CanonicalOpen=async input=>{
- const authored=await readAuthoredNativeFile(input);
- if(!authored)return implementation.verifyAndExtractReceizDocumentBytes(input) as Promise<ReceizVerifiedArtifactOpenResult>;
+ const pending = beginAuthoredNativeFile(input);
+ if (!pending) return implementation.verifyAndExtractReceizDocumentBytes(input) as Promise<ReceizVerifiedArtifactOpenResult>;
+ const authored = await pending;
  if(!authored.ok)return authored;
  // Transporting existing sealed evidence never creates native append custody.
  return {...authored,legacyCompatibility:'verified-legacy-read'};

@@ -1111,6 +1111,9 @@ export type ReceizBearerTransferReceiptV1 = Readonly<{
 }>;
 
 export type ReceizLivingSubjectModel = (input: Readonly<{
+  /** Optional text-only preview for twin.stream. Emit exact incremental speech, never tool calls. */
+  onTextDelta?: (delta: string) => void;
+  signal?: AbortSignal;
   subject: ReceizSubjectV1;
   message: ReceizSubjectTwinMessageInput;
   proofContext: ReceizSubjectProofContextV1;

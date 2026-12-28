@@ -11,7 +11,7 @@ for a saved fixed-total checkout. The package below connects automated orders.
 ## Install
 
 ```sh
-npm install @receiz/sdk@131.0.0 https://bankeiz.com/integrations/bankeiz-payments-0.3.3.tgz
+npm install @receiz/sdk@132.0.0 https://bankeiz.com/integrations/bankeiz-payments-0.3.3.tgz
 ```
 
 This is a downloadable package, not an npm registry publication. Before deploying
@@ -29,7 +29,7 @@ Use a registered HTTPS redirect origin for the app. No per-site code change is n
 Allow https://receiz.com in your app’s frame-src policy. This entry works without React.
 Keep the existing hosted links for orders that use them.
 
-On your server, use the authenticated Receiz v131 client with payments.create and
+On your server, use the authenticated Receiz v132 client with payments.create and
 payments.read scopes. Bind the order and amount to the signed-in buyer. Use a
 server-configured origin, never an untrusted request header. This example adds funds.
 

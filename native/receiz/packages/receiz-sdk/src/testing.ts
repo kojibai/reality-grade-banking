@@ -1,3 +1,4 @@
+export { createReceizLocalDiagnostics } from "./localDiagnostics.js";
 export * from "./errors.js";
 export * from "./capabilities.js";
 export * from "./emulator.js";
