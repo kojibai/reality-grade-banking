@@ -8,6 +8,6 @@
     "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
     "operationMatrixDigest": "d39e89ace12441865135ff4395e5d0e10497b3218b323cf1385cdb7f83f8f56c"
   },
-  "lockSha256": "8a26b605b7784b174c43009f9903f6f966849af267779366029c2e8a6ec4c6fe",
+  "lockSha256": "3a49c75328bf9e64cfa246e6d21ffa57430085fda67a5c294d23baadc9f81fd3",
   "sdkSourceCommit": "1def2ed314c465aad9550b9374d3ec9fb03f1fdd"
 }
