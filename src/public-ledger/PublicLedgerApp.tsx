@@ -1,9 +1,9 @@
 import {ClearableSearch} from '../components/ClearableSearch';
 import {usePublicRuntimePath} from '../core/public-runtime';
 import {readPublicCurrencyActivity,type PublicCurrencyActivity} from '../receiz/currency-ledger-view';
-import {ledgerCurrencyListing} from '../receiz/ledger-currency';
+import {ledgerCurrencyListing,ledgerCurrencyTransfer} from '../receiz/ledger-currency';
 import {CurrencyMarketPrice} from '../features/market/CurrencyMarketPrice';
-import {LedgerCurrencyAmount,LedgerCurrencyArtwork} from '../features/ledger/LedgerCurrency';
+import {LedgerCurrencyAmount,LedgerCurrencyArtwork,TransferAmount} from '../features/ledger/LedgerCurrency';
 import {currencyActivitySummary} from '../features/market/CurrencyPriceHistory';
 import {documentCatalog} from '../observatory/catalog';
 import type {ObservatoryDirectory} from '../receiz/public-ledger-document-seed';
@@ -31,7 +31,7 @@ import {ledgerAssetTrade,ledgerTradeSummary} from '../receiz/ledger-asset-trade'
 import { usePublicNetwork } from '../receiz/usePublicNetwork';
 import { PUBLIC_SOURCES, type PublicRecord, type PublicSource } from '../receiz/public-network';
 import { ACTIVITY_FILTERS, activityCategory, receiptLink,openLedgerReceipt, type ActivityCategory } from '../receiz/ledger-receipts';
-import { ledgerValueForRecord, type LedgerValueIndex } from '../receiz/ledger-value';
+import { capturedLedgerValue,ledgerValueForRecord, type LedgerValueIndex } from '../receiz/ledger-value';
 import { LedgerInspector } from '../features/ledger/LedgerInspector';
 import { LedgerValue } from '../features/ledger/LedgerValue';
 import { useLedgerValueSource } from '../features/ledger/useLedgerValueSource';
@@ -50,17 +50,19 @@ const PublicRow=memo(function PublicRow({record,valueSource,relations,capture,ex
   const currency:PublicCurrencyActivity|null=listing?
     {assetId:listing.asset.id,symbol:listing.currency.symbol,priceUsdCentsPerUnit:listing.currency.priceUsdCentsPerUnit}
     :readPublicCurrencyActivity(record.details?.currency);
-  const title=ledgerRecordTitle(record),trade=ledgerAssetTrade(record),tradeSummary=currency?currencyActivitySummary(currency):ledgerTradeSummary(record),recordedAt=ledgerRecordedTime(record);
+  const transfer=ledgerCurrencyTransfer(record,currency,relations);
+  const mark=transfer??currency;
+  const title=transfer?.title??ledgerRecordTitle(record),trade=ledgerAssetTrade(record),tradeSummary=currency?currencyActivitySummary(currency):ledgerTradeSummary(record),recordedAt=ledgerRecordedTime(record);
   const [open,setOpen]=useState(selected),[copyError,setCopyError]=useState(false);
   useEffect(()=>{if(selected)setOpen(true);},[selected]);
   const {copied,confirm}=useCopyFeedback(record.id);
-  const value=useMemo(()=>selectedReceipt?.value??capture?.value??ledgerValueForRecord(record,valueSource),[record,valueSource,capture,selectedReceipt]),valuation=useMemo(()=>selectedReceipt?selectedReceipt.valuation??undefined:capture?capture.valuation:ledgerValuationContext(record,valueSource,value),[capture,record,valueSource,value,selectedReceipt]),receipt=useMemo(()=>receiptLink(record,value,valuation),[record,value,valuation]),kind=activityCategory(record);
+  const value=useMemo(()=>(selectedReceipt||capture?capturedLedgerValue(record,selectedReceipt?.value??capture?.value):null)??ledgerValueForRecord(record,valueSource),[record,valueSource,capture,selectedReceipt]),valuation=useMemo(()=>selectedReceipt?selectedReceipt.valuation??undefined:capture?capture.valuation:ledgerValuationContext(record,valueSource,value),[capture,record,valueSource,value,selectedReceipt]),receipt=useMemo(()=>receiptLink(record,value,valuation),[record,value,valuation]),kind=activityCategory(record);
   const copy=async()=>{try{await copySavedReceiptLink(completeLedgerReceipt(record,value,valuation));confirm();setCopyError(false);}catch{setCopyError(true);}};
   const share=()=>openReceiptShare(()=>completeLedgerReceipt(record,value,valuation),receipt!,()=>{confirm();setCopyError(false);},undefined,{record});
   const currentValue=useMemo(()=>capture?capture.currentValue:/transfer|send/i.test(record.kind)?ledgerCurrentAssetValue(record,valueSource):null,[record,valueSource,capture]);
   const localReceipt=receipt?new URL(receipt).pathname+new URL(receipt).hash:null;
   return <article className={`public-ledger-row ${open?'is-open':''}`}>
-    <div className="public-ledger-row-line"><button className="public-ledger-event" onClick={()=>setOpen(!open)} aria-expanded={open}>{currency?<LedgerCurrencyArtwork currency={currency} item={listing?.item} relations={relations}/>:<span className={`public-ledger-event-icon ${kind}`}><Layers3 size={17} strokeWidth={1.5}/></span>}<span><strong>{title}</strong>{tradeSummary&&<span className="ledger-trade-summary">{tradeSummary}</span>}<small>{recordedAt?recordTime(recordedAt,initialFormat):'Time not supplied'}</small></span></button><span className="public-ledger-source">{kind==='currencies'?'Currencies':kind==='transactions'?'Transactions':sourceNames[record.source]}</span><span className="public-ledger-coordinate" title={record.kaiUpulse??record.pulse??undefined}>{record.kaiUpulse?`☤µKAI ${record.kaiUpulse}`:record.pulse?`☤KAI ${record.pulse}`:'—'}</span><button className="public-ledger-amount-toggle" onClick={()=>setOpen(!open)} aria-expanded={open} aria-label={`${open?'Close':'Inspect'} value: ${title}`}>{listing&&!capture&&!selectedReceipt?<CurrencyMarketPrice className="public-ledger-amount" assetId={listing.asset.id} currency={listing.currency} sealedAt={listing.item.sealedAt}/>:!listing&&currency?<LedgerCurrencyAmount currency={currency} kind={record.kind} className="public-ledger-amount"/>:<LedgerValue inlineChange className="public-ledger-amount" value={value} currentValue={currentValue} trade={trade}/>}<ChevronDown className="public-ledger-chevron" size={14} strokeWidth={1.5}/></button><div className="public-ledger-receipts">{receipt&&<><a href={localReceipt!} onClick={event=>openLedgerReceipt(event,receipt,{record,value,valuation,valueSource,relations})} aria-label={`Open receipt: ${title}`} title="Open receipt"><ReceiptText size={16} aria-hidden="true"/></a><button onClick={()=>void copy()} aria-label={`${copied?'Receipt copied':'Copy receipt'}: ${title}`} title={copied?'Copied':'Copy receipt link'}><CopyFeedbackIcon copied={copied} size={15}/></button><button onClick={()=>void share()} aria-label={`Share receipt: ${title}`} title="Share receipt"><Share2 size={14}/></button></>}</div></div>
+    <div className="public-ledger-row-line"><button className="public-ledger-event" onClick={()=>setOpen(!open)} aria-expanded={open}>{mark?<LedgerCurrencyArtwork currency={mark} item={transfer?.item??listing?.item} relations={relations}/>:<span className={`public-ledger-event-icon ${kind}`}><Layers3 size={17} strokeWidth={1.5}/></span>}<span><strong>{title}</strong>{tradeSummary&&<span className="ledger-trade-summary">{tradeSummary}</span>}<small>{recordedAt?recordTime(recordedAt,initialFormat):'Time not supplied'}</small></span></button><span className="public-ledger-source">{kind==='transfers'?'Transfers':kind==='currencies'?'Currencies':kind==='transactions'?'Transactions':sourceNames[record.source]}</span><span className="public-ledger-coordinate" title={record.kaiUpulse??record.pulse??undefined}>{record.kaiUpulse?`☤µKAI ${record.kaiUpulse}`:record.pulse?`☤KAI ${record.pulse}`:'—'}</span><button className="public-ledger-amount-toggle" onClick={()=>setOpen(!open)} aria-expanded={open} aria-label={`${open?'Close':'Inspect'} value: ${title}`}>{listing&&!capture&&!selectedReceipt?<CurrencyMarketPrice className="public-ledger-amount" assetId={listing.asset.id} currency={listing.currency} sealedAt={listing.item.sealedAt}/>:transfer?<TransferAmount transfer={transfer} currency={currency} value={value} className="public-ledger-amount"/>:!listing&&currency?<LedgerCurrencyAmount currency={currency} kind={record.kind} className="public-ledger-amount"/>:<LedgerValue inlineChange className="public-ledger-amount" value={value} currentValue={currentValue} trade={trade}/>}<ChevronDown className="public-ledger-chevron" size={14} strokeWidth={1.5}/></button><div className="public-ledger-receipts">{receipt&&<><a href={localReceipt!} onClick={event=>openLedgerReceipt(event,receipt,{record,value,valuation,valueSource,relations})} aria-label={`Open receipt: ${title}`} title="Open receipt"><ReceiptText size={16} aria-hidden="true"/></a><button onClick={()=>void copy()} aria-label={`${copied?'Receipt copied':'Copy receipt'}: ${title}`} title={copied?'Copied':'Copy receipt link'}><CopyFeedbackIcon copied={copied} size={15}/></button><button onClick={()=>void share()} aria-label={`Share receipt: ${title}`} title="Share receipt"><Share2 size={14}/></button></>}</div></div>
     {open&&<div className="public-ledger-record-detail"><LedgerInspector liveNeuron receiptMode={!!selectedReceipt} preparedReceipt={receipt} inApp record={record} value={value} currentValue={currentValue} valuation={valuation} relations={relations} valueSource={valueSource}/><LedgerExecutionRecords records={executionRecords} valueSource={valueSource} relations={relations}/>{copyError&&<p role="status">Open the receipt to copy its link from the address bar.</p>}</div>}
   </article>;
 });
@@ -96,7 +98,11 @@ function LedgerContents({active=true,initialHref,initialFilter='all',initialForm
   const paymentGroups=useMemo(()=>groupLedgerPaymentRecords(ledger.records,{matchPublicProofs:true}),[ledger.records]);
   const categories=useMemo(()=>{
     const result=Object.fromEntries(ACTIVITY_FILTERS.map(category=>[category,category==='all'?paymentGroups:[]])) as Record<ActivityCategory,typeof paymentGroups>;
-    for(const group of paymentGroups)result[activityCategory(group.record)].push(group);
+    for(const group of paymentGroups){
+      const category=activityCategory(group.record);
+      result[category].push(group);
+      if(category==='transfers'&&group.record.details?.currency)result.currencies.push(group);
+    }
     return result;
   },[paymentGroups]);
   const carriedRecord=useMemo(()=>selectedReceipt&&selection?.key===selectedReceipt.source+':'+selectedReceipt.id&&!ledger.records.some(row=>row.source+':'+row.sourceId===selection.key)?receiptDisplayRecord(selectedReceipt):null,[selectedReceipt,selection,ledger.records]);

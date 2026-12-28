@@ -8,3 +8,13 @@
 
 /* Readable text entry avoids automatic focus magnification; page zoom stays available. */
 @media(pointer:coarse){.twin-workspace-scroll input:not([type=checkbox]):not([type=file]),.twin-workspace-scroll select,.twin-workspace-scroll textarea{font-size:16px}}
+
+.twin-workspace-scroll .twin-tools-entry {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+  gap: 14px; width: 100%; padding: 17px 0; margin-top: 22px; text-align: left;
+  border-block: 1px solid var(--line); color: var(--navy); font-size: 14px;
+}
+.twin-tools-entry svg { color: var(--blue); }
+.twin-tools-entry strong { font-weight: 600; }
+.twin-tools-entry small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; }
+.twin-tools-entry:active { opacity: .72; }

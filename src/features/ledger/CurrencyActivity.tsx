@@ -1,3 +1,4 @@
+import {ledgerValueForRecord} from '../../receiz/ledger-value';
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
 import {CurrencyActivityDetail,type CurrencyActivityTarget} from './CurrencyActivityDetail';
 import {ArrowUpRight,ChevronDown} from 'lucide-react';
@@ -26,7 +27,7 @@ function describe({record}:LedgerPaymentGroup){
    currency?.neuronEvent==='pool'&&!transfer?'Pool update':topUp||record.kind==='asset.buy-currency'?'Bought':
    record.kind==='asset.sell-currency'?'Sold':transfer&&flow==='out'?'Sent':transfer&&flow==='in'?'Received':ledgerRecordTitle(record);
  const quantity=currency?.quantityMicro??(typeof credits==='string'&&/^\d+$/.test(credits)?credits+'000000':null);
- const cents=currency?.tradeUsdCents??(!transfer?record.amountUsdCents:null);
+ const cents=currency&&record.kind==='asset.send-ownership'?ledgerValueForRecord(record).amountUsdCents:currency?.tradeUsdCents??(!transfer?record.amountUsdCents:null);
  return {id,symbol,title,quantity,cents,currency};
 }
 
@@ -123,7 +124,7 @@ export function CurrencyActivity({groups,history,onLedger,target,summary}:{
        onClick={()=>{feedback(selected?'close':'open');expand(selected?null:record.id);}}>
        <ActivitySummary group={group} row={row} dates={dates}/>
      </button>
-     {selected&&<CurrencyActivityDetail target={target} record={record} currency={row.currency} title={row.title} onLedger={()=>open(record.id)}/>}
+     {selected&&<CurrencyActivityDetail target={target} record={record} currency={row.currency} cents={row.cents} title={row.title} onLedger={()=>open(record.id)}/>}
      </div>;
    }}/></div>
    {!matches.length&&<p className="empty-state">{history?.busy?'Reading your history…':'No matching currency activity in your loaded history.'}</p>}

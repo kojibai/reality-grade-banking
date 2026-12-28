@@ -1275,6 +1275,8 @@ export const retainChatBatch=(binding:ChatBinding,data:Uint8Array,expected?:stri
 export const readChatBatch=(binding:ChatBinding,key:string)=>loadPrivateByteBlob('chat-import-batch',binding,key);
 
 // Optional, bounded display only. Never contains credentials or authorization tickets.
+export const loadCreatorDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'creator-display-v1');
+export const saveCreatorDisplay=(binding:{artifactSha256:string},value:unknown,expected:unknown)=>saveNoteState(binding,'creator-display-v1',value,expected);
 export const loadConnectionDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'connections-display-v1');
 export const saveConnectionDisplay=(binding:{artifactSha256:string},value:unknown,expected:unknown)=>saveNoteState(binding,'connections-display-v1',value,expected);
 export const loadOrganizerDisplay=(binding:{artifactSha256:string})=>loadNoteState(binding,'organizer-display-v1');

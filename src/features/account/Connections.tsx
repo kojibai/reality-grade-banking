@@ -152,12 +152,14 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  const available=links.flatMap(l=>capabilities[l.provider].filter(k=>['send','draft','create','update','schedule','write'].includes(k)&&['ask','allow'].includes(l.permissions[k])).map(k=>({link:l,action:k})));
  const brains=links.filter(l=>['ask','allow'].includes(l.permissions.ask));
  const current=selected;
- const chats=<button type="button" className="connect-row" onClick={()=>go('history')}><Layers size={20}/><span>Chat history<small>ChatGPT &amp; Claude · Private history</small></span><ChevronRight size={16}/></button>;
- const back=view==='home'?null:<button className="connect-back" onClick={()=>go('home')}><ChevronLeft size={16}/> Connections</button>;
+ const [historyParent,setHistoryParent]=useState<'twin'|'home'>('home');
+ const chats=<button type="button" className="connect-row" onClick={()=>{setHistoryParent(view==='twin'?'twin':'home');go('history')}}><span className="connect-mark"><Layers size={20}/></span><span>Chat history<small>Private ChatGPT and Claude imports</small></span><ChevronRight size={16}/></button>;
+ const returnToTwin=view==='history'&&historyParent==='twin'||view==='home'&&initial==='twin';
+ const back=view===initial&&(initial==='home'||initial==='twin')?null:<button type="button" className="connect-back" onClick={()=>go(returnToTwin?'twin':'home')}><ChevronLeft size={16}/> {returnToTwin?'Connected tools':'All providers'}</button>;
  return <div className="connections" ref={root}>
  <fieldset disabled={busy}>
- {back}
- {view==='history'&&<Suspense fallback={<p role="status">Opening history…</p>}><ChatHistory binding={identity.binding} request={read} active={active} canSync={data?.canOperate} onUse={data?.canOperate&&brains.length?text=>{fill(text);pick([]);respond('');go('twin')}:undefined}/></Suspense>}
+ {view!=='history'&&back}
+ {view==='history'&&<Suspense fallback={<p role="status">Opening history…</p>}><ChatHistory back={back} binding={identity.binding} request={read} active={active} canSync={data?.canOperate} onUse={data?.canOperate&&brains.length?text=>{fill(text);pick([]);respond('');go('twin')}:undefined}/></Suspense>}
  {view==='home'&&<>
  <div className="connect-title"><h2>Your providers</h2><button aria-label="Refresh connections" onClick={()=>void task(refresh)}><RefreshCw size={17}/></button></div>
  <p>Bring your tools together. Choose what stays private and what your Twin handles.</p>
@@ -255,8 +257,12 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  })}>Earlier records</button>}
  </>}
  {view==='twin'&&<>
- <h2>Your Twin</h2>
+ {initial!=='twin'&&<h2>Your Twin</h2>}
  {chats}
+ {initial==='twin'&&<button type="button" className="connect-row" onClick={()=>go('home')}>
+  <span className="connect-mark"><Link2 size={21}/></span>
+  <span>Manage providers<small>Accounts, permissions and activity</small></span><ChevronRight size={16}/>
+ </button>}
  {data&&!data.canOperate?<p>Your Twin is included in Messages. Using connected records here requires a plan that supports this integration.</p>:<>
  {brains.length>0&&<form key={brains.map(b=>b.id+b.revision).join()} onChange={e=>{const box=e.currentTarget.querySelector<HTMLInputElement>('input[type=checkbox]');if(box&&e.nativeEvent.target!==box)box.checked=false}} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget),brain=brains.find(l=>l.id===f.get('model'))!;void task(async()=>{
  if(!f.has('consent'))return;
@@ -272,7 +278,7 @@ export default function Connections({identity,active,initial='home'}:{identity:O
  {answer&&<p className="connect-box">{answer}</p>}
  </form>}
  <h3>Take action</h3>
- {!available.length?<p>Enable actions on a connection to draft or send email, update your contacts or schedule events.</p>:<>
+ {!available.length?<p>Choose which providers your Twin can use to send email, update contacts or schedule events.</p>:<>
  {!review&&steps.length<5&&<StepForm available={available} onAdd={step=>setSteps([...steps,step])}/>}
  {(review?.steps??steps).map((s,i)=><div className="connect-box" key={i}><strong>{links.filter(l=>l.id===s.channel).map(title).join('')||'Disconnected'} · {labels[s.action]}</strong>
  {Object.entries(s.fields).map(([key,v])=><p key={key}>{key} · {v}</p>)}

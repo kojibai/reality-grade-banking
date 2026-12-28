@@ -1,10 +1,8 @@
-import {lazy,Suspense,useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {ChevronRight,Link2} from 'lucide-react';
 import type {OpenIdentity} from '../../receiz/native-identity';
 import {Sheet} from '../../components/Sheet';
-import {InlineOpening} from '../../components/InlineOpening';
-
-const Connections=lazy(()=>import('./Connections'));
+import Connections from './Connections';
 
 export function ConnectionEntry({identity,active,twin=false}:{identity:OpenIdentity;active:boolean;twin?:boolean}){
  const [owner,show]=useState<OpenIdentity|null>(null);
@@ -22,15 +20,13 @@ export function ConnectionEntry({identity,active,twin=false}:{identity:OpenIdent
  },[twin,active,identity]);
  if(!identity.twinWorkspace||twin&&enabled!==identity&&owner!==identity)return null;
  return <>
-  <button className={twin?'secondary-button':'identity-vault-entry'} type="button" aria-haspopup="dialog" onClick={()=>show(identity)}>
+  <button className={twin?'twin-tools-entry':'identity-vault-entry'} type="button" aria-haspopup="dialog" onClick={()=>show(identity)}>
    <Link2 size={21} strokeWidth={1.5} aria-hidden/>
-   {twin?'Connected tools':<span><strong>Connections</strong><small>Providers, records &amp; Twin permissions</small></span>}
+   {twin?<span><strong>Connected tools</strong><small>Chat history and provider permissions</small></span>:<span><strong>Connections</strong><small>Providers, records &amp; Twin permissions</small></span>}
    <ChevronRight size={16} aria-hidden/>
   </button>
-  {owner===identity&&<Sheet title="Connections" active={active} navigation="close" onClose={()=>show(null)}>
-    <Suspense fallback={<InlineOpening label="Opening connections"/>}>
-     <Connections identity={identity} active={active} initial={twin?'twin':'home'}/>
-    </Suspense>
+  {owner===identity&&<Sheet className="connections-sheet" title="Connections" active={active} navigation="close" onClose={()=>show(null)}>
+    <Connections identity={identity} active={active} initial={twin?'twin':'home'}/>
   </Sheet>}
  </>
 }

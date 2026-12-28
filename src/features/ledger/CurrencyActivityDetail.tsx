@@ -33,8 +33,8 @@ function walletHistory(target:Omit<CurrencyActivityTarget,'node'>,id:string){
 
 const units=(quantity:bigint)=>formatCurrencyUnits(String(quantity));
 const date=(at:number)=>new Date(at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
-export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
- record:PublicRecord;currency:PublicCurrencyActivity|null;title:string;target:CurrencyActivityTarget;onLedger():void;
+export function CurrencyActivityDetail({record,currency,cents,title,target,onLedger}:{
+ record:PublicRecord;currency:PublicCurrencyActivity|null;cents?:string|null;title:string;target:CurrencyActivityTarget;onLedger():void;
 }){
  const id=currency?.assetId;
  const symbol=currency?.symbol;
@@ -44,7 +44,8 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
    return {points,history,values:points.map(p=>Number(p.quantity)/1e6),times:points.map(p=>p.at)};
  },[sources,receipts,historyFor,id]);
  const quantity=currency?.quantityMicro?BigInt(currency.quantityMicro):undefined;
- const paid=currency?.tradeUsdCents;
+ const transfer=record.kind==='asset.send-ownership';
+ const paid=transfer?undefined:currency?.tradeUsdCents;
  const trade=title==='Bought'||title==='Sold';
  const rate=trade&&paid&&quantity?unitDollars(String((BigInt(paid)*10000000000n+quantity/2n)/quantity)):undefined;
  const purchase=record.details?.neuronPurchase;
@@ -64,6 +65,8 @@ export function CurrencyActivityDetail({record,currency,title,target,onLedger}:{
    <dl>
      {when&&<><dt>Recorded</dt><dd>{new Date(when).toLocaleString()}</dd></>}
      {quantity&&<><dt>Quantity</dt><dd>{units(quantity)} {symbol}</dd></>}
+     {transfer&&cents!=null&&<><dt>Transfer value</dt><dd>{formatMoney(cents)}</dd></>}
+     {transfer&&currency&&<><dt>Recorded rate</dt><dd>{formatMoney(currency.priceUsdCentsPerUnit)} / {symbol}</dd></>}
      {rate&&<><dt>Average price</dt><dd>{rate} / {symbol}</dd></>}
      {paid!=null&&<><dt>{title==='Sold'?'Proceeds':'Amount paid'}</dt><dd>{formatMoney(paid)}</dd></>}
      {typeof topUp?.neuronPriceMicros==='number'&&<><dt>Purchase price</dt><dd>{unitDollars(String(topUp.neuronPriceMicros))} / NEU</dd></>}

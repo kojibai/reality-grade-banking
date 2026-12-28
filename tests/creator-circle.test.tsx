@@ -132,3 +132,56 @@ it('shares an in-flight report with the dashboard, restores it on reopen and kee
    expect(host.textContent).not.toContain('$37.25');
  }finally{act(()=>root.unmount());}
 });
+
+it('reuses one encrypted display and QR across long pauses, cold opens and unavailable delivery',async()=>{
+ const vault=await import('../src/receiz/identity-vault');
+ const {creatorState,restoreCreatorDisplay}=await import('../src/features/account/creator-session');
+ let saved:unknown=null;
+ const load=vi.spyOn(vault,'loadCreatorDisplay').mockImplementation(async()=>saved);
+ const save=vi.spyOn(vault,'saveCreatorDisplay').mockImplementation(async(_,next)=>{saved=next});
+ const upgradeTwin=vi.fn(async()=>({accountUid:uid,creator:creatorReport(summary)}));
+ const identity={binding:{artifactSha256:'a'.repeat(64)},upgradeTwin,walletReceivingAddress:()=>uid,knownProfile:()=>({username:'studio'})} as unknown as OpenIdentity;
+ const host=document.createElement('div'),root=createRoot(host);
+ const show=(owner:OpenIdentity)=>root.render(<CreatorCircle identity={owner} onRefresh={vi.fn()} onClose={()=>{}}/>);
+ const clock=vi.spyOn(performance,'now').mockReturnValue(0);
+ try{
+  await restoreCreatorDisplay(identity);
+  expect(upgradeTwin).not.toHaveBeenCalled();
+  await act(async()=>show(identity));
+  await creatorState(identity).writing;
+  const symbol=creatorState(identity).symbol;
+  expect(symbol?.link).toContain('?via='+code);
+  expect(save).toHaveBeenCalledOnce();
+  clock.mockReturnValue(3600000);
+  act(()=>root.render(null));
+  act(()=>show(identity));
+  expect(host.textContent).toContain('Copy link');
+  expect(creatorState(identity).symbol).toBe(symbol);
+  expect(upgradeTwin).toHaveBeenCalledOnce();
+  expect(load).toHaveBeenCalledOnce();
+  await act(async()=>host.querySelector<HTMLButtonElement>('.creator-panel > .secondary-button')!.click());
+  await creatorState(identity).writing;
+  expect(save).toHaveBeenCalledOnce();
+  upgradeTwin.mockResolvedValueOnce({accountUid:uid,creator:{...creatorReport(summary),clicks:21}});
+  await act(async()=>host.querySelector<HTMLButtonElement>('.creator-panel > .secondary-button')!.click());
+  await creatorState(identity).writing;
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(creatorState(identity).symbol).toBe(symbol);
+  act(()=>root.render(null));
+  const offline=vi.fn().mockRejectedValue(Error('offline'));
+  const cold={...identity,upgradeTwin:offline};
+  await restoreCreatorDisplay(cold);
+  act(()=>show(cold));
+  expect(host.textContent).toContain('Copy link');
+  expect(host.querySelector('.creator-metrics dd')?.textContent).toBe('21');
+  expect(offline).not.toHaveBeenCalled();
+  await act(async()=>host.querySelector<HTMLButtonElement>('.creator-panel > .secondary-button')!.click());
+  expect(offline).toHaveBeenCalledOnce();
+  expect(host.textContent).toContain('$37.25');
+  expect(load).toHaveBeenCalledTimes(2);
+  const other={...cold,walletReceivingAddress:()=>'other'};
+  await act(async()=>show(other));
+  expect(host.querySelector('.creator-code')).toBeNull();
+  expect(host.textContent).not.toContain('$37.25');
+ }finally{act(()=>root.unmount());clock.mockRestore();load.mockRestore();save.mockRestore();}
+});

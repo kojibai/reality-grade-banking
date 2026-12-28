@@ -44,3 +44,18 @@ it('keeps a distinct source, download and asset route for every film',()=>{
  expect(circle).not.toContain('<dialog id="player"');
  expect(circle).toContain('download="intro.mp4" href="/creator-circle/intro.mp4"');
 });
+
+it('pairs each Creator kit script with its real film and the same disclosed caption used in the app',async()=>{
+ const {creatorPage}=await import('../scripts/film-routes.mjs');
+ const {campaigns,disclosure}=await import('../src/content/creator-playbook.mjs');
+ const {content}=await creatorPage();
+ expect(content.match(/class="circle-brief"/g)).toHaveLength(6);
+ expect(new Set(campaigns.map(c=>c.hook)).size).toBe(6);
+ for(const campaign of campaigns){
+  expect(campaign.shots).toHaveLength(3);
+  expect(content).toContain(disclosure+'\n\n'+campaign.hook+' '+campaign.script);
+  expect(content).toContain('/learn/#tour='+campaign.lesson);
+  expect(index.chapters.some(chapter=>chapter.id===campaign.lesson)).toBe(true);
+  expect(statSync('public/films/bankeiz-'+campaign.lesson.slice(6)+'.webp').size).toBeGreaterThan(0);
+ }
+});

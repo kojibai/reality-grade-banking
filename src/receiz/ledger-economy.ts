@@ -1,4 +1,4 @@
-import {currencyLedgerKey,ledgerCurrencyListing} from './ledger-currency';
+import {currencyLedgerKey,ledgerCurrencyListing,type CurrencyRelations} from './ledger-currency';
 import {readPublicCurrencyActivity} from './currency-ledger-view';
 import {chartChange} from '../core/chart-history';
 import {ledgerShareCertificate,isCertificateMovement,certificateShareValue} from './ledger-share-certificate';
@@ -44,7 +44,7 @@ class ChainLinks {
   return matches;
  }
 }
-type RelationIndex=Map<string,PublicRecord[]> & {entriesByHash?:ChainLinks;followingByHash?:ChainLinks};
+type RelationIndex=Pick<CurrencyRelations,'currencies'> & Map<string,PublicRecord[]> & {entriesByHash?:ChainLinks;followingByHash?:ChainLinks};
 const noReferences:readonly string[]=[];
 function references(record:PublicRecord){
  const v=record.valueOperands;
@@ -52,12 +52,19 @@ function references(record:PublicRecord){
  const funding=[...(readWalletFundingLinks(record.details?.fundingLinks)??[]),...(readWalletFundingAttribution(record.details?.fundingAttribution)?.parts.flatMap(part=>part.sources)??[])];
  return [...new Set([v?.assetId,v?.marketItemId,v?.objectId,v?.collectibleId,record.evidence.objectId,...funding.flatMap(source=>[source.assetId,source.marketItemId])].filter((key):key is string=>!!key))];
 }
-export function indexLedgerRelations(records:readonly PublicRecord[]):RelationIndex {
+export function indexLedgerRelations(records:readonly PublicRecord[],publicCurrencies?:CurrencyRelations['currencies']):RelationIndex {
  const index:RelationIndex=new Map();
  const put=(key:string,record:PublicRecord)=>{const rows=index.get(key);if(rows)rows.push(record);else index.set(key,[record]);};
  for(const record of records){
   for(const key of references(record))put(`object:${key}`,record);
   const listing=ledgerCurrencyListing(record),currency=readPublicCurrencyActivity(record.details?.currency);
+  if(listing||currency){
+   const assetId=listing?.asset.id??currency!.assetId,symbol=listing?.currency.symbol??currency!.symbol;
+   const identities=index.currencies??=new Map(),known=identities.get(assetId);
+   if(known&&known.symbol!==symbol)identities.set(assetId,null);
+   else if(known===undefined||known&&listing&&!known.item?.artworkUrl)
+    identities.set(assetId,{assetId,symbol,item:listing?.item??(publicCurrencies?.get(assetId)?.symbol===symbol?publicCurrencies.get(assetId)?.item:undefined)});
+  }
   if(listing)put(currencyLedgerKey(listing.asset.id,listing.currency.symbol),record);
   else if(currency)put(currencyLedgerKey(currency.assetId,currency.symbol),record);
   if(record.evidence.transferId)put(`transfer:${record.evidence.transferId}`,record);

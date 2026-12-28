@@ -1,5 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {ChevronLeft,ChevronRight,Search,Upload} from 'lucide-react';
+import {type ReactNode,useEffect,useMemo,useRef,useState} from 'react';
+import {ChevronDown,ChevronLeft,ChevronRight,Search,Upload} from 'lucide-react';
 import {readArchive,emptyArchive,latest,readChat,visible,recall,importChats,changedRecall,setRecall,type Archive,type Binding,type Line,type Chat,type Match,type Source} from '../../receiz/chat-import';
 import {setChatSync,syncChatHistory} from '../../receiz/chat-continuity';
 import {marks} from './provider-marks';
@@ -7,7 +7,7 @@ import {marks} from './provider-marks';
 function Logo({source}:{source:Source}){
  return <span className="connect-mark connect-brand" aria-hidden="true"><img width={22} height={22} src={source==='Claude'?marks.anthropic:marks.openai} alt=""/></span>
 }
-export default function ChatHistory({binding,onUse,request,active,canSync}:{binding:Binding;request:Parameters<typeof syncChatHistory>[2];active:boolean;canSync?:boolean;onUse?:(text:string)=>void}){
+export default function ChatHistory({binding,onUse,request,active,canSync,back}:{back:ReactNode;binding:Binding;request:Parameters<typeof syncChatHistory>[2];active:boolean;canSync?:boolean;onUse?:(text:string)=>void}){
  const [archive,setArchive]=useState<Archive>(),[notice,say]=useState(''),[error,issue]=useState(''),[busy,working]=useState(false);
  const [question,ask]=useState(''),[matches,found]=useState<Match[]>(),[limit,more]=useState(15);
  const [opened,open]=useState<{chat:Chat;lines:Line[];start:number}>();
@@ -108,8 +108,8 @@ export default function ChatHistory({binding,onUse,request,active,canSync}:{bind
  {opened.lines.slice(opened.start,opened.start+20).map((line,i)=><div key={opened.start+i} className="connect-box"><strong>{line.author}</strong><p>{line.text}</p>{useExcerpt(opened.chat,line)}</div>)}
  {opened.start+20<opened.lines.length&&<button className="secondary-button" onClick={()=>{open({...opened,start:opened.start+20});top()}}>Next messages</button>}
  </section>:<>
+ {back}
  <h2>Chat history</h2>
- {canSync&&status&&<small role="status">{status} {status.startsWith('Sync pending')&&<button className="text-button" onClick={()=>retry(n=>n+1)}>Retry</button>}</small>}
  {chats.length>0&&archive?<><p>{chats.length} {chats.length===1?'conversation':'conversations'} · {archive.sync?'Private history':'Only on this device'}</p>
  <form onSubmit={e=>{e.preventDefault();void run(async signal=>{
   const results=await recall(binding,archive,question,signal);
@@ -124,12 +124,13 @@ export default function ChatHistory({binding,onUse,request,active,canSync}:{bind
  <button className="connect-row" onClick={()=>load(m.chat,m.position)}><Logo source={m.chat.source}/><span>{m.chat.title}<small>{m.chat.source} · {m.line.author}</small></span><ChevronRight size={16}/></button>
  <p>{m.line.text}</p>{useExcerpt(m.chat,m.line)}</div>)}
  <button className="text-button" onClick={()=>{found(undefined);ask('')}}>Show all conversations</button></section>}
- <details><summary>Manage search</summary>
+ <details><summary>Manage search<ChevronDown size={16} aria-hidden/></summary>
  <p>Turn a source off to keep it out of search. Open any conversation for individual controls.</p>
  {(['ChatGPT','Claude'] as const).filter(source=>chats.some(c=>c.source===source)).map(source=><label key={source} className="connect-permission">{source}<input type="checkbox" checked={!archive.paused.includes(source)} onChange={()=>toggle(source)}/></label>)}
  </details>
- </>:<p>Bring your ChatGPT and Claude conversations together. Choose an export and your Twin finds passages on this device, even offline.</p>}
- <label className="connect-permission">Sync with my Receiz ID<input type="checkbox" checked={archive?.sync??!archive?.chats.length} disabled={!ready} onChange={e=>{
+ </>:<p>Import a ChatGPT or Claude export. Your Twin can search it on this device, even offline.</p>}
+ <div className="connect-sync">
+ <label className="connect-permission">Sync with my Receiz ID<input type="checkbox" role="switch" checked={archive?.sync??!archive?.chats.length} disabled={!ready} onChange={e=>{
   const enabled=e.target.checked;
   editing();
   void run(async signal=>{
@@ -142,10 +143,12 @@ export default function ChatHistory({binding,onUse,request,active,canSync}:{bind
   });
  }}/></label>
  <small>{archive?.sync??!archive?.chats.length
-  ?'Receiz encrypts your imported chats and search settings for your other devices. Sharing excerpts always requires your approval.'
+  ?'Receiz encrypts chats and search settings for your other devices. You approve every shared excerpt.'
   :'Imports stay on this device. Turning sync on includes saved chats. Pausing leaves earlier copies in place.'}</small>
  {canSync===false&&(archive?.sync??!archive?.chats.length)&&<p>Cross-device sync requires Twin access. Local search works offline.</p>}
 
+ {canSync&&status&&<small role="status">{status} {status.startsWith('Sync pending')&&<button className="text-button" onClick={()=>retry(n=>n+1)}>Retry</button>}</small>}
+ </div>
  <input ref={picker} type="file" hidden accept=".zip,.json,application/zip,application/json" aria-label="Chat export" onChange={e=>{
   const file=e.target.files?.[0];e.target.value='';if(!file)return;
   void run(async signal=>{
@@ -158,7 +161,7 @@ export default function ChatHistory({binding,onUse,request,active,canSync}:{bind
   });
  }}/>
  <button disabled={!archive} className={chats.length?'secondary-button':'primary-button'} onClick={()=>picker.current?.click()}><Upload size={16}/> {chats.length?'Import another export':'Choose chat export'}</button>
- <details><summary>Where to get your export</summary>
+ <details><summary>Where to get your export<ChevronDown size={16} aria-hidden/></summary>
  <p>Choose the ZIP or conversations JSON. Only chat records are imported. Keep your original export for attachments and a separate backup.</p>
  <p><a href="https://help.openai.com/en/articles/7260999" target="_blank" rel="noreferrer">Export ChatGPT chats</a> · <a href="https://support.claude.com/en/articles/9450526" target="_blank" rel="noreferrer">Export Claude chats</a></p>
  </details>

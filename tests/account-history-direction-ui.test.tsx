@@ -116,6 +116,7 @@ it('uses the same personal currency groups for Activity and the Ledger, includin
    await act(async()=>portal.querySelector<HTMLButtonElement>('.asset-row')!.click());
    expect(open).not.toHaveBeenCalled();
    expect(portal.querySelector('.currency-event-detail')?.textContent).toContain('2 FIELD');
+   expect(portal.querySelector('.currency-event-detail')?.textContent).toContain('Transfer value$0.50');
    expect(portal.querySelector('.currency-event-detail')?.textContent).not.toContain('Balance after');
    await act(async()=>portal.querySelector<HTMLButtonElement>('.currency-event-detail button')!.click());
    expect(open).toHaveBeenCalledOnce();
@@ -182,4 +183,56 @@ it('keeps connected trades after restore and counts the overlapping local receip
      expect(portal.textContent).toContain('Received NEU');
    }
  }finally{await act(async()=>root.unmount());}
+});
+
+it('opens each restored private currency movement with its own units and value without a new read',async()=>{
+ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+ const {neuronAssetId}=await import('../src/receiz/public-asset-page');
+ const currency={assetId:neuronAssetId,symbol:'NEU',priceUsdCentsPerUnit:'2',quantityMicro:'3000000'};
+ const currencyActions=['buy-currency','sell-currency','send-ownership','send-ownership'].map((kind,i)=>{
+   const id=String(i+1).repeat(64);
+   return {id,entryHash:id,actionKind:'asset.'+kind,...(i===3?{subjectUserId:'me'}:{actorUserId:'me'}),
+     currency:i<2?{...currency,tradeUsdCents:i?'8':'9',neuronEvent:i?'sell':'buy'}:currency};
+ });
+ const first=parsePrivateHistoryPage({ok:true,accountUserId:'me',events:[],currencyActions,nextCursor:null},'me');
+ const records=parsePrivateHistoryPage(JSON.parse(first.sourceJson),'me').records;
+ const host=document.createElement('div'),root=createRoot(host),fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+ try{
+  await act(async()=>root.render(<Ledger initialTab="mine" active={false} personalHistory={{records,available:true,completeAtSealedHead:true}}/>));
+  const events=[...host.querySelectorAll('.ledger-event')];
+  expect(events).toHaveLength(4);
+  for(const [label,detail] of [['Bought NEU','Amount paid$0.09'],['Sold NEU','Sale proceeds$0.08'],['Sent NEU','Transfer value$0.06'],['Received NEU','Transfer value$0.06']]){
+   const event=events.find(e=>e.querySelector('.row-copy strong')?.textContent===label)!;
+   expect(event.querySelector('.currency-mark img')?.getAttribute('src')).toBe('/neuron.png');
+   for(let i=0;i<2;i++){
+    const toggle=()=>act(async()=>event.querySelector<HTMLButtonElement>('.asset-row')!.click());
+    await toggle();
+    const body=event.querySelector('.ledger-inspector')!;
+    expect(body.textContent).toContain('3 NEU');
+    expect(body.textContent).toContain(detail);
+    expect(body.querySelector('.currency-mark img')?.getAttribute('src')).toBe('/neuron.png');
+    await toggle();
+   }
+  }
+  expect(fetch).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+});
+
+it('uses an exact private receipt to complete missing units once and refuses a different source',async()=>{
+ const {includeCurrencyReceipts}=await import('../src/features/ledger/currency-records');
+ const {ledgerValueForRecord}=await import('../src/receiz/ledger-value');
+ const assetId='a'.repeat(64),id='b'.repeat(64),digest='c'.repeat(64);
+ const kind='asset.send-ownership';
+ const {records}=parsePrivateHistoryPage({ok:true,accountUserId:'me',events:[],nextCursor:null,currencyActions:[
+  {id,entryHash:id,actorUserId:'me',nativeAssetSourceSha256:digest,actionKind:kind,
+    currency:{assetId,symbol:'FIELD',priceUsdCentsPerUnit:'25'}}]},'me');
+ const snapshot=(sourceDigest:string)=>Object.assign([],{observations:new Map([[assetId,[
+  {transactionId:id,sourceDigest,kind,kai:'2000000',quantity:5000000n,basis:null,side:'send' as const,
+    symbol:'FIELD',moved:2000000n,unitCents:'25'}]]])});
+ expect(includeCurrencyReceipts(records,snapshot('d'.repeat(64)),[])).toBe(records);
+ const local=snapshot(digest);
+ const enriched=includeCurrencyReceipts(records,local,[]);
+ expect(enriched).toHaveLength(1);
+ expect(ledgerValueForRecord(enriched[0]).amountUsdCents).toBe('50');
+ expect(includeCurrencyReceipts(enriched,local,[])).toBe(enriched);
 });

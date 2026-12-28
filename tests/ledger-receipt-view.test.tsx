@@ -148,3 +148,15 @@ it('uses the complete short-route initial data on its first render without a sec
   expect(document.querySelector('.receipt-share-panel')).toBeNull();expect(fetch).not.toHaveBeenCalled();
  }finally{seed.remove();vi.unstubAllGlobals();}
 });
+
+it('shows units and total instead of repeating a historical transfer unit price as its value',()=>{
+ const currency={assetId:'a'.repeat(64),symbol:'FIELD',priceUsdCentsPerUnit:'25',quantityMicro:'3500000'};
+ const [record]=parsePublicNetworkPage('actions',{ok:true,actions:[
+  {id:'send',actionKind:'asset.send-ownership',currency,pulse:'15000000'}
+ ]}).records;
+ const link=receiptLink(record,{basis:'source-value',amountUsdCents:'25',pulse:null,considerationUsdCents:null})!;
+ const host=mount(link);
+ expect(host.querySelector('.receipt-value h1')?.textContent).toBe('3.5 FIELD');
+ expect(host.querySelector('.receipt-facts')?.textContent).toContain('Transfer value$0.88');
+ expect(host.querySelector('.receipt-facts')?.textContent).toContain('Recorded unit price$0.25');
+});

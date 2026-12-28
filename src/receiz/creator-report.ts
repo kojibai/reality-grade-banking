@@ -30,12 +30,24 @@ export function creatorReport(raw:unknown,confirmedCode?:unknown):CreatorReport 
   return {...base,activity:null,clicks:null,paidSignups:null};
  if(summary.mode!=='live'||!count(snapshot.clicks30d)||!count(snapshot.paid30d)||!Array.isArray(summary.recentConversions))
   throw Error('CREATOR_REPORT_UNAVAILABLE');
- const activity=summary.recentConversions.slice(0,10).map(item=>{
+ return {...base,activity:activityRows(summary.recentConversions),clicks:snapshot.clicks30d,paidSignups:snapshot.paid30d};
+}
+
+// Keep the same bounded, display-only fields on the wire and on cold reopen.
+export function readCreatorDisplay(raw:unknown):CreatorReport{
+ const {code,status,activity,clicks,paidSignups}=record(raw);
+ if(!creatorCode(code)||(status!=='active'&&status!=='pending'&&status!=='paused'))throw Error('CREATOR_PROFILE_UNAVAILABLE');
+ if(activity===null&&clicks===null&&paidSignups===null)return {code,status,activity,clicks,paidSignups};
+ if(!Array.isArray(activity)||!count(clicks)||!count(paidSignups))throw Error('CREATOR_REPORT_UNAVAILABLE');
+ return {code,status,activity:activityRows(activity),clicks,paidSignups};
+}
+
+function activityRows(rows:unknown[]){
+ return rows.slice(0,10).map(item=>{
   const {plan,status,commissionCents}=record(item);
   if(typeof plan!=='string'||!['premium','business','pro'].includes(plan)||
      typeof status!=='string'||!['pending','approved','paid','reversed'].includes(status)||
      (commissionCents!==null&&!count(commissionCents)))throw Error('CREATOR_ACTIVITY_INVALID');
   return {plan,status,commissionCents} as CreatorActivity;
  });
- return {...base,activity,clicks:snapshot.clicks30d,paidSignups:snapshot.paid30d};
 }

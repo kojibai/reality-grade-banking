@@ -36,3 +36,11 @@ it('compiles the actual fresh-owner browser fixture with its existing worker fix
 it('refuses an absent inline font instead of supplying substitute bytes',async()=>{
  await expect(buildBrowserFixture({stdin:{contents:'import font from "./scripts/social/fonts/absent-font.ttf?url&inline";export default font;',resolveDir:process.cwd()},bundle:true,write:false,format:'esm',logLevel:'silent'})).rejects.toThrow(/Could not resolve/);
 });
+
+it('uses the original Creator Circle artwork in the offline browser fixture',async()=>{
+ const file='src/features/account/creator-tools.webp';
+ const result=await buildBrowserFixture({stdin:{contents:"export {default} from './"+file+"'",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'browser',logLevel:'silent'});
+ const {default:url}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
+ expect(url).toMatch(/^data:image\/webp;base64,/);
+ expect(Buffer.from(await (await fetch(url)).arrayBuffer()).equals(await readFile(file))).toBe(true);
+});

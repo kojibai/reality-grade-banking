@@ -1,3 +1,4 @@
+import {shareCapitalizationUsdCents} from './market-share-inventory';
 import {ledgerCurrencyListing} from './ledger-currency';
 import {readPublicCurrencyActivity} from './currency-ledger-view';
 import {readLedgerShareCertificate,ledgerShareCertificate,certificateShareValue,isCertificateMovement} from './ledger-share-certificate';
@@ -188,6 +189,13 @@ function calculateLedgerValue(record: PublicRecord, index: LedgerValueIndex | nu
   const card = /(?:card|proof|original)[._-]transfer/i.test(record.kind);
   const eventPulse = record.pulse ?? (record.kaiUpulse ? String(BigInt(record.kaiUpulse) / 1_000_000n) : null);
   const currency=readPublicCurrencyActivity(record.details?.currency);
+  if(record.source==='actions'&&record.kind==='asset.send-ownership'&&currency){
+    // Match the Wallet's unit calculation. An event quote is not a payment.
+    const quantity=currency.quantityMicro,price=currency.priceUsdCentsPerUnit;
+    const amount=record.amountUsdCents??currency.tradeUsdCents??(
+      quantity&&quantity.length<=39&&price.length<=39?shareCapitalizationUsdCents(price,quantity):null);
+    return {amountUsdCents:amount,basis:amount===null?'unavailable':'source-value',pulse:eventPulse,considerationUsdCents:null};
+  }
   if(currency?.tradeUsdCents!==undefined)return {amountUsdCents:currency.tradeUsdCents,basis:'payment',pulse:eventPulse,considerationUsdCents:null};
   if(currency&&record.amountUsdCents===null)return {amountUsdCents:currency.priceUsdCentsPerUnit,basis:'source-value',pulse:null,considerationUsdCents:null};
   if(isCertificateMovement(record.kind)){
@@ -243,6 +251,15 @@ export function ledgerValueForRecord(record:PublicRecord,index:LedgerValueIndex|
   const value=calculateLedgerValue(record,index);
   if(recorded)index?.transferValues.set(record,value);
   return value;
+}
+// Older displays used the carried unit rate as the value of a send.
+// Reprice only that projection from the same event. Leave the receipt intact.
+export function capturedLedgerValue(record:PublicRecord,held:LedgerValueDisplay|null|undefined){
+  if(record.kind!=='asset.send-ownership'||record.source!=='actions'||!record.details?.currency||
+    held&&(held.basis!=='source-value'||held.pulse!==null))return held;
+  const currency=readPublicCurrencyActivity(record.details.currency);
+  if(!currency||held&&held.amountUsdCents!==currency.priceUsdCentsPerUnit)return held;
+  return ledgerValueForRecord(record);
 }
 export function ledgerValueLabel(value: LedgerValueDisplay): string {
   return value.basis === 'card-snapshot' ? 'Card value at transfer' : value.basis==='card-model'?'Calculated transfer value':value.basis==='live-model'?'Current live value':value.basis === 'intrinsic-model' ? 'Calculated value' : value.basis === 'source-value' ? 'Carried value' : value.basis === 'payment' ? 'Recorded amount' : 'Value unavailable';

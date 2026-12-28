@@ -29,25 +29,79 @@ function documentParts(html){
  };
 }
 function creatorStudio(){
- const scripts=campaigns.map(({format,title,hook,shots,script,remix,lesson,learn})=>
-  `<details class="circle-brief"><summary><span>${format}</span>${title}</summary>
-  <p>${shots}</p><blockquote>${disclosure}\n\n${hook} ${script}</blockquote>
-  <div><button class="under" data-copy-script>Copy script</button><a href="/learn/#tour=${lesson}">${learn} ↗</a></div>
-  <p class="minor">Make it yours · ${remix}</p></details>`).join('');
- return `<section class="shell studio" id="studio"><div class="label"><i></i> Creator studio</div>
- <h2>One idea.<br><em>Six ways to tell it.</em></h2>
- <p>Create an asset on Bankeiz first. Check the public Original, then show it in your post. Say and show the disclosure up front and include your profile invite.</p>
+ const formats=campaigns.map(({format},i)=>
+  `<button type="button" data-idea="${i}" aria-controls="brief-${i}" aria-pressed="${i===0}">${format}</button>`).join('');
+ const scripts=campaigns.map(({format,title,hook,shots,script,remix,lesson,learn},i)=>
+  `<article class="circle-brief" id="brief-${i}" aria-label="${format}">
+    <div class="shot-list">
+     <div class="label">0${i+1} / ${title}</div>
+     <h3>“${hook}”</h3>
+     <ol>${shots.map(shot=>`<li>${shot}</li>`).join('')}</ol>
+     <a class="studio-film" href="/learn/#tour=${lesson}">
+      <img loading="lazy" width="96" height="54" alt="" src="/films/bankeiz-${lesson.slice(6)}.webp">
+      <span>Watch the walkthrough<strong>${learn} ↗</strong></span>
+     </a>
+    </div>
+    <div class="post">
+     <div class="label">Your script</div>
+     <blockquote${i===0?' id="caption"':''}>${disclosure}\n\n${hook} ${script}</blockquote>
+     <div class="post-actions"><button type="button" class="button" data-copy-script>Copy script</button>
+     <a class="under" href="/#account/profile/creators">Get my invite ↗</a></div>
+     <p class="minor">Make it yours · ${remix}</p>
+    </div>
+   </article>`).join('');
+ return `<section class="shell studio" id="studio">
+ <div id="kit">
+  <div class="studio-intro">
+   <div>
+    <div class="label"><i></i> Bankeiz Creator Circle</div>
+    <h2>Keep the creator<br><em>in the story.</em></h2>
+    <p>Imagine someone finds your work on its hundredth repost. Can they find you? Can they see where it started? Can they buy the print, book the session or commission the next piece?</p>
+    <p>That’s the economy we’re building together. Every time you share a signed Original, you give the next person a way to check its history. Your Bankeiz profile gives them a way to support you directly.</p>
+    <div class="studio-links"><a class="button" href="/creator-circle/creator-kit.pdf" download="Bankeiz-Creator-Kit.pdf">Download kit <span>↓</span></a><a class="under" href="/#account/profile/creators">Open my studio ↗</a></div>
+   </div>
+   <div class="studio-invite">
+    <img loading="lazy" width="1280" height="720" alt="A brush laying down the first strokes of a painting" src="/films/bankeiz-earn-from-originals.webp">
+    <div class="label">Your first assignment</div>
+    <h3>Show the part nobody saw.</h3>
+    <p>Find the voice memo, pencil line or frame that started it. Cut to the finished piece. Open its Original. Ask a fan what they noticed, then make their answer the start of your next post.</p>
+   </div>
+  </div>
+  <div class="studio-guide studio-prep">
+   <details><summary>Before you hit record</summary>
+    <p><strong>Choose one audience.</strong> A fan wants the story behind a piece. A buyer wants the price and what arrives. A fellow creator wants to see the steps. Give each post one clear job.</p>
+    <p><strong>Prepare the Original.</strong> Choose Create an asset in Creator Circle. Use work you can share publicly. Seal it, sign the specific Original and check the public view before filming. Credit collaborators and get permission to feature them.</p>
+    <p><strong>Frame the shot.</strong> Shoot vertical video at 9:16. Keep captions clear of the app controls. Start with the work already in frame. Pause on the result long enough to read it with the sound off.</p>
+    <p><strong>Use your own voice.</strong> Tell the story in your words. Use audio you have permission to share. Keep private messages, Identity Records, recovery details and balances out of the recording.</p>
+   </details>
+   <details><summary>How to share your invite</summary>
+    <p><strong>Get the right link.</strong> Open Your Receiz ID → Creator Circle → Copy link. Use that exact link in a sticker, bio or pinned reply. For a live audience, choose Save QR. Test it on another phone.</p>
+    <p><strong>Be clear from the start.</strong> Put “${disclosure}” first. Say it out loud in videos and show it on screen. Repeat it when you share the invite live. Use the platform’s paid partnership tools where applicable.</p>
+    <p><strong>Give fans a choice.</strong> “Curious how I set this up? Open my Bankeiz profile and choose my invite to see the plans. You can stay on the free plan.” If they upgrade, they should check the invite code in the same tab before paying.</p>
+    <p><strong>Keep the numbers straight.</strong> A sale of your work and a referral are separate. Only qualifying new paid plans earn a commission. Receiz applies a 45-day hold. Only Paid confirms a payout. Never promise income or describe an Original’s calculated value as available cash.</p>
+   </details>
+  </div>
+  <div class="label">The creator kit</div>
+  <h3 class="studio-title">Give fans <em>the first move.</em></h3>
+  <p>Choose a format. Give people a vote, a puzzle or something they can try for themselves.</p>
+  <div class="topics" role="group" aria-label="Choose a post format">${formats}</div>
+  <p class="minor">Show the disclosure from the first frame and say it up front on video. Keep it first in the caption. Share only public work and leave private details off screen.</p>
+ </div>
  <div class="briefs">${scripts}</div>
+ <div class="studio-guide">
  <details><summary>Your first week</summary>
- <p><strong>Day 1</strong> · Seal one piece you want public. Open your profile in a private window. Check the Original, price, contact path and invite. Pick one question your audience already asks.</p>
- <p><strong>Days 2–3</strong> · Record a short answer. Put the result first. Add captions, the disclosure and one invitation. Share it where people asked.</p>
- <p><strong>Days 4–5</strong> · Turn a reply into a walkthrough. Show how to choose the invite before upgrading. Use your QR in person or a link sticker online.</p>
- <p><strong>Days 6–7</strong> · Check clicks and paid signups. Few clicks? Change the opening shot. Clicks without signups? Show who the plan fits and what it costs. Keep the rest the same to see what helps.</p></details>
- <details><summary>Answer the follow-up</summary>
- <p>“Is it free?” Joining Creator Circle is free. Qualifying new paid plans earn the referral commission.</p>
- <p>“What do I tap?” Open my profile link, choose the invite and review the plans. Stay in that tab for checkout. Your price stays the same.</p>
- <p>“When do you earn?” Receiz records a pending commission on an eligible purchase. Only a Paid entry confirms a payout.</p></details>
- <div class="tools"><a href="/#account/profile/creators">Personalize a script ↗</a><a href="/guide/">All films and guides ↗</a><a href="/learn/#tour=creator-circle">Creator lesson ↗</a></div>
+ <p><strong>Day 1 · Prepare the reveal.</strong> Seal a piece you want public. Open your profile invite in a private window. Check the Original, the offer and the invite before you record.</p>
+ <p><strong>Day 2 · Let fans choose.</strong> Post the cover vote. Start with both options in frame. Caption the reveal and put your profile link where viewers can tap it.</p>
+ <p><strong>Days 3–4 · Film the answer.</strong> Take one question from the replies and show the exact tap that answers it. Ask permission before featuring anyone’s comment.</p>
+ <p><strong>Days 5–6 · Try it live.</strong> Rehearse on a second device, then let viewers choose the Original you check. End on your QR. Put the disclosure beside the link.</p>
+ <p><strong>Day 7 · Review the week.</strong> Refresh activity in Creator Circle. Compare clicks and paid signups with the questions people asked. Try a different opening shot next time and keep the offer the same.</p>
+ <p><strong>Pass it on.</strong> Invite another creator to show their first version. Link to their Original with permission and tell your audience what you noticed about their process.</p></details>
+ <details><summary>What to say when fans ask</summary>
+ <p>“Where’s the Original?” Start on my Bankeiz profile. Open the piece and look for its history. You can check the signature yourself.</p>
+ <p>“Can I try it?” Joining Creator Circle is free. If a plan fits, open my Bankeiz profile link, choose the invite and review the plan in the same tab. Your price stays the same.</p>
+ <p>“Do you get paid?” I earn a commission on qualifying plan upgrades through my link. A click or a free account doesn’t earn me a commission.</p></details>
+ </div>
+ <div class="tools"><a href="/#account/profile/creators">Get my profile QR ↗</a><a href="/learn/#tour=economy">Full walkthrough ↗</a><a href="/guide/">All films and guides ↗</a><a href="/learn/#tour=creator-circle">Creator lesson ↗</a></div>
  </section>`;
 }
 export async function creatorPage(){

@@ -12,6 +12,6 @@ import gemini from './gemini.svg?inline';
 import quickbooks from './quickbooks.svg?inline';
 import hubspot from './hubspot.svg?inline';
 
-// SVG data travels only with the lazy Connections view, including offline.
+// Bundle the provider marks locally so Connections works offline.
 type BrandedProvider=Exclude<Provider,'file'|'webhook'|'custom'>;
 export const marks={gmail,calendar,salesforce,stripe,square,paypal,shopify,openai,anthropic,gemini,quickbooks,hubspot} satisfies Record<BrandedProvider,string>;

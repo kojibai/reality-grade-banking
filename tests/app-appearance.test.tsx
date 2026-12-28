@@ -7,7 +7,7 @@ import {expect,test} from 'vitest';
 import {AppearanceSettings} from '../src/features/account/AppearanceSettings';
 import {APP_APPEARANCE_KEY, installAppAppearance} from '../src/core/app-appearance.mjs';
 
-test('Identity appearance follows System, remembers overrides, and clears them when System is chosen',async()=>{
+test('Identity appearance follows System, remembers overrides, and clears them on a second tap',async()=>{
  const root=document.documentElement;
  const host=document.createElement('div');
  const view=createRoot(host);
@@ -19,9 +19,12 @@ test('Identity appearance follows System, remembers overrides, and clears them w
  installAppAppearance(window);
  try{
   await act(async()=>view.render(<AppearanceSettings/>));
-  expect(host.querySelector('summary')?.textContent).toContain('System');
+  expect(host.textContent).toBe('');
+  expect(host.querySelectorAll('button svg')).toHaveLength(2);
+  expect(host.querySelector('[aria-pressed=true]')).toBeNull();
+  expect(root.hasAttribute('data-bank-appearance')).toBe(false);
   const select=async(label:string)=>{
-   const button=[...host.querySelectorAll('button')].find(button=>button.textContent===label)!;
+   const button=[...host.querySelectorAll('button')].find(button=>button.getAttribute("aria-label")===label)!;
    expect(button).toBeDefined();
    await act(async()=>button.click());
    expect(button.getAttribute('aria-pressed')).toBe('true');
@@ -35,7 +38,8 @@ test('Identity appearance follows System, remembers overrides, and clears them w
   expect(root.dataset.bankAppearance).toBe('dark');
   await select('Light');
   expect(root.dataset.bankAppearance).toBe('light');
-  await select('System');
+  await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label=Light]')!.click());
+  expect(host.querySelector('[aria-pressed=true]')).toBeNull();
   expect(root.hasAttribute('data-bank-appearance')).toBe(false);
   expect(localStorage.getItem(APP_APPEARANCE_KEY)).toBeNull();
  }finally{

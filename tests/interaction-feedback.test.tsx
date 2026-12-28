@@ -3,7 +3,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach, expect, it, vi} from 'vitest';
 import {beginFeedback, feedback, feedbackPreferences, prepareNavigationAudio, setFeedback} from '../src/core/interaction-feedback';
-import {AppearanceSettings} from '../src/features/account/AppearanceSettings';
+import {FeedbackSettings} from '../src/features/account/AppearanceSettings';
 
 Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
 const vibrate=vi.fn();
@@ -86,7 +86,7 @@ it('keeps sound and touch independent and silences active output when muted',asy
  setup();
  const host=document.createElement('div'),root=createRoot(host);
  try{
-  await act(async()=>root.render(<AppearanceSettings/>));
+  await act(async()=>root.render(<FeedbackSettings/>));
   const [sound,touch]=host.querySelectorAll<HTMLButtonElement>('[role=switch]');
   feedback('receive');
   await flushAudio();

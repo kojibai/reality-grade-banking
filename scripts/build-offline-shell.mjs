@@ -184,6 +184,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
       urls.add('/creator-circle/circle.js');
       urls.add('/creator-circle/examples.js');
       urls.add('/creator-circle/poster.webp');
+      urls.add('/creator-circle/creator-kit.pdf');
       urls.add('/bankeiz-tour/chapters.json');
       urls.add('/films/bankeiz-learn.webp');
     }

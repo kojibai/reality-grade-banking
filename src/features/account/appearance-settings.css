@@ -6,10 +6,22 @@
 .account-appearance summary>svg{color:var(--bank-text-muted,#52667e)}
 .account-appearance[open] summary>svg{transform:rotate(180deg)}
 .account-appearance-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:10px;background:var(--bank-info-surface,#eaf0fc);color:var(--bank-link,#3159bd)}
-.account-appearance-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:9px;padding:4px;border-radius:10px;background:var(--bank-surface-subtle,#edf1f6)}
-.account-appearance-choices button{min-height:38px;border-radius:7px;color:var(--bank-text-secondary,#344d6b);font-size:12px;font-weight:550}
-.account-appearance-choices button[aria-pressed=true]{background:var(--bank-info-surface,#fff);color:var(--bank-link,#244dcb);box-shadow:0 1px 5px #132e4b1a;font-weight:650}
-.account-feedback{margin-top:0;border-top:0}
+.profile-identity { position: relative; }
+.account-appearance-choices {
+  position: absolute; inset-block-start: 9px; inset-inline-end: 0;
+  display: flex; border-radius: 24px; background: var(--bank-surface-subtle,#edf1f6);
+  box-shadow: inset 0 0 0 1px var(--bank-line-subtle,#dee5ee);
+}
+.account-appearance-choices button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  color: var(--bank-text-secondary,#53647a); border-radius: 50%;
+}
+.account-appearance-choices button[aria-pressed=true] {
+  background: var(--bank-surface-raised,#fff); color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--bank-line,#d6dfea),0 2px 5px #091b3c1a;
+}
+.account-appearance-choices button:active svg { transform: scale(.92); }
+@media (forced-colors:active) { .account-appearance-choices button[aria-pressed=true] { border: 2px solid Highlight; } }
 .account-feedback button[role=switch]{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:0 3px;color:var(--navy);font-size:13px;font-weight:550}
 .account-feedback button[role=switch] span{display:flex;align-items:center;width:38px;height:23px;padding:3px;border-radius:16px;background:var(--bank-text-muted,#52667e)}
 .account-feedback button[aria-checked=true] span{background:var(--bank-action,#3159bd);justify-content:flex-end}

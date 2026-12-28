@@ -351,3 +351,28 @@ it('automatically redeems one HubSpot return even if a different sheet temporari
   expect(host.textContent).toContain('Sync records');
  }finally{open.mockRestore();await act(async()=>root.unmount())}
 });
+
+it('keeps tools below the Twin form and shares the held provider read across re-renders',async()=>{
+ const {TwinWorkspacePanel}=await import('../src/features/messages/TwinWorkspacePanel');
+ const identity=fixture(),client=providerClient(identity);
+ const api=vi.fn(async()=>snapshot);
+ const settings={profile:{userId:owner,username:'studio',displayName:'Studio'},agent:null,avatar:null};
+ Object.assign(identity,{knownTwinWorkspace:()=>({accountUid:owner,knownSettings:()=>settings,hasPending:()=>false}),twinWorkspace:async()=>({accountUid:owner,connections:api})});
+ const host=document.createElement('div'),root=createRoot(host);
+ const show=()=>root.render(<TwinWorkspacePanel identity={identity} accountUid={owner} active onBack={()=>{}}/>);
+ try{
+  await client.list();
+  await act(async()=>show());
+  await act(async()=>show());
+  const row=host.querySelector<HTMLButtonElement>('.twin-tools-entry')!;
+  expect(row.previousElementSibling?.matches('form')).toBe(true);
+  expect(row.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(api).toHaveBeenCalledOnce();
+  expect(vault.loadConnectionDisplay).toHaveBeenCalledOnce();
+  expect(vault.saveConnectionDisplay).toHaveBeenCalledOnce();
+  await act(async()=>{row.click();await vi.dynamicImportSettled()});
+  expect(host.querySelector('.connections-sheet .connect-row')?.textContent).toContain('Chat history');
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(vault.saveConnectionDisplay).toHaveBeenCalledOnce();
+ }finally{await act(async()=>root.unmount())}
+});

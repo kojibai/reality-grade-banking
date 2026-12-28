@@ -146,6 +146,7 @@ it('moves currency Originals into Currencies and shows the held artwork, quote a
    await act(async()=>event.querySelector<HTMLButtonElement>('.public-ledger-event')!.click());
    expect(event.querySelector('.ledger-inspector-heading .currency-mark img')?.getAttribute('src')).toBe(artwork);
    expect(event.querySelector('.ledger-inspector')?.textContent).toContain(detail);
+   if(label==="Currency transferred")expect(event.querySelector(".ledger-inspector")?.textContent).toContain("Transfer value$0.52");
   }
   expect(row.textContent).toContain('Field Currency');
   expect(row.querySelector('.currency-mark img')?.getAttribute('src')).toBe(artwork);
@@ -158,6 +159,47 @@ it('moves currency Originals into Currencies and shows the held artwork, quote a
   expect(row.querySelector('[aria-label="UNIT purchase price"]')?.textContent).toContain('$0.31');
   expect(row.querySelector('.ledger-inspector')?.textContent).toContain('Supply cap2 UNIT');
   expect(row.querySelector('.ledger-asset-chart')).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+ }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
+});
+
+it('identifies the saved NEU send offline without borrowing a trade quantity and keeps an exact fuller event',async()=>{
+ Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+ const {gunzipSync}=await import('node:zlib');
+ const {activityCategory}=await import('../src/receiz/ledger-receipts');
+ const seed=JSON.parse(gunzipSync(readFileSync('public/receiz-public-ledger.json.gz.bin')).toString());
+ seed.records=seed.records.filter((row:{sourceId:string})=>row.sourceId==='06868055-97d8-4e86-b1b9-558643c5f7e1');
+ const [event]=parsePublicNetworkCache(seed).records;
+ expect(activityCategory(event)).toBe('transfers');
+ const assetId=event.valueOperands!.assetId!;
+ const currency={assetId,symbol:'NEU',priceUsdCentsPerUnit:'2',quantityMicro:'3500000'};
+ const full={...event,details:{...event.details,currency}};
+ const thin={...event,details:{...event.details,currency:{assetId,symbol:'NEU',priceUsdCentsPerUnit:'2'}}};
+ const saved=mergePublicRecords([full],[thin])[0];
+ expect(ledgerValueForRecord(saved)).toMatchObject({amountUsdCents:'7',basis:'source-value'});
+ expect(ledgerValueForRecord(thin).amountUsdCents).toBeNull();
+ expect(()=>mergePublicRecords([full],[{...thin,evidence:{entryHash:'d'.repeat(64)}}])).toThrow(/conflicts with its retained original/);
+ const host=document.createElement('div'),root=createRoot(host),fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+ const render=async(record:typeof event)=>{
+   held.ledger={records:[record],sources:Object.fromEntries(PUBLIC_SOURCES.map(source=>[source,{status:'live',complete:true,busy:false,cursor:null,error:null}])),bootstrap:false,capturedAt:null,refresh:()=>{},loadMore:()=>{}};
+   await act(async()=>root.render(<PublicLedgerApp/>));
+ };
+ try{
+  const details={...event.details};
+  delete details.currency;
+  await render({...event,details,amountUsdCents:null});
+  await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Transfers')!.click());
+  await act(async()=>host.querySelector<HTMLButtonElement>('.public-ledger-event')!.click());
+  const inspect=()=>host.querySelector('.ledger-inspector')!;
+  expect(inspect().textContent).toContain('Neurons · NEU');
+  expect(inspect().textContent).toContain('From17pdGpS2');
+  expect(inspect().textContent).toContain('To1ECYVa');
+  expect(inspect().textContent).not.toMatch(/Currency updated|No amount carried|Transfer value/);
+  expect(inspect().querySelector('img')?.getAttribute('src')).toBe('/neuron.png');
+  await render(saved);
+  expect(inspect().textContent).toContain('Transfer value$0.07');
+  expect(host.querySelector('.public-ledger-amount')?.textContent).toBe('$0.07');
+  expect(host.querySelectorAll('.public-ledger-row')).toHaveLength(1);
   expect(fetch).not.toHaveBeenCalled();
  }finally{await act(async()=>root.unmount());vi.unstubAllGlobals();}
 });

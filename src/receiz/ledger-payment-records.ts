@@ -58,7 +58,9 @@ export function ledgerRecordTitle(record:PublicRecord){
  if(role==='movement')return flow==='in'?'Money Received':flow==='out'?'Money Sent':'Money Transfer';
  if(role==='execution')return 'Delegated Wallet Transfer';
  if(record.source==='actions'&&Object.hasOwn(actionTitles,record.kind))return actionTitles[record.kind];
- if(record.source==='actions'&&record.kind==='asset.send-ownership'&&record.details?.currency)return 'Currency transferred';
+ if(record.source==='actions'&&record.kind==='asset.send-ownership'){
+  return record.details?.currency?'Currency transferred':'Ownership transfer';
+ }
  if(record.source==='graph'&&record.kind==='card-transfer')return 'Collectible Transfer';
  if(record.source==='wallet'){
   const origin=record.details?.fundingOrigin,source=origin&&typeof origin==='object'&&!Array.isArray(origin)?origin.source:undefined;

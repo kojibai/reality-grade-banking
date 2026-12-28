@@ -41,3 +41,29 @@
 .ledger-funding-trace>.ledger-funding-full:first-child{border-top:0}
 .ledger-funding-trace>.ledger-funding-boundary,.ledger-funding-trace>.ledger-funding-hash{margin:0;padding:12px 20px}
 @media(prefers-reduced-motion:reduce){.ledger-funding-sources>summary>svg{transition:none}}
+
+.ledger-currency-transfer{margin-block:0 24px}
+.ledger-currency-transfer .ledger-inspector-values{margin-bottom:10px;gap:16px;justify-content:space-between}
+.ledger-currency-transfer .ledger-inspector-values strong{font-size:19px}
+.ledger-currency-transfer dl{margin:0}
+.ledger-currency-transfer dl>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:baseline;padding-block:13px;border-bottom:1px solid var(--bank-line-subtle,#e0e9ee)}
+.ledger-currency-transfer dt{color:var(--bank-text-muted,#627487)}
+.ledger-currency-transfer dd{margin:0;text-align:right;font-weight:550;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:all}
+.ledger-currency-transfer .ledger-inspector-note{margin:14px 0 0}
+.ledger-inspector-heading .currency-mark>span{color:#23365b;font-weight:750;letter-spacing:.03em}
+.ledger-event[data-currency-movement] .row-value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:430px){
+ .ledger-event[data-currency-movement] .ledger-row-main{display:block}
+ .ledger-event[data-currency-movement] .ledger-row-main>.asset-row{display:grid;grid-template-columns:36px minmax(0,1fr) fit-content(30%) 14px;gap:9px;padding:14px 10px 4px;align-items:center}
+ .ledger-event[data-currency-movement] .asset-row>.asset-mark{grid-area:1/1;aspect-ratio:1;height:auto!important}
+ .ledger-event[data-currency-movement] .asset-row>.row-copy{grid-area:1/2;gap:3px}
+ .ledger-event[data-currency-movement] .ledger-row-main .row-value{grid-area:1/3;max-width:100%;font-size:13px;text-align:right}
+ .ledger-event[data-currency-movement] .asset-row>svg{grid-area:1/4;margin:0}
+ .ledger-event[data-currency-movement] .ledger-receipt-actions{justify-content:flex-end;gap:4px;padding:0 8px 4px}
+}
+@media(min-width:431px) and (max-width:700px){
+ .ledger-personal-rows .ledger-event[data-currency-movement] .ledger-row-main>.asset-row{grid-template-columns:40px minmax(0,1fr) fit-content(32%) 16px;align-items:center;padding-bottom:0}
+ .ledger-personal-rows .ledger-event[data-currency-movement] .asset-row>.asset-mark{grid-row:1}
+ .ledger-personal-rows .ledger-event[data-currency-movement] .ledger-row-main .row-value{grid-area:1/3;text-align:right}
+ .ledger-personal-rows .ledger-event[data-currency-movement] .asset-row>svg{grid-area:1/4}
+}

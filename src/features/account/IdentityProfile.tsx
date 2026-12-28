@@ -10,15 +10,17 @@ import {QuickProfileEditor} from './QuickProfileEditor';
 import { BankConnection } from './BankConnection';
 import { ProofPortabilityPanel } from './ProofPortabilityPanel';
 import {AccountEmail} from './AccountEmail';
-import {AppearanceSettings} from './AppearanceSettings';
+import {AppearanceSettings,FeedbackSettings} from './AppearanceSettings';
 import {ProfileAvatar} from '../../components/ProfileAvatar';
 import {identityProfileAvatar,identityProfileName,identityProfileUsername} from '../../receiz/profile-avatar';
 import {receivingUsernameForIdentity} from '../../../native/receiz/app/lib/profile/receivingUsername.js';
 import {profilePagePath,profileUsername,retainedPublicProfile,knownProfilePbiAuthorship} from '../../receiz/public-profile';
 import {ProfileVotingSheet} from '../voting/ProfileVotingSheet';
 import './identity-governance.css';
-import {prepareCreatorReport} from './creator-session';
-const CreatorDashboard=lazy(()=>import('./CreatorCircle').then(module=>({default:module.CreatorCircle})));
+import {restoreCreatorDisplay} from './creator-session';
+import {preload} from 'react-dom';
+import creatorTools from './creator-tools.webp';
+import {CreatorCircle} from './CreatorCircle';
 const PrivateVaults=lazy(()=>import('../vault/VaultExperience').then(module=>({default:module.VaultExperience})));
 
 export function IdentityProfile({ marketItems, identity, onForget, onRefresh, active=true, accountUid, vaultsEntry, onVaultsEntryConsumed, onUseSendNearby }: { marketItems?:import('../../receiz/public-market').PublicMarketItem[]; identity: OpenIdentity; onForget: () => Promise<void>; onRefresh: () => void; active?:boolean; accountUid?:string|null; vaultsEntry?:'create'; onVaultsEntryConsumed?():void; onUseSendNearby?(amount:string):void }) {
@@ -26,6 +28,8 @@ export function IdentityProfile({ marketItems, identity, onForget, onRefresh, ac
   const [backupBusy,setBackupBusy]=useState<OpenIdentity|null>(null),[backupError,setBackupError]=useState<{owner:OpenIdentity;message:string}|null>(null);
   const backupPending=useRef<OpenIdentity|null>(null);
   const [vaultsOpen,setVaultsOpen]=useState<{owner:OpenIdentity;mode:'home'|'create'}|null>(null);
+  if(active&&identity.upgradeTwin)preload(creatorTools,{as:'image'});
+  useEffect(()=>{if(active&&identity.upgradeTwin)void restoreCreatorDisplay(identity);},[active,identity,accountUid]);
   const [creatorOpen,setCreatorOpen]=useState<OpenIdentity|null>(null);
   const [governanceOpen,setGovernanceOpen]=useState<OpenIdentity|null>(null);
   // Resume a child after the owning Identity modal has rejoined the top layer.
@@ -108,11 +112,12 @@ export function IdentityProfile({ marketItems, identity, onForget, onRefresh, ac
   return <div className="identity-profile">
     <div className="profile-identity">
       <ProfileAvatar src={identityProfileAvatar(identity)} name={publicId} fallback="ID" eager/>
+      <AppearanceSettings/>
       <span className="profile-eyebrow">Receiz ID</span>
       <code className="profile-public-id">{publicId}</code>
       <p>Your verified identity, secured on this device.</p>
     </div>
-    <AppearanceSettings/>
+    <FeedbackSettings/>
     {identity.profile&&<QuickProfileEditor identity={identity} username={knownName??publicId}/>}
     {profileName?<a className="identity-public-profile-link" href={profilePagePath(profileName)}><span><strong>Your public profile</strong><small>View, share &amp; edit</small></span><ArrowUpRight size={18}/></a>:identity.prepareReceivingUsername&&<button type="button" className="identity-public-profile-link" disabled={profileOpening===identity} aria-busy={profileOpening===identity} onClick={()=>void openPublicProfile()}><span><strong>Your public profile</strong><small>View, share &amp; edit</small></span><ArrowUpRight size={18}/></button>}
     {profileError?.owner===identity&&<p className="error-message" role="alert">{profileError.message}</p>}
@@ -129,13 +134,11 @@ export function IdentityProfile({ marketItems, identity, onForget, onRefresh, ac
     {identity.vaults&&<button type="button" className="identity-vault-entry" onClick={()=>setVaultsOpen({owner:identity,mode:'home'})}><LockKeyhole size={23} strokeWidth={1.3}/><span><strong>Your vaults</strong><small>Your money. Your originals. Their proof.</small></span><ChevronRight size={16}/></button>}
     <button type="button" className="identity-vault-entry" onClick={()=>openDrive()}><HardDrive size={23} strokeWidth={1.3}/><span><strong>Drive</strong><small>Files, folders and shared originals</small></span><ChevronRight size={16}/></button>
     <ConnectionEntry identity={identity} active={active&&childSheetActive}/>
-    {identity.upgradeTwin&&<button type="button" className="identity-vault-entry" aria-haspopup="dialog" onClick={()=>{setCreatorOpen(identity);void prepareCreatorReport(identity)?.catch(()=>{});}}>
+    {identity.upgradeTwin&&<button type="button" className="identity-vault-entry" aria-haspopup="dialog" onClick={()=>setCreatorOpen(identity)}>
       <Orbit size={23} strokeWidth={1.4} aria-hidden="true"/><span><strong>Creator Circle</strong><small>Dashboard · Invites, earnings &amp; scripts</small></span><ChevronRight size={16} aria-hidden="true"/>
     </button>}
     {creatorOpen===identity&&<Sheet title="Creator Circle" navigation="back" active={active&&childSheetActive} onClose={()=>setCreatorOpen(null)}>
-      <Suspense fallback={<InlineOpening label="Opening Creator Circle"/>}>
-        <CreatorDashboard identity={identity} active={active&&childSheetActive} onRefresh={onRefresh} marketItems={marketItems} onClose={()=>setCreatorOpen(null)}/>
-      </Suspense>
+      <CreatorCircle identity={identity} active={active&&childSheetActive} onRefresh={onRefresh} marketItems={marketItems} onClose={()=>setCreatorOpen(null)}/>
     </Sheet>}
     {governanceUid&&<button type="button" className="identity-vault-entry identity-governance-entry" aria-haspopup="dialog" onClick={()=>setGovernanceOpen(identity)}>
       <Vote size={23} strokeWidth={1.4} aria-hidden="true"/>

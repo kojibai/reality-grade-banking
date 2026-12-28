@@ -29,15 +29,28 @@ export function includeCurrencyReceipts(records:PublicRecord[],receipts:Currency
      const {transactionId:sourceId,kind,unitCents,amount,side,kai,moved,allocation}=point;
      if(!sourceId||!kind||!unitCents)continue;
      const known=existing.get(sourceId)??(point.sourceDigest?existing.get(point.sourceDigest):undefined);
-     const symbol=point.symbol??symbols.get(assetId);
+     const previous=readPublicCurrencyActivity(known?.details?.currency);
+     if(previous&&(previous.assetId!==assetId||previous.quantityMicro&&
+       (previous.tradeUsdCents!==undefined||!amount)))continue;
+     const symbol=point.symbol??previous?.symbol??symbols.get(assetId);
      const event=allocation??(symbol==='NEU'&&(side==='buy'||side==='sell')?side:undefined);
+     if(previous&&!moved)continue;
      const instrument=readPublicCurrencyActivity({assetId,symbol,priceUsdCentsPerUnit:unitCents,
        ...(event?{neuronEvent:event}:{}),...(moved?{quantityMicro:String(moved)}:{}),
        ...(amount!=null?{tradeUsdCents:amount}:{})});
-     if(known&&(known.kind!==kind||known.accountFlowConflict||known.details?.currency||
+     if(known&&(known.kind!==kind||known.accountFlowConflict||
+       known.evidence.nativeAssetSourceSha256&&point.sourceDigest&&known.evidence.nativeAssetSourceSha256!==point.sourceDigest||
+       previous&&(!instrument||previous.symbol!==instrument.symbol||previous.priceUsdCentsPerUnit!==instrument.priceUsdCentsPerUnit||
+        previous.quantityMicro&&previous.quantityMicro!==instrument.quantityMicro||
+        previous.tradeUsdCents&&previous.tradeUsdCents!==instrument.tradeUsdCents||
+        previous.neuronEvent&&previous.neuronEvent!==instrument.neuronEvent||previous.pulsesPerUnit)||
+       side==='send'&&known.accountFlow==='in'||
        known.kaiUpulse&&known.kaiUpulse!==kai&&(!point.sourceDigest||known.evidence.nativeAssetSourceSha256!==point.sourceDigest)||known.details?.assetId&&known.details.assetId!==assetId))continue;
      const details={...known?.details,assetId,...(instrument?{currency:instrument}:{})};
-     if(known){additions.push({...known,details});continue;}
+     if(known){
+       additions.push({...known,details,...(side==='send'&&!known.accountFlow?{accountFlow:'out' as const}:{})});
+       continue;
+     }
      let time=null;
      try{time=walletPointTime(kai);}catch{ /* The exact coordinate is still carried. */ }
      const record:PublicRecord={id:'actions:'+sourceId,source:'actions',sourceId,kind,kaiUpulse:kai,

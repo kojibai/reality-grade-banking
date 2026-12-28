@@ -21,26 +21,24 @@ for(const button of choices)button.onclick=()=>{
  period=button.dataset.period;paint();
 };
 paint();
+const tabs=root.querySelectorAll('[data-idea]');
+const briefs=root.querySelectorAll('.circle-brief');
+function choose(tab){
+ for(const other of tabs)other.setAttribute('aria-pressed',String(other===tab));
+ for(const brief of briefs){
+  brief.hidden=brief.id!==tab.getAttribute('aria-controls');
+  const quote=brief.querySelector('blockquote');
+  if(brief.hidden)quote.removeAttribute('id');
+  else quote.id='caption';
+  brief.querySelector('[data-copy-script]').textContent='Copy script';
+ }
+}
+for(const tab of tabs)tab.onclick=()=>choose(tab);
+if(tabs.length)choose(tabs[0]);
 for(const button of root.querySelectorAll('[data-copy-script]'))button.onclick=async()=>{
- const quote=button.closest('details').querySelector('blockquote');
+ const quote=button.closest('.circle-brief').querySelector('blockquote');
  try{await navigator.clipboard.writeText(quote.textContent);button.textContent='Copied';}
  catch{getSelection().selectAllChildren(quote);button.textContent='Select Copy on your device';}
-};
-const disclosure='Ad · I earn a commission on qualifying plan upgrades through this link.\n\n';
-const ideas=[
- [$('hook').textContent,$('brief').textContent,$('caption').textContent.slice(disclosure.length)],
- ['“Want to see where this started?”','Start with a close-up. Show the finished piece, then the record that travels with it. End with your invite sticker.','See the finished work and the file behind it. Follow my invite to explore the same process.'],
- ['“How I keep a project together.”','Take one client question. Walk through your answer, show a public example and end with one link.','A client asks which version we agreed on. This is how I keep the work, its history and the payment connected. Take a look at my profile.']
-];
-const tabs=root.querySelectorAll('[data-idea]');
-for(const tab of tabs)tab.onclick=()=>{
- for(const other of tabs)other.setAttribute('aria-pressed',String(other===tab));
- const [hook,brief,copy]=ideas[tab.dataset.idea];
- $('hook').textContent=hook;$('brief').textContent=brief;$('caption').textContent=disclosure+copy;$('copied').textContent='';
-};
-$('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText($('caption').textContent);$('copied').textContent='Copied';}
- catch{getSelection().selectAllChildren($('caption'));$('copied').textContent='Select Copy on your device';}
 };
 }
 export function init(){

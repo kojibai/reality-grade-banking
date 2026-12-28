@@ -6,12 +6,11 @@ import type {CurrencyActivityTarget} from './CurrencyActivityDetail';
 import {createPortal} from 'react-dom';
 import {CurrencyActivity,describeCurrencyGroups} from './CurrencyActivity';
 import {LedgerPages} from './LedgerPages';
-import {neuronAssetId} from '../../receiz/public-asset-page';
 import {NeuronGlyph} from '../messages/NeuronGlyph';
 import {readPublicCurrencyActivity,type PublicCurrencyActivity} from '../../receiz/currency-ledger-view';
-import {ledgerCurrencyListing} from '../../receiz/ledger-currency';
+import {ledgerCurrencyListing,ledgerCurrencyTransfer} from '../../receiz/ledger-currency';
 import {CurrencyMarketPrice} from '../market/CurrencyMarketPrice';
-import {LedgerCurrencyAmount,LedgerCurrencyArtwork} from './LedgerCurrency';
+import {LedgerCurrencyAmount,LedgerCurrencyArtwork,TransferAmount} from './LedgerCurrency';
 import {currencyActivitySummary} from '../market/CurrencyPriceHistory';
 import type {HeldLedgerOriginalReader} from '../../receiz/held-ledger-original';
 import {isCertificateMovement,ledgerShareCertificate} from '../../receiz/ledger-share-certificate';
@@ -61,10 +60,14 @@ const LedgerRow=memo(function LedgerRow({ liveNeuron,sourceReader,record, expand
   const listing=ledgerCurrencyListing(record);
   const currency:PublicCurrencyActivity|null=listing?{assetId:listing.asset.id,symbol:listing.currency.symbol,priceUsdCentsPerUnit:listing.currency.priceUsdCentsPerUnit}
     :readPublicCurrencyActivity(record.details?.currency);
+  const transfer=ledgerCurrencyTransfer(record,currency,relations);
+  const mark=transfer??currency;
   const topUp=personal&&record.source==='wallet'&&record.details?.ledgerEntryKind==='ai_credit_purchase';
   const purchase=topUp?record.details?.neuronPurchase:undefined;
   const detail=purchase&&typeof purchase==='object'&&!Array.isArray(purchase)?purchase:null;
-  const certificate=ledgerShareCertificate(record),trade=ledgerAssetTrade(record),tradeSummary=detail?Number(detail.credits).toLocaleString()+' Neurons · Personal':(currency?currencyActivitySummary(currency):null)??ledgerTradeSummary(record)??(certificate?`${formatUnits(certificate.shareQuantityMicro)} shares`:null),title=ledgerRecordTitle(record),flow=personal&&record.authority==='account-source-projection'?record.accountFlow:undefined;
+  const certificate=ledgerShareCertificate(record),trade=ledgerAssetTrade(record),tradeSummary=detail?Number(detail.credits).toLocaleString()+' Neurons · Personal':(currency?currencyActivitySummary(currency):null)??ledgerTradeSummary(record)??(certificate?`${formatUnits(certificate.shareQuantityMicro)} shares`:null),title=transfer?.title??(personal&&currency&&record.kind==='asset.buy-currency'?'Bought '+currency.symbol:
+    personal&&currency&&record.kind==='asset.sell-currency'?'Sold '+currency.symbol:ledgerRecordTitle(record)),flow=personal&&record.authority==='account-source-projection'?record.accountFlow:undefined;
+  const movement=!!transfer||!!currency&&(record.kind==='asset.buy-currency'||record.kind==='asset.sell-currency');
   const recordedAt=ledgerRecordedTime(record);
   const {value,valuation,link}=useMemo(()=>rowPresentation(record,valueSource),[record,valueSource]),[copied,setCopied]=useState(false),[copyError,setCopyError]=useState('');
   const copiedTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -72,12 +75,12 @@ const LedgerRow=memo(function LedgerRow({ liveNeuron,sourceReader,record, expand
   const confirmCopy=()=>{setCopied(true);setCopyError('');clearTimeout(copiedTimer.current);copiedTimer.current=setTimeout(()=>setCopied(false),1800);};
   const copy=async()=>{try{await copySavedReceiptLink(completeLedgerReceipt(record,value,valuation));confirmCopy();}catch{setCopyError('The receipt link could not be copied. Try again.');}};
   const share=()=>openReceiptShare(()=>completeLedgerReceipt(record,value,valuation),link!,confirmCopy,undefined,{record,sourceReader});
-  return <div className="ledger-event"><div className="ledger-row-main"><button className="asset-row" onClick={()=>onExpand(record.id)} aria-expanded={expanded}>{topUp||currency?.neuronEvent||currency?.assetId===neuronAssetId?<span className="asset-mark"><NeuronGlyph/></span>:currency?<LedgerCurrencyArtwork currency={currency} item={listing?.item} relations={relations}/>:<AssetMark kind={flow==='in'?'deposit':flow==='out'?'send':record.source==='wallet'?'send':'proof'} small />}<span className="row-copy"><strong>{title}</strong>{tradeSummary&&<span className="ledger-trade-summary">{tradeSummary}</span>}<span>{recordedAt ? new Date(recordedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Date not supplied'} · {topUp?'Purchased':flow==='in'?'Received':flow==='out'?'Sent':flow==='self'?'Within your account':ledgerPaymentRole(record)==='movement'?'Payment':ledgerPaymentRole(record)==='execution'?'Execution record':listing?'Currency':sourceLabels[record.source]}</span></span>{listing?<CurrencyMarketPrice className="row-value" assetId={listing.asset.id} currency={listing.currency} sealedAt={listing.item.sealedAt}/>:currency?<LedgerCurrencyAmount currency={currency} kind={record.kind} className="row-value"/>:<LedgerValue className="row-value" value={value} flow={flow} trade={trade}/>}<ChevronDown size={15} /></button>{link&&<div className="ledger-receipt-actions"><a href={link} onClick={event=>openLedgerReceipt(event,link,{record,value,valuation,valueSource,relations,sourceReader})} aria-label={`Open receipt: ${title}`} title="Open receipt"><Link2 size={15} strokeWidth={1.65}/></a><button onClick={()=>void copy()} aria-label={`Copy receipt link: ${title}`} title={copied?'Copied':'Copy receipt link'}><CopyFeedbackIcon copied={copied} size={15}/></button><button onClick={()=>void share()} aria-label={`Share receipt: ${title}`} title="Share receipt"><Share2 size={14} strokeWidth={1.65}/></button><span className="visually-hidden" role="status">{copied?'Receipt link copied.':copyError}</span></div>}</div>
+  return <div className="ledger-event" data-currency-movement={movement||undefined}><div className="ledger-row-main"><button className="asset-row" onClick={()=>onExpand(record.id)} aria-expanded={expanded}>{topUp?<span className="asset-mark"><NeuronGlyph/></span>:mark?<LedgerCurrencyArtwork currency={mark} item={transfer?.item??listing?.item} relations={relations}/>:<AssetMark kind={flow==='in'?'deposit':flow==='out'?'send':record.source==='wallet'?'send':'proof'} small />}<span className="row-copy"><strong>{title}</strong>{tradeSummary&&<span className="ledger-trade-summary">{tradeSummary}</span>}<span>{recordedAt ? new Date(recordedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Date not supplied'}{!movement&&<> · {topUp?'Purchased':flow==='in'?'Received':flow==='out'?'Sent':flow==='self'?'Within your account':ledgerPaymentRole(record)==='movement'?'Payment':ledgerPaymentRole(record)==='execution'?'Execution record':listing?'Currency':sourceLabels[record.source]}</>}</span></span>{listing?<CurrencyMarketPrice className="row-value" assetId={listing.asset.id} currency={listing.currency} sealedAt={listing.item.sealedAt}/>:transfer?<TransferAmount transfer={transfer} currency={currency} value={value} className="row-value"/>:currency?<LedgerCurrencyAmount currency={currency} kind={record.kind} className="row-value"/>:<LedgerValue className="row-value" value={value} flow={flow} trade={trade}/>}<ChevronDown size={15} /></button>{link&&<div className="ledger-receipt-actions"><a href={link} onClick={event=>openLedgerReceipt(event,link,{record,value,valuation,valueSource,relations,sourceReader})} aria-label={`Open receipt: ${title}`} title="Open receipt"><Link2 size={15} strokeWidth={1.65}/></a><button onClick={()=>void copy()} aria-label={`Copy receipt link: ${title}`} title={copied?'Copied':'Copy receipt link'}><CopyFeedbackIcon copied={copied} size={15}/></button><button onClick={()=>void share()} aria-label={`Share receipt: ${title}`} title="Share receipt"><Share2 size={14} strokeWidth={1.65}/></button><span className="visually-hidden" role="status">{copied?'Receipt link copied.':copyError}</span></div>}</div>
     {expanded && <div className="projection-detail">{detail&&<section aria-label="Personal Neuron purchase">
       <h3>{Number(detail.credits).toLocaleString()} Neurons · Personal</h3>
       <p>Purchased at ${(Number(detail.neuronPriceMicros)/1e6).toFixed(6)} each{detail.neuronPulse?' · Pulse '+Number(detail.neuronPulse).toLocaleString():''}</p>
       <p>Wallet → Personal Twin usage</p>
-    </section>}<LedgerInspector liveNeuron={liveNeuron} sourceReader={sourceReader} preparedReceipt={link} record={record} value={value} currentValue={/transfer|send/i.test(record.kind)||isCertificateMovement(record.kind)?ledgerCurrentAssetValue(record,valueSource):null} valuation={valuation} relations={relations} valueSource={valueSource} inApp/><LedgerExecutionRecords sourceReader={sourceReader} records={executionRecords} valueSource={valueSource} relations={relations}/><p className="body-copy small-copy">{personal ? record.origin === 'private-account' ? 'Private activity from your authenticated account. Held proof history remains authoritative.' : 'History carried by your opened Identity Record.' : 'Public source record. Inspect the original proof for independent verification.'}</p></div>}
+    </section>}<LedgerInspector liveNeuron={liveNeuron} sourceReader={sourceReader} preparedReceipt={link} record={record} value={value} currentValue={/transfer|send/i.test(record.kind)||isCertificateMovement(record.kind)?ledgerCurrentAssetValue(record,valueSource):null} valuation={valuation} relations={relations} valueSource={valueSource} inApp/><LedgerExecutionRecords sourceReader={sourceReader} records={executionRecords} valueSource={valueSource} relations={relations}/>{!movement&&<p className="body-copy small-copy">{personal ? record.origin === 'private-account' ? 'Private activity from your authenticated account. Held proof history remains authoritative.' : 'History carried by your opened Identity Record.' : 'Public source record. Inspect the original proof for independent verification.'}</p>}</div>}
   </div>;
 });
 export function Ledger({ identity,currencyActivity,onCurrencyLedger,sourceReader,active = true, personalHistory = null, privateHistory,initialTab='public' }: { identity?:OpenIdentity;currencyActivity?:CurrencyActivityTarget|null;onCurrencyLedger?():void;sourceReader?:HeldLedgerOriginalReader;initialTab?:'mine'|'public';active?: boolean; personalHistory?: PersonalHistory | null; privateHistory?: ReturnType<typeof usePrivateHistory> }) {
@@ -116,7 +119,7 @@ export function Ledger({ identity,currencyActivity,onCurrencyLedger,sourceReader
     [needsMine,accountRows,receipts,deposits]);
   const mine=useMemo(()=>needsMine?enrichWalletFundingContext(withCurrencies,records):noRecords,[needsMine,withCurrencies,records]);
   const publicRelations=useMemo(()=>indexLedgerRelations(records),[records]);
-  const mineRelations=useMemo(()=>indexLedgerRelations(mine),[mine]);
+  const mineRelations=useMemo(()=>indexLedgerRelations(mine,publicRelations.currencies),[mine,publicRelations.currencies]);
   const relations=tab==='mine'?mineRelations:publicRelations;
   const liveExpanded=active?expanded:null;
   const renderRow=useCallback(({record,executionRecords}:LedgerPaymentGroup)=>
@@ -127,7 +130,7 @@ export function Ledger({ identity,currencyActivity,onCurrencyLedger,sourceReader
   // Reuse one view of the current account groups across tab changes.
   const currencies=useMemo(()=>{
     let groups:LedgerPaymentGroup[]|undefined,summary:ReturnType<typeof describeCurrencyGroups>|undefined;
-    const get=()=>groups??=mineGroups.filter(group=>activityCategory(group.record)==='currencies');
+    const get=()=>groups??=mineGroups.filter(group=>!!group.record.details?.currency||activityCategory(group.record)==='currencies');
     return {get,describe:()=>summary??=describeCurrencyGroups(get())};
   },[mineGroups]);
   const visibleMine=useMemo(()=>filterLedgerGroups(historyFilter==='all'?mineGroups:historyFilter==='currencies'
@@ -140,7 +143,11 @@ export function Ledger({ identity,currencyActivity,onCurrencyLedger,sourceReader
   const publicGroups=useMemo(()=>groupLedgerPaymentRecords(records,{matchPublicProofs:true}),[records]);
   const publicCategories=useMemo(()=>{
     const categories=Object.fromEntries(ACTIVITY_FILTERS.map(category=>[category,category==='all'?publicGroups:[]])) as Record<ActivityCategory,typeof publicGroups>;
-    for(const group of publicGroups)categories[activityCategory(group.record)].push(group);
+    for(const group of publicGroups){
+      const category=activityCategory(group.record);
+      categories[category].push(group);
+      if(category==='transfers'&&group.record.details?.currency)categories.currencies.push(group);
+    }
     return categories;
   },[publicGroups]);
   useEffect(() => { if (!active || tab !== 'mine' || queries.mine.trim() || !privateSentinel.current || typeof IntersectionObserver === 'undefined') return; let alive = true; const observer = new IntersectionObserver(entries => { if (!alive || !entries.some(entry => entry.isIntersecting)) return; if (shown < visibleMine.length) setShown(count => Math.min(visibleMine.length, count + 50)); else if (!privateHistory?.busy && privateHistory?.canLoadMore) void privateHistory.loadMore(); }, { rootMargin: '600px 0px' }); observer.observe(privateSentinel.current); return () => { alive = false; observer.disconnect(); }; }, [active, tab, queries.mine, shown, visibleMine.length, privateHistory?.busy, privateHistory?.canLoadMore, privateHistory?.loadMore]);

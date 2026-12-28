@@ -14,14 +14,22 @@ export function retainLedgerCurrencyActivity(known:PublicRecord|undefined,incomi
     known.evidence.nativeAssetSourceSha256&&incoming.evidence.nativeAssetSourceSha256&&
     known.evidence.nativeAssetSourceSha256!==incoming.evidence.nativeAssetSourceSha256))
   ||known.authority!==incoming.authority||incoming.sourceId!==known.sourceId||incoming.kind!==known.kind
-  ||!known.details?.currency||incoming.details?.currency!==undefined)return incoming;
+  ||!known.details?.currency||incoming.details?.currency!==undefined&&incoming.kind!=='asset.send-ownership')return incoming;
  const entryHash=known.evidence.entryHash;
  if(!hex(entryHash)||incoming.evidence.entryHash!==entryHash)return incoming;
  const conflicts=(before:string|null|undefined,after:string|null|undefined)=>before!=null&&after!=null&&before!==after;
  if(conflicts(known.kaiUpulse,incoming.kaiUpulse)||conflicts(known.pulse,incoming.pulse)
   ||conflicts(known.amountUsdCents,incoming.amountUsdCents)||conflicts(known.evidence.prevHash,incoming.evidence.prevHash))return incoming;
  const currency=readPublicCurrencyActivity(known.details.currency);
- return currency?{...incoming,details:{...incoming.details,currency}}:incoming;
+ if(!currency||[incoming.valueOperands?.assetId,incoming.details?.assetId].some(id=>id!=null&&id!==currency.assetId))return incoming;
+ if(incoming.details?.currency!==undefined){
+  const next=readPublicCurrencyActivity(incoming.details.currency);
+  if(!next||next.quantityMicro||!currency.quantityMicro||next.assetId!==currency.assetId||
+    next.symbol!==currency.symbol||next.priceUsdCentsPerUnit!==currency.priceUsdCentsPerUnit||
+    next.neuronEvent!==currency.neuronEvent||next.pulsesPerUnit!==currency.pulsesPerUnit||
+    next.tradeUsdCents!==currency.tradeUsdCents)return incoming;
+ }
+ return {...incoming,details:{...incoming.details,currency}};
 }
 
 export type CurrencyPricePoint = Readonly<{unitMicros?:string;at:string;usdCents:string;kaiUPulse:string;pulsesPerUnit?:string}>;
