@@ -236,6 +236,27 @@ function carriedPublicCatalog():PublicMarketCatalog|null{
  try{const selected=marker?.publicMarketCatalog?.()??marker?.publicDiscoveryDocument?.()?.catalog??marker?.publicMarketDocument?.()?.catalog;if(selected?.complete)return selected;}catch{/* A missing navigation marker does not erase an existing display. */}
  for(const read of publicDisplayReaders)try{const selected=read();if(selected?.complete)return selected;}catch{/* Optional display continuation. */}return null;
 }
+/** A saved membership can open before the Ledger document. Its selection
+ * wins, but it may carry no quotes. Fill only missing, exactly bound inventory
+ * from the already decoded Originals. Never copy membership or profile state. */
+export function supplyDocumentShareInventory(current:PublicMarketCatalog,documentCatalog:PublicMarketCatalog){
+ if(!current.complete||!documentCatalog.complete||current.items===documentCatalog.items||
+    refusesPublicMarketSelection(current,discoveredPublicCatalog))return;
+ let known:Map<string,PublicMarketItem>|undefined,items:PublicMarketItem[]|undefined;
+ current.items.forEach((item,index)=>{
+  if(item.category!=='proof'||item.nativeAsset?.currency||item.shareInventory)return;
+  known??=new Map(documentCatalog.items.map(row=>[row.id,row]));
+  const prior=known.get(item.id);
+  if(!prior?.shareInventory||prior.category!=='proof'||prior.assetId!==item.assetId||
+     prior.originalDigest!==item.originalDigest||prior.pulse!==item.pulse||prior.verifyUrl!==item.verifyUrl||
+     prior.ownerIdentity?.userId!==item.ownerIdentity?.userId||prior.ownerUsername!==item.ownerUsername)return;
+  const shareInventory=compatibleShareInventory(item,prior.shareInventory);
+  if(!shareInventory)return;
+  items??=current.items.slice();
+  items[index]={...item,shareInventory};
+ });
+ if(items)deliverPublicCatalog(current,{...current,items},undefined,current);
+}
 export function publishDiscoveredPublicCatalog(catalog:PublicMarketCatalog,snapshot?:unknown,previous:PublicMarketCatalog|null=carriedPublicCatalog()??discoveredPublicCatalog):boolean{
  if(refusesPublicMarketSelection(catalog,previous)||refusesPublicMarketSelection(catalog,discoveredPublicCatalog))return false;
  let carried=retainPublicProfileHeaders(catalog,previous);
@@ -254,6 +275,9 @@ export function publishDiscoveredPublicCatalog(catalog:PublicMarketCatalog,snaps
   });if(changed)carried={...carried,items};
   if(!carried.items.some(item=>item.category==='sports')&&previous.items.some(item=>item.category==='sports'))carried=retainPublicMarketSports(carried,previous);
  }
+ return deliverPublicCatalog(catalog,carried,snapshot,previous);
+}
+function deliverPublicCatalog(catalog:PublicMarketCatalog,carried:PublicMarketCatalog,snapshot:unknown,previous:PublicMarketCatalog|null){
  const selected=snapshot?mergePublicQuotes(carried,snapshot):carried;
  if(selected!==catalog)reusePublicMarketResponse(catalog,selected);if(selected.complete)discoveredPublicCatalog=selected;mergeAdmittedPublicAssets(selected);for(const listener of listeners)listener(selected,snapshot);if(selected.complete)retainPublicMarket(catalog,snapshot,selected,previous);
  return true;

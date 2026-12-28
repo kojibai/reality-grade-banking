@@ -46,3 +46,32 @@ it('retains the accepted price when a later quote omits it and cold restore fall
  const q2={ok:true,data:{schema:'receiz.market.public-snapshot.v1',liveMarkets:[{itemId:'item',visibility:'public',quoteUsdPerPhi:2,chart:[{value:6}]}]}},selected2=module.mergePublicQuotes(selected1,q2);expect(selected2.items[0].priceUsd).toBe(20);module.retainPublicMarket(selected1,q2,selected2);
  const key=new URL('/api/explore?path=bank',location.origin).href;await vi.waitFor(async()=>expect((await saved.get(key)!.clone().json()).snapshot.data.liveMarkets[0].chart[0].value).toBe(6));const wire=await saved.get(key)!.clone().json(),cold=module.parsePublicMarket(wire,wire.snapshot);expect(cold.items[0].priceUsd).toBe(selected2.items[0].priceUsd);
 });
+it('joins the decoded Analytics inventory to earlier cached membership once, even offline, without restoring withdrawn or rebound items',async()=>{
+ vi.resetModules();
+ const {parsePublicMarket}=await import('../src/receiz/public-market');
+ const {supplyDocumentShareInventory,subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog}=await import('../src/receiz/asset-publication-adoption');
+ const {readPublicShareInventory}=await import('../src/receiz/market-share-inventory');
+ const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+ const membership=parsePublicMarket({ok:true,transport:{publicMembership:{version:1,scope:'whole-market-visible-showcase',source:'canonical-complete',isComplete:true,itemCount:1,revision:'B'},publicOriginals:[{id:'item',receizId:'item',title:'Held B',profileOriginal:{media:null}}]}});
+ const item=membership.items[0],inventory=readPublicShareInventory({schema:'receiz.market.share-inventory.v1',marketItemId:'item',assetId:'item',family:'generic',quantityScope:'canonical-asset',observedAtKaiUPulse:'14710100000000',outstandingShareQuantityMicro:'1000000',availableShareQuantityMicro:'9000000',positionsMicro:'1000000',certificatesMicro:'0',reservedBuyMicro:'0',availability:'quote-capacity'},item)!;
+ expect(inventory).toBeDefined();
+ const carried={...membership,revision:'A',items:[{...item,shareInventory:inventory,title:'Older title'}]};
+ const notify=vi.fn(),stop=subscribeAssetPublicationAdmissions(notify);
+ try{
+  supplyDocumentShareInventory({...membership,items:[]},carried);
+  for(const change of [{ownerUsername:'another'},{pulse:'99999'},{originalDigest:'d'.repeat(64)},{assetId:'different'}]){
+   supplyDocumentShareInventory({...membership,items:[{...item,...change}]},carried);
+  }
+  expect(notify).not.toHaveBeenCalled();
+  supplyDocumentShareInventory(membership,carried);
+  const selected=retainedDiscoveredPublicCatalog()!;
+  expect(selected.revision).toBe('B');expect(selected.items[0].title).toBe('Held B');
+  expect(selected.items[0].shareInventory).toBe(inventory);
+  supplyDocumentShareInventory(selected,carried);expect(notify).toHaveBeenCalledOnce();
+  const next={...membership,revision:'C',items:[{...item,title:'New title'}]};
+  supplyDocumentShareInventory(next,carried);
+  expect(notify).toHaveBeenCalledTimes(2);
+  expect(retainedDiscoveredPublicCatalog()?.items[0].title).toBe('New title');
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{stop();}
+});

@@ -144,3 +144,25 @@ it.each(['owner','generation'])('does not attach a compiled profile with a diffe
  const response=await handleProfilePreview(new Request('https://bankeiz.com/alexmorgan/',{headers:{accept:'text/html','user-agent':'Browser'}}),{profile:vi.fn(),page:async()=>pageHtml,profileContent:async()=>`<!-- bank.profile.document.v1 ${mismatch==='generation'?'c'.repeat(64):generation} ${mismatch==='owner'?'another':'alexmorgan'} --><article>Wrong compiled profile</article>`});
  const body=await response.text();expect(body).not.toContain('Wrong compiled profile');expect(body).not.toContain('data-public-profile-rendered');expect(body).not.toContain('<h1>@alexmorgan</h1>');
 });
+
+it.each(['/bjklock/?via=RZF762488B','/bjklock?via=RZF762488B','/api/profile?username=bjklock&via=RZF762488B&igsh=shared'])('opens a Creator Circle invite without changing the profile source or canonical link: %s',async path=>{
+ const profile=vi.fn(),page=vi.fn(async()=>html),profileContent=vi.fn(async()=>null);
+ const response=await handleProfilePreview(new Request('https://bankeiz.com'+path,{headers:{accept:'text/html','user-agent':'Instagram'}}),{profile,page,profileContent});
+ expect(response.status).toBe(200);
+ const body=await response.text();
+ expect(body).toContain('href="https://bankeiz.com/bjklock/"');
+ expect(body).not.toContain('RZF762488B');
+ expect(profileContent).toHaveBeenCalledExactlyOnceWith('bjklock');
+ expect(profile).not.toHaveBeenCalled();
+});
+it('carries one valid invite through profile redirects and rejects ambiguous controls before reading',async()=>{
+ const profile=vi.fn(),page=vi.fn();
+ const open=(path:string)=>handleProfilePreview(new Request('https://bankeiz.com'+path),{profile,page});
+ const redirect=await open('/u/bjklock/?via=RZF762488B&igsh=abc');
+ expect(redirect.status).toBe(308);
+ expect(redirect.headers.get('location')).toBe('/bjklock/?via=RZF762488B&igsh=abc');
+ for(const query of ['via=','via=bad','via=RZF762488B&via=OTHER','via=RZF762488B&username=another','via=RZF762488B&image=1']){
+  expect((await open('/bjklock/?'+query)).status).toBe(404);
+ }
+ expect(profile).not.toHaveBeenCalled();expect(page).not.toHaveBeenCalled();
+});

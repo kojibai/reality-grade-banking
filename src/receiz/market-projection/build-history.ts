@@ -1,6 +1,6 @@
 import { CHART_PERIODS, type ChartPeriod } from '../../core/chart-history';
 import { marketPeriodPulses, marketPulseTime } from './project';
-import { marketCapSummary, marketHistoryBasis,marketHistoryMembership,retainMarketInterval,MARKET_HISTORY_POLICY,SHARE_MARKET_HISTORY_POLICY, type CapitalizationPoint, type MarketHistorySnapshot } from './history';
+import { losesOriginalCoverage, marketCapSummary, marketHistoryBasis,marketHistoryMembership,retainMarketInterval,MARKET_HISTORY_POLICY,SHARE_MARKET_HISTORY_POLICY, type CapitalizationPoint, type MarketHistorySnapshot } from './history';
 import type { MarketCapSource } from './source';
 import type{PublicMarketPricingCatalog}from'./pricing-inputs';
 import{currentMarketDisplayModel}from'./catalog-source';
@@ -49,6 +49,7 @@ export async function buildMarketHistory(source: MarketCapSource, previous: Mark
   const mergedCopies=mergeMarketCopyObservations(source,previous?.copyObservations);source=mergedCopies.source;
   const shares=current?.capitalization&&current.catalog?prepareGlobalShareCapitalization(source,current.catalog,!!current.onCalculation):null;
   if(shares&&(!shares.coverage.covered&&!(shares.coverage.complete&&shares.coverage.listed===0)||previous?.historyPolicy===SHARE_MARKET_HISTORY_POLICY&&previous?.summary.shareCapitalization&&shares.coverage.listed>=previous.summary.shareCapitalization.listed&&shares.coverage.covered<previous.summary.shareCapitalization.covered))return null;
+  if(shares&&priorSummary&&losesOriginalCoverage(priorSummary,{...source,shareCapitalization:shares.coverage},shares.basis.length))return null;
   const policy=shares?SHARE_MARKET_HISTORY_POLICY:MARKET_HISTORY_POLICY;
   if(shares)source={...source,currentUsd:Number(shares.coverage.usdCents)/100};
   const summary=()=>({...marketCapSummary(source),...(shares?{shareCapitalization:shares.coverage}:{})});

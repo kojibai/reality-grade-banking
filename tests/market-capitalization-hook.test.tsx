@@ -185,3 +185,17 @@ it('pauses the held Market worker between bottom-bar visits without cloning its 
   clock.pulse++;await act(()=>root.render(<Probe active/>));expect(workers).toHaveLength(1);expect(worker.messages.filter(message=>message.source)).toHaveLength(1);expect(worker.messages.at(-1)).toMatchObject({marketTick:true});expect(worker.messages.at(-1).pulse).toBeGreaterThanOrEqual(clock.pulse);expect(state.points).toBe(points);expect(fetcher).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());expect(workers[0].terminate).toHaveBeenCalledOnce();}
 });
+it('does not reopen a cached collectible subtotal over the shipped Original coverage',async()=>{
+ const summary=historyFile.summary;
+ const cached={...historyFile,summary:{...summary,shareCapitalization:{...summary.shareCapitalization,listed:summary.marketAssetsPriced+summary.sportsCardsPriced,covered:summary.sportsCardsPriced,outstandingShareQuantityMicro:'0',complete:false}}};
+ expect(parseMarketHistory(cached).summary.shareCapitalization!.covered).toBe(summary.sportsCardsPriced);
+ localStorage.setItem('receiz-bank-pbi-market-share-graph-history-v1',JSON.stringify(cached));
+ const root=createRoot(document.createElement('div')),fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+ let state!:ReturnType<typeof useMarketCapitalization>;
+ function Probe(){state=useMarketCapitalization('ALL',false);return null;}
+ try{
+  await act(async()=>root.render(<Probe/>));
+  expect(state.source!.shareCapitalization).toEqual(summary.shareCapitalization);
+  expect(fetcher).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());}
+});

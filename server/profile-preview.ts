@@ -1,5 +1,6 @@
 import {publicProfileUsername} from '../src/receiz/account-name.js';
 import {bankMarkSvg} from '../branding/bank-mark.mjs';
+import {creatorCode} from '../src/receiz/creator-report.js';
 import {isShareTrackingKey} from './share-tracking.js';
 import {publicProfileSocialImage,profilePagePath,profilePageUsername,profileUsername,type PublicProfile} from '../src/receiz/public-profile.js';
 import {readPublicProfile,readPublicProfileHeader,PublicProfileError} from './public-profile.js';
@@ -82,11 +83,15 @@ type Dependencies={header?:typeof readPublicProfileHeader;image?:(profile:Awaite
 export async function handleProfilePreview(request:Request,deps?:Dependencies){
  const url=new URL(request.url),imagePath=url.pathname.endsWith('/og.png')?url.pathname.slice(0,-6):null,image=imagePath!==null||url.searchParams.get('image')==='1',username=url.pathname.replace(/\/$/,'')==='/api/profile'?profileUsername(url.searchParams.get('username'))??fullReceivingProfileName(url.searchParams.get('username')):profilePageUsername(imagePath??url.pathname)??fullReceivingProfilePath(imagePath??url.pathname),headers={'Cache-Control':'no-store, no-transform','Content-Type':image?'image/png':'text/html; charset=utf-8','Content-Disposition':'inline','X-Content-Type-Options':'nosniff'};
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});
- if(!username||url.hash||[...url.searchParams.keys()].some(key=>!isShareTrackingKey(key)&&(!['username',...(image?['image']:['legacyAlias'])].includes(key)||url.searchParams.getAll(key).length!==1))||url.searchParams.has('username')&&url.searchParams.get('username')!==username||url.searchParams.has('image')&&url.searchParams.get('image')!=='1'||url.searchParams.has('legacyAlias')&&url.searchParams.get('legacyAlias')!=='1')return new Response('Profile not found.',{status:404,headers});
+ // The invite belongs to the visitor's URL, never the profile lookup or its canonical metadata.
+ const via=url.searchParams.getAll('via');
+ const profileTracking=(key:string)=>isShareTrackingKey(key)||
+  (key==='via'&&!image&&via.length===1&&creatorCode(via[0]));
+ if(!username||url.hash||[...url.searchParams.keys()].some(key=>!profileTracking(key)&&(!['username',...(image?['image']:['legacyAlias'])].includes(key)||url.searchParams.getAll(key).length!==1))||url.searchParams.has('username')&&url.searchParams.get('username')!==username||url.searchParams.has('image')&&url.searchParams.get('image')!=='1'||url.searchParams.has('legacyAlias')&&url.searchParams.get('legacyAlias')!=='1')return new Response('Profile not found.',{status:404,headers});
  if(!image&&(url.pathname.startsWith('/u/')||url.searchParams.get('legacyAlias')==='1')&&profileUsername(username)){
   const path=profilePagePath(username);
   if(!path.startsWith('/u/')){
-   const tracking=new URLSearchParams([...url.searchParams].filter(([key])=>isShareTrackingKey(key))).toString();
+   const tracking=new URLSearchParams([...url.searchParams].filter(([key])=>profileTracking(key))).toString();
    return new Response(null,{status:308,headers:{...headers,Location:path+(tracking?'?'+tracking:'')}});
   }
  }
@@ -104,7 +109,7 @@ export async function handleProfilePreview(request:Request,deps?:Dependencies){
  }
  const resolveAlias=async()=>{
   try{const canonical=await(deps?.alias??readPublicProfileAlias)(username);if(!canonical)return new Response('Profile not found.',{status:404,headers});
-   if(canonical!==username){if(!profileUsername(canonical))throw Error('PROFILE_ALIAS_UNAVAILABLE');const tracking=new URLSearchParams([...url.searchParams].filter(([key])=>isShareTrackingKey(key))),suffix=tracking.size?'?'+tracking:'';return new Response(null,{status:307,headers:{...headers,Location:profilePagePath(canonical)+suffix}});}
+   if(canonical!==username){if(!profileUsername(canonical))throw Error('PROFILE_ALIAS_UNAVAILABLE');const tracking=new URLSearchParams([...url.searchParams].filter(([key])=>profileTracking(key))),suffix=tracking.size?'?'+tracking:'';return new Response(null,{status:307,headers:{...headers,Location:profilePagePath(canonical)+suffix}});}
    return null;
   }catch{return new Response('This profile could not be opened. Please try again.',{status:503,headers});}
  };

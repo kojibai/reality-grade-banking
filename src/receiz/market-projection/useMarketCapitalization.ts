@@ -9,7 +9,7 @@ import{pickPublicMarketPricingCatalog,type PublicMarketPricingCatalog}from'./pri
 import {packMarketHistory} from './history-wire';
 import seedHistory from '../../../public/receiz-public-share-chart-history.json';
 import { type MarketCapSource } from './source';
-import { parseMarketHistory,SHARE_MARKET_HISTORY_POLICY, type MarketHistorySnapshot } from './history';
+import { losesOriginalCoverage, parseMarketHistory,SHARE_MARKET_HISTORY_POLICY, type MarketHistorySnapshot } from './history';
 import {adoptMarketDisplaySource,readMarketDisplaySource,retainedMarketDisplaySource} from './display-source';
 import {marketCalculationMatches,type GlobalMarketCalculation} from './calculation';
 export type { CapitalizationPoint } from './history';
@@ -20,7 +20,7 @@ function restore(): MarketHistorySnapshot {
   const prepared=readPublicMarketDocumentSeed(),carried=prepared&&publicMarketDocumentHistory(prepared);
   if(carried?.historyPolicy===SHARE_MARKET_HISTORY_POLICY)return carried;
   const fallback=shippedMarketHistory();
-  try { const cached = parseMarketHistory(JSON.parse(localStorage.getItem(KEY) ?? 'null')); if (cached.historyPolicy===SHARE_MARKET_HISTORY_POLICY&&cached.summary.serverPulse >= fallback.summary.serverPulse) return cached; } catch { /* Only bounded public display data is retained. */ }
+  try { const cached = parseMarketHistory(JSON.parse(localStorage.getItem(KEY) ?? 'null')); if (cached.historyPolicy===SHARE_MARKET_HISTORY_POLICY&&cached.summary.serverPulse >= fallback.summary.serverPulse&&!losesOriginalCoverage(fallback.summary,cached.summary)) return cached; } catch { /* Only bounded public display data is retained. */ }
   return fallback;
 }
 type WorkerInput={source:{ok:true;marketCapProjection:MarketCapSource};history:MarketHistorySnapshot;catalog:PublicMarketPricingCatalog|null;pulse:number};

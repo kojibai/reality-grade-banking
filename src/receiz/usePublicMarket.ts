@@ -233,7 +233,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
   const prepareMissingHints=useCallback(()=>{
     const held=readPublicCatalog(),family=preparedBankCatalogState().value??preparedBankCatalogState().carried;
     if(!proofOnly.current&&held&&!preparedDocument&&(!family||family.seed.catalog!==held)){
-      if(held.items.some(item=>item.category==='proof'&&(!item.shareInventory||item.mediaKind===undefined)))void prepareShippedCatalog().catch(()=>{});
+      if(held.items.some(item=>item.category==='proof'&&(!item.nativeAsset?.currency&&!item.shareInventory||item.mediaKind===undefined)))void prepareShippedCatalog().catch(()=>{});
       if(held.sportsCoverage!=='complete'||held.items.some(item=>item.category==='sports'&&!item.sealedAt))void prepareShippedSports().then(()=>{if(retainedSports)setSportsStatus(current=>current==='fresh'?current:'retained');}).catch(()=>{});
     }
   },[]);

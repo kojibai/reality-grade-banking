@@ -108,3 +108,22 @@ it('prices only held positions on Account without losing the full catalog for Ma
  }
  expect(held.items[0]).toBe(original);
 });
+it('does not let a shorter collectible list conceal missing Original quantities and still accepts true withdrawals',async()=>{
+ const held=catalog(),original=held.items[0];
+ const card={id:'card',assetId:'card',category:'sports',priceUsd:10,capitalizationUsdCents:'1000',circulationCount:1} as PublicMarketItem;
+ const unpriced={...card,id:'unpriced',assetId:'unpriced',priceUsd:null,capitalizationUsdCents:undefined};
+ const mixed={...held,items:[original,card,unpriced],sportsCoverage:'partial' as const};
+ const history=(await buildMarketHistory(source,null,undefined,undefined,{catalog:mixed,pulse:end,capitalization:true}))!;
+ expect(history.summary.shareCapitalization).toMatchObject({listed:3,covered:2});
+ const prior={...history,summary:{...history.summary,sportsCardsPriced:1,cardsInCirculation:1}};
+ let published=0;
+ const update=(items:PublicMarketItem[])=>buildMarketHistory(source,prior,undefined,undefined,{catalog:{...mixed,items},pulse:end+1,capitalization:true,onCalculation:()=>published++});
+ expect(await update([{...original,shareInventory:undefined},card])).toBeNull();
+ expect(published).toBe(0);
+ const recovered=await update([original,card]);
+ expect(recovered?.summary.shareCapitalization).toMatchObject({covered:2,listed:2});
+ expect(published).toBe(1);
+ const removed=await update([card]);
+ expect(removed?.summary.shareCapitalization).toMatchObject({covered:1,listed:1,usdCents:'1000'});
+ expect(published).toBe(2);
+});

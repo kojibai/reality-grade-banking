@@ -9,6 +9,17 @@ export interface CapitalizationPoint { at: string; pulse: number; usdCents: stri
 export const MARKET_HISTORY_POLICY='native-card-history-and-every-seal-v6' as const;
 export const SHARE_MARKET_HISTORY_POLICY='public-share-capitalization-and-release-v2' as const;
 export type MarketCapSummary = Omit<MarketCapSource, 'valueRows'> & {unpricedSealedBirthCount?:number;shareCapitalization?:{usdCents:string;covered:number;listed:number;complete:boolean;outstandingShareQuantityMicro:string}};
+/** Collectibles refresh independently. A shorter card list is not evidence
+ * that any Original left the market. Use only the lower bound on Original
+ * coverage in older summaries, allowing real reductions in membership. */
+export function losesOriginalCoverage(held:MarketCapSummary,next:MarketCapSummary,coveredOriginals?:number){
+  const before=held.shareCapitalization,after=next.shareCapitalization;
+  if(!before||!after||after.covered>=before.covered||after.complete)return false;
+  const known=before.covered-held.sportsCardsPriced;
+  const withdrawn=Math.max(0,held.marketAssetsPriced-next.marketAssetsPriced);
+  const covered=coveredOriginals??Math.max(0,after.covered-next.sportsCardsPriced);
+  return covered+withdrawn<known;
+}
 export interface MarketHistorySnapshot {
   schema: 'bank.public-market-history.v1';
   historyPolicy?:'sealed-values-and-dated-observations-v1'|'sealed-births-and-dated-observations-v2'|'sealed-births-and-source-captures-v3'|'every-seal-and-source-capture-v4'|'sealed-entries-and-projected-growth-v5'|typeof MARKET_HISTORY_POLICY|typeof SHARE_MARKET_HISTORY_POLICY;
