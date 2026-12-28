@@ -1,4 +1,6 @@
 // Drive is a filing projection. An entry never confers ownership or proof validity.
+// Final odd placement. It stays excluded from every existing grant.
+export const clearedPlacement = Number.MAX_SAFE_INTEGER;
 export type Citation = {
   id: string;
   sha: string;

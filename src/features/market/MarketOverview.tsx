@@ -9,11 +9,11 @@ import type { PublicMarketCatalog } from '../../receiz/public-market';
 import './share-inventory.css';
 import { useMarketCapitalization } from '../../receiz/market-projection/useMarketCapitalization';
 import {MarketCalculationDetails} from './MarketCalculationDetails';
-type OverviewProps={initialHistory?:MarketHistorySnapshot;catalog:PublicMarketCatalog|null;historyCatalog?:PublicMarketCatalog|null;active?:boolean;sourceActive?:boolean;onExplore():void};
+type OverviewProps={marketPulse?:number;initialHistory?:MarketHistorySnapshot;catalog:PublicMarketCatalog|null;historyCatalog?:PublicMarketCatalog|null;active?:boolean;sourceActive?:boolean;onExplore():void};
 const EMPTY_POINTS:MarketHistorySnapshot['series'][ChartPeriod]=[];
-export function MarketOverview({initialHistory,catalog,historyCatalog,active=true,sourceActive=active,onExplore}:OverviewProps){
+export function MarketOverview({marketPulse,initialHistory,catalog,historyCatalog,active=true,sourceActive=active,onExplore}:OverviewProps){
  const [period,setPeriod]=useState<ChartPeriod>('ALL');
- const projection=useMarketCapitalization(period,active,historyCatalog??catalog,sourceActive,initialHistory);
+ const projection=useMarketCapitalization(period,active,historyCatalog??catalog,sourceActive,initialHistory,undefined,marketPulse);
  return <MarketOverviewView catalog={catalog} projection={projection} period={period} onPeriodChange={setPeriod} onExplore={onExplore}/>;
 }
 /** The same chart presentation, independent of account and discovery effects. */

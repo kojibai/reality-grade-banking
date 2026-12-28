@@ -126,3 +126,20 @@ it('reuses only the current successful display and repairs a lost projection on 
  await synchronizePublicLedger();
  expect(f.save).toHaveBeenCalledTimes(2);
 });
+
+it('only reuses a transfer validator for the exact retained verified review',async()=>{
+ const held=review();f.held=held.value;
+ const etag='"'+'c'.repeat(64)+'"';
+ const fetch=vi.fn<typeof globalThis.fetch>()
+   .mockResolvedValueOnce(Response.json(held.source,{headers:{etag}}))
+   .mockResolvedValueOnce(new Response(null,{status:304,headers:{etag}}))
+   .mockResolvedValueOnce(new Response(null,{status:503}));
+ vi.stubGlobal('fetch',fetch);
+ await synchronizePublicLedger();
+ expect(await synchronizePublicLedger()).toBe(held.value);
+ expect(new Headers(fetch.mock.calls[1][1]?.headers).get('If-None-Match')).toBe(etag);
+ const other=review('other');f.held=other.value;
+ expect(await synchronizePublicLedger()).toBe(other.value);
+ expect(new Headers(fetch.mock.calls[2][1]?.headers).has('If-None-Match')).toBe(false);
+ expect(f.open).not.toHaveBeenCalled();
+});

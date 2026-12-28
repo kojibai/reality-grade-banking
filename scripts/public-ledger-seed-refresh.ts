@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {ledgerAssetTrade} from '../src/receiz/ledger-asset-trade';
-import {mergePublicRecords,recordedCoordinate} from '../src/receiz/public-network';
+import {mergePublicRecords,recordedCoordinate,parsePublicNetworkPage} from '../src/receiz/public-network';
 import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
 import {publicNetworkCacheWire} from '../src/receiz/public-network-cache-wire';
 
@@ -110,7 +110,32 @@ export async function refreshPublicLedgerSeed(response:Response,previousBytes:Ui
   }
   const coverage=[...incoming.coverage,...held.coverage.filter(row=>row.source==='proofs')];
   const inspectionVersion=Math.max(held.inspectionVersion??0,incoming.inspectionVersion??0);
-  const wire=publicNetworkCacheWire({...incoming,records,coverage,inspectionVersion});
+  const bytes=packLedger({...incoming,records,coverage,inspectionVersion});
+  return {bytes,capturedAt:incoming.capturedAt,added,withdrawnGraphRows};
+}
+
+// Align only missing graph claims. No action/wallet refresh, coverage
+// advancement or row replacement is implied by these public additions.
+export async function alignOriginalClaims(previous:Uint8Array,originals:readonly {id:string;livePulseSeed?:{claimPulse?:number}}[],readGraph:()=>Promise<unknown>){
+  const held=parsePublicNetworkCache(JSON.parse(gunzipSync(previous,{maxOutputLength:rawLimit}).toString('utf8')));
+  const known=new Map(held.records.filter(row=>row.source==='graph').map(row=>[row.sourceId,row]));
+  const missing=new Map<string,string>();
+  for(const item of originals){
+    const id='market-asset-'+item.id,row=known.get(id),claim=item.livePulseSeed?.claimPulse;
+    if(!Number.isSafeInteger(claim)||row&&(row.kind!=='market-asset'||row.pulse!==String(claim)))throw Error('PUBLIC_LEDGER_SELECTED_ORIGINALS_CONFLICT');
+    if(!row)missing.set(id,String(claim));
+  }
+  if(!missing.size)return null;
+  const graph=parsePublicNetworkPage('graph',await readGraph());
+  const additions=graph.records.filter(row=>row.kind==='market-asset'&&missing.has(row.sourceId)&&missing.get(row.sourceId)===row.pulse);
+  if(!graph.complete||additions.length!==missing.size)throw Error('PUBLIC_LEDGER_SELECTED_ORIGINALS_PENDING');
+  const bytes=packLedger({...held,records:mergePublicRecords(held.records,additions)});
+  return {bytes,added:additions.length};
+}
+
+function packLedger(input:ReturnType<typeof parsePublicNetworkCache>){
+  const {records}=input;
+  const wire=publicNetworkCacheWire(input);
   // Keep similar rows within gzip's window. The reader already restores
   // canonical order. Keep each coordinate together, including null and
   // cross-source ties, so its stable sort preserves the exact held order.
@@ -131,5 +156,5 @@ export async function refreshPublicLedgerSeed(response:Response,previousBytes:Ui
   if(Buffer.byteLength(raw)>rawLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');
   const bytes=gzipSync(raw,{level:9});
   if(bytes.length>seedLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');
-  return {bytes,capturedAt:incoming.capturedAt,added,withdrawnGraphRows};
+  return bytes;
 }

@@ -83,3 +83,20 @@ describe('background public Ledger seed refresh',()=>{
   await expect(refresh.refreshPublicLedgerSeed(readiness(archive(nextCapture,[originalTrade,second]),generation,false),held)).rejects.toThrow('PUBLIC_LEDGER_SEED_DOCUMENT_INVALID');
  });
 });
+
+it('aligns only selected missing claims once without refreshing or replacing held financial history',async()=>{
+ const selected=[{id:'film',livePulseSeed:{claimPulse:123}}];
+ let calls=0;
+ const read=async()=>{calls++;return {ok:true,ledgerRows:['film','extra'].map(id=>({id:'market-asset-'+id,ledgerKind:'market-asset',eventKaiPulse:123}))};};
+ const next=await refresh.alignOriginalClaims(held,selected,read);
+ expect(next?.added).toBe(1);
+ const unpack=(bytes:Uint8Array)=>parsePublicNetworkCache(JSON.parse(gunzipSync(bytes).toString()));
+ const prior=unpack(held),after=unpack(next!.bytes);
+ expect(after.records.filter(r=>r.source!=='graph')).toEqual(prior.records);
+ expect(after.capturedAt).toBe(prior.capturedAt);
+ expect(after.coverage).toEqual(prior.coverage);
+ expect(await refresh.alignOriginalClaims(next!.bytes,selected,read)).toBeNull();
+ await expect(refresh.alignOriginalClaims(next!.bytes,[{id:'film',livePulseSeed:{claimPulse:124}}],read)).rejects.toThrow('CONFLICT');
+ expect(calls).toBe(1);
+ await expect(refresh.alignOriginalClaims(held,selected,async()=>({ok:true,ledgerRows:[]}))).rejects.toThrow('PENDING');
+});

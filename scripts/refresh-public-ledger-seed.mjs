@@ -27,16 +27,23 @@ if(mode==='--adopt'){
     const [previous,{createServer}]=await Promise.all([readFile(held),import('vite')]);
     server=await createServer({root,configFile:false,optimizeDeps:{noDiscovery:true,include:[]},
       server:{middlewareMode:true,watch:null,ws:false},appType:'custom'});
-    const {refreshPublicLedgerSeed,coversSelectedOriginals}=await server.ssrLoadModule('/scripts/public-ledger-seed-refresh.ts');
+    const {refreshPublicLedgerSeed,alignOriginalClaims}=await server.ssrLoadModule('/scripts/public-ledger-seed-refresh.ts');
     const originals=align?JSON.parse(await readFile(new URL('../public/receiz-public-market.json',import.meta.url),'utf8')).transport.publicOriginals:null;
-    if(align&&coversSelectedOriginals(previous,originals)){
-      console.log('All selected Originals already carry their claim pulses in the public Ledger.');
+    if(align){
+      const next=await alignOriginalClaims(previous,originals,async()=>{
+        const {readSharedPublicSource}=await server.ssrLoadModule('/server/public-network.ts');
+        return readSharedPublicSource('graph',undefined,undefined,{fresh:true});
+      });
+      if(next){
+        await writeFile(held+'.new',next.bytes);
+        await rename(held+'.new',held);
+        console.log('Added '+next.added+' selected Original claims from the public graph.');
+      }else console.log('All selected Originals already carry their claim pulses in the public Ledger.');
     }else{
       const response=await fetch('https://bankeiz.com/api/explore?path=observatory',{
         headers:{accept:'text/html'},redirect:'error',signal:AbortSignal.timeout(25_000),
       });
       const next=await refreshPublicLedgerSeed(response,previous);
-      if(align&&(!next||!coversSelectedOriginals(next.bytes,originals)))throw Error('PUBLIC_LEDGER_SELECTED_ORIGINALS_PENDING');
       if(next){
         const output=candidate??held;
         await writeFile(output+'.new',next.bytes);

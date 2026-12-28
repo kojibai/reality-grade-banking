@@ -1,3 +1,4 @@
+import { clearedPlacement } from "./model";
 import {
   address,
   digest,
@@ -118,19 +119,21 @@ export function createDrive(host: Host, share: string, update: () => void) {
   const allEntries = () => Array.from(rows.values(), r => r.entry);
   function filing() {
     const all = allEntries();
-    const hidden = new Set<string>();
+    const hidden = new Set<string>(), cleared = new Set<string>();
     const children = new Map<string, string[]>();
-    for (const [id, version] of placements) if (version % 2) hidden.add(id);
-    if (!hidden.size) return { active: all, trash: [] as Entry[] };
+    for (const [id, version] of placements) if (version % 2) { hidden.add(id); if (version === clearedPlacement) cleared.add(id); }
+    if (!hidden.size) return { active: all, trash: [] as Entry[], cleared };
     for (const e of all) {
       const group = children.get(e.parent) ?? [];
       group.push(e.id);
       children.set(e.parent, group);
     }
     for (const id of hidden) for (const child of children.get(id) ?? []) hidden.add(child);
+    for (const id of cleared) for (const child of children.get(id) ?? []) cleared.add(child);
     return {
       active: all.filter(e => !hidden.has(e.id)),
-      trash: heads(all.filter(e => hidden.has(e.id) && !hidden.has(e.parent))),
+      cleared,
+      trash: heads(all.filter(e => hidden.has(e.id) && !cleared.has(e.id) && !hidden.has(e.parent))),
     };
   }
   const entries = () => filing().active;
@@ -177,7 +180,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     check();
     if (share || !uid || !rows.has(key(e)) || e.kind === "note") throw Error("Open your own Drive.");
     const revision = placements.get(e.id) ?? 0;
-    if (Boolean(revision % 2) !== restore) throw Error("Check for changes in Drive.");
+    if (revision === clearedPlacement || Boolean(revision % 2) !== restore) throw Error("Check for changes in Drive.");
     await flush(new Set([e.id]));
     const result = await send({ op: restore ? "restore" : "trash", id: e.id, revision });
     if (result.revision !== revision + 1) throw Error("Check for changes in Drive.");
@@ -185,6 +188,25 @@ export function createDrive(host: Host, share: string, update: () => void) {
     grants = grants.filter(g => !branch.has(g.root)).map(g => ({ ...g, items: g.items.filter(id => !branch.has(id)) }));
     attempted = undefined;
     await merge([], { [e.id]: result.revision });
+  }
+  // Bind the confirmation to the exact visible roots and odd revisions.
+  // Never clear an item that was restored and trashed again during review.
+  function trashSelection(items: Entry[]) {
+    return [...new Set(items.map(item=>item.id))].map(id=>({id, revision:placements.get(id) ?? 0}));
+  }
+  async function emptyTrash(items: ReturnType<typeof trashSelection>) {
+    check();
+    if (share || !uid) throw Error("Open your own Drive.");
+    const visible = new Set(filing().trash.map(item=>item.id));
+    if (items.some(({id,revision})=>!visible.has(id)||placements.get(id)!==revision))
+      throw Error("Trash changed. Review it again.");
+    for (let i=0;i<items.length;i+=100) {
+      const batch=items.slice(i,i+100);
+      const result=await send({op:"emptyTrash",items:batch});
+      if(!batch.every(({id})=>result.placements?.[id]===clearedPlacement))
+        throw Error("Check for changes in Drive.");
+      await merge([],Object.fromEntries(batch.map(({id})=>[id,clearedPlacement])));
+    }
   }
   const send = async (body: Record<string, unknown>) => {
     check();
@@ -643,7 +665,8 @@ export function createDrive(host: Host, share: string, update: () => void) {
     if (firstStamp) await changes();
     if (share && (!root || !grant?.download || !grant.items.includes(root.id))) throw Error("This is view only.");
     const { default: JSZip } = await import("jszip");
-    const all = root ? entries() : allEntries(),
+    const cleared = root ? null : filing().cleared;
+    const all = root ? entries() : allEntries().filter(e=>!cleared?.has(e.id)),
       zip = new JSZip(),
       chosen = root ? descendants(root.id, all) : null;
     const selected = all.filter((e) => !chosen || (e.kind !== "note" && chosen.has(e.id)
@@ -672,7 +695,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
       JSON.stringify({
         schema: "receiz.drive.export.v1",
         uid: portable ? "" : uid,
-        ...(portable ? { sharedRoot: root!.id } : !root && placements.size ? { placements: Object.fromEntries(placements) } : {}),
+        ...(portable ? { sharedRoot: root!.id } : !root && placements.size ? { placements: Object.fromEntries([...placements].filter(([id])=>!cleared?.has(id))) } : {}),
         entries: selected.map(e => ({
           ...e,
           ...(e.id === root?.id ? {parent:""} : {}),
@@ -928,6 +951,8 @@ export function createDrive(host: Host, share: string, update: () => void) {
     pin,
     get openingChildren() { return Boolean(firstStamp); },
     filing,
+    trashSelection,
+    emptyTrash,
     rename,
     relocate,
     move,

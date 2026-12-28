@@ -200,3 +200,21 @@ it('lands a restored account directly in the requested Create an asset composer'
  try{await act(async()=>root.render(<App/>));expect(location.hash).toBe('#account/currency');expect(host.querySelector('dialog')?.textContent).toContain('Make it yours.');const dialog=host.querySelector('dialog')!;expect(host.querySelector(`[id="${dialog.getAttribute('aria-labelledby')}"]`)?.textContent).toBe('New original');}
  finally{act(()=>root.unmount());history.replaceState(null,'','/');}
 });
+
+it('leaves the same dock unselected in Drive and restores Account without a document reload',async()=>{
+ const {openDrive}=await import('../src/drive/navigation');
+ history.replaceState(null,'','/#account');
+ const host=document.createElement('div'),root=createRoot(host);document.body.append(host);
+ try{
+  await act(async()=>root.render(<App/>));
+  const nav=document.querySelector('#retained-bank-navigation .bottom-nav')!;
+  const current=()=>nav.querySelector('[aria-current="page"]');
+  expect(current()?.textContent).toContain('Account');
+  await act(async()=>openDrive());
+  expect(location.pathname).toBe('/drive');
+  expect(document.querySelector('.bottom-nav')).toBe(nav);
+  expect(current()).toBeNull();expect(nav.querySelector('.selected')).toBeNull();
+  await act(async()=>nav.querySelector('button')!.click());
+  expect(location.pathname).toBe('/');expect(current()?.textContent).toContain('Account');
+ }finally{await act(async()=>root.unmount());host.remove();history.replaceState(null,'','/');}
+});

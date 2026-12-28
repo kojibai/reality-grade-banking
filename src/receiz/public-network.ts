@@ -222,8 +222,9 @@ function mergeTransferEvidence(known: PublicRecord | undefined, incoming: Public
   return { ...incoming, amountUsdCents: incoming.amountUsdCents ?? known.amountUsdCents, pulse: incoming.pulse ?? known.pulse, kaiUpulse: incoming.kaiUpulse ?? known.kaiUpulse, time: incoming.time ?? known.time,
     evidence: { ...known.evidence, ...incoming.evidence }, valueOperands: readLedgerValueOperands({ ...before, ...after }), details: readLedgerDetails({ ...known.details, ...incoming.details,...(known.details?.causalLineage&&incoming.details?.causalLineage?{causalLineage:mergeLedgerCausalProjection(known.details.causalLineage,incoming.details.causalLineage)}:{}) }) };
 }
-export async function readPublicNetworkPage(source: PublicSource, cursor?: string, signal?: AbortSignal): Promise<PublicNetworkPage> {
+export async function readPublicNetworkPage(source: PublicSource, cursor?: string, signal?: AbortSignal, afterSeq?:string): Promise<PublicNetworkPage> {
   const query = new URLSearchParams({ source }); if (cursor) query.set('cursor', cursor);
+  if(source==='actions'&&afterSeq)query.set('afterSeq',afterSeq);
   const afterPublication=source==='proofs'?assetPublicationFreshnessHint():undefined;if(afterPublication)query.set('afterPublication',afterPublication);
   const response = await fetch(`/api/bank/public-network?${query}`, { credentials: 'omit', signal });
   if (!response.ok) throw new Error('This public source is temporarily unavailable.');

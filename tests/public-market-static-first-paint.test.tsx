@@ -37,3 +37,16 @@ it('uses the same complete seed for a category while rendering only that categor
 it('refuses incomplete selected display state',()=>{
  const state=render();expect(()=>renderer.renderSelectedPublicMarketState({...state.seed,catalog:{...state.seed.catalog,complete:false},history})).toThrow('PUBLIC_MARKET_RENDER_COMPLETE_REQUIRED');
 });
+
+it('uses the carried pulse on the first visible row without replacing the history operand or fetching quotes',async()=>{
+ const {fixture}=await import('./helpers/market-history-original-addition-fixture');
+ const {publicSigilQuoteAtPulse}=await import('../src/receiz/market-projection/project');
+ const {formatPublicPrice}=await import('../src/receiz/public-market');
+ const fetcher=vi.fn(()=>{throw Error('No network on first paint');});vi.stubGlobal('fetch',fetcher);
+ const item=fixture().before.items[0],livePulseSeed=item.livePulseSeed!;
+ const state=render([{...rows[0],id:item.id,receizId:item.assetId,pulse:item.pulse,livePulseSeed,valueUsd:0.01}]);
+ const price=publicSigilQuoteAtPulse(livePulseSeed,state.seed.asOfPulse).priceUsd;
+ expect(documentFor(state).querySelector('.asset-row .price-stack strong')?.textContent).toBe(formatPublicPrice(price));
+ expect(state.seed.catalog.items[0].localValuationPulse).toBeUndefined();
+ expect(fetcher).not.toHaveBeenCalled();
+});

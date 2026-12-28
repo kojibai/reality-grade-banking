@@ -162,3 +162,28 @@ it('requires the same carried claim and media when signing a non-downloadable Or
  for(const change of [{claimHashHex:'f'.repeat(64)},{media:{sha256Hex:'f'.repeat(64)}},{media:null},{verifyPath:'/another'},{pbiReceiptHash:null}])
   await expect(advance(change)).rejects.toThrow('PUBLIC_MARKET_HISTORY_PREFIX_REQUIRED');
 });
+
+it('keeps the exact closing prefix when new Originals arrive with a change to creator account status',async()=>{
+ const values=await input(),prior=values.previous.transport.publicOriginals[0] as Record<string,unknown>&{livePulseSeed:MarketPulseSeed};
+ const selected=(n:number)=>({provider:'c'.repeat(64),sequence:String(n).padStart(20,'0')});
+ const base={...prior,ownerUsername:'artist',ownerUserId:'artist-account',ownerCreatedAt:'2026-11-21T15:06:34Z',
+   livePulseSeed:{...prior.livePulseSeed,creatorVerified:false},profileOriginal:{hasPbiSignature:false,media:{originalDownloadSha256Hex:'a'.repeat(64)}}};
+ const previous={...values.previous,transport:{...values.previous.transport,publicMembership:{...values.previous.transport.publicMembership,selection:selected(1)},publicOriginals:[base]}};
+ const before=parsePublicMarket(previous,previous.snapshot),source=values.capitalization.marketCapProjection;
+ const history=(await buildMarketHistory(source,null,undefined,undefined,{catalog:before,pulse}))!;
+ const shareHistory=(await buildMarketHistory(source,null,undefined,undefined,{catalog:before,pulse,capitalization:true}))!;
+ const advance=(sequence:number,patch:Record<string,unknown>={})=>buildMembershipOnlyPublicMarketState({...values,previous,history,shareHistory,
+   membership:{...values.membership,transport:{...values.membership.transport,publicMembership:{...values.membership.transport.publicMembership,selection:selected(sequence)},
+    publicOriginals:[values.membership.transport.publicOriginals[0],{...base,livePulseSeed:{...base.livePulseSeed,creatorVerified:true},...patch}]}}});
+ const next=await advance(2),catalog=parsePublicMarket(next.source,next.source.snapshot);
+ expect(catalog.items).toHaveLength(2);
+ expect(catalog.items.find(item=>item.id===prior.id)?.livePulseSeed?.creatorVerified).toBe(true);
+ for(const [old,chart,capitalization] of [[history,next.history,false],[shareHistory,next.shareHistory,true]] as const){
+   const parsed=parseMarketHistory(chart),full=(await buildMarketHistory(source,null,undefined,undefined,{catalog,capitalization,pulse:parsed.summary.serverPulse}))!;
+   expect(parsed.summary.currentUsd).toEqual(full.summary.currentUsd);
+   const held=new Map(Object.values(old.series).flat().map(p=>[p.pulse,p.usdCents]));
+   for(const point of Object.values(parsed.series).flat())if(held.has(point.pulse))expect(point.usdCents).toBe(held.get(point.pulse));
+ }
+ for(const rejected of [()=>advance(1),()=>advance(2,{ownerUserId:'another'}),()=>advance(2,{profileOriginal:{hasPbiSignature:false,media:{originalDownloadSha256Hex:'b'.repeat(64)}}})])
+   await expect(rejected()).rejects.toThrow('PUBLIC_MARKET_HISTORY_PREFIX_REQUIRED');
+});

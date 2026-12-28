@@ -19,3 +19,18 @@ it('refuses unexpected HTML and redirect responses without relaying provider hea
  try{for(let i=0;i<2;i++){const response=await relayPublicLedger(new Request('https://bankeiz.com/api/bank/ledger-proof'));expect(response.status).toBe(503);expect(response.headers.get('set-cookie')).toBeNull();expect(response.headers.get('location')).toBeNull();expect(await response.json()).toEqual({error:'PUBLIC_LEDGER_SOURCE_UNAVAILABLE'});}}
  finally{fetch.mockRestore();}
 });
+
+it('relays only a matching unchanged current proof without forwarding private headers',async()=>{
+ const etag='"'+'a'.repeat(64)+'"';
+ const mock=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>new Response(null,{status:304,headers:{etag}}));
+ try{
+  const url='https://bankeiz.com/api/bank/ledger-proof';
+  const r=await relayPublicLedger(new Request(url,{headers:{'If-None-Match':etag,Cookie:'never'}}));
+  expect(r.status).toBe(304);
+  expect(await r.text()).toBe('');
+  const sent=new Headers(mock.mock.calls[0][1]?.headers);
+  expect(sent.get('if-none-match')).toBe(etag);
+  expect(sent.has('cookie')).toBe(false);
+  expect((await relayPublicLedger(new Request(url))).status).toBe(503);
+ }finally{mock.mockRestore();}
+});

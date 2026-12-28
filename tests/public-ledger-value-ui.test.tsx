@@ -114,7 +114,11 @@ it('moves currency Originals into Currencies and shows the held artwork, quote a
   id:'unit-purchase',actionKind:'asset.buy-currency',summary:'Field Currency purchase',
   entryHash:'e'.repeat(64),kaiUpulse:'14001000000000',
  }]}).records;
- const original=[...listings,...trades];
+ const changed=parsePublicNetworkPage('actions',{ok:true,actions:['asset.sell-currency','asset.manage-currency','asset.send-ownership'].map((kind,i)=>({
+   id:'currency-change-'+i,actionKind:kind,entryHash:String(i+1).repeat(64),kaiUpulse:String(14001000000001+i),
+   currency:{assetId,symbol:'UNIT',priceUsdCentsPerUnit:'26',...(i!==1?{quantityMicro:'2000000'}:{}),...(i===0?{tradeUsdCents:'52'}:{})}
+ }))}).records;
+ const original=[...listings,...trades,...changed];
  const refreshed=mergePublicRecords(original,thin);
  const records=parsePublicNetworkCache(publicNetworkCacheWire({records:refreshed,capturedAt:null,coverage:[]})).records;
  const unrelated={...thin[0],evidence:{entryHash:'f'.repeat(64)}};
@@ -136,6 +140,13 @@ it('moves currency Originals into Currencies and shows the held artwork, quote a
   await act(async()=>trade.querySelector<HTMLButtonElement>('.public-ledger-event')!.click());
   expect(trade.querySelector('.ledger-inspector-heading .currency-mark img')?.getAttribute('src')).toBe(artwork);
   expect(trade.querySelector('.ledger-inspector')?.textContent).toContain('Amount paid$0.52');
+  for(const [label,detail] of [['Currency sold','Sale proceeds$0.52'],['Currency terms updated','Unit price at this event$0.26'],['Currency transferred','Units recorded2 UNIT']]){
+   const event=[...host.querySelectorAll('.public-ledger-row')].find(entry=>entry.querySelector('.public-ledger-event strong')?.textContent===label)!;
+   expect(event.querySelector('.currency-mark img')?.getAttribute('src'),label).toBe(artwork);
+   await act(async()=>event.querySelector<HTMLButtonElement>('.public-ledger-event')!.click());
+   expect(event.querySelector('.ledger-inspector-heading .currency-mark img')?.getAttribute('src')).toBe(artwork);
+   expect(event.querySelector('.ledger-inspector')?.textContent).toContain(detail);
+  }
   expect(row.textContent).toContain('Field Currency');
   expect(row.querySelector('.currency-mark img')?.getAttribute('src')).toBe(artwork);
   expect(row.querySelector('.public-ledger-amount')?.textContent).toBe('$0.27');

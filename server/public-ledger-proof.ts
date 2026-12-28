@@ -25,12 +25,19 @@ export async function relayPublicLedger(request:Request):Promise<Response>{
    if(Number(request.headers.get('content-length'))>MAX_WRITE)return fail(413);
    try{body=await readBounded(request.body,MAX_WRITE);}catch{return fail(413);}
   }
-  const response=await fetch(target,{method:request.method,credentials:'omit',redirect:'error',headers:request.method==='POST'?{'Content-Type':'application/json',Origin:'https://bankeiz.com'}:{Accept:'application/json, application/vnd.receiz.bundle+json'},body:body?new Uint8Array(body):undefined,signal:AbortSignal.timeout(30_000)});
+  const held=request.headers.get('if-none-match');
+  const current=request.method==='GET'&&!target.search;
+  const condition:Record<string,string>=current&&held&&/^"[a-f0-9]{64}"$/.test(held)?{'If-None-Match':held}:{};
+  const response=await fetch(target,{method:request.method,credentials:'omit',redirect:'error',headers:request.method==='POST'?{'Content-Type':'application/json',Origin:'https://bankeiz.com'}:{Accept:'application/json, application/vnd.receiz.bundle+json',...condition},body:body?new Uint8Array(body):undefined,signal:AbortSignal.timeout(30_000)});
+  const tag=response.headers.get('etag');
+  const etag:Record<string,string>=current&&tag&&/^"[a-f0-9]{64}"$/.test(tag)?{etag:tag}:{};
+  if(response.status===304&&etag.etag&&etag.etag===condition['If-None-Match'])
+   return new Response(null,{status:304,headers:{...headers,...etag}});
   if(response.status>=300&&response.status<400){await response.body?.cancel();return fail(503);}
   const contentType=response.headers.get('content-type')?.split(';')[0];
   if(!['application/json','application/vnd.receiz.bundle+json','application/octet-stream'].includes(contentType??'')){await response.body?.cancel();return fail(503);}
   if(Number(response.headers.get('content-length'))>MAX_READ){await response.body?.cancel();return fail(413);}
-  return new Response(await readBounded(response.body,MAX_READ),{status:response.status,headers:{...headers,'Content-Type':contentType!}});
+  return new Response(await readBounded(response.body,MAX_READ),{status:response.status,headers:{...headers,...etag,'Content-Type':contentType!}});
  }catch{return fail(503);}
 }
 export async function publicLedgerProofMiddleware(req:IncomingMessage,res:ServerResponse,next:()=>void){

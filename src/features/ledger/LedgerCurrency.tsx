@@ -18,13 +18,14 @@ export function LedgerCurrencyArtwork({currency,item,relations}:{
   const catalog = useSyncExternalStore(subscribeAssetPublicationAdmissions,retainedDiscoveredPublicCatalog,()=>null);
   const listing = held ?? catalog?.items.find(entry=>entry.nativeAsset?.id===currency.assetId && entry.nativeAsset.currency?.symbol===currency.symbol);
   const artwork=usePublicObjectArtwork(listing?.artworkUrl,listing);
-  return <CurrencyMark symbol={currency.symbol} artwork={artwork} size={40} eager={false}/>;
+  const nativeMark=currency.assetId===neuronAssetId&&currency.symbol==='NEU'?'/neuron.png':undefined;
+  return <CurrencyMark symbol={currency.symbol} artwork={artwork||nativeMark} size={40} eager={false}/>;
 }
 
 export function LedgerCurrencyAmount({currency,className,kind}:{currency:PublicCurrencyActivity;className:string;kind:string}){
   if((kind==='asset.send-ownership'||currency.neuronEvent==='usage'||currency.neuronEvent==='plan')&&currency.quantityMicro)
     return <strong className={className}>{formatUnits(currency.quantityMicro)} {currency.symbol}</strong>;
-  const title=currency.tradeUsdCents===undefined?`Purchase price per ${currency.symbol} at this event`:undefined;
+  const title=currency.tradeUsdCents===undefined?`Recorded price per ${currency.symbol} at this event`:undefined;
   return <strong className={className} title={title}>{formatMoney(currency.tradeUsdCents??currency.priceUsdCentsPerUnit)}</strong>;
 }
 
@@ -36,10 +37,11 @@ export function LedgerCurrencyDetails({ currency, at, kind, liveNeuron=false }: 
     {currency.neuronEvent==='plan'&&<p>Funded Neurons → Wallet</p>}
     {currency.neuronEvent==='usage'&&<p>Wallet → Twin usage</p>}
     <div className="detail-list">
+      <div><span>Currency</span><strong>{currency.symbol}</strong></div>
       {currency.quantityMicro&&<div><span>Units recorded</span><strong>{formatUnits(currency.quantityMicro)} {currency.symbol}</strong></div>}
       {currency.tradeUsdCents!==undefined&&<div><span>{kind==='asset.sell-currency'?'Sale proceeds':'Amount paid'}</span><strong>{formatMoney(currency.tradeUsdCents)}</strong></div>}
       {executed?<div><span>Trade price</span><strong>{unitDollars(executed)} per NEU</strong></div>:
-        !currency.neuronEvent&&<div><span>Purchase price at this event</span><strong>{formatMoney(currency.priceUsdCentsPerUnit)} per {currency.symbol}</strong></div>}
+        <div><span>{kind==='asset.buy-currency'?'Purchase price at this event':'Unit price at this event'}</span><strong>{formatMoney(currency.priceUsdCentsPerUnit)} per {currency.symbol}</strong></div>}
     </div>
     {liveNeuron&&currency.assetId===neuronAssetId&&currency.symbol==='NEU'
       ?<NeuronMarketChart>{trades}</NeuronMarketChart>:trades}

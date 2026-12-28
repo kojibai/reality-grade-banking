@@ -175,6 +175,7 @@ type Mode =
   | "transfer"
   | "preview"
   | "trash"
+  | "emptyTrash"
   | "move"
   | "rename"
   | "remove"
@@ -495,6 +496,7 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
     [ready, loaded] = useState(false),
     [url, copy] = useState(""),
     [unsent, retry] = useState("");
+  const [clearItems, reviewTrash] = useState<ReturnType<typeof d.trashSelection>>([]);
   const [allFolders, expand] = useState(false);
   const [privateItem, setPrivate] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -933,6 +935,7 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
     transfer: "Transfer ownership",
     preview: "Recipient preview",
     trash: "Trash",
+    emptyTrash: "Clear Trash?",
     move: "Move to",
     rename: "Rename",
     remove: "Move to Trash?",
@@ -1239,9 +1242,27 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
                 <button className="dv-action" disabled={!!busy} onClick={close}>Cancel</button>
               </>
             )}
+            {mode === "emptyTrash" && !share && (
+              <>
+                <p>{clearItems.length === 1 ? "This item" : "These " + clearItems.length + " items"} and any contents will leave Trash in both apps. You won’t be able to restore them from Drive.</p>
+                <p>Sealed history and previously saved copies stay intact. Shared links stay closed.</p>
+                <div className="dv-pair">
+                  <button disabled={!!busy} onClick={()=>sheet("trash")}>Cancel</button>
+                  <button className="dv-clear" disabled={!!busy || !clearItems.length} onClick={()=>run("Clearing Trash…",async()=>{
+                    await d.emptyTrash(clearItems);
+                    show(null);
+                    say("Removed from Trash.");
+                  })}><Trash2 size={17}/>Clear Trash</button>
+                </div>
+              </>
+            )}
             {mode === "trash" && !share && (
               <>
                 <p>{trash.length ? "Restore to the original folder. Sharing stays off." : "Trash is empty."}</p>
+                {!!trash.length && <button className="dv-clear" disabled={!!busy} onClick={()=>{
+                  reviewTrash(d.trashSelection(trash));
+                  sheet("emptyTrash");
+                }}><Trash2 size={17}/>Clear Trash</button>}
                 {trash.map(item => (
                   <button key={item.id} className="dv-action" disabled={!!busy} aria-label={"Restore " + (item.alias ?? item.name)}
                     onClick={() => run("Restoring…", async () => {

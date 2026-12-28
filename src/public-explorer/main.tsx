@@ -1,5 +1,8 @@
 import {preparedBankCatalogState,readPreparedBankCatalog,prepareCarriedBankCatalog} from '../receiz/prepared-bank-catalog';
 import {PublicDocumentCapabilitiesContext,PublicDocumentFormatContext,PublicDocumentPulseContext,readPublicFirstFrame,type PublicFirstFrame} from '../core/public-document-format';
+import {restoreDisplayKai} from '../receiz/display-kai';
+import {refusesPublicMarketSelection} from '../receiz/public-market';
+import {retainedDiscoveredPublicCatalog} from '../receiz/asset-publication-adoption';
 import {adoptPublicMarketDocument} from '../receiz/usePublicMarket';
 import {publishMarketDisplaySource} from '../receiz/market-projection/display-source';
 import {publicMarketDocumentHistory,readPublicMarketDocumentSeed,preparePublicMarketDocumentSeed,preparePublicMarketSeedText,type PublicMarketDocumentSeed} from '../receiz/public-market-document-seed';
@@ -19,7 +22,7 @@ import {publicRuntimeRoot,usePublicRuntimeActive} from '../core/public-runtime';
 type ProfileOpening=CarriedProfileFrame&{completion:Promise<boolean>};
 type ExplorerDocument={opening?:ProfileOpening;asset?:PublicMarketItem;unavailableAssetId?:string;frame?:PublicFirstFrame;profileSource?:boolean;prepared:PublicMarketDocumentSeed|null;path?:string;mountedBeforeNavigationFrom?:string;reconcilePath?:boolean};
 function PublicExplorerRoot({prepared,path,mountedBeforeNavigationFrom,reconcilePath=false,asset,unavailableAssetId,frame,profileSource=false,opening}:ExplorerDocument){
- const active=usePublicRuntimeActive('explore'),[initial,setInitial]=useState(!!prepared||!!asset||profileSource),entryPath=prepared?path??'/'+prepared.path+'/':undefined;
+ const active=usePublicRuntimeActive('explore'),[initial,setInitial]=useState(!mountedBeforeNavigationFrom&&(!!prepared||!!asset||profileSource)),entryPath=prepared?path??'/'+prepared.path+'/':undefined;
  useEffect(()=>{setInitial(false);if(!reconcilePath||!entryPath||entryPath===location.pathname)return;let alive=true;queueMicrotask(()=>{if(alive)dispatchEvent(new Event('receiz-bank:surface'));});return()=>{alive=false;};},[]);
  const [openingProfile,setOpeningProfile]=useState(opening?.profile);
  useEffect(()=>{if(!opening)return;let alive=true;void opening.completion.then(adopted=>{if(alive&&adopted)setOpeningProfile(undefined);});return()=>{alive=false;};},[opening]);
@@ -55,7 +58,10 @@ function mountResolvedPublicDocument(root:HTMLElement,prepared:PublicMarketDocum
  const initialDocument=initialDocumentEntry&&root===document.querySelector<HTMLElement>('[data-public-runtime="explore"]');initialDocumentEntry=false;
  if(prepared)adoptResolvedPublicDocument(prepared,initialDocument);
  const profileEntry=!!prepared&&root.hasAttribute('data-public-profile-entry'),profilePath=profileEntry&&profilePageUsername(location.pathname)?location.pathname:undefined;
- const current=preparedBankCatalogState(),selected=profileEntry?(current.value??current.carried)?.seed??prepared:prepared;
+ // A stale template cannot override an accepted inventory, even for a
+ // single React commit. Route and mounted bank state stay intact.
+ const newer=prepared&&!profileEntry&&refusesPublicMarketSelection(prepared.catalog,retainedDiscoveredPublicCatalog());
+ const current=preparedBankCatalogState(),selected=newer?null:profileEntry?(current.value??current.carried)?.seed??prepared:prepared;
  const profileSource=!!opening||root.hasAttribute('data-public-profile-source');
  const id=root.hasAttribute('data-public-asset-rendered')?assetPageId(location.pathname):null,frame=opening?.format??(id||profileSource?readPublicFirstFrame(root):null),asset=id&&frame?assetPageSeed(id)??undefined:undefined;
  const pathAssetId=assetPageId(location.pathname),unavailableAssetId=pathAssetId&&root.dataset.publicAssetUnavailable===encodeURIComponent(pathAssetId)?pathAssetId:undefined;
@@ -63,7 +69,7 @@ function mountResolvedPublicDocument(root:HTMLElement,prepared:PublicMarketDocum
  // Hydrate the actual profile prepared from this exact carried family.
  // A newer held selection replaces an older document without reviving it.
  const exactFrame=!root.dataset.ledgerExploreFrame||root.dataset.ledgerExploreFrame===prepared?.generation;
- const hydrate=exactFrame&&(!!asset||profileSource&&!!frame||!!prepared&&(!profileEntry||root.hasAttribute('data-public-profile-rendered')&&selected===prepared));
+ const hydrate=!newer&&exactFrame&&(!!asset||profileSource&&!!frame||!!prepared&&(!profileEntry||root.hasAttribute('data-public-profile-rendered')&&selected===prepared));
  const renderer=hydrate?hydrateRoot(root,content,{identifierPrefix:'public-explore-'}):createRoot(root,{identifierPrefix:'public-explore-'});roots.set(root,renderer);if(!hydrate)flushSync(()=>renderer.render(content));return renderer;
 }
 /** Only a new Explore reader needs its data. Opening the page has already
@@ -109,6 +115,9 @@ async function attachLedgerExploreFrame(root:HTMLElement){
 export function mountPublicDocument(root=publicRuntimeRoot('explore')){
  const mounted=roots.get(root);if(mounted)return mounted;
  const held=preparingRoots.get(root);if(held)return held;
+ // Restore the SDK's existing local observation alongside seed decoding.
+ // No live request, authority change or wait on the entry path.
+ void restoreDisplayKai().catch(()=>{});
  if(root.dataset.ledgerExploreFrame){
   const pending=attachLedgerExploreFrame(root).finally(()=>preparingRoots.delete(root));
   preparingRoots.set(root,pending);return pending;

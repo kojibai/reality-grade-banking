@@ -684,3 +684,23 @@ it('does not reapply identical bundled history on complete cold reopen, and stil
   await observe(async()=>{expect(cache.seed).toHaveBeenCalledOnce();});
  }
 });
+
+it('requests only additions after a completed head and keeps the previous sequence on failure',async()=>{
+ const seen:(string|undefined)[]=[];
+ network.read.mockImplementation(async(source:PublicSource,_cursor?:string,_signal?:AbortSignal,after?:string)=>{
+  if(source!=='actions')return page(source);
+  seen.push(after);
+  if(seen.length===2)throw Error('offline');
+  const seq=seen.length===1?41:44;
+  return parsePublicNetworkPage('actions',{ok:true,actions:after==='44'?[]:[{id:'action-'+seq,seq,actionKind:'auth.login.receiz_id',entryHash:'a'.repeat(64)}]});
+ });
+ await observe(async read=>{
+  expect(read().sources.actions.complete).toBe(true);
+  await act(async()=>{await read().refresh();});
+  expect(read().records.some(record=>record.sourceId==='action-41')).toBe(true);
+  await act(async()=>{await read().refresh();});
+  await act(async()=>{await read().refresh();});
+  expect(seen).toEqual([undefined,'41','41','44']);
+  expect(read().records.filter(row=>row.source==='actions').map(row=>row.sourceId).sort()).toEqual(['action-41','action-44']);
+ });
+});

@@ -707,3 +707,19 @@
   border:1px solid var(--accent);box-shadow:0 10px 34px #06163340;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:600;
 }
+
+.dv dialog button.dv-clear {
+  min-height: 44px;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 14px;
+  color: color-mix(in srgb, var(--ink) 44%, #f14349);
+  background: color-mix(in srgb, #ef4545 8%, var(--raised));
+  font-weight: 600;
+}
+.dv dialog .dv-pair button.dv-clear {
+  background: #ad2531;
+  color: white;
+}
+.dv dialog button.dv-clear:active { transform: scale(.98); }

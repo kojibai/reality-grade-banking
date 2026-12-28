@@ -69,3 +69,32 @@ it('prices Analytics from the held Market pulse, advancing once per displayed pu
     expect(seen.at(-1)).toBe(head+20);
   }finally{act(()=>root.unmount());vi.restoreAllMocks();vi.doUnmock('../node_modules/@receiz/sdk/dist/v124Kai.js');}
 });
+
+it('advances a held Market captured ahead of a stationary observation, then follows a newer Kai reading without a reload',async()=>{
+  vi.useFakeTimers();
+  let elapsed=0;
+  vi.spyOn(performance,'now').mockImplementation(()=>elapsed);
+  const kai=await import('../src/receiz/display-kai');
+  const {parseMarketCapSource}=await import('../src/receiz/market-projection/source');
+  const {publishMarketDisplaySource}=await import('../src/receiz/market-projection/display-source');
+  const {usePublicMarket}=await import('../src/receiz/usePublicMarket');
+  const source=parseMarketCapSource(sourceFile),head=source.serverPulse+70000;
+  let observed=BigInt(head-100)*1_000_000n;
+  vi.spyOn(kai,'observedKaiMicro').mockImplementation(()=>observed);
+  publishMarketDisplaySource({...source,serverPulse:head});
+  const fetch=vi.fn().mockRejectedValue(Error('offline'));vi.stubGlobal('fetch',fetch);
+  const root=createRoot(document.createElement('div'));
+  let pulse=0;
+  function Probe(){pulse=usePublicMarket(true,true).pulse;return null;}
+  try{
+    await act(async()=>root.render(<Probe/>));
+    expect(pulse).toBe(head);
+    const reads=fetch.mock.calls.length;
+    await act(async()=>{elapsed=6000;await vi.advanceTimersByTimeAsync(6000);});
+    expect(pulse).toBe(head+1);
+    observed=BigInt(head+25)*1_000_000n;
+    await act(async()=>window.dispatchEvent(new Event('pageshow')));
+    expect(pulse).toBe(head+25);
+    expect(fetch.mock.calls.length).toBe(reads);
+  }finally{act(()=>root.unmount());vi.restoreAllMocks();}
+});

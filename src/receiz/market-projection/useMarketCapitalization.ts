@@ -24,7 +24,7 @@ function restore(): MarketHistorySnapshot {
   return fallback;
 }
 type WorkerInput={source:{ok:true;marketCapProjection:MarketCapSource};history:MarketHistorySnapshot;catalog:PublicMarketPricingCatalog|null;pulse:number};
-export function useMarketCapitalization(period: ChartPeriod, active: boolean,catalog:PublicMarketCatalog|null=null,sourceActive=active,initialHistory?:MarketHistorySnapshot,directoryPulse?:number) {
+export function useMarketCapitalization(period: ChartPeriod, active: boolean,catalog:PublicMarketCatalog|null=null,sourceActive=active,initialHistory?:MarketHistorySnapshot,directoryPulse?:number,marketPulse?:number) {
   const preparedState=useSyncExternalStore(subscribePreparedBankCatalog,preparedBankCatalogState,preparedBankCatalogState),candidate=preparedState.value??preparedState.carried,cachedConflict=!!candidate?.fromCache&&!!catalog?.complete&&candidate.seed.catalog!==catalog,bank=!cachedConflict&&preparedBankCatalogEnabled()&&(sourceActive||preparedState.phase!=='idle'),packet=bank?preparedState.value:null,carried=bank?preparedState.carried:null,display=packet??carried,family=display??(sourceActive&&!cachedConflict?candidate:null),awaitingPrepared=bank&&preparedState.phase!=='fallback'&&!display;
   const preparedHistory=initialHistory??display?.history??(()=>{const seed=readPublicMarketDocumentSeed(),carried=seed&&publicMarketDocumentHistory(seed);return carried?.historyPolicy===SHARE_MARKET_HISTORY_POLICY?carried:undefined;})();
   const [history,setHistory]=useState<MarketHistorySnapshot|null>(()=>preparedHistory??restore()),[fallbackSource,setFullSource]=useState<MarketCapSource|null>(retainedMarketDisplaySource),[sample,setPulse]=useState(()=>marketDisplayPulse()),[status,setStatus]=useState<'cached'|'live'|'unavailable'>('cached');
@@ -33,7 +33,10 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
   // the elapsed session from that reading while the SDK is unavailable.
   const directory=directoryPulse!==undefined;
   const [readDirectory]=useState(()=>directory?liveDisplaySource():null);
-  const pulse=Math.max(sample,directoryPulse??0);
+  // Market already samples its display source for rows and balances. Use that
+  // exact tick for the chart without a second timer or another SDK restore.
+  const shared=marketPulse!==undefined;
+  const pulse=marketPulse??Math.max(sample,directoryPulse??0);
   useLayoutEffect(()=>{
     if(active&&readDirectory&&directoryPulse!==undefined){
       const next=Number(readDirectory(directoryPulse)/1_000_000n);
@@ -76,7 +79,7 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
     }else if(!pendingPrepared&&!display&&!history){const restored=preparedHistory??restore();heldHistory.current=restored;setHistory(restored);}
   },[family?.seed,pendingPrepared,history,preparedHistory]);
   useEffect(()=>{
-    if(!active)return;
+    if(!active||shared)return;
     let disposed=false;
     const update=()=>{
       if(disposed||document.visibilityState!=='visible')return;
@@ -90,7 +93,7 @@ export function useMarketCapitalization(period: ChartPeriod, active: boolean,cat
     else update();
     const interval=setInterval(update,1000);document.addEventListener('visibilitychange',update);window.addEventListener('focus',update);window.addEventListener('pageshow',update);
     return()=>{disposed=true;clearInterval(interval);document.removeEventListener('visibilitychange',update);window.removeEventListener('focus',update);window.removeEventListener('pageshow',update);};
-  },[active,readDirectory]);
+  },[active,readDirectory,shared]);
   useEffect(() => {
     if (!sourceActive) return;
     if(family||preparedState.bootstrapping)return;

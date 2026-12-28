@@ -43,18 +43,40 @@ export function priorOriginalAuthorshipPricing(before:PublicMarketPricingCatalog
  * in one transition. Compare the survivors at the held membership, including
  * any valid authorship upgrades. This catalog is only a pricing comparison:
  * the selected catalog alone supplies the new close and visible membership. */
-export function priorSelectionPricing(before:PublicMarketPricingCatalog,selected:PublicMarketPricingCatalog):PublicMarketPricingCatalog|null{
+type SelectedPricing=PublicMarketPricingCatalog & Pick<import('../public-market').PublicMarketCatalog,'selection'>;
+export function priorSelectionPricing(before:SelectedPricing,selected:SelectedPricing):PublicMarketPricingCatalog|null{
  if(!before.complete||!selected.complete)return null;
  const next=new Map(selected.items.map(item=>[item.id,item]));
  const known=new Set(before.items.map(item=>item.id));
  if(next.size!==selected.items.length||known.size!==before.items.length)return null;
  const removed=before.items.filter(item=>!next.has(item.id));
- if(!removed.length||removed.some(item=>item.category!=='proof'))return null;
+ if(removed.some(item=>item.category!=='proof'))return null;
  for(const item of selected.items){
   if(!known.has(item.id)&&(item.category!=='proof'||!item.livePulseSeed))return null;
  }
- const held={...selected,items:before.items.map(item=>next.get(item.id)??item)};
- return priorOriginalAuthorshipPricing(before,held)??held;
+ // Receiz also projects the creator's current account status separately
+ // from an Original's PBI signature. Compare the previous pricing flag only
+ // for an ordered successor of the exact same proof and owner. The new
+ // close always uses the selected flag. Never promote a missing PBI.
+ const a=before.selection,b=selected.selection;
+ const ordered=a&&b&&a.provider===b.provider&&a.sequence<b.sequence;
+ let changed=false;
+ const held={...selected,items:before.items.map(old=>{
+  const item=next.get(old.id)??old,seed=item.livePulseSeed,prior=old.livePulseSeed;
+  if(!ordered||!seed||!prior||seed.creatorVerified===prior.creatorVerified)return item;
+  if(old.category!=='proof'||item.category!=='proof'||old.assetId!==item.assetId||
+   !old.ownerIdentity?.userId||old.ownerIdentity.userId!==item.ownerIdentity?.userId||
+   !old.ownerUsername||old.ownerUsername!==item.ownerUsername||
+   old.hasPbiSignature!==false||item.hasPbiSignature!==false||old.pbiReceiptHash||item.pbiReceiptHash||
+   !same(pricingSeed(prior),pricingSeed({...seed,creatorVerified:prior.creatorVerified})))return item;
+  const left=old.proofManifestSource,right=item.proofManifestSource;
+  if(!samePublication(old,item)&&!(left&&right&&!old.originalDigest&&!item.originalDigest&&
+   !left.media&&!right.media&&left.claimHashHex&&left.proof&&left.code&&left.pulse&&left.verifyPath&&
+   same({...left,recordMediaSha256Hex:undefined},{...right,recordMediaSha256Hex:undefined})))return item;
+  changed=true;
+  return {...item,livePulseSeed:prior};
+ })};
+ return priorOriginalAuthorshipPricing(before,held)??(removed.length||changed?held:null);
 }
 
 /** Whole-pulse quantity intervals and exact-price anchors of the existing share

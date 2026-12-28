@@ -17,6 +17,9 @@ export function ledgerDisplayPulse(carried:number){
  return micro===undefined?carried:Math.max(carried,Number(micro/1_000_000n));
 }
 
+// A validator is only a transfer hint for this exact verified review.
+// Never carry it across different originals or use it to admit any bytes.
+const validators=new WeakMap<PublicLedgerFileReview,string>();
 let pending:Promise<PublicLedgerFileReview|null>|null=null;
 let heldRead:Promise<PublicLedgerFileReview|null>|null=null;
 export function readHeldPublicLedger(){
@@ -50,21 +53,28 @@ export function synchronizePublicLedger():Promise<PublicLedgerFileReview|null>{
  if(pending)return pending;
  const operation=(async()=>{
   const held=await readHeldPublicLedger();
+  const validator=held&&validators.get(held);
   let response:Response;
-  try{response=await fetch('/api/bank/ledger-proof',{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30_000)});}catch{return retainDisplay(held);}
+  try{response=await fetch('/api/bank/ledger-proof',{...(validator?{headers:{'If-None-Match':validator}}:{}),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30_000)});}catch{return retainDisplay(held);}
   if(!response.ok)return retainDisplay(held);
+  const tag=response.headers.get('etag');
+  const remember=(review:PublicLedgerFileReview)=>{
+    if(tag&&/^"[a-f0-9]{64}"$/.test(tag))validators.set(review,tag);
+    return retainDisplay(review);
+  };
   const wire:PublicLedgerSource=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readPublicLedgerBytes(response,24*1024*1024)));
   const {heldPublicLedgerFile,openPublicLedgerSource}=await import('./public-ledger-proof');
   // A claimed digest alone is insufficient. Reuse only the entire exact wire
   // already held beneath canonical verification, including its original bytes.
   const source=held&&heldPublicLedgerFile(held).source;
-  if(source&&wire&&typeof wire==='object'&&Object.keys(wire).length===6&&Object.entries(source).every(([key,value])=>wire[key as keyof PublicLedgerSource]===value))return retainDisplay(held);
+  if(source&&wire&&typeof wire==='object'&&Object.keys(wire).length===6&&Object.entries(source).every(([key,value])=>wire[key as keyof PublicLedgerSource]===value))return remember(held);
   const opened=await openPublicLedgerSource(wire),{retainPublicLedgerReview}=await import('./public-ledger-retention');
   let retained:PublicLedgerFileReview;
   try{retained=await retainPublicLedgerReview(opened);}catch(error){
    if(error instanceof Error&&error.message==='PUBLIC_LEDGER_LOCAL_STORAGE_UNAVAILABLE')return opened;
    throw error;
   }
+  if(retained.artifactSha256===opened.artifactSha256&&heldPublicLedgerFile(retained).source?.exactBytesB64u===wire.exactBytesB64u)return remember(retained);
   return retainDisplay(retained);
  })();
  pending=operation;

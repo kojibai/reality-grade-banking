@@ -78,6 +78,9 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
   const retainedCache=useRef<Promise<PublicNetworkCache|null>|null>(null);
   const [initialAnchors]=useState(()=>({...Object.fromEntries((initialSnapshot?.coverage??[]).filter(row=>row.complete).map(row=>[row.source,new Set(row.anchorIds??initialSnapshot!.records.filter(record=>record.source===row.source).map(record=>record.id))])),...(initialProofs?{proofs:new Set(initialProofs.records.map(row=>row.id))}:{})}) as Partial<Record<PublicSource,Set<string>>>);
   const completeAnchors = useRef(initialAnchors);
+  // Only a completed mounted read establishes an incremental watermark.
+  // Retained partial pages and late restoration must still close their gaps.
+  const actionHead=useRef<string|undefined>(undefined);
   const historyCursors = useRef<Record<PublicSource, Set<string>>>({ actions: new Set(), wallet: new Set(), graph: new Set(), proofs: new Set() });
   // Source capture dates order public display membership only. An older or
   // undated response cannot reopen visibility removed by a newer dated read.
@@ -118,6 +121,10 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
     // never clears first paint, and subsequent reads keep normal head polling.
     const upgradeTrades=inspectHistory&&source==='actions'&&phase==='head'&&inspectionVersion.current<5;
     const repairTargets=new Set(upgradeTrades?rows.current.filter(row=>row.source==='actions'&&ledgerAssetTradeSide(row)&&!ledgerAssetTrade(row)?.tradeId).map(row=>row.id):[]);
+    const actionRefresh=phase==='head'&&source==='actions';
+    const afterSeq=actionRefresh&&before.complete&&prefix&&!repairTargets.size? actionHead.current:undefined;
+    let nextActionHead=Number(afterSeq??0);
+    const addedIds:string[]=[];
     const repairCycle=inspectHistory&&source==='actions'&&phase==='head'?{targets:repairTargets,seen:new Set<string>()}:null;
     if(repairCycle)activeTradeRepair.current=repairCycle;
     const visited = phase === 'head' ? new Set<string>() : historyCursors.current[source];
@@ -130,7 +137,8 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
     try {
       for (;;) {
         if (cursor && visited.has(cursor)) throw new Error('Public source repeated a cursor.');
-        const page = await readPublicNetworkPage(source, cursor, controller.signal);
+        const page = afterSeq ? await readPublicNetworkPage(source,cursor,controller.signal,afterSeq)
+          : await readPublicNetworkPage(source, cursor, controller.signal);
         if (controller.signal.aborted) return;
         // A confirmed membership delivered by the publication reader is newer
         // than an already-running pre-publication proof request.
@@ -142,13 +150,20 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
         if(source==='graph'&&Number.isFinite(observed)&&observed<(sourceState.current.graph.observedAt??0))return;
         if (cursor) visited.add(cursor);
         if (page.nextCursor && (page.nextCursor === cursor || visited.has(page.nextCursor))) throw new Error('Public source repeated a cursor.');
+        if(actionRefresh){
+          for(const record of page.records){
+            const seq=Number(record.details?.seq);
+            if(Number.isSafeInteger(seq)&&seq>nextActionHead)nextActionHead=seq;
+          }
+          if(afterSeq)for(const record of page.records)addedIds.push(record.id);
+        }
         const reachedHeld = page.records.some(row => existing.has(row.id));
         for(const row of page.records){repairTargets.delete(row.id);repairCycle?.seen.add(row.id);}
         const extending=phase==='head'&&(existing.size>0&&!reachedHeld||repairTargets.size>0)&&!page.complete&&!!page.nextCursor&&['actions','wallet'].includes(source);
         if(phase==='head'&&cursor){
           for(const record of page.records)backfill.push(record);
         }else{
-          append(source,page.records,phase==='head'&&page.complete&&['graph','proofs'].includes(source));
+          if(!afterSeq||page.records.length)append(source,page.records,phase==='head'&&page.complete&&['graph','proofs'].includes(source));
           if(phase==='head'){
             headObservedAt=Number.isFinite(observed)?observed:Date.now();
             capture(new Date(headObservedAt).toISOString());
@@ -165,7 +180,10 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
           observedAt: headObservedAt, cursor: complete ? null : phase === 'head' && existing.size && before.cursor ? before.cursor : page.nextCursor, busy: false,
           ...((phase==='head'||complete)?{historyObservedAt:undefined}:{}),
           error: source === 'proofs' && !page.complete ? 'Public showcase collection is incomplete.' : null });
-        if (complete) completeAnchors.current[source] = new Set(rows.current.filter(row => row.source === source).map(row => row.id));
+        if(actionRefresh)actionHead.current=complete&&nextActionHead>0?String(nextActionHead):undefined;
+        if(complete&&afterSeq&&prefix){
+          for(const id of addedIds)prefix.add(id);
+        }else if(complete) completeAnchors.current[source] = new Set(rows.current.filter(row => row.source === source).map(row => row.id));
         break;
       }
     } catch (cause) {
@@ -200,7 +218,10 @@ export function usePublicNetwork(active = true, initialSnapshot?:PublicNetworkCa
   const refresh = useCallback(async (inspectHistory=true) => {
     const controller=lifetime.current;if(!controller||controller.signal.aborted)return;
     lastRefresh.current=Date.now();
-    await Promise.allSettled([...PUBLIC_SOURCES.map(source => readSource(source, 'head',inspectHistory)),synchronizePublicLedger().then(review=>adoptOriginal(review,controller))]);
+    // Optional publication has its own verifier and lifetime. A slow or
+    // undisclosed full export cannot block a completed public activity read.
+    void synchronizePublicLedger().then(review=>adoptOriginal(review,controller)).catch(()=>{});
+    await Promise.allSettled(PUBLIC_SOURCES.map(source => readSource(source, 'head',inspectHistory)));
   }, [readSource,adoptOriginal]);
   const loadMore = useCallback(async () => { await Promise.allSettled(PUBLIC_SOURCES.map(source => readSource(source, 'older'))); }, [readSource]);
   useEffect(() => {

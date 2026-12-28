@@ -4,7 +4,7 @@ import {readPublicMarketDocumentSeed,type PublicMarketDocumentSeed} from './publ
 import {compatibleShareInventory,mergeShareInventory} from './market-share-inventory';
 import {retainPublicMomentManifest} from './public-asset-manifest';
 import { useCallback, useEffect, useMemo, useRef, useState,useSyncExternalStore,type SetStateAction } from 'react';
-import {marketDisplayPulse} from './market-projection/market-display-pulse';
+import {liveDisplaySource,marketDisplayPulse} from './market-projection/market-display-pulse';
 import {restoreDisplayKai} from './display-kai';
 import { fetchPublicSports, mergePublicSports,retainPublicSportsInput,readStoredPublicSportsInput,restorePublicSportsInput,retainSelectedPublicSportsInput } from './public-sports';
 import { fetchPublicMarket,observePublicMarketMembership, refusesPublicMarketSelection, rememberPublicMarketResponse, retainPublicMarket, retainPublicProfileHeaders, reusePublicMarketResponse, fetchPublicQuotes, readRetainedPublicQuotes, mergePublicQuotes, parsePublicMarket, rememberPublicOriginalLocators, retainPublicArtwork, validatePublicQuotes, type PublicMarketCatalog } from './public-market';
@@ -154,7 +154,16 @@ function selectedMembershipObservation(catalog:PublicMarketCatalog|null,signal:A
 export function usePublicMarket(active = true, displayActive = active, selectedItemId?:string|null|ReadonlySet<string>, prepareProfileDisplay=false, hasCarriedProfileFrame=false, standaloneProof=false) {
   const preparedSnapshot=useSyncExternalStore(active||displayActive?subscribePreparedBankCatalog:inactiveCatalog,preparedBankCatalogState,preparedBankCatalogState);
   const pricingSource=useMarketDisplaySource(),[observedPulse,setPulse]=useState(()=>marketDisplayPulse(0));
-  const pulse=Math.max(observedPulse,pricingSource?.serverPulse??0,(preparedSnapshot.value??preparedSnapshot.carried)?.seed.asOfPulse??0);
+  const carriedPulse=Math.max(pricingSource?.serverPulse??0,(preparedSnapshot.value??preparedSnapshot.carried)?.seed.asOfPulse??0);
+  const pulse=Math.max(observedPulse,carriedPulse);
+  // Advance from the newest held display coordinate even if the recovered
+  // reading is older. This never issues a pulse or changes execution authority.
+  const [readDisplay]=useState(()=>liveDisplaySource());
+  const displayFloor=useRef(carriedPulse);
+  useEffect(()=>{
+    displayFloor.current=Math.max(displayFloor.current,carriedPulse);
+    if(displayActive)readDisplay(displayFloor.current);
+  },[carriedPulse,displayActive,readDisplay]);
   // Profile display subscribes to existing public state without activating
   // Market polling. A genuinely missing local collection uses its shipped
   // reader once; available RAM/cache state never waits for this restoration.
@@ -336,7 +345,12 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
   useEffect(()=>{
     if(!followPulse)return;
     let alive=true;
-    const update=()=>{if(alive&&document.visibilityState==='visible')setPulse(marketDisplayPulse);};
+    const update=()=>{
+      if(!alive||document.visibilityState!=='visible')return;
+      const next=Number(readDisplay(displayFloor.current)/1_000_000n);
+      setPulse(previous=>Math.max(previous,next));
+    };
+    update();
     void restoreDisplayKai().then(update,()=>{});
     const timer=setInterval(update,1000);
     document.addEventListener('visibilitychange',update);
@@ -348,7 +362,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
       window.removeEventListener('pageshow',update);
       window.removeEventListener('focus',update);
     };
-  },[followPulse]);
+  },[followPulse,readDisplay]);
   // The dock changes which prices we show, not the operands. Keep only this
   // pulse's full projection, and never build it for an account-only read.
   const pricing=active&&displayActive&&pulse>0;

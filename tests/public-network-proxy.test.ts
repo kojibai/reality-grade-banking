@@ -64,3 +64,16 @@ it('projects Ledger proofs from native complete membership without waiting for a
  const fetcher=vi.fn<typeof fetch>(async input=>new URL(String(input)).searchParams.has('representation')?Response.json({ok:true,transport:{publicMembership:membership(0),publicOriginals:[]}},{headers:selectedHeaders}):Response.json(raw));vi.stubGlobal('fetch',fetcher);
  try{const result=await read('proofs');expect(parsePublicNetworkPage('proofs',result).records.map(row=>row.sourceId)).toEqual(['held','accepted-new']);expect(fetcher).toHaveBeenCalledOnce();expect(String(fetcher.mock.calls[0][0])).toBe('https://receiz.com/api/market/public-membership');}finally{vi.unstubAllGlobals();}
 });
+
+it('passes a bounded action sequence to the SDK without mixing callers or other sources',async()=>{
+ const path='/api/bank/public-network?source=actions&afterSeq=52';
+ expect(parsePublicNetworkRequest(path)).toEqual({source:'actions',afterSeq:'52'});
+ for(const invalid of [path+'&afterSeq=53',path+'x',path+'000000000000000',path.replace('actions','wallet')])expect(parsePublicNetworkRequest(invalid)).toBeNull();
+ const request=vi.fn<typeof fetch>(async()=>Response.json({ok:true,actions:[],nextCursor:null}));
+ vi.stubGlobal('fetch',request);
+ try{
+  await Promise.all(['52','53','52'].map(afterSeq=>readSharedPublicSource('actions',undefined,undefined,{fresh:true,afterSeq})));
+  expect(request.mock.calls.every(([url])=>new URL(String(url)).searchParams.get('rollup')==='0')).toBe(true);
+  expect(request.mock.calls.map(([url])=>new URL(String(url)).searchParams.get('afterSeq')).sort()).toEqual(['52','53']);
+ }finally{vi.unstubAllGlobals();}
+});

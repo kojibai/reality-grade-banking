@@ -8,7 +8,7 @@ import {ledgerRecordTitle,type LedgerPaymentGroup} from '../../receiz/ledger-pay
 import {ledgerRecordedTime} from '../../receiz/ledger-inspection';
 import {readPublicCurrencyActivity} from '../../receiz/currency-ledger-view';
 import type {usePrivateHistory} from '../../receiz/usePrivateHistory';
-import {CurrencyMark} from '../../components/CurrencyMark';
+import {LedgerCurrencyArtwork} from './LedgerCurrency';
 import {NeuronGlyph} from '../messages/NeuronGlyph';
 import {LedgerPages} from './LedgerPages';
 
@@ -53,7 +53,7 @@ const ActivitySummary=memo(function ActivitySummary({group,row,dates}:{
  const when=ledgerRecordedTime(group.record);
  const at=when?Date.parse(when):NaN;
  return <>
-   {id===neuronAssetId?<span className="asset-mark"><NeuronGlyph/></span>:symbol?<CurrencyMark symbol={symbol}/>:null}
+   {row.currency?<LedgerCurrencyArtwork currency={row.currency}/>:id===neuronAssetId?<span className="asset-mark"><NeuronGlyph/></span>:null}
    <span className="row-copy"><strong>{title}{symbol?' '+symbol:''}</strong>
      <span>{Number.isFinite(at)?dates.format(at):'Date unavailable'}</span></span>
    <span className="currency-quote">{quantity&&symbol&&<strong>{formatCurrencyUnits(quantity)} {symbol}</strong>}
