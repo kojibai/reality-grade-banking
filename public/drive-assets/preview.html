@@ -4,14 +4,61 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; worker-src blob:; style-src 'unsafe-inline' data:; img-src blob: data:; media-src blob: data:; font-src data:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
 <script>
 // Only an opaque, script-only sandbox can receive a file. Send a private
-// one-use port to the embedding origin. No file bytes go into a URL.
+// per-view port to the embedding origin. No file bytes go into a URL.
 if (parent !== window && self.origin === "null") {
   const channel = new MessageChannel();
   const policy = document.querySelector("meta[http-equiv]").outerHTML;
   channel.port1.onmessage = ({data}) => {
-    channel.port1.close();
+    channel.port1.onmessage = null;
     if (typeof data !== "string") return;
     document.open();
+    // The app sends video only after approval in the trusted window. The
+    // file receives a normal canvas MediaStream, never hardware permission.
+    const getUserMedia = async ({video, audio} = {}) => {
+      if (!video || audio || !navigator.userActivation?.isActive)
+        throw new DOMException("Tap the camera control to request video only.", "NotAllowedError");
+      const facing = video.facingMode;
+      const side = facing?.ideal || facing?.exact || facing;
+      const {port1, port2} = new MessageChannel();
+      return new Promise((resolve, reject) => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", {alpha:false});
+        let track;
+        function stop(reason) {
+          removeEventListener("pagehide", leave);
+          port1.postMessage("stop");
+          port1.close();
+          if (!track) {
+            reject(new DOMException(reason === "NotAllowedError" ? "Camera permission was not granted." : "Camera unavailable. Try again or choose a photo.", reason));
+          } else if (track.readyState === "live") {
+            MediaStreamTrack.prototype.stop.call(track);
+            if (reason) track.dispatchEvent(new Event("ended"));
+          }
+        }
+        const leave = () => stop();
+        addEventListener("pagehide", leave);
+        port1.onmessage = ({data}) => {
+          if (typeof data === "string") return stop(data);
+          try {
+            if (canvas.width !== data.width) canvas.width = data.width;
+            if (canvas.height !== data.height) canvas.height = data.height;
+            ctx.drawImage(data, 0, 0);
+            if (!track) {
+              const stream = canvas.captureStream();
+              track = stream.getVideoTracks()[0];
+              track.stop = leave;
+              resolve(stream);
+            }
+            port1.postMessage("drawn");
+          } catch { stop("NotReadableError"); }
+          finally { data.close(); }
+        };
+        channel.port1.postMessage(side === "environment" ? "environment" : "user", [port2]);
+      });
+    };
+    const devices = navigator.mediaDevices || {};
+    Object.defineProperty(devices, "getUserMedia", {value: getUserMedia, configurable:true});
+    Object.defineProperty(navigator, "mediaDevices", {value: devices, configurable:true});
     document.write('<!doctype html><meta name="referrer" content="no-referrer">' + policy + data);
     document.close();
   };

@@ -310,3 +310,55 @@ it('downloads the same named file from the shared row and preview using one nati
   act(()=>root.unmount());clicks.mockRestore();urls.mockRestore();vi.doUnmock('../src/drive/native');vi.unstubAllGlobals();
  }
 });
+
+it('asks once per HTML camera session, refuses duplicates and stops a late camera grant after closing',async()=>{
+ const {connectHtmlCamera}=await import('../src/drive/htmlCamera');
+ const {Window}=await import('happy-dom');
+ const host=new Window({url:'https://bankeiz.com/drive'});
+ const doc=host.document;
+ const frame=doc.createElement('iframe');
+ frame.title='Camera.html';
+ doc.body.append(frame);
+ const activation={isActive:false},confirm=vi.fn(()=>false);
+ let deliver!:(stream:unknown)=>void;
+ const getUserMedia=vi.fn(()=>new Promise(resolve=>{deliver=resolve;}));
+ Object.defineProperties(host.navigator,{userActivation:{value:activation},mediaDevices:{value:{getUserMedia}}});
+ Object.assign(host,{confirm,createImageBitmap:vi.fn()});
+ const track={stop:vi.fn(),addEventListener:vi.fn()};
+ const stream=Object.assign(new host.MediaStream(),{getTracks:()=>[track],getVideoTracks:()=>[track]});
+ const play=vi.spyOn(host.HTMLVideoElement.prototype,'play').mockResolvedValue();
+ const requestFrame=vi.fn();
+ Object.assign(host.HTMLVideoElement.prototype,{requestVideoFrameCallback:requestFrame});
+ const port={onmessage:undefined as unknown as (event:unknown)=>Promise<void>,close:vi.fn()};
+ const request=()=>port.onmessage({data:'environment',ports:[{postMessage:vi.fn(),close:vi.fn()}]});
+ const close=connectHtmlCamera(frame as unknown as HTMLIFrameElement,port as unknown as MessagePort);
+ try{
+  await request();
+  expect(confirm).not.toHaveBeenCalled();
+  activation.isActive=true;
+  await request();
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(getUserMedia).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  const pending=request();
+  await request();
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(getUserMedia).toHaveBeenCalledTimes(1);
+  expect(getUserMedia).toHaveBeenCalledWith({audio:false,video:expect.objectContaining({facingMode:{ideal:'environment'}})});
+  deliver(stream);await pending;
+  expect(play).toHaveBeenCalledTimes(1);
+  expect(requestFrame).toHaveBeenCalledTimes(1);
+  doc.querySelector('button')!.click();
+  expect(track.stop).toHaveBeenCalledTimes(1);
+  expect(doc.querySelector('button')).toBeNull();
+  const late=request();
+  expect(getUserMedia).toHaveBeenCalledTimes(2);
+  close();
+  deliver(stream);await late;
+  expect(track.stop).toHaveBeenCalledTimes(2);
+  expect(play).toHaveBeenCalledTimes(1);
+  expect(requestFrame).toHaveBeenCalledTimes(1);
+  expect(doc.querySelector('button')).toBeNull();
+  expect(port.close).toHaveBeenCalledTimes(1);
+ }finally{play.mockRestore();await host.happyDOM.close();}
+});

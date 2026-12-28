@@ -1,3 +1,4 @@
+import { connectHtmlCamera } from "./htmlCamera";
 import { useCallback, useEffect, useState } from "react";
 import type { Opened } from "./model";
 
@@ -7,12 +8,13 @@ const permissions = "camera 'none'; microphone 'none'; geolocation 'none'; payme
 
 function runPage(frame: HTMLIFrameElement, html: string) {
   const host = frame.ownerDocument.defaultView!;
+  let disconnect: (() => void) | undefined;
   function receive(event: MessageEvent) {
     if (event.source !== frame.contentWindow || event.origin !== "null" ||
         event.data !== "drive-html-preview" || event.ports.length !== 1) return;
     dispose();
     event.ports[0].postMessage(html);
-    event.ports[0].close();
+    disconnect = connectHtmlCamera(frame, event.ports[0]);
   }
   const dispose = () => host.removeEventListener("message", receive);
   host.addEventListener("message", receive);
@@ -20,7 +22,7 @@ function runPage(frame: HTMLIFrameElement, html: string) {
   frame.referrerPolicy = "no-referrer";
   frame.allow = permissions;
   frame.src = new URL("/drive-assets/preview.html", location.origin).href;
-  return dispose;
+  return () => { dispose(); disconnect?.(); };
 }
 
 function HtmlPreview({html, name}: {html: string; name: string}) {
@@ -41,7 +43,8 @@ function HtmlPreview({html, name}: {html: string; name: string}) {
     tab.document.head.append(viewport);
     const frame = tab.document.createElement("iframe");
     frame.title = name;
-    frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
+    tab.document.body.style.cssText = "margin:0;height:100dvh;display:flex;flex-direction:column";
+    frame.style.cssText = "width:100%;flex:1;min-height:0;border:0";
     runPage(frame, html);
     tab.document.body.append(frame);
   }
