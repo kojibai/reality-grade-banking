@@ -935,9 +935,17 @@ export function createDrive(host: Host, share: string, update: () => void) {
     const n = heads(count).length;
     c.fillText(n + (n===1 ? " item" : " items") + "   ·   " + count.length + (count.length===1 ? " proof" : " proofs"), 540, 815);
     c.fillStyle="#9cdddb";
-    c.font="600 26px system-ui";
+    c.font="600 30px system-ui";
+    c.fillText("Files embedded in this PNG",540,907);
+    c.fillStyle="#b4d8ff";
+    c.font="600 20px system-ui";
     c.fillText("S E A L E D    /    P N G",540,965);
-    if (qr) c.drawImage(qr, canvas.width - 74 - qr.naturalWidth, canvas.height - 74 - qr.naturalHeight);
+    if (qr) {
+      const x = canvas.width - 74 - qr.naturalWidth;
+      c.drawImage(qr, x, canvas.height - 106 - qr.naturalHeight);
+      c.font="500 20px system-ui";
+      c.fillText("Scan to open",x + qr.naturalWidth / 2,997);
+    }
     const art = await new Promise<Blob>((yes, no) =>
       canvas.toBlob((b) => (b ? yes(b) : no(Error("Image export failed.")))),
     );

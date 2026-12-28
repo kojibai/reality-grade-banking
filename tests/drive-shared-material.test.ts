@@ -63,16 +63,17 @@ it('projects an uploaded file once, retains the exact original and reuses the in
   // native admission, custody, archive inspector and subsequent reopen are real.
   vi.stubGlobal('location',new URL('https://bankeiz.com/drive?share='+share+'&invitation=1#private'));
   const noop=()=>{};
+  const labels:string[]=[];
   let artwork:{input:Buffer;left:number;top:number}|undefined;
   vi.stubGlobal('Image',class{
     src='';
-    naturalWidth=188;
-    naturalHeight=188;
+    get naturalWidth(){return Number(/width="(\d+)"/.exec(atob(this.src.split(',')[1]))?.[1]);}
+    get naturalHeight(){return this.naturalWidth;}
     async decode(){if(!this.src.startsWith('data:image/svg+xml;base64,'))throw Error('Offline');}
   });
   const surface={
     createRadialGradient:()=>({addColorStop:noop}),beginPath:noop,roundRect:noop,fillRect:noop,
-    stroke:noop,fillText:noop,measureText:()=>({width:10}),
+    stroke:noop,fillText:(text:string)=>labels.push(text),measureText:()=>({width:10}),
     drawImage(image:{src:string},left:number,top:number){
       artwork={input:Buffer.from(image.src.split(',')[1],'base64'),left,top};
     },
@@ -85,6 +86,9 @@ it('projects an uploaded file once, retains the exact original and reuses the in
     },
   })});
   const image=await drive.backup(entry);
+  expect(labels).toContain("Files embedded in this PNG");
+  expect(labels).toContain("Scan to open");
+  expect(artwork?.left).toBe(1080-74-150);
   const raster=await sharp(Buffer.from(await image.arrayBuffer())).ensureAlpha().raw().toBuffer();
   expect(decode(new Uint8ClampedArray(raster),1080,1080)?.data).toBe('https://bankeiz.com/drive?share='+share);
   const mobile=await sharp(Buffer.from(await image.arrayBuffer())).resize(540).ensureAlpha().raw().toBuffer();

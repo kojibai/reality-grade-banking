@@ -6,6 +6,7 @@ import { shortLinkQr } from "../receiz/payment-qr";
 export async function driveQr(link: string) {
   const matrix = shortLinkQr(link);
   const n = matrix.length, edge = n + 8, middle = n / 2;
+  const side = n <= 37 ? 150 : 188;
   const dots: string[] = [];
   matrix.forEach((row, y) => row.forEach((dark, x) => {
     if (!dark || (y < 7 && (x < 7 || x >= n - 7)) || (y >= n - 7 && x < 7)) return;
@@ -17,7 +18,7 @@ export async function driveQr(link: string) {
     <rect x="1" y="1" width="5" height="5" rx="1" fill="${paper}"/>
     <rect x="2" y="2" width="3" height="3" rx=".75" fill="#095074"/>
   </g>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="188" height="188" viewBox="-5 -5 ${edge+2} ${edge+2}" fill="${ink}">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}" viewBox="-5 -5 ${edge+2} ${edge+2}" fill="${ink}">
     <rect x="-4.85" y="-4.85" width="${edge+1.7}" height="${edge+1.7}" rx="5.5" stroke="#87c7d7" stroke-width=".3"/>
     <rect x="-4" y="-4" width="${edge}" height="${edge}" rx="4.7" fill="${paper}"/>
     ${dots.join("")}
