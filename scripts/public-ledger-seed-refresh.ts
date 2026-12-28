@@ -171,22 +171,7 @@ function packLedger(input:ReturnType<typeof parsePublicNetworkCache>){
   }
   let offset=0;
   for(const rows of groups.values())for(const row of rows)wire.records[offset++]=row;
-  // Scope sharing to the local build seed. Every root, node key, order,
-  // coverage and distinct version survives. Public proof bytes never change.
-  const fundingNodes:unknown[]=[],indices=new Map<string,number>();
-  for(const row of wire.records){
-    if(row.source!=='wallet'||!row.details||typeof row.details!=='object'||!('fundingContext' in row.details))continue;
-    const context=row.details.fundingContext as {nodes?:Record<string,unknown>}|undefined;
-    if(!context?.nodes)continue;
-    const nodeRefs=Object.entries(context.nodes).map(entry=>{
-      const key=JSON.stringify(entry);
-      let index=indices.get(key);
-      if(index===undefined){index=fundingNodes.length;indices.set(key,index);fundingNodes.push(entry);}
-      return index;
-    });
-    Object.assign(row,{details:{...row.details,fundingContext:{...context,nodes:undefined,nodeRefs}}});
-  }
-  const raw=JSON.stringify(fundingNodes.length?{...wire,fundingNodes}:wire);
+  const raw=JSON.stringify(wire);
   if(Buffer.byteLength(raw)>rawLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');
   const bytes=gzipSync(raw,{level:9});
   if(bytes.length>seedLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');

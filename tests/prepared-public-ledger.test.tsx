@@ -7,7 +7,7 @@ import {renderToString} from 'react-dom/server';
 import {act,createElement} from 'react';
 import {hydrateRoot} from 'react-dom/client';
 import {describe,it,expect,vi,beforeEach,afterEach} from 'vitest';
-import {renderPreparedDependentDocument} from '../server/prepared-dependent-documents';
+import {preparePublicLedgerDocumentState,renderPreparedDependentDocument} from '../server/prepared-dependent-documents';
 import {readPublicLedgerDocumentSeed} from '../src/receiz/public-ledger-document-seed';
 import {PublicLedgerApp} from '../src/public-ledger/PublicLedgerApp';
 import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
@@ -131,6 +131,40 @@ describe('prepared public Ledger',()=>{
  it('retains every public field and explicit coverage anchor through the existing compact Ledger format',()=>{
   const normalized=parsePublicNetworkCache({...cache,records:Array.from({length:4},(_,index)=>({...Object.fromEntries(Object.entries(transaction).filter(([key])=>key!=='privateKey')),id:'wallet:existing-'+index,sourceId:'existing-'+index,details:{chakraDay:'Monday',actionScope:'public',sender:{username:'artist'},fundingCohorts:[]}})),coverage:[{source:'wallet',complete:true,anchorIds:['wallet:existing-0']}]}),packed=publicNetworkCacheWire(normalized);
   expect(parsePublicNetworkCache(packed)).toEqual(normalized);expect(packed.detailContexts.length).toBe(1);
+ });
+ it('keeps shared funding branches compact through renewal, projection and offline reopen',async()=>{
+  const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('NO_NETWORK'));
+  const wallet=(id:string,credit:string)=>{
+   const root={kind:'credit',id:credit.repeat(64)};
+   return {...transaction,id:'wallet:'+id,sourceId:id,details:{fundingContext:{
+    schema:'receiz.wallet.funding-context.v1',root,nodes:{['credit:'+root.id]:{ref:root,parents:[],amountUsdCents:'40'}},
+    coverage:{status:'complete',missing:[],continuations:[]},
+   }}};
+  };
+  const prepare=(records:ReturnType<typeof wallet>[])=>{
+   const raw={...cache,records};
+   const material=JSON.stringify({membership:JSON.parse(input().material).membership,ledgerCacheGzipB64u:gzipSync(JSON.stringify(raw)).toString('base64url')});
+   return {material,generation:createHash('sha256').update(material).digest('hex')};
+  };
+  const rows=[wallet('existing','a'),wallet('second','a')];
+  const first=prepare(rows),next=prepare([...rows,wallet('third','b')]);
+  const run=(value:typeof first)=>preparePublicLedgerDocumentState(value.material,value.generation);
+  const pending=run(first);
+  expect(run(first)).toBe(pending);
+  const held=await pending;
+  const financial=(state:typeof held)=>JSON.parse(gunzipSync(Buffer.from(state.packets[0].gzipB64u,'base64url')).toString());
+  expect(financial(held).fundingNodes).toHaveLength(1);
+  expect((await run(first)).packets).toBe(held.packets);
+  const changed=await run(next);
+  expect(financial(changed).fundingNodes).toHaveLength(2);
+  for(const [value,state] of [[first,held],[next,changed]] as const){
+   document.body.innerHTML=await renderPreparedDependentDocument({...input(),...value});
+   const reopened=await readPublicLedgerDocumentSeed();
+   const wallets=(rows:typeof state.snapshot.records)=>rows.filter(row=>row.source==='wallet');
+   expect(wallets(reopened!.snapshot.records)).toEqual(wallets(state.snapshot.records));
+   expect(wallets(reopened!.snapshot.records)).toHaveLength(value===first?2:3);
+  }
+  expect(fetch).not.toHaveBeenCalled();
  });
  it('reuses exact historical bytes when a later accepted generation adds only a new Original',async()=>{
   const first=input(true),htmlA=await renderPreparedDependentDocument(first),packet=(html:string)=>JSON.parse(html.match(/<script id="public-ledger-document-seed" type="application\/json">([\s\S]*?)<\/script>/)![1]);
