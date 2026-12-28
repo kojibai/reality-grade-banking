@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {gunzipSync,gzipSync} from 'node:zlib';
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import * as refresh from '../scripts/public-ledger-seed-refresh';
 import {parsePublicNetworkCache} from '../src/receiz/public-network-cache';
 import type {PublicRecord,PublicSource} from '../src/receiz/public-network';
@@ -99,4 +99,34 @@ it('aligns only selected missing claims once without refreshing or replacing hel
  await expect(refresh.alignOriginalClaims(next!.bytes,[{id:'film',livePulseSeed:{claimPulse:124}}],read)).rejects.toThrow('CONFLICT');
  expect(calls).toBe(1);
  await expect(refresh.alignOriginalClaims(held,selected,async()=>({ok:true,ledgerRows:[]}))).rejects.toThrow('PENDING');
+});
+
+it('uses the existing financial producer once on missing HTML, never on withdrawal or malformed data',async()=>{
+ const prepare=vi.fn(async()=>gzipSync(archive(nextCapture,[originalTrade,second])));
+ const missing=()=>new Response(null,{status:503});
+ const result=await refresh.refreshPublicLedgerSeed(missing(),held,prepare);
+ expect(prepare).toHaveBeenCalledTimes(1);
+ expect(result?.added).toBe(1);
+ expect(parsePublicNetworkCache(JSON.parse(gunzipSync(result!.bytes).toString())).records.map(row=>row.id).sort()).toEqual([originalTrade.id,second.id,proof.id].sort());
+ expect(await refresh.refreshPublicLedgerSeed(readiness(archive(nextCapture,[originalTrade,second])),result!.bytes,prepare)).toBeNull();
+ await expect(refresh.refreshPublicLedgerSeed(new Response(null,{status:503,headers:{'x-receiz-public-html-withdrawn':'1'}}),held,prepare)).rejects.toThrow();
+ await expect(refresh.refreshPublicLedgerSeed(new Response('bad'),held,prepare)).rejects.toThrow();
+ expect(prepare).toHaveBeenCalledTimes(1);
+ await expect(refresh.refreshPublicLedgerSeed(missing(),held,async()=>gzipSync(archive(nextCapture,[second])))).rejects.toThrow('HISTORY_CONFLICT');
+});
+
+it('stores identical funding nodes once, reopens every branch and rejects broken references',async()=>{
+ const root={kind:'credit',id:'a'.repeat(64)};
+ const wallet=(id:string,amountUsdCents:string)=>row('wallet',id,{details:{fundingContext:{
+  schema:'receiz.wallet.funding-context.v1',root,nodes:{['credit:'+root.id]:{ref:root,parents:[],amountUsdCents}},
+  coverage:{status:'complete',missing:[],continuations:[]},
+ }}});
+ const before=archive(nextCapture,[originalTrade,wallet('a','40'),wallet('b','40'),wallet('c','41')]);
+ const result=await refresh.refreshPublicLedgerSeed(readiness(before),held);
+ const wire=JSON.parse(gunzipSync(result!.bytes).toString());
+ expect(wire.fundingNodes).toHaveLength(2);
+ const wallets=(bytes:unknown)=>parsePublicNetworkCache(bytes).records.filter(row=>row.source==='wallet');
+ expect(wallets(wire)).toEqual(wallets(JSON.parse(before)));
+ wire.fundingNodes.pop();
+ expect(()=>wallets(wire)).toThrow('Invalid funding node reference');
 });

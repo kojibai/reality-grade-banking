@@ -8,10 +8,16 @@ import type {PublicLedgerFileReview} from './public-ledger-proof';
 
 export interface PublicNetworkCache { appliedSeed?:string; records: PublicRecord[]; capturedAt: string | null;inspectionVersion?:number;coverage: { source: PublicSource; complete: boolean; anchorIds?: string[]; observedAt?: number }[]; }
 export function parsePublicNetworkCache(input: unknown): PublicNetworkCache {
-  const value = input as { schema?: string; authority?: string; inspectionVersion?:unknown;records?: (PublicRecord&{detailsRef?:unknown})[]; detailContexts?:unknown[];capturedAt?: string; coverage?: PublicNetworkCache['coverage'] };
+  const value = input as { schema?: string; authority?: string; inspectionVersion?:unknown;records?: (PublicRecord&{detailsRef?:unknown})[]; detailContexts?:unknown[];fundingNodes?:unknown[];capturedAt?: string; coverage?: PublicNetworkCache['coverage'] };
   if (!value || value.schema !== 'receiz.bank.public-ledger-cache.v1' || value.authority !== 'public-source-projection' || !Array.isArray(value.records) || value.records.length > 100_000 || !Array.isArray(value.coverage)) throw new Error('A public-only discovery cache is required.');
   if(value.detailContexts!==undefined&&(!Array.isArray(value.detailContexts)||value.detailContexts.length>100000))throw Error('Public cache contains unsupported context.');
   const contexts=value.detailContexts?.map(readLedgerDetails);
+  const pool=value.fundingNodes;
+  if(pool!==undefined&&(!Array.isArray(pool)||pool.length>100_000))throw Error('Invalid funding node table.');
+  // Charge the expanded entries against the original decoded budget, even
+  // when a malformed archive repeats a large node across many small rows.
+  let remaining=64*1024*1024;
+  const sizes=new Map<number,number>();
   const records = value.records.map(row => {
     if (!row || row.authority !== 'public-source-projection' || !PUBLIC_SOURCES.includes(row.source) || typeof row.sourceId !== 'string' || row.sourceId.length > 512 || row.id !== `${row.source}:${row.sourceId}` || typeof row.title !== 'string' || row.title.length > 4096 || typeof row.kind !== 'string' || row.kind.length > 128 || typeof row.detail !== 'string' || row.detail.length > 8192) throw new Error('Public cache contains unsupported records.');
     for (const [coordinate, max] of [[row.kaiUpulse??null, 30], [row.pulse??null, 24], [row.amountUsdCents??null, 25]] as const) if (coordinate !== null && (typeof coordinate !== 'string' || !/^(0|[1-9]\d*)$/.test(coordinate) || coordinate.length > max)) throw new Error('Public cache contains invalid display coordinates.');
@@ -24,7 +30,23 @@ export function parsePublicNetworkCache(input: unknown): PublicNetworkCache {
     if(row.source==='actions'&&row.kind==='wallet.transfer.connect'&&typeof publicTransferId==='string'&&/^tx:[a-f0-9]{24}$/.test(publicTransferId))evidence.publicTransferId=publicTransferId;
     const {detailsRef,...record}=row;
     if(detailsRef!==undefined&&(!Number.isInteger(detailsRef)||Number(detailsRef)<0||!contexts?.[Number(detailsRef)]))throw Error('Public cache contains an invalid context reference.');
-    return { ...record, actor, time: row.time && Number.isFinite(Date.parse(row.time)) ? row.time : null,kaiUpulse:row.kaiUpulse??null,pulse:row.pulse??null,amountUsdCents:row.amountUsdCents??null,evidence, sourceUrl: safeLedgerSourceUrl(row.sourceUrl),details:readLedgerDetails({...contexts?.[Number(detailsRef)],...row.details}),valueOperands:readLedgerValueOperands(row.valueOperands) };
+    const details={...contexts?.[Number(detailsRef)],...row.details};
+    const funding=details.fundingContext as {nodeRefs?:unknown;nodes?:unknown}|undefined;
+    if(funding?.nodeRefs!==undefined){
+      const refs=funding.nodeRefs;
+      if(row.source!=='wallet'||!pool||funding.nodes!==undefined||!Array.isArray(refs)||refs.length>10001)throw Error('Invalid funding context.');
+      const nodes:Record<string,unknown>=Object.create(null);
+      for(const index of refs){
+        const entry=Number.isSafeInteger(index)?pool[index]:undefined;
+        if(!Array.isArray(entry)||entry.length!==2||typeof entry[0]!=='string'||entry[0] in nodes)throw Error('Invalid funding node reference.');
+        let size=sizes.get(index);
+        if(size===undefined){size=new TextEncoder().encode(JSON.stringify(entry)).length;sizes.set(index,size);}
+        if((remaining-=size)<0)throw Error('Public cache exceeds capacity.');
+        nodes[entry[0]]=entry[1];
+      }
+      Object.assign(details,{fundingContext:{...funding,nodes}});
+    }
+    return { ...record, actor, time: row.time && Number.isFinite(Date.parse(row.time)) ? row.time : null,kaiUpulse:row.kaiUpulse??null,pulse:row.pulse??null,amountUsdCents:row.amountUsdCents??null,evidence, sourceUrl: safeLedgerSourceUrl(row.sourceUrl),details:readLedgerDetails(details),valueOperands:readLedgerValueOperands(row.valueOperands) };
   });
   return { records: mergePublicRecords([], records),inspectionVersion:Number.isInteger(value.inspectionVersion)&&Number(value.inspectionVersion)>=0&&Number(value.inspectionVersion)<=PUBLIC_NETWORK_INSPECTION_VERSION?Number(value.inspectionVersion):0,capturedAt: typeof value.capturedAt === 'string' && Number.isFinite(Date.parse(value.capturedAt)) ? value.capturedAt : null,
     coverage: value.coverage.filter(item => PUBLIC_SOURCES.includes(item.source)).map(item => ({ source: item.source, complete: item.complete === true, observedAt: Number.isSafeInteger(item.observedAt) && item.observedAt! >= 0 ? item.observedAt : undefined, anchorIds: Array.isArray(item.anchorIds) ? item.anchorIds.filter(id => typeof id === 'string' && id.startsWith(`${item.source}:`) && id.length <= 520).slice(0, 100_000) : undefined })) };

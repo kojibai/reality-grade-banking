@@ -43,7 +43,11 @@ if(mode==='--adopt'){
       const response=await fetch('https://bankeiz.com/api/explore?path=observatory',{
         headers:{accept:'text/html'},redirect:'error',signal:AbortSignal.timeout(25_000),
       });
-      const next=await refreshPublicLedgerSeed(response,previous);
+      const next=await refreshPublicLedgerSeed(response,previous,async()=>{
+        const {preparePublicLedgerDisplay}=await server.ssrLoadModule('/server/public-ledger-preparation.ts');
+        const display=await preparePublicLedgerDisplay();
+        return Buffer.from(display.ledgerCacheGzipB64u,'base64url');
+      });
       if(next){
         const output=candidate??held;
         await writeFile(output+'.new',next.bytes);

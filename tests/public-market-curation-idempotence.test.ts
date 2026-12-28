@@ -1,7 +1,8 @@
 import {expect,it,vi} from 'vitest';
 import {curatePublicMarketMembership} from '../server/public-market';
 import {PUBLIC_DISPLAY_POLICY,preparePublicMarketRenderMaterial} from '../server/public-market-preparation';
-import {parsePublicMarket} from '../src/receiz/public-market';
+import {publicMarketRecord} from '../src/receiz/public-network';
+import {parsePublicMarket,readPublicProofPresentation} from '../src/receiz/public-market';
 
 const digest='a'.repeat(64),claim='b'.repeat(64),receipt='c'.repeat(64),artifact=`https://receiz.com/api/proof-material/packages/${digest}/artifact`;
 function source(){
@@ -52,4 +53,9 @@ it('carries the enclosing canonical Source through anonymous delivery independen
  const rows=(first.transport as {publicOriginals:Array<{profileOriginal:Record<string,unknown>}>}).publicOriginals;
  expect(rows.every(row=>JSON.stringify((row.profileOriginal.importedSource as {reference:unknown})?.reference)===JSON.stringify(reference))).toBe(true);
  const catalog=parsePublicMarket(second);expect(catalog.items).toHaveLength(5);expect(catalog.items.every(row=>row.originalDigest===canonical)).toBe(true);expect(catalog.items.every(row=>row.originalUrl?.includes('/api/profile/showcase/imported-source?'))).toBe(true);
+ for(const item of catalog.items){
+  const carried=publicMarketRecord(item).details?.publicAsset;
+  expect(readPublicProofPresentation(JSON.parse(JSON.stringify(carried??null)))).toMatchObject({id:item.id,originalUrl:item.originalUrl,originalDigest:canonical});
+  expect(readPublicProofPresentation({...item,originalDigest:payload})).toBeNull();
+ }
 });

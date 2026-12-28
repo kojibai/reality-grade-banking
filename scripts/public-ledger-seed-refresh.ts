@@ -68,8 +68,14 @@ async function readDocument(response:Response) {
 
 /** Advance the bundled public display from already prepared financial history.
  * Loading a page and building from the held archive have no freshness dependency. */
-export async function refreshPublicLedgerSeed(response:Response,previousBytes:Uint8Array) {
-  const incoming=await readDocument(response);
+export async function refreshPublicLedgerSeed(response:Response,previousBytes:Uint8Array,prepareFinancial?:()=>Promise<Uint8Array>) {
+  // Only an unavailable derivative can use the existing independent public
+  // producer. Never substitute for a withdrawal, damaged body or conflict.
+  const missing=response.status===503&&!response.headers.has('x-receiz-public-html-withdrawn');
+  if(missing&&prepareFinancial)await response.body?.cancel().catch(()=>{});
+  const incoming=missing&&prepareFinancial
+    ?parsePublicNetworkCache(JSON.parse(gunzipSync(await prepareFinancial(),{maxOutputLength:rawLimit}).toString('utf8')))
+    :await readDocument(response);
   const held=parsePublicNetworkCache(JSON.parse(gunzipSync(previousBytes,{maxOutputLength:rawLimit}).toString('utf8')));
   if(!incoming.capturedAt||incoming.records.some(row=>row.source==='proofs'||row.origin!==undefined)
     ||!financial.every(source=>incoming.coverage.some(row=>row.source===source&&row.complete&&row.observedAt!==undefined))) {
@@ -152,7 +158,22 @@ function packLedger(input:ReturnType<typeof parsePublicNetworkCache>){
   }
   let offset=0;
   for(const rows of groups.values())for(const row of rows)wire.records[offset++]=row;
-  const raw=JSON.stringify(wire);
+  // Scope sharing to the local build seed. Every root, node key, order,
+  // coverage and distinct version survives. Public proof bytes never change.
+  const fundingNodes:unknown[]=[],indices=new Map<string,number>();
+  for(const row of wire.records){
+    if(row.source!=='wallet'||!row.details||typeof row.details!=='object'||!('fundingContext' in row.details))continue;
+    const context=row.details.fundingContext as {nodes?:Record<string,unknown>}|undefined;
+    if(!context?.nodes)continue;
+    const nodeRefs=Object.entries(context.nodes).map(entry=>{
+      const key=JSON.stringify(entry);
+      let index=indices.get(key);
+      if(index===undefined){index=fundingNodes.length;indices.set(key,index);fundingNodes.push(entry);}
+      return index;
+    });
+    Object.assign(row,{details:{...row.details,fundingContext:{...context,nodes:undefined,nodeRefs}}});
+  }
+  const raw=JSON.stringify(fundingNodes.length?{...wire,fundingNodes}:wire);
   if(Buffer.byteLength(raw)>rawLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');
   const bytes=gzipSync(raw,{level:9});
   if(bytes.length>seedLimit)throw Error('PUBLIC_LEDGER_SEED_CAPACITY');

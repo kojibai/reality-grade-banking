@@ -9,7 +9,7 @@ function setup(from='https://bankeiz.com/#market',settled=true,module:Record<str
  const window=new Window({url:from,settings:{disableCSSFileLoading:true,disableIframePageLoading:true}});windows.push(window);window.scrollTo=()=>{};
  const {document}=window,load=vi.fn(async(_entry:string)=>module),fetcher=vi.fn();Object.assign(window,{__navigationImport:load,fetch:fetcher});
  const pages=Object.fromEntries(['discover','explore','feed'].map(runtime=>['/'+runtime+'/',{runtime,entry:'/'+runtime+'.js',title:runtime,head:'<title>'+runtime+'</title><link rel="canonical" href="https://bankeiz.com/'+runtime+'/">',content:'<main><h1>'+runtime+'</h1><a href="/">Return to wallet</a></main>'}]));
- document.head.innerHTML='<title>Bank</title><link rel="canonical" href="'+(settled?'https://bankeiz.com/':'https://bankeiz.com/discover/')+'">';
+ document.head.innerHTML='<title>Bank</title><link rel="canonical" href="'+(settled?'https://bankeiz.com/':from)+'">';
  document.body.innerHTML=settled?'<div id="root"><main class="main-panel"><h1>Held wallet</h1><input value="retained state"><a href="/asset/synthetic-original/">Open asset</a></main><nav class="bottom-nav">Held Bank navigation</nav></div>':'<div id="public-discover-root" data-public-runtime="discover">'+pages['/discover/'].content+'</div>';
  const marker=document.createElement('script');marker.id='receiz-navigation';marker.type='application/json';marker.textContent=JSON.stringify({pages,bank:{entry:'/private-bank.js',styles:['/bank.css'],css:{'/bank.css':'.bottom-nav{display:grid}.main-panel{animation:reveal .2s}html.public-navigation-instant .main-panel{animation:none}'},head:'<title>Bank</title>',content:'<main class="account-opening">Existing Bank opening</main>'}});document.body.append(marker);
  const registered=vi.spyOn(document,'addEventListener');window.eval(source.replaceAll('import(','window.__navigationImport('));
@@ -94,4 +94,20 @@ it('selects a retained bank tab in the toolbar click itself',()=>{
  expect(f.root?.querySelector('.bottom-nav')).toBe(f.bottom);
  expect(f.load.mock.calls.some(([entry])=>entry==='/private-bank.js')).toBe(false);
  expect(f.fetcher).not.toHaveBeenCalled();
+});
+
+it('shows the public Home frame in the Explore tap, without importing account code before intent or replacing retained custody',async()=>{
+ for(const saved of [false,true]){
+  const f=setup('https://bankeiz.com/explore/',false);
+  const root=f.document.querySelector('#public-discover-root')!;
+  root.id='public-explore-root';root.setAttribute('data-public-runtime','explore');
+  f.document.body.insertAdjacentHTML('beforeend','<template id="explore-public-home"><main class="identity-entrance">Existing public Home</main></template>');
+  root.innerHTML='<a class="bank-home-mark" href="/">Home</a><a class="explorer-account" href="'+(saved?'/#account/profile':'/')+'">Account</a>';
+  expect(f.load).not.toHaveBeenCalled();
+  root.querySelector<HTMLAnchorElement>('.bank-home-mark')!.click();
+  expect(f.window.location.pathname).toBe('/');
+  expect(f.document.querySelector('#root')?.textContent).toBe(saved?'Existing Bank opening':'Existing public Home');
+  expect(f.load).toHaveBeenCalledExactlyOnceWith('/private-bank.js');
+  expect(f.fetcher).not.toHaveBeenCalled();
+ }
 });

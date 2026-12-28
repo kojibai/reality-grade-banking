@@ -288,8 +288,16 @@
   };
   // Both ordinary bank navigation and an explicit public asset action use this
   // one retained root and import. Loading alone does not select a page or head.
-  const ensureBankRuntime = () => {
-    if (!bankRoot) { bankRoot = document.createElement('div'); bankRoot.id = 'root'; bankRoot.innerHTML = bank.content || ''; hide(bankRoot); document.body.append(bankRoot); }
+  const ensureBankRuntime = (guest) => {
+    if (!bankRoot) {
+      // The existing Explorer header selects presentation only. Never open
+      // the account or infer custody from an avatar or from a page link.
+      bankRoot = document.createElement('div'); bankRoot.id = 'root';
+      if (guest) bankRoot.dataset.publicHome = 'true';
+      if (guest) bankRoot.append(guest);
+      else bankRoot.innerHTML = bank.content || '';
+      hide(bankRoot); document.body.append(bankRoot);
+    }
     if (bankLoaded) return Promise.resolve();
     if (!bankLoading) bankLoading = import(bank.entry).then(() => { bankLoaded = true; }).finally(() => { bankLoading = null; });
     return bankLoading;
@@ -317,6 +325,9 @@
       const opening=loadRuntime(page,ensurePublicRuntime(page));
       if(opening){await opening;if(pathname(location.pathname)!==path)return;}
     }
+    const fromPublicHome = !page && !bankRoot && !location.hash && !location.search
+      && document.querySelector('#public-explore-root:not([hidden]) .explorer-account[href="/"]')
+      && document.getElementById('explore-public-home')?.content;
     if (learn && learnCss) {
       const stylesheet = document.createElement('style');
       stylesheet.dataset.learnStylesheet = '';
@@ -350,7 +361,7 @@
       restoreHead(page.head || ledgerReceiptHead || ''); styles(false);
     } else {
       hide(publicRoot);
-      const opening = bankLoaded ? null : ensureBankRuntime();
+      const opening = bankLoaded ? null : ensureBankRuntime(fromPublicHome);
       show(bankRoot); destination = bankRoot; restoreHead(bank.head); styles(true);
       try { if (opening) await opening; } catch { bankRoot.textContent = 'The bank could not open. Please check your connection and try again.'; }
     }

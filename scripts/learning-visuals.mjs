@@ -29,6 +29,14 @@ const subjects={
  'proof-objects':[['Its source','See the original claim and the evidence carried by the asset.'],['Its ownership','Inspect who holds the defined rights and the proof supporting the current position.'],['Its history','Follow what changed and how the asset reached its current owner.']],
  'proof-native-economy':[['Own it','Keep the asset connected to the evidence of its source and ownership.'],['Use it','Pay, transfer ownership or commit backing through the supported action. Keep the exact result.'],['Prove it','Open the original, trace its history and show the evidence to the next participant.']],
 };
+// Only the Global Market Cap guide renders this callout.
+export const marketGuideStyle = `<style data-public-page-style="market-guide">
+html.learn-surface .learning-live-link{display:flex;justify-content:space-between;gap:30px;align-items:center;padding:30px 0;margin-bottom:50px}
+html.learn-surface .learning-live-link h2{font-size:28px}
+html.learn-surface .learning-live-link p{color:var(--bank-text-secondary,#60718a);max-width:520px;line-height:1.7;font-size:14px}
+html.learn-surface .learning-live-link a{flex-shrink:0}
+@media(max-width:800px){html.learn-surface .learning-live-link{flex-direction:column;align-items:flex-start}}
+</style>`;
 export function learningVisual(page,escape){
  const stages=audienceStages[page.slug]??subjects[page.slug]??diagrams[page.visual]??diagrams.verification;
  return `<section class="learning-visual motion-region" data-learning-stage="0" aria-label="${escape(page.title)} explained"><div class="learning-visual-art" aria-hidden="true">${learningScene(page)}</div><div class="learning-visual-copy"><p class="learning-eyebrow">Follow the connection</p><div class="learning-steps" role="group" aria-label="Explanation stages">${stages.map(([title],index)=>`<button type="button" data-learning-step="${index}" aria-pressed="${index===0}"><span>0${index+1}</span>${escape(title)}</button>`).join('')}</div>${stages.map(([title,copy],index)=>`<div class="learning-step-panel" data-learning-panel="${index}"${index?' hidden':''}><h2>${escape(title)}</h2><p>${escape(copy)}</p></div>`).join('')}<p class="learning-example-label">An explanatory model. No account action is performed.</p></div></section>${page.visual==='notes'||page.visual==='funding'?fundingExample():''}${page.slug==='global-market-cap'?'<div class="learning-live-link"><div><h2>Open the current market view.</h2><p>The public Market carries the existing chart, supported total and individual sources. This guide explains that same calculation.</p></div><a class="learn-button button-cobalt" href="/explore/#market-overview">View Global Market Cap ↗</a></div>':''}`;
