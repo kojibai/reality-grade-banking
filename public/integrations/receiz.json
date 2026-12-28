@@ -1,6 +1,6 @@
 {
   "schema": "bankeiz.receiz-integration.v1",
-  "applicationVersion": "15.0.0",
+  "applicationVersion": "16.0.0",
   "receiz": {
     "receizVersion": "132.0.0",
     "profileVersion": "1.0.0",
@@ -8,6 +8,6 @@
     "registryDigest": "8d0b5b839d02d9efbd4306cc99410595a183705c2670b76d2567eaaaade99065",
     "operationMatrixDigest": "8549b94cb105dee2f160673755b5efe74f721726a413e26fd4c057add1dc293d"
   },
-  "lockSha256": "5a429a475f891255fa9c8c763b2b0f57bf1c4dd99ff7c64e5329fcf15f9b1b57",
+  "lockSha256": "ce80e3de2f5c66b43cd7c89410be52cad1c5f2b20ea4985fadaa8d60e355ae07",
   "sdkSourceCommit": "59b0732232814dad1054c98a5d51a97275f37d64"
 }

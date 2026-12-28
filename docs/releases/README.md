@@ -7,6 +7,7 @@ MCP and agent skills versions it uses.
 
 | Version | State | Receiz | Release record |
 | --- | --- | --- | --- |
+| 16.0.0 | [Prepared locally · qualification](16.0.0-qualification.md) | 132.0.0 | [Full release and retrospective](16.0.0.md) · [Briefing](16.0.0-briefing.md) · [Changes](16.0.0-commit-inventory.json) |
 | 15.0.0 | [Prepared locally · qualification](15.0.0-qualification.md) | 130.2.0 | [Full release](15.0.0.md) · [Briefing](15.0.0-briefing.md) · [Changes](15.0.0-commit-inventory.json) |
 | 14.0.0 | [Prepared locally · qualification](14.0.0-qualification.md) | 130.2.0 | [Full release](14.0.0.md) · [Briefing](14.0.0-briefing.md) · [Changes](14.0.0-commit-inventory.json) |
 | 13.0.0 | [Published December 19, 2026](https://github.com/kojibai/reality-grade-banking/releases/tag/v13.0.0) · [Qualification](13.0.0-qualification.md) | 130.1.0 | [Verified history after restart](13.0.0.md) · [Briefing](13.0.0-briefing.md) · [Inventory](13.0.0-commit-inventory.json) |

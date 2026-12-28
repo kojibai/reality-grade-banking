@@ -74,7 +74,20 @@ precise software and test scope. Production qualification requires separate
 live evidence for the named operator, capability, payment path, hardware
 and build. The current reference assessment reports missing live proof.
 
-## Fifteen milestones in the source
+## How a shared delivery and an expanding Ledger reopen in Bankeiz 16
+
+Drive keeps the application file available beside its sealed evidence.
+The recipient keeps a captured folder and follows the QR code to the live
+share. The current access decision applies to that share. The saved image
+retains its captured contents.
+
+The SDK verifies a new signed statement against its exact input snapshot.
+The application keeps the complete Original and the verified history.
+A prepared page reuses the admitted history and requests additions only
+where a complete head supplies the overlap. The [test and operating record](releases/16.0.0-qualification.md)
+separates statement size, file capacity, local reuse and hosted delivery.
+
+## Sixteen milestones in the source
 
 The links identify files at exact repository revisions. Dates follow the
 author dates in Git. The chronology establishes this project's development
@@ -98,6 +111,7 @@ earlier work.
 | 2026-12-18 | [Incremental public delivery](https://github.com/kojibai/reality-grade-banking/blob/a2ebb101a9816e45f375bb36a658bd08f846e31e/tests/public-membership-wire.test.ts) | Transmits changes against an exact held revision and recovers a complete collection when revisions disagree. |
 | 2026-12-19 | [Ordered Ledger updates](https://github.com/kojibai/reality-grade-banking/blob/c17a626765d912b3d1110c0dd80c16554e7e45a7/scripts/benchmark-ledger-merge.mjs) | Sorts additions and merges them into held history while preserving byte-for-byte output in all four measured cases. |
 | 2026-12-22 | [Currency continuity under sustained use](releases/15.0.0-qualification.md) | Tests retained history, exact inspection, repeated navigation and memory separately on the physical phone and in isolated browsers. |
+| 2026-12-28 | [A complete signed history across 100,000 entries](https://github.com/kojibai/reality-grade-banking/blob/826a5758604e4651f2db8490e1aa2589a6faaddf/tests/public-ledger-scale.test.ts) | Exercises both signed vectors, the enclosing Original, refusal of altered inputs and offline reuse. |
 
 ## Reproduce a decision
 

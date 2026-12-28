@@ -1,9 +1,9 @@
 # Release process
 
-[Bankeiz 15.0.0](releases/15.0.0.md) uses the coordinated Receiz 130.2.0
-packages. See [qualification](releases/15.0.0-qualification.md) for the
+[Bankeiz 16.0.0](releases/16.0.0.md) uses the coordinated Receiz 132.0.0
+packages. See [qualification](releases/16.0.0-qualification.md) for the
 evidence, [release history](releases/README.md) for prior versions, and
-[publication copy](releases/15.0.0-briefing.md) for public communication.
+[publication copy](releases/16.0.0-briefing.md) for public communication.
 
 Compare the remote tag with the local tag before building a commit inventory.
 Use the published commit when they differ. Preserve existing local tags.

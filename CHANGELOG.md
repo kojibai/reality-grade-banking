@@ -4,6 +4,16 @@ Reality-Grade Banking repository releases include the Bankeiz financial
 application. Its product versions are independent of Receiz protocol/package versions.
 Full release records and qualification evidence live in [docs/releases](docs/releases/README.md).
 
+## 16.0.0 — The work, the money and the proof.
+
+[Release and v10–v16 retrospective](docs/releases/16.0.0.md) · [Qualification](docs/releases/16.0.0-qualification.md) · [Inventory](docs/releases/16.0.0-commit-inventory.json)
+
+- Share a live Drive folder through Messages and keep a sealed image of the delivery with a QR link back to the current folder. Download the working file from either view. Open interactive HTML with session-specific video consent.
+- Follow units, artwork, receipt prices and recorded values through both Ledgers. Review eligible buying power and matched costs across transfers and sales.
+- Reuse accepted history across Ledger, Market and Analytics. Extend complete histories from a verified overlap and keep the stronger local source during incomplete updates.
+- Coordinate Receiz 132.0.0 across SDK, MCP and agent skills. Verify signed histories past 100,000 entries while retaining file and decompression limits, older contracts and the 127.0.0 registry.
+- Connect Creator Circle invitations, Twin access, public Originals, local navigation and recoverable payment records. The release guide maps every milestone from the first reader through the shared workspace.
+
 ## 15.0.0 — The history behind the balance
 
 [Release](docs/releases/15.0.0.md) · [Evidence](docs/releases/15.0.0-qualification.md) · [Changes](docs/releases/15.0.0-commit-inventory.json)

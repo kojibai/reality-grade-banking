@@ -1,13 +1,13 @@
 # Current Bankeiz capabilities and operating boundaries
 
-Reviewed for the Bankeiz 15.0.0 release. This map describes what the
+Reviewed for the Bankeiz 16.0.0 release. This map describes what the
 implementation supports. The release record separately tracks local tests,
 production deployment, and device-specific financial assessment.
 
 Bankeiz is the live product built on Receiz. Its open implementation also
 includes receiving requirements, independent inspection, matching native
 source and integration materials. Product release publication follows the
-[versioned qualification record](releases/15.0.0-qualification.md).
+[versioned qualification record](releases/16.0.0-qualification.md).
 
 Proof-native cash is the money held and used through the supported account and
 Note contracts. Its source records preserve the funding, ownership and history.
@@ -55,6 +55,7 @@ retain their actual meaning.
 | Relationship Workspace | Private Twin, Work and Context; manual/branded proposals, invoices, PDF/DOCX/XLSX/PPTX documents and complete agreement/consent Originals | Actual owner, conversation, document, terms and party bindings remain exact. Explicit Send and consent are separate from drafting, sharing and paid status. Unknown sends recover the same attempt. |
 | Email and booking continuity | Supported Receiz email replies, matching invitation/account/attendee entry, clear appointment times and existing owner notice preferences | Native account/email ownership and existing communication/calendar authorization remain; no new email or booking authority. |
 | Calls | One existing native controller/media lifetime across Messages closure, selected-thread changes and retained public navigation; draggable compact controls and actual SPA restore | Browser/OS/network suspension and process termination are outside the documented in-app lifetime. Synthetic browser checks do not establish a real two-device network call. |
+| Drive and shared folders | File and folder links, working-file downloads, sealed image export and offline reopen | Link access follows the current grant. A saved copy stays with its holder. Interactive HTML requires browser support and explicit camera consent. |
 | Public Ledger and Memory Crystal | Existing source inspection and local export/reopen of the already-held Ledger/display context | Local save requires no extra Ledger fetch or Crystal service. Consent-bound publication/disclosure has its separate native contract. |
 | Account proof and verification | Existing original-source reader, deliberately shared proof, exact snapshot/live selector and native v4 closure support | Complete private owner archives, actual source availability, disclosure authority and physical custody remain specific to the admitted closure; unsupported components are not invented. |
 | Neurons and Twin | Wallet retains account-bound holdings, opens the shared Receive panel and displays measured compute prices. Eligible units fund work or move under the applicable market rules. | A retained balance or indicative price cannot authorize execution. Check currency rules, live terms and the exact receipt. |
