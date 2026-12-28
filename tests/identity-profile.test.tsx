@@ -194,3 +194,119 @@ it('keeps a My Drive shortcut when an older index returns and clears it on accou
   expect(host.textContent).not.toContain(share.title);
  }finally{finish();act(()=>root.unmount());vi.unstubAllGlobals();}
 });
+
+it('restores outgoing links with their placements, preserves concurrent changes and retires revoked links',async()=>{
+ const {IDBFactory,IDBIndex,IDBObjectStore}=await import('fake-indexeddb');
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ const reads=vi.spyOn(IDBIndex.prototype,'getAll'),writes=vi.spyOn(IDBObjectStore.prototype,'put');
+ const {createDrive}=await import('../src/drive/engine');
+ const id=crypto.randomUUID(),uid='owner-links';
+ const file={id,kind:'file' as const,parent:'',name:'notes.txt',sha:'a'.repeat(64),filename:'notes.receizbundle',mime:'application/vnd.receiz.bundle+json',size:900,previous:'',author:uid,at:1};
+ const link={id:crypto.randomUUID(),root:id,items:[id],sender:uid,recipient:'',access:'public' as const,download:true};
+ const catalog=(grants:typeof link[])=>Response.json({entries:[file],grants,incoming:[]});
+ const request=vi.fn(async (body:Record<string,unknown>)=>body.op==='share'?Response.json({grant:link}):catalog([]));
+ const host={uid,brand:'Bankeiz' as const,owner:()=>uid,request,seal:async()=>{throw Error('Unexpected seal');}};
+ const open=(owner=uid)=>createDrive({...host,uid:owner},'',()=>{});
+ try{
+  const first=open();
+  await first.start();
+  let release!:(response:Response)=>void;
+  request.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const older=first.pull();
+  await first.shareWith(file,'','public',{download:true});
+  release(catalog([]));await older;
+  expect(first.grants).toEqual([link]);
+  first.close();
+  const cold=open();
+  reads.mockClear();writes.mockClear();request.mockClear();
+  await cold.restoreRows();await cold.restoreRows();
+  expect(cold.entries()).toEqual([file]);
+  expect(cold.grants).toEqual([link]);
+  expect(cold.grant).toBeUndefined();
+  expect(reads).toHaveBeenCalledTimes(1);
+  expect(request).not.toHaveBeenCalled();
+  const {BankDrive}=await import('../src/drive/BankDrive');
+  const identity={walletReceivingAddress:()=>uid,drive:async()=>host} as unknown as OpenIdentity;
+  const panel=document.createElement('div'),root=createRoot(panel);
+  try{
+   await act(async()=>{root.render(<BankDrive identity={identity} route={null} onAccount={()=>{}}/>);});
+   await vi.waitFor(()=>expect(panel.querySelector('.dv-row')?.textContent).toContain('Anyone with link'));
+   expect(request).not.toHaveBeenCalled();
+   expect(reads).toHaveBeenCalledTimes(2);
+  }finally{act(()=>root.unmount());}
+  request.mockRejectedValueOnce(Error('offline'));
+  await expect(cold.start()).rejects.toThrow('offline');
+  expect(cold.grants).toEqual([link]);
+  request.mockResolvedValueOnce(catalog([link]));
+  await cold.start();
+  expect(writes).not.toHaveBeenCalled();
+  const other=open('other-links');
+  await other.restoreRows();
+  expect(other.grants).toEqual([]);
+  expect(other.entries()).toEqual([]);
+  request.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const stale=cold.pull();
+  await cold.revoke(link.id);
+  release(catalog([link]));await stale;
+  expect(cold.grants).toEqual([]);
+  expect(writes).toHaveBeenCalledTimes(1);
+  const reopened=open();
+  await reopened.restoreRows();
+  expect(reopened.grants).toEqual([]);
+  expect(reopened.entries()).toEqual([file]);
+  expect(writes).toHaveBeenCalledTimes(1);
+ }finally{reads.mockRestore();writes.mockRestore();vi.unstubAllGlobals();}
+});
+
+it('downloads the same named file from the shared row and preview using one native admission',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {createHash}=await import('node:crypto');
+ const {IDBFactory,IDBKeyRange}=await import('fake-indexeddb');
+ vi.stubGlobal('indexedDB',new IDBFactory());
+ vi.stubGlobal('IDBKeyRange',IDBKeyRange);
+ vi.stubGlobal('snarkjs',await import('snarkjs'));
+ // Resolve the browser's /drive-assets URL to the same shipped native verifier in Vitest.
+ const path=process.cwd()+'/public/drive-assets/native.mjs';
+ const native:typeof import('../src/drive/contract')=await import(/* @vite-ignore */ path);
+ const admit=vi.fn(native.admit);
+ vi.doMock('../src/drive/native',()=>({...native,admit}));
+ const {default:Drive}=await import('../src/drive/Drive');
+ const bytes=await readFile('tests/fixtures/public-essay-record.png');
+ const id=crypto.randomUUID(),share=crypto.randomUUID();
+ const entry={id,kind:'file',parent:'',name:'essay.png',alias:'Shared.png',nameRevision:1,
+  sha:createHash('sha256').update(bytes).digest('hex'),filename:'sealed-essay.png',
+  mime:'image/png',size:bytes.length,previous:'',author:'',at:1};
+ const grant={id:share,root:id,items:[id],access:'public',download:true};
+ const request=vi.fn(async({op}:Record<string,unknown>)=>{
+  if(op==='index')return Response.json({entries:[entry],grant});
+  if(op==='read')return Response.json({data:bytes.toString('base64')});
+  throw Error('Unexpected request');
+ });
+ const host={uid:'',brand:'Bankeiz' as const,owner:()=>'',request,seal:async()=>{throw Error('Unexpected seal');}};
+ const panel=document.createElement('div'),root=createRoot(panel);
+ const blobs:Blob[]=[],names:string[]=[];
+ let latest:Blob;
+ const urls=vi.spyOn(URL,'createObjectURL').mockImplementation(blob=>{latest=blob as Blob;return 'blob:drive';});
+ const clicks=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(function(this:HTMLAnchorElement){names.push(this.download);blobs.push(latest);});
+ const click=async(selector:string)=>act(async()=>{panel.querySelector<HTMLButtonElement>(selector)!.click();});
+ try{
+  await act(async()=>{root.render(<Drive host={host} share={share}/>);});
+  await act(async()=>{await vi.waitFor(()=>expect(request).toHaveBeenCalled());});
+  await click('[aria-label="Download Shared.png"]');
+  await act(async()=>{await vi.waitFor(()=>expect(admit).toHaveBeenCalledTimes(1));await admit.mock.results[0].value;});
+  expect(names).toEqual(['Shared.png']);
+  await click('.dv-row');
+  const action=panel.querySelector<HTMLButtonElement>('dialog section > button.dv-action');
+  expect(action?.textContent).toContain('Download file');
+  await act(async()=>{action!.click();});
+  expect(names).toEqual(['Shared.png','Shared.png']);
+  expect(blobs[1]).toBe(blobs[0]);
+  expect(blobs[0]).toBe((await admit.mock.results[0].value).opened.payload);
+  await click('dialog .dv-record button');
+  expect(Buffer.from(await blobs[2].arrayBuffer())).toEqual(bytes);
+  expect(admit).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls.map(([body])=>body.op)).toEqual(['index','read']);
+ }finally{
+  act(()=>root.unmount());clicks.mockRestore();urls.mockRestore();vi.doUnmock('../src/drive/native');vi.unstubAllGlobals();
+ }
+});

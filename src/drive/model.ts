@@ -65,6 +65,11 @@ export type Opened = {
   name: string;
   verifyPath: string | null;
 };
+// Display fields from the admitted file. No second retained copy of either blob.
+export type AdmittedFile = Omit<Opened, "file" | "payload"> & {
+  payloadSha256: string;
+  payloadByteLength: number;
+};
 export type Seal = (args: {
   kaiUpulse?: string;
   fileBytes: Uint8Array;

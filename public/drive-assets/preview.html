@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; worker-src blob:; style-src 'unsafe-inline' data:; img-src blob: data:; media-src blob: data:; font-src data:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
+<script>
+// Only an opaque, script-only sandbox can receive a file. Send a private
+// one-use port to the embedding origin. No file bytes go into a URL.
+if (parent !== window && self.origin === "null") {
+  const channel = new MessageChannel();
+  const policy = document.querySelector("meta[http-equiv]").outerHTML;
+  channel.port1.onmessage = ({data}) => {
+    channel.port1.close();
+    if (typeof data !== "string") return;
+    document.open();
+    document.write('<!doctype html><meta name="referrer" content="no-referrer">' + policy + data);
+    document.close();
+  };
+  parent.postMessage("drive-html-preview", location.origin, [channel.port2]);
+}
+</script>

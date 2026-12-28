@@ -42,7 +42,6 @@ import {
 } from "lucide-react";
 import {
   address,
-  content,
   descendants,
   heads,
   lineage,
@@ -89,19 +88,22 @@ function useOriginal(d: Engine, e: Entry, visible = true) {
   }, [original]);
   return { item: view, mediaRef, error: !!current && !view };
 }
-function Thumb({ d, e }: { d: Engine; e: Entry }) {
+function Thumb({ d, e, prepare }: { d: Engine; e: Entry; prepare: boolean }) {
   const photo = /\.(png|jpe?g|webp|gif|avif)$/i.test(e.name);
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    if (!photo || !ref.current || e.size >= 8000000) return;
+    if ((!prepare && (!photo || e.size >= 8000000)) || !ref.current) return;
     const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
-      rootMargin: "120px",
+      rootMargin: photo ? "120px" : "0px",
     });
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [photo, e.size]);
-  const { item, mediaRef } = useOriginal(d, e, visible);
+  }, [photo, e.size, prepare]);
+  const { item, mediaRef } = useOriginal(d, e, visible && photo);
+  useEffect(() => {
+    if (prepare && visible && !photo && !d.presented(e)) void d.present(e).catch(() => {});
+  }, [d, e, prepare, visible, photo]);
   const Icon =
     /\.html?$/i.test(e.name) ? CodeXml :
     /\.(fcstd|step|stl|obj|glb)$/i.test(e.name) ? Box :
@@ -367,10 +369,12 @@ function Viewer({
   busy,
   save,
   history,
+  sharedDownload,
   canDownload,
 }: {
   d: Engine;
   canDownload: boolean;
+  sharedDownload?: () => void;
   e: Entry;
   edit: boolean;
   currentVersion: boolean;
@@ -381,15 +385,24 @@ function Viewer({
   const { item, error, mediaRef } = useOriginal(d, e);
 
   if (error) return <p role="alert">Could not verify this original. Reopen it from its source.</p>;
-  if (!item) return <p role="status">Checking the original…</p>;
-  const { original: o, body, html } = item;
+  if (!item) return <p role="status">Opening file…</p>;
+  const { original: o, body, html, text } = item;
+  const sealedOriginal = canDownload && (
+    <button className="dv-action" onClick={() => {
+      d.visit(e, "download");
+      download(o.file, o.file.name);
+    }}>
+      <Download />
+      Download sealed original
+    </button>
+  );
   return (
     <>
       {e.kind === "document" ||
       (e.kind === "file" && (edit || !/\.(txt|md)$/i.test(o.name)) && /\.(docx|xlsx|pdf|txt|csv|md)$/i.test(o.name) && o.payload.size <= 12582912) ? (
         <Suspense fallback={<p>Opening…</p>}>
           <Editor
-            canDownload={canDownload}
+            canDownload={canDownload && (!sharedDownload || edit)}
             name={e.alias ?? e.name}
             original={o}
             body={e.kind === "document" ? body : undefined}
@@ -410,7 +423,7 @@ function Viewer({
         <audio controls ref={mediaRef} />
       ) : o.type.startsWith("video/") ? (
         <video controls playsInline ref={mediaRef} />
-      ) : <FilePreview original={o} html={html}/>}
+      ) : <FilePreview original={o} html={html} text={text}/>}
       <details className="dv-record"><summary><BadgeCheck size={17}/> Verified original</summary>
 
       {o.owner && <p>Owner · {o.owner}</p>}
@@ -420,6 +433,8 @@ function Viewer({
         Added · {new Date(e.at).toLocaleString()}
       </p>
       {o.pulse && <small>Kai {o.pulse}</small>}
+      {sharedDownload && o.file.type !== "application/vnd.receiz.bundle+json" &&
+        !/\.(?:receiz)?bundle$/i.test(o.file.name) && sealedOriginal}
       </details>
       {o.historyHead && (
         <details>
@@ -443,18 +458,14 @@ function Viewer({
           <code>{e.basis.sha}</code>
         </details>
       )}
-      {canDownload && (
+      {canDownload && (sharedDownload ? (
+        <button className="dv-action" disabled={busy} onClick={sharedDownload}>
+          <Download />
+          Download file
+        </button>
+      ) : (
         <>
-          <button
-            className="dv-action"
-            onClick={() => {
-              d.visit(e, "download");
-              download(o.file, o.file.name);
-            }}
-          >
-            <Download />
-            Download sealed original
-          </button>
+          {sealedOriginal}
           {e.kind === "file" && (
             <button
               className="dv-action"
@@ -468,7 +479,7 @@ function Viewer({
             </button>
           )}
         </>
-      )}
+      ))}
       <button className="dv-action" onClick={history}>
         <History />
         Version history
@@ -719,13 +730,13 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
       d.visit(e, "download");
       if (e.kind === "folder")
         download(new Blob([new Uint8Array(await d.archive(e,false,working))], { type: "application/zip" }), (e.alias ?? e.name) + ".zip");
-      else {
+      else if (share && e.kind === "document") {
+        const { decode, mime } = await import("./office");
+        const { type, bytes } = decode((await d.present(e)).body);
+        download(new Blob([new Uint8Array(bytes)], { type: mime[type] }), e.alias ?? e.name);
+      } else {
         const o = await d.open(e);
-        if (share && e.kind === "document") {
-          const { decode, mime } = await import("./office");
-          const { type, bytes } = decode(await content(e, o.payload));
-          download(new Blob([new Uint8Array(bytes)], { type: mime[type] }), e.name);
-        } else if (share && e.kind === "file") download(o.payload, e.alias ?? o.name);
+        if (share && e.kind === "file") download(o.payload, e.alias ?? o.name);
         else download(o.file, o.file.name);
       }
     });
@@ -777,6 +788,7 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
         d.grants.some(g => g.live && g.access === "public" && g.items.includes(e.parent))) {
       return <><Globe />{syncFailed ? "Public folder · Retry delivery" : "Sharing in public folder…"}</>;
     }
+    if (!list.length && !d.sharingKnown && !d.pendingItem(e)) return "Sharing unknown";
     return list.some((g) => g.access === "public") ? (
       <>
         <Globe />
@@ -867,7 +879,8 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
           {e.kind === "folder" ? (
             <span className="dv-thumb" data-format="folder"><Folder/></span>
           ) : (
-            <Thumb e={e} d={d} />
+            <Thumb e={e} d={d} prepare={active && !mode && !!share && !!d.grant?.download &&
+              e.kind === "file" && (e.size <= 512 * 1024 || (/\.html?$/i.test(e.name) && e.size <= 12 * 1024 * 1024))} />
           )}
           <span>
             <strong>{e.alias ?? e.name}</strong>
@@ -1477,6 +1490,7 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
                   </button>
                 )}
                 <Viewer
+                  sharedDownload={share && (e.kind === "file" || e.kind === "document") ? () => get(e) : undefined}
                   canDownload={downloadable(e)}
                   key={e.sha}
                   d={d}
@@ -1686,7 +1700,7 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
                     </label>
                   ))}
                   <p>
-                    Drive sends the file to the viewer’s device for verification. They may still capture or copy
+                    Drive sends the sealed file to the viewer’s device. They may still capture or copy
                     it. A saved copy is included in Drive backups. Removing access cannot recall copies.
                   </p>
                 </details>

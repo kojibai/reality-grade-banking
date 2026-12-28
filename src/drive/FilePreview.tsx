@@ -1,15 +1,75 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Opened } from "./model";
 
 type Preview = { text?: string; image?: string; paths?: string[]; binary?: boolean };
 const plain = /\.(?:txt|md|markdown|jsonl?|ya?ml|xml|svg|toml|log|ini|env|py|rb|sh|m?js|cjs|[jt]sx?|css|sql|rs|c|h|cpp|java|go|tex|diff|patch|license)$/i;
-const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: data:; worker-src blob:; style-src 'unsafe-inline' data:; img-src blob: data:; media-src blob: data:; font-src data:; connect-src blob: data:; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><script>try{void navigator.serviceWorker}catch{delete Navigator.prototype.serviceWorker}</script>`;
+const permissions = "camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'";
 
-export function FilePreview({original, html}: { original: Opened; html?: string }) {
-  const [preview, display] = useState<Preview>();
+function runPage(frame: HTMLIFrameElement, html: string) {
+  const host = frame.ownerDocument.defaultView!;
+  function receive(event: MessageEvent) {
+    if (event.source !== frame.contentWindow || event.origin !== "null" ||
+        event.data !== "drive-html-preview" || event.ports.length !== 1) return;
+    dispose();
+    event.ports[0].postMessage(html);
+    event.ports[0].close();
+  }
+  const dispose = () => host.removeEventListener("message", receive);
+  host.addEventListener("message", receive);
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.referrerPolicy = "no-referrer";
+  frame.allow = permissions;
+  frame.src = new URL("/drive-assets/preview.html", location.origin).href;
+  return dispose;
+}
+
+function HtmlPreview({html, name}: {html: string; name: string}) {
   const [source, showSource] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const mount = useCallback((frame: HTMLIFrameElement | null) => {
+    if (frame) return runPage(frame, html);
+  }, [html]);
+  function openTab() {
+    const tab = window.open("", "_blank");
+    setBlocked(!tab);
+    if (!tab) return;
+    tab.opener = null;
+    tab.document.title = name;
+    const viewport = tab.document.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    tab.document.head.append(viewport);
+    const frame = tab.document.createElement("iframe");
+    frame.title = name;
+    frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
+    runPage(frame, html);
+    tab.document.body.append(frame);
+  }
+  return <div className="dv-html">
+    <div className="dv-html-tools">
+      <button type="button" onClick={openTab}>Open in new tab</button>
+      <button type="button" onClick={()=>showSource(!source)}>{source ? "Run page" : "View source"}</button>
+    </div>
+    {blocked && <p role="alert">Allow pop-ups to open this page in a new tab.</p>}
+    {source ? <pre className="dv-code">{html.slice(0,512*1024)}</pre> :
+      <iframe ref={mount} title={name}/>}
+  </div>;
+}
+
+export async function textPreview(original: Opened) {
+  if (!plain.test(original.name) || /\.(json|csv)$/i.test(original.name)) return;
+  const body = original.payload;
+  const bytes = new Uint8Array(await body.slice(0, 512 * 1024).arrayBuffer());
+  if ((bytes[0] === 31 && bytes[1] === 139) || (bytes[0] === 80 && bytes[1] === 75)) return;
+  try {
+    const text = new TextDecoder("utf-8", {fatal:true}).decode(bytes, {stream:bytes.length < body.size});
+    return text + (bytes.length < body.size ? "\n… Preview limited to 512 KB" : "");
+  } catch { return; }
+}
+export function FilePreview({original, html, text}: { original: Opened; html?: string; text?: string }) {
+  const [preview, display] = useState<Preview>();
   useEffect(() => {
-    if (html !== undefined) return;
+    if (html !== undefined || text !== undefined) return;
     let live = true, image = "";
     async function inspect(): Promise<Preview> {
       const {payload, type, name} = original;
@@ -33,14 +93,9 @@ export function FilePreview({original, html}: { original: Opened; html?: string 
     }
     void inspect().then(result => { if(live)display(result); }).catch(()=>{if(live)display({});});
     return () => { live = false; if(image) URL.revokeObjectURL(image); };
-  },[original, html]);
-  if (html !== undefined) return <div className="dv-html">
-    <button type="button" onClick={()=>showSource(!source)}>{source ? "Run page" : "View source"}</button>
-    {source ? <pre className="dv-code">{html.slice(0,512*1024)}</pre> :
-      <iframe sandbox="allow-scripts" referrerPolicy="no-referrer" title={original.name}
-        allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'"
-        srcDoc={"<!doctype html>"+policy+html}/>}
-  </div>;
+  },[original, html, text]);
+  if (html !== undefined) return <HtmlPreview name={original.name} html={html}/>;
+  if (text !== undefined) return <pre className={/\.(txt|md|markdown)$/i.test(original.name) ? "dv-reading" : "dv-code"}>{text}</pre>;
   if (!preview) return <p role="status">Opening preview…</p>;
   if (preview.paths) return <>
     {preview.image && <img className="dv-picture" alt="Embedded preview" src={preview.image}/>}

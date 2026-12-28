@@ -30,7 +30,7 @@ it('uses new subpaths without taking over a profile handle or another app route'
   {key:'X-Robots-Tag',value:'noindex'},
  ]);
  const {security,reading}=deliveryRules();
- expect(security).toHaveLength(2);
+ expect(security).toHaveLength(3);
  for(const rule of reading){
   expect(rule.source).toMatch(/^\/read\/(?:pages|public|catalog|ledger)\//);
  }
@@ -62,8 +62,20 @@ it('keeps each delivery policy scoped to its own documents and preserves public 
   '/read/profiles/alex/','/read/pages/index.html','/read/public/a','/read/catalog/a','/read/ledger/a']){
   expect(policies(path),path).toHaveLength(0);
  }
- const bank=['/','/index.html','/__bank_static_entry/bank/index.html','/app/android-launch','/auth/receiz/callback','/receive','/receive/','/vault/index.html','/pay/alex/','/meet/start/'];
- for(const path of [...bank,'/api/explore','/read/','/book/','/shop/alex/','/pay/product/12345678-1234-4234-8234-123456789abc/','/asset/id/',
+ // Only the script-only, opaque file runner gets a separate policy. The
+ // Drive route itself must continue to enforce the Bank's script policy.
+ const runner=policies('/drive-assets/preview.html');
+ expect(runner).toEqual([{source:'/(drive-assets/preview[.]html)',headers:[
+  {key:'X-Frame-Options',value:'SAMEORIGIN'},
+  {key:'Content-Security-Policy',value:"frame-ancestors 'self'; sandbox allow-scripts; base-uri 'none'; object-src 'none'"},
+ ]}]);
+ const shell=readFileSync('public/drive-assets/preview.html','utf8');
+ expect(shell).toContain("default-src 'none'");
+ expect(shell).toContain("connect-src blob: data:");
+ expect(shell).toContain("form-action 'none'");
+ expect(shell).not.toContain("allow-same-origin");
+ const bank=['/drive','/drive/','/drive/index.html','/','/index.html','/__bank_static_entry/bank/index.html','/app/android-launch','/auth/receiz/callback','/receive','/receive/','/vault/index.html','/pay/alex/','/meet/start/'];
+ for(const path of [...bank,'/drive-assets/preview.html/other','/drive-assets/test.html','/api/explore','/read/','/book/','/shop/alex/','/pay/product/12345678-1234-4234-8234-123456789abc/','/asset/id/',
   '/asset/a/player/other','/book/alex/other','/embed/other','/alex/','/u/alex/','/ledger/','/feed/','/discover/','/explore/','/verify/']){
   const rules=policies(path);
   expect(rules,path).toHaveLength(1);

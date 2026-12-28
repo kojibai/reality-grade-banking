@@ -75,7 +75,7 @@ export async function buildOfflineShell(directory = 'dist', { fixed = fixedResou
   visit('index.html');
   if(manifest['vote/index.html']){visit('vote/index.html');urls.add('/vote/index.html');}
   if(manifest['vote/record.html']){visit('vote/record.html');urls.add('/vote/record.html');}
-  if(manifest['drive/index.html']){visit('drive/index.html');urls.add('/drive/index.html');urls.add('/drive-assets/studio.webp');urls.add('/drive-assets/personal.webp');
+  if(manifest['drive/index.html']){visit('drive/index.html');urls.add('/drive/index.html');urls.add('/drive-assets/preview.html');urls.add('/drive-assets/studio.webp');urls.add('/drive-assets/personal.webp');
     const native=await readFile(resolve(root,'drive-assets/native.mjs'));
     urls.add('/drive-assets/native.mjs?v='+hash(native).slice(0,16));}
   if(manifest['vault/index.html']){visit('vault/index.html');urls.add('/vault/index.html');}

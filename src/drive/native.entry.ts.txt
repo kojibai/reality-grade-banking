@@ -1,3 +1,6 @@
+import { decodeReceizBundleEnvelope } from "@/app/lib/documentSeal/bundleContainer";
+import { sha256Hex } from "@/app/utils/sha256";
+import { reconstructExactByteBlocks, writeExactByteBlocks } from "@/app/lib/transport/exactByteBlocks";
 import { prepareNativeProofObjectSeal } from "@/app/lib/documentSeal/prepareNativeProofObjectSeal";
 import { openImportedProofSource } from "@/app/lib/profile/showcase/importedSource";
 import { createImportedProofSourceCustody } from "@/app/lib/profile/showcase/importedSourceCustody.client";
@@ -8,7 +11,7 @@ import {
   verifyAndExtractReceizDocumentBytesLocal,
 } from "../../native/receiz/packages/receiz-sdk/src/verifier/canonical";
 import { insertPngTextChunks, readPngTextChunks } from "@/app/utils/pngChunks";
-import type { Opened, Seal } from "./model";
+import type { AdmittedFile, Opened, Seal } from "./model";
 import { fromBase64, toBase64 } from "./model";
 type Source = Awaited<ReturnType<typeof openImportedProofSource>>;
 import { projectDocument } from "./documentSource.entry.ts.txt";
@@ -29,16 +32,72 @@ async function project(source: Source): Promise<Opened> {
     verifyPath: p.verifyPath,
   };
 }
+// Ordinary Drive uploads are native Record bundles. Project only the material
+// for an authorized shared view. A delivery reference is never a personal
+// custody reference, an ownership assertion or an admitted document history.
+export async function sharedMaterial(file: File, expected: string): Promise<Opened | null> {
+  if (file.type !== "application/vnd.receiz.bundle+json") return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (await sha256Hex(bytes) !== expected) throw Error("Drive source mismatch.");
+  const decoded = decodeReceizBundleEnvelope(bytes);
+  if (!decoded) return null;
+  const { manifest, proofbundle } = decoded.envelope;
+  const seal = proofbundle.nativeRecordSeal;
+  if (!seal || seal.recordId !== "native:" + seal.payload.sha256) return null;
+  // Composer, asset and history carriers have their own material projection.
+  if (manifest.mime === "application/json") {
+    let schema;
+    try { schema = JSON.parse(new TextDecoder().decode(decoded.originalBytes))?.schema; } catch { /* Plain file. */ }
+    if (["receiz.bank.asset-content.v2", "receiz.bank.asset-definition.v1", "receiz.portable_asset.v1"].includes(schema)) return null;
+  }
+  if (manifest.basisSha256 !== seal.payload.sha256 || proofbundle.artifactSha256Basis !== manifest.basisSha256 ||
+      manifest.filename !== seal.payload.filename || manifest.mime !== seal.payload.mimeType ||
+      await sha256Hex(decoded.originalBytes) !== manifest.basisSha256) throw Error("Drive payload mismatch.");
+  return {
+    file, sha: expected, payload: new Blob([decoded.originalBytes], { type: manifest.mime }),
+    name: manifest.filename, type: manifest.mime, owner: seal.ownerReceizId,
+    pulse: proofbundle.kaiPulseEternal, sealedAt: proofbundle.createdAtMs,
+    verifyPath: proofbundle.verifyPath, claim: null,
+  };
+}
+export async function retainDelivery(file: File) {
+  return JSON.stringify(await writeExactByteBlocks(file, createImportedProofSourceCustody().writeBlock));
+}
+export async function readDelivery(blocks: string, size: number, filename: string, mime: string) {
+  const bytes = await reconstructExactByteBlocks(JSON.parse(blocks), createImportedProofSourceCustody().resolveBlock,
+    { component: "Drive shared file", maxContentBytes: size, maxBlockReads: 131072 });
+  return new File([bytes], filename, { type: mime });
+}
 export async function admit(file: File, expected?: string) {
   const source = await openImportedProofSource(file);
   if (expected && source.descriptor.artifactSha256 !== expected) throw Error("Drive source mismatch.");
   const ref = await createImportedProofSourceCustody().hold(source);
-  return { opened: await project(source), reference: JSON.stringify(ref) };
+  const opened = await project(source);
+  const { file: _, payload: __, ...fields } = opened;
+  const { payloadSha256, payloadByteLength } = source.projection;
+  const presentation = opened.historyHead ? undefined : { ...fields, payloadSha256, payloadByteLength };
+  return { opened, reference: JSON.stringify(ref), presentation };
 }
-export async function held(ref: string, sha: string) {
+export async function held(ref: string, sha: string, presentation?: AdmittedFile) {
   const value = JSON.parse(ref) as ImportedProofSourceReference;
   if (value.artifactSha256 !== sha) throw Error("Drive reference mismatch.");
-  const source = await createImportedProofSourceCustody().readHeld(value);
+  const custody = createImportedProofSourceCustody();
+  // Only an already-admitted file can use the material reader. It checks both
+  // the exact enclosing bytes and the original payload against held custody.
+  if (presentation?.sha === sha && !presentation.historyHead) {
+    const material = await custody.readAdmittedPresentation(value, {
+      payloadSha256: presentation.payloadSha256,
+      payloadByteLength: presentation.payloadByteLength,
+      payloadFilename: presentation.name,
+      payloadMimeType: presentation.type,
+    });
+    if (material) return {
+      ...presentation,
+      file: new File([material.exactArtifact], value.filename, { type: value.mimeType }),
+      payload: material.payload,
+    };
+  }
+  const source = await custody.readHeld(value);
   return source ? project(source) : null;
 }
 export async function prepare(file: File, owner: string, seal: Seal, proofOnly = false, nativePng = false) {
