@@ -255,7 +255,12 @@ export function supplyDocumentShareInventory(current:PublicMarketCatalog,documen
   items??=current.items.slice();
   items[index]={...item,shareInventory};
  });
- if(items)deliverPublicCatalog(current,{...current,items},undefined,current);
+ if(!items)return;
+ // This is already the selected membership with its full presentation.
+ // Reuse its response and publish without merging the same rows a second time.
+ const selected={...current,items};
+ reusePublicMarketResponse(current,selected);
+ publishDiscoveredPublicCatalog(selected,undefined,null);
 }
 export function publishDiscoveredPublicCatalog(catalog:PublicMarketCatalog,snapshot?:unknown,previous:PublicMarketCatalog|null=carriedPublicCatalog()??discoveredPublicCatalog):boolean{
  if(refusesPublicMarketSelection(catalog,previous)||refusesPublicMarketSelection(catalog,discoveredPublicCatalog))return false;
@@ -275,9 +280,6 @@ export function publishDiscoveredPublicCatalog(catalog:PublicMarketCatalog,snaps
   });if(changed)carried={...carried,items};
   if(!carried.items.some(item=>item.category==='sports')&&previous.items.some(item=>item.category==='sports'))carried=retainPublicMarketSports(carried,previous);
  }
- return deliverPublicCatalog(catalog,carried,snapshot,previous);
-}
-function deliverPublicCatalog(catalog:PublicMarketCatalog,carried:PublicMarketCatalog,snapshot:unknown,previous:PublicMarketCatalog|null){
  const selected=snapshot?mergePublicQuotes(carried,snapshot):carried;
  if(selected!==catalog)reusePublicMarketResponse(catalog,selected);if(selected.complete)discoveredPublicCatalog=selected;mergeAdmittedPublicAssets(selected);for(const listener of listeners)listener(selected,snapshot);if(selected.complete)retainPublicMarket(catalog,snapshot,selected,previous);
  return true;
