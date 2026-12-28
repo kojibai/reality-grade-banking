@@ -6,6 +6,7 @@ import {retainPublicMomentManifest} from './public-asset-manifest';
 import { useCallback, useEffect, useMemo, useRef, useState,useSyncExternalStore,type SetStateAction } from 'react';
 import {liveDisplaySource,marketDisplayPulse} from './market-projection/market-display-pulse';
 import {restoreDisplayKai} from './display-kai';
+import {prepareReceizKai} from '../../node_modules/@receiz/sdk/dist/v124Kai.js';
 import { fetchPublicSports, mergePublicSports,retainPublicSportsInput,readStoredPublicSportsInput,restorePublicSportsInput,retainSelectedPublicSportsInput } from './public-sports';
 import { fetchPublicMarket,observePublicMarketMembership, refusesPublicMarketSelection, rememberPublicMarketResponse, retainPublicMarket, retainPublicProfileHeaders, reusePublicMarketResponse, fetchPublicQuotes, readRetainedPublicQuotes, mergePublicQuotes, parsePublicMarket, rememberPublicOriginalLocators, retainPublicArtwork, validatePublicQuotes, type PublicMarketCatalog } from './public-market';
 import {prepareMarketDisplaySource,useMarketDisplaySource,adoptMarketDisplaySource} from './market-projection/display-source';
@@ -170,7 +171,7 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
   const catalog=useSyncExternalStore(active||displayActive?subscribeCatalog:inactiveCatalog,readPublicCatalog,()=>null),setCatalog=publishPublicCatalog;
   // All public Market/profile consumers share Receiz's existing directory
   // delivery. A held header paints immediately; edits arrive independently.
-  useEffect(()=>{if(!displayActive||!catalog?.complete)return;return subscribePublicProfileDirectory(readPublicCatalog,()=>setPulse(marketDisplayPulse));},[displayActive,!!catalog?.complete]);
+  useEffect(()=>{if(!displayActive||!catalog?.complete)return;return subscribePublicProfileDirectory(readPublicCatalog);},[displayActive,!!catalog?.complete]);
   const [displayLocalSettled,setDisplayLocalSettled]=useState(false);
   const displayLocalPending=prepareProfileDisplay&&!hasCarriedProfileFrame&&!active&&displayActive&&(!catalog||catalog.revision==='local-admission')&&!displayLocalSettled;
   useEffect(()=>{if(!displayLocalPending)return;let alive=true;void prepareCarriedBankCatalog().then(async()=>{const current=readPublicCatalog();if(alive&&(!current||current.revision==='local-admission'))await prepareShippedCatalog();}).catch(()=>{}).finally(()=>{if(alive)setDisplayLocalSettled(true);});return()=>{alive=false;};},[displayLocalPending]);
@@ -341,7 +342,30 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
     document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake);
     return () => { alive=false;clearTimeout(timer); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); running.current?.abort(); running.current = null;quoteRead.current?.controller.abort();quoteRead.current=null;sportsRunning.current?.abort();sportsRunning.current=null; };
   }, [active, refresh,refreshSports,prepareMissingHints]);
+  // The dock changes which prices we show, not the operands. Keep only this
+  // pulse's full projection, and never build it for an account-only read.
+  const pricing=active&&displayActive&&pulse>0;
+  const quotes=useSyncExternalStore(pricing?subscribeCurrencyPriceHistory:inactiveCatalog,currencyQuoteRevision,currencyQuoteRevision);
+  const project=useMemo(()=>{
+    let full:{value:PublicMarketCatalog;timed:boolean}|undefined;
+    return (selection:typeof selectedItemId)=>{
+      if(!pricing||!catalog)return {value:catalog,timed:false};
+      // Bank account pricing is a subset of this same pulse's full dock
+      // projection. Returning from Market can reuse it until an operand
+      // changes. Standalone asset selections still isolate all other rows.
+      if(full&&(selection==null||selection instanceof Set))return full;
+      let timed=false;
+      const value=publicCatalogAtPulse(catalog,pricingSource,pulse,selection,undefined,undefined,()=>{timed=true;});
+      const result={value,timed};
+      if(selection==null)full=result;
+      return result;
+    };
+  },[catalog,pricingSource,pulse,pricing,quotes]);
+  const {value:pricedCatalog,timed}=useMemo(()=>project(selectedItemId),[project,selectedItemId]);
   const followPulse=displayActive&&(active||prepareProfileDisplay);
+  const pricingStarted=useRef(false);
+  const marketActive=active&&!!catalog?.complete;
+  const livePrice=timed&&marketActive;
   useEffect(()=>{
     if(!followPulse)return;
     let alive=true;
@@ -351,35 +375,33 @@ export function usePublicMarket(active = true, displayActive = active, selectedI
       setPulse(previous=>Math.max(previous,next));
     };
     update();
-    void restoreDisplayKai().then(update,()=>{});
+    // A directory subscription alone needs only local display time. Recover
+    // once for a selected pulse price and rejoin the active Market on a
+    // network reconnect. The SDK owns the signed observation and its flight.
+    let preparing=false;
+    const recover=()=>{
+      if(!alive||preparing||document.visibilityState!=='visible'||navigator.onLine===false)return;
+      preparing=true;
+      if(livePrice)pricingStarted.current=true;
+      void prepareReceizKai().then(update,()=>{}).finally(()=>{preparing=false;});
+    };
+    if(livePrice&&!pricingStarted.current&&navigator.onLine!==false&&document.visibilityState==='visible')recover();
+    else void restoreDisplayKai().then(update,()=>{});
+    const wake=()=>{update();if(livePrice)recover();};
+    if(marketActive)window.addEventListener('online',recover);
     const timer=setInterval(update,1000);
-    document.addEventListener('visibilitychange',update);
+    document.addEventListener('visibilitychange',wake);
     window.addEventListener('pageshow',update);
     window.addEventListener('focus',update);
     return()=>{
       alive=false;clearInterval(timer);
-      document.removeEventListener('visibilitychange',update);
+      window.removeEventListener('online',recover);
+      document.removeEventListener('visibilitychange',wake);
       window.removeEventListener('pageshow',update);
       window.removeEventListener('focus',update);
     };
-  },[followPulse,readDisplay]);
-  // The dock changes which prices we show, not the operands. Keep only this
-  // pulse's full projection, and never build it for an account-only read.
-  const pricing=active&&displayActive&&pulse>0;
-  const quotes=useSyncExternalStore(pricing?subscribeCurrencyPriceHistory:inactiveCatalog,currencyQuoteRevision,currencyQuoteRevision);
-  const project=useMemo(()=>{
-    let full:PublicMarketCatalog|undefined;
-    return (selection:typeof selectedItemId)=>{
-      if(!pricing||!catalog)return catalog;
-      // Bank account pricing is a subset of this same pulse's full dock
-      // projection. Returning from Market can reuse it until an operand
-      // changes. Standalone asset selections still isolate all other rows.
-      if(full&&selection instanceof Set)return full;
-      if(selection!=null)return publicCatalogAtPulse(catalog,pricingSource,pulse,selection);
-      return full??=publicCatalogAtPulse(catalog,pricingSource,pulse);
-    };
-  },[catalog,pricingSource,pulse,pricing,quotes]);
-  const pricedCatalog=useMemo(()=>project(selectedItemId),[project,selectedItemId]);
+  },[followPulse,readDisplay,marketActive,livePrice]);
+
   const prepared=preparedBankCatalogEnabled()||preparedSnapshot.value||preparedSnapshot.carried?preparedSnapshot:null,family=prepared?.value??prepared?.carried;
  // A separate membership successor does not inherit this packet's currentness.
  const selectedFamily=!!family&&catalog===family.seed.catalog,accepted=prepared?.phase==='ready'&&selectedFamily?prepared.value:null;

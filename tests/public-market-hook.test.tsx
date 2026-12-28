@@ -388,3 +388,30 @@ it('rejoins pricing when a hidden Market becomes visible and stops on unmount',a
   expect(clock.prepare).toHaveBeenCalledOnce();
  }finally{visibility.mockRestore();}
 });
+
+it('opens fixed-price assets and revisits Explore without preparing Kai until a visible price depends on it',async()=>{
+ vi.useFakeTimers();
+ const input=sourceInput(['fixed','timed']);
+ Object.assign(input.transport.publicOriginals[1],{pulse:'1000000',livePulseSeed:{kind:'sigil',claimPulse:1000000,beat:12,stepIndex:3,creatorVerified:true}});
+ localStorage.setItem('receiz-bank-public-discovery-v2',JSON.stringify(input));
+ network.membership.mockImplementation(()=>new Promise(()=>{}));network.quotes.mockImplementation(()=>new Promise(()=>{}));
+ vi.stubGlobal('fetch',vi.fn(async()=>new Response('',{status:503})));
+ const root=createRoot(document.createElement('div'));
+ let state!:ReturnType<typeof usePublicMarket>;
+ function Probe({active,id}:{active:boolean;id:string|null}){state=usePublicMarket(active,active,id);return null;}
+ const view=(active:boolean,id:string|null)=>act(async()=>root.render(<Probe active={active} id={id}/>));
+ clock.prepare.mockClear();
+ try{
+  await view(true,'fixed');
+  expect(state.catalog!.items[0].priceUsd).toBe(10);
+  await view(false,'fixed');await view(true,'fixed');
+  await act(async()=>vi.advanceTimersByTimeAsync(3000));
+  expect(clock.prepare).not.toHaveBeenCalled();
+  await view(true,null);
+  expect(state.catalog!.items[1].localValuationPulse).toBe(clock.pulse);
+  expect(clock.prepare).toHaveBeenCalledOnce();
+  await view(true,'timed');await view(false,'timed');await view(true,null);
+  await act(async()=>vi.advanceTimersByTimeAsync(3000));
+  expect(clock.prepare).toHaveBeenCalledOnce();
+ }finally{act(()=>root.unmount());}
+});
