@@ -1,6 +1,6 @@
 import {build} from 'esbuild';
 import {shareNestedStyleParts} from './compact-navigation.mjs';
-import {decodeNavigationEnvelope,navigationScript as writeNavigationScript} from './navigation-envelope.mjs';
+import {decodeNavigationEnvelope,homeNavigationScript,navigationScript as writeNavigationScript} from './navigation-envelope.mjs';
 import {siteFooterHtml} from './site-footer.mjs';
 import { readFile, readdir, mkdir, writeFile, copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -105,11 +105,12 @@ const legalPage={
   head: publicLegalHtml.match(/<head>([\s\S]*?)<\/head>/)[1],
   content: publicLegalHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1],
 };
-const patchLegal=({navigation,shared},options)=>{
+const patchLegal=({navigation,shared},encode=writeNavigationScript)=>{
  navigation.pages['/legal/']=legalPage;
- return writeNavigationScript(navigation,shared,options);
+ return encode(navigation,shared);
 };
-const bundle=patchLegal(publicEntry),runtimeBundle=patchLegal(runtimeEntry),homeBundle=patchLegal({...home,navigation:shareNestedStyleParts(home.navigation)},{preferSmaller:true,compactText:true}),navigation=publicEntry.navigation;
+const bundle=patchLegal(publicEntry),runtimeBundle=patchLegal(runtimeEntry),navigation=publicEntry.navigation;
+const homeBundle=await patchLegal({...home,navigation:shareNestedStyleParts(home.navigation)},homeNavigationScript);
 // Attach the compact decoder only to the home document. The shared router
 // reads it at the ordinary decode point, with no extra asset or stylesheet request.
 const {outputFiles:[homeReader]}=await build({

@@ -40,9 +40,25 @@ function packNavigationReferences(input,examples,literalCost,packReceipts,minUse
 
  return Buffer.from(JSON.stringify({navigation,sharedExamples,dictionary,flatTokens,ledgerLinks:ledgerLinks||undefined}));
 }
-export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false,compactText=false,packReceipts=false}={}){
+function sharedExamples(shared){
  const match=shared.match(/^<template data-shared-example-views>([^<]*)<\/template>$/),examples=shared?JSON.parse(decodeText(match?.[1]??'null')):null;
  if(shared&&(!match||sharedExampleMarkup(examples)!==shared))throw Error('NAVIGATION_SHARED_TEMPLATE_INVALID');
+ return examples;
+}
+function compactPacket(bytes,compressed){
+ return {format:COMPACT_NAVIGATION_ENVELOPE_FORMAT,decodedBytes:bytes.length,compressedBytes:compressed.length,data:encodeNavigationBytes(compressed)};
+}
+// Only the final home document carries both the entire guide collection and
+// inline Bank styles. Spend the extra compression effort once, at build time.
+// The browser still gets the same v2 packet and uses the same gzip reader.
+export async function homeNavigationScript(input,shared=''){
+ const {gzipAsync}=await import('@gfx/zopfli');
+ const bytes=packNavigationReferences(input,sharedExamples(shared),11,false,12);
+ const compressed=await gzipAsync(bytes,{numiterations:2});
+ return scriptTag(compactPacket(bytes,compressed));
+}
+export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false,compactText=false,packReceipts=false}={}){
+ const examples=sharedExamples(shared);
  const original=packNavigationReferences(input,examples,7,packReceipts),gzip={level:9,memLevel:5};
  let bytes=original,compressed=gzipSync(original,gzip);
  if(preferSmaller){
@@ -57,7 +73,8 @@ export function encodeNavigationEnvelope(input,shared='',{preferSmaller=false,co
   if(filtered.length<compressed.length)compressed=filtered;
   if(selectiveCompressed.length<compressed.length){bytes=selective;compressed=selectiveCompressed;}
  }
- if(compactText)return {format:COMPACT_NAVIGATION_ENVELOPE_FORMAT,decodedBytes:bytes.length,compressedBytes:compressed.length,data:encodeNavigationBytes(compressed)};
+ if(compactText)return compactPacket(bytes,compressed);
  return {format:'bank.presentation-envelope.v1',decodedBytes:bytes.length,data:compressed.toString('base64url')};
 }
-export function navigationScript(navigation,shared='',options){return `<script id="receiz-navigation" type="application/json">${JSON.stringify(encodeNavigationEnvelope(navigation,shared,options))}</script>`;}
+function scriptTag(packet){return `<script id="receiz-navigation" type="application/json">${JSON.stringify(packet)}</script>`;}
+export function navigationScript(navigation,shared='',options){return scriptTag(encodeNavigationEnvelope(navigation,shared,options));}

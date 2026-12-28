@@ -75,3 +75,18 @@ it('keeps each long Ledger receipt link byte-exact in Discovery without changing
  nav.pages['/ledger/'].content.push('unchanged\0literal');
  expect(decodeNavigationEnvelope(encodeNavigationEnvelope(nav,'',{packReceipts:true})).navigation).toEqual(nav);
 });
+
+it('compresses the complete home packet once at build time and opens it with the unchanged compact reader',async()=>{
+ const {homeNavigationScript}=await import('../scripts/navigation-envelope.mjs');
+ const navigation=fixture(),before=structuredClone(navigation);
+ const shared=sharedExampleMarkup([{html:[0,1,2,3],copy:literal}]);
+ const original=encodeNavigationEnvelope(navigation,shared,{preferSmaller:true,compactText:true});
+ const script=await homeNavigationScript(navigation,shared);
+ const match=script.match(/^<script id="receiz-navigation" type="application\/json">([^<]+)<\/script>$/);
+ expect(match).toBeTruthy();
+ const packet=JSON.parse(match![1]);
+ expect(packet.format).toBe(original.format);
+ expect(packet.data.length).toBeLessThan(original.data.length);
+ expect(decodeNavigationEnvelope(packet)).toEqual({navigation:before,shared});
+ expect(navigation).toEqual(before);
+});
