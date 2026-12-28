@@ -1,4 +1,6 @@
 // QR Model 2 byte mode, mask 0. Keep the public request symbol unchanged.
+// Version 5/M reserves two blocks of error correction for the center mark.
+const shortLinkVersion = { version: 5, capacity: 84, alignment: [6, 30], formatLevel: 0, dataWords: 86, blockCount: 2, correctionWords: 24 };
 const paymentVersion = { version: 9, capacity: 230, alignment: [6, 26, 46], formatLevel: 1, dataWords: 232, blockCount: 2, correctionWords: 30 };
 const opticalVersion = { version: 23, capacity: 857, alignment: [6, 30, 54, 78, 102], formatLevel: 0, dataWords: 860, blockCount: 18, correctionWords: 28 };
 const mediumLinkVersion = { version: 27, capacity: 1465, alignment: [6, 34, 62, 90, 118], formatLevel: 1, dataWords: 1468, blockCount: 12, correctionWords: 30 };
@@ -10,6 +12,12 @@ export function walletPaymentLinkQr(link: string): boolean[][] {
   const version = [opticalVersion, mediumLinkVersion, largeLinkVersion].find(candidate => bytes.length <= candidate.capacity);
   if (!version) throw new Error('Payment link exceeds QR capacity.');
   return byteQr(bytes, version);
+}
+
+// Short URLs get larger modules in a small printed area.
+export function shortLinkQr(link: string): boolean[][] {
+  const bytes = new TextEncoder().encode(link);
+  return byteQr(bytes, bytes.length <= shortLinkVersion.capacity ? shortLinkVersion : paymentVersion);
 }
 
 export function paymentQr(text: string): boolean[][] {
@@ -54,8 +62,10 @@ function byteQr(bytes: Uint8Array, settings: typeof paymentVersion): boolean[][]
   const formatBit = (i: number) => ((format >>> i) & 1) !== 0;
   for (let i = 0; i <= 5; i++) set(8, i, formatBit(i)); set(8, 7, formatBit(6)); set(8, 8, formatBit(7)); set(7, 8, formatBit(8)); for (let i = 9; i < 15; i++) set(14 - i, 8, formatBit(i));
   for (let i = 0; i < 8; i++) set(size - 1 - i, 8, formatBit(i)); for (let i = 8; i < 15; i++) set(8, size - 15 + i, formatBit(i)); set(8, size - 8, true);
-  remainder = version; for (let i = 0; i < 12; i++) remainder = (remainder << 1) ^ ((remainder >>> 11) * 0x1f25); const versionBits = (version << 12) | remainder;
-  for (let i = 0; i < 18; i++) { const x = size - 11 + i % 3, y = Math.floor(i / 3), bit = ((versionBits >>> i) & 1) !== 0; set(x, y, bit); set(y, x, bit); }
+  if (version >= 7) {
+    remainder = version; for (let i = 0; i < 12; i++) remainder = (remainder << 1) ^ ((remainder >>> 11) * 0x1f25); const versionBits = (version << 12) | remainder;
+    for (let i = 0; i < 18; i++) { const x = size - 11 + i % 3, y = Math.floor(i / 3), bit = ((versionBits >>> i) & 1) !== 0; set(x, y, bit); set(y, x, bit); }
+  }
   let index = 0; for (let right = size - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let vertical = 0; vertical < size; vertical++) { const y = ((right + 1) & 2) === 0 ? size - 1 - vertical : vertical; for (let j = 0; j < 2; j++) { const x = right - j; if (reserved[y][x]) continue; const dark = index < words.length * 8 && ((words[index >>> 3] >>> (7 - (index & 7))) & 1) !== 0; matrix[y][x] = dark !== ((x + y) % 2 === 0); index++; } } }
   return matrix;
 }

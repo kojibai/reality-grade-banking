@@ -1,3 +1,5 @@
+import { driveQr } from "./driveQr";
+import { shareLink } from "./navigation";
 import { textPreview } from "./FilePreview";
 import { clearedPlacement } from "./model";
 import {
@@ -841,14 +843,17 @@ export function createDrive(host: Host, share: string, update: () => void) {
   }
   async function backup(root?: Entry, progress?: (message:string)=>void) {
     if (firstStamp) await changes();
-    if (share && (!grant?.download || !root || root.id !== grant.root)) throw Error("This is view only.");
+    if (share && (!grant?.download || !root || root.id !== grant.root || grant.id !== share || !uuid.test(share))) throw Error("This is view only.");
     if (!share && root) throw Error("Open the shared link first.");
     check();
     if (!root) await restoreRows();
     else await restoring?.catch(() => {});
     // One fully inspected PNG per mounted Drive. Match the exact signed-in
     // owner, entries, names, filing revisions and admitted share scope.
-    const snapshot = () => JSON.stringify([root ? share : host.owner(), grant, allEntries(), [...placements],
+    // The link is part of the sealed artwork. A pre-QR image cannot
+    // satisfy this selection, even when all the embedded files match.
+    const link = root ? shareLink(share) : undefined;
+    const snapshot = () => JSON.stringify([link ?? host.owner(), grant, allEntries(), [...placements],
       share ? [...rows.values()].filter(r => r.pending).map(r => r.key) : []]);
     const key = snapshot();
     if (imageJob?.key === key) return imageJob.work;
@@ -867,7 +872,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
           return new File([held.file], (root.alias ?? root.name) + ".png", {type:"image/png"});
         }
       }
-      const {file, source} = await renderImage(root, progress);
+      const {file, source} = await renderImage(root, link, progress);
       check();
       if (key !== snapshot()) throw Error("Drive changed. Open the image again for the latest version.");
       if (source) {
@@ -881,7 +886,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     return work;
   }
   let imageJob: {key:string; work:Promise<File>} | undefined;
-  async function renderImage(root?:Entry, progress?:(message:string)=>void) {
+  async function renderImage(root:Entry|undefined, link:string|undefined, progress?:(message:string)=>void) {
     const nativeModule = import("./native");
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
@@ -907,7 +912,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     // Fetch the illustration alongside the files. Optional art cannot
     // hold back recovery when the device is offline.
     void icon.decode().catch(() => {});
-    const [native, bytes] = await Promise.all([nativeModule, archive(root, !!share, progress)]);
+    const [native, bytes, qr] = await Promise.all([nativeModule, archive(root, !!share, progress), link ? driveQr(link) : undefined]);
     if (icon.complete && icon.naturalWidth) c.drawImage(icon, 160, 140, 760, 505);
     else {
       c.fillStyle = "#93dcf3";
@@ -932,6 +937,7 @@ export function createDrive(host: Host, share: string, update: () => void) {
     c.fillStyle="#9cdddb";
     c.font="600 26px system-ui";
     c.fillText("S E A L E D    /    P N G",540,965);
+    if (qr) c.drawImage(qr, canvas.width - 74 - qr.naturalWidth, canvas.height - 74 - qr.naturalHeight);
     const art = await new Promise<Blob>((yes, no) =>
       canvas.toBlob((b) => (b ? yes(b) : no(Error("Image export failed.")))),
     );

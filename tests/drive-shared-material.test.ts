@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+import decode from '../src/vendor/jsqr/index.js';
 import { build } from 'esbuild';
 import { resolve } from 'node:path';
 import { IDBFactory } from 'fake-indexeddb';
@@ -59,14 +61,36 @@ it('projects an uploaded file once, retains the exact original and reuses the in
 
   // Only the artwork surface is synthetic. The packer, device PNG seal,
   // native admission, custody, archive inspector and subsequent reopen are real.
-  const png=new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jQmcAAAAASUVORK5CYII=','base64')],{type:'image/png'});
+  vi.stubGlobal('location',new URL('https://bankeiz.com/drive?share='+share+'&invitation=1#private'));
   const noop=()=>{};
-  vi.stubGlobal('Image',class{decode(){return Promise.reject();}});
-  vi.stubGlobal('document',{createElement:()=>({toBlob:(done:(b:Blob)=>void)=>done(png),getContext:()=>({
-    createRadialGradient:()=>({addColorStop:noop}),fillRect:noop,beginPath:noop,roundRect:noop,
+  let artwork:{input:Buffer;left:number;top:number}|undefined;
+  vi.stubGlobal('Image',class{
+    src='';
+    naturalWidth=188;
+    naturalHeight=188;
+    async decode(){if(!this.src.startsWith('data:image/svg+xml;base64,'))throw Error('Offline');}
+  });
+  const surface={
+    createRadialGradient:()=>({addColorStop:noop}),beginPath:noop,roundRect:noop,fillRect:noop,
     stroke:noop,fillText:noop,measureText:()=>({width:10}),
-  })})});
+    drawImage(image:{src:string},left:number,top:number){
+      artwork={input:Buffer.from(image.src.split(',')[1],'base64'),left,top};
+    },
+  };
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>surface,
+    toBlob:async(done:(b:Blob)=>void)=>{
+      const canvas=sharp({create:{width:1080,height:1080,channels:3,background:'#10233f'}});
+      if(artwork)canvas.composite([artwork]);
+      done(new Blob([new Uint8Array(await canvas.png().toBuffer())],{type:'image/png'}));
+    },
+  })});
   const image=await drive.backup(entry);
+  const raster=await sharp(Buffer.from(await image.arrayBuffer())).ensureAlpha().raw().toBuffer();
+  expect(decode(new Uint8ClampedArray(raster),1080,1080)?.data).toBe('https://bankeiz.com/drive?share='+share);
+  const mobile=await sharp(Buffer.from(await image.arrayBuffer())).resize(540).ensureAlpha().raw().toBuffer();
+  expect(decode(new Uint8ClampedArray(mobile),540,540)?.data).toBe('https://bankeiz.com/drive?share='+share);
+  const archive=await native.archiveContents(new Uint8Array(await image.arrayBuffer()));
+  expect(Buffer.from(archive.get('originals/'+entry.sha)!)).toEqual(bytes);
   expect(await drive.backup(entry)).toBe(image);
   expect(sealImage).toHaveBeenCalledTimes(1);
   expect(admit).toHaveBeenCalledTimes(1);

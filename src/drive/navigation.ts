@@ -2,6 +2,8 @@ import {pushRouteEntry} from '../core/route-history';
 import {uuid} from './model';
 import type {MouseEvent} from 'react';
 
+export const shareLink = (id: string) => location.origin + "/drive?share=" + id;
+
 export function driveRoute(){
   if(!['/drive','/drive/','/drive/index.html'].includes(location.pathname))return null;
   return new URLSearchParams(location.search).get('share') || '';

@@ -52,7 +52,7 @@ import {
 } from "./model";
 import { createDrive, download, format } from "./engine";
 import driveStyles from "./drive.css?inline";
-import {openDrive,followDriveLink} from "./navigation";
+import {openDrive,followDriveLink,shareLink} from "./navigation";
 
 import { touchPickup } from "./touchPickup";
 import { FilePreview } from "./FilePreview";
@@ -723,7 +723,6 @@ export default function Drive({host,personal,onEnter,arrival,consume,active=true
       if (action === "restore") {go("");search("");}
       say(action === "restore" ? "Image added to Drive." : share ? "Added to the folder." : "Saved on this device.");
     });
-  const shareLink = (id: string) => location.origin + "/drive?share=" + id;
   const get = (e: Entry) =>
     run("Preparing download…", async () => {
       if (!downloadable(e)) throw Error("This is view only.");
