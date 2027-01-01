@@ -2,6 +2,7 @@ import {expect,it} from 'vitest';
 import {PDFDocument} from 'pdf-lib';
 import {prepareLockedCollectionPreview} from '../src/receiz/collection-preview';
 import {composerDraftWithLink,type AssetComposerDraft} from '../src/receiz/asset-composer';
+import {readPublicOriginalPresentation} from '../server/public-profile';
 import {readFeedSeed} from '../src/public-feed/feed-items';
 import {publicDocumentReaderUrl} from '../src/receiz/public-document';
 import {parsePublicMarket,publicDocumentCover,withApprovedReadingPages,readPublicProofPresentation} from '../src/receiz/public-market';
@@ -81,7 +82,7 @@ it('keeps a priced PDF readable through curation and cold reopen only with a bou
  }
 });
 
-it('reuses approved pages only for the same imported proof and paid primary across cold reopen',()=>{
+it('reuses approved pages only for the same imported proof and paid primary across cold reopen',async()=>{
  const source='86e45e89752702e9b1e59fb2b0d8e607b6c894942262347d118a4fee6ff8603b',assetId='imported-298009ad610d0c4ae7e5f526a415e5558334a081ce4250b66458cce2cd510a99';
  const primary='b6f0ade88a3acb6e16bf8bd36a2bc55e2ee2fd982b4ab5d384ea5c3c87118da3';
  const reference={schema:'receiz.imported-proof-source.v1',artifactSha256:source,byteLength:43019,filename:'asset-content.receized.receizbundle',mimeType:'application/vnd.receiz.bundle+json',bytes:{kind:'bytes',sha256:source,byteLength:43019,contentByteLength:43019,height:0}};
@@ -97,6 +98,19 @@ it('reuses approved pages only for the same imported proof and paid primary acro
  expect(publicDocumentReaderUrl(approved.documentUrl!,'other')).toBeNull();
  expect(withApprovedReadingPages(approved)).toBe(approved);
  const old={...approved,originalOffer:{amountCents:599,locked:true},documentUrl:null,artworkUrl:null,hasDocumentCover:undefined};
+ // An accepted pre-publication frame can still contain the purchase-only view.
+ const build='b'.repeat(64);
+ let reads=0;
+ const present=(item:typeof approved)=>readPublicOriginalPresentation('bjklock',assetId,build,async()=>{
+   reads++;
+   return Response.json({schema:'bank.public-asset.first-frame.v1',item,frame:{locale:'en-US',timeZone:'UTC',pulse:1},content:'saved frame'},
+     {headers:{'x-receiz-bank-asset-frame':build}});
+ });
+ const stale=await present(old);
+ expect(stale.item?.documentUrl).toBe(approved.documentUrl);
+ expect(stale.document).toBeNull();
+ expect((await present(approved)).document?.content).toBe('saved frame');
+ expect(reads).toBe(2);
  expect(readFeedSeed(JSON.stringify([old]))[0]?.documentUrl).toBe(approved.documentUrl);
  expect(readPublicProofPresentation(old)?.documentUrl).toBe(approved.documentUrl);
  expect(publicDocumentReaderUrl(approved.documentUrl+'?download=1',assetId)).toBeNull();

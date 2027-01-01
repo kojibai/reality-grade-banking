@@ -1,3 +1,4 @@
+import {withApprovedReadingPages} from '../src/receiz/public-market.js';
 import {parsePublicProfile,parsePublicOriginal,profileUsername,type PublicProfile,type PublicProfileHeader} from '../src/receiz/public-profile.js';
 import {readPublicShowcaseRelease} from '../src/receiz/public-showcase-release.js';
 import {reuseShippedProfileShareHistory} from './profile-share-history.js';
@@ -144,22 +145,24 @@ async function loadOriginalPresentation(username:string,originalId:string,build:
  }
  const frameBuild=response.headers.get('x-receiz-bank-asset-frame');
  const selection=response.headers.get('x-receiz-bank-selection');
+ const retain=delivery&&selection&&/^[a-f0-9]{64}$/.test(selection)
+  ?(current:AssetFirstFrame)=>delivery.save({selection,frameBuild:build,document:current}):undefined;
+ // Keep the accepted item and inventory. A purchase-only frame can predate
+ // the approved pages, even when the provider confirms an unchanged seal.
+ // Render a changed presentation once and retain it under this build.
+ const present=(document:AssetFirstFrame,version:string,held:boolean)=>{
+  const item=document.item&&withApprovedReadingPages(document.item);
+  if(version!==build||item!==document.item)return {item,document:null,retain};
+  if(!held)retain?.(document);
+  return {item,document};
+ };
  if(response.status===204){
   if(!prior||prior.selection!==selection||response.body)return {item:null,document:null};
-  return {item:prior.document.item,document:prior.frameBuild===build?prior.document:null};
+  return present(prior.document,prior.frameBuild,true);
  }
  if(!response.ok){await response.body?.cancel().catch(()=>{});return {item:null,document:null};}
  const body=await readBody(response);
- if(frameBuild&&/^[a-f0-9]{64}$/.test(frameBuild)){
-  const document=decodePreparedAssetFrame(body,id);
-  const retain=delivery&&selection&&/^[a-f0-9]{64}$/.test(selection)
-   ?(current:AssetFirstFrame)=>delivery.save({selection,frameBuild:build,document:current}):undefined;
-  // Always keep the accepted item and inventory. Only the installed
-  // renderer's own markup can enter the delivery store for this build.
-  if(frameBuild!==build)return {item:document.item,document:null,retain};
-  retain?.(document);
-  return {item:document.item,document};
- }
+ if(frameBuild&&/^[a-f0-9]{64}$/.test(frameBuild))return present(decodePreparedAssetFrame(body,id),frameBuild,false);
  return {item:parsePublicOriginal(body,username,originalId),document:null};
 }
 // Collapse overlapping anonymous reads only. A subsequent request must
