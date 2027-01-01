@@ -8,7 +8,7 @@ import {PublicOwnerAvatar} from '../public-explorer/PublicOwnerAvatar';
 import {assetPagePath,retainPublicAsset} from '../receiz/public-asset-page';
 import {profilePagePath} from '../receiz/public-profile';
 import {publicReceizId} from '../receiz/public-receiz-id';
-import {safeReceizArtworkUrl,type PublicMarketItem} from '../receiz/public-market';
+import {publicDocumentCover,safeReceizArtworkUrl,type PublicMarketItem} from '../receiz/public-market';
 import {publicAssetEmbed} from '../receiz/public-asset-embed';
 import {feedKind,feedText} from './feed-items';
 import {FeedAudio,FeedVideo} from './FeedPlayback';
@@ -17,7 +17,7 @@ const useDocumentPreview=previewModule(()=>import('./FeedDocument'));
 const labels={image:'Image',video:'Video',audio:'Music',book:'Book',document:'Document',essay:'Essay',moment:'Moment',collectible:'Collectible'};
 function momentLines(item:PublicMarketItem){const text=feedText(item),preview=text.length>330?text.slice(0,290).replace(/\s+\S*$/,'')+'…':text,words=preview.split(/(\s+)/);return{preview,head:words.slice(0,-3).join(''),tail:words.slice(-3).join('')};}
 export function FeedStage({item,current,playing,controls,muted,onMute,onToggle,onRead,onBuy,onPay,onShare,onBrowse,onClose,onDiscover,onViewAsset,onLyrics,first=false}:{item:PublicMarketItem;current:boolean;playing:boolean;controls:boolean;muted:boolean;onMute():void;onToggle():void;onRead():void;onBuy():void;onPay():void;onShare():void;onBrowse():void;onClose?():void;onDiscover?():void;onViewAsset?():void;onLyrics?():void;first?:boolean}){
- const kind=feedKind(item),paper=kind==='moment'||kind==='essay',knownImage=paper||kind==='document'&&(!item.documentUrl||item.artworkUrl===item.documentUrl||item.artworkUrl?.startsWith('https://receiz.com/api/receiz/download?'))?null:safeReceizArtworkUrl(item.artworkUrl),image=usePublicObjectArtwork(knownImage,item),[failed,setFailed]=useState<string>(),hasCover=knownImage&&image!==null&&(!image||image!==failed),text=paper?momentLines(item):null,owner=item.ownerDisplayName??item.ownerUsername??'',canPay=!!item.ownerUsername&&!!publicReceizId(item.ownerUsername),canBuy=item.category==='proof'&&item.hasPbiSignature===true,stream=publicAssetEmbed(item),activeMedia=playing&&!!stream;
+ const kind=feedKind(item),paper=kind==='moment'||kind==='essay',knownImage=paper?null:kind==='document'?publicDocumentCover(item):safeReceizArtworkUrl(item.artworkUrl),image=usePublicObjectArtwork(knownImage,item),[failed,setFailed]=useState<string>(),hasCover=knownImage&&image!==null&&(!image||image!==failed),text=paper?momentLines(item):null,owner=item.ownerDisplayName??item.ownerUsername??'',canPay=!!item.ownerUsername&&!!publicReceizId(item.ownerUsername),canBuy=item.category==='proof'&&item.hasPbiSignature===true,stream=publicAssetEmbed(item),activeMedia=playing&&!!stream;
  const prepared=kind==='document'&&!hasCover?cardPreview(item,item.documentUrl):null;
  const documentActive=!hasCover&&!prepared&&kind==='document'&&current&&playing;
  const Document=useDocumentPreview(documentActive);

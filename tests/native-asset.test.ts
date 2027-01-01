@@ -1,3 +1,4 @@
+import './helpers/held-kai';
 import {expect,it,vi} from 'vitest';
 import * as payments from '../src/receiz/native-asset';
 import {BANK_APPLICATION_ID} from '../src/receiz/config';

@@ -45,6 +45,8 @@ export interface PublicMarketItem {
   collectiblePresentation?:PublicCollectiblePresentation;
   playback?:PublicPlayback|null;
   documentUrl?:string|null;
+  /** True only for artwork selected from the explicit PDF cover slot. */
+  hasDocumentCover?:true;
   book?:PublicBookSource;
   proofManifest?:PublicAssetManifestRow[];
   proofManifestSource?:PublicAssetManifestSource;
@@ -140,6 +142,19 @@ export function safeReceizArtworkUrl(input:unknown):string|null {
     return !url.search&&!url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/storage/')&&pathSafe(url.pathname.slice(1))&&image(url.pathname)?url.href:null;
   }catch{return null;}
 }
+// Generic artwork can be a receipt. A document without a designated
+// cover must render its own first page, including on a cold reopen.
+export function publicDocumentCover(item:PublicMarketItem):string|null {
+  if(!item.documentUrl||!item.artworkUrl||item.artworkUrl===item.documentUrl)return null;
+  const url=safeReceizArtworkUrl(item.artworkUrl);
+  if(!url||url.startsWith('https://receiz.com/api/receiz/download?'))return null;
+  if(item.hasDocumentCover===true)return url;
+  // Older compact projections can still carry an unambiguous cover slot.
+  const parsed=new URL(url);
+  if(parsed.pathname==='/api/profile/originals/media'&&parsed.searchParams.get('receizId')===item.assetId&&
+    ['epubCover','epubCoverVariant'].includes(parsed.searchParams.get('slot')??''))return url;
+  return parsed.pathname==='/api/profile/showcase/imported-source'&&parsed.searchParams.get('file')==='collection-reading-cover'?url:null;
+}
 /** Use the same cover priorities carried by Receiz's live player. */
 export function publicMediaArtworkUrl(input:unknown,retainedArtwork?:unknown):string|null {
   const media=record(input),kind=publicMediaKind(media.kind),material=record(media.material),digest=media.originalDownloadSha256Hex;
@@ -224,6 +239,7 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
     if (!id || !assetId || !title || ids.has(id) || source.visibility === 'private') continue;
     ids.add(id);
     const profile=record(source.profileOriginal),media = record(profile.media), material = record(media.material);
+    const pdfCover=(profile.mediaKind??media.kind)==='pdf'?safeReceizArtworkUrl(media.epubCoverSrc):null;
     const originalOffer=projectPublicOriginalOffer(source);
     // The canonical imported Source encloses the composer and its media. A
     // protected primary's download digest identifies that file, not this Source.
@@ -251,7 +267,8 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
       ...(carriedText?{carriedText}:{}),
       hasLongForm:typeof profile.hasLongForm==='boolean'?profile.hasLongForm:Object.hasOwn(profile,'longForm')?Boolean(profile.longForm):undefined,
       mediaKind:publicMediaKind(profile.mediaKind??media.kind??(profile.media===null?null:undefined)),
-      artworkUrl:publicOriginalArtworkUrl(media,profile,assetId),
+      artworkUrl:pdfCover??publicOriginalArtworkUrl(media,profile,assetId),
+      ...(pdfCover?{hasDocumentCover:true as const}:{}),
       ...(profile.mediaKind==='video'||media.kind==='video'?{videoPosterUrl:safeReceizArtworkUrl(media.videoPosterSrc)}:{}),
       playback:publicMediaPlayback(source,materialOriginal),
       documentUrl:publicDocumentUrl(source,materialOriginal),
@@ -281,7 +298,7 @@ export function readPublicProofPresentation(input:unknown):PublicMarketItem|null
  // enclosing reference from the validated artifact URL before projecting.
  // The protected media digest cannot stand in for the imported Source.
  const importedUrl=typeof value.originalUrl==='string'&&value.originalUrl.includes('/api/profile/showcase/imported-source?')?safeImportedSourceUrl(value.originalUrl,'artifact'):null;
- const profile={...manifest,...(importedUrl?{importedSource:{reference:JSON.parse(new URL(importedUrl).searchParams.get('reference')!)}}:{}),originalOffer:value.originalOffer,assetTitle:value.title,mediaKind:value.mediaKind,artworkUrl:value.artworkUrl,hasLongForm:value.hasLongForm,hasPbiSignature:value.hasPbiSignature,pbiReceiptHash:value.pbiReceiptHash,nativeAsset:value.nativeAsset,originalCreator:publicOriginalCreator(value.originalCreator),sourceProvenance:publicOriginalProvenance(value.sourceProvenance),playback:value.playback,documentUrl:value.documentUrl,media:{...manifestMedia,kind:value.mediaKind,sha256Hex:manifestMedia.sha256Hex??(book.assetId===value.assetId?book.payloadDigest:undefined),originalDownloadSrc:value.originalUrl,originalDownloadSha256Hex:value.originalDigest}};
+ const profile={...manifest,...(importedUrl?{importedSource:{reference:JSON.parse(new URL(importedUrl).searchParams.get('reference')!)}}:{}),originalOffer:value.originalOffer,assetTitle:value.title,mediaKind:value.mediaKind,artworkUrl:value.artworkUrl,hasLongForm:value.hasLongForm,hasPbiSignature:value.hasPbiSignature,pbiReceiptHash:value.pbiReceiptHash,nativeAsset:value.nativeAsset,originalCreator:publicOriginalCreator(value.originalCreator),sourceProvenance:publicOriginalProvenance(value.sourceProvenance),playback:value.playback,documentUrl:value.documentUrl,media:{...manifestMedia,...(value.mediaKind==='pdf'&&value.hasDocumentCover===true?{epubCoverSrc:value.artworkUrl}:{}),kind:value.mediaKind,sha256Hex:manifestMedia.sha256Hex??(book.assetId===value.assetId?book.payloadDigest:undefined),originalDownloadSrc:value.originalUrl,originalDownloadSha256Hex:value.originalDigest}};
  const item=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:value.id,receizId:value.assetId,title:value.title,summary:value.summary,canonicalHref:value.sourceUrl,verifyHref:value.verifyUrl,pulse:value.pulse,createdAt:value.sealedAt,valueUsd:value.priceUsd,livePulseSeed:value.livePulseSeed,ownerUsername:value.ownerUsername,ownerDisplayName:value.ownerDisplayName,...(value.ownerAvatarUrl!==undefined?{ownerAvatarUrl:value.ownerAvatarUrl}:{}),ownerUserId:owner.userId,ownerCreatedAt:owner.createdAt,profileOriginal:profile}]}}).items[0];
  if(!item||item.originalDigest!==value.originalDigest||item.pulse!==value.pulse)return null;
  const reading=safeReceizPublicUrl(value.readingUrl,'proof');if(reading&&item.verifyUrl&&new URL(reading).pathname===new URL(item.verifyUrl).pathname)item.readingUrl=reading;

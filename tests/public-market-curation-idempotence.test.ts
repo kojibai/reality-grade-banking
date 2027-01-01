@@ -59,3 +59,13 @@ it('carries the enclosing canonical Source through anonymous delivery independen
   expect(readPublicProofPresentation({...item,originalDigest:payload})).toBeNull();
  }
 });
+
+it('retains the explicit PDF cover role across repeated curation and a serialized reopen',()=>{
+ const input=source(),media=input.transport.publicOriginals.find(x=>x.receizId==='public-pdf')!.profileOriginal.media!;
+ media.epubCoverSrc='https://receiz.com/artwork/my-cover.jpg';
+ const first=curatePublicMarketMembership(input);
+ const second=curatePublicMarketMembership(JSON.parse(JSON.stringify(first)));
+ const pdf=parsePublicMarket(second).items.find(x=>x.assetId==='public-pdf');
+ expect(pdf).toMatchObject({artworkUrl:media.epubCoverSrc,hasDocumentCover:true});
+ expect(pdf?.documentUrl).toBeTruthy();
+});

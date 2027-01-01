@@ -42,6 +42,19 @@ export async function restorePbiIdentity(
   assertion:RecoveryAssertion,
   admit:(record:{bytes:Uint8Array;phrase:string;filename:string})=>Promise<OpenIdentity>,
 ):Promise<OpenIdentity|null>{
+  const identity=await readPbiOriginal(assertion, admit);
+  if(identity)markRetained(assertion,identity.binding.keyId);
+  return identity;
+}
+
+// Other Receiz apps only need the verified original. They do not receive
+// Bankeiz session authority or publish a recovery receipt.
+export async function readPbiOriginal<T extends {
+  binding:{keyId:string; identityOwnerReceizId:string}; dispose():void
+}>(
+  assertion:RecoveryAssertion,
+  admit:(record:{bytes:Uint8Array;phrase:string;filename:string})=>Promise<T>,
+):Promise<T|null>{
   // Only a fresh install reaches this optional lookup. On an unavailable
   // recovery service, continue the ordinary device-bound account entry.
   const stored=await pbiAccountRequest(query(assertion),undefined,AbortSignal.timeout(3000));
@@ -62,7 +75,6 @@ export async function restorePbiIdentity(
     if(await hash(record.bytes)!==manifest.recordSha256)throw Error('PBI_RECOVERY_INVALID');
     return admit(record);
   },AbortSignal.timeout(45000));
-  markRetained(assertion,manifest.keyId);
   return identity;
 }
 
