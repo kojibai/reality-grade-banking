@@ -1,4 +1,3 @@
-import approvedPages from './approved-reading-pages.json' with {type:'json'};
 import {safeImportedSourceUrl} from "./imported-source-url.js";
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 export const PDF_READING_COPY='collection-reading-pdf';
@@ -17,6 +16,16 @@ export function pdfReadingResource(profile:Record<string,unknown>):string|null{
  const reference=object(object(profile.importedSource).reference);
  return params.get('file')===PDF_READING_COPY&&JSON.parse(params.get('reference')!).artifactSha256===reference.artifactSha256?url:null;
 }
+// Public coordinates only, from Receiz's owner-approved reading pages.
+const approvedPages={
+  "imported-298009ad610d0c4ae7e5f526a415e5558334a081ce4250b66458cce2cd510a99": {
+    "owner": "bjklock",
+    "source": "86e45e89752702e9b1e59fb2b0d8e607b6c894942262347d118a4fee6ff8603b",
+    "primary": "b6f0ade88a3acb6e16bf8bd36a2bc55e2ee2fd982b4ab5d384ea5c3c87118da3",
+    "pages": "35b14f5f6ceed695446283c95668523b580a6f9eb0d41f9eb5faa2a9aef1480d",
+    "cover": "079139f0d187bd49280cff7033537da6693a69ccb21e9a2b28b3dec6078c90db"
+  }
+} as const;
 export const approvedCopy=(id:string)=>Object.hasOwn(approvedPages,id)?approvedPages[id as keyof typeof approvedPages]:null;
 export const pageRoot='https://receiz.com/reading-pages/';
 
