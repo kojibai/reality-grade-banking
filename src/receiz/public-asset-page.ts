@@ -1,3 +1,4 @@
+import {withApprovedReadingPages} from './public-market.js';
 import {afterPublicNavigationReady} from '../core/public-document-entry.js';
 import type {PublicMarketItem} from './public-market';
 import {compatibleShareInventory,mergeShareInventory} from './market-share-inventory.js';
@@ -57,8 +58,8 @@ export function retainAssetOwnerPortrait(current:PublicMarketItem,previous:Publi
  return current.ownerAvatarUrl===undefined&&previous?.ownerAvatarUrl&&current.id===previous.id&&current.assetId===previous.assetId&&current.originalDigest===previous.originalDigest&&current.ownerUsername===previous.ownerUsername&&current.ownerDisplayName===previous.ownerDisplayName&&current.ownerProfileUrl===previous.ownerProfileUrl?{...current,ownerAvatarUrl:previous.ownerAvatarUrl}:current;
 }
 export function assetPageSeed(id:string):PublicMarketItem|null{
- const previous=retainedPublicAsset(id);if(previous)return previous;
- try{const value=JSON.parse(document.getElementById('public-asset-seed')?.textContent??'null');if(value?.id!==id||value.authority!=='projection-only'||value.canTrade!==false||typeof value.assetId!=='string'||typeof value.title!=='string'||!Array.isArray(value.chart))return null;retainPublicAsset(value);return value;}catch{return null;}
+ const previous=retainedPublicAsset(id);if(previous)return withApprovedReadingPages(previous);
+ try{const value=JSON.parse(document.getElementById('public-asset-seed')?.textContent??'null');if(value?.id!==id||value.authority!=='projection-only'||value.canTrade!==false||typeof value.assetId!=='string'||typeof value.title!=='string'||!Array.isArray(value.chart))return null;const item=withApprovedReadingPages(value);retainPublicAsset(item);return item;}catch{return null;}
 }
 
 // Public artwork and terms only. Ownership comes from a verified currency source.

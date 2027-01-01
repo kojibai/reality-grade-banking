@@ -1,3 +1,4 @@
+import approvedPages from './approved-reading-pages.json' with {type:'json'};
 import {safeImportedSourceUrl} from "./imported-source-url.js";
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 export const PDF_READING_COPY='collection-reading-pdf';
@@ -16,10 +17,17 @@ export function pdfReadingResource(profile:Record<string,unknown>):string|null{
  const reference=object(object(profile.importedSource).reference);
  return params.get('file')===PDF_READING_COPY&&JSON.parse(params.get('reference')!).artifactSha256===reference.artifactSha256?url:null;
 }
+export const approvedCopy=(id:string)=>Object.hasOwn(approvedPages,id)?approvedPages[id as keyof typeof approvedPages]:null;
+export const pageRoot='https://receiz.com/reading-pages/';
+
 /** Existing public document role only. No arbitrary hosts or account authority. */
 export function safePublicDocumentUrl(value:unknown,assetId:string):string|null{
  if(typeof value!=='string'||value.length>4096||/[\s\\\x00-\x1f\x7f]/.test(value)||! /^[a-zA-Z0-9_-]{1,128}$/.test(assetId))return null;
  try{const u=new URL(value,'https://receiz.com'),q=u.searchParams;if(u.origin!=='https://receiz.com'||u.username||u.password||u.hash)return null;
+  if(u.pathname.startsWith('/reading-pages/')){
+   const copy=approvedCopy(assetId);
+   return copy&&value===pageRoot+copy.pages+'.pdf'?value:null;
+  }
   const imported=safeImportedSourceUrl(value,'media');if(imported)return imported;
   if(u.pathname==='/api/profile/originals/media')return [...q.keys()].length===2&&q.getAll('receizId').length===1&&q.get('receizId')===assetId&&q.getAll('slot').length===1&&q.get('slot')==='preview'?u.href:null;
   if(/^\/api\/proof-material\/packages\/[a-f0-9]{64}\/artifact$/.test(u.pathname)&&!u.search)return u.href;

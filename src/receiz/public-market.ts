@@ -16,7 +16,7 @@ import {readPublicAssetManifestSource,retainPublicMomentManifest,type PublicAsse
 import {publicAssetTitle} from './asset-title.js';
 import type {PublicCollectiblePresentation} from './public-collectible-presentation.js';
 import {publicMediaPlayback,type PublicPlayback} from './public-asset-embed.js';
-import {publicDocumentUrl} from './public-document.js';
+import {publicDocumentUrl,approvedCopy,pageRoot} from './public-document.js';
 import {publicBookSource,type PublicBookSource} from './public-book.js';
 import {profileAvatarUrl} from './profile-avatar.js';
 import {createHeldPublicMarketInput,readHeldPublicMarketInput} from './public-market-held-catalog.js';
@@ -47,6 +47,7 @@ export interface PublicMarketItem {
   documentUrl?:string|null;
   /** True only for artwork selected from the explicit PDF cover slot. */
   hasDocumentCover?:true;
+  documentHidden?:true;
   book?:PublicBookSource;
   proofManifest?:PublicAssetManifestRow[];
   proofManifestSource?:PublicAssetManifestSource;
@@ -142,6 +143,19 @@ export function safeReceizArtworkUrl(input:unknown):string|null {
     return !url.search&&!url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/storage/')&&pathSafe(url.pathname.slice(1))&&image(url.pathname)?url.href:null;
   }catch{return null;}
 }
+/** Display-only publication for older seals with no carried reading attachment.
+ * Bind the approval to the exact owner, enclosing proof and protected file. */
+export function withApprovedReadingPages(item:PublicMarketItem):PublicMarketItem{
+ if(item.mediaKind!=='pdf'||item.documentHidden||item.documentUrl||!item.originalOffer||!item.originalUrl)return item;
+ const copy=approvedCopy(item.assetId);
+ if(!copy||item.ownerUsername!==copy.owner||item.id!=='profile:'+copy.owner+':'+item.assetId||
+    item.originalDigest!==copy.source||item.proofManifestSource?.media?.originalDownloadSha256Hex?.toLowerCase()!==copy.primary||
+    item.proofManifestSource.attachments?.length!==0)return item;
+ return {...item,documentUrl:pageRoot+copy.pages+'.pdf',hasDocumentCover:true,
+   artworkUrl:item.hasDocumentCover&&item.artworkUrl?item.artworkUrl:pageRoot+copy.cover+'.jpg',
+   originalOffer:{...item.originalOffer,locked:false}};
+}
+
 // Generic artwork can be a receipt. A document without a designated
 // cover must render its own first page, including on a cold reopen.
 export function publicDocumentCover(item:PublicMarketItem):string|null {
@@ -258,7 +272,7 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
     const sourceProvenance=publicOriginalProvenance(profile.sourceProvenance??profile.importedSource);
     const pbiReceiptHash=typeof profile.pbiReceiptHash==='string'&&/^[a-f0-9]{64}$/i.test(profile.pbiReceiptHash)?profile.pbiReceiptHash.toLowerCase():null;
     const carriedText=publicCarriedText(profile.longForm);
-    items.push({ id, assetId, title,...(originalCreator?{originalCreator}:{}),...(sourceProvenance?.sourceArtifactSha256===digest?.toLowerCase()?{sourceProvenance}:{}),
+    const item:PublicMarketItem={ id, assetId, title,...(originalCreator?{originalCreator}:{}),...(sourceProvenance?.sourceArtifactSha256===digest?.toLowerCase()?{sourceProvenance}:{}),
       ...(pbiReceiptHash?{pbiReceiptHash}:{}), hasPbiSignature:profile.hasPbiSignature===true||!!pbiReceiptHash||typeof profile.signedArtifactDownloadUrl==='string'&&Boolean(safeReceizPublicUrl(profile.signedArtifactDownloadUrl,'original')), summary: text(source.summary, 8192) ?? '', category: 'proof',
       sourceUrl: safeReceizPublicUrl(source.canonicalHref, 'source'), verifyUrl,readingUrl,
       ...(originalOffer?{originalOffer}:{}),
@@ -272,6 +286,7 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
       ...(profile.mediaKind==='video'||media.kind==='video'?{videoPosterUrl:safeReceizArtworkUrl(media.videoPosterSrc)}:{}),
       playback:publicMediaPlayback(source,materialOriginal),
       documentUrl:publicDocumentUrl(source,materialOriginal),
+      ...((profile.mediaKind??media.kind)==='pdf'&&media.gateAudioPlayback===true?{documentHidden:true as const}:{}),
       ...(book?{book}:{}),
       proofManifestSource:readPublicAssetManifestSource(profile),
       pulse: typeof source.pulse === 'string' && /^\d{1,24}$/.test(source.pulse) ? source.pulse : null,livePulseSeed:publicMarketPulseSeed(source.livePulseSeed,source.pulse),valuationBinding:{itemId:id,assetId},
@@ -279,7 +294,8 @@ export function parsePublicMarket(membership: unknown, snapshot?: unknown): Publ
       ownerUsername,...(typeof source.ownerReceivingUsername==='string'&&ownerUsername&&publicProfileUsername(ownerUsername,source.ownerReceivingUsername)===source.ownerReceivingUsername?{ownerReceivingUsername:source.ownerReceivingUsername}:{}), ownerDisplayName, ownerProfileUrl: ownerUsername ? `https://receiz.com/${encodeURIComponent(ownerUsername)}` : null,
       ...(source.ownerAvatarUrl!==undefined?{ownerAvatarUrl:profileAvatarUrl(source.ownerAvatarUrl)}:{}),
       ...(ownerUserId&&ownerUsername&&ownerCreatedAt&&Number.isFinite(Date.parse(ownerCreatedAt))?{ownerIdentity:{userId:ownerUserId,username:ownerUsername,createdAt:ownerCreatedAt}}:{}),
-      priceUsd: nativeAsset?.currency?Number(nativeAsset.currency.priceUsdCentsPerUnit)/100:nonnegative(source.valueUsd), changePct: null, chart: [], authority: 'projection-only', canTrade: false });
+      priceUsd: nativeAsset?.currency?Number(nativeAsset.currency.priceUsdCentsPerUnit)/100:nonnegative(source.valueUsd), changePct: null, chart: [], authority: 'projection-only', canTrade: false };
+    items.push(withApprovedReadingPages(item));
   }
   const publicProfileHeadRefusals=readPublicProfileHeadRefusals(transport.publicProfileHeads),refusedOwners=new Set(publicProfileHeadRefusals.map(head=>head.profile.userId)),publicProfileHeads=readPublicProfileHeads(transport.publicProfileHeads).filter(head=>!refusedOwners.has(String(head.profile.userId))),headRevision=text(transport.publicProfileHeadsRevision,64),selection=readPublicMarketSelection(meta.selection);
   const catalog: PublicMarketCatalog = { ...(publicProfileHeads.length?{publicProfileHeads}:{}),...(publicProfileHeadRefusals.length?{publicProfileHeadRefusals}:{}),...(headRevision&&/^[a-f0-9]{64}$/.test(headRevision)?{publicProfileHeadsRevision:headRevision}:{}),items, complete: meta.version === 1 && meta.scope === 'whole-market-visible-showcase' && meta.source === 'canonical-complete' && meta.isComplete === true && meta.itemCount === items.length,
@@ -298,7 +314,7 @@ export function readPublicProofPresentation(input:unknown):PublicMarketItem|null
  // enclosing reference from the validated artifact URL before projecting.
  // The protected media digest cannot stand in for the imported Source.
  const importedUrl=typeof value.originalUrl==='string'&&value.originalUrl.includes('/api/profile/showcase/imported-source?')?safeImportedSourceUrl(value.originalUrl,'artifact'):null;
- const profile={...manifest,...(importedUrl?{importedSource:{reference:JSON.parse(new URL(importedUrl).searchParams.get('reference')!)}}:{}),originalOffer:value.originalOffer,assetTitle:value.title,mediaKind:value.mediaKind,artworkUrl:value.artworkUrl,hasLongForm:value.hasLongForm,hasPbiSignature:value.hasPbiSignature,pbiReceiptHash:value.pbiReceiptHash,nativeAsset:value.nativeAsset,originalCreator:publicOriginalCreator(value.originalCreator),sourceProvenance:publicOriginalProvenance(value.sourceProvenance),playback:value.playback,documentUrl:value.documentUrl,media:{...manifestMedia,...(value.mediaKind==='pdf'&&value.hasDocumentCover===true?{epubCoverSrc:value.artworkUrl}:{}),kind:value.mediaKind,sha256Hex:manifestMedia.sha256Hex??(book.assetId===value.assetId?book.payloadDigest:undefined),originalDownloadSrc:value.originalUrl,originalDownloadSha256Hex:value.originalDigest}};
+ const profile={...manifest,...(importedUrl?{importedSource:{reference:JSON.parse(new URL(importedUrl).searchParams.get('reference')!)}}:{}),originalOffer:value.originalOffer,assetTitle:value.title,mediaKind:value.mediaKind,artworkUrl:value.artworkUrl,hasLongForm:value.hasLongForm,hasPbiSignature:value.hasPbiSignature,pbiReceiptHash:value.pbiReceiptHash,nativeAsset:value.nativeAsset,originalCreator:publicOriginalCreator(value.originalCreator),sourceProvenance:publicOriginalProvenance(value.sourceProvenance),playback:value.playback,documentUrl:value.documentUrl,media:{...manifestMedia,...(value.documentHidden===true?{gateAudioPlayback:true}:{}),...(value.mediaKind==='pdf'&&value.hasDocumentCover===true?{epubCoverSrc:value.artworkUrl}:{}),kind:value.mediaKind,sha256Hex:manifestMedia.sha256Hex??(book.assetId===value.assetId?book.payloadDigest:undefined),originalDownloadSrc:value.originalUrl,originalDownloadSha256Hex:importedUrl?manifestMedia.originalDownloadSha256Hex:value.originalDigest}};
  const item=parsePublicMarket({ok:true,transport:{publicOriginals:[{id:value.id,receizId:value.assetId,title:value.title,summary:value.summary,canonicalHref:value.sourceUrl,verifyHref:value.verifyUrl,pulse:value.pulse,createdAt:value.sealedAt,valueUsd:value.priceUsd,livePulseSeed:value.livePulseSeed,ownerUsername:value.ownerUsername,ownerDisplayName:value.ownerDisplayName,...(value.ownerAvatarUrl!==undefined?{ownerAvatarUrl:value.ownerAvatarUrl}:{}),ownerUserId:owner.userId,ownerCreatedAt:owner.createdAt,profileOriginal:profile}]}}).items[0];
  if(!item||item.originalDigest!==value.originalDigest||item.pulse!==value.pulse)return null;
  const reading=safeReceizPublicUrl(value.readingUrl,'proof');if(reading&&item.verifyUrl&&new URL(reading).pathname===new URL(item.verifyUrl).pathname)item.readingUrl=reading;

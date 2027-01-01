@@ -2,7 +2,9 @@ import {expect,it} from 'vitest';
 import {PDFDocument} from 'pdf-lib';
 import {prepareLockedCollectionPreview} from '../src/receiz/collection-preview';
 import {composerDraftWithLink,type AssetComposerDraft} from '../src/receiz/asset-composer';
-import {parsePublicMarket} from '../src/receiz/public-market';
+import {readFeedSeed} from '../src/public-feed/feed-items';
+import {publicDocumentReaderUrl} from '../src/receiz/public-document';
+import {parsePublicMarket,publicDocumentCover,withApprovedReadingPages,readPublicProofPresentation} from '../src/receiz/public-market';
 import {createHeldPublicMarketInput} from '../src/receiz/public-market-held-catalog';
 import {publicOriginalCheckoutUrl} from '../src/receiz/public-original-purchase';
 import {curatePublicMarketMembership} from '../server/public-market';
@@ -77,4 +79,41 @@ it('keeps a priced PDF readable through curation and cold reopen only with a bou
   expect(parsePublicMarket(fixture).items[0]?.documentUrl).toBeFalsy();
   expect(parsePublicMarket(fixture).items[0]?.originalOffer?.locked).toBe(true);
  }
+});
+
+it('reuses approved pages only for the same imported proof and paid primary across cold reopen',()=>{
+ const source='86e45e89752702e9b1e59fb2b0d8e607b6c894942262347d118a4fee6ff8603b',assetId='imported-298009ad610d0c4ae7e5f526a415e5558334a081ce4250b66458cce2cd510a99';
+ const primary='b6f0ade88a3acb6e16bf8bd36a2bc55e2ee2fd982b4ab5d384ea5c3c87118da3';
+ const reference={schema:'receiz.imported-proof-source.v1',artifactSha256:source,byteLength:43019,filename:'asset-content.receized.receizbundle',mimeType:'application/vnd.receiz.bundle+json',bytes:{kind:'bytes',sha256:source,byteLength:43019,contentByteLength:43019,height:0}};
+ const media={...policy,kind:'pdf',src:'',originalDownloadPriceCents:599,originalDownloadLimit:100,originalDownloadMime:'application/pdf',originalDownloadSha256Hex:primary,originalDownloadSrc:'/api/profile/originals/download?receizId='+assetId+'&kind=original'};
+ const row={id:'profile:bjklock:'+assetId,receizId:assetId,title:'Book',ownerUsername:'bjklock',canonicalHref:'https://receiz.com/bjklock/verified/'+assetId,profileOriginal:{importedSource:{reference,protectedOriginal:true},media,attachments:[]}};
+ const input={ok:true,transport:{publicMembership:{version:1,scope:'whole-market-visible-showcase',source:'canonical-complete',isComplete:true,itemCount:1,revision:'copy'},publicOriginals:[row]}};
+ const parsed=parsePublicMarket(curatePublicMarketMembership(structuredClone(input)));
+ const approved=parsed.items[0]!;
+ expect(approved.originalOffer).toEqual({amountCents:599,locked:false});
+ expect(approved.documentUrl).toBe('https://receiz.com/reading-pages/35b14f5f6ceed695446283c95668523b580a6f9eb0d41f9eb5faa2a9aef1480d.pdf');
+ expect(publicDocumentCover(approved)).toBe('https://receiz.com/reading-pages/079139f0d187bd49280cff7033537da6693a69ccb21e9a2b28b3dec6078c90db.jpg');
+ expect(publicDocumentReaderUrl(approved.documentUrl!,assetId)).toContain('/api/bank/public-document?');
+ expect(publicDocumentReaderUrl(approved.documentUrl!,'other')).toBeNull();
+ expect(withApprovedReadingPages(approved)).toBe(approved);
+ const old={...approved,originalOffer:{amountCents:599,locked:true},documentUrl:null,artworkUrl:null,hasDocumentCover:undefined};
+ expect(readFeedSeed(JSON.stringify([old]))[0]?.documentUrl).toBe(approved.documentUrl);
+ expect(readPublicProofPresentation(old)?.documentUrl).toBe(approved.documentUrl);
+ expect(publicDocumentReaderUrl(approved.documentUrl+'?download=1',assetId)).toBeNull();
+ expect(publicDocumentReaderUrl(approved.documentUrl!.replace('receiz.com','other.example'),assetId)).toBeNull();
+ const held=createHeldPublicMarketInput({...parsed,items:[old]});
+ expect(held).toBeTruthy();
+ const cold=parsePublicMarket(JSON.parse(JSON.stringify(held))).items[0]!;
+ expect(cold.documentUrl).toBe(approved.documentUrl);
+ expect(cold.originalOffer).toEqual(approved.originalOffer);
+ expect(cold.originalUrl).toBe(approved.originalUrl);
+ for(const patch of [{ownerUsername:'anonymous'},{originalDigest:'f'.repeat(64)},{assetId:'other'},{proofManifestSource:undefined}]){
+   const different={...old,...patch};expect(withApprovedReadingPages(different)).toBe(different);
+ }
+ media.gateAudioPlayback=true;
+ const hidden=parsePublicMarket(input);
+ expect(hidden.items[0]?.documentUrl).toBeFalsy();
+ const reopened=parsePublicMarket(JSON.parse(JSON.stringify(createHeldPublicMarketInput(hidden))));
+ expect(reopened.items[0]?.documentUrl).toBeFalsy();
+ expect(reopened.items[0]?.originalOffer?.locked).toBe(true);
 });

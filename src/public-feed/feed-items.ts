@@ -1,5 +1,5 @@
 import {displayedAssets,displayAsset} from '../receiz/market-categories';
-import {safeReceizArtworkUrl,safeReceizPublicUrl,type PublicMarketItem} from '../receiz/public-market';
+import {withApprovedReadingPages,safeReceizArtworkUrl,safeReceizPublicUrl,type PublicMarketItem} from '../receiz/public-market';
 export type FeedKind='image'|'video'|'audio'|'book'|'document'|'essay'|'moment'|'collectible';
 export function feedKind(item:PublicMarketItem):FeedKind {
  if(item.category==='sports')return 'collectible';
@@ -49,6 +49,6 @@ export function refreshFeedItems(held:readonly PublicMarketItem[],discovered:rea
 /** Public HTML carries display projections only, with the same URL restrictions. */
 export function readFeedSeed(input:string|null|undefined):PublicMarketItem[]{
  try{const rows:unknown=JSON.parse(input??'null');if(!Array.isArray(rows)||rows.length>24)return [];
- return rows.filter((row):row is PublicMarketItem=>!!row&&typeof row==='object'&&row.authority==='projection-only'&&row.canTrade===false&&typeof row.id==='string'&&row.id.length>0&&row.id.length<=256&&typeof row.assetId==='string'&&row.assetId.length<=256&&typeof row.title==='string'&&typeof row.summary==='string'&&row.category==='proof'&&Array.isArray(row.chart)).map(item=>({...item,artworkUrl:safeReceizArtworkUrl(item.artworkUrl),...(item.videoPosterUrl!==undefined?{videoPosterUrl:safeReceizArtworkUrl(item.videoPosterUrl)}:{}),originalUrl:safeReceizPublicUrl(item.originalUrl,'original'),verifyUrl:safeReceizPublicUrl(item.verifyUrl,'proof'),sourceUrl:safeReceizPublicUrl(item.sourceUrl,'source')}));
+ return rows.filter((row):row is PublicMarketItem=>!!row&&typeof row==='object'&&row.authority==='projection-only'&&row.canTrade===false&&typeof row.id==='string'&&row.id.length>0&&row.id.length<=256&&typeof row.assetId==='string'&&row.assetId.length<=256&&typeof row.title==='string'&&typeof row.summary==='string'&&row.category==='proof'&&Array.isArray(row.chart)).map(item=>withApprovedReadingPages({...item,artworkUrl:safeReceizArtworkUrl(item.artworkUrl),...(item.videoPosterUrl!==undefined?{videoPosterUrl:safeReceizArtworkUrl(item.videoPosterUrl)}:{}),originalUrl:safeReceizPublicUrl(item.originalUrl,'original'),verifyUrl:safeReceizPublicUrl(item.verifyUrl,'proof'),sourceUrl:safeReceizPublicUrl(item.sourceUrl,'source')}));
  }catch{return [];}
 }

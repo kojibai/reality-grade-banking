@@ -1,6 +1,6 @@
 import {publicOriginalSourceSeller,readPublicOriginalOffer} from './public-original-purchase.js';
 import {inspectPublicMarketCatalog} from './public-market-catalog-inspection.js';
-import {publicOriginalCreator,publicOriginalProvenance,readPublicMarketSelection,safeReceizArtworkUrl,safeReceizPublicUrl,type PublicMarketCatalog,type PublicMarketItem} from './public-market.js';
+import {withApprovedReadingPages,publicOriginalCreator,publicOriginalProvenance,readPublicMarketSelection,safeReceizArtworkUrl,safeReceizPublicUrl,type PublicMarketCatalog,type PublicMarketItem} from './public-market.js';
 import {readPublicProfileHeads,readPublicProfileHeadRefusals} from './public-profile-header.js';
 import {profileAvatarUrl} from './profile-avatar.js';
 import {publicCarriedText} from './public-carried-text.js';
@@ -23,7 +23,7 @@ import {readPublicSpotlightPlacements} from './spotlight-placement-view.js';
 export type HeldPublicMarketInput={schema:'bank.public-market.held-catalog.v1';catalog:PublicMarketCatalog};
 const schema='bank.public-market.held-catalog.v1';
 const catalogFields=new Set(['items','complete','revision','selection','observedAt','sourceCount','sportsCoverage','sportsObservedAt','sportsSealedBirthsObservedAt','sportsHistorySnapshot','publicProfileHeads','publicProfileHeadRefusals','publicProfileHeadsRevision','spotlight']);
-const itemFields=new Set(['id','assetId','title','summary','category','sourceUrl','verifyUrl','originalUrl','originalDigest','pulse','sealedAt','ownerUsername','ownerDisplayName','ownerProfileUrl','priceUsd','changePct','chart','authority','canTrade','originalCreator','sourceProvenance','shareInventory','hasPbiSignature','pbiReceiptHash','circulationCount','pricedCount','capitalizationUsdCents','nativeAsset','hasLongForm','carriedText','mediaKind','artworkUrl','videoPosterUrl','cardClaimHash','collectiblePresentation','playback','documentUrl','hasDocumentCover','book','proofManifest','proofManifestSource','readingUrl','livePulseSeed','sportsValuation','sealedBirths','sealedCopies','localValuationPulse','valuationBinding','ownerReceivingUsername','ownerAvatarUrl','admittedOwnerUserId','ownerAvatarFallback','ownerIdentity','originalOffer']);
+const itemFields=new Set(['id','assetId','title','summary','category','sourceUrl','verifyUrl','originalUrl','originalDigest','pulse','sealedAt','ownerUsername','ownerDisplayName','ownerProfileUrl','priceUsd','changePct','chart','authority','canTrade','originalCreator','sourceProvenance','shareInventory','hasPbiSignature','pbiReceiptHash','circulationCount','pricedCount','capitalizationUsdCents','nativeAsset','hasLongForm','carriedText','mediaKind','artworkUrl','videoPosterUrl','cardClaimHash','collectiblePresentation','playback','documentUrl','documentHidden','hasDocumentCover','book','proofManifest','proofManifestSource','readingUrl','livePulseSeed','sportsValuation','sealedBirths','sealedCopies','localValuationPulse','valuationBinding','ownerReceivingUsername','ownerAvatarUrl','admittedOwnerUserId','ownerAvatarFallback','ownerIdentity','originalOffer']);
 const object=(value:unknown):Record<string,unknown>|null=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&(Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null)&&Object.getOwnPropertyNames(value).length===Object.keys(value).length?value as Record<string,unknown>:null;
 const text=(value:unknown,max=4096):value is string=>typeof value==='string'&&value.length>0&&value.length<=max;
 const nullableText=(value:unknown,max=4096)=>value===null||text(value,max);
@@ -79,6 +79,7 @@ function validItem(item:PublicMarketItem):boolean{
  if(!optionalPublic(item.proofManifestSource,readPublicAssetManifestSource)||item.proofManifestSource?.verifyPath&&!publicManifestLink(item.proofManifestSource.verifyPath))return false;
  if(item.proofManifest!==undefined&&(!Array.isArray(item.proofManifest)||!plainArray(item.proofManifest)||item.proofManifest.length>1000||item.proofManifest.some(row=>!samePublicValue(row,{label:row.label,value:row.value,...(row.href!==undefined?{href:row.href}:{}),...(row.downloadName!==undefined?{downloadName:row.downloadName}:{})})||!text(row.label,4096)||!text(row.value,8192)||row.href!==undefined&&!publicManifestLink(row.href)||row.downloadName!==undefined&&!text(row.downloadName,240))))return false;
  if(item.playback!==undefined&&item.playback!==null&&!samePublicValue(item.playback,publicMediaPlayback({receizId:item.assetId,profileOriginal:{mediaKind:item.mediaKind,playback:item.playback,media:{gateAudioPlayback:false,originalDownloadMime:item.playback.mimeType,originalDownloadSha256Hex:item.originalDigest,material:{sealedArtifactSha256Hex:item.originalDigest}}}},item.originalUrl)))return false;
+ if(item.documentHidden!==undefined&&(item.documentHidden!==true||item.mediaKind!=='pdf'||item.documentUrl))return false;
  if(item.hasDocumentCover!==undefined&&(item.hasDocumentCover!==true||item.mediaKind!=='pdf'||!item.artworkUrl))return false;
  if(!optionalUrl(item.documentUrl,value=>safePublicDocumentUrl(value,item.assetId)))return false;
  if(item.book!==undefined&&(!samePublicValue(item.book,{assetId:item.assetId,url:item.book.url,payloadDigest:item.book.payloadDigest})||!safePublicBookUrl(item.book.url,item.assetId)||!hash(item.book.payloadDigest)))return false;
@@ -116,13 +117,19 @@ export function readHeldPublicMarketInput(input:unknown):PublicMarketCatalog|nul
  try{
   const envelope=object(input);if(envelope?.schema!==schema||!Object.keys(envelope).every(key=>['schema','catalog','snapshot','bankProfileDirectoryRevision'].includes(key)))return null;
   const catalog=inspectPublicMarketCatalog(envelope.catalog);
-  if(!catalog||!only(catalog,catalogFields)||!plainArray(catalog.items)||!text(catalog.revision,256)||!time(catalog.observedAt)||!count(catalog.sourceCount,Number.MAX_SAFE_INTEGER)||catalog.publicProfileHeadsRevision!==undefined&&!hash(catalog.publicProfileHeadsRevision)||catalog.sportsCoverage!==undefined&&!['complete','partial','missing'].includes(catalog.sportsCoverage)||catalog.sportsObservedAt!==undefined&&!time(catalog.sportsObservedAt)||catalog.sportsSealedBirthsObservedAt!==undefined&&!time(catalog.sportsSealedBirthsObservedAt)||!optionalPublic(catalog.sportsHistorySnapshot,publicSportsHistorySnapshot)||!catalog.items.every(validItem))return null;
+  let updated:PublicMarketItem[]|undefined;
+  if(!catalog||!only(catalog,catalogFields)||!plainArray(catalog.items)||!text(catalog.revision,256)||!time(catalog.observedAt)||!count(catalog.sourceCount,Number.MAX_SAFE_INTEGER)||catalog.publicProfileHeadsRevision!==undefined&&!hash(catalog.publicProfileHeadsRevision)||catalog.sportsCoverage!==undefined&&!['complete','partial','missing'].includes(catalog.sportsCoverage)||catalog.sportsObservedAt!==undefined&&!time(catalog.sportsObservedAt)||catalog.sportsSealedBirthsObservedAt!==undefined&&!time(catalog.sportsSealedBirthsObservedAt)||!optionalPublic(catalog.sportsHistorySnapshot,publicSportsHistorySnapshot)||!catalog.items.every((item,index,items)=>{
+   if(!validItem(item))return false;
+   const display=withApprovedReadingPages(item);
+   if(display!==item)(updated??=items.slice())[index]=display;
+   return true;
+  }))return null;
   if(envelope.bankProfileDirectoryRevision!==undefined&&(!hash(envelope.bankProfileDirectoryRevision)||envelope.bankProfileDirectoryRevision!==catalog.publicProfileHeadsRevision))return null;
   if(!optionalPublic(catalog.selection,readPublicMarketSelection))return null;
   if(catalog.spotlight!==undefined&&(!catalog.selection||!optionalPublic(catalog.spotlight,readPublicSpotlightPlacements)))return null;
   const curated=headers(catalog);if(!curated)return null;
   const {publicProfileHeads:_heads,publicProfileHeadRefusals:_refusals,...display}=catalog;
-  return{...display,...curated};
+  return{...display,...curated,...(updated?{items:updated}:{})};
  }catch{return null;}
 }
 /** No storage or Source work occurs here. A refusal leaves the caller's
