@@ -271,3 +271,51 @@ it('keeps exact observed Source delivery while a later authorship append remains
  expect(adoption.admittedAssetPublicationDelivery(reference.artifactSha256,'artist')).toEqual({status:'published'});
  expect(adoption.admittedAssetPublicationSignatureDelivery(reference.artifactSha256,'artist')).toBeNull();
 });
+
+it('visits the Market once for many pending publications, reuses its exact selection and skips settled rows',()=>{
+ const total=4000,requests=24;
+ const catalog=parsePublicMarket({ok:true,transport:{publicOriginals:Array.from({length:total},(_,n)=>({id:'old-'+n,receizId:'old-'+n,title:'Held'}))}});
+ const incoming=[];
+ for(let n=0;n<requests;n++){
+  const digest=n.toString(16).padStart(64,'0'),ref={...reference,artifactSha256:digest},id='imported-'+n;
+  adoption.retainAssetPublicationAdmission({...admission,sourceReference:ref,original:{...original,id,importedSource:{reference:ref}}},owner);
+  const item=adoption.admittedAssetPublicationItem(digest,'artist')!;
+  incoming.push({...item,admittedOwnerUserId:undefined,ownerIdentity:{username:'artist',userId:owner.accountUid,createdAt:original.createdAt}});
+ }
+ let visits=0;
+ const observe=(items:typeof catalog.items)=>new Proxy(items,{get(target,key,receiver){if(typeof key==='string'&&/^\d+$/.test(key))visits++;return Reflect.get(target,key,receiver);}});
+ const missing={...catalog,items:observe(catalog.items)};
+ adoption.acceptDiscoveredPublicAssets(missing);
+ expect(visits).toBe(total);
+ adoption.acceptDiscoveredPublicAssets(missing);
+ expect(visits).toBe(total);
+ const changed={...catalog,items:observe([...catalog.items,...incoming])};
+ adoption.acceptDiscoveredPublicAssets(changed);
+ expect(visits).toBe(total*2+requests);
+ visits=0;
+ const settled={...catalog,items:observe([...catalog.items,...incoming])};
+ expect(adoption.mergeAdmittedPublicAssets(settled)).toBe(settled);
+ adoption.acceptDiscoveredPublicAssets(settled);
+ expect(visits).toBe(0);
+ const next={...profile,items:settled.items};
+ adoption.acceptDiscoveredProfileAssets(next);
+ expect(visits).toBe(total+requests);
+ expect(adoption.mergeAdmittedProfileAssets(next)).toBe(next);
+ expect(visits).toBe(total+requests);
+});
+
+it('reuses the admitted list when one local cover is already present and never applies it to another owner',()=>{
+ vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:local-artwork');
+ adoption.retainAssetPublicationAdmission(admission,{...owner,artwork:new Blob(['art'],{type:'image/png'})});
+ const item=adoption.admittedAssetPublicationItem(reference.artifactSha256,'artist')!;
+ const catalog=parsePublicMarket({ok:true,transport:{publicOriginals:Array.from({length:4000},(_,n)=>({id:'old-'+n,receizId:'old-'+n,title:'Held'}))}});
+ const accepted={...item,admittedOwnerUserId:undefined,ownerIdentity:{username:'artist',userId:owner.accountUid,createdAt:original.createdAt}};
+ let visits=0;
+ const selected={...catalog,items:new Proxy([...catalog.items,accepted],{get(target,key,receiver){if(typeof key==='string'&&/^\d+$/.test(key))visits++;return Reflect.get(target,key,receiver);}})};
+ adoption.acceptDiscoveredPublicAssets(selected);
+ visits=0;
+ expect(adoption.mergeAdmittedPublicAssets(selected)).toBe(selected);
+ expect(visits).toBe(0);
+ const other={...selected,items:[{...accepted,artworkUrl:null,ownerIdentity:{...accepted.ownerIdentity,userId:'other'}}]};
+ expect(adoption.mergeAdmittedPublicAssets(other)).toBe(other);
+});

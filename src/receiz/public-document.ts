@@ -1,5 +1,21 @@
 import {safeImportedSourceUrl} from "./imported-source-url.js";
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
+export const PDF_READING_COPY='collection-reading-pdf';
+/** Only the composer's explicit reading resource can open a download-only
+ * offer. A cover, excerpt or missing file never grants the same role. */
+export function pdfReadingResource(profile:Record<string,unknown>):string|null{
+ const media=object(profile.media);
+ if((profile.mediaKind??media.kind)!=='pdf'||media.gateAudioPlayback===true||!Array.isArray(profile.attachments))return null;
+ const file=object(profile.attachments.find(value=>object(value).id===PDF_READING_COPY));
+ if(object(profile.importedSource).protectedOriginal!==true||media.allowOriginalDownload!==true||media.originalDownloadMime!=='application/pdf'||
+   file.role!=='appendix'||file.mime!=='application/pdf'||typeof file.size!=='number'||!Number.isSafeInteger(file.size)||file.size<1||
+   typeof file.sha256Hex!=='string'||! /^[a-f0-9]{64}$/.test(file.sha256Hex)||file.sha256Hex===media.originalDownloadSha256Hex)return null;
+ const url=safeImportedSourceUrl(file.src,'media');
+ if(!url)return null;
+ const params=new URL(url).searchParams;
+ const reference=object(object(profile.importedSource).reference);
+ return params.get('file')===PDF_READING_COPY&&JSON.parse(params.get('reference')!).artifactSha256===reference.artifactSha256?url:null;
+}
 /** Existing public document role only. No arbitrary hosts or account authority. */
 export function safePublicDocumentUrl(value:unknown,assetId:string):string|null{
  if(typeof value!=='string'||value.length>4096||/[\s\\\x00-\x1f\x7f]/.test(value)||! /^[a-zA-Z0-9_-]{1,128}$/.test(assetId))return null;
@@ -15,7 +31,10 @@ export function publicDocumentUrl(input:unknown,exactOriginalUrl?:string|null):s
  const source=object(input),profile=object(source.profileOriginal),media=object(profile.media),material=object(media.material);
  if((profile.mediaKind??media.kind)!=='pdf'||media.gateAudioPlayback===true)return null;
  if(typeof source.receizId!=='string')return null;
- const direct=safePublicDocumentUrl(profile.documentUrl??media.src,source.receizId);if(direct)return direct;
+ const candidate=profile.documentUrl??pdfReadingResource(profile)??media.src;
+ if(candidate&&candidate!==media.epubCoverSrc){
+  const direct=safePublicDocumentUrl(candidate,source.receizId);if(direct)return direct;
+ }
  return media.gateAudioPlayback===false&&media.originalDownloadMime==='application/pdf'&&typeof media.originalDownloadSha256Hex==='string'&&media.originalDownloadSha256Hex===material.sealedArtifactSha256Hex?safePublicDocumentUrl(exactOriginalUrl,source.receizId):null;
 }
 export function publicDocumentReaderUrl(url:string,assetId:string){const safe=safePublicDocumentUrl(url,assetId);return safe?'/api/bank/public-document?'+new URLSearchParams({source:safe,asset:assetId}):null;}

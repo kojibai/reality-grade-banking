@@ -1,3 +1,5 @@
+import {openProofMedia} from '../src/receiz/proof-media';
+import {openCanonicalProofFile} from '../src/receiz/proof-capture';
 import {afterEach,expect,it,vi} from 'vitest';
 import {IDBFactory,IDBKeyRange} from 'fake-indexeddb';
 import {conformanceOfflineFixture} from './helpers/conformance-offline-sealer';
@@ -14,6 +16,12 @@ const selected=vi.hoisted(()=>({runtime:null as any,verify:null as any,sdk:null 
 vi.mock('../src/receiz/asset-publication-runtime',()=>({loadAssetPublicationRuntime:async()=>selected.runtime}));
 vi.mock('../src/receiz/client',async original=>({...await original<typeof import('../src/receiz/client')>(),loadReceiz:async()=>selected.sdk}));
 vi.mock('@receiz/sdk/offline',()=>({verifyReceizOfflineSealedFile:(input:unknown)=>selected.verify(input)}));
+vi.mock('../src/receiz/ledger-offline-proof',()=>({loadOfflineProofVerifier:async()=>({
+ readArtifact:async(bytes:Uint8Array,filename:string)=>{
+  const opened=await openCanonicalProofFile(new File([new Uint8Array(bytes)],filename));
+  return {report:{artifactSha256:opened.sealedArtifact.artifactSha256,verification:opened.verification},payload:opened.verifiedPayload};
+ }
+})}));
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 const uid='11111111-1111-4111-8111-111111111111';
 const hash=async(bytes:Uint8Array)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))].map(value=>value.toString(16).padStart(2,'0')).join('');
@@ -71,6 +79,14 @@ it('saves exact canonically sealed protected PDF/audio from encrypted owner cust
   expect(opened.ok).toBe(true);expect(opened.payloadBytes).toEqual(input.bytes);
   const cold=await fixture.reloadRuntime();selected.sdk=cold;selected.runtime=cold.connectedComposer;selected.verify=cold.offline.verifyReceizOfflineSealedFile;
   const coldPublic=cold.createImportedProofSourceCustody();await expect(coldPublic.resolveBlock(descriptor.bytes)).rejects.toThrow('IMPORTED_SOURCE_CUSTODY_SEGMENT_MISSING');
+  if(input.kind==='pdf'){
+   const held={kind:'held' as const,digest:original.digest,bytes:original.bytes,filename:original.filename};
+   const media=await openProofMedia({...held,identity});
+   expect(media.files[0]).toMatchObject({kind:'pdf',viewOnly:true,filename:descriptor.name});
+   expect(media.files[0]!.bytes).toEqual(exact);
+   expect((await openProofMedia(held)).files).toEqual([]);
+   expect((await openProofMedia({...held,identity:{...identity,walletReceivingAddress:()=> 'another-account'}})).files).toEqual([]);
+  }
   const reopened=await createdAssetOriginalFile(identity,original,()=>{});expect(new Uint8Array(await reopened.arrayBuffer())).toEqual(exact);
   expect((await cold.offline.verifyReceizOfflineSealedFile({bytes:new Uint8Array(await reopened.arrayBuffer()),filename:reopened.name,mimeType:reopened.type})).ok).toBe(true);
   expect(seal).toHaveBeenCalledTimes(sealCount);expect(sealDocument).toHaveBeenCalledTimes(sourceSealCount);expect(original.bytes).toEqual(before);

@@ -1,3 +1,4 @@
+import {pdfReadingResource} from './public-document.js';
 import {safeImportedSourceUrl} from './imported-source-url.js';
 
 export type PublicOriginalOffer={amountCents:number;locked:boolean};
@@ -35,7 +36,7 @@ export function projectPublicOriginalOffer(input:unknown):PublicOriginalOffer|un
  if(carried)return carried;
  if(media.allowOriginalDownload===false||typeof media.originalDownloadSrc!=='string'||!media.originalDownloadSrc)return;
  const preview=media.src,cover=media.audioCoverSrc??media.videoPosterSrc??media.epubCoverSrc;
- const locked=media.gateAudioPlayback===true||imported.protectedOriginal===true&&(
+ const locked=media.gateAudioPlayback===true||imported.protectedOriginal===true&&!pdfReadingResource(profile)&&(
   !preview||preview===cover||new URL(safeImportedSourceUrl(preview,'media')??'https://receiz.com/').searchParams.get('file')==='collection-preview'
  );
  return readPublicOriginalOffer({amountCents:media.originalDownloadPriceCents,locked});

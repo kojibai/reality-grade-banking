@@ -7,10 +7,17 @@ import {validateAssetDefinition,type AssetDefinition} from './asset-definition';
 import type {ComposerAssetDraft} from '../../native/receiz/app/lib/profile/composerPreparation';
 import {readComposerCapacity,validateComposerAssetDraft as validateNativeDraft} from '../../native/receiz/app/lib/profile/composerPreparation';
 import {validateCollectionPreview,type CollectionPreview} from './collection-preview';
-export type AssetComposerDraft=ComposerAssetDraft & Readonly<{collectionPreview?:CollectionPreview}>;
+export type AssetComposerDraft=ComposerAssetDraft & Readonly<{collectionPreview?:CollectionPreview;publicPdfReading?:true}>;
 export function validateComposerAssetDraft(draft:AssetComposerDraft,capacity:ReturnType<typeof readComposerCapacity>):AssetComposerDraft{
  const validated=validateNativeDraft(draft,capacity);
- if(!draft.collectionPreview)return validated;
+ // Explicit studio review determines the public media role. Never infer
+ // permission from an older sealed Original lacking its own reading copy.
+ if(!draft.collectionPreview){
+  const policy=validated.collection;
+  return validated.kind==='pdf'&&policy?.allowOriginalDownload&&
+   (policy.originalDownloadPriceCents!==null||policy.originalDownloadLimit!==null)
+   ? {...validated,publicPdfReading:true} : validated;
+ }
  const selected={...validated,collectionPreview:draft.collectionPreview};
  validateCollectionPreview(selected);
  return selected;

@@ -1,3 +1,5 @@
+import {PDF_READING_COPY} from './public-document';
+import type {OpenIdentity} from './native-identity';
 import {retainedAssetPublicationSource} from './asset-publication-adoption';
 import {isEpubArchive} from './proof-media-archive';
 import {resolvePublicOriginalUrl,PublicOriginalPurchaseRequired} from './public-original';
@@ -19,8 +21,8 @@ export type MediaPayload=Pick<ReceizVerifiedPayload,'bytes'|'filename'|'mimeType
 export type MediaKind='image'|'audio'|'video'|'pdf'|'text'|'book'|'file';
 export type BookBlock={kind:'paragraph'|'heading'|'quote'|'image';text:string;path?:string};
 export type BookChapter={title:string;text:string;blocks?:BookBlock[]};
-export type MediaFile={kind:MediaKind;filename:string;mimeType:string;bytes:Uint8Array;payloadDigest:string;memberPath?:string;text?:string;details?:MomentMetadata;chapters?:BookChapter[];book?:{title:string;author:string|null;images:{path:string;mimeType:string;bytes:Uint8Array}[]}};
-export type ProofMediaSource={kind:'held';bytes:Uint8Array;filename:string;digest:string;related?:readonly {digest:string;bytes:Uint8Array;filename:string}[]}|{kind:'public';url:string;digest:string;postUrl?:string;hasLongForm?:boolean};
+export type MediaFile={viewOnly?:true;kind:MediaKind;filename:string;mimeType:string;bytes:Uint8Array;payloadDigest:string;memberPath?:string;text?:string;details?:MomentMetadata;chapters?:BookChapter[];book?:{title:string;author:string|null;images:{path:string;mimeType:string;bytes:Uint8Array}[]}};
+export type ProofMediaSource={kind:'held';identity?:OpenIdentity;bytes:Uint8Array;filename:string;digest:string;related?:readonly {digest:string;bytes:Uint8Array;filename:string}[]}|{kind:'public';url:string;digest:string;postUrl?:string;hasLongForm?:boolean};
 export type OpenedProofMedia={artifactDigest:string;files:MediaFile[];linkedArtifactDigest?:string;readArtwork?:()=>Promise<Blob>;readText?:(signal?:AbortSignal)=>Promise<ProofReading>};
 const publicMedia=new Map<string,OpenedProofMedia>();
 type PublicMediaPreparation={controller:AbortController;work:Promise<OpenedProofMedia>;readers:number;done:boolean};
@@ -69,8 +71,15 @@ async function readPayload(payload:MediaPayload,json:ReturnType<typeof readMedia
   if(value?.schema==='receiz.bank.asset-content.v2'){
    if(!composer)throw Error('The original files are not available in this view.');
    const content=authored??readComposerAssetContent(value,composer.ownerReceizId),files:MediaFile[]=[];
-   const primary=content.files.find(file=>file.role==='primary');
-   if(primary){const bytes=await readVerifiedComposerFile(primary,composer);files.push(...await readBasicMediaPayload({bytes,filename:primary.name,mimeType:primary.mime,sha256:primary.sha256},undefined,readComposerCapacity().maxPrimaryBytes[content.kind]??MAX));}
+   const reading=content.kind==='pdf'&&content.protectedOriginal&&content.collection?.allowOriginalDownload&&!content.collection.gateAudioPlayback
+    ?content.files.find(file=>file.id===PDF_READING_COPY&&file.role==='attachment'&&file.attachmentRole==='appendix'&&file.mime==='application/pdf'&&file.sha256!==content.protectedOriginal?.file.sha256):undefined;
+   const primary=reading??content.files.find(file=>file.role==='primary');
+   if(primary){
+    const bytes=await readVerifiedComposerFile(primary,composer);
+    const media=await readBasicMediaPayload({bytes,filename:primary.name,mimeType:primary.mime,sha256:primary.sha256},undefined,readComposerCapacity().maxPrimaryBytes[content.kind]??MAX);
+    if(reading)for(const file of media)file.viewOnly=true;
+    files.push(...media);
+   }
    if(content.longForm&&(!authored||!primary)){const {sha256ReceizBytes}=await import('@receiz/sdk'),bytes=new TextEncoder().encode(content.title+'\n\n'+content.longForm);files.push(...await readBasicMediaPayload({bytes,sha256:await sha256ReceizBytes(bytes),filename:'Long-form text.txt',mimeType:'text/plain'}));}
    return files;
   }
@@ -178,6 +187,22 @@ async function openOriginalMedia(source:ProofMediaSource,signal?:AbortSignal):Pr
  }:undefined;
  const authored=composer?readComposerAssetContent(json!.value,composer.ownerReceizId):undefined;
  const files=await readPayload(opened.payload,json,composer,authored);signal?.throwIfAborted();
+ // Older paid PDFs may have no public reading resource. A held owner can
+ // read the private file in Assets without exporting or publishing it.
+ const owner=source.kind==='held'?source.identity:undefined;
+ const original=authored?.kind==='pdf'?authored.protectedOriginal:undefined;
+ if(owner&&original&&owner.binding?.artifactOwnerReceizId===authored?.ownerReceizId&&
+   original.profileIdentity===owner.walletReceivingAddress?.()&&!files.some(file=>file.kind==='pdf')){
+  const {readComposerFileBytes}=await import('./composer-file-bytes');
+  const primary=original.file;
+  try{
+   const bytes=await readComposerFileBytes(owner,primary,original,()=>signal?.throwIfAborted());
+   files.unshift({viewOnly:true,kind:'pdf',bytes,filename:primary.name,mimeType:primary.mime,payloadDigest:primary.sha256});
+  }catch(error){
+   signal?.throwIfAborted();
+   if(!files.length)throw error;
+  }
+ }
  if(source.kind==='held'&&json){
   const value=json.value;
   const linked=value?.schema==='receiz.bank.asset-definition.v1'?value.definition?.linkedProofDigest:null;

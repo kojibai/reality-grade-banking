@@ -16,9 +16,21 @@
       "publishAssetToMarket": "97a5fa4f31cb7d7f05abbf879bbf4c94c767e06d060cc0592d06cd08bdb17a76",
       "startAssetSignatureSync": "47eea7707c0e24a03b530f936d5de6a0f88d40967fa8ac4f157986170e15c959"
     },
+    "src/receiz/composer-file-bytes.ts": {
+      "readComposerFileBytes": "fe45ba49eeaa973a75fc00844c29a69786f27778c6696340b212d275df09c38f"
+    },
+    "src/receiz/pdf-reading-copy.ts": {
+      "preparePdfReadingCopy": "4fc2e2a134e40ae6bdd38ba29d7de946d4fd400e473f6c2ddf2a314152fc2e6b"
+    },
+    "src/receiz/market-catalog-index.ts": {
+      "catalogIndex": "0fe2ce22492947b30e1371224533d3516c1b9702827df9ed5a20579eea2d177b"
+    },
+    "src/receiz/asset-composer.ts": {
+      "validateComposerAssetDraft": "704ba6a2b92393d6b978f329b1912b36583b18661c4c239de380459cfb9fafec"
+    },
     "src/receiz/created-asset-file.ts": {
-      "prepareCreatedAssetPrimary": "cc1666db32c4319272d03dd04cb364b9c3ba34fee35dc94841509305188327a3",
-      "createdAssetOriginalFile": "e85f33581bead5242f0c3edb1d883c73ea68a4192ccbdebbcd5ae00c0bd4ff8e"
+      "prepareCreatedAssetPrimary": "9fbd41f0a3d1726cfabf164f48306a8a5179f59ad641717965cf9e6bb906e78a",
+      "createdAssetOriginalFile": "2f1cc40199049503fd0dc144792d6b70638ae95e4cb071c516ce2973641fe38a"
     },
     "src/receiz/asset-publication.ts": {
       "createAssetPublication": "5a54372995274a7bedd94aa4b629df07bda62161342cb109407547e6c86c445e",
@@ -30,7 +42,7 @@
     "src/receiz/asset-publication-adoption.ts": {
       "retainAssetPublicationAdmission": "3e9455ef71db2459b81af265839b04c5e4a52ecde8d080212c1d7fcc64a0043b",
       "acknowledgeAssetPublication": "55c29fccdf067e9e83c7cecd4d1022d9b8b18f103b85d7c1375dc6ad195c52a6",
-      "publishDiscoveredPublicCatalog": "5b871757935dadc1f53551ff9b9d74ec16d4b8f7359eeca7344aec2a1d4c7427",
+      "publishDiscoveredPublicCatalog": "9bc466f0831328da5db3d66f70bc28c113f5d9cfd71d647b1092c4950c226104",
       "refreshAssetPublicationCatalog": "d43c41bf7672f72e6ddb851a6b85d8a5803f6fe89562a5b7da1a68d3ebbd7711"
     },
     "src/receiz/asset-publication-runtime.ts": {

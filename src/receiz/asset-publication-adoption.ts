@@ -1,3 +1,4 @@
+import {catalogIndex} from './market-catalog-index.js';
 import {warmPublishedCard} from './imported-card.js';
 import {retainPublicMomentManifest} from './public-asset-manifest.js';
 import {parsePublicMarket,refusesPublicMarketSelection,retainPublicMarketSports,retainPublicArtwork,retainPublicMarket,retainPublicProfileHeaders,mergePublicQuotes,reusePublicMarketResponse,type PublicMarketCatalog,type PublicMarketItem} from './public-market.js';
@@ -16,13 +17,26 @@ const KEY='bankeiz-admitted-public-assets-v1',additions=new Map<string,Addition>
 const object=(value:unknown):Row=>value&&typeof value==='object'&&!Array.isArray(value)?value as Row:{};
 const hex=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const changed=()=>{save();for(const listener of listeners){try{listener();}catch{/* A display observer cannot veto the admitted Source or its delivery. */}}};
-function save(){try{let rows=[...additions.values()].slice(-32).map(({owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,marketSourceSeen,launchPending,signatureDeliveryHash,marketSeen,profileSeen})=>({owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,marketSourceSeen:marketSourceSeen??false,launchPending,signatureDeliveryHash,marketSeen,profileSeen}));while(rows.length&&JSON.stringify(rows).length>2_000_000)rows.shift();localStorage.setItem(KEY,JSON.stringify(rows));}catch{/* Exact source custody is independent of display retention. */}}
+function save(){
+ try{
+  const rows:string[]=[],recent=[...additions.values()].slice(-32);
+  let length=2;
+  for(let i=recent.length-1;i>=0;i--){
+   const {owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,marketSourceSeen,launchPending,signatureDeliveryHash,marketSeen,profileSeen}=recent[i]!;
+   const encoded=JSON.stringify({owner,username,sourceDigest,showcaseDigest,row,receipt,sourceReceipt,sourceSeen,marketSourceSeen:marketSourceSeen??false,launchPending,signatureDeliveryHash,marketSeen,profileSeen});
+   length+=encoded.length+(rows.length?1:0);
+   if(length>2_000_000)break;
+   rows.push(encoded);
+  }
+  localStorage.setItem(KEY,'['+rows.reverse().join(',')+']');
+ }catch{/* Exact source custody is independent of display retention. */}
+}
 function restore(){if(restored)return;restored=true;try{const values:unknown=JSON.parse(localStorage.getItem(KEY)??'[]');if(!Array.isArray(values)||values.length>32)return;for(const raw of values){const v=object(raw),owner=object(v.owner);if(!hex(v.sourceDigest)||!(v.showcaseDigest===null||hex(v.showcaseDigest))||!hex(owner.identityDigest)||typeof owner.accountUid!=='string'||typeof v.username!=='string'||!/^[a-z0-9_]{3,24}$/.test(v.username))continue;const item=parsePublicMarket({ok:true,transport:{publicOriginals:[v.row]}}).items[0];if(!item||item.originalDigest!==v.sourceDigest||item.ownerUsername!==v.username)continue;
  // Older retention could copy the unsigned Source acknowledgment onto a signed
  // local row. Resume its saved native proof unless this exact append was seen.
  const signed=item.hasPbiSignature&&hex(item.pbiReceiptHash),confirmed=!signed||v.signatureDeliveryHash===item.pbiReceiptHash;
  additions.set(v.sourceDigest,{owner:{identityDigest:owner.identityDigest,accountUid:owner.accountUid},username:v.username,sourceDigest:v.sourceDigest,showcaseDigest:v.showcaseDigest,row:object(v.row),item,...(confirmed&&v.receipt&&object(v.receipt).status==='published'&&hex(object(v.receipt).artifactDigest)?{receipt:v.receipt as AssetPublicationReceipt}:{}),...(object(v.sourceReceipt).status==='published'&&hex(object(v.sourceReceipt).artifactDigest)?{sourceReceipt:v.sourceReceipt as Extract<AssetPublicationReceipt,{status:'published'}>}:object(v.receipt).status==='published'&&hex(object(v.receipt).artifactDigest)?{sourceReceipt:v.receipt as Extract<AssetPublicationReceipt,{status:'published'}>}:{}),sourceSeen:v.sourceSeen===true||confirmed&&(v.marketSeen===true||v.profileSeen===true),marketSourceSeen:typeof v.marketSourceSeen==='boolean'?v.marketSourceSeen:v.marketSeen===true,launchPending:v.launchPending===true,...(signed&&confirmed?{signatureDeliveryHash:item.pbiReceiptHash}:{}),marketSeen:confirmed&&v.marketSeen===true,profileSeen:confirmed&&v.profileSeen===true});}}catch{/* Malformed display retention never admits an original. */}}
-function artwork(item:PublicMarketItem){const preview=item.originalDigest?previews.get(item.originalDigest):undefined;return preview&&item.artworkUrl!==preview.url?{...item,artworkUrl:preview.url}:item;}
+function artwork(item:PublicMarketItem){const preview=item.originalDigest?previews.get(item.originalDigest):undefined;return preview&&preview.username===item.ownerUsername&&item.artworkUrl!==preview.url?{...item,artworkUrl:preview.url}:item;}
 /** Only this module's exact locally created preview, bound to its public owner
  * and source. Remote artwork fields cannot introduce an arbitrary blob URL. */
 export function retainedAssetPublicationArtwork(sourceDigest:string,username?:string):string|null{const preview=previews.get(sourceDigest);return preview&&(!username||preview.username===username)?preview.url:null;}
@@ -30,7 +44,7 @@ function displayItem(entry:Addition,profile=retainedPublicProfile(entry.username
  let item:PublicMarketItem={...entry.item,admittedOwnerUserId:entry.owner.accountUid};
  if(profile?.username===entry.username&&profile.userId===entry.owner.accountUid){
   item={...item,ownerDisplayName:profile.displayName,ownerAvatarUrl:profile.avatarUrl};
-  const observed=profile.items.find(value=>matches(value,entry));
+  const observed=observedItem(profile.items,entry);
   if(observed?.verifyUrl&&item.verifyUrl){
    const current=new URL(item.verifyUrl),carried=new URL(observed.verifyUrl);
    if(current.pathname===carried.pathname&&!current.searchParams.has('c')&&carried.searchParams.has('c'))item={...item,verifyUrl:observed.verifyUrl,readingUrl:observed.readingUrl??observed.verifyUrl};
@@ -177,6 +191,10 @@ export function acknowledgeAssetPublication(sourceDigest:string,receipt:AssetPub
 export function assetPublicationFreshnessHint():string|undefined{restore();return [...additions.values()].reverse().find(entry=>entry.receipt?.status==='published'&&!entry.marketSeen)?.sourceDigest;}
 function matchesSignature(item:PublicMarketItem,entry:Addition){return !entry.item.hasPbiSignature||item.hasPbiSignature&&hex(entry.item.pbiReceiptHash)&&item.pbiReceiptHash===entry.item.pbiReceiptHash;}
 function matches(item:PublicMarketItem,entry:Addition){return item.id===entry.item.id&&item.assetId===entry.item.assetId&&item.originalDigest===entry.sourceDigest;}
+function observedItem(items:PublicMarketItem[],entry:Addition){
+ const item=catalogIndex(items).ids.get(entry.item.id)?.item;
+ return item&&matches(item,entry)?item:undefined;
+}
 function drop(digest:string){additions.delete(digest);}
 /** Called only with a parsed membership response, before display/quote merges.
  * Cloning a displayed item cannot acknowledge remote publication. */
@@ -184,10 +202,9 @@ export function acceptDiscoveredPublicAssets(catalog:PublicMarketCatalog):void{
  restore();let changed=false;
  for(const entry of additions.values()){
   if(entry.marketSeen&&entry.marketSourceSeen&&entry.sourceSeen)continue;
-  const observed=catalog.items.find(item=>matches(item,entry)&&!item.admittedOwnerUserId
-   &&item.ownerUsername===entry.username
-   &&(item.ownerIdentity?item.ownerIdentity.userId===entry.owner.accountUid:!entry.item.hasPbiSignature));
-  if(!observed)continue;
+  const observed=observedItem(catalog.items,entry);
+  if(!observed||observed.admittedOwnerUserId||observed.ownerUsername!==entry.username||
+   (observed.ownerIdentity?observed.ownerIdentity.userId!==entry.owner.accountUid:entry.item.hasPbiSignature))continue;
   // Market and profile observations can both confirm Source delivery. Only
   // a Market observation releases the first Buy, even before the PBI append.
   if(!entry.marketSourceSeen&&observed.ownerIdentity){entry.marketSourceSeen=true;entry.launchPending=false;changed=true;}
@@ -204,7 +221,7 @@ export function acceptDiscoveredProfileAssets(profile:PublicProfile):void{
  restore();let changed=false;
  for(const entry of additions.values()){
   if(entry.username!==profile.username||entry.owner.accountUid!==profile.userId||entry.profileSeen&&entry.sourceSeen)continue;
-  const observed=profile.items.find(item=>matches(item,entry));if(!observed)continue;
+  const observed=observedItem(profile.items,entry);if(!observed)continue;
   if(!entry.sourceSeen){entry.sourceSeen=true;changed=true;}
   if(!entry.profileSeen&&matchesSignature(observed,entry)){
    entry.profileSeen=true;
@@ -217,14 +234,50 @@ export function acceptDiscoveredProfileAssets(profile:PublicProfile):void{
 /** Accepted discovery retires the display overlay independently per surface.
  * Its bounded owner locator still realizes exact held media after a cold
  * reopen; delivery acknowledgment never discards that local Source operand. */
-export function mergeAdmittedPublicAssets(catalog:PublicMarketCatalog):PublicMarketCatalog{restore();const fresh:PublicMarketItem[]=[];for(const entry of additions.values()){
- const observed=catalog.items.find(item=>matches(item,entry));if(!entry.marketSeen&&(!observed||entry.item.hasPbiSignature===true&&!catalog.items.some(item=>matches(item,entry)&&matchesSignature(item,entry))))fresh.push(retainObservedShares(displayItem(entry),entry,observed));
- }if(fresh.length)return {...catalog,items:[...fresh.reverse(),...catalog.items.filter(item=>!fresh.some(addition=>addition.id===item.id))],sourceCount:catalog.sourceCount+fresh.filter(item=>!catalog.items.some(previous=>previous.id===item.id)).length,complete:false};
- let changed=false;const items=catalog.items.map(item=>{const next=artwork(item);if(next!==item)changed=true;return next;});return changed?{...catalog,items}:catalog;}
-export function mergeAdmittedProfileAssets(profile:PublicProfile):PublicProfile{restore();const fresh:PublicMarketItem[]=[];for(const entry of additions.values()){
- if(entry.username!==profile.username||entry.owner.accountUid!==profile.userId)continue;const observed=profile.items.find(item=>matches(item,entry));if(!entry.profileSeen&&(!observed||entry.item.hasPbiSignature===true&&!profile.items.some(item=>matches(item,entry)&&matchesSignature(item,entry)))){fresh.push(retainObservedShares(displayItem(entry,profile),entry,observed));};
- }return fresh.length?{...profile,items:[...fresh.reverse(),...profile.items.filter(item=>!fresh.some(addition=>addition.id===item.id))],stats:{...profile.stats,originals:profile.stats.originals===null?null:profile.stats.originals+fresh.filter(item=>!profile.items.some(previous=>previous.id===item.id)).length}}:profile;}
-export function forgetAssetPublicationAdmissions(username?:string){restore();if(!username)sourceFiles.clear();else for(const [digest,entry]of additions)if(entry.username===username)sourceFiles.delete(digest);for(const[digest,preview]of previews)if(!username||preview.username===username){URL.revokeObjectURL(preview.url);previews.delete(digest);}for(const [digest,entry]of additions)if(!username||entry.username===username)drop(digest);changed();}
+function overlay(items:PublicMarketItem[],profile?:PublicProfile){
+ const fresh:PublicMarketItem[]=[];
+ for(const entry of additions.values()){
+  if(profile?entry.profileSeen||entry.username!==profile.username||entry.owner.accountUid!==profile.userId:entry.marketSeen)continue;
+  const observed=observedItem(items,entry);
+  if(!observed||!matchesSignature(observed,entry))fresh.push(retainObservedShares(displayItem(entry,profile),entry,observed));
+ }
+ if(!fresh.length)return;
+ const ids=catalogIndex(items).ids,replaced=new Set<string>();
+ let added=0;
+ for(const item of fresh){
+  replaced.add(item.id);
+  if(!ids.has(item.id))added++;
+ }
+ return {items:fresh.reverse().concat(added===fresh.length?items:items.filter(item=>!replaced.has(item.id))),added};
+}
+export function mergeAdmittedPublicAssets(catalog:PublicMarketCatalog):PublicMarketCatalog{
+ restore();
+ const local=overlay(catalog.items);
+ if(local)return {...catalog,items:local.items,sourceCount:catalog.sourceCount+local.added,complete:false};
+ if(!previews.size)return catalog;
+ const index=catalogIndex(catalog.items);
+ let items:PublicMarketItem[]|undefined;
+ for(const [digest,preview] of previews){
+  const entry=additions.get(digest);
+  if(!entry||entry.username!==preview.username)continue;
+  const match=index.ids.get(entry.item.id);
+  if(!match)continue;
+  const {position,item:current}=match;
+  if(!matches(current,entry)||current.ownerUsername!==entry.username||
+     current.ownerIdentity?.userId&&current.ownerIdentity.userId!==entry.owner.accountUid)continue;
+  const next=artwork(current);
+  if(next===current)continue;
+  items??=catalog.items.slice();
+  items[position]=next;
+ }
+ return items?{...catalog,items}:catalog;
+}
+export function mergeAdmittedProfileAssets(profile:PublicProfile):PublicProfile{
+ restore();
+ const local=overlay(profile.items,profile);
+ return local?{...profile,items:local.items,stats:{...profile.stats,originals:profile.stats.originals===null?null:profile.stats.originals+local.added}}:profile;
+}
+export function forgetAssetPublicationAdmissions(username?:string){restore();if(!username){sourceFiles.clear();sourceBytes=0;}else for(const [digest,entry]of additions)if(entry.username===username)forgetSourceFile(digest);for(const[digest,preview]of previews)if(!username||preview.username===username){URL.revokeObjectURL(preview.url);previews.delete(digest);}for(const [digest,entry]of additions)if(!username||entry.username===username)drop(digest);changed();}
 
 /** Share a freshly read public projection with the existing display consumers.
  * This does not qualify a prepared document or create ownership authority. */
@@ -242,11 +295,11 @@ function carriedPublicCatalog():PublicMarketCatalog|null{
 export function supplyDocumentShareInventory(current:PublicMarketCatalog,documentCatalog:PublicMarketCatalog){
  if(!current.complete||!documentCatalog.complete||current.items===documentCatalog.items||
     refusesPublicMarketSelection(current,discoveredPublicCatalog))return;
- let known:Map<string,PublicMarketItem>|undefined,items:PublicMarketItem[]|undefined;
+ let known:ReturnType<typeof catalogIndex>|undefined,items:PublicMarketItem[]|undefined;
  current.items.forEach((item,index)=>{
   if(item.category!=='proof'||item.nativeAsset?.currency||item.shareInventory)return;
-  known??=new Map(documentCatalog.items.map(row=>[row.id,row]));
-  const prior=known.get(item.id);
+  known??=catalogIndex(documentCatalog.items);
+  const prior=known.ids.get(item.id)?.item;
   if(!prior?.shareInventory||prior.category!=='proof'||prior.assetId!==item.assetId||
      prior.originalDigest!==item.originalDigest||prior.pulse!==item.pulse||prior.verifyUrl!==item.verifyUrl||
      prior.ownerIdentity?.userId!==item.ownerIdentity?.userId||prior.ownerUsername!==item.ownerUsername)return;
@@ -268,9 +321,9 @@ export function publishDiscoveredPublicCatalog(catalog:PublicMarketCatalog,snaps
  // Carry compatible held display once, before every surface receives this
  // successor. These public operands never become financial authority.
  if(previous&&carried.items!==previous.items){
-  const known=new Map(previous.items.map(item=>[item.id,item]));let changed=false;
+  const known=catalogIndex(previous.items);let changed=false;
   const items=carried.items.map(item=>{
-   const prior=known.get(item.id);if(!prior||prior.assetId!==item.assetId||prior.originalDigest!==item.originalDigest||prior.ownerIdentity?.userId!==item.ownerIdentity?.userId||prior.ownerUsername!==item.ownerUsername)return item;
+   const prior=known.ids.get(item.id)?.item;if(!prior||prior.assetId!==item.assetId||prior.originalDigest!==item.originalDigest||prior.ownerIdentity?.userId!==item.ownerIdentity?.userId||prior.ownerUsername!==item.ownerUsername)return item;
    let next=retainPublicMomentManifest(retainPublicArtwork(item,prior),prior);
    const inventory=mergeShareInventory(compatibleShareInventory(item,prior.shareInventory),compatibleShareInventory(item,item.shareInventory)??null);
    if(inventory!==next.shareInventory)next={...next,shareInventory:inventory};
@@ -281,7 +334,7 @@ export function publishDiscoveredPublicCatalog(catalog:PublicMarketCatalog,snaps
   if(!carried.items.some(item=>item.category==='sports')&&previous.items.some(item=>item.category==='sports'))carried=retainPublicMarketSports(carried,previous);
  }
  const selected=snapshot?mergePublicQuotes(carried,snapshot):carried;
- if(selected!==catalog)reusePublicMarketResponse(catalog,selected);if(selected.complete)discoveredPublicCatalog=selected;mergeAdmittedPublicAssets(selected);for(const listener of listeners)listener(selected,snapshot);if(selected.complete)retainPublicMarket(catalog,snapshot,selected,previous);
+ if(selected!==catalog)reusePublicMarketResponse(catalog,selected);if(selected.complete)discoveredPublicCatalog=selected;for(const listener of listeners)listener(selected,snapshot);if(selected.complete)retainPublicMarket(catalog,snapshot,selected,previous);
  return true;
 }
 function publishDiscoveredPublicQuotes(snapshot:unknown):void{
@@ -308,13 +361,18 @@ export function refreshAssetPublicationCatalog(sourceDigest:string):Promise<void
 // Exact source bytes stay in the existing encrypted vault. This bounded memory
 // handoff only avoids downloading the public artifact we just retained.
 const sourceFiles=new Map<string,File>();
+let sourceBytes=0;
+function forgetSourceFile(digest:string){
+ const file=sourceFiles.get(digest);
+ if(file){sourceBytes-=file.size;sourceFiles.delete(digest);}
+}
 // Admission replaces the display entry only after the new source is opened.
 const replacedSource=new WeakSet<Addition>();
 export function retainAssetPublicationSource(digest:string,file:File):void{
  if(!hex(digest)||!file.size||file.size>16*1024*1024)throw Error('BANK_ASSET_PUBLICATION_SOURCE_INVALID');
  const previous=additions.get(digest);
  if(previous&&sourceFiles.get(digest)!==file)replacedSource.add(previous);
- sourceFiles.delete(digest);sourceFiles.set(digest,file);
- while(sourceFiles.size>32||[...sourceFiles.values()].reduce((total,item)=>total+item.size,0)>32*1024*1024)sourceFiles.delete(sourceFiles.keys().next().value!);
+ forgetSourceFile(digest);sourceFiles.set(digest,file);sourceBytes+=file.size;
+ while(sourceFiles.size>32||sourceBytes>32*1024*1024)forgetSourceFile(sourceFiles.keys().next().value!);
 }
 export function retainedAssetPublicationSource(digest:string):File|null{return sourceFiles.get(digest)??null;}

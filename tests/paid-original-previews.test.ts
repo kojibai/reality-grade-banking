@@ -46,3 +46,35 @@ it('keeps a selected purchase offer across repeated curation and cold held catal
  fixture.transport.publicOriginals[0]!.profileOriginal.media.src='/preview.webp';
  expect(parsePublicMarket(fixture).items[0]?.originalOffer).toEqual({amountCents:125,locked:false});
 });
+
+it('defaults to public reading for newly reviewed download-priced or limited PDFs',()=>{
+ expect(composerDraftWithLink(draft).publicPdfReading).toBe(true);
+ expect(composerDraftWithLink({...draft,collection:{...policy,originalDownloadPriceCents:null,originalDownloadLimit:100}}).publicPdfReading).toBe(true);
+ expect(composerDraftWithLink({...draft,collectionPreview:{kind:'hidden'}}).publicPdfReading).toBeUndefined();
+ expect(composerDraftWithLink({...draft,collection:undefined}).publicPdfReading).toBeUndefined();
+});
+
+it('keeps a priced PDF readable through curation and cold reopen only with a bound page copy',()=>{
+ const assetId='imported-'+'a'.repeat(64),sourceUrl='https://receiz.com/artist/verified/'+assetId;
+ const reference={schema:'receiz.imported-proof-source.v1',artifactSha256:'a'.repeat(64),byteLength:2,filename:'asset.receizbundle',mimeType:'application/vnd.receiz.bundle+json',bytes:{kind:'bytes',sha256:'b'.repeat(64),byteLength:2,contentByteLength:2,height:0}};
+ const resource='/api/profile/showcase/imported-source?reference='+encodeURIComponent(JSON.stringify(reference))+'&file=';
+ const cover=resource+'collection-reading-cover',src=resource+'collection-reading-pdf';
+ const file={id:'collection-reading-pdf',role:'appendix',name:'Reading copy.pdf',sha256Hex:'d'.repeat(64),size:123,mime:'application/pdf',src};
+ const profileOriginal={importedSource:{reference,protectedOriginal:true},attachments:[file],media:{...policy,kind:'pdf',mime:'image/jpeg',src:cover,epubCoverSrc:cover,originalDownloadMime:'application/pdf',originalDownloadSha256Hex:'e'.repeat(64),originalDownloadSrc:'/api/profile/originals/download?receizId='+assetId+'&kind=original'}};
+ const fixture={ok:true,transport:{publicMembership:{version:1,scope:'whole-market-visible-showcase',source:'canonical-complete',isComplete:true,itemCount:1,revision:'reading'},publicOriginals:[{
+  id:'profile:artist:'+assetId,receizId:assetId,title:'Book',canonicalHref:sourceUrl,ownerUsername:'artist',profileOriginal
+ }]}};
+ const first=curatePublicMarketMembership(structuredClone(fixture));
+ const catalog=parsePublicMarket(JSON.parse(JSON.stringify(curatePublicMarketMembership(first))));
+ const held=createHeldPublicMarketInput(catalog);expect(held).not.toBeNull();
+ for(const item of [parsePublicMarket(fixture).items[0],catalog.items[0],parsePublicMarket(JSON.parse(JSON.stringify(held))).items[0]]){
+  expect(item?.documentUrl).toBe('https://receiz.com'+src);
+  expect(item?.originalOffer).toEqual({amountCents:125,locked:false});
+  expect(publicOriginalCheckoutUrl(item?.sourceUrl,item?.assetId)).toBe('/pay/artist/?original='+assetId);
+ }
+ for(const patch of [{src:src.replace('a'.repeat(64),'c'.repeat(64))},{id:'collection-excerpt'},{role:'other'},{mime:'image/jpeg'},{sha256Hex:'e'.repeat(64)}]){
+  profileOriginal.attachments=[{...file,...patch}];
+  expect(parsePublicMarket(fixture).items[0]?.documentUrl).toBeFalsy();
+  expect(parsePublicMarket(fixture).items[0]?.originalOffer?.locked).toBe(true);
+ }
+});

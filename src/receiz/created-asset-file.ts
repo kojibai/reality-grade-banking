@@ -1,3 +1,4 @@
+import {readComposerFileBytes} from './composer-file-bytes';
 import type {HeldDeposit} from './deposit-source';
 import type {OpenIdentity} from './native-identity';
 import type {AssetComposerDraft} from './asset-composer';
@@ -34,12 +35,20 @@ export async function prepareCreatedAssetPrimary(input:{draft:AssetComposerDraft
    const {prepareLockedCollectionPreview}=await import('./collection-preview');
    lockedFiles=await prepareLockedCollectionPreview(input.draft,preview??null,input.assertCurrent);input.assertCurrent();
   }
+  // Prepare the separate, page-only display before sealing. A failed
+  // render leaves the draft editable without consuming another seal.
+  if(input.draft.publicPdfReading&&input.draft.kind==='pdf'&&policy.allowOriginalDownload&&!selection){
+   if(!preview)throw Error('COMPOSER_PRIVATE_ORIGINAL_PREVIEW_UNAVAILABLE');
+   const {preparePdfReadingCopy}=await import('./pdf-reading-copy');
+   input.assertCurrent();
+   lockedFiles=[...input.draft.files.filter(value=>value!==primary),...await preparePdfReadingCopy(preview,input.assertCurrent,!input.draft.files.some(file=>file.role==='cover'))];
+  }
   if(!verification.ok){
    const sealed=await input.seal({bytes:new Uint8Array(await primary.file.arrayBuffer()),filename:primary.file.name,mimeType:primary.file.type||'application/octet-stream'});input.assertCurrent();
    if(!sealed.verification.ok||/\.receizbundle$/i.test(sealed.filename))throw Error('ORIGINAL_FILE_FORMAT_REQUIRED');
    file=new File([new Uint8Array(sealed.artifactBytes)],sealed.filename,{type:sealed.mimeType==='application/octet-stream'?primary.file.type:sealed.mimeType});
   }
-  if(lockedFiles)return {...input.draft,collectionPreview:undefined,collection:selection?.kind==='clip'&&policy.gateAudioPlayback?{...policy,gateAudioPlayback:false}:policy,files:lockedFiles,protectedOriginal:{profileIdentity:input.profileIdentity,file}};
+  if(lockedFiles)return {...input.draft,publicPdfReading:undefined,collectionPreview:undefined,collection:selection?.kind==='clip'&&policy.gateAudioPlayback?{...policy,gateAudioPlayback:false}:policy,files:lockedFiles,protectedOriginal:{profileIdentity:input.profileIdentity,file}};
   if(!preview)throw Error('COMPOSER_PRIVATE_ORIGINAL_PREVIEW_UNAVAILABLE');
   const files=input.draft.files.filter(value=>value!==primary);
   if(input.draft.kind==='image'){
@@ -93,18 +102,7 @@ export async function createdAssetOriginalFile(identity:OpenIdentity,result:Held
  if(!composer)return preserveVerifiedOriginalFile(file,canonical,assertCurrent);
  const primary=protectedOriginal?.file??composer?.files.find(value=>value.role==='primary');
  if(!primary){const authored=await runtime.readComposerAuthoredFile({file,originalFile:file,ownerReceizId:owner,username,assertCurrent});assertCurrent();if(result.pbiSigned&&!authored)throw Error('ORIGINAL_FILE_SIGNATURE_SOURCE_UNAVAILABLE');return authored??file;}
- let payload:Blob|undefined;
- if(protectedOriginal){
-  if(protectedOriginal.profileIdentity!==identity.walletReceivingAddress?.()||!identity.binding?.artifactSha256)throw Error('ORIGINAL_FILE_OWNER_REQUIRED');
-  const [{readExactByteBlocks},{composerOriginalCustody}]=await Promise.all([import('../../native/receiz/packages/receiz-sdk/src/exactByteBlocks'),import('./composer-original-custody')]);assertCurrent();
-  const custody=composerOriginalCustody(identity.binding,assertCurrent),parts:Blob[]=[];
-  for await(const bytes of readExactByteBlocks(primary.bytes,custody.resolveProtectedBlock,{component:'saved composer Original',maxContentBytes:primary.size,maxBlockReads:131072})){assertCurrent();parts.push(new Blob([bytes.slice().buffer as ArrayBuffer]));}
-  payload=new Blob(parts,{type:primary.mime});
- }else payload=opened.source.composerResources?.[primary.id];
- if(!payload||payload.size!==primary.size)throw Error('ORIGINAL_FILE_SOURCE_UNAVAILABLE');
- const bytes=new Uint8Array(await payload.arrayBuffer());assertCurrent();
- const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(value=>value.toString(16).padStart(2,'0')).join('');assertCurrent();
- if(digest!==primary.sha256)throw Error('ORIGINAL_FILE_SOURCE_MISMATCH');
+ const bytes=await readComposerFileBytes(identity,primary,protectedOriginal,assertCurrent,opened.source.composerResources?.[primary.id]);
  const originalFile=new File([bytes],primary.name,{type:primary.mime});
  const authored=await runtime.readComposerAuthoredFile({file,originalFile,ownerReceizId:owner,username,assertCurrent});assertCurrent();
  if(authored)return authored;

@@ -77,3 +77,25 @@ it('seals format-native primaries during creation once and saves their exact byt
  await expect(createdAssetOriginalFile(identity,{digest:invalidSource.reference.artifactSha256,bytes:new Uint8Array(await invalidSource.artifact.arrayBuffer()),filename:invalidSource.artifact.name}as HeldDeposit,()=>{})).rejects.toThrow('ORIGINAL_FILE_PROOF_INVALID');expect(seal).toHaveBeenCalledTimes(count);
 
 },180000);
+
+it('seals, admits and reopens a 3 MiB PNG from local multipart custody without external reads',async()=>{
+ vi.stubGlobal('indexedDB',composerCustodyIdb());
+ const f=await conformanceOfflineFixture({composer:true,account:true}),r=f.runtime;
+ selected.sdk=r;selected.runtime=r.connectedComposer;selected.verify=r.offline.verifyReceizOfflineSealedFile;
+ const sharp=(await import('sharp')).default;
+ const bytes=await sharp({create:{width:1024,height:1024,channels:3,background:'#1265fe'}}).png({compressionLevel:0}).toBuffer();
+ expect(bytes.length).toBeGreaterThan(3*1024*1024);
+ const admitted=await r.createReceizArtifactAdmissionEngine()(await r.verifyReceizArtifact(new File([new Uint8Array(f.identity.bytes)],'identity.png')),{profile:'identity',identityPassphrase:f.identity.phrase});
+ const owner=(await r.readReceizIdentityPublicBinding(admitted)).artifactOwnerReceizId;
+ const sealDocument=await r.createBankNativeNoteSealer({enrollment:await f.store.load(),resources:f.resources});
+ const sealer=r.offline.createReceizOfflineSealer({store:f.store,resources:f.resources,ownerIdentityAdmission:admitted});
+ const fetch=vi.fn(async()=>{throw Error('EXTERNAL_READ');});vi.stubGlobal('fetch',fetch);
+ const file=new File([new Uint8Array(bytes)],'picture.png',{type:'image/png'});
+ const draft=await prepareCreatedAssetPrimary({draft:{title:'Photo',description:'Local',kind:'image',longForm:'',files:[{id:'primary',role:'primary',file}]},seal:input=>sealer.seal(input),assertCurrent(){}});
+ const prepared=await r.composer.prepareConnectedComposerSource({draft,ownerReceizId:owner,sealDocument,assertCurrent(){}});
+ const opened=await r.connectedComposer.admitConnectedComposerSource({file:prepared.artifact,ownerReceizId:owner,username:'artist',assertCurrent(){}});
+ expect(opened.reference.artifactSha256).toBe(prepared.reference.artifactSha256);
+ const saved=await createdAssetOriginalFile({binding:{artifactOwnerReceizId:owner},accountUsername:()=> 'artist'} as unknown as OpenIdentity,{digest:prepared.reference.artifactSha256,bytes:new Uint8Array(await prepared.artifact.arrayBuffer()),filename:prepared.artifact.name}as HeldDeposit,()=>{});
+ expect(Buffer.compare(Buffer.from(await saved.arrayBuffer()),Buffer.from(await draft.files[0]!.file.arrayBuffer()))).toBe(0);
+ expect(fetch).not.toHaveBeenCalled();
+},120000);
